@@ -6,6 +6,7 @@ import {
   Input,
   LoadingState,
   Select,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -51,7 +52,7 @@ function Requirements({
     onChange(Object.fromEntries(next));
   };
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       {!items.size && !available.length ? (
         <p>{t("equipment.noAvailable")}</p>
       ) : (
@@ -103,6 +104,6 @@ function Requirements({
           {!catalog.get(code)?.is_active && <p role="alert">{t("equipment.replaced")}</p>}
         </div>
       ))}
-    </div>
+    </Stack>
   );
 }

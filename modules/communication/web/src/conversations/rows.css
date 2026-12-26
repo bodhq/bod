@@ -1,0 +1,159 @@
+.communication-conversations [data-chat-row] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+[data-chat-row] > .ui-selection,
+.communication-row-menu {
+  grid-area: 1 / 1;
+}
+.communication-conversations [data-chat-row] > .communication-row-menu {
+  justify-self: end;
+  position: relative;
+  margin-inline-end: var(--bod-space-1);
+}
+.communication-conversation {
+  text-align: start;
+}
+.communication-pending-row {
+  display: flex;
+  align-items: center;
+  padding: var(--bod-space-2);
+  gap: var(--bod-space-2);
+}
+.communication-pending-row .ui-skeleton:first-child:not([data-variant="avatar"]) {
+  width: 65%;
+}
+.communication-directory-body > .ui-skeleton[data-variant="control"] {
+  width: 100%;
+}
+.communication-group-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-full);
+  flex: none;
+  background: var(--theme-surface-200);
+  color: var(--color-text-secondary);
+}
+.communication-conversation-copy {
+  container: conversation-copy / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  gap: var(--bod-space-1);
+  text-align: start;
+}
+[data-chat-row] .communication-conversation-copy {
+  padding-inline-end: var(--bod-layout-touch);
+}
+.communication-conversation-heading,
+.communication-last {
+  display: flex;
+  gap: var(--bod-space-1);
+  justify-content: space-between;
+  align-items: center;
+}
+.communication-result-record {
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-2);
+  min-inline-size: 0;
+}
+.communication-result-record svg {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+.communication-result-actions {
+  display: flex;
+  gap: var(--bod-space-1);
+}
+@media (max-width: 30rem) {
+  .communication-result-actions {
+    flex-direction: column;
+  }
+}
+.communication-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bod-space-1) var(--bod-space-3);
+}
+.communication-conversation-heading strong,
+.communication-last small,
+.communication-reply-context > span,
+.communication-reply-draft > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.communication-conversation-heading strong {
+  flex: 1;
+  color: var(--color-text-primary);
+  font-weight: var(--bod-type-semibold);
+}
+.communication-conversation-copy small,
+.communication-conversation-copy time,
+.communication-note {
+  font-size: var(--bod-type-small);
+  font-weight: var(--bod-type-regular);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.communication-conversation-copy time {
+  white-space: nowrap;
+  flex: none;
+  font-size: var(--bod-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+@container conversation-copy (width < 11rem) {
+  .communication-conversation-heading {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .communication-conversation-heading strong {
+    flex-basis: calc(100% - var(--bod-space-5));
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .communication-conversation-heading time {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+}
+[data-unread="true"] .communication-last small {
+  color: var(--color-text-primary);
+  font-weight: var(--bod-type-semibold);
+}
+.communication-row-menu {
+  display: flex;
+  align-items: center;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .communication-row-menu {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--bod-motion-instant);
+  }
+  [data-chat-row]:is(:hover, :focus-within, :has([aria-expanded="true"])) .communication-row-menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.communication-context-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--bod-space-1);
+  flex-wrap: wrap;
+  padding: var(--bod-space-1);
+}
+.communication-context-content .communication-directory-body {
+  overflow: auto;
+}
+.communication-context-content .communication-directory-list {
+  min-height: var(--bod-layout-touch);
+}

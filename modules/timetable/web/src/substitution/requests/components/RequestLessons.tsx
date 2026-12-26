@@ -1,6 +1,15 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { DateText, DayPages, EmptyState, Input, PaneItem, useTranslation } from "@bod/core";
+import {
+  DateText,
+  DayPages,
+  EmptyState,
+  Input,
+  ItemTitle,
+  PaneItem,
+  SelectionList,
+  useTranslation,
+} from "@bod/core";
 import { useMemo, useState } from "react";
 
 import { lessonMatcher } from "../../../schedule/entities";
@@ -40,10 +49,10 @@ export function RequestLessons({
       <DayPages key={search} items={visible} instant={startTime} label={t("requests.new")}>
         {(day, items) => (
           <section key={day} className="ui-stack" data-compact="true">
-            <h3 className="font-semibold">
+            <ItemTitle>
               <DateText value={day} />
-            </h3>
-            <ul className="ui-plain-list ui-selection-list">
+            </ItemTitle>
+            <SelectionList>
               {items.map((lesson) => (
                 <PaneItem
                   key={substitutionLessonKey(lesson)}
@@ -55,7 +64,7 @@ export function RequestLessons({
                   <LessonTime lesson={lesson} />
                 </PaneItem>
               ))}
-            </ul>
+            </SelectionList>
           </section>
         )}
       </DayPages>

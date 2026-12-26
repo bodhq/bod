@@ -9,6 +9,7 @@ import {
   LoadMore,
   NavigationButton,
   RecordRow,
+  Stack,
   useConfirm,
   usePermissions,
   useTranslation,
@@ -87,7 +88,7 @@ function ReadGrants({
       busy={command.isPending}
       showCancel
     >
-      <div className="ui-stack">
+      <Stack>
         {onCreate ? (
           <div className="page-actions">
             <NavigationButton size="default" onClick={onCreate}>
@@ -143,7 +144,7 @@ function ReadGrants({
           </ul>
         )}
         {list.isSuccess && <LoadMore {...list.continuation} />}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

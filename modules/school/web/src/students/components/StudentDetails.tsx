@@ -17,6 +17,7 @@ import {
   ProfilePreview,
   queryContent,
   RecordRow,
+  Stack,
   today,
   usePagedRows,
   useRecordScope,
@@ -107,7 +108,7 @@ function StudentDetails({
   const day = chosenDay < min ? min : chosenDay > max ? max : chosenDay;
   if (!year) return <EmptyState title={t("classes.needYear")} />;
   return (
-    <div className="ui-stack">
+    <Stack>
       <ViewSwitcher
         label={t("student.navigation")}
         value={view}
@@ -128,7 +129,7 @@ function StudentDetails({
           kind={view === "classes" ? "classes" : "groups"}
         />
       )}
-    </div>
+    </Stack>
   );
 }
 function StudentOverview({
@@ -150,7 +151,7 @@ function StudentOverview({
   const names = useReferenceNames(["study_fields", "specializations"]);
   const row = query.data;
   return (
-    <div className="ui-stack">
+    <Stack>
       <DatePicker
         fieldWidth="standard"
         label={t("student.day")}
@@ -271,7 +272,7 @@ function StudentOverview({
           </>
         )
       )}
-    </div>
+    </Stack>
   );
 }
 function StudentHistory({ student, kind }: { student: string; kind: "classes" | "groups" }) {
@@ -280,7 +281,7 @@ function StudentHistory({ student, kind }: { student: string; kind: "classes" | 
   const query = usePagedRows((offset) => studentQueries.retired(student, kind, offset), 20);
   const names = useReferenceNames([kind === "classes" ? "classes" : "teaching_groups"]);
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("student.historyHint")}</p>
       <AsyncList
         state={queryContent(query)}
@@ -320,6 +321,6 @@ function StudentHistory({ student, kind }: { student: string; kind: "classes" | 
         }
       </AsyncList>
       <LoadMore {...query.continuation} />
-    </div>
+    </Stack>
   );
 }

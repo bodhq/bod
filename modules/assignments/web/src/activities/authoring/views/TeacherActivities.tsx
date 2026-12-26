@@ -54,7 +54,7 @@ export function TeacherActivities({ onLive }: { onLive: (id: string) => void }) 
         />
       );
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <div className="page-actions">
           <NavigationButton size="default" onClick={close}>
             {t("back")}
@@ -69,7 +69,7 @@ export function TeacherActivities({ onLive }: { onLive: (id: string) => void }) 
     );
   }
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("author.title")}

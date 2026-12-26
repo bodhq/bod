@@ -17,6 +17,7 @@ import {
   ResourceManager,
   rowLabel,
   Select,
+  SupportingText,
   usePermissions,
   useQueryValue,
   useRecordScope,
@@ -465,7 +466,7 @@ export function PlannerWorkspace({
             !!plan?.frozen_at &&
             !["timetable_entries", "teaching_assignments"].includes(resourceId) && (
               <Panel>
-                <p className="text-sm text-(--color-muted-foreground)">{t("planner.lockedHint")}</p>
+                <SupportingText>{t("planner.lockedHint")}</SupportingText>
               </Panel>
             )}
         </>

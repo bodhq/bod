@@ -13,6 +13,7 @@ import {
   Select,
   SettingRow,
   SettingsList,
+  Stack,
   SwitchField,
   searchText,
   ValueGroup,
@@ -52,7 +53,7 @@ export function RolloverPreferences({ model: m }: { model: YearRolloverModel }) 
   const changed = m.versionsChanged || (m.sourceVersionIds.length > 0 && m.selectionChanged);
   return (
     <DetailSection title={t("rollover.preferenceTitle")}>
-      <div className="ui-stack">
+      <Stack>
         <p className="field-description">{t("rollover.preferenceHint")}</p>
         {plans.length > 0 ? (
           <SettingsList>
@@ -165,7 +166,7 @@ export function RolloverPreferences({ model: m }: { model: YearRolloverModel }) 
         ) : (
           <p>{t("rollover.rulesNotCopied")}</p>
         )}
-      </div>
+      </Stack>
     </DetailSection>
   );
 }

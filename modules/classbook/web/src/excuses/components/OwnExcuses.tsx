@@ -4,6 +4,7 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   i18n as moduleI18n,
   NavigationButton,
@@ -47,7 +48,7 @@ export function OwnExcuses() {
   const [, setView] = useQueryValue("view");
   return (
     <section className="ui-stack">
-      <Panel as="div" className="ui-stack">
+      <Panel as="div" stack>
         <PanelHeader
           variant="page"
           title={t("excuses.title")}
@@ -71,7 +72,7 @@ export function OwnExcuses() {
             )
           }
         />
-        <div className="ui-form-grid" data-layout="filters">
+        <FormGrid layout="filters">
           {parent && <ChildPicker value={student} query={children} onChange={setStudent} all />}
           {ready && (
             <ChoiceGroup
@@ -87,7 +88,7 @@ export function OwnExcuses() {
               ]}
             />
           )}
-        </div>
+        </FormGrid>
         {withdraw.isError && (
           <ErrorState
             title={moduleI18n.t("classbook:copy.couldNotWithdrawTheRequest")}

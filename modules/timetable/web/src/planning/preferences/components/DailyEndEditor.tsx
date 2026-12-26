@@ -3,6 +3,7 @@ import type { Row } from "@bod/core";
 import {
   Checkbox,
   DetailSection,
+  FormGrid,
   Input,
   SettingsList,
   SwitchField,
@@ -57,7 +58,7 @@ export function DailyEndEditor({
                 onChange={(checked) => update(day, checked ? defaultEnd : undefined)}
               />
               {(enabled || (priorities && (weights[String(day)] ?? 1) > 1)) && (
-                <div className="ui-form-grid">
+                <FormGrid>
                   {enabled && value !== null && (
                     <TimePicker
                       required
@@ -95,7 +96,7 @@ export function DailyEndEditor({
                       onChange={(event) => update(day, event.target.checked ? null : defaultEnd)}
                     />
                   )}
-                </div>
+                </FormGrid>
               )}
             </div>
           );

@@ -1,6 +1,13 @@
 import type { GenerationPreview, TimetableIssue } from "@bod/api-client/types.gen";
 
-import { DataTable, NavigationButton, useTranslation, ValueText } from "@bod/core";
+import {
+  DataTable,
+  NavigationButton,
+  Stack,
+  SupportingText,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
 
 import { comparisonIssue, type GenerationFindingFilter } from "../review";
 
@@ -80,7 +87,7 @@ export function GenerationPreferenceImpact({
       </>
     );
   return (
-    <div className="ui-stack gap-2">
+    <Stack spacing="related">
       <DataTable
         label={t("generator.peopleTitle")}
         rows={rows}
@@ -92,7 +99,7 @@ export function GenerationPreferenceImpact({
             render: (row) =>
               row.code === "room_transfer" &&
               (pairCount > 0 || (comparable && preview.before_quality.room_transfer_pairs)) ? (
-                <div className="ui-stack gap-1">
+                <Stack spacing="label">
                   <span>{t(row.titleKey)}</span>
                   <span className="text-sm font-normal text-(--color-muted-foreground)">
                     {t("generator.transferPairs")}{" "}
@@ -101,7 +108,7 @@ export function GenerationPreferenceImpact({
                       comparable ? preview.before_quality.room_transfer_pairs : null,
                     )}
                   </span>
-                </div>
+                </Stack>
               ) : (
                 t(row.titleKey)
               ),
@@ -131,10 +138,10 @@ export function GenerationPreferenceImpact({
           ) : null
         }
       />
-      <p className="text-sm text-(--color-muted-foreground)">
+      <SupportingText>
         {t(comparable ? "generator.peopleCompared" : "generator.peopleScope")}
-      </p>
+      </SupportingText>
       {unavailable && <p>{t(unavailable)}</p>}
-    </div>
+    </Stack>
   );
 }

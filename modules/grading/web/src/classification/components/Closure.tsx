@@ -12,6 +12,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
   Textarea,
   TextContent,
   useTranslation,
@@ -106,7 +107,7 @@ export function ClosureDetail({ id, onClose }: { id: string; onClose: () => void
   const query = useQuery(classificationQueries.closure(id));
   const row = query.data;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("closedPeriod")}
         actions={
@@ -148,7 +149,7 @@ function ClosureResults({ id }: { id: string }) {
   const query = useQuery(classificationQueries.extract(id, variant));
   const first = query.data?.lines[0];
   return (
-    <div className="ui-stack">
+    <Stack>
       <ChoiceGroup
         label={t("extract")}
         value={variant}
@@ -187,6 +188,6 @@ function ClosureResults({ id }: { id: string }) {
           />
         </>
       )}
-    </div>
+    </Stack>
   );
 }

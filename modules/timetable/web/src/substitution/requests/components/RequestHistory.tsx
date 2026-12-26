@@ -27,7 +27,7 @@ export function RequestHistory({
   const { t } = useTranslation("timetable");
   const confirm = useConfirm();
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <div className="ui-master-detail-compact">
         <BackButton label={t("requests.new")} data-pane-focus onClick={onBack} />
       </div>

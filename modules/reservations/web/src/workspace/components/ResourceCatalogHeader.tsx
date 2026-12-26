@@ -31,7 +31,7 @@ export function ResourceCatalogHeader({
   const [query, setQuery] = useQueryValue("resourceSearch");
   const [kind, setKind] = useQueryValue("kind", "all");
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("chooseResource")}

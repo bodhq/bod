@@ -9,6 +9,7 @@ import {
   Panel,
   PanelHeader,
   queryContent,
+  Stack,
   schoolDay,
   textMatcher,
   toast,
@@ -128,7 +129,7 @@ export function ReservationsView() {
           }
         />
       ) : !mine ? (
-        <div className="ui-stack">
+        <Stack>
           <ResourceCatalogHeader
             searchRef={searchRef}
             onCreate={() => setCreate(true)}
@@ -191,7 +192,7 @@ export function ReservationsView() {
               )
             }
           </AsyncList>
-        </div>
+        </Stack>
       ) : (
         <ReservationSchedule
           title={listTitle}

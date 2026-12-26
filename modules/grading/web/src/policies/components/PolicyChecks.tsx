@@ -4,7 +4,9 @@ import {
   Button,
   CommandForm,
   DetailSection,
+  FormGrid,
   Select,
+  Stack,
   Textarea,
   useDomainCommand,
   useTranslation,
@@ -28,7 +30,7 @@ export function PolicyChecks({ policy }: { policy: PolicyDraftRead }) {
     !!weight && scale.length > 0 && scale.length <= 20 && new Set(scale).size === scale.length;
   return (
     <DetailSection title={t("policyChecks")}>
-      <div className="ui-stack">
+      <Stack>
         <p>{t("policyDraftHint")}</p>
         <div className="page-actions">
           <Button variant="secondary" onClick={() => setAdding(true)}>
@@ -76,7 +78,7 @@ export function PolicyChecks({ policy }: { policy: PolicyDraftRead }) {
             }}
           />
         )}
-      </div>
+      </Stack>
     </DetailSection>
   );
 }
@@ -122,10 +124,10 @@ function ConstraintForm({ policy, onClose }: { policy: PolicyDraftRead; onClose:
         })
       }
     >
-      <div className="ui-form-grid">
+      <FormGrid>
         <GradeWeight label={t("minWeight")} value={v.min} onChange={(min) => set({ ...v, min })} />
         <GradeWeight label={t("maxWeight")} value={v.max} onChange={(max) => set({ ...v, max })} />
-      </div>
+      </FormGrid>
       <Textarea
         label={t("assessmentScale")}
         required

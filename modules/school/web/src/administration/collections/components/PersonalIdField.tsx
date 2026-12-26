@@ -1,4 +1,4 @@
-import { Button, DetailList, Input, useTranslation } from "@bod/core";
+import { Button, DetailList, Input, Stack, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 export function validPersonalId(value: string) {
@@ -21,7 +21,7 @@ export function PersonalIdField({
   const [initial] = useState(value);
   const masked = !!value && !visible;
   return (
-    <div className="ui-stack">
+    <Stack>
       {masked ? (
         <DetailList
           items={[{ key: "id", label: t("identity.number"), value: t("identity.hidden") }]}
@@ -79,6 +79,6 @@ export function PersonalIdField({
           </Button>
         )}
       </div>
-    </div>
+    </Stack>
   );
 }

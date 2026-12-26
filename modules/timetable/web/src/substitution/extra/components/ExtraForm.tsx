@@ -2,6 +2,7 @@ import {
   CommandForm,
   DateTimeRangePicker,
   ErrorState,
+  FormGrid,
   LoadingState,
   rowLabel,
   Select,
@@ -64,7 +65,7 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
           </Select>
         )
       ) : (
-        <div className="ui-form-grid">
+        <FormGrid>
           {(
             [
               ["group", m.groups, "extra.group"],
@@ -88,7 +89,7 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
               ))}
             </Select>
           ))}
-        </div>
+        </FormGrid>
       )}
       <DateTimeRangePicker
         required

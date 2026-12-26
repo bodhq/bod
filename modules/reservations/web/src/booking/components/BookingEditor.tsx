@@ -18,6 +18,7 @@ import {
   RecordRow,
   requireValue,
   Select,
+  Stack,
   schoolInstant,
   schoolTimeZone,
   useExtension,
@@ -231,7 +232,7 @@ export function BookingEditor({
       }}
     >
       <ContentColumns layout="paired">
-        <div className="ui-stack">
+        <Stack>
           <DateTimeRangePicker
             required
             endForStart={minutes ? (start) => endAfter(start, minutes) : undefined}
@@ -272,8 +273,8 @@ export function BookingEditor({
               onChange={(e) => set({ ...values, quantity: Number(e.target.value) })}
             />
           )}
-        </div>
-        <div className="ui-stack">
+        </Stack>
+        <Stack>
           {" "}
           {!initialInterval && !reservation && options.length > 0 && options.length <= 8 ? (
             <ChoiceGroup
@@ -489,7 +490,7 @@ export function BookingEditor({
               )}
             </DetailSection>
           )}
-        </div>
+        </Stack>
       </ContentColumns>
     </CommandForm>
   );

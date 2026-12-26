@@ -6,10 +6,12 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  ItemTitle,
   LoadingState,
   LoadMore,
   ProfilePreview,
   SelectionButton,
+  SelectionList,
   Tooltip,
   textMatcher,
   useAuthUser,
@@ -89,7 +91,7 @@ export function PeopleDirectory({
   const open = (person: (typeof matches)[number]) =>
     void direct.open(person, undefined, person.conversation);
   const list = (items: typeof matches) => (
-    <ul className="ui-plain-list ui-selection-list communication-people-list">
+    <SelectionList className="communication-people-list">
       {items.map((person) => (
         <li className="communication-person-row" key={person.id}>
           <SelectionButton
@@ -113,7 +115,7 @@ export function PeopleDirectory({
           />
         </li>
       ))}
-    </ul>
+    </SelectionList>
   );
   if (!people.allowed) return <EmptyState title={t("people.unavailable")} />;
   if (!onSearch && listed?.length && !matches.length && !people.isError) return null;
@@ -144,8 +146,8 @@ export function PeopleDirectory({
     <>
       {contacts.length > 0 && (
         <section className="communication-chat-group">
-          <h3>{t("people.recent")}</h3>
-          <ul className="ui-plain-list ui-selection-list communication-recent">
+          <ItemTitle group>{t("people.recent")}</ItemTitle>
+          <SelectionList className="communication-recent">
             {contacts.map((person) => (
               <li key={person.id}>
                 <SelectionButton
@@ -170,12 +172,12 @@ export function PeopleDirectory({
                 </SelectionButton>
               </li>
             ))}
-          </ul>
+          </SelectionList>
         </section>
       )}
       {others.length > 0 && (
         <section className="communication-chat-group">
-          {featured && <h3>{t("people.contacts")}</h3>}
+          {featured && <ItemTitle group>{t("people.contacts")}</ItemTitle>}
           {list(others.slice(0, limit))}
           <LoadMore
             loaded={limit}
@@ -219,7 +221,7 @@ export function PeopleDirectory({
         <div className="communication-conversations">{content}</div>
       ) : (
         <section className="communication-chat-group">
-          {!!matches.length && <h3>{t("people.title")}</h3>}
+          {!!matches.length && <ItemTitle group>{t("people.title")}</ItemTitle>}
           {content}
         </section>
       )}

@@ -7,6 +7,7 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
@@ -15,6 +16,7 @@ import {
   PanelHeader,
   rowLabel,
   Select,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -73,8 +75,8 @@ export function RoomFinder({
       onSaved={() => void query.refetch()}
     >
       {(reserve) => (
-        <div className="ui-stack">
-          <Panel className="ui-stack">
+        <Stack>
+          <Panel stack>
             <PanelHeader
               variant="page"
               title={t(scope ? "finder.results" : "finder.title")}
@@ -133,11 +135,11 @@ export function RoomFinder({
                 }}
               >
                 <div className="room-finder-criteria">
-                  <div className="ui-stack">
+                  <Stack>
                     <RoomPeriod value={v} onChange={(period) => set({ ...v, ...period })} />
-                  </div>
-                  <div className="ui-stack">
-                    <div className="ui-form-grid">
+                  </Stack>
+                  <Stack>
+                    <FormGrid>
                       <Input
                         label={t("finder.search")}
                         value={v.q}
@@ -167,7 +169,7 @@ export function RoomFinder({
                           </option>
                         ))}
                       </Select>
-                    </div>
+                    </FormGrid>
                     {equipment.isError ? (
                       <ErrorState error={equipment.error} onRetry={equipment.refetch} />
                     ) : equipment.isPending ? (
@@ -195,7 +197,7 @@ export function RoomFinder({
                         onChange={(event) => set({ ...v, quantity: event.target.value })}
                       />
                     )}
-                  </div>
+                  </Stack>
                 </div>
                 <Checkbox
                   label={t("finder.onlyAvailable")}
@@ -264,7 +266,7 @@ export function RoomFinder({
           {scope && !!shown.length && !query.isError && (
             <RoomList model={{ ...model, directory: shown, results, reserve }} />
           )}
-        </div>
+        </Stack>
       )}
     </Booking>
   );

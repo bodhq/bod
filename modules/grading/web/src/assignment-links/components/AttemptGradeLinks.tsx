@@ -51,7 +51,7 @@ export function AttemptGradeLinks(props: AttemptGradingProps) {
     );
   if (adding) return <LinkForm context={props} onClose={() => setAdding(null)} />;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("attemptLinks.title")}
         actions={

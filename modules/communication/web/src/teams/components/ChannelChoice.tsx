@@ -6,6 +6,7 @@ import {
   LoadingState,
   SectionLink,
   Select,
+  Stack,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -58,7 +59,7 @@ function AvailableChannels({ groupIds, subjectId, value, onChange, writable }: C
     } else if (value && channels.isSuccess && !validChannel) onChange(null);
   }, [team, teams.isSuccess, validTeam, value, channels.isSuccess, validChannel, onChange]);
   return (
-    <div className="ui-stack">
+    <Stack>
       {teams.isPending ? (
         <LoadingState />
       ) : teams.error ? (
@@ -104,7 +105,7 @@ function AvailableChannels({ groupIds, subjectId, value, onChange, writable }: C
             ))}
           </Select>
         ))}
-    </div>
+    </Stack>
   );
 }
 

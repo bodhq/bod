@@ -1,0 +1,102 @@
+.communication-directory {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.communication-directory-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bod-space-3);
+  flex: 1;
+  min-height: 0;
+  padding: var(--bod-space-3);
+  overflow: auto;
+}
+.communication-context-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s var(--bod-motion-sidebar);
+}
+.communication-context-content {
+  display: flex;
+  flex-direction: column;
+  width: 100cqw;
+  height: 100%;
+  min-height: 0;
+}
+.communication-context-content > .ui-workspace-header {
+  flex-shrink: 0;
+}
+.communication-member {
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-3);
+  min-height: 2.75rem;
+  padding-block: var(--bod-space-2);
+}
+.communication-member > .ui-navigation-button[data-size="default"] {
+  flex: 1;
+}
+.communication-pin-body mark {
+  color: var(--selection-text);
+  background: var(--selection-background);
+  font-weight: var(--bod-type-bold);
+}
+.communication-pin-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  font-size: var(--bod-type-body);
+  font-weight: var(--bod-type-regular);
+}
+.communication-directory-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.communication-welcome {
+  height: 100%;
+  justify-content: safe center;
+  overflow: auto;
+}
+@container master-detail (max-width: 22rem) {
+  .communication-directory-body:has(.communication-inbox-search) .communication-conversations {
+    flex: none;
+    overflow: visible;
+  }
+}
+.communication-inbox-search {
+  display: grid;
+  gap: var(--bod-space-1);
+  min-width: 0;
+}
+.communication-search-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  align-items: center;
+  gap: var(--bod-space-2);
+}
+
+.communication-chat-group {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: var(--bod-space-1);
+  margin-block-end: var(--bod-space-3);
+}
+.communication-chat-group h3 {
+  padding-inline: var(--bod-space-2);
+}
+.communication-directory.ui-panel[data-surface="plain"] {
+  gap: 0;
+}

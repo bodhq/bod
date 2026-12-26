@@ -3,6 +3,7 @@ import type { ScheduleLesson } from "@bod/api-client";
 import {
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   RecordPicker,
   Select,
@@ -61,7 +62,7 @@ export function TeachingTargetPicker({ target }: { target: ReturnType<typeof use
   const { ids, setIds, choices, manage } = target;
   if (manage)
     return (
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <RecordPicker
           resource="teaching_groups"
           label={t("group")}
@@ -74,7 +75,7 @@ export function TeachingTargetPicker({ target }: { target: ReturnType<typeof use
           value={[ids.subject_id]}
           onChange={(values) => setIds({ ...ids, subject_id: values[0] ?? "" })}
         />
-      </div>
+      </FormGrid>
     );
   if (choices.allowed && choices.isPending) return <LoadingState layout="inline" />;
   if (choices.error) return <ErrorState error={choices.error} onRetry={() => choices.refetch()} />;

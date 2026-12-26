@@ -1,0 +1,104 @@
+.communication-composer {
+  flex: none;
+  padding: var(--bod-space-2) var(--bod-space-3) var(--bod-space-3);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--bod-space-1);
+  max-height: max(64%, calc(var(--bod-layout-touch) + 2rem));
+}
+.communication-compose-extras {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bod-space-1);
+  scrollbar-width: thin;
+}
+.communication-compose-extras:empty {
+  display: none;
+}
+.communication-compose-line {
+  position: relative;
+  flex: none;
+}
+.communication-limit {
+  font-size: var(--bod-type-caption);
+  color: var(--color-text-secondary);
+  align-self: center;
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  order: -1;
+  flex-basis: 100%;
+  padding-inline: var(--bod-space-2);
+}
+.communication-compose-line:has(.communication-limit) {
+  flex-wrap: wrap;
+}
+.communication-reply-draft > :first-child:not(svg) {
+  flex: 1;
+  min-inline-size: 0;
+  justify-content: flex-start;
+}
+.communication-suggestions {
+  margin: 0;
+  min-width: 0;
+  padding: var(--bod-space-1);
+  overflow: auto;
+  position: absolute;
+  bottom: 100%;
+  inset-inline: var(--bod-space-3);
+  z-index: 2;
+  background: var(--theme-surface-100);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--radius-menu);
+  overscroll-behavior: contain;
+  max-height: min(28dvh, 12rem);
+}
+.communication-compose-form {
+  display: contents;
+}
+
+.communication-reply-draft,
+.communication-composer-error {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--bod-space-2);
+  padding-inline-start: var(--bod-space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-small);
+}
+.communication-reply-context > span,
+.communication-reply-draft > span {
+  flex: 1;
+}
+.communication-reply-draft {
+  min-block-size: var(--bod-layout-touch);
+  background: var(--theme-surface-200);
+  border-radius: var(--radius-control);
+  transition:
+    opacity var(--bod-motion-control),
+    translate var(--bod-motion-control) var(--bod-easing-enter);
+}
+@starting-style {
+  .communication-reply-draft {
+    opacity: 0;
+    translate: 0 0.25rem;
+  }
+}
+
+.communication-pending {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--bod-space-1);
+  margin: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2)
+    calc(var(--bod-layout-touch) + var(--bod-space-4));
+  overflow-wrap: anywhere;
+}
+.communication-delivery {
+  align-items: center;
+}

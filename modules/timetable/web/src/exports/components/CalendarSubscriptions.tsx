@@ -6,6 +6,7 @@ import {
   Input,
   LoadingState,
   RecordRow,
+  Stack,
   useAuthUser,
   useConfirm,
   usePermissions,
@@ -59,7 +60,7 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
         (!studentId || item.student_id === studentId),
     ) ?? [];
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("export.subscriptionHint")}</p>
       {!manage ? (
         <p>{t("export.subscriptionAccess")}</p>
@@ -112,7 +113,7 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
         {t("export.createSubscription")}
       </Button>
       {create.data && (
-        <div className="ui-stack">
+        <Stack>
           <p>{t("export.secretHint")}</p>
           <Input
             label={t("export.subscriptionUrl")}
@@ -133,11 +134,11 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
           >
             {t(copied ? "export.copied" : "export.copy")}
           </Button>
-        </div>
+        </Stack>
       )}
       {(create.error != null || revoke.error != null || copyError != null) && (
         <ErrorState error={create.error ?? revoke.error ?? copyError} />
       )}
-    </div>
+    </Stack>
   );
 }

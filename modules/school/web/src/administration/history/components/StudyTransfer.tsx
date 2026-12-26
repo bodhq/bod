@@ -9,6 +9,7 @@ import {
   Input,
   NavigationButton,
   RecordRow,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -72,7 +73,7 @@ export function StudyTransfer({
   return (
     <details open={open || !!error || pending || undefined}>
       <DisclosureSummary>{t("transfer.title")}</DisclosureSummary>
-      <div className="ui-stack">
+      <Stack>
         <p className="panel-description">{t("transfer.hint")}</p>
         <Button
           variant="secondary"
@@ -199,7 +200,7 @@ export function StudyTransfer({
             )}
           </>
         )}
-      </div>
+      </Stack>
     </details>
   );
 }

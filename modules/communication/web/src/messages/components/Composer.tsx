@@ -12,6 +12,7 @@ import {
   Popover,
   ProfilePreview,
   SelectionButton,
+  Stack,
   searchText,
   Textarea,
   useAuthUser,
@@ -240,7 +241,7 @@ export function Composer({
     <div className="communication-composer">
       <div className="communication-compose-extras">
         {deferred && (
-          <div className="ui-stack gap-1">
+          <Stack spacing="label">
             <span>{t("chat.deferred")}</span>
             <NavigationButton
               size="default"
@@ -254,7 +255,7 @@ export function Composer({
             >
               {t("chat.swapDraft")}
             </NavigationButton>
-          </div>
+          </Stack>
         )}
         {error && (
           <div role="alert" className="communication-composer-error">

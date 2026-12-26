@@ -1,0 +1,162 @@
+@layer components {
+  .timetable-workspace {
+    flex: 1;
+  }
+  .timetable-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+  .timetable-board {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+  }
+  .timetable-day-view {
+    display: flex;
+    flex-direction: column;
+    container: agenda / inline-size;
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .timetable-board[data-workspace] {
+    overflow: visible;
+  }
+  .timetable-grid {
+    table-layout: fixed;
+    border-collapse: separate;
+  }
+  .timetable-grid th {
+    overflow-wrap: anywhere;
+    padding: var(--bod-space-1);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .timetable-grid thead th {
+    background: var(--theme-surface-0);
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    box-shadow: 0 calc(-1 * var(--bod-space-2)) var(--theme-surface-0);
+  }
+  .timetable-grid :where(thead) strong {
+    display: block;
+    font-weight: var(--bod-type-semibold);
+  }
+  .timetable-grid :where(th) > span {
+    margin-top: var(--bod-space-1);
+  }
+  .timetable-grid tbody th strong {
+    font-size: var(--bod-type-emphasis);
+    text-transform: capitalize;
+  }
+  .timetable-grid .timetable-open-day[data-size] {
+    flex-direction: column;
+    gap: var(--bod-space-1);
+    inline-size: 100%;
+    padding-inline: var(--bod-space-1);
+  }
+  .timetable-grid .timetable-date,
+  .timetable-grid th > span:not(.ui-badge),
+  .timetable-grid th time,
+  .timetable-grid th .ui-stack {
+    display: block;
+    font-size: var(--bod-type-caption);
+    font-weight: var(--bod-type-regular);
+    line-height: var(--leading-compact);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+  }
+  .timetable-break {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: var(--bod-space-1);
+    font-size: var(--bod-type-caption);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+  }
+  .timetable-break strong {
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-medium);
+  }
+  .timetable-grid th .ui-stack {
+    margin-top: var(--bod-space-2);
+  }
+  .timetable-grid
+    :is(th:not([data-today]) .timetable-today, th[data-today] strong span:first-child),
+  .timetable-agenda li:not([data-current-cell]) :is(.timetable-agenda-progress, .timetable-today) {
+    display: none;
+  }
+  .timetable-grid .timetable-today {
+    display: inline-block;
+    padding: var(--bod-space-1) var(--bod-space-2);
+    border-radius: var(--radius-control);
+    background: var(--color-brand-base);
+    color: var(--color-brand-text);
+    font-size: var(--bod-type-navigation);
+  }
+  .timetable-grid td {
+    position: relative;
+    height: 1px;
+    padding: 0;
+    --cell-radius: var(--radius-group);
+    overflow: hidden;
+    /* podklad volna pokracuje i pod zaoblenymi rohy vyuky */
+    background: var(--surface-context);
+    vertical-align: middle;
+  }
+  .timetable-grid td:first-of-type {
+    border-start-start-radius: var(--cell-radius);
+    border-end-start-radius: var(--cell-radius);
+  }
+  .timetable-grid td:last-of-type {
+    border-start-end-radius: var(--cell-radius);
+    border-end-end-radius: var(--cell-radius);
+  }
+  .timetable-cell-content {
+    /* vysku radku urcuji vsechny skupiny i ve webkitu */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: 100%;
+    min-height: min-content;
+  }
+  .timetable-cell-content:has(.timetable-lesson) {
+    overflow: clip;
+    background: var(--theme-surface-100);
+    border-radius: var(--cell-radius);
+  }
+  .timetable-grid :where(td:has(.timetable-lesson) + td) > .timetable-cell-content {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  .timetable-grid :where(td:has(+ td .timetable-lesson)) > .timetable-cell-content {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .timetable-day-off {
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+  }
+  .timetable-grid td[data-current-cell] > .timetable-cell-content::after,
+  .timetable-agenda li[data-current-cell] .timetable-agenda-cell::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 0;
+    width: var(--period-progress);
+    height: var(--bod-space-1);
+    background: var(--color-primary-accessible);
+    pointer-events: none;
+  }
+
+  .timetable-board[data-workspace]
+    [data-current-cell]
+    :is(.timetable-lesson-subject strong, .timetable-shared-subject) {
+    color: var(--selection-text);
+  }
+}

@@ -14,6 +14,8 @@ import {
   RecordRow,
   RowActions,
   Select,
+  Stack,
+  SupportingText,
   useConfirm,
   useDiscardChanges,
   useTranslation,
@@ -51,7 +53,7 @@ export function CommonTeachingBlocks({
     );
   return (
     <>
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={t("planner.step.blocks")}
@@ -166,7 +168,7 @@ export function CommonTeachingBlocks({
           onClose={close}
           busy={m.save.isPending}
         >
-          <div className="ui-stack">
+          <Stack>
             <Input
               label={t("blocks.name")}
               value={m.editor.name}
@@ -196,7 +198,7 @@ export function CommonTeachingBlocks({
                 },
               ]}
             />
-            <div className="ui-stack gap-2">
+            <Stack spacing="related">
               {!m.visibleAssignments.length && <EmptyState title={t("loads.noMatches")} />}
               {m.visibleAssignments.map((assignment) => (
                 <Checkbox
@@ -205,9 +207,9 @@ export function CommonTeachingBlocks({
                     <span>
                       {m.assignmentLabel(assignment)}
                       {m.occupied.has(String(assignment.id)) && (
-                        <span className="block text-sm text-(--color-muted-foreground)">
+                        <SupportingText as="span" className="block">
                           {t("blocks.occupied")}
-                        </span>
+                        </SupportingText>
                       )}
                     </span>
                   }
@@ -226,7 +228,7 @@ export function CommonTeachingBlocks({
                   }
                 />
               ))}
-            </div>
+            </Stack>
             {m.continuation.total > m.continuation.pageSize && <MoreRows {...m.continuation} />}
             {m.save.isError && <ErrorState error={m.save.error} />}
             <FormActions
@@ -242,7 +244,7 @@ export function CommonTeachingBlocks({
               submitLabel={t("blocks.save")}
               onSubmit={() => m.save.mutate()}
             />
-          </div>
+          </Stack>
         </Dialog>
       )}
     </>

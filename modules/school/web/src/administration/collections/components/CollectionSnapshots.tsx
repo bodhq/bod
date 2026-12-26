@@ -11,6 +11,7 @@ import {
   Panel,
   PanelHeader,
   Select,
+  Stack,
   useCommandSession,
   useConfirm,
   useTranslation,
@@ -37,7 +38,7 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
       : undefined;
   const current = selected || list.data?.[0]?.id;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={
           <span ref={review.heading} tabIndex={-1}>
@@ -66,7 +67,7 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
         <ErrorState message={t("review.changed")} />
       )}
       {plan && (
-        <div className="ui-stack">
+        <Stack>
           <strong>
             {t("report.counts", { students: plan.student_count, records: plan.record_count })}
           </strong>
@@ -90,7 +91,7 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
             </div>
           )}
           {create.isError && <ErrorState error={create.error} />}
-        </div>
+        </Stack>
       )}
       {!access?.history ? null : list.isPending ? (
         <LoadingState />
@@ -126,7 +127,7 @@ function SnapshotDetail({ id, snapshot }: { id: string; snapshot: string }) {
   if (row.collection_id !== id || row.id !== snapshot)
     return <ErrorState message={t("review.changed")} onRetry={detail.refetch} />;
   return (
-    <div className="ui-stack">
+    <Stack>
       <PanelHeader
         title={
           row.filename || t("report.versionLabel", { number: row.number, count: row.record_count })
@@ -194,6 +195,6 @@ function SnapshotDetail({ id, snapshot }: { id: string; snapshot: string }) {
         refreshing={detail.isFetching}
         reload={() => void detail.refetch()}
       />
-    </div>
+    </Stack>
   );
 }

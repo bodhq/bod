@@ -15,6 +15,8 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Select,
+  Stack,
   schoolInstant,
   Textarea,
   TextContent,
@@ -26,7 +28,7 @@ import { useRef, useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 import { reporting } from "../api";
-import { fileChecksum } from "../file-checksum";
+import { fileChecksum, matchingExports } from "../file-checksum";
 import { useCollectionReview } from "../hooks/useCollectionReview";
 import { useReportAccess } from "../hooks/useReportAccess";
 import { CollectionSnapshots } from "./CollectionSnapshots";
@@ -75,8 +77,8 @@ export function CollectionDetail({
     return <PreflightForm collection={collection.id} onClose={() => setPreflight(false)} />;
   const rows = tests.data ?? [];
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           title={collection.collection_code}
           description={t("admin.collectionsHint")}
@@ -119,7 +121,7 @@ export function CollectionDetail({
         <CollectionSnapshots key={collection.id} id={collection.id} review={review} />
       )}
       {(access?.history || access?.approve) && (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader
             title={t("admin.externalTests")}
             description={t("admin.externalTestHint")}
@@ -147,7 +149,7 @@ export function CollectionDetail({
           {access?.history && tests.isSuccess && <LoadMore {...tests.continuation} />}
         </Panel>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -192,13 +194,17 @@ export function ExternalTestForm({
   const validHash = /^[0-9a-f]{64}$/.test(values.hash);
   const compare = !!(access?.history && collection.profile_id && validHash);
   const versions = useQuery({ ...reporting.snapshots(collection.id), enabled: compare });
+  const [picked, setPicked] = useState("");
   const matches =
     compare && versions.isSuccess
-      ? versions.data.filter(
-          (row) => row.collection_id === collection.id && row.export_sha256 === values.hash,
+      ? versions.data.flatMap((row) =>
+          row.collection_id === collection.id ? matchingExports(row, values.hash) : [],
         )
       : undefined;
+  const selected =
+    matches?.length === 1 ? matches[0] : matches?.find((entry) => entry.key === picked);
   async function identify(file: File) {
+    setPicked("");
     setReadError(false);
     setReading(true);
     set((old) => ({ ...old, hash: "" }));
@@ -231,7 +237,7 @@ export function ExternalTestForm({
       busy={reading}
       disabled={
         !validHash ||
-        (compare && (versions.isFetching || !matches?.length)) ||
+        (compare && (versions.isFetching || !selected)) ||
         !values.evidence.trim() ||
         !validTime
       }
@@ -239,6 +245,10 @@ export function ExternalTestForm({
         actions.recordExternalTest(collection.id, {
           collection_revision: collection.revision,
           file_sha256: values.hash,
+          ...(selected && (selected.fileType || (matches?.length ?? 0) > 1)
+            ? { snapshot_revision: selected.revision }
+            : {}),
+          ...(selected?.fileType ? { file_type: selected.fileType } : {}),
           reported_outcome: values.outcome,
           evidence_reference: values.evidence.trim(),
           tested_at: time,
@@ -269,6 +279,7 @@ export function ExternalTestForm({
         value={values.hash}
         onChange={(event) => {
           setReadError(false);
+          setPicked("");
           if (picker.current) picker.current.value = "";
           set({ ...values, hash: event.target.value.toLowerCase().trim() });
         }}
@@ -278,9 +289,25 @@ export function ExternalTestForm({
           <LoadingState layout="inline" />
         ) : versions.isError ? (
           <ErrorState error={versions.error} onRetry={versions.refetch} />
+        ) : matches && matches.length > 1 ? (
+          <Select
+            required
+            label={t("report.version")}
+            value={selected?.key ?? ""}
+            onValueChange={setPicked}
+          >
+            <option value="">{t("admin.pickSnapshot")}</option>
+            {matches.map((entry) => (
+              <option key={entry.key} value={entry.key}>
+                {[entry.number, entry.fileType].filter(Boolean).join(" ")}
+              </option>
+            ))}
+          </Select>
         ) : matches?.length ? (
           <p role="status">
-            {t("admin.hashMatches", { versions: matches.map((row) => row.number).join(", ") })}
+            {t("admin.hashMatches", {
+              versions: [selected?.number, selected?.fileType].filter(Boolean).join(" "),
+            })}
           </p>
         ) : (
           <ErrorState message={t("admin.hashMismatch")} onRetry={versions.refetch} />

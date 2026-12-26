@@ -11,6 +11,7 @@ import {
   FormActions,
   LoadingState,
   RecordRow,
+  Stack,
   useTranslation,
   useWorkspaceRefresh,
   ValueText,
@@ -159,14 +160,14 @@ export function PlacementReview({
       busy={apply.isPending}
       size="wide"
     >
-      <div className="ui-stack">
+      <Stack>
         {checking ? (
           <LoadingState>{t("review.checking")}</LoadingState>
         ) : preview.isError ? (
           <ErrorState error={preview.error} />
         ) : preview.data ? (
           <>
-            <div className="ui-stack gap-2" role="status">
+            <div className="ui-stack" data-spacing="related" role="status">
               <DetailHeader
                 title={t(
                   expired
@@ -294,7 +295,7 @@ export function PlacementReview({
             )}
             <details>
               <DisclosureSummary>{t("review.fullImpact")}</DisclosureSummary>
-              <div className="ui-stack">
+              <Stack>
                 <DetailList
                   items={[
                     {
@@ -365,7 +366,7 @@ export function PlacementReview({
                     </RecordRow>
                   ))}
                 </ul>
-              </div>
+              </Stack>
             </details>
           </>
         ) : null}
@@ -402,7 +403,7 @@ export function PlacementReview({
                             <PlacementTerms model={model} rows={[term]} />
                           </DisclosureSummary>
                           {open && (
-                            <div className="ui-stack">
+                            <Stack>
                               <PlacementTime
                                 day={String(term.day_of_week)}
                                 slotId={term.time_slot_id}
@@ -425,7 +426,7 @@ export function PlacementReview({
                                 disabled={busy}
                                 onChange={(value) => update(index, k, { room_id: value || null })}
                               />
-                            </div>
+                            </Stack>
                           )}
                         </details>
                       );
@@ -463,7 +464,7 @@ export function PlacementReview({
                     : "commands.apply",
           )}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

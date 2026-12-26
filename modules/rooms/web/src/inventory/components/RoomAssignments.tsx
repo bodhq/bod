@@ -132,7 +132,7 @@ export function RoomAssignments({ room, groups = false }: { room: Row; groups?: 
   };
   const searchLabel = t(groups ? "check.search" : "check.searchBlock");
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         icon={groups ? <Users aria-hidden="true" /> : <CalendarOff aria-hidden="true" />}
         title={t(groups ? "detail.groups" : "check.blocks")}

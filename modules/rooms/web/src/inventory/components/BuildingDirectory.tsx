@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  ItemTitle,
   LoadingState,
   MenuAction,
   NavigationButton,
@@ -20,6 +21,7 @@ import {
   RecordDialog,
   request,
   rowLabel,
+  Stack,
   searchText,
   useConfirm,
   useQueryValue,
@@ -124,7 +126,7 @@ export function BuildingDirectory() {
     </CreateButton>
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
         <PanelHeader variant="page" title={t("copy.buildings")} actions={addBuilding} />
         {campus.length ? (
@@ -170,7 +172,7 @@ export function BuildingDirectory() {
                 return (
                   <section key={floor.id} className="campus-level">
                     <div className="campus-level-heading" {...contextSurface}>
-                      <h3>{floor.name}</h3>
+                      <ItemTitle group>{floor.name}</ItemTitle>
                       {!!floor.rooms.length && (
                         <span className="room-seats">
                           <Users size={16} aria-hidden="true" />
@@ -260,6 +262,6 @@ export function BuildingDirectory() {
           }}
         />
       )}
-    </div>
+    </Stack>
   );
 }

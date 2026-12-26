@@ -7,6 +7,8 @@ import {
   ErrorState,
   FormActions,
   Select,
+  Stack,
+  SupportingText,
   useDiscardChanges,
   useTranslation,
   ValueText,
@@ -221,7 +223,7 @@ export function PlacementDialog({
             <DisclosureSummary>
               {t("placement.otherRooms", { count: peers.length })}
             </DisclosureSummary>
-            <div className="ui-stack">
+            <Stack>
               {peers.map((peer) => (
                 <PlacementRoomSelect
                   key={String(peer.teaching_assignment_id)}
@@ -244,7 +246,7 @@ export function PlacementDialog({
                   }
                 />
               ))}
-            </div>
+            </Stack>
           </details>
         )}
         {!context.membershipAvailable && (
@@ -252,9 +254,7 @@ export function PlacementDialog({
             <ValueText emphasis tone="warning">
               {t("placement.unverified")}
             </ValueText>
-            <p className="text-sm text-(--color-muted-foreground)">
-              {t("placement.unverifiedHint")}
-            </p>
+            <SupportingText>{t("placement.unverifiedHint")}</SupportingText>
           </div>
         )}
         {issues.length > 0 && (
@@ -267,9 +267,9 @@ export function PlacementDialog({
           </div>
         )}
         {advice.map((item) => (
-          <p key={item} className="text-sm text-(--color-warning)">
+          <SupportingText tone="warning" key={item}>
             {item}
-          </p>
+          </SupportingText>
         ))}
         {save.isError && <ErrorState error={save.error} />}
         <FormActions

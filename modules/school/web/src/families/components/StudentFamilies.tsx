@@ -14,7 +14,10 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  RowActions,
   rowLabel,
+  Stack,
+  SupportingText,
   usePageSeries,
   usePermissions,
   useQueryValue,
@@ -65,7 +68,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
       />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("families.title")}
         description={t("families.description")}
@@ -184,26 +187,22 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                   render: (user) => {
                     const relatives = parentsFor(user.id);
                     return relatives.length ? (
-                      <div className="ui-stack">
+                      <Stack>
                         {relatives.map((link) => {
                           const parent = model.byPerson.get(String(link.parent_id));
                           return (
                             <div key={String(link.parent_id)}>
                               <p>{parent ? rowLabel(parent) : t("families.unavailable")}</p>
                               {parent?.email && (
-                                <p className="text-sm text-(--color-muted-foreground) break-all">
+                                <SupportingText className="break-all">
                                   {parent.email}
-                                </p>
+                                </SupportingText>
                               )}
-                              {parent?.phone && (
-                                <p className="text-sm text-(--color-muted-foreground)">
-                                  {parent.phone}
-                                </p>
-                              )}
+                              {parent?.phone && <SupportingText>{parent.phone}</SupportingText>}
                             </div>
                           );
                         })}
-                      </div>
+                      </Stack>
                     ) : (
                       <ValueText>{t("families.unassigned")}</ValueText>
                     );
@@ -227,19 +226,13 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                             {t("registry.navigation")}
                           </NavigationLink>
                         )}
-                        <Button variant="secondary" onClick={() => setAccessId(user.id)}>
-                          {t("familyAccess.open")}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          onClick={() => model.edit(user.id)}
-                          aria-label={moduleI18n.t("school:copy.label", {
-                            value0: t("families.edit"),
-                            value1: rowLabel(user),
-                          })}
-                        >
-                          {t("families.edit")}
-                        </Button>
+                        <RowActions
+                          label={rowLabel(user)}
+                          actions={[
+                            { label: t("familyAccess.open"), onClick: () => setAccessId(user.id) },
+                            { label: t("families.edit"), onClick: () => model.edit(user.id) },
+                          ]}
+                        />
                       </div>
                     )
                   : undefined
@@ -260,7 +253,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
           onClose={model.close}
           busy={save.isPending}
         >
-          <div className="ui-stack">
+          <Stack>
             {selected.recordCode && <PersonCode code={selected.recordCode} />}
             <ValueText>{t("families.selected", { count: model.selectedIds.length })}</ValueText>
             <Input
@@ -286,10 +279,10 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                 label={
                   <span>
                     <span className="block font-medium">{rowLabel(parent)}</span>
-                    <span className="block text-sm text-(--color-muted-foreground) break-all">
+                    <SupportingText as="span" className="block  break-all">
                       {parent.email ?? parent.username}
                       {!parent.is_active ? ` (${t("families.inactive")})` : ""}
-                    </span>
+                    </SupportingText>
                   </span>
                 }
               />
@@ -305,7 +298,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               ) : !model.ready ? (
                 <p role="alert">{t("families.check")}</p>
               ) : (
-                <div className="ui-stack" data-compact="true">
+                <Stack spacing="compact">
                   {model.preview.data?.changes.some((change) => change.operation === "link") && (
                     <ValueText tone="warning" role="alert">
                       {t("families.readWarning")}
@@ -345,7 +338,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                       {t("families.revoked", { count: model.preview.data.revoked_grants })}
                     </ValueText>
                   )}
-                </div>
+                </Stack>
               ))}
             {save.isError && <ErrorState error={save.error} onRetry={model.preview.refetch} />}
             <FormActions
@@ -357,7 +350,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               submitTone={model.preview.data?.revoked_grants ? "danger" : undefined}
               submitLabel={t("families.save")}
             />
-          </div>
+          </Stack>
         </Dialog>
       )}
     </Panel>

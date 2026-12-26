@@ -43,7 +43,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
   if (creating) return <DraftForm grade={grade} onClose={() => setCreating(false)} />;
   if (selected)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           title={t("academic.valueTitle", { value: selected.proposed_value })}
           actions={
@@ -79,7 +79,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
     );
   const start = clampPageOffset(offset, rows.length, 20);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("academic.drafts")}
         actions={<Button onClick={() => setCreating(true)}>{t("academic.createDraft")}</Button>}

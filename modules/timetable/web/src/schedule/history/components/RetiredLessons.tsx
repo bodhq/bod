@@ -9,6 +9,7 @@ import {
   MoreRows,
   NavigationButton,
   RecordRow,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { History } from "lucide-react";
@@ -66,7 +67,7 @@ function RetiredLessons({
       onClose={onClose}
       showCancel
     >
-      <div className="ui-stack">
+      <Stack>
         <DateRangePicker
           label={t("substitute.period")}
           value={period}
@@ -111,7 +112,7 @@ function RetiredLessons({
           pageSize={20}
           onChange={setOffset}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

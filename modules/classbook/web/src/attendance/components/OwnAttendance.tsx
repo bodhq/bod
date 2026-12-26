@@ -5,11 +5,13 @@ import {
   EmptyState,
   ErrorState,
   FormActions,
+  ItemTitle,
   LoadingState,
   NavigationButton,
   Panel,
   PanelHeader,
   Skeleton,
+  Stack,
   Textarea,
   useTranslation,
   ValueGroup,
@@ -51,7 +53,7 @@ export function OwnAttendance({
   } = attendance;
   const canRequest = can("attendance.request");
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("excuses.newTitle")} description={t("excuses.newDescription")} />
       <form
         aria-label={t("excuses.newTitle")}
@@ -86,8 +88,8 @@ export function OwnAttendance({
         ) : attendance.suggest && attendance.recent.isError ? (
           <ErrorState error={attendance.recent.error} onRetry={() => attendance.recent.refetch()} />
         ) : !visible.length && attendance.availableDays.length ? (
-          <div className="ui-stack" data-compact="true">
-            <h3 className="font-semibold">{t("excuses.availableDays")}</h3>
+          <Stack spacing="compact">
+            <ItemTitle>{t("excuses.availableDays")}</ItemTitle>
             <div className="page-actions">
               {attendance.availableDays.map(([date, count]) => (
                 <NavigationButton
@@ -100,7 +102,7 @@ export function OwnAttendance({
                 </NavigationButton>
               ))}
             </div>
-          </div>
+          </Stack>
         ) : !visible.length ? (
           <EmptyState title={t("excuses.noHours")} description={t("excuses.noHoursDescription")} />
         ) : (
@@ -109,7 +111,7 @@ export function OwnAttendance({
               <ValueText>{t("excuses.hourCount", { count: chosen.length })}</ValueText>
               {studentName && <ValueText>{studentName}</ValueText>}
             </ValueGroup>
-            <div className="ui-stack" data-compact="true">
+            <Stack spacing="compact">
               {canRequest && spansDays(eligible) && (
                 <div className="excuse-actions">
                   <LessonSelection
@@ -156,7 +158,7 @@ export function OwnAttendance({
                   </>
                 )}
               </AttendanceHours>
-            </div>
+            </Stack>
           </>
         )}
         {(!!visible.length || !!reason || uncertain) && (

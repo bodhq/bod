@@ -1,7 +1,7 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
-  "finder.startNow": "Odteď na {{minutes}} minut",
+  "finder.startNow": "Odteď {{minutes}} min",
   "finder.period": "Od {{from}} do {{to}}",
   "finder.adjust": "Upravit hledání",
   "finder.backToResults": "Zpět na výsledky",
@@ -72,7 +72,7 @@ export const cs = {
 } as const;
 
 export const en = {
-  "finder.startNow": "Next {{minutes}} minutes",
+  "finder.startNow": "Next {{minutes}} min",
   "finder.period": "From {{from}} to {{to}}",
   "finder.adjust": "Adjust search",
   "finder.backToResults": "Back to results",

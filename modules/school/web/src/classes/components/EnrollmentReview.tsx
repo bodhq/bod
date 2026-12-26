@@ -9,6 +9,7 @@ import {
   dateLabel,
   MoreRows,
   RecordRow,
+  Stack,
   ValueGroup,
   ValueText,
 } from "@bod/core";
@@ -25,7 +26,7 @@ export function EnrollmentReview({ m }: { m: EnrollmentModel }) {
     .sort((a, b) => Number(!!b.conflicts.length) - Number(!!a.conflicts.length))
     .slice(0, offset + 30);
   return (
-    <div className="ui-stack">
+    <Stack>
       <div className="ui-inline-summary">
         <ValueText>
           <DateText value={preview.effective_on} />
@@ -144,6 +145,6 @@ export function EnrollmentReview({ m }: { m: EnrollmentModel }) {
         {m.resolutionChanged && <p role="status">{m.t("enrollment.recheckRequired")}</p>}
       </EnrollmentImpacts>
       <small>{m.t("enrollment.audiences")}</small>
-    </div>
+    </Stack>
   );
 }

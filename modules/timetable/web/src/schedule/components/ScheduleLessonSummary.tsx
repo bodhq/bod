@@ -5,6 +5,7 @@ import {
   DateText,
   DetailList,
   NavigationButton,
+  Stack,
   timeLabel,
   useTranslation,
   ValueGroup,
@@ -50,7 +51,7 @@ export function ScheduleLessonSummary({
     return target ? link(target) : <ValueText>{text}</ValueText>;
   }
   return (
-    <div className="ui-stack">
+    <Stack>
       <ValueGroup className="panel-description">
         <span className="sr-only">{t("detail.when")}</span>
         <ValueText kind="date">
@@ -110,6 +111,6 @@ export function ScheduleLessonSummary({
           },
         ]}
       />
-    </div>
+    </Stack>
   );
 }

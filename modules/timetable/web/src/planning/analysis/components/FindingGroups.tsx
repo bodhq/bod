@@ -35,7 +35,7 @@ export function FindingGroups<T>({
         const start = clampPageOffset(offset, findings.length, pageSize);
         const contentId = `${id}-${index}`;
         return (
-          <li key={key} className="ui-stack gap-2">
+          <li key={key} className="ui-stack" data-spacing="related">
             <PanelHeader
               level="h3"
               title={title}

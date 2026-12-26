@@ -6,7 +6,9 @@ import {
   DateText,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
+  ItemTitle,
   LoadingState,
   LoadMore,
   NavigationButton,
@@ -45,7 +47,7 @@ export function CollectionsView({ institution }: { institution: InstitutionChoic
     );
   const rows = query.data ?? [];
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("admin.collections")}
         description={t("admin.collectionsHint")}
@@ -134,7 +136,7 @@ function CollectionForm({ institution, onClose }: { institution: string; onClose
       }
     >
       <p className="panel-description">{t("admin.manualCollectionHint")}</p>
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Input
           required
           maxLength={100}
@@ -148,10 +150,10 @@ function CollectionForm({ institution, onClose }: { institution: string; onClose
           value={values.day}
           onChange={(day) => set({ ...values, day })}
         />
-      </div>
+      </FormGrid>
       {!!chosen.length && (
         <>
-          <h3>{t("admin.selectedVersions", { count: chosen.length })}</h3>
+          <ItemTitle>{t("admin.selectedVersions", { count: chosen.length })}</ItemTitle>
           <ul className="ui-plain-list">
             {chosen.map((row) => (
               <RecordRow

@@ -12,6 +12,8 @@ import {
   LoadMore,
   NavigationButton,
   SelectionButton,
+  SelectionList,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -49,7 +51,7 @@ export function PendingNotices({
       </NavigationButton>
       {expanded && (
         <>
-          <ul className="ui-plain-list ui-selection-list">
+          <SelectionList>
             {items.map((row) => (
               <li key={row.message_id}>
                 <SelectionButton
@@ -64,7 +66,7 @@ export function PendingNotices({
                 </SelectionButton>
               </li>
             ))}
-          </ul>
+          </SelectionList>
           <LoadMore
             loaded={pending.data?.pages.length ?? 0}
             hasMore={pending.hasNextPage}
@@ -125,7 +127,7 @@ export function MessageAcknowledgement({
           ) : !entries.length ? (
             <EmptyState title={t("notice.none")} />
           ) : (
-            <div className="ui-stack">
+            <Stack>
               <strong>
                 {t("notice.count", {
                   count: entries.filter(([, date]) => date).length,
@@ -146,7 +148,7 @@ export function MessageAcknowledgement({
                     </li>
                   ))}
               </ul>
-            </div>
+            </Stack>
           )}
         </Dialog>
       )}

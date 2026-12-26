@@ -9,6 +9,7 @@ import {
   ErrorState,
   LoadingState,
   NavigationButton,
+  Stack,
   Textarea,
   useTranslation,
   ValueText,
@@ -57,7 +58,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
           }}
         >
           <ContentColumns layout="paired">
-            <div className="ui-stack" data-compact="true">
+            <Stack spacing="compact">
               <ExcuseSummary request={query.data} />
               {query.data.announced_to && (
                 <CloseNotice
@@ -114,8 +115,8 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                   disabled={model.locked || query.isFetching}
                 />
               </DetailSection>
-            </div>
-            <div className="ui-stack" data-compact="true">
+            </Stack>
+            <Stack spacing="compact">
               {!!available.length && (
                 <DetailSection title={t("review.resolution")}>
                   <ChoiceGroup
@@ -193,7 +194,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                   )}
                 </p>
               )}
-            </div>
+            </Stack>
           </ContentColumns>
         </form>
       )}

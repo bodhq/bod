@@ -18,6 +18,7 @@ import {
   resourcePath,
   rowLabel,
   Select,
+  Stack,
   StepProgress,
   TaskPage,
   useQueryValue,
@@ -98,7 +99,7 @@ export function RoomStudio() {
         </div>
       )}
       {hasSelection && pendingRoom ? (
-        <Panel className="ui-stack">
+        <Panel stack>
           <Button variant="secondary" onClick={() => studio.setSelectedId("", { section: "" })}>
             {t(finding ? "finder.backToResults" : "detail.back")}
           </Button>
@@ -119,13 +120,6 @@ export function RoomStudio() {
                       {t("overview.create")}
                     </CreateButton>
                   )}
-                  {!!rooms.length && (
-                    <Button onClick={() => setTool("availability")}>
-                      <CalendarSearch aria-hidden="true" />
-                      {t("directory.find")}
-                    </Button>
-                  )}
-
                   <ActionDropdown
                     contextual
                     lazy
@@ -186,7 +180,14 @@ export function RoomStudio() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <div className="room-filter-toggle">
+                <div className="room-filter-tools">
+                  <NavigationButton
+                    aria-label={t("directory.find")}
+                    title={t("directory.find")}
+                    onClick={() => setTool("availability")}
+                  >
+                    <CalendarSearch aria-hidden="true" />
+                  </NavigationButton>
                   <NavigationButton
                     aria-label={t("directory.filters")}
                     aria-expanded={expanded}
@@ -232,7 +233,7 @@ export function RoomStudio() {
           </Panel>
           {!!directory.length && <RoomList model={studio} />}
           {!rooms.length && (
-            <Panel className="ui-stack">
+            <Panel stack>
               <StepProgress
                 steps={[t("setup.type"), t("setup.room"), t("setup.transfers")]}
                 current={types.length ? 1 : 0}
@@ -256,7 +257,7 @@ export function RoomStudio() {
         onClose={() => setSummaryOpen(false)}
         showCancel
       >
-        <div className="ui-stack">
+        <Stack>
           <ValueGroup>
             <ValueText>{t("types.count", { count: rooms.length })}</ValueText>
             <ValueText tone="success">
@@ -278,7 +279,7 @@ export function RoomStudio() {
               value: rooms.filter((room) => room.room_type_code === row.code).length,
             }))}
           />
-        </div>
+        </Stack>
       </Dialog>
       <TaskPage
         open={typesOpen}

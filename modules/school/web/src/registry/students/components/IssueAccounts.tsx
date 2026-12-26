@@ -9,12 +9,14 @@ import {
   DateText,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
   LoadingState,
   Panel,
   PanelHeader,
   RecordRow,
   Select,
+  Stack,
   StepProgress,
   useConfirm,
   useDiscardChanges,
@@ -151,7 +153,7 @@ export function IssueAccounts({
   const close = useDiscardChanges(changed && !issue.data, busy, onClose);
   const [detail, setDetail] = useState<AccountIssued>();
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t(reactivate ? "correction.reissue" : "registry.issue")} />
       <StepProgress
         label={t("registry.issue")}
@@ -244,7 +246,7 @@ export function IssueAccounts({
               }}
             />
           )}
-          <div className="ui-form-grid">
+          <FormGrid>
             {recipients.map((row, index) => {
               const result = review.data?.rows.get(row.person_id);
               const conflict = result?.conflicts[0];
@@ -289,7 +291,7 @@ export function IssueAccounts({
                 />
               );
             })}
-          </div>
+          </FormGrid>
           {reactivate && ready && (
             <Checkbox
               label={t("correction.recipient")}
@@ -394,7 +396,7 @@ export function Invitation({ id, onClose }: { id: string; onClose: () => void })
   if (invitation.status !== "pending")
     return <p role="status">{t(`registry.invitation.${invitation.status}`)}</p>;
   return (
-    <div className="ui-stack">
+    <Stack>
       <ValueText>
         {t("registry.expires")} <DateText value={invitation.expires_at} includeTime />
       </ValueText>
@@ -448,6 +450,6 @@ export function Invitation({ id, onClose }: { id: string; onClose: () => void })
         </Button>
       </div>
       {(revoke.error || handoff.error) && <ErrorState error={revoke.error ?? handoff.error} />}
-    </div>
+    </Stack>
   );
 }

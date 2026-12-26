@@ -1,8 +1,9 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
-  "allocation.choose": "Kam chcete žáky zařadit?",
-  "allocation.existing": "Do existující třídy",
+  "allocation.choose": "Žáci a třídy",
+  "allocation.importHint": "Načtěte školní seznam a před uložením zkontrolujte změny.",
+  "allocation.existing": "Zařadit do existující třídy",
   "allocation.existingHint": "Zařaďte žáky bez třídy do jedné z připravených tříd.",
   "allocation.new": "Rozdělit do nových tříd",
   "allocation.newHint": "Nastavte kapacity a pravidla. Před uložením zkontrolujte návrh rozdělení.",
@@ -80,7 +81,8 @@ export const cs = {
 } as const;
 
 export const en = {
-  "allocation.choose": "Where should the students be enrolled?",
+  "allocation.choose": "Students and classes",
+  "allocation.importHint": "Import the school roster and review changes before saving.",
   "allocation.existing": "An existing class",
   "allocation.existingHint": "Choose an existing class and enroll students who do not have one.",
   "allocation.new": "Distribute into new classes",

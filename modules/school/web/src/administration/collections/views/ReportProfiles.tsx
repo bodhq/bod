@@ -18,6 +18,7 @@ import {
   Panel,
   PanelHeader,
   Select,
+  Stack,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -49,8 +50,8 @@ export function ReportProfiles({
   const [id, choose] = useState("");
   const current = profiles.data?.find((row) => row.id === id) ?? profiles.data?.[0];
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           title={t("report.profiles")}
           description={t("report.scope")}
@@ -109,7 +110,7 @@ export function ReportProfiles({
         ) : (
           <ProfileApproval key={current.id} profile={current} institution={institution} />
         ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -149,7 +150,7 @@ function Preparation({ institution, profile, open }: Props & { profile: ReportPr
         <ProfileApproval profile={profile} institution={institution} />
       ) : (
         <>
-          <Panel className="ui-stack">
+          <Panel stack>
             <PanelHeader
               title={t("report.codes")}
               description={t("report.codeHint")}

@@ -2,10 +2,12 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   Panel,
   PanelHeader,
   Select,
+  Stack,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -93,9 +95,9 @@ function RegistryAdministration({
       </Panel>
     );
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
-        <div className="ui-form-grid" data-layout="filters">
+        <FormGrid layout="filters">
           <Select
             searchable
             label={t("admin.organization")}
@@ -122,7 +124,7 @@ function RegistryAdministration({
               ))}
             </Select>
           )}
-        </div>
+        </FormGrid>
       </Panel>
       {institutions.isPending ? (
         <Panel>
@@ -156,6 +158,6 @@ function RegistryAdministration({
       ) : (
         <StudyHistory key={institution.id} institution={institution.id} />
       )}
-    </div>
+    </Stack>
   );
 }

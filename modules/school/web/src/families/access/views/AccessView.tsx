@@ -19,6 +19,7 @@ import {
   queryContent,
   RecordRow,
   rowLabel,
+  Stack,
   TextContent,
   usePagedRows,
   useReferenceNames,
@@ -69,7 +70,7 @@ export function FamilyAccessView({
           : t("familyAccess.allRecords");
   return (
     <PanelBoundary>
-      <div className="ui-stack">
+      <Stack>
         <PanelHeader
           variant="page"
           title={rowLabel(student)}
@@ -306,7 +307,7 @@ export function FamilyAccessView({
         {editContext && context.data && (
           <StudentAccessForm context={context.data} onClose={() => setEditContext(false)} />
         )}
-      </div>
+      </Stack>
     </PanelBoundary>
   );
 }

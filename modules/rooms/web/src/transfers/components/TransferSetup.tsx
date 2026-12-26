@@ -10,6 +10,7 @@ import {
   PanelHeader,
   resetPageScroll,
   StepProgress,
+  SupportingText,
   useConfirm,
   useTranslation,
   ValueText,
@@ -119,7 +120,7 @@ export function TransferSetup({
             <h3 ref={heading} tabIndex={-1} className="transfer-step-title">
               {titles[stage]}
             </h3>
-            <p className="text-sm text-(--color-muted-foreground)">
+            <SupportingText>
               {t(
                 stage === 0
                   ? "setup.nameHint"
@@ -127,7 +128,7 @@ export function TransferSetup({
                     ? "setup.planHint"
                     : "setup.reviewHint",
               )}
-            </p>
+            </SupportingText>
           </div>
           {stage === 0 && (
             <Input

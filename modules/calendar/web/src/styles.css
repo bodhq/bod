@@ -2,28 +2,9 @@
   container: program / inline-size;
 }
 .calendar-range {
-  display: grid;
-  width: 24rem;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: end;
-  gap: var(--bod-space-1);
+  flex: 1 1 20rem;
+  max-width: 24rem;
   min-width: 0;
-  max-width: 100%;
-}
-.calendar-direction {
-  display: none;
-}
-@container program (width < 22rem) {
-  .calendar-range {
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .calendar-range > :first-child {
-    grid-column: 1 / -1;
-  }
-  .calendar-direction {
-    display: inline;
-  }
 }
 .calendar-time {
   display: flex;

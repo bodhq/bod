@@ -12,6 +12,7 @@ import {
   FormActions,
   LoadingState,
   NavigationButton,
+  Stack,
   Textarea,
   useDiscardChanges,
   useTranslation,
@@ -179,7 +180,7 @@ export function SubstitutionReview({
       initialFocus="title"
       contentKey={stale || staleRequest ? "stale" : expired ? "expired" : preview.status}
     >
-      <div className="ui-stack">
+      <Stack>
         {stale && !request && <p role="alert">{t("substitute.stale")}</p>}
         {expired && !stale && <p role="alert">{t("commands.expired")}</p>}
         {blocked && (
@@ -199,7 +200,7 @@ export function SubstitutionReview({
           />
         )}
         {request && (
-          <div className="ui-stack">
+          <Stack>
             <div className="page-actions">
               <ValueText
                 emphasis
@@ -216,7 +217,7 @@ export function SubstitutionReview({
               <DateText value={request.created_at} />
             </div>
             {request.decision_note && <p>{request.decision_note}</p>}
-          </div>
+          </Stack>
         )}
         {request ? (
           decisionContext.isPending ? (
@@ -316,7 +317,7 @@ export function SubstitutionReview({
             </NavigationButton>
           </div>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

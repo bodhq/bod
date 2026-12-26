@@ -8,6 +8,7 @@ import {
   DetailList,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
@@ -91,7 +92,7 @@ export function StudyHistory({
   const related = rows.filter((row) => review?.events.has(row.id) && !row.superseded);
   const missing = (review?.events.size ?? 0) - related.length;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("admin.studyHistory")}
         description={t("admin.studyHint")}
@@ -327,7 +328,7 @@ function StudyEventForm({
     >
       <p>{t("admin.studyHint")}</p>
       {initial && <p role="status">{t(blocked ? "transfer.blocked" : "transfer.review")}</p>}
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Select
           disabled={!!initial}
           label={t("admin.eventType")}
@@ -350,8 +351,8 @@ function StudyEventForm({
           value={values.date}
           onChange={(date) => set({ ...values, date })}
         />
-      </div>
-      <div className="ui-form-grid" data-layout="filters">
+      </FormGrid>
+      <FormGrid layout="filters">
         <Input
           maxLength={100}
           label={t("admin.reasonCode")}
@@ -372,7 +373,7 @@ function StudyEventForm({
           value={values.form}
           onChange={(e) => set({ ...values, form: e.target.value })}
         />
-      </div>
+      </FormGrid>
       {values.type === "field_changed" && !values.field.trim() && (
         <p role="status">{t("review.checkField")}</p>
       )}

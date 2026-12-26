@@ -1,6 +1,7 @@
 import {
   LoadingState,
   ModuleLayout,
+  Stack,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -23,14 +24,14 @@ export function ReservationsLoadingView() {
       {view === "series" || view === "mine" ? (
         <LoadingState />
       ) : (
-        <div className="ui-stack">
+        <Stack>
           <ResourceCatalogHeader showFilters />
           <ul className="booking-catalog">
             <PendingResource />
             <PendingResource />
             <PendingResource />
           </ul>
-        </div>
+        </Stack>
       )}
     </ModuleLayout>
   );

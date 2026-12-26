@@ -13,6 +13,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Stack,
   useRecordCatalog,
   useTranslation,
   ValueText,
@@ -147,7 +148,7 @@ export function VersionComparison({
       : t("snapshots.limited");
   });
   const content = (
-    <div className="ui-stack">
+    <Stack>
       <SnapshotSelection model={m} versionId={versionId} />
       {m.before &&
         m.after &&
@@ -219,7 +220,7 @@ export function VersionComparison({
               {!result.total ? (
                 <EmptyState title={t("compare.noChanges")} />
               ) : (
-                <div className="ui-stack">
+                <Stack>
                   <p>
                     {t("compare.pageRange", {
                       first: 1,
@@ -281,7 +282,7 @@ export function VersionComparison({
                       </details>
                     );
                   })}
-                </div>
+                </Stack>
               )}
               {result.differences.length < result.total && (
                 <LoadMore {...m.comparison.continuation} />
@@ -317,10 +318,10 @@ export function VersionComparison({
             </>
           )
         ))}
-    </div>
+    </Stack>
   );
   return embedded ? (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("compare.title")} description={t("snapshots.hint")} />
       {content}
     </Panel>

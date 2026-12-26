@@ -11,6 +11,7 @@ import {
   Panel,
   PanelHeader,
   Select,
+  SelectionList,
   Skeleton,
   useTranslation,
   ValueGroup,
@@ -164,8 +165,9 @@ export function AttendanceReviewView() {
         ) : (
           <MasterDetail
             active={detail}
+            detailKey={active?.id}
             navigation={
-              <ul className="ui-plain-list ui-selection-list" aria-label={t("review.students")}>
+              <SelectionList aria-label={t("review.students")}>
                 {students.map((row) => {
                   const first = row.records[0];
                   return (
@@ -200,7 +202,7 @@ export function AttendanceReviewView() {
                     </PaneItem>
                   );
                 })}
-              </ul>
+              </SelectionList>
             }
           >
             <StudentAttendance key={active?.id} model={model} />

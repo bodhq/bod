@@ -5,9 +5,11 @@ import {
   DetailList,
   DisclosureSummary,
   ErrorState,
+  ItemTitle,
   LoadingState,
   PanelHeader,
   type Row,
+  Stack,
   useRecordQuery,
   useTranslation,
 } from "@bod/core";
@@ -31,7 +33,7 @@ export function GenerationRuleSummary({
     (row) => row.timetable_version_id === model.version.id && Number(row.weight) > 0,
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <PanelHeader
         title={t("generator.rulesTitle")}
         actions={
@@ -65,12 +67,12 @@ export function GenerationRuleSummary({
           if (!codes.length && category === "preferences")
             return <p key={category}>{t("generator.noPreferences")}</p>;
           return (
-            <section className="ui-stack gap-2" key={category}>
-              <h3 className="font-semibold">{t(`priority.${category}`)}</h3>
+            <section className="ui-stack" data-spacing="related" key={category}>
+              <ItemTitle group>{t(`priority.${category}`)}</ItemTitle>
               {category === "required" && (
                 <details>
                   <DisclosureSummary>{t("generator.hardRules")}</DisclosureSummary>
-                  <ul className="ui-stack gap-1 text-sm">
+                  <ul className="ui-stack text-sm" data-spacing="label">
                     {(["collisions", "coverage", "availability", "transfers"] as const).map(
                       (rule) => (
                         <li key={rule}>{t(`priority.required.${rule}`)}</li>
@@ -87,7 +89,7 @@ export function GenerationRuleSummary({
                       key: code,
                       label: t(`priority.${code}`),
                       value: (
-                        <div className="ui-stack gap-2">
+                        <Stack spacing="related">
                           {matching.map((row) => {
                             const params = (row.parameters ?? {}) as Row;
                             const assignment = model.assignments.find(
@@ -117,7 +119,7 @@ export function GenerationRuleSummary({
                               </p>
                             );
                           })}
-                        </div>
+                        </Stack>
                       ),
                     };
                   })}
@@ -127,6 +129,6 @@ export function GenerationRuleSummary({
           );
         })
       )}
-    </div>
+    </Stack>
   );
 }

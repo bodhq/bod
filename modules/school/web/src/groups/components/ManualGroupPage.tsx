@@ -13,6 +13,8 @@ import {
   PanelHeader,
   rowLabel,
   Select,
+  Stack,
+  SupportingText,
   TaskPage,
   useDiscardChanges,
   useTranslation,
@@ -105,7 +107,7 @@ export function ManualGroupPage({ model }: { model: Model }) {
       onClose={close}
       title={t(review ? "manual.reviewTitle" : "manual.title")}
     >
-      <div className="ui-stack" data-compact="true">
+      <Stack spacing="compact">
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label={t("manual.name")}
@@ -206,7 +208,7 @@ export function ManualGroupPage({ model }: { model: Model }) {
               />
               {reviewContext.membershipAvailable ? (
                 overlaps.length ? (
-                  <ul className="mt-3 divide-y divide-(--color-border)">
+                  <ul className="mt-3">
                     {overlaps.map(({ group, count }) => (
                       <li
                         key={String(group.id)}
@@ -221,7 +223,9 @@ export function ManualGroupPage({ model }: { model: Model }) {
                   <p className="mt-3 text-sm">{t("manual.noOverlaps")}</p>
                 )
               ) : (
-                <p className="mt-3 text-sm text-(--color-warning)">{t("manual.unknownOverlaps")}</p>
+                <SupportingText tone="warning" className="mt-3">
+                  {t("manual.unknownOverlaps")}
+                </SupportingText>
               )}
             </Panel>
           </div>
@@ -249,7 +253,7 @@ export function ManualGroupPage({ model }: { model: Model }) {
               : t("manual.review", { count: chosen.length })
           }
         />
-      </div>
+      </Stack>
     </TaskPage>
   );
 }

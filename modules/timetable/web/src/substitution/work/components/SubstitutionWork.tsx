@@ -3,6 +3,7 @@ import {
   DateText,
   DisclosureSummary,
   ErrorState,
+  ItemTitle,
   LoadingState,
   LoadMore,
   RecordRow,
@@ -33,7 +34,7 @@ export function SubstitutionWork({ from, to }: { from: string; to: string }) {
       </DisclosureSummary>
       {data.extra_lessons.length > 0 && (
         <>
-          <h3>{t("work.extras")}</h3>
+          <ItemTitle>{t("work.extras")}</ItemTitle>
           <ul className="ui-plain-list">
             {data.extra_lessons.map((row) => (
               <RecordRow
@@ -61,7 +62,7 @@ export function SubstitutionWork({ from, to }: { from: string; to: string }) {
       )}
       {data.unavailability.length > 0 && (
         <>
-          <h3>{t("work.unavailable")}</h3>
+          <ItemTitle>{t("work.unavailable")}</ItemTitle>
           <ul className="ui-plain-list">
             {data.unavailability.map((row) => (
               <RecordRow key={`${row.kind}:${row.id}`} title={row.resource_name}>

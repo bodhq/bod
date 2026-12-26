@@ -33,7 +33,7 @@ export function CodeLists() {
   const rows = detail?.entries ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={detail ? `${detail.code_list}: ${detail.version_label}` : t("admin.codeLists")}
         description={t("admin.codeListsHint")}

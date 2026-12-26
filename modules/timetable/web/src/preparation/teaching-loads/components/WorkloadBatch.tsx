@@ -8,11 +8,13 @@ import {
   Checkbox,
   CommandForm,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   MoreRows,
   RecordRow,
   SelectionPicker,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -166,12 +168,12 @@ export function WorkloadBatch({
       {preview.isPending && <LoadingState layout="detail" />}
       {preview.error && <ErrorState error={preview.error} onRetry={() => preview.mutate(body)} />}
       {!preview.isPending && !preview.error && !result && !initial.current && (
-        <div className="ui-stack">
+        <Stack>
           <p role="alert">{t("loads.recheck")}</p>
           <Button type="button" onClick={review}>
             {t("loads.retryPreview")}
           </Button>
-        </div>
+        </Stack>
       )}
       {result && (
         <>
@@ -282,7 +284,7 @@ export function WorkloadBatch({
                         : t("workload.selected", { count: ids.length })}
                     </strong>
                     <p>{t("workload.hint")}</p>
-                    <div className="ui-form-grid">
+                    <FormGrid>
                       {weeks.map((week) => {
                         const id = String(week.id);
                         return (
@@ -300,7 +302,7 @@ export function WorkloadBatch({
                           />
                         );
                       })}
-                    </div>
+                    </FormGrid>
                     {!ids.length && <p role="status">{t("workload.needSelection")}</p>}
                     {valid && !changes.length && <p>{t("workload.same")}</p>}
                   </>

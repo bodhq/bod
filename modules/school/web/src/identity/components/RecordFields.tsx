@@ -1,7 +1,7 @@
 import type { CorrectionRead, FieldRead, IdentityValueWritable } from "@bod/api-client";
 import type { Field } from "../api";
 
-import { ChoiceGroup, DateText, Input, useTranslation, ValueText } from "@bod/core";
+import { ChoiceGroup, DateText, Input, Stack, useTranslation, ValueText } from "@bod/core";
 
 import {
   PersonalIdField,
@@ -65,7 +65,7 @@ export function ValueEditor({
 export function RecordSummary({ record }: { record: FieldRead }) {
   const { t } = useTranslation("school");
   return (
-    <div className="ui-stack">
+    <Stack>
       <strong>
         {!record.can_check
           ? t("correction.restricted")
@@ -95,7 +95,7 @@ export function RecordSummary({ record }: { record: FieldRead }) {
           {t("correction.until")} <DateText value={record.valid_until} />
         </p>
       )}
-    </div>
+    </Stack>
   );
 }
 // pro shrnuti zadosti, hodnoty puvodniho zaznamu zobraz oddelene.

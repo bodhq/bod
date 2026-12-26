@@ -9,6 +9,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  Stack,
   Textarea,
   useDiscardChanges,
   useTranslation,
@@ -42,7 +43,7 @@ export function TeacherRequestForm({
     [m.dirty, m.save.isPending, onStateChange],
   );
   return (
-    <Panel className="ui-stack" data-compact="true">
+    <Panel stack="compact">
       <div className="ui-master-detail-compact">
         <BackButton
           label={t("requests.back")}
@@ -64,7 +65,7 @@ export function TeacherRequestForm({
         ]}
       />
       {m.kind === "move" && (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           {lesson.change_type === "modified" && <p>{t("requests.preserveAssignment")}</p>}
           <DatePicker
             label={t("requests.date")}
@@ -93,7 +94,7 @@ export function TeacherRequestForm({
               </p>
             </>
           )}
-        </div>
+        </Stack>
       )}
       {m.kind === "cancel" && <p className="panel-description">{t("requests.approval")}</p>}
       <Textarea

@@ -18,6 +18,7 @@ import {
   PanelToolbar,
   RecordDialog,
   rowLabel,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { ListFilter, School, Split, UsersRound } from "lucide-react";
@@ -79,7 +80,7 @@ export function PlanningGroups({
     );
   if (data.loading || data.errors.length)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
         {data.loading ? (
           <LoadingState>{moduleI18n.t("school:copy.loadingGroupMembership")}</LoadingState>
@@ -175,7 +176,7 @@ export function PlanningGroups({
           active={studio.detailOpen}
           detailKey={String(selected?.id ?? "")}
           navigation={
-            <Panel className="ui-stack" data-compact="true">
+            <Panel stack="compact">
               {!filters && createButton}
               <GroupDirectory
                 key={String(scope.defaults.school_year_id)}
@@ -186,7 +187,7 @@ export function PlanningGroups({
             </Panel>
           }
         >
-          <div className="ui-stack" data-compact="true">
+          <Stack spacing="compact">
             <div className="ui-master-detail-compact">
               <BackButton
                 label={t("groups.all")}
@@ -199,10 +200,10 @@ export function PlanningGroups({
             ) : (
               empty
             )}
-          </div>
+          </Stack>
         </MasterDetail>
       ) : (
-        <Panel className="ui-stack">
+        <Panel stack>
           {!filters && createButton}
           {empty}
         </Panel>

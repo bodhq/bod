@@ -5,6 +5,7 @@ import {
   ErrorState,
   FormActions,
   RecordRow,
+  Stack,
   StepProgress,
   TaskPage,
   Textarea,
@@ -74,7 +75,7 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
       busy={pending}
       contentKey={confirm.isSuccess ? "result" : snapshot ? "preview" : "selection"}
     >
-      <div className="ui-stack">
+      <Stack>
         {confirm.isSuccess ? (
           <>
             <p role="status">{t("registry.done", { count: confirm.data.students.length })}</p>
@@ -192,7 +193,7 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
             />
           </>
         )}
-      </div>
+      </Stack>
     </TaskPage>
   );
 }

@@ -52,7 +52,6 @@
     touch-action: none;
     height: clamp(29rem, calc(100dvh - 26rem), 45rem);
     background: var(--color-surface-200);
-    border-block-start: 1px solid var(--color-border);
     overscroll-behavior: contain;
   }
   .school-canvas-viewport:focus-visible {
@@ -106,7 +105,6 @@
     cursor: var(--cursor-move, move);
   }
   .school-floor {
-    border-block-start: 1px solid var(--color-border);
     padding: var(--bod-space-1) var(--bod-space-3) var(--bod-space-2);
   }
   .school-room-chips {

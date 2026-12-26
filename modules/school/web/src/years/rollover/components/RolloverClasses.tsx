@@ -6,11 +6,13 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   MoreRows,
   NavigationButton,
   rowLabel,
   Select,
+  Stack,
   searchText,
   useTranslation,
   ValueGroup,
@@ -53,7 +55,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
   const start = clampPageOffset(offset, total, m.pageSize);
 
   return (
-    <div className="ui-stack">
+    <Stack>
       <ViewSwitcher
         label={t("rollover.mapping")}
         value={view}
@@ -96,7 +98,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                   : t("rollover.additionalTarget", { source: sourceName(row.source_class_id) })
               }
             >
-              <div className="ui-stack">
+              <Stack>
                 {row.default_for_source && (
                   <ChoiceGroup
                     label={t("rollover.classOutcome")}
@@ -116,7 +118,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                   </p>
                 )}
                 {row.outcome === "transfer" && (
-                  <div className="ui-form-grid">
+                  <FormGrid>
                     <Input
                       id={`rollover-target-${row.key}`}
                       label={t("rollover.targetName")}
@@ -165,7 +167,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                         </option>
                       ))}
                     </Select>
-                  </div>
+                  </FormGrid>
                 )}
                 {row.outcome === "transfer" &&
                   (row.default_for_source ? (
@@ -191,7 +193,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                       {t("rollover.removeTarget", { name: row.target_name })}
                     </NavigationButton>
                   ))}
-              </div>
+              </Stack>
             </DetailSection>
           ))
         : students.slice(0, start + m.pageSize).map((row) => {
@@ -275,6 +277,6 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
           </NavigationButton>
         </DetailSection>
       )}
-    </div>
+    </Stack>
   );
 }

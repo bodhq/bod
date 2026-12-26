@@ -4,10 +4,12 @@ import type { ReactNode } from "react";
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import {
+  ItemTitle,
   NavigationButton,
   Panel,
   PanelHeader,
   rowLabel,
+  Stack,
   Tooltip,
   useTranslation,
   ValueText,
@@ -71,7 +73,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
   });
   return (
     <section className="room-floor" aria-label={floor.name || undefined}>
-      {floor.name && <h3>{floor.name}</h3>}
+      {floor.name && <ItemTitle group>{floor.name}</ItemTitle>}
       <div className="room-floor-layout" data-map={!!placed.length || undefined}>
         {placed.length > 0 && (
           <figure
@@ -170,7 +172,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
 export function RoomList({ model }: { model: Model }) {
   const { t } = useTranslation("rooms");
   return (
-    <div className="ui-stack">
+    <Stack>
       {model.directory.map((area) => (
         <Panel className="room-building" key={area.id}>
           <PanelHeader
@@ -189,6 +191,6 @@ export function RoomList({ model }: { model: Model }) {
           ))}
         </Panel>
       ))}
-    </div>
+    </Stack>
   );
 }

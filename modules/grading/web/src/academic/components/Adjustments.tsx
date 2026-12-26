@@ -28,6 +28,7 @@ import { schoolRole } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { lastPeriodDay } from "../../assessments/period";
 import { academicQueries, useAcademicActions } from "../api";
 
 export function Adjustments({ grade }: { grade: GradeRead }) {
@@ -61,7 +62,7 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
     );
   const start = clampPageOffset(offset, rows.length, 20);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("academic.adjustments")}
         actions={
@@ -148,7 +149,7 @@ function AdjustmentForm({
   const actions = useAcademicActions();
   const [v, set] = useState({
     from: grade.period_from,
-    to: addDays(grade.period_to, -1),
+    to: lastPeriodDay(grade),
     all: false,
     instructions: "",
     source: "",

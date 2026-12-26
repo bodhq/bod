@@ -9,6 +9,7 @@ import {
   PanelHeader,
   RecordRow,
   rowLabel,
+  Stack,
   useRecordScope,
   useTranslation,
   ValueText,
@@ -66,7 +67,7 @@ export function StartTimetable({
         ? t(`planner.task.${missing}`)
         : t(onCreate ? "planner.emptyDraftHint" : "planner.inputsHint");
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t(title)}
@@ -99,7 +100,10 @@ export function StartTimetable({
           </>
         }
       />
-      <h2>{t("planner.progress", { completed, total: requirements.length })}</h2>
+      <PanelHeader
+        level="h3"
+        title={t("planner.progress", { completed, total: requirements.length })}
+      />
       <ul className="ui-plain-list">
         {requirements.map((id) => {
           const state = ready[id];
@@ -124,8 +128,8 @@ export function StartTimetable({
           );
         })}
       </ul>
-      <div className="ui-stack" data-compact="true">
-        <h2>{t("planner.optional")}</h2>
+      <Stack spacing="compact">
+        <PanelHeader level="h3" title={t("planner.optional")} />
         <div className="page-actions">
           <NavigationButton size="default" onClick={() => onPrepare("blocks")}>
             {t("planner.step.blocks")}
@@ -134,7 +138,7 @@ export function StartTimetable({
             {t("planner.step.calendar")}
           </NavigationButton>
         </div>
-      </div>
+      </Stack>
     </Panel>
   );
 }

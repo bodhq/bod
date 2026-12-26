@@ -9,6 +9,7 @@ import {
   Panel,
   PanelHeader,
   queryContent,
+  Stack,
   TextContent,
   usePageCommands,
   useTranslation,
@@ -37,8 +38,8 @@ export function AssignmentBoard({
       : undefined,
   );
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={t("pageTitle")}
@@ -74,7 +75,7 @@ export function AssignmentBoard({
               />
             </Panel>
           ) : (
-            <div className="ui-stack">
+            <Stack>
               {model.groups.map((group) => (
                 <Panel key={group.id} className="ui-stack assignment-lane">
                   <PanelHeader
@@ -180,10 +181,10 @@ export function AssignmentBoard({
                   </ul>
                 </Panel>
               ))}
-            </div>
+            </Stack>
           )
         }
       </AsyncContent>
-    </div>
+    </Stack>
   );
 }

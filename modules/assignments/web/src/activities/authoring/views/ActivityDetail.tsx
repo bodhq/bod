@@ -12,6 +12,7 @@ import {
   PanelHeader,
   RecordAttachments,
   RecordShareButton,
+  Stack,
   useConfirm,
   useTranslation,
   ViewSwitcher,
@@ -91,8 +92,8 @@ export function ActivityDetail({
       />
     );
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={activity.title}
@@ -245,6 +246,6 @@ export function ActivityDetail({
           onGrade={(result, name, offset) => setGrading({ result, name, offset })}
         />
       )}
-    </div>
+    </Stack>
   );
 }

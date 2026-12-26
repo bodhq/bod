@@ -38,7 +38,7 @@ export function ExcuseInbox() {
   } = useExcuseInbox();
   return (
     <section className="ui-stack" aria-label={moduleI18n.t("classbook:copy.requestsToProcess")}>
-      <Panel as="div" className="ui-stack">
+      <Panel as="div" stack>
         <PanelHeader
           variant="page"
           title={moduleI18n.t("classbook:copy.excuseRequestsToProcess")}

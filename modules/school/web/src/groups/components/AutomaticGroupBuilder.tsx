@@ -10,7 +10,9 @@ import {
   dateLabel,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
+  ItemTitle,
   LoadingState,
   i18n as moduleI18n,
   NavigationButton,
@@ -18,6 +20,8 @@ import {
   PanelHeader,
   rowLabel,
   Select,
+  Stack,
+  SupportingText,
   TaskPage,
   useDiscardChanges,
   useTranslation,
@@ -108,7 +112,7 @@ export function AutomaticGroupBuilder({
       onClose={close}
       title={t(review ? "copy.reviewBeforeCreating" : "copy.createGroupsAutomatically")}
     >
-      <div className="ui-stack">
+      <Stack>
         {queries.some((query) => query.isLoading) ? (
           <LoadingState>{moduleI18n.t("school:copy.loadingDivisionRules")}</LoadingState>
         ) : queries.some((query) => query.isError) ? (
@@ -149,7 +153,7 @@ export function AutomaticGroupBuilder({
                     )}
                   </div>
                 )}
-                <div className="grid gap-3 sm:grid-cols-2">
+                <FormGrid>
                   <Select
                     searchable
                     label={moduleI18n.t("school:copy.sourceClass")}
@@ -184,7 +188,7 @@ export function AutomaticGroupBuilder({
                       setConfirmRecompute(false);
                     }}
                   />
-                </div>
+                </FormGrid>
                 {classroom && (
                   <>
                     <ChoiceGroup
@@ -230,10 +234,8 @@ export function AutomaticGroupBuilder({
                       )}
                     </div>
                     <div className="space-y-3">
-                      <h3 className="font-semibold">
-                        {moduleI18n.t("school:copy.resultingGroups")}
-                      </h3>
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <ItemTitle>{moduleI18n.t("school:copy.resultingGroups")}</ItemTitle>
+                      <FormGrid>
                         {Array.from({ length: groupCount }, (_, index) => (
                           <Input
                             key={groupKey(index)}
@@ -247,7 +249,7 @@ export function AutomaticGroupBuilder({
                             }
                           />
                         ))}
-                      </div>
+                      </FormGrid>
                       {!uniqueNames && (
                         <ValueText tone="warning">{t("automatic.duplicate")}</ValueText>
                       )}
@@ -255,18 +257,18 @@ export function AutomaticGroupBuilder({
                         <ValueText tone="warning">{t("automatic.tooFew")}</ValueText>
                       )}
                       {existing && groupCount < 2 && (
-                        <p className="text-sm text-(--color-warning)">
+                        <SupportingText tone="warning">
                           {moduleI18n.t("school:copy.thisDivisionHasFewerThanTwoTarget")}
-                        </p>
+                        </SupportingText>
                       )}
                     </div>
                     {["specialization", "study_field"].includes(selectedMethod) && (
                       <div className="space-y-3">
-                        <h3 className="font-semibold">
+                        <ItemTitle>
                           {selectedMethod === "study_field"
                             ? moduleI18n.t("school:copy.targetGroupsForFieldsOfStudy")
                             : moduleI18n.t("school:copy.targetGroupsForSpecialisations")}
-                        </h3>
+                        </ItemTitle>
                         {specializationIds.filter(Boolean).map((id) => (
                           <Select
                             key={id}
@@ -298,9 +300,9 @@ export function AutomaticGroupBuilder({
                           </Select>
                         ))}
                         {uncovered && (
-                          <p role="alert" className="text-sm text-(--color-warning)">
+                          <SupportingText tone="warning" role="alert">
                             {moduleI18n.t("school:copy.someStudentsHaveNoFieldSpecialisationOr")}
-                          </p>
+                          </SupportingText>
                         )}
                       </div>
                     )}
@@ -309,7 +311,7 @@ export function AutomaticGroupBuilder({
               </>
             )}
             {review && (
-              <Panel as="div" className="ui-stack">
+              <Panel as="div" stack>
                 <PanelHeader
                   level="h3"
                   title={t("automatic.summary", { name: title, date: dateLabel(day) })}
@@ -389,7 +391,7 @@ export function AutomaticGroupBuilder({
             />
           </>
         )}
-      </div>
+      </Stack>
     </TaskPage>
   );
 }

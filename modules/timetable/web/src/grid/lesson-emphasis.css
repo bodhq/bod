@@ -1,0 +1,18 @@
+@layer components {
+  .timetable-lesson[data-dimmed]
+    .timetable-lesson-content:not(:hover, :focus-visible, [aria-expanded="true"]) {
+    color: var(--color-text-secondary);
+    background: var(--theme-surface-200);
+  }
+  .timetable-board[data-compact]:has([data-dimmed])
+    .timetable-lesson:not([data-dimmed], [data-selected])
+    .timetable-lesson-content:not(:hover) {
+    background: var(--selection-background);
+    box-shadow: inset 0 0 0 1px var(--selection-border);
+  }
+  .timetable-board:not([data-compact]):has([data-dimmed])
+    .timetable-lesson:not([data-dimmed])
+    .timetable-lesson-content {
+    box-shadow: inset 0 0 0 2px var(--color-primary-accessible);
+  }
+}

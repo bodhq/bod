@@ -12,6 +12,7 @@ import {
   LoadingState,
   i18n as moduleI18n,
   NavigationLink,
+  Stack,
   useTranslation as useModuleTranslation,
   ValueGroup,
   ValueText,
@@ -181,7 +182,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
     </ul>
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <ScheduleLessonSummary
         targets={targets}
         lesson={lesson}
@@ -361,6 +362,6 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
           </DetailSection>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

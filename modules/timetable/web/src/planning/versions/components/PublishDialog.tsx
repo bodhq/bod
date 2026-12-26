@@ -10,6 +10,7 @@ import {
   ErrorState,
   FormActions,
   NavigationButton,
+  Stack,
   useAuthStore,
   useTranslation,
   useWorkspaceRefresh,
@@ -90,7 +91,7 @@ export function PublishDialog({
       busy={publish.isPending}
       size="wide"
     >
-      <div className="ui-stack">
+      <Stack>
         <DetailList
           items={[
             { key: "plan", label: t("publication.plan"), value: snapshot.overview.plan.name },
@@ -157,7 +158,7 @@ export function PublishDialog({
           submitLabel={t("studio.publish")}
           onSubmit={() => publish.mutate()}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

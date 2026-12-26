@@ -5,6 +5,7 @@ import {
   Checkbox,
   ContentColumns,
   Input,
+  ItemTitle,
   MenuAction,
   NavigationButton,
   searchText,
@@ -307,7 +308,7 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
     <section className="attendance-roster" aria-label={t("copy.lessonAttendance")}>
       <div className="attendance-heading">
         <div>
-          <h3 className="font-semibold">{t("journal.roster")}</h3>
+          <ItemTitle>{t("journal.roster")}</ItemTitle>
           <ValueGroup role="status" className="attendance-summary">
             <ValueText>
               {t("journal.present", { count: count.present, total: participants.length })}

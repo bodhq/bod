@@ -16,7 +16,7 @@ export function PublishedAttemptGrades({
     .filter(({ href }) => href.startsWith("/app/"));
   if (!grades.length) return null;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("attempts.publishedGrades", { number })} />
       <ul className="ui-plain-list">
         {grades.map(({ id, href }, index) => {

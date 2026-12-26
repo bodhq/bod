@@ -7,6 +7,7 @@ import {
   ErrorState,
   FormActions,
   NavigationButton,
+  Stack,
   Textarea,
   useTranslation,
   ValueText,
@@ -40,7 +41,7 @@ export function AttendanceDecision({
     unresolved: t("review.markUnresolved"),
   };
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       {model.canDecide && !model.uncertain && (
         <DetailSection title={t("review.resolution")}>
           <ChoiceGroup
@@ -107,6 +108,6 @@ export function AttendanceDecision({
         pending={model.pending}
         dirty={dirty && !model.uncertain}
       />
-    </div>
+    </Stack>
   );
 }

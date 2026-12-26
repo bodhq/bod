@@ -18,6 +18,7 @@ import {
   queryContent,
   RecordRow,
   Select,
+  Stack,
   SwitchField,
   schoolInstant,
   usePermissions,
@@ -62,7 +63,7 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
   const [editing, setEditing] = useState<DelegationRead | "new" | null>(null);
   const manage = !readOnly && can("classbook.manage");
   const content = (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("delegations.hint")}</p>
       <AsyncList
         state={queryContent(query)}
@@ -139,7 +140,7 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
           onClose={() => setEditing(null)}
         />
       )}
-    </div>
+    </Stack>
   );
   return readOnly ? (
     content

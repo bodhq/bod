@@ -8,6 +8,7 @@ import {
   DisclosureSummary,
   LoadMore,
   RecordRow,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -39,9 +40,9 @@ export function TransferReview({
   const frozen = setup.save.submittedAt > 0;
   const missing = setup.coverage.find((item) => item.counts.missing > 0);
   return (
-    <div className="ui-stack">
+    <Stack>
       {saved.length > 0 && !!setup.plan.buildings.length && (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <ChoiceGroup<typeof setup.recalculation>
             label={t("review.scope")}
             showLabel
@@ -71,7 +72,7 @@ export function TransferReview({
                     : "plan.keepExistingHint",
             )}
           </p>
-        </div>
+        </Stack>
       )}
       <ValueGroup>
         <ValueText tone={setup.missing ? "warning" : "success"}>
@@ -188,11 +189,11 @@ export function TransferReview({
       )}
       <details>
         <DisclosureSummary>{t("review.coverage")}</DisclosureSummary>
-        <div className="ui-stack">
+        <Stack>
           <TransferLegend />
           <TransferCoverage coverage={setup.coverage} onSelect={frozen ? undefined : onInspect} />
-        </div>
+        </Stack>
       </details>
-    </div>
+    </Stack>
   );
 }

@@ -6,10 +6,12 @@ import {
   Checkbox,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
   i18n as moduleI18n,
   rowLabel,
   Select,
+  SupportingText,
   TaskPage,
   useConfirm,
   useTranslation as useModuleTranslation,
@@ -138,7 +140,7 @@ export function RoomEditor({
               : moduleI18n.t("rooms:copy.outOfService")}
           </ValueText>
         </section>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <FormGrid>
           <Input
             label={moduleI18n.t("rooms:copy.code")}
             placeholder={moduleI18n.t("rooms:copy.forExample201")}
@@ -156,7 +158,7 @@ export function RoomEditor({
             disabled={save.isPending}
             onChange={(event) => setName(event.target.value)}
           />
-        </div>
+        </FormGrid>
         <Select
           label={moduleI18n.t("rooms:copy.roomType")}
           required
@@ -173,9 +175,9 @@ export function RoomEditor({
           ))}
         </Select>
         {!types.length && (
-          <p className="text-sm text-(--color-warning)">
+          <SupportingText tone="warning">
             {moduleI18n.t("rooms:copy.createARoomTypeInTheRoom")}
-          </p>
+          </SupportingText>
         )}
         <Input
           label={moduleI18n.t("rooms:copy.capacity")}

@@ -1,6 +1,6 @@
 import type { SubstituteRecommendations } from "@bod/api-client";
 
-import { DetailList, DisclosureSummary, useTranslation } from "@bod/core";
+import { DetailList, DisclosureSummary, Stack, useTranslation } from "@bod/core";
 
 import { rejectionSummary, rejectionTitle } from "../../reasons";
 
@@ -15,7 +15,7 @@ export function RecommendationSummary({ result }: { result: SubstituteRecommenda
           <DisclosureSummary>
             {t("substitute.rejections", { count: result.evaluated_candidates })}
           </DisclosureSummary>
-          <div className="ui-stack">
+          <Stack>
             <DetailList
               items={reasons.map(([code, count]) => ({
                 key: code,
@@ -24,7 +24,7 @@ export function RecommendationSummary({ result }: { result: SubstituteRecommenda
               }))}
             />
             <p>{t("substitute.overlap")}</p>
-          </div>
+          </Stack>
         </details>
       ) : (
         <p>{t("substitute.evaluated", { count: result.evaluated_candidates })}</p>

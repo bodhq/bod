@@ -15,6 +15,7 @@ import {
   NavigationButton,
   Panel,
   SelectionButton,
+  SelectionList,
   Tooltip,
   useActiveNavigation,
   useTranslation,
@@ -265,7 +266,7 @@ function TeamGroup({
       </div>
       {open &&
         (channels.length ? (
-          <ul className="ui-plain-list ui-selection-list">
+          <SelectionList>
             {channels.map((channel) => {
               const conversation = activity.get(channel.conversation_id);
               const unread = conversation?.unread_count ?? 0;
@@ -313,7 +314,7 @@ function TeamGroup({
                 </li>
               );
             })}
-          </ul>
+          </SelectionList>
         ) : loading ? (
           <LoadingState layout="inline" />
         ) : canEdit ? (

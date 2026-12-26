@@ -10,10 +10,12 @@ import {
   DisclosureSummary,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
   Select,
   SettingRow,
   SettingsList,
+  Stack,
   SwitchField,
   TimePicker,
   useConfirm,
@@ -230,7 +232,7 @@ export function PriorityEditor({
             />
           )}
           {code === "lunch_break" && (
-            <div className="ui-stack" data-compact="true">
+            <Stack spacing="compact">
               <ChoiceGroup
                 showLabel
                 label={t("priority.lunchAudience")}
@@ -271,10 +273,10 @@ export function PriorityEditor({
                   ),
                 )}
               </Select>
-              <div className="ui-form-grid">
+              <FormGrid>
                 {time("window_start", true)}
                 {time("window_end", true)}
-              </div>
+              </FormGrid>
               {number("duration_minutes", 1, 180)}
               <p className="field-description">{t("priority.lunchTimingHint")}</p>
               {showLunchExample && (
@@ -290,7 +292,7 @@ export function PriorityEditor({
                   </strong>
                 </SettingRow>
               )}
-            </div>
+            </Stack>
           )}
           {code !== "lunch_break" && "scope" in parameters && (
             <ChoiceGroup
@@ -311,10 +313,10 @@ export function PriorityEditor({
               {"student_weight" in definition.parameters && parameters.scope !== "teacher" && (
                 <details>
                   <DisclosureSummary>{t("priority.studentGapImportance")}</DisclosureSummary>
-                  <div className="ui-stack">
+                  <Stack>
                     <p>{t("priority.studentGapHint")}</p>
                     {number("student_weight", 1, 1000)}
-                  </div>
+                  </Stack>
                 </details>
               )}
             </>
@@ -346,10 +348,10 @@ export function PriorityEditor({
             </>
           )}
           {code === "spread_subjects" && (
-            <div className="ui-form-grid">
+            <FormGrid>
               {number("min_day_distance", 1, 6)}
               {number("max_periods_per_day", 1, 16)}
-            </div>
+            </FormGrid>
           )}
           {["teaching_time", "prefer_room"].includes(code) && (
             <>
@@ -377,10 +379,10 @@ export function PriorityEditor({
             reference("teacher_id", teachers)}
           {["teacher_time", "teaching_time"].includes(code) && (
             <>
-              <div className="ui-form-grid">
+              <FormGrid>
                 {time("earliest_start")}
                 {time("latest_end")}
-              </div>
+              </FormGrid>
               <fieldset className="ui-field">
                 <legend>{t("priority.days")}</legend>
                 <div className="planner-rule-weekdays">

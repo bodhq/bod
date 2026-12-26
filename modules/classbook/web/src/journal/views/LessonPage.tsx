@@ -17,6 +17,7 @@ import {
   ResourceManager,
   SaveBar,
   SaveStatus,
+  SupportingText,
   schoolDay,
   Textarea,
   useConfirm,
@@ -297,9 +298,7 @@ export function LessonPage({
                 : t("copy.noLessonTopicHasBeenRecordedYet"))}
           </p>
           {current?.note && (
-            <p className="whitespace-pre-wrap text-sm text-(--color-muted-foreground)">
-              {current.note}
-            </p>
+            <SupportingText className="whitespace-pre-wrap">{current.note}</SupportingText>
           )}
           {current &&
             !writable &&

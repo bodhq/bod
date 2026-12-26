@@ -13,6 +13,7 @@ import {
   Select,
   SettingRow,
   SettingsList,
+  Stack,
   useAuthUser,
   useConfirm,
   useTranslation,
@@ -73,7 +74,7 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
   const member = candidates.find((candidate) => candidate.user_id === selected);
   const action = t(transfer ? "transferTeam" : "addOwner");
   return (
-    <div className="ui-stack">
+    <Stack>
       <PanelHeader variant="page" title={team.name} description={t("ownerAccess")} />
       <SettingsList>
         <SettingRow title={t("ownersTab")}>
@@ -161,7 +162,7 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
           </div>
         </>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -173,7 +174,7 @@ function AccessHistory({ team, members, channels }: TeamContext & { channels: Ch
   const name = (id: string) => names.get(id) ?? t("unknownMember");
   const events = history.data ?? [];
   return (
-    <div className="ui-stack">
+    <Stack>
       <PanelHeader variant="page" title={team.name} />
       {history.isError ? (
         <ErrorState error={history.error} onRetry={history.refetch} />
@@ -212,6 +213,6 @@ function AccessHistory({ team, members, channels }: TeamContext & { channels: Ch
         </ol>
       )}
       <LoadMore {...history.continuation} />
-    </div>
+    </Stack>
   );
 }

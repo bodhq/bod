@@ -10,6 +10,7 @@ import {
   Input,
   LoadingState,
   RecordRow,
+  Stack,
   Textarea,
   useTranslation,
 } from "@bod/core";
@@ -24,7 +25,7 @@ export function EquipmentTypes({ onClose }: { onClose: () => void }) {
     return <EquipmentTypeForm type={editing} onClose={() => setEditing(undefined)} />;
   return (
     <Dialog open title={t("equipment.types")} onClose={onClose} showCancel>
-      <div className="ui-stack">
+      <Stack>
         <div className="page-actions">
           <Button onClick={() => setEditing(null)}>{t("equipment.newType")}</Button>
         </div>
@@ -52,7 +53,7 @@ export function EquipmentTypes({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

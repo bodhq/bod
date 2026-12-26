@@ -10,15 +10,7 @@ import {
   textMatcher,
   useTranslation,
 } from "@bod/core";
-import {
-  ChevronDown,
-  DoorOpen,
-  Presentation,
-  School,
-  Search,
-  Star,
-  UsersRound,
-} from "lucide-react";
+import { DoorOpen, Presentation, School, Search, Star, UsersRound } from "lucide-react";
 import { useState } from "react";
 
 const entityIcons = { class: School, group: UsersRound, teacher: Presentation, room: DoorOpen };
@@ -44,6 +36,7 @@ export function SchedulePicker({
             {...props}
             aria-label={selected?.label ?? t("board.scope")}
             title={t("board.search")}
+            menuChevron
             aria-keyshortcuts="Alt+S"
             size="default"
           >
@@ -52,7 +45,6 @@ export function SchedulePicker({
               <span>{selected?.label ?? t("board.scope")}</span>
               <span>{selected?.name ?? t("board.scope")}</span>
             </span>
-            <ChevronDown size={16} />
           </NavigationButton>
         )}
       >
@@ -77,7 +69,8 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
   return (
     <fieldset
       aria-label={t("board.scope")}
-      className="ui-stack gap-2"
+      className="ui-stack"
+      data-spacing="related"
       onKeyDown={(event) => {
         if (
           event.nativeEvent.isComposing ||
@@ -104,7 +97,7 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
         else items[next < 0 ? items.length - 1 : next % items.length]?.focus();
       }}
     >
-      <div className="schedule-lookup ui-stack gap-1">
+      <div className="schedule-lookup ui-stack" data-spacing="label">
         <Input
           type="search"
           aria-label={t("board.search")}
@@ -125,7 +118,7 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
           />
         )}
       </div>
-      <div className="schedule-results ui-stack gap-1" key={kind}>
+      <div className="schedule-results ui-stack" data-spacing="label" key={kind}>
         {!visible.length && <p role="status">{t("board.missing")}</p>}
         {groups.map((key) => {
           const items = visible.filter(
@@ -141,7 +134,7 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
           if (!items.length) return null;
           if (key === "recent") items.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));
           return (
-            <section key={key} className="ui-stack gap-1">
+            <section key={key} className="ui-stack" data-spacing="label">
               {kind === "all" && (
                 <h3 className="ui-option-heading">
                   {t(`board.${key}`)}

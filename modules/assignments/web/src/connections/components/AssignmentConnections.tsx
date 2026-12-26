@@ -43,7 +43,7 @@ export function AssignmentConnections({
   const showChannel = can("communication.use") && (canLink || !!channel.data || !!channel.error);
   if (!showLesson && !showChannel) return null;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("connections.title")}
         description={canLink ? t("connections.hint") : undefined}

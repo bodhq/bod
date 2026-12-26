@@ -33,7 +33,7 @@ export function GenerationHistory({
   const run = m.result.data?.run;
   return (
     ((m.runs.isSuccess && m.runs.data.length > 0) || m.runs.isError || m.runs.isPending) && (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader title={t("generator.historyTitle")} description={t("generator.historyHint")} />
         {m.runs.isPending ? (
           <LoadingState>{t("generator.loadingRun")}</LoadingState>

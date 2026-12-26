@@ -3,6 +3,7 @@ import {
   ErrorState,
   LoadingState,
   ResourceManager,
+  Stack,
   usePermissions,
   useRecordCatalog,
   useTranslation,
@@ -28,7 +29,7 @@ export function TeacherAbsences({ day, onOpenLesson }: { day: string; onOpenLess
     return <LoadingState>{t("review.loading")}</LoadingState>;
 
   return (
-    <div className="ui-stack">
+    <Stack>
       {failed ? (
         <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
       ) : !active.length ? (
@@ -69,6 +70,6 @@ export function TeacherAbsences({ day, onOpenLesson }: { day: string; onOpenLess
             : undefined
         }
       />
-    </div>
+    </Stack>
   );
 }

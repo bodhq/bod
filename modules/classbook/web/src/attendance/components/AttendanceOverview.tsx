@@ -2,7 +2,7 @@ import type { AbsenceSummary } from "@bod/api-client";
 import type { AttendanceGrouping } from "../attendance-overview";
 import type { useAttendanceOverview } from "../hooks/useAttendanceOverview";
 
-import { DataTable, DateText, EmptyState, NavigationLink, useTranslation } from "@bod/core";
+import { DataTable, DateText, EmptyState, NavigationLink, Stack, useTranslation } from "@bod/core";
 export function AttendanceOverview({
   summary,
   grouping,
@@ -19,7 +19,7 @@ export function AttendanceOverview({
   const minutes = (count: number | undefined) =>
     count === undefined ? t("overview.incomplete") : t("summary.minutes", { count });
   return (
-    <div className="ui-stack">
+    <Stack>
       {summary && !summary.recorded_scope_complete && (
         <p role="status">{t("summary.missing", { count: summary.missing_attendance_count })}</p>
       )}
@@ -114,6 +114,6 @@ export function AttendanceOverview({
       {summary && !!summary.groups.length && (
         <p className="attendance-hint">{t("summary.scope")}</p>
       )}
-    </div>
+    </Stack>
   );
 }

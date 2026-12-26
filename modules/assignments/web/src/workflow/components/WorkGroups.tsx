@@ -146,7 +146,7 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
       </CommandForm>
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("workflow.groups")}
         description={t("workflow.groupsHint")}

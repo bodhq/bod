@@ -12,6 +12,7 @@ import {
   PanelHeader,
   RecordRow,
   Select,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -36,8 +37,8 @@ export function MyRecordsView() {
   const selected = mine.data?.find((row) => row.id === id) ?? mine.data?.[0];
   return (
     <ModuleLayout title={t("correction.mine")}>
-      <div className="ui-stack">
-        <Panel className="ui-stack">
+      <Stack>
+        <Panel stack>
           <PanelHeader
             variant="page"
             title={t("correction.mine")}
@@ -64,7 +65,7 @@ export function MyRecordsView() {
           )}
         </Panel>
         {selected && !mine.isError && <PersonalRecord key={selected.id} student={selected} />}
-      </div>
+      </Stack>
     </ModuleLayout>
   );
 }

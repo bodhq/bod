@@ -1,0 +1,35 @@
+@layer components {
+  .timetable-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    gap: var(--bod-space-2) var(--bod-space-4);
+  }
+  .timetable-toolbar > .ui-field {
+    flex: 1 1 15rem;
+    max-width: 22.5rem;
+  }
+  .timetable-toolbar > .ui-choice-group {
+    flex: 0 0 auto;
+  }
+
+  .timetable-day-picker {
+    padding-block: var(--bod-space-2);
+    padding-inline: clamp(
+      0px,
+      (100% - 7 * var(--bod-layout-touch) - 6 * var(--nav-gap)) /
+      2,
+      var(--bod-space-2)
+    );
+  }
+  @media (max-width: 767px) {
+    .timetable-toolbar {
+      width: 100%;
+    }
+    .timetable-toolbar > .ui-field {
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
+}

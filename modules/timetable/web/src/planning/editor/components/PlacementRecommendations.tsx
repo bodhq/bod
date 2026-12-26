@@ -9,6 +9,7 @@ import {
   ErrorState,
   LoadingState,
   RecordRow,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -72,7 +73,7 @@ export function PlacementRecommendations({
       showCancel
       size="wide"
     >
-      <div className="ui-stack">
+      <Stack>
         {query.data && (
           <PlanningRules
             checked={query.data.scope.checked_rules}
@@ -154,7 +155,7 @@ export function PlacementRecommendations({
             <PlanningIssues issues={query.data.rejected_reasons} />
           </>
         ) : null}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

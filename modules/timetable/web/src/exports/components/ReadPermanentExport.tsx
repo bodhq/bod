@@ -6,6 +6,7 @@ import {
   LoadingState,
   NavigationButton,
   rowLabel,
+  Stack,
   useAuthUser,
   useTranslation,
 } from "@bod/core";
@@ -61,7 +62,7 @@ function ReadDialog({ name, className, onClose, ...selection }: Props & { onClos
       onClose={onClose}
       busy={pending}
     >
-      <div className="ui-stack">
+      <Stack>
         <PublishedControls model={model} settings disabled={pending} />
         {query.isPending ? (
           <LoadingState layout="canvas" />
@@ -89,7 +90,7 @@ function ReadDialog({ name, className, onClose, ...selection }: Props & { onClos
           disabled={!ready}
           pending={pending}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

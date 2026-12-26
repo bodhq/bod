@@ -10,6 +10,7 @@ import {
   DateText,
   DetailList,
   DetailSection,
+  Stack,
   useSchoolClock,
   useTranslation,
 } from "@bod/core";
@@ -46,7 +47,7 @@ export function GenerationDiagnostics({
     .filter((row) => row.penalty > 0)
     .sort((a, b) => b.penalty - a.penalty);
   return (
-    <div className="ui-stack">
+    <Stack>
       <DetailList
         items={[
           {
@@ -167,7 +168,7 @@ export function GenerationDiagnostics({
           />
         </DetailSection>
       )}
-    </div>
+    </Stack>
   );
 }
 

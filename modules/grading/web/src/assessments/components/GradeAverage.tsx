@@ -9,6 +9,7 @@ import {
   DetailSection,
   ErrorState,
   LoadingState,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -72,7 +73,7 @@ export function GradeAverage({ grade, records }: { grade: GradeRead; records: Gr
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : (
-        <div className="ui-stack">
+        <Stack>
           {query.data.average == null ? (
             <p>{t("noCountedGrades")}</p>
           ) : (
@@ -139,7 +140,7 @@ export function GradeAverage({ grade, records }: { grade: GradeRead; records: Gr
               />
             </>
           )}
-        </div>
+        </Stack>
       )}
     </DetailSection>
   );

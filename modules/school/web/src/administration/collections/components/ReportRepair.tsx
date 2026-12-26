@@ -9,6 +9,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -58,8 +59,8 @@ export function ReportRepair({
     </NavigationButton>
   );
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           title={
             <span ref={review.heading} tabIndex={-1}>
@@ -101,6 +102,6 @@ export function ReportRepair({
           onSaved={review.saved}
         />
       )}
-    </div>
+    </Stack>
   );
 }

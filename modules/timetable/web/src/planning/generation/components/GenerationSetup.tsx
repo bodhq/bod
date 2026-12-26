@@ -15,6 +15,8 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Stack,
+  SupportingText,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -53,7 +55,7 @@ export function GenerationSetup({
         m.latestRuns.isError ||
         m.readiness.isError ||
         m.shortages.length > 0) && (
-        <Panel className="ui-stack">
+        <Panel stack>
           {m.capabilities.isError && (
             <ErrorState error={m.capabilities.error} onRetry={m.capabilities.refetch} />
           )}
@@ -64,7 +66,7 @@ export function GenerationSetup({
             <ErrorState error={m.readiness.error} onRetry={m.readiness.refetch} />
           )}
           {!!m.shortages.length && (
-            <div className="ui-stack">
+            <Stack>
               <p>{t("generator.readinessBlocked")}</p>
               <ul className="ui-plain-list">
                 {m.shortages.map((finding) => (
@@ -96,12 +98,12 @@ export function GenerationSetup({
                   {t("generator.checkInputs")}
                 </Button>
               )}
-            </div>
+            </Stack>
           )}
         </Panel>
       )}
       <ContentColumns layout="paired">
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader
             title={t("generator.mode")}
             icon={<WandSparkles size={19} />}
@@ -229,7 +231,7 @@ export function GenerationSetup({
               {t(m.capabilities.isPending ? "generator.loadingLimits" : "generator.checkingInputs")}
             </LoadingState>
           ) : (
-            <p className="text-sm text-(--color-muted-foreground)">{t("generator.simpleHint")}</p>
+            <SupportingText>{t("generator.simpleHint")}</SupportingText>
           )}
           {limits?.max_selected_assignments != null &&
             m.selectedCount > limits.max_selected_assignments && (
@@ -241,7 +243,7 @@ export function GenerationSetup({
               </p>
             )}
           {!!m.inputProblems.length && (
-            <div className="ui-stack">
+            <Stack>
               <p>{t("generator.inputsTitle")}</p>
               <p>{t("generator.inputsHint")}</p>
               {lockedInputs &&
@@ -297,7 +299,7 @@ export function GenerationSetup({
                 ))}
               </ul>
               {!onPrepare && <p>{t("generator.inputsUnavailable")}</p>}
-            </div>
+            </Stack>
           )}
           <div className="page-actions">
             {m.staleStart ? (
@@ -315,7 +317,7 @@ export function GenerationSetup({
             )}
           </div>
         </Panel>
-        <Panel className="ui-stack">
+        <Panel stack>
           <GenerationRuleSummary
             model={model}
             onEdit={onPrepare ? () => onPrepare("preferences") : undefined}

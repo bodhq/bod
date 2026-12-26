@@ -9,6 +9,7 @@ import {
   dateLabel,
   RecordAttachments,
   RecordShareButton,
+  Stack,
   useAuthUser,
   usePermissions,
   useTranslation,
@@ -35,7 +36,7 @@ export function ExcuseSummary({
   const first = request.items[0];
   const last = request.items.at(-1);
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       <DetailHeader
         title={request.student_name}
         status={<ExcuseRequestStatus status={request.status} />}
@@ -107,6 +108,6 @@ export function ExcuseSummary({
           />
         </>
       )}
-    </div>
+    </Stack>
   );
 }

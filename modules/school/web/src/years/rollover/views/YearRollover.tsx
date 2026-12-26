@@ -6,12 +6,14 @@ import {
   EmptyState,
   ErrorState,
   FormActions,
+  FormGrid,
   LoadingState,
   NavigationLink,
   Panel,
   PanelHeader,
   rowLabel,
   Select,
+  Stack,
   StepProgress,
   TaskPage,
   usePermissions,
@@ -142,7 +144,7 @@ function RolloverPage({ onClose }: { onClose: () => void }) {
               <fieldset disabled={m.pending || m.confirmationUncertain} className="ui-stack">
                 {m.step === 0 ? (
                   <>
-                    <div className="ui-form-grid">
+                    <FormGrid>
                       <Select
                         label={t("rollover.sourceYear")}
                         value={String(m.source?.id ?? "")}
@@ -166,7 +168,7 @@ function RolloverPage({ onClose }: { onClose: () => void }) {
                           </option>
                         ))}
                       </Select>
-                    </div>
+                    </FormGrid>
                     {!m.targetYears.length ? (
                       <EmptyState title={t("rollover.noTarget")}>
                         <p>{t("rollover.noTargetHint")}</p>
@@ -175,7 +177,7 @@ function RolloverPage({ onClose }: { onClose: () => void }) {
                       !m.sourceClasses.length && <EmptyState title={t("rollover.noClasses")} />
                     )}
                     <DetailSection title={t("rollover.options")}>
-                      <div className="ui-stack">
+                      <Stack>
                         <Checkbox
                           label={t("rollover.copyGroups")}
                           checked={m.copyGroups}
@@ -189,7 +191,7 @@ function RolloverPage({ onClose }: { onClose: () => void }) {
                           />
                         )}
                         <p>{t("rollover.workloadHint")}</p>
-                      </div>
+                      </Stack>
                     </DetailSection>
                   </>
                 ) : m.step === 1 ? (

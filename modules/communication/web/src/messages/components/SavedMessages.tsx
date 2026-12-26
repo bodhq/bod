@@ -9,6 +9,7 @@ import {
   LoadMore,
   NavigationButton,
   Panel,
+  SelectionList,
   searchText,
   useActiveNavigation,
   useAuthUser,
@@ -111,10 +112,7 @@ export function SavedMessages({
             }
           />
         ) : (
-          <ul
-            className="ui-plain-list ui-selection-list communication-directory-list"
-            ref={results}
-          >
+          <SelectionList className="communication-directory-list" ref={results}>
             {rows.slice(0, visible).map((item) => {
               const conversation = byId.get(item.conversation_id);
               const name = names.get(item.conversation_id) || t("savedMessage");
@@ -182,7 +180,7 @@ export function SavedMessages({
                 />
               </li>
             )}
-          </ul>
+          </SelectionList>
         )}
       </div>
     </Panel>

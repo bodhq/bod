@@ -1,6 +1,6 @@
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-import { DetailList, Dialog, ErrorState, FormActions, useTranslation } from "@bod/core";
+import { DetailList, Dialog, ErrorState, FormActions, Stack, useTranslation } from "@bod/core";
 
 import { usePlacementConflict } from "../hooks/usePlacementConflict";
 import { PlacementTerms } from "./PlacementTerms";
@@ -22,7 +22,7 @@ export function PlacementConflict({
   };
   return (
     <Dialog open title={t("review.conflict")} onClose={close} busy={reload.isPending}>
-      <div className="ui-stack">
+      <Stack>
         <p role="status">
           {t(
             !refreshed
@@ -69,7 +69,7 @@ export function PlacementConflict({
             if (proposal) model.setEditor({ initial: proposal, existing: current });
           }}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

@@ -7,6 +7,7 @@ import {
   LoadingState,
   request,
   Select,
+  Stack,
   useRecordOptions,
   useTranslation,
   ValueText,
@@ -92,7 +93,7 @@ export function PolicyReview({ record }: { record: RecordToCheck }) {
   if (!matches?.length) return null;
   const selected = matches.find((policy) => policy.id === check.variables?.id);
   return (
-    <div className="ui-stack">
+    <Stack>
       <Select
         label={t("comparePolicy")}
         value={selected?.id ?? ""}
@@ -115,6 +116,6 @@ export function PolicyReview({ record }: { record: RecordToCheck }) {
           <p>{t("policyDraftHint")}</p>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

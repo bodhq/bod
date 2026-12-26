@@ -16,6 +16,7 @@ import {
   ProgressMeter,
   Select,
   SelectionButton,
+  Stack,
   useAuthUser,
   useConfirm,
   usePermissions,
@@ -174,7 +175,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
           ) : undefined
         }
       />
-      <div className="ui-stack">
+      <Stack>
         <div className="grading-toolbar">
           <ChoiceGroup
             stretch={false}
@@ -206,7 +207,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
         ) : (
           <>
             {editable && students.length > 0 && (
-              <div className="ui-stack" data-compact="true">
+              <Stack spacing="compact">
                 <div className="ui-inline-summary">
                   <strong aria-live="polite">{progress}</strong>
                   <Checkbox
@@ -221,7 +222,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                   max={students.length}
                   value={students.length - pendingCount}
                 />
-              </div>
+              </Stack>
             )}
             <DataTable
               compact
@@ -256,7 +257,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                         <small>{t(grade.status)}</small>
                       </SelectionButton>
                     ) : outcome ? (
-                      <div className="ui-stack">
+                      <Stack>
                         <p>
                           {t(outcome.status)}, {t(outcome.published ? "published" : "draft")}
                         </p>
@@ -288,7 +289,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                             )}
                           </div>
                         )}
-                      </div>
+                      </Stack>
                     ) : editable ? (
                       <ResultInput
                         name={studentLabel(student.student_id)}
@@ -404,7 +405,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
           </>
         )}
         {actions.isError && <ErrorState error={actions.error} />}
-      </div>
+      </Stack>
     </Panel>
   );
 }

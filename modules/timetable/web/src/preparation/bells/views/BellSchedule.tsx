@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
   i18n as moduleI18n,
   Panel,
@@ -85,7 +86,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
   const state = queryContent(query);
   return (
     <section className="ui-stack">
-      <Panel as="div" className="ui-stack">
+      <Panel as="div" stack>
         <PanelHeader
           variant="page"
           title={t("copy.theSchoolDay")}
@@ -218,7 +219,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
             current={review || started ? 1 : 0}
           />
           {!review && !started && (
-            <fieldset disabled={create.isPending || started} className="ui-form-grid">
+            <FormGrid as="fieldset" disabled={create.isPending || started}>
               <TimePicker
                 label={moduleI18n.t("timetable:copy.teachingStarts")}
                 required
@@ -266,7 +267,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                 value={longPause}
                 onChange={(event) => setLongPause(Number(event.target.value))}
               />
-            </fieldset>
+            </FormGrid>
           )}
           <DetailSection title={moduleI18n.t("timetable:copy.dayPreview")}>
             <ol className="ui-plain-list bell-day">

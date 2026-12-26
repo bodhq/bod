@@ -24,6 +24,7 @@ import {
   ReportAccessContext,
   useReportAccessQuery,
 } from "../../administration/collections/hooks/useReportAccess";
+import { ClassDirectoryPlaceholder } from "../../classes/components/ClassDirectoryPanel";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import {
   peopleSections,
@@ -41,7 +42,7 @@ export function SchoolWorkspace({
   renderResource,
   renderAdministration,
 }: {
-  renderResource: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
+  renderResource?: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
   renderAdministration?: (section: SchoolAdministrationSection, onProfile: () => void) => ReactNode;
 }) {
   const { t } = useTranslation("school");
@@ -213,12 +214,22 @@ function ResourceContent({
   renderResource,
 }: {
   resource: ResourceDefinition;
-  renderResource: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
+  renderResource?: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
 }) {
+  const placeholder =
+    resource.id === "classes" ? (
+      <ClassDirectoryPlaceholder />
+    ) : (
+      <ResourceLoading resource={resource} />
+    );
   const render = (filters?: ReactNode) =>
-    renderResource(resource, filters) ?? <ResourceManager resource={resource} filters={filters} />;
+    renderResource
+      ? (renderResource(resource, filters) ?? (
+          <ResourceManager resource={resource} filters={filters} />
+        ))
+      : placeholder;
   return schoolYearResources.has(resource.id) ? (
-    <SchoolYearScope compact inline fallback={<ResourceLoading resource={resource} />}>
+    <SchoolYearScope compact inline fallback={placeholder}>
       {render}
     </SchoolYearScope>
   ) : (

@@ -69,7 +69,7 @@ export function CorrectionQueue({ student }: { student?: string }) {
       />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("correction.queue")} description={t("correction.queueHint")} />
       <PanelToolbar>
         <Select

@@ -78,7 +78,7 @@ export function ReportingRecords({ profile, institution }: Props) {
     if (row) return <RecordDetails row={row} close={props.close} />;
   }
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("report.records")}
         description={t(access?.write ? "report.recordsHint" : "report.readHint")}
@@ -161,7 +161,7 @@ function RecordDetails({ row, close }: { row: ReportingRecordRead; close: () => 
     key === "RODC" || !value ? [] : [{ key, label: labels.get(key) ?? key, value }],
   );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={row.student_name}
         actions={

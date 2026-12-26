@@ -23,7 +23,7 @@ export function PlannerNavigation({
   const { t } = useTranslation("timetable");
   const { phaseIndex, navigation } = usePlannerNavigation(step, activePlanId, version);
   return (
-    <div className="ui-stack gap-3 w-full planner-header">
+    <div className="ui-stack w-full planner-header" data-compact>
       <div className="planner-context-row">
         {children}
         <StepProgress

@@ -3,6 +3,7 @@ import type { RoomTransferCoverage } from "../transfer-draft";
 import {
   Checkbox,
   EmptyState,
+  FormGrid,
   Input,
   SelectionButton,
   textMatcher,
@@ -113,7 +114,7 @@ export function TransferOverview({
     .sort((a, b) => b.counts.missing - a.counts.missing);
   return (
     <section className="ui-stack" aria-label={t("review.coverage")}>
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Input
           type="search"
           label={t("review.coverage")}
@@ -128,7 +129,7 @@ export function TransferOverview({
             onChange={(event) => limit(event.target.checked)}
           />
         )}
-      </div>
+      </FormGrid>
       <TransferLegend />
       {matches.length ? (
         <TransferCoverage coverage={matches} onSelect={onSelect} />

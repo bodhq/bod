@@ -13,6 +13,7 @@ import {
   LoadingState,
   personIdFor,
   rowLabel,
+  Stack,
   Textarea,
   useAuthUser,
   useDiscardChanges,
@@ -92,7 +93,7 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
   const blocked = context.data?.findings.some((issue) => issue.severity === "error");
   return (
     <Dialog open size="wide" title={t("extra.detail")} onClose={close} busy={save.isPending}>
-      <div className="ui-stack">
+      <Stack>
         {context.isPending ? (
           <LoadingState />
         ) : context.isError ? (
@@ -246,7 +247,7 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
             </Button>
           </DialogActions>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

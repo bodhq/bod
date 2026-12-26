@@ -9,11 +9,13 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   NavigationButton,
   RecordRow,
   SettingsList,
+  Stack,
   SwitchField,
   today,
   usePermissions,
@@ -62,7 +64,7 @@ function DeadlinePolicies({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       showCancel
     >
-      <div className="ui-stack">
+      <Stack>
         {query.isPending ? (
           <LoadingState />
         ) : query.isError ? (
@@ -110,7 +112,7 @@ function DeadlinePolicies({ onClose }: { onClose: () => void }) {
             )}
           </>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }
@@ -173,7 +175,7 @@ function PolicyForm({ data, onClose }: { data: DeadlinePoliciesRead; onClose: ()
           onChange={(enabled) => set({ ...values, enabled })}
         />
         {values.enabled && (
-          <div className="ui-stack" data-compact="true">
+          <Stack spacing="compact">
             <Input
               type="number"
               min={0}
@@ -184,7 +186,7 @@ function PolicyForm({ data, onClose }: { data: DeadlinePoliciesRead; onClose: ()
               value={values.days}
               onChange={(event) => set({ ...values, days: event.target.value })}
             />
-            <div className="ui-form-grid">
+            <FormGrid>
               <Input
                 type="number"
                 min={0}
@@ -203,9 +205,9 @@ function PolicyForm({ data, onClose }: { data: DeadlinePoliciesRead; onClose: ()
                 value={values.escalation}
                 onChange={(event) => set({ ...values, escalation: event.target.value })}
               />
-            </div>
+            </FormGrid>
             <p className="field-description">{t("policy.optional")}</p>
-          </div>
+          </Stack>
         )}
       </SettingsList>
       <p className="field-description">{t("policy.timezone", { zone: data.current_timezone })}</p>

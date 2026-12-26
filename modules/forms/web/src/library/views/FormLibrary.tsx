@@ -7,10 +7,12 @@ import {
   CreateButton,
   DateText,
   EmptyState,
+  ItemTitle,
   NavigationButton,
   Panel,
   PanelHeader,
   queryContent,
+  Stack,
   usePageCommands,
   useTranslation,
   ValueText,
@@ -34,8 +36,8 @@ export function FormLibrary({
   const { canWrite, query, setFilter, rows } = model;
   usePageCommands(canWrite ? [{ id: "new-form", title: t("newForm"), run: onCreate }] : undefined);
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={t("pageTitle")}
@@ -94,7 +96,7 @@ export function FormLibrary({
                       )}
                       {row.author_name && <span>{row.author_name}</span>}
                     </div>
-                    <h3 className="ui-item-title">{row.title}</h3>
+                    <ItemTitle>{row.title}</ItemTitle>
                     <ValueText kind="date" className="form-date">
                       <span className="sr-only">{t("due")}</span>
                       <DateText value={row.due_at} includeTime />
@@ -151,6 +153,6 @@ export function FormLibrary({
           )
         }
       </AsyncContent>
-    </div>
+    </Stack>
   );
 }

@@ -13,12 +13,14 @@ import {
   DateText,
   EmptyState,
   ErrorState,
+  ItemTitle,
   LoadingState,
   LoadMore,
   NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
+  Stack,
   useDiscardChanges,
   usePageSeries,
   usePermissions,
@@ -162,8 +164,8 @@ function ImpactPreview({
     !query.continuation.failed &&
     !query.continuation.pending;
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           title={onClose ? event.title : t("eventImpact.previewTitle")}
           description={t("eventImpact.hint")}
@@ -233,7 +235,7 @@ function ImpactPreview({
               />
               {kind === "lesson" && (
                 <>
-                  <h3>{t("eventImpact.lessons", { count: preview.total })}</h3>
+                  <ItemTitle>{t("eventImpact.lessons", { count: preview.total })}</ItemTitle>
                   {!preview.lessons.length ? (
                     <EmptyState title={t("eventImpact.noLessons")} />
                   ) : (
@@ -291,7 +293,7 @@ function ImpactPreview({
               )}
               {kind === "extra" && (
                 <>
-                  <h3>{t("eventImpact.extras", { count: preview.extra_total })}</h3>
+                  <ItemTitle>{t("eventImpact.extras", { count: preview.extra_total })}</ItemTitle>
                   {!preview.extra_lessons.length ? (
                     <EmptyState title={t("eventImpact.noExtras")} />
                   ) : (
@@ -384,6 +386,6 @@ function ImpactPreview({
       {can("timetable.substitute") && (
         <ImpactHistory event={event.id} occurrence={event.occurrence_id} />
       )}
-    </div>
+    </Stack>
   );
 }

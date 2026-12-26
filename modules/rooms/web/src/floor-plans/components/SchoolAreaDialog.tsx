@@ -3,6 +3,7 @@ import type { SchoolPlan } from "../school-plan";
 import {
   Dialog,
   FormActions,
+  FormGrid,
   Input,
   i18n as moduleI18n,
   useConfirm,
@@ -221,7 +222,7 @@ export function SchoolAreaDialog({
         }}
       >
         {named && (
-          <div className="ui-form-grid">
+          <FormGrid>
             <Input
               label={
                 target.kind === "building"
@@ -257,7 +258,7 @@ export function SchoolAreaDialog({
                 onChange={(event) => setNumber(event.target.value)}
               />
             )}
-          </div>
+          </FormGrid>
         )}
         <TransferCostField
           label={

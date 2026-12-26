@@ -49,7 +49,7 @@ export function DocumentsView({ institution }: { institution: string }) {
   const rows = query.data ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("admin.documents")}
         description={t("admin.documentsHint")}

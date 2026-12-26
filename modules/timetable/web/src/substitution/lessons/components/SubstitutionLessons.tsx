@@ -6,9 +6,12 @@ import {
   ChoiceGroup,
   ClearFiltersButton,
   EmptyState,
+  Inline,
+  ItemTitle,
   MoreRows,
   NavigationButton,
   RecordRow,
+  Stack,
   schoolTimeZone,
   timeLabel,
   useTranslation,
@@ -50,7 +53,7 @@ export function SubstitutionLessons({
   const { selection, chosen, lists, mode, changeFilter, hidden, days, matching, continuation } =
     useLessonList(lessons, search, selected, clearSearch);
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       <ChoiceGroup
         stretch={false}
         layout="wrap"
@@ -121,9 +124,9 @@ export function SubstitutionLessons({
         <>
           {[...days].map(([day, rows]) => (
             <section key={day} className="ui-stack" data-compact="true">
-              <h3 className="font-semibold">
+              <ItemTitle>
                 <time dateTime={day}>{dayLabel.format(new Date(day))}</time>
-              </h3>
+              </ItemTitle>
               <ul className="ui-plain-list">
                 {rows.map((lesson) => {
                   const id = substitutionLessonKey(lesson);
@@ -144,7 +147,7 @@ export function SubstitutionLessons({
                       title={
                         <Checkbox
                           label={
-                            <span className="flex flex-wrap items-center gap-x-3">
+                            <Inline as="span" spacing="wide">
                               <span>
                                 {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
                               </span>
@@ -154,7 +157,7 @@ export function SubstitutionLessons({
                                   group: lesson.group_name,
                                 })}
                               </strong>
-                            </span>
+                            </Inline>
                           }
                           aria-label={t("commands.lessonChoice", {
                             subject: lesson.subject_name,
@@ -212,7 +215,7 @@ export function SubstitutionLessons({
                           : undefined
                       }
                     >
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <Inline spacing="wide">
                         <span>
                           {[
                             lesson.teacher_name,
@@ -224,7 +227,7 @@ export function SubstitutionLessons({
                             {t(`substitute.${reason}`)}
                           </ValueText>
                         ))}
-                      </div>
+                      </Inline>
                     </RecordRow>
                   );
                 })}
@@ -234,6 +237,6 @@ export function SubstitutionLessons({
           <MoreRows {...continuation} />
         </>
       )}
-    </div>
+    </Stack>
   );
 }

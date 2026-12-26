@@ -5,6 +5,7 @@ import {
   LoadingState,
   LoadMore,
   RecordRow,
+  Stack,
   usePagedRows,
   useTranslation,
   workspaceKey,
@@ -53,7 +54,7 @@ export function RecentImports() {
     }
   }
   return (
-    <div className="ui-stack">
+    <Stack>
       <div>
         <Button
           type="button"
@@ -135,6 +136,6 @@ export function RecentImports() {
             <LoadMore {...query.continuation} />
           </>
         ))}
-    </div>
+    </Stack>
   );
 }

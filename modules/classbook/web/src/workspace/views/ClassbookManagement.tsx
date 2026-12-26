@@ -1,4 +1,5 @@
 import {
+  Stack,
   SubNavigation,
   usePermissions,
   useRecordCatalog,
@@ -27,7 +28,7 @@ export function ClassbookManagement() {
   const selected =
     items.find((item) => item.id === params.get("evidence"))?.id ?? "attendance_records";
   return (
-    <div className="ui-stack">
+    <Stack>
       <SubNavigation
         label={t("administration.title")}
         items={items.map((item) => {
@@ -49,7 +50,7 @@ export function ClassbookManagement() {
       ) : (
         <SchoolYearScope>
           {(selector) => (
-            <div className="ui-stack">
+            <Stack>
               {selector}
               {selected === "snapshots" ? (
                 <SnapshotsView />
@@ -58,10 +59,10 @@ export function ClassbookManagement() {
               ) : (
                 <AttendanceRecords resource={getResource("attendance_records")} />
               )}
-            </div>
+            </Stack>
           )}
         </SchoolYearScope>
       )}
-    </div>
+    </Stack>
   );
 }

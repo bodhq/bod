@@ -48,7 +48,7 @@ export function ClassificationView() {
   };
   return (
     <>
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={t("classification")}
@@ -175,7 +175,7 @@ function CourseResults({
         />
       );
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           title={who}
           actions={
@@ -196,7 +196,7 @@ function CourseResults({
     );
   }
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("periodResults")}
         actions={

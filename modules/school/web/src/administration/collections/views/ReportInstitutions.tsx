@@ -5,6 +5,7 @@ import {
   Panel,
   PanelHeader,
   Select,
+  Stack,
   TextContent,
   useTranslation,
 } from "@bod/core";
@@ -23,8 +24,8 @@ export function ReportInstitutions({ expert }: { expert: boolean }) {
     schools.data?.find((row) => row.id === selected) ??
     (!selected && schools.data?.length === 1 ? schools.data[0] : undefined);
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader title={t(expert ? "report.expertReview" : "admin.collections")} />
         {schools.isError ? (
           <ErrorState error={schools.error} onRetry={schools.refetch} />
@@ -62,6 +63,6 @@ export function ReportInstitutions({ expert }: { expert: boolean }) {
         ) : (
           <CollectionsView key={school.id} institution={school} />
         ))}
-    </div>
+    </Stack>
   );
 }

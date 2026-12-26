@@ -12,6 +12,7 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
@@ -219,7 +220,7 @@ function SeriesForm({
           />
           {dates.length > 0 && (
             <DetailSection title={t("events.exclusions")}>
-              <div className="ui-form-grid">
+              <FormGrid>
                 {dates.map((day) => (
                   <Checkbox
                     key={day}
@@ -235,7 +236,7 @@ function SeriesForm({
                     }
                   />
                 ))}
-              </div>
+              </FormGrid>
             </DetailSection>
           )}
         </>

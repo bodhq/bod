@@ -5,6 +5,7 @@ import {
   i18n as moduleI18n,
   Panel,
   PanelHeader,
+  SupportingText,
   useTranslation as useModuleTranslation,
 } from "@bod/core";
 
@@ -43,9 +44,9 @@ export function CyclePreview({ model }: { model: Model }) {
           ))}
         </section>
       ) : (
-        <p className="text-sm text-(--color-muted-foreground)">
+        <SupportingText>
           {moduleI18n.t("timetable:copy.arrangeTheRepeatingSequenceAndChooseThe")}
-        </p>
+        </SupportingText>
       )}
     </Panel>
   );

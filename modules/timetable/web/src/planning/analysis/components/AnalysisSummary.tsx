@@ -6,6 +6,7 @@ import {
   DetailList,
   NavigationButton,
   ProgressMeter,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -177,7 +178,7 @@ export function MetricMeter({ metric }: { metric: TimetableMetric }) {
   )
     return null;
   return (
-    <div className="ui-stack gap-1">
+    <Stack spacing="label">
       <ProgressMeter
         label={t("board.groupCoverage")}
         value={metric.value}
@@ -190,6 +191,6 @@ export function MetricMeter({ metric }: { metric: TimetableMetric }) {
           })}
         </ValueText>
       )}
-    </div>
+    </Stack>
   );
 }

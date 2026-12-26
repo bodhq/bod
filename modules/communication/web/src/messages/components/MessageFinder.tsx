@@ -11,6 +11,8 @@ import {
   NavigationButton,
   Panel,
   RecordAttachments,
+  SelectionList,
+  Stack,
   useActiveNavigation,
   usePagedRows,
   useTranslation,
@@ -187,7 +189,7 @@ export function MessageFinder({
           </NavigationButton>
         </form>
         {expanded && (
-          <div className="ui-stack">
+          <Stack>
             <DateRangePicker
               presets
               allowOpenEnd
@@ -213,7 +215,7 @@ export function MessageFinder({
                 }}
               />
             )}
-          </div>
+          </Stack>
         )}
         {filtered && (
           <ClearFiltersButton
@@ -244,10 +246,7 @@ export function MessageFinder({
             )}
           />
         ) : (
-          <ul
-            ref={results}
-            className="ui-plain-list ui-selection-list communication-directory-list"
-          >
+          <SelectionList ref={results} className="communication-directory-list">
             {items.map((item) => {
               const openMessage = () => {
                 session.lastResult = {
@@ -293,7 +292,7 @@ export function MessageFinder({
                 <LoadMore {...source.continuation} />
               </li>
             )}
-          </ul>
+          </SelectionList>
         )}
       </div>
     </Panel>

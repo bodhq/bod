@@ -44,6 +44,7 @@ export function useSchoolClasses() {
   const needle = searchText(search);
   const canFindStudent = can("school.manage");
   const { directory: teachersQuery, byPerson } = useSchoolDirectory({ teachersOnly: true });
+  const searchStudents = canFindStudent && !!needle && !!yearId;
   const students = useQuery({
     ...peopleQueries.directory({
       purpose: "school",
@@ -51,10 +52,10 @@ export function useSchoolClasses() {
       school_role: "student",
       q: search.trim(),
     }),
-    enabled: canFindStudent && !!needle && !!yearId,
+    enabled: searchStudents,
   });
   const studentNames = new Map(
-    students.data?.map((row) => [
+    (searchStudents ? students.data : undefined)?.map((row) => [
       row.person_id,
       [row.first_name, row.last_name].filter(Boolean).join(" ") || row.record_code,
     ]),
@@ -89,9 +90,25 @@ export function useSchoolClasses() {
     searchText(`${rowLabel(row)} ${teacherOptions[String(row.class_teacher_id)] ?? ""}`).includes(
       needle,
     );
-  const rosterMatches = (row: Row) =>
-    matchesClass(row) ? [] : (studentMatches.get(String(row.id)) ?? []);
-  const selectedMatches = selected ? rosterMatches(selected) : [];
+  const filtered = visible.flatMap((row) => {
+    const id = String(row.id);
+    const matches = matchesClass(row) ? [] : studentMatches.get(id);
+    if (!matches) return [];
+    return [
+      {
+        id,
+        name: rowLabel(row),
+        grade: row.grade_level == null ? null : String(row.grade_level),
+        teacher: row.class_teacher_id
+          ? (teacherOptions[String(row.class_teacher_id)] ?? t("classes.teacherUnavailable"))
+          : null,
+        count: classMembers.get(id)?.size ?? 0,
+        names: [...new Set(matches.map(({ name }) => name))].slice(0, 3),
+      },
+    ];
+  });
+  const selectedMatches =
+    selected && !matchesClass(selected) ? (studentMatches.get(String(selected.id)) ?? []) : [];
   const currentDay = today();
   const matchDay = selectedMatches.find(
     (row) => row.from <= currentDay && (!row.to || row.to > currentDay),
@@ -144,7 +161,7 @@ export function useSchoolClasses() {
     classes,
     enrollments,
     teachersQuery,
-    students: needle && yearId ? students : undefined,
+    students: searchStudents ? students : undefined,
     scope,
     yearId,
     selected,
@@ -157,12 +174,9 @@ export function useSchoolClasses() {
     save,
     remove,
     canAssignTeachers: can("school.manage"),
-    canFindStudent,
-    rosterMatches,
+    filtered,
     rosterSearch: selectedMatches.length ? search : "",
     matchDay,
-    filtered: visible.filter((row) => matchesClass(row) || studentMatches.has(String(row.id))),
     teacherOptions,
-    studentCount: (id: unknown) => classMembers.get(String(id))?.size ?? 0,
   };
 }

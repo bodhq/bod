@@ -19,6 +19,7 @@ import {
   RecordAttachments,
   RecordShareButton,
   Skeleton,
+  Stack,
   useAuthUser,
   useConfirm,
   usePermissions,
@@ -100,8 +101,8 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
         />
       );
     return (
-      <div className="ui-stack">
-        <Panel className="ui-stack">
+      <Stack>
+        <Panel stack>
           <PanelHeader
             variant="page"
             title={form.title}
@@ -179,12 +180,12 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
             </Button>
           </div>
         </Panel>
-      </div>
+      </Stack>
     );
   }
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={form.title}
@@ -376,7 +377,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
       {(!form.can_manage || tab === "settings") && (
         <FormContext key={form.id} form={form} onEdit={() => setLinkingContext(true)} />
       )}
-    </div>
+    </Stack>
   );
 }
 

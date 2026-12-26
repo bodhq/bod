@@ -1,6 +1,6 @@
 import type { Row } from "@bod/core";
 
-import { ChoiceGroup, useTranslation } from "@bod/core";
+import { ChoiceGroup, Stack, useTranslation } from "@bod/core";
 
 import { PeriodPicker } from "../../../grid/components/PeriodPicker";
 import { weekdays } from "../../../grid/names";
@@ -27,7 +27,7 @@ export function PlacementTime({
     timeZone: "UTC",
   });
   return (
-    <div className="ui-stack gap-2">
+    <Stack spacing="related">
       <ChoiceGroup
         label={t("placement.day")}
         showLabel
@@ -47,6 +47,6 @@ export function PlacementTime({
         onChange={onSlot}
         disabled={disabled}
       />
-    </div>
+    </Stack>
   );
 }

@@ -16,6 +16,7 @@ import {
   RecordAttachments,
   RecordRow,
   RecordShareButton,
+  Stack,
   TextContent,
   useAuthUser,
   useFormNavigation,
@@ -134,10 +135,10 @@ export function AssignmentDetail({
     assignment.can_submit === false &&
     can("assignments.submit");
   return (
-    <div className="ui-stack">
+    <Stack>
       <ContentColumns layout="paired">
-        <div className="ui-stack">
-          <Panel className="ui-stack">
+        <Stack>
+          <Panel stack>
             <PanelHeader
               variant="page"
               title={assignment.title}
@@ -246,7 +247,7 @@ export function AssignmentDetail({
             )}
           </Panel>
           {instructions && <AssignmentConnections assignment={assignment} editable={editable} />}
-        </div>
+        </Stack>
         {solving ? (
           <StudentWork
             previous={student && own?.workflow_status === "returned" ? own.text : undefined}
@@ -306,6 +307,6 @@ export function AssignmentDetail({
           <LoadMore {...submissions.continuation} />
         </Panel>
       )}
-    </div>
+    </Stack>
   );
 }

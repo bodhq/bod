@@ -8,10 +8,12 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  ItemTitle,
   LoadMore,
   NavigationButton,
   Panel,
   queryContent,
+  SelectionList,
   useActiveNavigation,
   useAuthUser,
   useQueryValue,
@@ -257,8 +259,8 @@ export function ConversationDirectory({
                       ({ title, items }) =>
                         !!items?.length && (
                           <section className="communication-chat-group" key={title}>
-                            {title && <h3>{title}</h3>}
-                            <ul className="ui-plain-list ui-selection-list">
+                            {title && <ItemTitle group>{title}</ItemTitle>}
+                            <SelectionList>
                               {items.map((item) => (
                                 <ConversationRow
                                   key={item.id}
@@ -272,7 +274,7 @@ export function ConversationDirectory({
                                   onOpen={() => onOpen(item)}
                                 />
                               ))}
-                            </ul>
+                            </SelectionList>
                           </section>
                         ),
                     )

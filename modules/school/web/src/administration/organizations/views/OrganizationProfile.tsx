@@ -7,6 +7,7 @@ import {
   Input,
   Panel,
   PanelHeader,
+  Stack,
   Textarea,
   useTranslation,
 } from "@bod/core";
@@ -38,7 +39,7 @@ export function OrganizationProfile({
       />
     );
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
         <PanelHeader
           title={organization?.name ?? t("admin.organization")}
@@ -97,7 +98,7 @@ export function OrganizationProfile({
           )}
         </Panel>
       )}
-    </div>
+    </Stack>
   );
 }
 

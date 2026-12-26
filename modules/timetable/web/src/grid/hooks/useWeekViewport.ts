@@ -1,5 +1,5 @@
 import { observeBarHeight } from "@bod/core";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 
 // u dlouheho dne sleduje zvyrazneni bunku bez prekresleni celeho rozvrhu
 function trackAxes(table: HTMLTableElement, header: HTMLTableRowElement) {
@@ -38,9 +38,10 @@ function trackAxes(table: HTMLTableElement, header: HTMLTableRowElement) {
 }
 
 // poloha patri rozvrhu, nikoli strance. navrat ze dne zachova prohlizene hodiny.
-export function useWeekViewport(enabled: boolean, pending: boolean) {
+export type WeekPosition = { left: number; top: number };
+
+export function useWeekViewport(position: RefObject<WeekPosition | null>, pending: boolean) {
   const viewport = useRef<HTMLElement>(null);
-  const position = useRef<{ left: number; top: number } | null>(null);
   const [edges, setEdges] = useState({ earlier: false, later: false });
 
   useLayoutEffect(() => {
@@ -49,7 +50,7 @@ export function useWeekViewport(enabled: boolean, pending: boolean) {
     const header = table?.tHead;
     const row = header?.rows[0];
     const corner = row?.cells[0];
-    if (!enabled || !area || !table || !header || !row || !corner) return;
+    if (!area || !table || !header || !row || !corner) return;
     const stopTracking = trackAxes(table, row);
     const stop = observeBarHeight(area, header, "--week-heading");
     const measure = () => {
@@ -59,14 +60,20 @@ export function useWeekViewport(enabled: boolean, pending: boolean) {
         old.earlier === earlier && old.later === later ? old : { earlier, later },
       );
     };
-    // do sirky za pripnutym dnem se musi vejit cele sloupce vcetne casu
-    const resize = () => {
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const space = area.clientWidth - corner.offsetWidth;
-      const capacity = Math.max(1, Math.floor(space / (6.25 * rem)));
-      area.style.setProperty("--week-capacity", String(capacity));
-      measure();
-    };
+    // prohlizece bez deleni delek v CSS potrebuji dopocitat kapacitu pred merenim
+    const nativeCapacity =
+      typeof CSS !== "undefined" &&
+      CSS.supports?.("width", "calc(1px * round(down, (100cqi - 2rem) / 6.25rem, 1))");
+    const resize = nativeCapacity
+      ? measure
+      : () => {
+          const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const space = area.clientWidth - corner.offsetWidth;
+          const capacity = Math.max(1, Math.floor(space / (6.25 * rem)));
+          if (area.style.getPropertyValue("--week-capacity") !== String(capacity))
+            area.style.setProperty("--week-capacity", String(capacity));
+          measure();
+        };
     resize();
     if (!pending) {
       const current = table.querySelector<HTMLElement>("td[data-current-cell]");
@@ -86,7 +93,18 @@ export function useWeekViewport(enabled: boolean, pending: boolean) {
       if (!pending) position.current = { left: area.scrollLeft, top: area.scrollTop };
       measure();
     };
-    const observer = new ResizeObserver(resize);
+    // pri otoceni telefonu zachovej prvni viditelnou hodinu, nikoli pocet pixelu
+    const periodWidth = () => row.cells[1]?.getBoundingClientRect().width ?? 0;
+    let previousWidth = periodWidth();
+    const observer = new ResizeObserver(() => {
+      resize();
+      const width = periodWidth();
+      if (width && previousWidth && width !== previousWidth && area.scrollLeft > 0) {
+        const first = Math.round(area.scrollLeft / previousWidth);
+        area.scrollTo({ left: first * width, behavior: "instant" });
+      }
+      previousWidth = width;
+    });
     observer.observe(area);
     observer.observe(table);
     observer.observe(corner);
@@ -98,7 +116,7 @@ export function useWeekViewport(enabled: boolean, pending: boolean) {
       stopTracking();
       stop();
     };
-  }, [enabled, pending]);
+  }, [position, pending]);
 
   function shift(direction: -1 | 1) {
     const area = viewport.current;

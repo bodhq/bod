@@ -5,6 +5,7 @@ import {
   DisclosureSummary,
   NavigationButton,
   ProgressMeter,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -59,7 +60,7 @@ export function EditorProgress({
     </details>
   );
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       {!writable && <ValueText>{t("studio.readOnly")}</ValueText>}
       {!unset && required > 0 && (
         <>
@@ -101,6 +102,6 @@ export function EditorProgress({
           t("studio.findings", { count: conflicts.length }),
           conflicts.map(({ row }) => row),
         )}
-    </div>
+    </Stack>
   );
 }

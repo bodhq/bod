@@ -131,7 +131,7 @@ function ApprovalForm({
   );
   if (!preview.confirmation_available)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           title={t("approvePolicy")}
           actions={

@@ -98,7 +98,7 @@ export function TransferPairs({
                       aria-label={t("generator.openTransferLesson", { subject, details })}
                       onClick={() => locate(entry.id, origin)}
                     >
-                      <span className="ui-stack gap-1 flex-1 text-start">
+                      <span className="ui-stack flex-1 text-start" data-spacing="label">
                         <span>{subject}</span>
                         <span className="text-sm font-normal">{details}</span>
                       </span>

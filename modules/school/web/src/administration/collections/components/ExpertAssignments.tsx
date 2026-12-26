@@ -10,6 +10,7 @@ import {
   LoadingState,
   NavigationButton,
   RecordRow,
+  Stack,
   TextContent,
   toast,
   useTranslation,
@@ -42,7 +43,7 @@ function Assignments({ institution }: { institution: InstitutionChoice }) {
   if (assignments.isPending) return <LoadingState />;
   const active = assignments.data.filter((row) => row.active);
   return (
-    <div className="ui-stack">
+    <Stack>
       <p className="panel-description">{t("report.expertsHint")}</p>
       {active.length ? (
         <ul className="ui-plain-list">
@@ -83,7 +84,7 @@ function Assignments({ institution }: { institution: InstitutionChoice }) {
           <p>{t(decision.active ? "report.grantHint" : "report.revokeHint")}</p>
         </CommandForm>
       )}
-    </div>
+    </Stack>
   );
 }
 

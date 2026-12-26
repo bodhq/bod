@@ -1,6 +1,6 @@
 import type { RegistryStudentRead } from "@bod/api-client";
 
-import { CommandForm, Input, Textarea, usePermissions, useTranslation } from "@bod/core";
+import { CommandForm, FormGrid, Input, Textarea, usePermissions, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 import { PersonMatches, usePersonMatches } from "../../../people/components/PersonMatches";
@@ -60,7 +60,7 @@ export function StudentForm({
       }}
     >
       <p>{t("registry.nameHint")}</p>
-      <div className="ui-form-grid">
+      <FormGrid>
         <Input
           required
           label={t("registry.firstName")}
@@ -75,7 +75,7 @@ export function StudentForm({
           value={values.last_name}
           onChange={(e) => set({ ...values, last_name: e.target.value })}
         />
-      </div>
+      </FormGrid>
       {!row && (
         <PersonMatches
           model={model}

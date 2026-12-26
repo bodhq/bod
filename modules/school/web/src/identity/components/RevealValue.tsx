@@ -1,6 +1,6 @@
 import type { RevealedValue } from "@bod/api-client";
 
-import { Button, Dialog, Input, useTranslation } from "@bod/core";
+import { Button, Dialog, Input, Stack, useTranslation } from "@bod/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -65,7 +65,7 @@ export function RevealValue({
             showCancel
             cancelLabel={t(data ? "identity.hide" : "correction.cancel")}
           >
-            <div className="ui-stack">
+            <Stack>
               {data ? (
                 <strong role="status">{data.value ?? t("correction.unassigned")}</strong>
               ) : (
@@ -123,7 +123,7 @@ export function RevealValue({
                   </form>
                 </>
               )}
-            </div>
+            </Stack>
           </Dialog>,
           document.body,
         )}

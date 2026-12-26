@@ -1,6 +1,13 @@
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-import { Checkbox, DisclosureSummary, NavigationButton, Select, useTranslation } from "@bod/core";
+import {
+  Checkbox,
+  DisclosureSummary,
+  NavigationButton,
+  Select,
+  Stack,
+  useTranslation,
+} from "@bod/core";
 import { groupCategory } from "@bod/school";
 
 import { CycleWeekChoice } from "./CycleWeekChoice";
@@ -37,7 +44,7 @@ export function EditorScope({ model }: { model: ReturnType<typeof useTimetableSt
       />
       <details>
         <DisclosureSummary>{filters || t("studio.moreFilters")}</DisclosureSummary>
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <Select
             searchable
             label={t("studio.teacherFilter")}
@@ -61,7 +68,7 @@ export function EditorScope({ model }: { model: ReturnType<typeof useTimetableSt
               {t("studio.resetFilters")}
             </NavigationButton>
           )}
-        </div>
+        </Stack>
       </details>
     </div>
   );

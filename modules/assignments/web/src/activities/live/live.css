@@ -99,7 +99,6 @@
   .live-hud {
     flex-wrap: wrap;
     justify-content: space-between;
-    border-block-start: 1px solid var(--divider-section);
     padding-block-start: var(--bod-space-3);
     font-variant-numeric: tabular-nums;
     font-size: clamp(0.95rem, 2cqi, 1.35rem);

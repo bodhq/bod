@@ -1,4 +1,4 @@
-import { SubNavigation, useSearchParams, useTranslation } from "@bod/core";
+import { Stack, SubNavigation, useSearchParams, useTranslation } from "@bod/core";
 import { ChartNoAxesColumn, Clock, Route } from "lucide-react";
 import { useState } from "react";
 
@@ -22,7 +22,7 @@ export function TransfersView() {
     { id: "relative", title: t("verified.relative"), icon: Route },
   ];
   return (
-    <div className="ui-stack">
+    <Stack>
       {(view === "times" || !setup) && (
         <SubNavigation
           label={t("verified.navigation")}
@@ -41,6 +41,6 @@ export function TransfersView() {
       ) : (
         <RoomTransfers overview={view !== "relative"} setup={setup} setSetup={setSetup} />
       )}
-    </div>
+    </Stack>
   );
 }

@@ -12,10 +12,12 @@ import {
   EmptyState,
   ErrorState,
   FormActions,
+  FormGrid,
   LoadingState,
   RecordRow,
   rowLabel,
   Select,
+  Stack,
   Textarea,
   usePermissions,
   useTranslation,
@@ -63,7 +65,7 @@ function QualificationDialog({
       size="wide"
       showCancel={!m.draft}
     >
-      <div className="ui-stack">
+      <Stack>
         {m.draft ? (
           <DetailList
             items={[
@@ -80,7 +82,7 @@ function QualificationDialog({
             ]}
           />
         ) : (
-          <fieldset disabled={m.pending} className="ui-form-grid">
+          <FormGrid as="fieldset" disabled={m.pending}>
             <Select
               searchable
               label={t("qualifications.teacher")}
@@ -107,7 +109,7 @@ function QualificationDialog({
                 </option>
               ))}
             </Select>
-          </fieldset>
+          </FormGrid>
         )}
         {!m.teacher || !m.subject ? (
           <EmptyState title={t("qualifications.choosePair")} />
@@ -256,7 +258,7 @@ function QualificationDialog({
             )}
           </>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

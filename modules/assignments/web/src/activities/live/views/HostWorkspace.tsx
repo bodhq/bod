@@ -75,7 +75,7 @@ export function HostWorkspace() {
   const page = clampPageOffset(offset, rows.length, 10);
   if (id) return <LiveHost key={id} id={id} onClose={() => select("")} />;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <BrandHeader
         heading={
           <PanelHeader

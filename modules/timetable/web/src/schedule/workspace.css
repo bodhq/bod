@@ -3,8 +3,14 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-    overflow-x: clip;
     container: schedule / inline-size;
+  }
+  .timetable-workspace:not(:has(.timetable-board[data-view="day"])) {
+    overflow-x: clip;
+  }
+  /* den se posouva spolu se strankou. listu vykresluj oddelene od dlouheho seznamu */
+  :where(.timetable-board[data-view="day"]) > .schedule-controls {
+    will-change: transform;
   }
   .timetable-workspace > .ui-panel,
   .timetable-board[data-workspace] > .ui-error,
@@ -13,7 +19,6 @@
   }
   .schedule-lunch {
     padding: var(--bod-space-2) var(--bod-space-3);
-    border-block-end: 1px solid var(--theme-border-subtle);
     font-size: var(--bod-type-small);
     font-variant-numeric: tabular-nums;
   }
@@ -103,16 +108,10 @@
   .schedule-modes {
     margin-inline-start: auto;
   }
-  .schedule-modes > .ui-choice-group + .ui-choice-group {
-    position: relative;
+  .schedule-modes
+    > :is(.ui-choice-strip, .ui-choice-group)
+    + :is(.ui-choice-strip, .ui-choice-group) {
     padding-inline-start: var(--bod-space-2);
-  }
-  .schedule-modes > .ui-choice-group + .ui-choice-group::before {
-    content: "";
-    position: absolute;
-    inset-block: var(--bod-space-2);
-    inset-inline-start: 0;
-    border-inline-start: 1px solid var(--theme-border-subtle);
   }
   .schedule-icons {
     margin-inline-start: auto;
@@ -246,6 +245,59 @@
       justify-self: center;
     }
   }
+  .schedule-tools[data-compact] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--bod-space-1);
+  }
+  .schedule-tools[data-compact] .schedule-period {
+    flex: 1 0 100%;
+  }
+  .schedule-tools[data-compact] .schedule-picker {
+    flex: 1 1 7rem;
+    max-inline-size: none;
+  }
+  .schedule-tools[data-compact] > .ui-field {
+    flex: 1 1 100%;
+    max-inline-size: none;
+  }
+  .schedule-tools[data-compact] .schedule-modes {
+    margin-inline-start: auto;
+  }
+  .schedule-tools[data-compact] .schedule-icons {
+    margin: 0;
+    gap: 0;
+  }
+  .schedule-tools[data-compact] button:disabled:has(.schedule-changes-count) {
+    display: none;
+  }
+  @container schedule (max-width: 29rem) {
+    .schedule-tools[data-compact] .schedule-modes .ui-choice-group {
+      --choice-padding: var(--bod-space-1) var(--bod-space-2);
+      font-size: var(--bod-type-small);
+    }
+    .schedule-tools[data-compact] .schedule-picker {
+      flex-basis: 5.5rem;
+    }
+    .schedule-tools[data-compact] .schedule-picker > button {
+      padding-inline: var(--bod-space-2);
+      gap: var(--bod-space-1);
+    }
+    .schedule-tools[data-compact] .schedule-icons > button:has(.schedule-changes-count) {
+      position: relative;
+      width: var(--bod-layout-touch);
+      padding-inline: 0;
+    }
+    .schedule-tools[data-compact] .schedule-changes-count {
+      position: absolute;
+      inset: 0 0 auto auto;
+      font-size: var(--bod-type-caption);
+      line-height: var(--leading-compact);
+      border-radius: var(--radius-control);
+      background: var(--surface-elevated);
+    }
+  }
   @container schedule (max-width: 22.75rem) {
     .schedule-icons {
       gap: 0;
@@ -263,7 +315,9 @@
       justify-content: center;
     }
   }
-  @media (max-height: 36rem) {
+  /* vyska mobilniho okna se pri schovani listy prohlizece meni i za posuvu.
+     na vysku proto nechavame filtry na miste, dokud je pod nimi prostor. */
+  @media (max-height: 36rem) and (orientation: landscape), (max-height: 26rem) {
     .schedule-controls {
       position: static;
     }

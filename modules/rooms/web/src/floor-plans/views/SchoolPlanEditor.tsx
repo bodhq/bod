@@ -14,6 +14,7 @@ import {
   LoadMore,
   NavigationButton,
   Select,
+  Stack,
   textMatcher,
   useConfirm,
   useTranslation,
@@ -180,7 +181,7 @@ export function SchoolPlanEditor({
               <ValueGroup>
                 <ValueText>{t("plan.selectedCount", { count: selected.length })}</ValueText>
               </ValueGroup>
-              <div className="ui-stack">
+              <Stack>
                 <Select
                   searchable
                   label={t("plan.destination")}
@@ -198,7 +199,7 @@ export function SchoolPlanEditor({
                   )}
                   <option value="unplaced">{t("plan.unplace")}</option>
                 </Select>
-              </div>
+              </Stack>
               <DialogActions>
                 <Button variant="secondary" onClick={() => setPlacing(false)}>
                   {coreT("common.cancel")}
@@ -232,7 +233,7 @@ export function SchoolPlanEditor({
               <DisclosureSummary>
                 {t("plan.unplacedCount", { count: unplaced.length })}
               </DisclosureSummary>
-              <div className="ui-stack">
+              <Stack>
                 <p>{t("plan.assignHint")}</p>
                 <NavigationButton
                   size="default"
@@ -267,7 +268,7 @@ export function SchoolPlanEditor({
                   hasMore={limit < matches.length}
                   onLoad={() => setLimit(limit + 12)}
                 />
-              </div>
+              </Stack>
             </details>
           )}
           {view === "list" ? (
@@ -324,7 +325,7 @@ export function SchoolPlanEditor({
       {optionsOpen &&
         createPortal(
           <Dialog open title={t("plan.options")} onClose={() => setOptionsOpen(false)} showCancel>
-            <div className="ui-stack">
+            <Stack>
               <div className="page-actions">
                 <Button
                   variant="secondary"
@@ -344,7 +345,7 @@ export function SchoolPlanEditor({
                 </Button>
               </div>
               <p>{t("plan.storageHint")}</p>
-            </div>
+            </Stack>
           </Dialog>,
           document.body,
         )}

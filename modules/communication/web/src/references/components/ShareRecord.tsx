@@ -13,6 +13,7 @@ import {
   LoadingState,
   NavigationLink,
   RecordSourceSelect,
+  Stack,
   toast,
   useAuthUser,
   usePermissions,
@@ -141,7 +142,7 @@ export function ShareDialog({
   if (receipt)
     return (
       <Dialog open title={t("references.shared")} onClose={onClose} showCancel>
-        <div className="ui-stack">
+        <Stack>
           {(record || target) && <p>{record?.display_title ?? title}</p>}
           <div className="page-actions">
             <NavigationLink
@@ -150,7 +151,7 @@ export function ShareDialog({
               {t("references.openMessage")}
             </NavigationLink>
           </div>
-        </div>
+        </Stack>
       </Dialog>
     );
   return (

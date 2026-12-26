@@ -7,6 +7,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
   useAuthStore,
   useTranslation,
 } from "@bod/core";
@@ -39,7 +40,7 @@ export function SubmissionRoute({
   const inaccessible = status === 401 || status === 403 || status === 404;
   if (query.data && !inaccessible) {
     return (
-      <div className="ui-stack">
+      <Stack>
         {query.error && (
           <Panel>
             <ErrorState error={query.error} onRetry={() => query.refetch()} />
@@ -58,7 +59,7 @@ export function SubmissionRoute({
           canReturn={canReturn && (review?.recipient?.can_return ?? true)}
           onClose={onClose}
         />
-      </div>
+      </Stack>
     );
   }
   return (

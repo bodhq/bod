@@ -6,7 +6,6 @@
     justify-content: space-between;
     gap: var(--bod-space-4);
     padding-block-end: var(--bod-space-4);
-    border-block-end: 1px solid var(--color-border);
   }
 
   .room-building {
@@ -20,14 +19,8 @@
   }
   .room-floor {
     gap: var(--bod-space-2);
-    border-block-start: 1px solid var(--color-border);
     padding-block-start: var(--bod-space-4);
     margin-block-start: 0;
-  }
-  .room-floor h3 {
-    font-size: var(--bod-type-small);
-    color: var(--color-text-secondary);
-    font-weight: var(--bod-type-semibold);
   }
   .room-floor-layout {
     gap: var(--bod-space-3);
@@ -139,11 +132,15 @@
   }
   .room-filter-bar {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr);
+    grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) minmax(0, 0.8fr);
     gap: var(--bod-space-3);
     align-items: end;
   }
-  .room-filter-toggle {
+  .room-filter-tools {
+    display: flex;
+    gap: var(--bod-space-1);
+  }
+  .room-filter-tools > [aria-expanded] {
     display: none;
   }
   @container room-search (max-width: 39rem) {
@@ -151,7 +148,7 @@
       grid-template-columns: minmax(0, 1fr) auto;
       gap: var(--bod-space-2);
     }
-    .room-filter-toggle {
+    .room-filter-tools > [aria-expanded] {
       display: flex;
     }
 
@@ -175,7 +172,6 @@
     gap: var(--bod-space-2);
   }
   .campus-level {
-    border-block-start: 1px solid var(--color-border);
     padding-block: var(--bod-space-2);
     gap: var(--bod-space-1);
   }
@@ -188,7 +184,6 @@
   }
   .campus-level-heading h3 {
     margin-inline-end: auto;
-    font-weight: var(--bod-type-semibold);
   }
   .campus-doors {
     list-style: none;
@@ -216,9 +211,6 @@
     gap: var(--bod-space-2);
     padding-block: var(--bod-space-3);
     overflow-wrap: anywhere;
-  }
-  .room-events li + li {
-    border-top: 1px solid var(--color-border);
   }
   .room-events p {
     font-size: var(--bod-type-small);

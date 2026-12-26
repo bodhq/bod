@@ -11,6 +11,7 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   LoadMore,
   MoreRows,
@@ -19,6 +20,7 @@ import {
   PanelHeader,
   RecordRow,
   Select,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -101,7 +103,7 @@ export function TimetableAnalysis({
     });
   };
   const content = (
-    <div className="ui-stack">
+    <Stack>
       <ViewSwitcher
         label={t("analysis.view")}
         value={m.view}
@@ -143,7 +145,7 @@ export function TimetableAnalysis({
             />
           )}
           {m.dailyMetric && <p>{t("analysis.dailyHint")}</p>}
-          <div className="ui-form-grid" data-layout="filters">
+          <FormGrid layout="filters">
             <DateRangePicker
               label={t("analysis.period")}
               value={m.period}
@@ -185,7 +187,7 @@ export function TimetableAnalysis({
                   ))}
               </Select>
             )}
-          </div>
+          </FormGrid>
           {m.overview.error ? (
             <ErrorState error={m.overview.error} onRetry={m.overview.retry} />
           ) : m.planning.errors.length ? (
@@ -249,7 +251,7 @@ export function TimetableAnalysis({
                         key: "value",
                         label: t("analysis.result"),
                         render: ({ metric }) => (
-                          <div className="ui-stack gap-1">
+                          <Stack spacing="label">
                             <ValueGroup>
                               <MetricValue metric={metric} format={value} />
                               {metric.denominator != null && (
@@ -269,7 +271,7 @@ export function TimetableAnalysis({
                               )}
                             </ValueGroup>
                             <MetricMeter metric={metric} />
-                          </div>
+                          </Stack>
                         ),
                       },
                     ]}
@@ -440,7 +442,7 @@ export function TimetableAnalysis({
           showCancel
           size="wide"
         >
-          <div className="ui-stack">
+          <Stack>
             {details === "info" ? (
               <>
                 <p>{t("analysis.penalty", { value: number(m.analysis.data.soft_penalty) })}</p>
@@ -481,7 +483,7 @@ export function TimetableAnalysis({
                 <LoadMore listRef={findingList} {...m.findings.continuation} />
               </>
             )}
-          </div>
+          </Stack>
         </Dialog>
       )}
       {selectedMetric && (
@@ -492,7 +494,7 @@ export function TimetableAnalysis({
           showCancel
           size="wide"
         >
-          <div className="ui-stack">
+          <Stack>
             <MetricContext metric={selectedMetric} model={m} />
             <p>{value(selectedMetric)}</p>
             {origin.source && origin.missing && <p role="status">{t("analysis.sourceChanged")}</p>}
@@ -508,13 +510,13 @@ export function TimetableAnalysis({
                 onLocate(id, week);
               }}
             />
-          </div>
+          </Stack>
         </Dialog>
       )}
-    </div>
+    </Stack>
   );
   return embedded ? (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("analysis.open")} />
       {content}
     </Panel>

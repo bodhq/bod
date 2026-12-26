@@ -5,11 +5,13 @@ import {
   ContentColumns,
   DetailList,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   Panel,
   PanelHeader,
   rowLabel,
+  Stack,
   useTranslation,
   ValueText,
   ViewSwitcher,
@@ -48,8 +50,8 @@ export function PlanningPreferences({ version }: { version: Row }) {
   if (model.loading) return <LoadingState>{t("priority.loading")}</LoadingState>;
   if (model.error) return <ErrorState error={model.error} onRetry={model.retry} />;
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={t("priority.title")}
@@ -75,7 +77,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
             </>
           }
         />
-        <div className="ui-form-grid" data-layout="filters">
+        <FormGrid layout="filters">
           <div className="ui-field">
             <ViewSwitcher
               label={t("priority.category")}
@@ -95,7 +97,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-        </div>
+        </FormGrid>
         {!!missingDefaults.length && (
           <p>{t("priority.missingDefaults", { count: missingDefaults.length })}</p>
         )}
@@ -109,7 +111,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
         {remove.isError && <ErrorState error={remove.error} />}
       </Panel>
       {category === "required" && !term && (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader
             title={t("priority.alwaysRequired")}
             description={t("priority.visual.fixedHint")}
@@ -215,6 +217,6 @@ export function PlanningPreferences({ version }: { version: Row }) {
             onClose={() => setEditing(null)}
           />
         ))}
-    </div>
+    </Stack>
   );
 }

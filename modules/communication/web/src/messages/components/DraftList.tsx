@@ -2,6 +2,7 @@ import {
   ClearFiltersButton,
   EmptyState,
   SelectionButton,
+  SelectionList,
   searchText,
   useQueryValue,
   useTranslation,
@@ -73,7 +74,7 @@ export function DraftList({
     );
   });
   return rows.length ? (
-    <ul className="ui-plain-list ui-selection-list">{rows}</ul>
+    <SelectionList>{rows}</SelectionList>
   ) : (
     <EmptyState
       title={t("noMatches")}

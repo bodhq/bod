@@ -11,6 +11,7 @@ import {
   Input,
   LoadingState,
   NavigationButton,
+  Stack,
   Textarea,
   toast,
   useConfirm,
@@ -150,7 +151,7 @@ function TimeForm({
       }}
     >
       {batch ? (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <strong>{from.label}</strong>
           <ul className="route-list">
             {targets.map((r) => (
@@ -158,7 +159,7 @@ function TimeForm({
             ))}
           </ul>
           <p>{t("routes.individual")}</p>
-        </div>
+        </Stack>
       ) : (
         <div className="route-context">
           <p>
@@ -239,7 +240,7 @@ function TimeForm({
         onChange={(e) => set({ ...values, source: e.target.value })}
       />
       {batch && (
-        <div className="ui-stack">
+        <Stack>
           {targets.length > 500 ? (
             <p role="alert">{t("routes.overLimit")}</p>
           ) : (
@@ -276,7 +277,7 @@ function TimeForm({
                 </p>
               ))
             ))}
-        </div>
+        </Stack>
       )}
       {!batch && baseline?.known && (
         <div className="route-summary">

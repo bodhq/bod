@@ -1,4 +1,4 @@
-import { DisclosureSummary, useTranslation } from "@bod/core";
+import { DisclosureSummary, Stack, useTranslation } from "@bod/core";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 
@@ -20,7 +20,7 @@ export function PlanningRules({
       <DisclosureSummary>
         {t(checked.length || !unsupported.length ? "analysis.rules" : "analysis.unsupportedRules")}
       </DisclosureSummary>
-      <div className="ui-stack">
+      <Stack>
         {!!checked.length && (
           <>
             <p>{t("analysis.checkedRules")}</p>
@@ -41,7 +41,7 @@ export function PlanningRules({
             </ul>
           </>
         )}
-      </div>
+      </Stack>
     </details>
   );
 }
