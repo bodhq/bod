@@ -150,6 +150,16 @@ def test_interruption_trace_and_distinct_months():
         assert episode["end_event_id"] == str(resume["id"])
         assert episode["touched_months"] == result["full_months"] == 21 + month
         assert ("registry_study_interruption_limit_review" in codes) == (month == 4)
+    new_start = event("started", "2026-09-01")
+    evidence = {}
+    issues = study_warnings(
+        [start, pause, resume, event("ended", "2025-06-30"), new_start],
+        dict(effective_from=new_start["effective_on"], effective_to=None),
+        {"PRERUS": "0"},
+        evidence=evidence,
+    )
+    assert evidence["episodes"] == [] and evidence["touched_months"] == 0
+    assert "registry_study_interruption_limit_review" not in {i.code for i in issues}
     for kind in ("ended", "transfer_out"):
         end = event(kind, "2023-03-25")
         result, codes = trace(
@@ -332,10 +342,23 @@ def test_interruption_evidence_matches_guidance_snapshot_and_xml(registry):
         )
 
     foreign = event("interrupted", 2, other)
-    pause = event("interrupted", 5)
+    superseded = event("interrupted", 3)
+    pause = post(
+        clerk,
+        "registry/study-events",
+        command(
+            student_id=registry["student"]["id"],
+            institution_id=institution["id"],
+            event_type="interrupted",
+            effective_on="2026-09-05",
+            corrects_event_id=superseded["id"],
+            expected_corrected_revision=superseded["revision"],
+            correction_reason="Test",
+        ),
+    )
     resume = event("resumed", 15)
     record(registry, effective_to="2026-09-04")
-    record(
+    paused_record = record(
         registry,
         effective_from="2026-09-05",
         effective_to="2026-09-14",
@@ -369,7 +392,15 @@ def test_interruption_evidence_matches_guidance_snapshot_and_xml(registry):
         + saved["id"]
     )
     evidence = clerk.get(url, params={"include_evidence": True}).json()["evidence"]
-    assert foreign["id"] not in {e["id"] for e in evidence["study_events"]}
+    assert {foreign["id"], superseded["id"]}.isdisjoint(
+        {e["id"] for e in evidence["study_events"]}
+    )
+    during = next(
+        item["study_evidence"]
+        for item in evidence["records"]
+        if item["record_id"] == paused_record["id"]
+    )
+    assert during["episodes"] == [episode]
     assert (
         next(
             item["study_evidence"]

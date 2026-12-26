@@ -70,6 +70,7 @@ def study_warnings(
     state: dict[str, Any] | None = None
     opening: dict[str, Any] | None = None
     interrupted: dict[str, Any] | None = None
+    boundary_event: dict[str, Any] | None = None
     episodes: list[dict[str, Any]] = []
     change_ids: dict[str, str] = {}
     periods: list[tuple[date, date]] = []
@@ -100,7 +101,7 @@ def study_warnings(
         if (
             closing
             and closing["event_type"] in DEPARTURES
-            and closing["effective_on"] >= start
+            and start <= closing["effective_on"] <= end
         ):
             warn(
                 "registry_study_departure_during_interruption_review",
@@ -114,9 +115,16 @@ def study_warnings(
 
     for event in history:
         day = event["effective_on"]
-        if day > end:
-            break
         kind = event["event_type"]
+        if day > end:
+            # The next day's return can close this episode without changing
+            # the state or number of days in the current record.
+            if day == end + timedelta(days=1) and day <= REFERENCE_DATE:
+                if kind in CHANGES:
+                    continue
+                if kind == "resumed" or kind in DEPARTURES:
+                    boundary_event = event
+            break
         in_record = day >= start
         if kind in CHANGES:
             if not in_record:
@@ -153,6 +161,10 @@ def study_warnings(
         if kind in ADMISSIONS:
             periods.clear()
             episodes.clear()
+            if day <= start:
+                warnings.pop(
+                    ("registry_study_interruption_limit_review", "PRERUS"), None
+                )
             interrupted = None
         elif kind == "interrupted":
             interrupted = interrupted or event
@@ -199,7 +211,7 @@ def study_warnings(
         elif attributes.get("KOD_UKON") != reason:
             warn("registry_study_termination_reason_mismatch", "KOD_UKON", state)
 
-    close_interruption(end + timedelta(days=1))
+    close_interruption(end + timedelta(days=1), boundary_event)
     full, touched = interruption_months(periods)
     if evidence is not None:
         evidence.update(

@@ -29,6 +29,27 @@ def test_manual_external_evidence_is_tied_to_exact_file_and_stays_manual(registr
         "/api/v1/" + path + "/external-test-results", json=body
     )
     assert denied.status_code == 422, denied.text
+    other = post(
+        registry["clerk"],
+        "registry/collections",
+        command(
+            institution_id=registry["institution"]["id"],
+            collection_code="M8",
+            reference_date="2026-09-30",
+            profile_id=registry["profile"]["id"],
+            school_part="02",
+            code_list_version_ids=[row["id"] for row in registry["codes"]],
+        ),
+    )
+    swapped = registry["clerk"].post(
+        "/api/v1/registry/collections/" + other["id"] + "/external-test-results",
+        json=body
+        | command(
+            file_sha256=saved["export_sha256"], collection_revision=other["revision"]
+        ),
+    )
+    assert swapped.status_code == 422
+    assert swapped.json()["error"]["reason"] == "registry_external_test_export_mismatch"
     result = post(
         registry["clerk"],
         path + "/external-test-results",
