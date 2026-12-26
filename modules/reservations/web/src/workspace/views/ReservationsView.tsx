@@ -3,9 +3,9 @@ import type { ReservationRead, ReservationSeriesRead, ResourceRead } from "@bod/
 import {
   AsyncList,
   Button,
-  ClearFiltersButton,
   EmptyState,
   ModuleLayout,
+  NoResults,
   Panel,
   PanelHeader,
   queryContent,
@@ -20,7 +20,7 @@ import {
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { DoorOpen, Package } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { bookingQueries } from "../../booking/api";
 import { BookingEditor } from "../../booking/components/BookingEditor";
@@ -32,6 +32,7 @@ import { ReservationNavigation } from "../components/ReservationNavigation";
 import { ResourceCatalogHeader } from "../components/ResourceCatalogHeader";
 
 export function ReservationsView() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("reservations");
   const can = usePermissions();
   const [bookDay, setBookDay] = useState("");
@@ -129,6 +130,7 @@ export function ReservationsView() {
       ) : !mine ? (
         <div className="ui-stack">
           <ResourceCatalogHeader
+            searchRef={searchRef}
             onCreate={() => setCreate(true)}
             byTime={() => byTime()}
             showFilters={resources.isPending || !!resources.data?.length}
@@ -139,13 +141,11 @@ export function ReservationsView() {
             label={t("resources")}
             empty={
               resources.data?.length ? (
-                <EmptyState
+                <NoResults
+                  searchRef={searchRef}
                   title={t("noMatchingResources")}
-                  action={
-                    <ClearFiltersButton onClick={() => setKind("all", { resourceSearch: "" })}>
-                      {t("showAllResources")}
-                    </ClearFiltersButton>
-                  }
+                  onClear={() => setKind("all", { resourceSearch: "" })}
+                  clearLabel={t("showAllResources")}
                 />
               ) : (
                 <EmptyState title={t("noResources")} />

@@ -5,6 +5,7 @@ import {
   ActionDropdown,
   Avatar,
   ClearFiltersButton,
+  CountIndicator,
   CreateButton,
   EmptyState,
   ErrorState,
@@ -202,15 +203,7 @@ function TeamGroup({
             <strong className="communication-team-name">{team.name}</strong>
             {team.archived_at && <small>{kind}</small>}
           </span>
-          {unreadTotal > 0 && (
-            <span
-              className="communication-counter"
-              role="status"
-              aria-label={t("unread", { count: unreadTotal })}
-            >
-              {unreadTotal}
-            </span>
-          )}
+          <CountIndicator count={unreadTotal} label={t("unread", { count: unreadTotal })} />
         </NavigationButton>
         {canEdit || team.my_role === "owner" ? (
           <ActionDropdown
@@ -315,15 +308,7 @@ function TeamGroup({
                         </span>
                       )}
                     </span>
-                    {unread > 0 && (
-                      <span
-                        className="communication-counter"
-                        role="status"
-                        aria-label={t("unread", { count: unread })}
-                      >
-                        {unread}
-                      </span>
-                    )}
+                    <CountIndicator count={unread} label={t("unread", { count: unread })} />
                   </SelectionButton>
                 </li>
               );

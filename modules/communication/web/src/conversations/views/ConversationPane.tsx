@@ -8,6 +8,7 @@ import type {
 import {
   AsyncList,
   Avatar,
+  BackButton,
   Button,
   EmptyState,
   ErrorState,
@@ -23,7 +24,7 @@ import {
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowDown, ArrowLeft, Hash, PanelRight, Paperclip, Search, Users } from "lucide-react";
+import { ArrowDown, Hash, PanelRight, Paperclip, Search, Users } from "lucide-react";
 import { type ReactElement, useCallback, useMemo, useRef } from "react";
 
 import { useChatSession } from "../../messages/components/ChatSession";
@@ -200,14 +201,13 @@ export function ConversationPane({
       }
       leading={
         <>
-          <NavigationButton
+          <BackButton
+            iconOnly
             className="communication-back"
             data-pane-focus=""
-            aria-label={resultsPath ? backLabel : t("backToConversations")}
+            label={resultsPath ? backLabel : t("backToConversations")}
             onClick={resultsPath ? returnToResults : onClose}
-          >
-            <ArrowLeft />
-          </NavigationButton>
+          />
           {!profile && (
             <span className="communication-heading-avatar">
               {direct ? (
@@ -437,15 +437,11 @@ export function ConversationPane({
             {(focusMessageId || (!atEnd && items.length > 0)) && (
               <div className="communication-jump">
                 {resultsPath && (
-                  <NavigationButton
+                  <BackButton
                     className="communication-results-back"
-                    size="default"
-                    aria-label={backLabel}
+                    label={backLabel}
                     onClick={returnToResults}
-                  >
-                    <ArrowLeft size={16} />
-                    {backLabel}
-                  </NavigationButton>
+                  />
                 )}
                 <Button
                   variant="secondary"

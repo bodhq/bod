@@ -29,7 +29,13 @@ import { type ComponentProps, useRef, useState } from "react";
 
 import { weekdays } from "../../../grid/names";
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
-import { AnalysisSummary, MetricMeter } from "../components/AnalysisSummary";
+import {
+  AnalysisSummary,
+  MetricMeter,
+  MetricSourcesButton,
+  MetricValue,
+  metricHasSources,
+} from "../components/AnalysisSummary";
 import { PlanningIssues } from "../components/PlanningIssues";
 import { PlanningRules } from "../components/PlanningRules";
 import { metricIdentity, useAnalysisReturn } from "../hooks/useAnalysisReturn";
@@ -245,16 +251,7 @@ export function TimetableAnalysis({
                         render: ({ metric }) => (
                           <div className="ui-stack gap-1">
                             <ValueGroup>
-                              <ValueText>{value(metric)}</ValueText>
-                              {metric.status !== "verified" && (
-                                <ValueText>
-                                  {t(
-                                    metric.status === "not_evaluated"
-                                      ? "analysis.not_evaluated"
-                                      : "analysis.incompleteMetric",
-                                  )}
-                                </ValueText>
-                              )}
+                              <MetricValue metric={metric} format={value} />
                               {metric.denominator != null && (
                                 <ValueText>
                                   {t("analysis.denominator", { value: number(metric.denominator) })}
@@ -276,12 +273,13 @@ export function TimetableAnalysis({
                         ),
                       },
                     ]}
-                    actions={({ metric }) =>
-                      metric.sources?.some((source) => (source.entry_ids?.length ?? 0) > 0) ? (
-                        <NavigationButton size="default" onClick={() => showMetric(metric)}>
-                          {t("analysis.openSources")}
-                        </NavigationButton>
-                      ) : null
+                    actions={
+                      m.analysis.data.metrics.some(metricHasSources)
+                        ? ({ metric }) =>
+                            metricHasSources(metric) ? (
+                              <MetricSourcesButton metric={metric} onSources={showMetric} />
+                            ) : null
+                        : undefined
                     }
                   />
                 )}

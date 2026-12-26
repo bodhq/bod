@@ -1,6 +1,7 @@
-import { Panel, PanelHeader, Skeleton, useTranslation } from "@bod/core";
+import { Panel, PanelHeader, useTranslation } from "@bod/core";
 
 import { DaySchedule } from "../components/DaySchedule";
+import { PendingSchoolSummary } from "../components/Metrics";
 import { OverviewList, PendingOverviewRow } from "../components/OverviewList";
 import { WeekPlaceholder } from "../components/WeekChart";
 import { useOverview } from "../hooks/useOverview";
@@ -13,12 +14,7 @@ export function OverviewLoading() {
   return (
     <OverviewLayout model={model} loading>
       <div aria-busy="true" className="ui-stack">
-        {model.summary && (
-          <Panel className="overview-summary">
-            <PanelHeader title={t("school.title")} />
-            <Skeleton variant="control" />
-          </Panel>
-        )}
+        {model.summary && <PendingSchoolSummary />}
         <OverviewColumns
           main={
             <>

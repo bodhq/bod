@@ -1,4 +1,34 @@
 @layer components {
+  .ui-count-indicator {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-inline-size: 1.55em;
+    min-block-size: 1.55em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    padding-inline: 0.38em;
+    border-radius: var(--radius-full);
+    font-size: var(--bod-type-caption);
+    color: var(--theme-surface-100);
+    background: var(--status-info);
+    font-weight: var(--bod-type-semibold);
+    transition:
+      opacity var(--bod-motion-control),
+      transform var(--bod-motion-control) var(--bod-easing-settle);
+  }
+  .ui-count-indicator[data-muted="true"] {
+    color: var(--color-text-secondary);
+    background: var(--theme-surface-hover);
+  }
+  @starting-style {
+    .ui-count-indicator {
+      opacity: 0;
+      transform: scale(0.88);
+    }
+  }
+
   .ui-badge-group {
     display: inline-flex;
     flex-wrap: wrap;
@@ -11,7 +41,7 @@
   }
   .ui-badge {
     --badge-ink: var(--color-text-secondary);
-    --badge-tint: 7%;
+    --badge-tint: 8%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -19,17 +49,20 @@
     width: fit-content;
     max-width: 100%;
     min-width: 0;
-    padding: 0.143em 0.75em;
-    border: 1px solid color-mix(in oklch, var(--badge-ink) 18%, transparent);
+    padding: 0.125em 0.625em;
+    border: 1px solid color-mix(in oklch, var(--badge-ink) 13%, transparent);
     border-radius: min(1em, var(--radius-control));
     background: color-mix(in oklch, var(--badge-ink) var(--badge-tint), var(--color-surface-100));
     color: var(--badge-ink);
     font-size: var(--bod-type-caption);
-    font-weight: var(--bod-type-medium);
-    line-height: var(--leading-copy);
+    font-weight: var(--bod-type-semibold);
+    line-height: var(--leading-control);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     vertical-align: middle;
+  }
+  :root[data-high-contrast="true"] .ui-badge[data-variant="soft"] {
+    border-color: currentColor;
   }
   .ui-badge-label {
     min-width: 0;
@@ -47,8 +80,8 @@
     flex: 0 0 auto;
   }
   .ui-badge-icon svg {
-    width: 0.93em;
-    height: 0.93em;
+    width: 1em;
+    height: 1em;
   }
   .ui-badge[data-tone="success"] {
     --badge-ink: var(--status-success);
@@ -149,7 +182,8 @@
   .record-list:not(:empty) {
     padding-inline: var(--context-inset);
     border-radius: var(--radius-group);
-    background-color: var(--theme-surface-100);
+    background-color: var(--surface-elevated);
+    box-shadow: var(--surface-outline);
     /* pruh vede az k okraji seznamu, obsah zustava zarovnany s hlavickou */
     > :is(.record-list-item, .ui-record-row) {
       margin-inline: calc(-1 * var(--context-inset));
@@ -169,11 +203,16 @@
     min-width: 0;
     padding-block: var(--bod-space-4);
   }
+  .ui-flat-list > .ui-record-row {
+    gap: var(--bod-space-2) var(--bod-space-3);
+    padding-block: var(--bod-space-3);
+  }
   .ui-record-row + .ui-record-row {
     border-top: 1px solid var(--divider-row);
   }
   .ui-record-row[data-interactive] {
     position: relative;
+    isolation: isolate;
     flex-wrap: nowrap;
     min-height: calc(var(--bod-layout-touch) + var(--bod-space-2));
     padding-block: var(--bod-space-3);
@@ -188,11 +227,27 @@
     text-align: start;
     cursor: var(--cursor-link, pointer);
   }
+  .ui-record-row[data-interactive]::before,
   .ui-record-target::after {
     content: "";
     position: absolute;
     inset: var(--bod-space-1) var(--row-inline-inset, calc(-1 * var(--bod-space-2)));
     border-radius: var(--radius-control);
+  }
+  /* podklad zustava pod textem, klikaci plocha a obrys se nemeni */
+  .ui-record-row[data-interactive]::before {
+    z-index: -1;
+    pointer-events: none;
+    transition: background-color var(--bod-motion-fast) var(--bod-easing-enter);
+  }
+  @media (hover: hover) {
+    .ui-record-row[data-interactive]:hover::before {
+      background-color: var(--theme-surface-hover);
+    }
+  }
+  .ui-record-row[data-interactive]:has(.ui-record-target:active)::before {
+    background-color: var(--theme-surface-300);
+    transition-duration: var(--bod-motion-instant);
   }
   .ui-record-target:focus-visible {
     outline: none;
@@ -208,7 +263,7 @@
     pointer-events: none;
     color: var(--color-text-secondary);
     transition:
-      transform var(--bod-motion-fast) var(--bod-easing-enter),
+      transform var(--bod-motion-control) var(--bod-easing-settle),
       color var(--bod-motion-fast);
   }
   .ui-record-row[data-interactive]:is(:focus-within, :hover)
@@ -217,7 +272,7 @@
   }
   @media (prefers-reduced-motion: no-preference) and (hover: hover) {
     :root:not([data-reduce-motion="true"])
-      .ui-record-row[data-interactive]:hover
+      .ui-record-row[data-interactive]:hover:not(:has(.ui-record-target:active))
       .ui-record-chevron {
       transform: translateX(var(--bod-space-1));
     }
@@ -228,6 +283,10 @@
     min-width: 0;
     gap: var(--bod-space-2);
     overflow-wrap: anywhere;
+  }
+  .ui-flat-list > .ui-record-row .ui-record-content {
+    flex-basis: 9rem;
+    gap: var(--bod-space-1);
   }
   .ui-record-row[data-interactive] .ui-record-content {
     gap: var(--bod-space-1);

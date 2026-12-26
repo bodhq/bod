@@ -231,10 +231,12 @@
     flex-shrink: 0;
   }
   @media (prefers-reduced-motion: reduce) {
-    .ui-button::before,
-    .button-content {
-      transition: none;
+    .ui-button {
+      --button-lift: 0px;
     }
+  }
+  :where(:root[data-reduce-motion="true"]) .ui-button {
+    --button-lift: 0px;
   }
 }
 

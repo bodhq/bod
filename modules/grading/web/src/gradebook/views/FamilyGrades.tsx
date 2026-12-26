@@ -2,6 +2,7 @@ import type { GradeRead } from "@bod/api-client";
 
 import {
   addDays,
+  BackButton,
   Button,
   ChoiceGroup,
   DateRangePicker,
@@ -11,7 +12,6 @@ import {
   ErrorState,
   LoadingState,
   MasterDetail,
-  NavigationButton,
   PaneItem,
   Panel,
   PanelHeader,
@@ -24,7 +24,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { ChildPicker, resolveChild, useChildren } from "@bod/school";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { useGradeAverage } from "../../assessments/components/GradeAverage";
 import {
@@ -95,10 +95,7 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
   return (
     <Panel>
       <div className="ui-master-detail-compact">
-        <NavigationButton size="default" data-pane-focus onClick={back}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("allSubjects")}
-        </NavigationButton>
+        <BackButton label={t("allSubjects")} data-pane-focus onClick={back} />
       </div>
       <PanelHeader title={report.name} description={report.period} />
       {published && (

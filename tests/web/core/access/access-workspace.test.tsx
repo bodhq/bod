@@ -2,6 +2,7 @@ import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
 
 import { AccountsPanel } from "@core/access/components/AccountsPanel";
+import { RolesPanel } from "@core/access/components/RolesPanel";
 import { useAccessManagement } from "@core/access/hooks/useAccessManagement";
 import { apiClient } from "@core/api/client";
 import { useAuthStore } from "@core/auth/store";
@@ -146,4 +147,55 @@ it("requires confirmation before replacing a password and labels the issued pass
   const issued = await screen.findByRole("region", { name: "Nové přihlašovací údaje" });
   expect(issued).toHaveTextContent("anna.novakova");
   expect(issued).toHaveTextContent("new-password");
+});
+
+function Roles() {
+  return <RolesPanel model={useAccessManagement()} />;
+}
+
+it("keeps local edits and stops a stale role update before PUT", async () => {
+  useAuthStore.setState({ user: { id: "admin", permissions: ["roles.manage"] } as User });
+  let changed = false;
+  const writes: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: Request) => {
+      if (input.method !== "GET") writes.push(input.method);
+      if (input.url.endsWith("/permissions"))
+        return Response.json([
+          { code: "audit.read", description: "Audit" },
+          { code: "profile.self.read", description: "Profil" },
+        ]);
+      return Response.json([
+        {
+          code: "reviewer",
+          name: "Kontrola",
+          permission_codes: changed ? ["profile.self.read"] : ["registry.report.export"],
+        },
+      ]);
+    }),
+  );
+  render(<Roles />, { wrapper });
+  fireEvent.click(await screen.findByRole("button", { name: "Upravit" }));
+  const box = await screen.findByLabelText("Číst údaje o událostech napříč agendami");
+  fireEvent.click(box);
+  expect(await screen.findByText("Změny oprávnění po uložení")).toBeTruthy();
+  changed = true;
+  fireEvent.click(screen.getByRole("button", { name: "Uložit roli" }));
+  const notice = await screen.findByText(/Role se mezitím změnila/);
+  await waitFor(() => expect(document.activeElement).toBe(notice));
+  expect((box as HTMLInputElement).checked).toBe(true);
+  expect(writes).toEqual([]);
+  expect(screen.getByText("Mezitím uložená oprávnění")).toBeTruthy();
+  expect(screen.getByText("Odebráno")).toBeTruthy();
+  expect(screen.getByText("Přidáno")).toBeTruthy();
+  expect(screen.getByText("registry.report.export")).toBeTruthy();
+  const merge = screen.getByRole("button", { name: "Převzít nová práva a zachovat úpravy" });
+  await waitFor(() => expect((merge as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(merge);
+  expect(screen.queryByText("Mezitím uložená oprávnění")).toBeNull();
+  expect(screen.queryByText("registry.report.export")).toBeNull();
+  expect((screen.getByLabelText("Číst vlastní profil") as HTMLInputElement).checked).toBe(true);
+  expect((box as HTMLInputElement).checked).toBe(true);
+  expect(writes).toEqual([]);
 });

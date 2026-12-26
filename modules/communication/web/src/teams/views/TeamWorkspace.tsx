@@ -3,6 +3,7 @@ import type { useChannelDirectory } from "../api";
 
 import {
   Avatar,
+  BackButton,
   Button,
   CreateButton,
   EmptyState,
@@ -17,16 +18,7 @@ import {
   WorkspaceDocument,
   WorkspaceHeader,
 } from "@bod/core";
-import {
-  Archive,
-  ArrowLeft,
-  ChevronRight,
-  Hash,
-  History,
-  MessagesSquare,
-  Plus,
-  UserCog,
-} from "lucide-react";
+import { Archive, ChevronRight, Hash, History, MessagesSquare, Plus, UserCog } from "lucide-react";
 
 import { ConversationRow } from "../../conversations/components/ConversationRow";
 import { useTeamActions } from "../api";
@@ -83,13 +75,11 @@ export function TeamWorkspace({
                       : "channelPermissions",
           )}
           leading={
-            <NavigationButton
-              aria-label={t(administration || channel ? "teamSettings" : "backToTeams")}
-              title={t(administration || channel ? "teamSettings" : "backToTeams")}
+            <BackButton
+              iconOnly
+              label={t(administration || channel ? "teamSettings" : "backToTeams")}
               onClick={() => navigate(teamId, "", administration || channel ? "settings" : "")}
-            >
-              <ArrowLeft size={18} />
-            </NavigationButton>
+            />
           }
           actions={
             settings && team?.my_role === "owner" ? (

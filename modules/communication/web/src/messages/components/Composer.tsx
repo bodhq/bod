@@ -20,16 +20,24 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { AtSign, Reply, Send, Smile, X } from "lucide-react";
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { AtSign, Send, Smile, X } from "lucide-react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-import { eventLabel } from "../../references/event-label";
 import { asContent, changeText, insertText, resolveMentions } from "../mentions";
 import { groupAudience } from "../queries";
 import { emptyDraft, useChatDraft, useChatSession } from "./ChatSession";
 import { ComposerMenu } from "./ComposerMenu";
 import { GroupAudience } from "./GroupAudience";
 import { draftKey, useOutbox } from "./Outbox";
+import { ReplyPreview } from "./ReplyPreview";
 
 export function Composer({
   conversationId,
@@ -72,13 +80,16 @@ export function Composer({
   }, [enabled, focusRequested, session, input]);
   const { draft, deferred, update } = useChatDraft(key);
   const { body, reply, files, records = [] } = draft;
+  function removeDraftItem(changes: Partial<typeof draft>) {
+    update({ ...draft, ...changes });
+    input.current?.focus();
+  }
   // revize plati pro vsechny zminene skupiny v poradi ve zprave
   const groups = draft.mentions.flatMap(({ group }) => (group ? [group] : []));
   const audience = useQuery(groupAudience(conversationId, groups));
   const destination = threadId ? t("threadMessage") : channel ? t("channelPost") : undefined;
   const touch = window.matchMedia?.("(pointer: coarse)").matches;
   const sendLabel = t(threadId ? "sendToThread" : channel ? "sendPost" : "send");
-  const replyEvent = eventLabel(reply);
   const { pending, submit } = useOutbox();
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
@@ -265,46 +276,31 @@ export function Composer({
             </div>
           ))}
         {draft.mentionAll && (
-          <div className="communication-reply-draft">
+          <DraftItem
+            label={t("chat.cancelEveryone")}
+            onRemove={() => removeDraftItem({ mentionAll: false })}
+          >
             <AtSign size={17} aria-hidden="true" />
             <span role="status">{t("chat.notifyEveryone")}</span>
-            <NavigationButton
-              aria-label={t("chat.cancelEveryone")}
-              onClick={() => {
-                update({ ...draft, mentionAll: false });
-                input.current?.focus();
-              }}
-            >
-              <X size={17} />
-            </NavigationButton>
-          </div>
+          </DraftItem>
         )}
         {reply && (
-          <div className="communication-reply-draft">
+          <DraftItem
+            label={t("cancelReply")}
+            onRemove={() => removeDraftItem({ reply: undefined })}
+          >
             <NavigationButton
               size="default"
               title={t("workspace.openOriginal")}
               aria-label={t("workspace.openOriginal")}
               onClick={() => onOpenOriginal(reply.id)}
             >
-              <Reply size={17} aria-hidden="true" />
-              <span className="communication-reply-context">
-                <strong>{people.get(reply.sent_by)?.name ?? t("reply")}</strong>
-                <span>
-                  {replyEvent ? t(replyEvent) : reply.body || t("workspace.attachmentOnly")}
-                </span>
-              </span>
+              <ReplyPreview
+                author={people.get(reply.sent_by)?.name ?? t("reply")}
+                message={reply}
+              />
             </NavigationButton>
-            <NavigationButton
-              aria-label={t("cancelReply")}
-              onClick={() => {
-                update({ ...draft, reply: undefined });
-                input.current?.focus();
-              }}
-            >
-              <X size={17} />
-            </NavigationButton>
-          </div>
+          </DraftItem>
         )}
         {showGroup && allowEveryone && (
           <GroupAudience
@@ -324,20 +320,15 @@ export function Composer({
           />
         )}
         {records.map((record, index) => (
-          <div
-            className="communication-reply-draft"
+          <DraftItem
             key={record.item.source_type + record.item.source_id}
+            label={t("shared.detach", { title: record.title })}
+            onRemove={() => removeDraftItem({ records: records.filter((_, i) => i !== index) })}
           >
             <span>{record.title}</span>
-            <NavigationButton
-              aria-label={t("shared.detach", { title: record.title })}
-              onClick={() => update({ ...draft, records: records.filter((_, i) => i !== index) })}
-            >
-              <X size={17} />
-            </NavigationButton>
-          </div>
+          </DraftItem>
         ))}
-        <AttachmentQueue files={files} onChange={(files) => update({ ...draft, files })} />
+        <AttachmentQueue files={files} onChange={(files) => removeDraftItem({ files })} />
       </div>
       {searching && query && !suggestions.length && !/\s/u.test(token[1] ?? "") && (
         <small role="status" className="communication-note">
@@ -575,6 +566,25 @@ export function Composer({
           <Send size={18} />
         </Button>
       </div>
+    </div>
+  );
+}
+
+function DraftItem({
+  children,
+  label,
+  onRemove,
+}: {
+  children: ReactNode;
+  label: string;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="communication-reply-draft">
+      {children}
+      <NavigationButton aria-label={label} onClick={onRemove}>
+        <X size={17} />
+      </NavigationButton>
     </div>
   );
 }

@@ -1,13 +1,13 @@
 import type { useTeacherRequests } from "../hooks/useTeacherRequests";
 
 import {
+  BackButton,
   Button,
   DateText,
   EmptyState,
   ErrorState,
   LoadingState,
   LoadMore,
-  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
@@ -15,7 +15,6 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { ArrowLeft } from "lucide-react";
 
 import { RequestChangeSummary } from "./RequestChangeSummary";
 export function RequestHistory({
@@ -30,10 +29,7 @@ export function RequestHistory({
   return (
     <Panel className="ui-stack">
       <div className="ui-master-detail-compact">
-        <NavigationButton size="default" data-pane-focus onClick={onBack}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("requests.new")}
-        </NavigationButton>
+        <BackButton label={t("requests.new")} data-pane-focus onClick={onBack} />
       </div>
       <PanelHeader title={t("requests.sent")} description={t("requests.historyHint")} />
       {m.requests.isPending ? (

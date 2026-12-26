@@ -1,18 +1,19 @@
 import {
   Button,
-  ClearFiltersButton,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
   MoreRows,
   i18n as moduleI18n,
+  NoResults,
   Panel,
   PanelHeader,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
+import { useRef } from "react";
 
 import { MyDelegationsButton } from "../../delegations/views/DelegationsView";
 import { DeadlinePoliciesButton } from "../../policies/components/DeadlinePolicies";
@@ -21,6 +22,7 @@ import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
 import { ExcuseReview } from "./ExcuseReview";
 
 export function ExcuseInbox() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("classbook");
   const {
     query,
@@ -56,6 +58,7 @@ export function ExcuseInbox() {
           </ValueGroup>
         )}
         <Input
+          ref={searchRef}
           type="search"
           label={moduleI18n.t("classbook:copy.findAnExcuseRequest")}
           placeholder={moduleI18n.t("classbook:copy.studentNameOrReason")}
@@ -80,13 +83,11 @@ export function ExcuseInbox() {
             description={moduleI18n.t("classbook:copy.onlyRequestsYouAreAllowedToDecide")}
           />
         ) : !requests.length ? (
-          <EmptyState
+          <NoResults
+            searchRef={searchRef}
             title={moduleI18n.t("classbook:copy.noExcuseRequestsMatchTheSearch")}
-            action={
-              <ClearFiltersButton onClick={() => setSearch("")}>
-                {moduleI18n.t("classbook:copy.clearSearch")}
-              </ClearFiltersButton>
-            }
+            onClear={() => setSearch("")}
+            clearLabel={moduleI18n.t("classbook:copy.clearSearch")}
           />
         ) : (
           <>

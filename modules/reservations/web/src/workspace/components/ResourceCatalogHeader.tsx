@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 import {
   Button,
   ChoiceGroup,
@@ -13,10 +15,12 @@ import {
 
 // zachovej vysku zahlavi i pri cekani na prvni vysledky.
 export function ResourceCatalogHeader({
+  searchRef,
   onCreate,
   byTime,
   showFilters,
 }: {
+  searchRef?: Ref<HTMLInputElement>;
   onCreate?: () => void;
   byTime?: () => void;
   showFilters: boolean;
@@ -50,6 +54,7 @@ export function ResourceCatalogHeader({
       {showFilters && (
         <PanelToolbar>
           <Input
+            ref={searchRef}
             type="search"
             fieldWidth="standard"
             aria-label={t("resourceSearch")}

@@ -101,7 +101,7 @@ export function SchoolPlanList({
                 key={floor.id}
                 title={floor.name}
                 actions={
-                  <div className="page-actions">
+                  <>
                     {selected.length > 0 && (
                       <Button disabled={disabled} onClick={() => onMove(floor.id)}>
                         {t("plan.placeHere", { count: selected.length })}
@@ -128,7 +128,7 @@ export function SchoolPlanList({
                           : []
                       }
                     />
-                  </div>
+                  </>
                 }
               >
                 <ValueGroup>

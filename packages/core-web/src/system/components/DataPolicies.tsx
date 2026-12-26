@@ -1,4 +1,5 @@
 import type { PolicyRead } from "@bod/api-client";
+import type { ApiError } from "../../api/api-errors";
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -7,6 +8,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { datasetMessageKey } from "../../i18n/system";
 import { CommandForm } from "../../records/components/CommandForm";
 import { DateText } from "../../time/components/DateText";
+import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
@@ -19,13 +21,25 @@ import { RecordRow } from "../../ui/layout/RecordRow";
 import { ValueText } from "../../ui/layout/ValueText";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { systemQueries, useSystemActions } from "../api";
+import { comparePolicy, policyDraft, policyLabels } from "../policy-draft";
 
 export function DataPolicies({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation();
   const query = useQuery(systemQueries.policies());
   const [selected, select] = useState<PolicyRead | null>(null);
-  if (selected && canManage && query.isSuccess)
-    return <PolicyForm key={selected.dataset} policy={selected} onClose={() => select(null)} />;
+  const status = (query.error as ApiError | null)?.status;
+  if (selected && canManage && status !== 401 && status !== 403)
+    return (
+      <PolicyForm
+        key={selected.dataset}
+        policy={selected}
+        current={query.data?.find((row) => row.dataset === selected.dataset)}
+        error={query.error}
+        refreshing={query.isFetching}
+        reload={() => void query.refetch()}
+        onClose={() => select(null)}
+      />
+    );
   return (
     <Panel className="ui-stack">
       <PanelHeader title={t("system.policies")} description={t("system.policiesHint")} />
@@ -58,6 +72,7 @@ export function DataPolicies({ canManage }: { canManage: boolean }) {
                 )
               }
             >
+              {row.dataset === "core.audit" && <AuditRetention days={row.retention_days ?? null} />}
               {row.configured && <PolicyDetails policy={row} />}
             </RecordRow>
           ))}
@@ -111,17 +126,29 @@ function PolicyDetails({ policy }: { policy: PolicyRead }) {
   );
 }
 
-function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => void }) {
+function PolicyForm({
+  policy,
+  current,
+  error,
+  refreshing,
+  reload,
+  onClose,
+}: {
+  policy: PolicyRead;
+  current?: PolicyRead;
+  error: Error | null;
+  refreshing: boolean;
+  reload: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const actions = useSystemActions();
-  const [values, set] = useState({
-    purpose: policy.purpose ?? "",
-    lawful_basis: policy.lawful_basis ?? "",
-    source: policy.source ?? "",
-    recipients: (policy.recipients ?? []).join("\n"),
-    retention_rule: policy.retention_rule ?? "",
-    days: policy.retention_days?.toString() ?? "",
-  });
+  const [base, setBase] = useState(policy);
+  const [values, set] = useState(() => policyDraft(policy));
+  const [rejected, reject] = useState(false);
+  const comparison =
+    current && current.revision !== base.revision ? comparePolicy(base, values, current) : null;
+  const unavailable = !!error || !current || rejected || !!comparison || refreshing;
   const recipients = values.recipients
     .split(/\r?\n/)
     .map((value) => value.trim())
@@ -140,22 +167,84 @@ function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => vo
       title={t("system.editPolicy")}
       values={values}
       onClose={onClose}
-      disabled={missing || invalidRecipients || invalidDays}
-      onSubmit={() =>
-        actions.policy(policy.dataset, {
-          purpose: values.purpose.trim(),
-          lawful_basis: values.lawful_basis.trim(),
-          source: values.source.trim(),
-          retention_rule: values.retention_rule.trim(),
-          recipients,
-          retention_days: days,
-          expected_revision: policy.revision,
-        })
-      }
+      disabled={unavailable || missing || invalidRecipients || invalidDays}
+      errorKey={base.revision}
+      onSubmit={async () => {
+        try {
+          return await actions.policy(policy.dataset, {
+            purpose: values.purpose.trim(),
+            lawful_basis: values.lawful_basis.trim(),
+            source: values.source.trim(),
+            retention_rule: values.retention_rule.trim(),
+            recipients,
+            retention_days: days,
+            expected_revision: base.revision,
+          });
+        } catch (failure) {
+          if ((failure as ApiError)?.reason === "stale_revision") {
+            reject(true);
+            reload();
+          }
+          throw failure;
+        }
+      }}
     >
       <p>
         <DatasetName value={policy.dataset} />
       </p>
+      {error || !current || (rejected && !comparison) ? (
+        <ErrorState message={t("system.policyReload")} onRetry={reload} />
+      ) : (
+        comparison && (
+          <div className="ui-stack">
+            <p role="alert">{t("system.policyChanged")}</p>
+            <DetailList
+              items={comparison.changed.map((key) => ({
+                key,
+                label: t(policyLabels[key]),
+                value: comparison.remote[key] || t("system.policyEmpty"),
+              }))}
+            />
+            {!!comparison.conflicts.length && (
+              <p>
+                {t("system.policyOverlap", {
+                  fields: comparison.conflicts.map((key) => t(policyLabels[key])).join(", "),
+                })}
+              </p>
+            )}
+            <div className="page-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={refreshing}
+                onClick={() => {
+                  set(comparison.merged);
+                  setBase(current);
+                  reject(false);
+                }}
+              >
+                {t(comparison.conflicts.length ? "system.policyKeep" : "system.policyMerge")}
+              </Button>
+              {!!comparison.conflicts.length && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={refreshing}
+                  onClick={() => {
+                    const merged = { ...comparison.merged };
+                    for (const key of comparison.conflicts) merged[key] = comparison.remote[key];
+                    set(merged);
+                    setBase(current);
+                    reject(false);
+                  }}
+                >
+                  {t("system.policyTake")}
+                </Button>
+              )}
+            </div>
+          </div>
+        )
+      )}
       <p className="panel-description">{t("system.policyRequired")}</p>
       <div className="ui-form-grid" data-layout="filters">
         <Textarea
@@ -209,7 +298,38 @@ function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => vo
           onChange={(event) => set({ ...values, retention_rule: event.target.value })}
         />
       </div>
+      {policy.dataset === "core.audit" && !invalidDays && <AuditRetention days={days} />}
     </CommandForm>
+  );
+}
+
+function AuditRetention({ days }: { days: number | null }) {
+  const { t } = useTranslation();
+  const [asOf] = useState(() => Date.now());
+  const cutoff =
+    days !== null && Number.isInteger(days) && days > 0 && days <= 36500
+      ? new Date(asOf - days * 86_400_000).toISOString()
+      : null;
+  return (
+    <div className="ui-stack" role="status">
+      <ValueText tone="warning" emphasis>
+        {t("system.auditManual")}
+      </ValueText>
+      {cutoff ? (
+        <DetailList
+          items={[
+            {
+              key: "cutoff",
+              label: t("system.auditCutoff"),
+              value: <DateText value={cutoff} includeTime />,
+            },
+          ]}
+        />
+      ) : (
+        <p>{t("system.auditNoDays")}</p>
+      )}
+      {cutoff && <p className="panel-description">{t("system.auditPreviewHint")}</p>}
+    </div>
   );
 }
 

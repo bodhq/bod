@@ -38,9 +38,6 @@
   .responsive-navigation-links {
     min-width: 0;
   }
-  .responsive-navigation .nav-list[data-orientation="horizontal"] {
-    flex-wrap: wrap;
-  }
   .responsive-navigation .nav-link {
     max-width: 100%;
     gap: var(--bod-space-2);
@@ -48,6 +45,15 @@
   }
   .responsive-navigation .nav-label {
     white-space: normal;
+  }
+  /* u delsich nabidek nejprve zmensi mezery, popisky i vysku tlacitek zachovej */
+  @container navigation (40rem <= width < 56rem) {
+    .nav-list[data-orientation="horizontal"]:not([data-icons-only]):has(> :nth-child(6))
+      > .nav-link {
+      gap: var(--bod-space-1);
+      padding-inline: max(0.42em, var(--control-inset-min));
+      min-inline-size: var(--bod-layout-touch);
+    }
   }
   @media (max-width: 639px) {
     .ui-choice-group[data-layout="scroll"][data-variant="filter"]:not(.ui-option-categories) {

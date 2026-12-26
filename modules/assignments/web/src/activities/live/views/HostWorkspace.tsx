@@ -1,6 +1,7 @@
 import type { ChannelRead, ScheduleLesson } from "@bod/api-client";
 
 import {
+  BrandHeader,
   Button,
   Checkbox,
   ChoiceGroup,
@@ -13,6 +14,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   useExtension,
   usePermissions,
@@ -21,6 +23,7 @@ import {
   ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { activityQueries } from "../../api";
@@ -62,6 +65,7 @@ export function HostWorkspace() {
     enabled: kind === "catalog" && !id,
   });
   const query = kind === "catalog" ? catalog : contextual;
+  const needsContext = kind !== "catalog" && !context;
   const [offset, setOffset] = useState(0);
   const rows = [...(query.data ?? [])].sort(
     (a, b) =>
@@ -72,19 +76,65 @@ export function HostWorkspace() {
   if (id) return <LiveHost key={id} id={id} onClose={() => select("")} />;
   return (
     <Panel className="ui-stack">
-      <PanelHeader variant="page" title={t("host.title")} />
-      {choices.length > 1 && (
-        <ChoiceGroup
-          variant="filter"
-          label={t("host.findBy")}
-          value={kind ?? ""}
-          options={choices}
-          onChange={(value) => {
-            setKind(value);
-            setOffset(0);
-          }}
-        />
-      )}
+      <BrandHeader
+        heading={
+          <PanelHeader
+            variant="page"
+            title={t("host.title")}
+            actionLayout="fixed"
+            actions={
+              <Button
+                size="icon"
+                variant="secondary"
+                title={t("host.refresh")}
+                aria-label={t("host.refresh")}
+                disabled={needsContext}
+                isLoading={!needsContext && query.isFetching}
+                onClick={() => query.refetch()}
+              >
+                <RefreshCw size={18} aria-hidden="true" />
+              </Button>
+            }
+          />
+        }
+      >
+        <PanelToolbar>
+          {choices.length > 1 && (
+            <ChoiceGroup
+              variant="filter"
+              label={t("host.findBy")}
+              value={kind ?? ""}
+              options={choices}
+              onChange={(value) => {
+                setKind(value);
+                setOffset(0);
+              }}
+            />
+          )}
+          {kind === "catalog" && (
+            <div className="page-actions">
+              <Checkbox
+                checked={completed}
+                label={t("host.withCompleted")}
+                onChange={(e) => {
+                  setCompleted(e.target.checked);
+                  setOffset(0);
+                }}
+              />
+              {manager && (
+                <Checkbox
+                  checked={school}
+                  label={t("author.school")}
+                  onChange={(e) => {
+                    setSchool(e.target.checked);
+                    setOffset(0);
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </PanelToolbar>
+      </BrandHeader>
       {kind === "lesson" && LessonChoice && (
         <LessonChoice
           value={lesson}
@@ -104,29 +154,7 @@ export function HostWorkspace() {
           }}
         />
       )}
-      {kind === "catalog" && (
-        <div className="page-actions">
-          <Checkbox
-            checked={completed}
-            label={t("host.withCompleted")}
-            onChange={(e) => {
-              setCompleted(e.target.checked);
-              setOffset(0);
-            }}
-          />
-          {manager && (
-            <Checkbox
-              checked={school}
-              label={t("author.school")}
-              onChange={(e) => {
-                setSchool(e.target.checked);
-                setOffset(0);
-              }}
-            />
-          )}
-        </div>
-      )}
-      {kind !== "catalog" && !context ? (
+      {needsContext ? (
         <EmptyState
           title={t(lesson && kind === "lesson" ? "host.noSessions" : "host.selectContext")}
         />
@@ -136,15 +164,6 @@ export function HostWorkspace() {
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : (
         <>
-          <div className="page-actions">
-            <Button
-              variant="secondary"
-              isLoading={query.isFetching}
-              onClick={() => query.refetch()}
-            >
-              {t("host.refresh")}
-            </Button>
-          </div>
           {!rows.length ? (
             <EmptyState title={t("host.noSessions")} />
           ) : (

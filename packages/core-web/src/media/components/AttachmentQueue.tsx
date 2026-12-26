@@ -1,4 +1,4 @@
-import { Paperclip, X } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
@@ -12,6 +12,7 @@ import {
   selectMediaFiles,
 } from "../upload";
 import { LocalAttachment } from "./AttachmentPreview";
+import { RemoveAttachmentButton } from "./RemoveAttachmentButton";
 
 const limitMiB = mediaSizeLimit / 1024 ** 2;
 
@@ -53,14 +54,11 @@ export function AttachmentQueue({
       {files.map((file) => (
         <li key={mediaFileKey(file)}>
           <LocalAttachment file={file} />
-          <NavigationButton
-            title={t("media.remove")}
+          <RemoveAttachmentButton
+            name={file.name}
             disabled={disabled}
-            aria-label={t("copy.labelValue", { label: t("media.remove"), value: file.name })}
-            onClick={() => onChange(files.filter((other) => other !== file))}
-          >
-            <X size={17} />
-          </NavigationButton>
+            onRemove={() => onChange(files.filter((other) => other !== file))}
+          />
         </li>
       ))}
     </ul>

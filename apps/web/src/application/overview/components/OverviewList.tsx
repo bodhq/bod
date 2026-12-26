@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
-import { RecordRow, Skeleton } from "@bod/core";
+import { RecordRow } from "@bod/core";
 
 // pro skupinu radku prehledu, samostatny odkaz vloz pres OverviewLink.
 export function OverviewList(props: Omit<ComponentPropsWithoutRef<"ul">, "className">) {
@@ -26,8 +26,29 @@ export function OverviewLink({
   );
 }
 
-// pro jednu nactenou polozku, pri cekani pouzij PendingOverviewRow.
+// bezne polozky sdileji radek s ostatnimi seznamy
 export function OverviewRow({
+  title,
+  detail,
+  action,
+}: {
+  title: ReactNode;
+  detail?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <RecordRow title={title} actions={action}>
+      {detail && <div className="overview-row-detail">{detail}</div>}
+    </RecordRow>
+  );
+}
+
+export function PendingOverviewRow() {
+  return <RecordRow pending />;
+}
+
+// rozvrh potrebuje samostatny sloupec pro cas a stav probihajici hodiny
+export function ScheduleRow({
   title,
   detail,
   leading,
@@ -46,16 +67,11 @@ export function OverviewRow({
     <li className="overview-row" data-current={current || undefined}>
       {leading && <div className="overview-row-leading">{leading}</div>}
       <div className="overview-row-copy">
-        <h3>{title}</h3>
+        <h3 className="ui-item-title">{title}</h3>
         {detail && <div className="overview-row-detail">{detail}</div>}
       </div>
       {open}
       {action && <div className="overview-row-action">{action}</div>}
     </li>
   );
-}
-
-// pri nacitani polozky, pro chybu pouzij ErrorState.
-export function PendingOverviewRow({ timed = false }: { timed?: boolean }) {
-  return <OverviewRow leading={timed && <Skeleton />} title={<Skeleton />} detail={<Skeleton />} />;
 }

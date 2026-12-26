@@ -20,6 +20,10 @@
     max-inline-size: min(100%, 48ch);
     text-wrap: pretty;
   }
+  .ui-empty > .page-actions {
+    justify-content: center;
+    margin-block-start: var(--bod-space-1);
+  }
   .empty-title {
     color: var(--color-text-primary);
     font-size: var(--bod-type-body);
@@ -31,7 +35,16 @@
     color: var(--color-text-secondary);
     margin-bottom: var(--bod-space-1);
   }
+  .empty-icon > svg:only-child {
+    display: block;
+    width: 2.75em;
+    height: 2.75em;
+    padding: 0.625em;
+    border-radius: var(--radius-group);
+    background: var(--theme-surface-200);
+  }
   .ui-error {
+    --feedback-tone: var(--status-destructive);
     display: flex;
     inline-size: 100%;
     flex-wrap: wrap;
@@ -60,21 +73,21 @@
     margin-block-start: var(--bod-space-1);
     color: var(--color-text-secondary);
   }
-  .ui-error-icon {
+  .ui-feedback-icon {
     flex: none;
     inline-size: 2.5em;
     block-size: 2.5em;
     padding: 0.55em;
     border-radius: var(--radius-full);
-    color: var(--status-destructive);
-    background: var(--status-danger-background);
+    color: var(--feedback-tone);
+    background: color-mix(in srgb, currentColor 10%, transparent);
   }
   @container (width < 18rem) {
     .ui-error-copy {
       align-items: flex-start;
       gap: var(--bod-space-2);
     }
-    .ui-error-icon {
+    .ui-error-copy > .ui-feedback-icon {
       inline-size: 1.5em;
       block-size: 1.5em;
       padding: 0.2em;

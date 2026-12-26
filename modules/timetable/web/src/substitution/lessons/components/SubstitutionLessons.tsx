@@ -190,9 +190,8 @@ export function SubstitutionLessons({
                         ) : undefined
                       }
                       actions={
-                        lesson.change_type !== "cancelled" ? (
-                          <div className="page-actions">
-                            {changes.map(({ replace, label, needed, icon: Icon }) => (
+                        lesson.change_type !== "cancelled"
+                          ? changes.map(({ replace, label, needed, icon: Icon }) => (
                               <NavigationButton
                                 key={replace}
                                 size={needed || !unresolved.length ? "default" : "icon"}
@@ -209,9 +208,8 @@ export function SubstitutionLessons({
                                 <Icon size={16} aria-hidden="true" />
                                 {(needed || !unresolved.length) && label}
                               </NavigationButton>
-                            ))}
-                          </div>
-                        ) : undefined
+                            ))
+                          : undefined
                       }
                     >
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

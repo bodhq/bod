@@ -1,4 +1,8 @@
 @layer components {
+  .ui-action-menu.ui-reaction-list[data-orientation="horizontal"] {
+    display: flex;
+    flex-wrap: wrap;
+  }
   /* i pri mensim pismu musi zustat misto pro vsechny reakce a tlacitko dalsich voleb */
   .ui-popover[data-size="compact"]:not([data-context-open]):has(.ui-reaction-chooser) {
     padding: var(--bod-space-3);

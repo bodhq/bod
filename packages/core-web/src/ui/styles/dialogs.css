@@ -45,10 +45,6 @@
     max-height: calc(100dvh - 32px);
   }
   .ui-detail-section-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--bod-space-2);
     min-width: 0;
   }
   .ui-popover[data-size="detail"]

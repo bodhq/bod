@@ -17,6 +17,7 @@ import { RecordRow } from "../../ui/layout/RecordRow";
 import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { notificationsApi } from "../api";
+import { NotificationMeta } from "../components/NotificationMeta";
 import { useInbox } from "../hooks/useInbox";
 
 const NotificationPreferences = lazy(async () => ({
@@ -33,7 +34,7 @@ export function NotificationsView() {
   const {
     inbox,
     read,
-    count,
+    summary,
     canMarkAll,
     markAll,
     markRead,
@@ -111,7 +112,7 @@ export function NotificationsView() {
         <Panel className="ui-stack">
           <PanelHeader
             title={t("notifications.title")}
-            description={inbox.data ? t("notifications.unreadCount", { count }) : undefined}
+            description={inbox.data?.items.length || before != null ? summary : undefined}
             actions={
               <Button variant="secondary" disabled={!canMarkAll} onClick={markAll}>
                 {t("notifications.markAllRead")}
@@ -137,7 +138,16 @@ export function NotificationsView() {
           ) : inbox.isError ? (
             <ErrorState error={inbox.error} onRetry={inbox.refetch} />
           ) : !inbox.data.items.length ? (
-            <EmptyState title={t("notifications.empty")} />
+            <EmptyState
+              title={t(
+                before != null || inbox.data.unread_count > 0
+                  ? "notifications.noMore"
+                  : unread
+                    ? "notifications.allRead"
+                    : "notifications.empty",
+              )}
+              icon={<Bell />}
+            />
           ) : (
             <ul className="ui-plain-list">
               {inbox.data.items.map((item) => {
@@ -163,8 +173,7 @@ export function NotificationsView() {
                       </>
                     }
                   >
-                    <DateText value={item.created_at} includeTime />
-                    {!item.read_at && <p>{t("notifications.unread")}</p>}
+                    <NotificationMeta item={item} />
                   </RecordRow>
                 );
               })}

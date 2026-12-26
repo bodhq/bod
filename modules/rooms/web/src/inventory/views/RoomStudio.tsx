@@ -1,7 +1,6 @@
 import {
   ActionDropdown,
   Button,
-  ClearFiltersButton,
   CreateButton,
   Dialog,
   Distribution,
@@ -11,6 +10,7 @@ import {
   LoadingState,
   MenuAction,
   NavigationButton,
+  NoResults,
   Panel,
   PanelHeader,
   RecordDialog,
@@ -26,7 +26,7 @@ import {
   ValueText,
 } from "@bod/core";
 import { CalendarSearch, Ellipsis, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { RoomFinder } from "../../availability/views/RoomFinder";
 import { BuildingSelector } from "../components/BuildingSelector";
@@ -37,6 +37,7 @@ import { RoomTypes } from "../components/RoomTypes";
 import { useRoomStudio } from "../hooks/useRoomStudio";
 
 export function RoomStudio() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("rooms");
   const studio = useRoomStudio();
   const [typesOpen, setTypesOpen] = useState(false);
@@ -112,7 +113,7 @@ export function RoomStudio() {
               variant="page"
               title={t("directory.overview")}
               actions={
-                <div className="page-actions">
+                <>
                   {!!types.length && !!rooms.length && (
                     <CreateButton variant="secondary" onClick={() => setEditor({})}>
                       {t("overview.create")}
@@ -165,7 +166,7 @@ export function RoomStudio() {
                       </>
                     )}
                   </ActionDropdown>
-                </div>
+                </>
               }
             />
             {locations.length > 1 && (
@@ -178,6 +179,7 @@ export function RoomStudio() {
             {rooms.length > 0 && (
               <div className="room-filter-bar" data-expanded={expanded || undefined}>
                 <Input
+                  ref={searchRef}
                   type="search"
                   label={t("overview.search")}
                   placeholder={t("overview.searchHint")}
@@ -219,14 +221,12 @@ export function RoomStudio() {
             )}
 
             {rooms.length > 0 && !directory.length && (
-              <EmptyState
+              <NoResults
+                searchRef={searchRef}
                 title={t("overview.noMatch")}
                 description={t("overview.noMatchHint")}
-                action={
-                  <ClearFiltersButton onClick={studio.clearFilters}>
-                    {t("finder.clear")}
-                  </ClearFiltersButton>
-                }
+                onClear={studio.clearFilters}
+                clearLabel={t("finder.clear")}
               />
             )}
           </Panel>

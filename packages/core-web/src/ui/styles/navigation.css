@@ -1,4 +1,24 @@
 @layer components {
+  :is(.responsive-navigation .nav-list[data-orientation="horizontal"], .ui-option-categories) {
+    scroll-padding-inline: var(--scroll-edge, 0px);
+    @media (forced-colors: none) {
+      &:is([data-scroll-start], [data-scroll-end]):not(:has(:focus-visible)) {
+        mask-image: linear-gradient(
+          to right,
+          transparent,
+          black var(--fade-start, 0px),
+          black calc(100% - var(--fade-end, 0px)),
+          transparent
+        );
+      }
+      &[data-scroll-start] {
+        --fade-start: var(--scroll-edge, 0px);
+      }
+      &[data-scroll-end] {
+        --fade-end: var(--scroll-edge, 0px);
+      }
+    }
+  }
   .nav-list {
     display: flex;
     flex-direction: column;
@@ -7,7 +27,6 @@
   .nav-list[data-orientation="horizontal"] {
     flex-direction: row;
     flex-wrap: wrap;
-    gap: var(--nav-gap);
   }
   .nav-link {
     display: flex;

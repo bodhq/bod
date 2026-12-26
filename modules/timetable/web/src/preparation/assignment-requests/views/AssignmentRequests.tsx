@@ -146,7 +146,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
               title={label("subjects", row.subject_id)}
               actions={
                 row.status === "proposed" && (
-                  <div className="page-actions">
+                  <>
                     {can("timetable.assignment.review") && (
                       <>
                         <Button onClick={() => setDecision({ row, action: "approve" })}>
@@ -171,7 +171,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
                           {t("assignmentRequests.withdraw")}
                         </Button>
                       )}
-                  </div>
+                  </>
                 )
               }
             >

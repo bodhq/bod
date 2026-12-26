@@ -1,19 +1,32 @@
-import { formatLocale, useTranslation } from "@bod/core";
+import { DetailList, formatLocale, Panel, PanelHeader, Skeleton, useTranslation } from "@bod/core";
 
-export type Metric = { label: string; value: number };
+type Metric = { key: string; label: string; value: number };
 
-// pro souhrnne ukazatele prehledu, jednotlive zaznamy patri do OverviewList.
 export function Metrics({ items }: { items: Metric[] }) {
   const { i18n } = useTranslation("overview");
   const numbers = new Intl.NumberFormat(formatLocale(i18n.language));
   return (
-    <dl className="overview-metrics">
-      {items.map(({ value, label }) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{numbers.format(value)}</dd>
-        </div>
-      ))}
-    </dl>
+    <DetailList
+      layout="metrics"
+      items={items.map(({ key, label, value }) => ({ key, label, value: numbers.format(value) }))}
+    />
+  );
+}
+
+// stejny prostor pro cisla pri nacitani stranky i dat skoly
+export function PendingSchoolSummary() {
+  const { t } = useTranslation("overview");
+  return (
+    <Panel className="overview-summary" aria-busy="true">
+      <PanelHeader title={t("school.title")} description={<Skeleton variant="value" />} />
+      <DetailList
+        layout="metrics"
+        items={["enrolled", "classes", "teachers", "rooms"].map((key) => ({
+          key,
+          label: <Skeleton variant="value" />,
+          value: <Skeleton variant="title" />,
+        }))}
+      />
+    </Panel>
   );
 }

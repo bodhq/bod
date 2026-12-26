@@ -329,7 +329,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                     </ValueText>
                   )}
                 </ValueGroup>
-                <div className="ui-detail-section-actions">
+                <div className="page-actions ui-detail-section-actions">
                   <Button
                     variant="secondary"
                     aria-expanded={rosterOpen}

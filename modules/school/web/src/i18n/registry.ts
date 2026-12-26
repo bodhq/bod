@@ -53,7 +53,7 @@ export const cs = {
   "repair.history":
     "Zařazení do tříd {{enrollments}}, členství ve skupinách {{memberships}}, studijní události {{study_events}}, výkazy {{reports}}, rodinné vazby {{family_links}}.",
   "repair.warning":
-    "Přesun použijte jen mezi záznamy téhož žáka. Heslo, kontakt a zprávy zůstanou u účtu. Školní historie zůstane u původních záznamů.",
+    "Účet přesuňte jen mezi záznamy téhož žáka. Školní historie zůstane u každého záznamu zvlášť. Zprávy a soubory zůstanou u účtu. Původní heslo přestane platit a žák bude muset účet znovu aktivovat.",
   "repair.restoreHint":
     "Matrika převezme odkaz na účet této osoby. Pokud účet nemá, chybný odkaz se odstraní.",
   "repair.verified": "Ověřil jsem, že oba záznamy a přihlašovací údaje patří témuž žákovi.",
@@ -106,6 +106,8 @@ export const cs = {
     "Každý účet získá roli žáka. Upravte přihlašovací jména podle pravidel školy. Použijte 3 až 64 znaků bez diakritiky.",
   "registry.issuePreview": "Zkontrolovat přístupy",
   "registry.issueConfirm": "Vytvořit účty a pozvánky",
+  "registry.reissueConfirm": "Vydat novou pozvánku",
+  "registry.codeVisibility": "Kód se skryje nejpozději za minutu nebo při opuštění karty.",
   "registry.issueReady":
     "Připraveno k vydání ({{count}}). Každý si při aktivaci zvolí vlastní heslo.",
   "registry.usernameTaken": "Toto jméno se už používá. Zvolte jiné.",
@@ -240,7 +242,7 @@ export const en = {
   "repair.history":
     "Class enrolments {{enrollments}}, group memberships {{memberships}}, study events {{study_events}}, reports {{reports}}, family links {{family_links}}.",
   "repair.warning":
-    "Only move an account between records of the same student. The account keeps its password, contact and messages. School history stays with each record.",
+    "Only move an account between records for the same student. Each record keeps its own school history. Messages and files stay with the account. The old password will stop working and the student will need to reactivate the account.",
   "repair.restoreHint":
     "The register will point to this person’s account. If there is no account, the incorrect link will be cleared.",
   "repair.verified":
@@ -295,6 +297,9 @@ export const en = {
     "All accounts get the student role. Adjust usernames to school rules. Use 3 to 64 characters without diacritics.",
   "registry.issuePreview": "Review access",
   "registry.issueConfirm": "Create accounts and invitations",
+  "registry.reissueConfirm": "Issue a new invitation",
+  "registry.codeVisibility":
+    "The code is hidden after at most one minute or when you leave this tab.",
   "registry.issueReady":
     "Ready to issue ({{count}}). Recipients choose a password when activating their account.",
   "registry.usernameTaken": "This name is already in use. Choose another.",

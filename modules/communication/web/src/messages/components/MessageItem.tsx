@@ -3,6 +3,7 @@ import type { Draft } from "./ChatSession";
 
 import {
   addDays,
+  CountIndicator,
   contextSurface,
   dateLabel,
   ErrorState,
@@ -32,7 +33,6 @@ import {
 
 import { PersonCard } from "../../people/components/PersonCard";
 import { MessageReference } from "../../references/components/ReferenceCards";
-import { eventLabel } from "../../references/event-label";
 import { useMessageActions } from "../api";
 import { standaloneEmojiCount } from "../emoji";
 import { useSwipeReply } from "../hooks/useSwipeReply";
@@ -40,6 +40,7 @@ import { asContent, changeText, messageDraft, type People } from "../mentions";
 import { MessageAcknowledgement } from "./Announcements";
 import { MessageReactions, useMessageReactions } from "./MessageReactions";
 import { MessageTools } from "./MessageTools";
+import { ReplyPreview } from "./ReplyPreview";
 
 function MessageText({ draft, people }: { draft: Draft; people: People }) {
   const parts: ReactNode[] = [];
@@ -144,7 +145,6 @@ export const MessageItem = memo(function MessageItem({
   composer?: RefObject<HTMLTextAreaElement | null>;
 }) {
   const { t } = useTranslation("communication");
-  const replyEvent = eventLabel(repliedTo);
   const authorName = author ?? t("unknownPerson");
   const actions = useMessageActions();
   const reactions = useMessageReactions(message, actions);
@@ -315,19 +315,10 @@ export const MessageItem = memo(function MessageItem({
                       if (message.reply_to_id) onOpenOriginal?.(message.reply_to_id);
                     }}
                   >
-                    <Reply size={15} />
-                    <span className="communication-reply-context">
-                      <strong>{replyAuthor || t("replyInConversation")}</strong>
-                      <span>
-                        {repliedTo
-                          ? repliedTo.deleted_at
-                            ? t("removedMessage")
-                            : replyEvent
-                              ? t(replyEvent)
-                              : repliedTo.body || t("workspace.attachmentOnly")
-                          : t("workspace.openOriginal")}
-                      </span>
-                    </span>
+                    <ReplyPreview
+                      author={replyAuthor || t("replyInConversation")}
+                      message={repliedTo}
+                    />
                   </SelectionButton>
                 )}
                 <MessageReference message={message} editing={editing}>
@@ -466,15 +457,10 @@ export const MessageItem = memo(function MessageItem({
                         : dateLabel(lastReply)}
                     </small>
                   )}
-                  {!!message.thread_unread_count && (
-                    <span
-                      role="status"
-                      className="communication-counter"
-                      aria-label={t("chat.threadUnread", { count: message.thread_unread_count })}
-                    >
-                      {message.thread_unread_count}
-                    </span>
-                  )}
+                  <CountIndicator
+                    count={message.thread_unread_count}
+                    label={t("chat.threadUnread", { count: message.thread_unread_count ?? 0 })}
+                  />
                 </NavigationButton>
               )}
               {actions.isError && !editing && <ErrorState error={actions.error} />}

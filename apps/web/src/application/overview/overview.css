@@ -18,15 +18,6 @@
       min-width: 0;
     }
   }
-  .overview-body .panel-header h2 {
-    font-size: clamp(var(--bod-type-section), 2cqi, var(--bod-type-title));
-    line-height: var(--leading-title);
-    letter-spacing: var(--bod-tracking-heading);
-    text-wrap: balance;
-  }
-  .overview-body .panel-description {
-    margin-block-start: var(--bod-space-1);
-  }
   .overview-body .ui-panel[data-compact="true"] {
     gap: var(--bod-space-3);
   }
@@ -71,104 +62,33 @@
       align-items: center;
     }
   }
-  .ui-panel.overview-welcome {
-    isolation: isolate;
-    position: relative;
+  .overview-welcome {
     --clock-size: clamp(7rem, 13cqi, 11rem);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--bod-space-2);
-    align-items: center;
-    padding-block: var(--bod-space-2) var(--section-gap);
-    border-block-end: 1px solid var(--divider-section);
   }
   .overview .ui-panel.overview-welcome:has(+ .ui-panel[data-surface]) {
     border-block-end: 0;
     padding-block-end: 0;
   }
-  .overview-intro {
-    min-width: 0;
-  }
-  .overview-intro .page-actions {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    margin-block-start: var(--bod-space-2);
-  }
   .overview .ui-panel.overview-welcome[data-compact="true"] {
     --clock-size: clamp(4rem, 9cqi, 6rem);
-    padding-block: var(--bod-space-2);
-  }
-  .overview-welcome[data-compact="true"] .panel-header[data-variant="page"] h2 {
-    font-size: clamp(1.5rem, 4cqi, 2.25rem);
-  }
-  .overview-welcome[data-compact="true"] .panel-description {
-    margin-block-start: var(--bod-space-1);
-    font-size: var(--bod-type-small);
-  }
-  .overview-welcome .overview-glass {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    aspect-ratio: auto;
-    background-size: cover;
-    opacity: 0.58;
-    mask-image:
-      linear-gradient(90deg, transparent, #0004 24%, black 70%, transparent),
-      linear-gradient(transparent, black 30% 70%, transparent);
-    mask-composite: intersect;
   }
   .overview-welcome > .ui-glass-clock {
     justify-self: center;
   }
-  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    .overview-welcome .overview-glass {
-      display: none;
-    }
-  }
-  :root[data-high-contrast="true"] .overview-glass {
-    display: none;
-  }
-  .overview-welcome .panel-header {
-    min-width: 0;
-    padding-block: var(--bod-space-2);
-  }
-  .overview-welcome .panel-description {
-    font-size: clamp(var(--bod-type-body), 1.8cqi, 1.25rem);
-    margin-block-start: var(--bod-space-3);
-  }
   .overview-welcome .panel-description::first-letter {
     text-transform: uppercase;
-  }
-  .overview-welcome .panel-header[data-variant="page"] h2 {
-    font-size: clamp(2.5rem, 9cqi, 5.5rem);
-    line-height: 1.06;
-    letter-spacing: var(--bod-tracking-display);
-    text-wrap: balance;
   }
   @container (min-width: 18rem) {
     .ui-panel.overview-welcome:has(> time) {
       --clock-size: clamp(4.5rem, 15cqi, 7rem);
-      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-columns: minmax(0, 1fr) auto;
       column-gap: var(--overview-gutter);
-    }
-    .overview-welcome .panel-header[data-variant="page"] h2 {
-      font-size: clamp(1.75rem, 6.5cqi, 4rem);
-    }
-    .overview-welcome .panel-description {
-      font-size: var(--bod-type-small);
-      margin-block-start: var(--bod-space-2);
     }
   }
   @container (min-width: 48rem) {
     .ui-panel.overview-welcome:has(> time) {
       --clock-size: clamp(7rem, 13cqi, 11rem);
       grid-template-columns: var(--overview-grid);
-    }
-    .overview-welcome .panel-header[data-variant="page"] h2 {
-      font-size: clamp(3rem, 5.5cqi, 5rem);
-    }
-    .overview-welcome .panel-description {
-      font-size: clamp(var(--bod-type-body), 1.6cqi, 1.125rem);
     }
   }
   .overview-day {
@@ -256,38 +176,6 @@
   .overview-week .overview-bar-count {
     color: var(--color-text-secondary);
   }
-  .overview-metrics {
-    display: grid;
-    grid-template-columns: repeat(
-        auto-fit,
-        minmax(min(100%, max(6rem, (100% - 3 * var(--bod-space-3)) / 4)), 1fr)
-      );
-    gap: var(--bod-space-3);
-    margin: 0;
-  }
-  @container (max-width: 33rem) {
-    .overview-metrics:has(> :nth-child(4)) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .overview-metrics > div {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
-    gap: var(--bod-space-1);
-  }
-  .overview-metrics dt {
-    font-size: var(--bod-type-small);
-    color: var(--color-text-secondary);
-    overflow-wrap: anywhere;
-  }
-  .overview-metrics dd {
-    margin: 0;
-    font-size: var(--bod-type-page);
-    font-weight: var(--bod-type-bold);
-    font-variant-numeric: tabular-nums;
-    line-height: var(--leading-title);
-  }
   .overview-period {
     display: flex;
     align-items: center;
@@ -301,9 +189,6 @@
     font-size: var(--bod-type-control);
     font-weight: var(--bod-type-semibold);
   }
-  .overview-period + .overview-metrics dd {
-    font-size: var(--bod-type-section);
-  }
   .overview-progress {
     display: flex;
     align-items: center;
@@ -315,10 +200,8 @@
     min-width: 0;
     max-width: 9rem;
   }
-  .overview-attendance,
   .overview-attendance dl {
     display: grid;
-    gap: var(--bod-space-2);
     margin: 0;
   }
   .overview-attendance {
@@ -440,26 +323,6 @@
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
-  .overview-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    min-width: 0;
-    gap: var(--bod-space-2) var(--bod-space-3);
-    padding-block: var(--bod-space-3);
-  }
-  .overview-row + .overview-row {
-    border-block-start: 1px solid var(--divider-row);
-  }
-  .overview-row-copy {
-    flex: 1 1 9rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .overview-row-copy h3 {
-    font-size: var(--bod-type-control);
-    font-weight: var(--bod-type-semibold);
-  }
   .overview-row-detail {
     display: flex;
     flex-wrap: wrap;
@@ -473,7 +336,6 @@
     overflow-wrap: anywhere;
   }
   .overview-row-leading {
-    flex: 0 0 6.5rem;
     font-variant-numeric: tabular-nums;
   }
   .overview-row-action {
@@ -487,8 +349,9 @@
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 4.25rem) minmax(0, 1fr);
-    padding-inline: var(--bod-space-2);
-    border-block-start: 0;
+    min-width: 0;
+    gap: var(--bod-space-2) var(--bod-space-3);
+    padding: var(--bod-space-3) var(--bod-space-2);
   }
   .overview-schedule .overview-row-leading time:first-child {
     font-weight: var(--bod-type-semibold);
@@ -501,6 +364,8 @@
     display: none;
   }
   .overview-row-copy {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: grid;
     gap: var(--bod-space-1);
   }

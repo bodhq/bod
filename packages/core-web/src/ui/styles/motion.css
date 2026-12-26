@@ -4,6 +4,13 @@
     from {
       left: var(--selection-left);
       right: var(--selection-right);
+      animation-timing-function: cubic-bezier(0.26, 0, 0.65, 0.64);
+    }
+    /* pri presunu se podklad mirne protahne, bez zmeny sirky popisku */
+    40% {
+      left: calc(var(--selection-left) * 0.42 - var(--selection-stretch));
+      right: calc(var(--selection-right) * 0.42 - var(--selection-stretch));
+      animation-timing-function: cubic-bezier(0.2, 0.43, 0.3, 1);
     }
     to {
       left: 0;
@@ -18,9 +25,6 @@
   @keyframes bod-placeholder {
     from {
       opacity: 0;
-    }
-    35% {
-      opacity: 0.06;
     }
     to {
       opacity: 1;
@@ -71,19 +75,52 @@
           box-shadow: inset 0 0 0 1px var(--choice-border, var(--selection-border));
         }
         &[data-moving-selection="slide"]::before {
-          animation: bod-selection var(--bod-motion-surface) var(--bod-easing-glide) both;
+          --selection-stretch: min(
+            0.38em,
+            calc(
+              max(
+                var(--selection-left) -
+                var(--selection-right),
+                var(--selection-right) -
+                var(--selection-left)
+              ) *
+              0.04
+            )
+          );
+          animation: bod-selection var(--bod-motion-surface) linear both;
         }
         &[data-moving-selection="fade"]::before {
           animation: bod-selection-fade var(--bod-motion-control) var(--bod-easing-enter) both;
         }
       }
+      :where(.app-sidebar > .nav-list) a.nav-link > svg,
+      .ui-navigation-button[data-size="icon"] > svg:only-child {
+        transition:
+          scale var(--bod-motion-control) var(--bod-easing-press),
+          color var(--bod-motion-fast);
+      }
+      :where(.app-sidebar > .nav-list) a.nav-link:active > svg,
+      .ui-navigation-button[data-size="icon"]:enabled:active > svg:only-child {
+        scale: 0.88;
+        transition-duration: var(--bod-motion-instant);
+      }
+      .ui-form-feedback[data-saved] > [role="status"] > svg {
+        transition:
+          scale var(--bod-motion-surface) var(--bod-easing-press),
+          opacity var(--bod-motion-fast);
+        @starting-style {
+          scale: 0.72;
+          opacity: 0;
+        }
+      }
       .ui-loading-status,
       .ui-skeleton,
       [data-skeleton-group] {
-        animation: bod-placeholder var(--bod-motion-control) ease-in;
+        animation: bod-placeholder var(--bod-motion-fast) var(--bod-easing-enter)
+          var(--bod-motion-instant) backwards;
       }
       .ui-skeleton .react-loading-skeleton::after {
-        animation-delay: var(--bod-motion-control);
+        animation-delay: calc(var(--bod-motion-instant) + var(--bod-motion-fast));
       }
       [data-skeleton-group] .ui-skeleton,
       [data-skeleton-group] .react-loading-skeleton::after {
@@ -113,7 +150,6 @@
 
   .step-progress-link,
   .step-progress-number,
-  .ui-record-row[data-interactive],
   .ui-menu-action {
     transition:
       color var(--bod-motion-fast),
@@ -131,7 +167,7 @@
   .app-dialog,
   .ui-select-popup,
   .ui-popover {
-    --overlay-offset: translateY(var(--bod-space-4)) scale(0.96);
+    --overlay-offset: translateY(var(--bod-space-3)) scale(0.975);
     --overlay-duration: var(--bod-motion-surface);
     --overlay-easing: var(--bod-easing-enter);
     opacity: 1;
@@ -141,25 +177,32 @@
     transition-timing-function: ease, var(--overlay-easing);
     transition-behavior: allow-discrete;
   }
+  .app-dialog[data-presentation="dialog"]:not([data-placement="end"])[data-exiting] {
+    --overlay-offset: translateY(var(--bod-space-1)) scale(0.99);
+  }
   .ui-popover,
   .ui-select-popup {
-    --overlay-duration: var(--bod-motion-surface);
-    --overlay-offset: translateY(calc(-1 * var(--bod-space-2))) scale(0.97);
-    transform-origin: var(--transform-origin, center top);
+    --popup-travel: var(--bod-space-2);
+    --popup-scale: 0.975;
+    --popup-direction: -1;
+    --popup-edge: top;
+    --overlay-offset: translateY(calc(var(--popup-direction) * var(--popup-travel)))
+      scale(var(--popup-scale));
+    transform-origin: var(--transform-origin, center var(--popup-edge));
   }
   :is(.ui-popover, .ui-select-popup)[data-side="top"] {
-    --overlay-offset: translateY(var(--bod-space-2)) scale(0.97);
-    transform-origin: var(--transform-origin, center bottom);
+    --popup-direction: 1;
+    --popup-edge: bottom;
   }
   .ui-popover.ui-reaction-popover {
     transition-property: opacity, transform, overlay, border-radius;
-    --overlay-duration: var(--bod-motion-surface);
-    --overlay-offset: translateY(calc(-1 * var(--bod-space-1))) scale(0.94);
-    transform-origin: center top;
+    --popup-travel: var(--bod-space-1);
+    --popup-scale: 0.94;
   }
-  .ui-popover.ui-reaction-popover[data-side="top"] {
-    --overlay-offset: translateY(var(--bod-space-1)) scale(0.94);
-    transform-origin: center bottom;
+  .ui-popover:not(:popover-open),
+  .ui-select-popup[data-ending-style] {
+    --popup-travel: var(--bod-space-1);
+    --popup-scale: 0.99;
   }
   .ui-reaction-picker .ui-navigation-button > svg {
     transition: transform var(--bod-motion-surface) var(--bod-easing-enter);

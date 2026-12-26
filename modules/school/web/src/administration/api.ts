@@ -15,6 +15,7 @@ import type {
   OrganizationCreate,
   OrganizationRead,
   OrganizationUpdate,
+  PreflightInput,
   RecordAssessment,
   StudyEventCreate,
   TestResultCreate,
@@ -164,12 +165,12 @@ export const administrationQueries = {
     }),
 };
 
-export const preflightCollection = async (id: string, xml: string) =>
+export const preflightCollection = async (id: string, body: PreflightInput) =>
   apiData(
     await preflightApiV1RegistryCollectionsCollectionIdTestPreflightPost({
       client: apiClient,
       path: { collection_id: id },
-      body: { xml },
+      body,
     }),
   );
 

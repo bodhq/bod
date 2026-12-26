@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import type { useAssignmentBoard } from "../hooks/useAssignmentBoard";
 
 import {
@@ -12,8 +13,10 @@ import {
 
 // stejny radek pri nacitani i po nem. bez modelu rezervuje misto bez aktivnich ovladacu.
 export function AssignmentBoardFilters({
+  searchRef,
   model,
 }: {
+  searchRef?: Ref<HTMLInputElement>;
   model?: ReturnType<typeof useAssignmentBoard>;
 }) {
   const { t } = useTranslation("assignments");
@@ -26,6 +29,7 @@ export function AssignmentBoardFilters({
     <PanelToolbar>
       <Input
         disabled={!model}
+        ref={searchRef}
         type="search"
         fieldWidth="standard"
         aria-label={t("findRecord")}

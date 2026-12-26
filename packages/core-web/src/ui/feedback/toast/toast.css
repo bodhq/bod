@@ -24,8 +24,9 @@
     container-type: inline-size;
   }
   .ui-toast {
-    --toast-tone: var(--color-text-secondary);
+    --feedback-tone: var(--color-text-secondary);
     --toast-slide: 0px;
+    --toast-duration: var(--bod-motion-surface);
     --toast-slide-x: 0px;
     position: relative;
     flex: none;
@@ -42,8 +43,8 @@
     transform: translateX(calc(var(--toast-swipe-movement-x, 0px) + var(--toast-slide-x)))
       translateY(calc(var(--toast-slide) + var(--toast-swipe-movement-y, 0px)));
     transition:
-      margin-block-start var(--bod-motion-surface) var(--bod-easing-enter),
-      transform var(--bod-motion-surface) var(--bod-easing-enter),
+      margin-block-start var(--toast-duration) var(--bod-easing-enter),
+      transform var(--toast-duration) var(--bod-easing-enter),
       opacity var(--bod-motion-fast) ease;
   }
   .ui-toast[data-starting-style],
@@ -53,7 +54,12 @@
     opacity: 0;
     pointer-events: none;
   }
+  .ui-toast[data-ending-style] {
+    --toast-duration: var(--bod-motion-fast);
+    --toast-slide: var(--bod-space-1);
+  }
   .ui-toast[data-ending-style][data-swipe-direction="right"] {
+    --toast-slide: 0px;
     --toast-slide-x: 110%;
   }
   .ui-toast[data-limited] {
@@ -70,20 +76,16 @@
     padding: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2) var(--bod-space-4);
   }
   .ui-toast[data-type="error"] {
-    --toast-tone: var(--status-destructive);
+    --feedback-tone: var(--status-destructive);
   }
   .ui-toast[data-type="success"] {
-    --toast-tone: var(--status-success);
+    --feedback-tone: var(--status-success);
   }
   .ui-toast[data-type="warning"] {
-    --toast-tone: var(--status-warning);
+    --feedback-tone: var(--status-warning);
   }
   .ui-toast[data-type="info"] {
-    --toast-tone: var(--status-info);
-  }
-  .toast-icon {
-    flex-shrink: 0;
-    color: var(--toast-tone);
+    --feedback-tone: var(--status-info);
   }
   .toast-message {
     margin: 0;
@@ -96,13 +98,13 @@
   }
   @container (max-width: 20rem) {
     .toast-content {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: start;
+      gap: var(--bod-space-2);
+      padding-inline: var(--bod-space-3) var(--bod-space-1);
     }
-    .toast-content > .ui-navigation-button {
-      grid-column: 2;
-      justify-self: end;
+    .toast-content > .ui-feedback-icon {
+      inline-size: 2em;
+      block-size: 2em;
+      padding: 0.4em;
     }
   }
   @media (prefers-reduced-motion: reduce) {

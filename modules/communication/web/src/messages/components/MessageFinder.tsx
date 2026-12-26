@@ -1,4 +1,5 @@
 import {
+  BackButton,
   ChoiceGroup,
   ClearFiltersButton,
   DateRangePicker,
@@ -15,7 +16,7 @@ import {
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useConversationTitles } from "../../conversations/api";
@@ -129,11 +130,7 @@ export function MessageFinder({
         <WorkspaceHeader
           title={title}
           actions={
-            onClose && (
-              <NavigationButton aria-label={t("workspace.closeSearch")} onClick={onClose}>
-                <ArrowLeft size={18} />
-              </NavigationButton>
-            )
+            onClose && <BackButton iconOnly label={t("workspace.closeSearch")} onClick={onClose} />
           }
         />
       ) : (

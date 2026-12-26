@@ -5,6 +5,7 @@ import {
   recordQueries,
   request,
   useConfirm,
+  usePermissions,
   useQueryValue,
   useRecordCatalog,
   useRecordScope,
@@ -25,6 +26,7 @@ export function usePlannerWorkspace({
 }) {
   const { t } = useTranslation("timetable");
   const { getResource } = useRecordCatalog();
+  const can = usePermissions();
   const scope = useRecordScope();
   const params = useSearchParams();
   const { step, setStep } = usePlannerStep();
@@ -63,12 +65,14 @@ export function usePlannerWorkspace({
   let defaultPlanName: string = basePlanName;
   for (let number = 2; planNames.has(defaultPlanName); number++)
     defaultPlanName = t("planner.numberedPlanName", { name: basePlanName, number });
-  const versions = useQuery({
-    ...recordQueries.all(getResource("timetable_versions")),
-    enabled: ["versions", "preferences", "review"].includes(step),
-  });
   const plan = availablePlans.find((row) => row.id === planId) ?? availablePlans[0];
   const activePlanId = String(plan?.id ?? "");
+  const versions = useQuery({
+    ...recordQueries.all(getResource("timetable_versions")),
+    enabled:
+      ["versions", "preferences", "review"].includes(step) ||
+      (step === "prepare" && !!plan?.frozen_at && can("timetable.edit")),
+  });
   const availableVersions = (versions.data ?? []).filter(
     (row) => row.teaching_plan_id === activePlanId,
   );

@@ -5,7 +5,6 @@ import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
-import { DateText } from "../../time/components/DateText";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
@@ -15,6 +14,7 @@ import { NavigationButton, NavigationLink } from "../../ui/navigation/Navigation
 import { Popover } from "../../ui/overlays/Popover";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 import { useInbox } from "../hooks/useInbox";
+import { NotificationMeta } from "./NotificationMeta";
 
 export function NotificationBell({ className }: { className?: string }) {
   const can = usePermissions();
@@ -27,13 +27,11 @@ function InboxBell({ className }: { className?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
 
-  const { inbox, read, count, canMarkAll, markAll, markRead, href, title } = useInbox({
+  const { inbox, read, count, summary, canMarkAll, markAll, markRead, href, title } = useInbox({
     enabled: true,
     preview: true,
   });
-  const label = count
-    ? `${t("notifications.title")}, ${t("notifications.unreadCount", { count })}`
-    : t("notifications.title");
+  const label = count ? `${t("notifications.title")}, ${summary}` : t("notifications.title");
   return (
     <Popover
       lazy
@@ -51,17 +49,12 @@ function InboxBell({ className }: { className?: string }) {
           <PanelHeader
             actionLayout="inline"
             title={t("notifications.title")}
-            description={
-              inbox.data
-                ? count
-                  ? t("notifications.unreadCount", { count })
-                  : t("notifications.allRead")
-                : undefined
-            }
+            description={inbox.data?.items.length ? summary : undefined}
             actions={
               <>
                 {count > 0 && (
                   <NavigationButton
+                    title={t("notifications.markAllRead")}
                     aria-label={t("notifications.markAllRead")}
                     disabled={!canMarkAll}
                     onClick={markAll}
@@ -70,6 +63,7 @@ function InboxBell({ className }: { className?: string }) {
                   </NavigationButton>
                 )}
                 <NavigationButton
+                  title={t("notifications.preferences")}
                   aria-label={t("notifications.preferences")}
                   onClick={() => {
                     close();
@@ -101,8 +95,7 @@ function InboxBell({ className }: { className?: string }) {
                   >
                     <span className="ui-stack gap-1">
                       <strong>{title(item)}</strong>
-                      <DateText value={item.created_at} includeTime />
-                      {!item.read_at && <span>{t("notifications.unread")}</span>}
+                      <NotificationMeta item={item} />
                     </span>
                   </SelectionButton>
                 </li>

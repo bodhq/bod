@@ -86,6 +86,9 @@ export function Popover({
           : anchor.left;
     const x = Math.max(start, Math.min(left, right - width));
     const upwards = (preferMoreSpace || below < height) && above > below;
+    // po zarovnani k okraji zustane pocatek pohybu u spoustece
+    const origin = Math.max(0, Math.min(width, anchor.left + anchor.width / 2 - x));
+    popup.style.setProperty("--transform-origin", `${origin}px ${upwards ? "bottom" : "top"}`);
     popup.dataset.side = upwards ? "top" : "bottom";
     const y = upwards ? anchor.top - height - gap : anchor.bottom + gap;
     popup.style.left = `${x}px`;

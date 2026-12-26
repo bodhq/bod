@@ -74,10 +74,29 @@
       opacity var(--bod-motion-instant),
       transform var(--bod-motion-control) var(--bod-easing-settle);
   }
-  .ui-checkbox:checked:not(:indeterminate) + .ui-checkbox-mark > .ui-checkbox-tick,
+  .ui-checkbox:where(:checked:not(:indeterminate)) + .ui-checkbox-mark > .ui-checkbox-tick,
   .ui-checkbox:indeterminate + .ui-checkbox-mark > .ui-checkbox-mixed {
     opacity: 1;
     transform: scale(1);
+  }
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :root:not([data-reduce-motion="true"]) {
+      .ui-checkbox:not([data-variant="exclude"]) + .ui-checkbox-mark > .ui-checkbox-tick {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        transform: none;
+        transition:
+          opacity var(--bod-motion-instant),
+          stroke-dashoffset var(--bod-motion-instant) var(--bod-easing-exit);
+      }
+      .ui-checkbox:not([data-variant="exclude"]):checked:not(:indeterminate)
+        + .ui-checkbox-mark
+        > .ui-checkbox-tick {
+        stroke-dashoffset: 0;
+        transition-duration: var(--bod-motion-instant), var(--bod-motion-control);
+        transition-timing-function: ease, var(--bod-easing-glide);
+      }
+    }
   }
   .ui-checkbox:focus-visible {
     outline: var(--focus-ring-width) solid var(--color-ring);

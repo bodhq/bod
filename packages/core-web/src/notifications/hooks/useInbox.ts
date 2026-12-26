@@ -23,6 +23,11 @@ export function useInbox({ enabled, preview, unread = false, before }: InboxOpti
   });
   const sequence = inbox.data?.items[0]?.sequence;
   const count = inbox.data?.unread_count ?? 0;
+  const summary = inbox.data
+    ? count
+      ? t("notifications.unreadCount", { count })
+      : t("notifications.allRead")
+    : undefined;
   const canMarkAll = !!count && sequence != null && !read.isPending && !inbox.isFetching;
 
   function markAll() {
@@ -41,5 +46,5 @@ export function useInbox({ enabled, preview, unread = false, before }: InboxOpti
     if (item.event_type === "identity.recovered") return t("methods.recoveryAlert");
     return presentation?.title(item.event_type) ?? t("notifications.generic");
   }
-  return { inbox, read, count, canMarkAll, markAll, markRead, href, title, presentation };
+  return { inbox, read, count, summary, canMarkAll, markAll, markRead, href, title, presentation };
 }

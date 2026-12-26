@@ -83,7 +83,8 @@
     font-size: var(--bod-type-control);
     transition:
       background-color var(--bod-motion-fast),
-      border-color var(--bod-motion-fast);
+      border-color var(--bod-motion-fast),
+      outline-offset var(--bod-motion-fast) var(--bod-easing-enter);
   }
   .ui-select-control {
     display: flex;
@@ -112,7 +113,7 @@
   }
   .ui-select-chevron {
     color: var(--color-text-secondary);
-    transition: transform var(--bod-motion-fast);
+    transition: transform var(--bod-motion-control) var(--bod-easing-settle);
   }
   .ui-select-control[aria-expanded="true"] .ui-select-chevron {
     transform: rotate(180deg);
@@ -143,23 +144,7 @@
     min-width: 0;
     max-block-size: max(var(--bod-layout-touch), 4.5rem);
     overscroll-behavior: contain;
-  }
-  @media (forced-colors: none) {
-    .ui-option-categories:is([data-scroll-start], [data-scroll-end]):not(:has(:focus-visible)) {
-      mask-image: linear-gradient(
-        to right,
-        transparent,
-        black var(--fade-start, 0px),
-        black calc(100% - var(--fade-end, 0px)),
-        transparent
-      );
-    }
-    .ui-option-categories[data-scroll-start] {
-      --fade-start: var(--bod-space-4);
-    }
-    .ui-option-categories[data-scroll-end] {
-      --fade-end: var(--bod-space-4);
-    }
+    --scroll-edge: var(--bod-space-4);
   }
   .ui-option-categories .ui-choice > span {
     min-height: var(--bod-layout-touch);

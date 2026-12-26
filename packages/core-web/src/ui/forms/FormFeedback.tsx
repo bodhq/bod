@@ -1,3 +1,5 @@
+import { Check } from "lucide-react";
+
 import { useTranslation } from "../../i18n/runtime";
 import { errorDetail } from "../feedback/ErrorState";
 import { focusDialogError } from "../overlays/focus";
@@ -20,6 +22,7 @@ export function FormFeedback({ id, hint, error, fallback, status, saved }: FormF
     <div id={id} className="ui-form-feedback" data-saved={saved || undefined}>
       {hint && <span aria-hidden={!!(failure || status)}>{hint}</span>}
       <span role="status" aria-atomic="true">
+        {saved && status && !failure && <Check aria-hidden="true" />}
         {failure ? null : status}
       </span>
       {failure && (

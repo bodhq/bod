@@ -26,17 +26,9 @@ import {
 import { useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
-
-const eventTypes = [
-  "started",
-  "transfer_in",
-  "transfer_out",
-  "interrupted",
-  "resumed",
-  "field_changed",
-  "form_changed",
-  "ended",
-] as const satisfies readonly StudyEventRead["event_type"][];
+import { StudyTransfer } from "../components/StudyTransfer";
+import { studyLinks } from "../study-links";
+import { compareEvents, eventTypes, type TransferEvent } from "../study-transfer";
 
 // pro historii studia vybraneho zaka, odlis platnost od data zapisu.
 export function StudyHistory({
@@ -56,21 +48,46 @@ export function StudyHistory({
   const [selected, setStudent] = useState(() => params.get("registryStudent") ?? "");
   const [form, setForm] = useState<StudyEventRead | "new" | null>(null);
   const student = review?.student ?? selected;
+  const [batch, setBatch] = useState<{
+    student: string;
+    institution: string;
+    events: TransferEvent[];
+  }>();
+  const [prefill, prepare] = useState<TransferEvent>();
+  const events =
+    batch?.student === student && batch.institution === institution ? batch.events : [];
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
   const query = usePagedRows((offset) =>
     administrationQueries.studyEvents(student, institution, includeSuperseded, offset),
   );
-  if (form && student)
+  const rows = query.data ?? [];
+  const complete =
+    !query.isFetching &&
+    query.isSuccess &&
+    !query.continuation.hasMore &&
+    !query.continuation.failed &&
+    !query.continuation.pending;
+  const ready =
+    complete &&
+    includeSuperseded &&
+    rows.every((row) => row.student_id === student && row.institution_id === institution);
+  const draft = prefill && events.includes(prefill) ? prefill : undefined;
+  if ((form || draft) && student)
     return (
       <StudyEventForm
         student={student}
         institution={institution}
-        previous={form === "new" ? undefined : form}
-        onClose={() => setForm(null)}
+        previous={form && form !== "new" ? form : undefined}
+        initial={draft}
+        blocked={!!draft && (!ready || compareEvents([draft], rows)[0] !== "missing")}
+        onClose={() => {
+          setForm(null);
+          prepare(undefined);
+        }}
         onSaved={review?.onSaved}
       />
     );
-  const rows = query.data ?? [];
+  const links = studyLinks(rows, student, institution, complete);
   const related = rows.filter((row) => review?.events.has(row.id) && !row.superseded);
   const missing = (review?.events.size ?? 0) - related.length;
   return (
@@ -99,8 +116,26 @@ export function StudyHistory({
           label={t("admin.student")}
           value={student ? [student] : []}
           onChange={(ids) => {
+            setBatch(undefined);
+            prepare(undefined);
             setStudent(ids[0] ?? "");
             setIncludeSuperseded(false);
+          }}
+        />
+      )}
+      {student && !review && (
+        <StudyTransfer
+          key={JSON.stringify([student, institution])}
+          student={student}
+          institution={institution}
+          rows={rows}
+          open={!!events.length}
+          events={events}
+          ready={ready}
+          prepare={prepare}
+          replace={(items) => {
+            setBatch(items.length ? { student, institution, events: items } : undefined);
+            if (items.length) setIncludeSuperseded(true);
           }}
         />
       )}
@@ -110,6 +145,9 @@ export function StudyHistory({
           checked={includeSuperseded}
           onChange={(e) => setIncludeSuperseded(e.target.checked)}
         />
+      )}
+      {query.isSuccess && query.continuation.hasMore && (
+        <p className="panel-description">{t("review.loadFullHistory")}</p>
       )}
       {query.isSuccess && missing > 0 && (
         <p role="status">
@@ -128,63 +166,97 @@ export function StudyHistory({
         <EmptyState title={t("admin.noStudyEvents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.map((row) => (
-            <RecordRow
-              key={row.id}
-              title={t(`admin.study.${row.event_type}`)}
-              metadata={
-                <>
-                  {review?.events.has(row.id) && (
-                    <ValueText emphasis tone="info">
-                      {t("review.relatedEvent")}
+          {rows.map((row) => {
+            const link = links.get(row.id);
+            return (
+              <RecordRow
+                key={row.id}
+                title={t(`admin.study.${row.event_type}`)}
+                metadata={
+                  <>
+                    {review?.events.has(row.id) && (
+                      <ValueText emphasis tone="info">
+                        {t("review.relatedEvent")}
+                      </ValueText>
+                    )}
+                    <ValueText emphasis tone={row.superseded ? "neutral" : "success"}>
+                      {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
                     </ValueText>
-                  )}
-                  <ValueText emphasis tone={row.superseded ? "neutral" : "success"}>
-                    {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
-                  </ValueText>
-                </>
-              }
-              actions={
-                !row.superseded && (
-                  <NavigationButton size="default" onClick={() => setForm(row)}>
-                    {t("admin.correctEvent")}
-                  </NavigationButton>
-                )
-              }
-            >
-              <DetailList
-                layout="columns"
-                items={[
-                  {
-                    key: "date",
-                    label: t("admin.effectiveOn"),
-                    value: <DateText value={row.effective_on} />,
-                  },
-                  ...(row.reason_code
-                    ? [{ key: "reason", label: t("admin.reasonCode"), value: row.reason_code }]
-                    : []),
-                  ...(row.field_code
-                    ? [{ key: "field", label: t("admin.fieldCode"), value: row.field_code }]
-                    : []),
-                  ...(row.form_code
-                    ? [{ key: "form", label: t("admin.formCode"), value: row.form_code }]
-                    : []),
-                  ...(row.source_reference
-                    ? [{ key: "source", label: t("admin.source"), value: row.source_reference }]
-                    : []),
-                  ...(row.correction_reason
-                    ? [
-                        {
-                          key: "correction",
-                          label: t("admin.reason"),
-                          value: row.correction_reason,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            </RecordRow>
-          ))}
+                  </>
+                }
+                actions={
+                  !row.superseded && (
+                    <NavigationButton size="default" onClick={() => setForm(row)}>
+                      {t("admin.correctEvent")}
+                    </NavigationButton>
+                  )
+                }
+              >
+                <DetailList
+                  layout="columns"
+                  items={[
+                    {
+                      key: "date",
+                      label: t("admin.effectiveOn"),
+                      value: <DateText value={row.effective_on} />,
+                    },
+                    ...(link?.start
+                      ? [
+                          {
+                            key: "start",
+                            label: t("review.breakStart"),
+                            value: <DateText value={link.start} />,
+                          },
+                        ]
+                      : []),
+                    ...(link?.months
+                      ? [
+                          {
+                            key: "months",
+                            label: t("review.months"),
+                            value: t("review.periodMonths", link.months),
+                          },
+                        ]
+                      : []),
+                    ...(link?.months?.total !== undefined
+                      ? [
+                          {
+                            key: "total",
+                            label: t("review.totalMonths"),
+                            value: String(link.months.total),
+                          },
+                        ]
+                      : []),
+                    ...(row.reason_code
+                      ? [{ key: "reason", label: t("admin.reasonCode"), value: row.reason_code }]
+                      : []),
+                    ...(row.field_code
+                      ? [{ key: "field", label: t("admin.fieldCode"), value: row.field_code }]
+                      : []),
+                    ...(row.form_code
+                      ? [{ key: "form", label: t("admin.formCode"), value: row.form_code }]
+                      : []),
+                    ...(row.source_reference
+                      ? [{ key: "source", label: t("admin.source"), value: row.source_reference }]
+                      : []),
+                    ...(row.correction_reason
+                      ? [
+                          {
+                            key: "correction",
+                            label: t("admin.reason"),
+                            value: row.correction_reason,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+                {link?.months?.overLimit && (
+                  <ValueText tone="warning">{t("review.longBreak")}</ValueText>
+                )}
+                {link?.warning && <ValueText tone="warning">{t(link.warning)}</ValueText>}
+              </RecordRow>
+            );
+          })}
         </ul>
       )}
       {student && query.isSuccess && <LoadMore {...query.continuation} />}
@@ -196,24 +268,29 @@ function StudyEventForm({
   student,
   institution,
   previous,
+  initial,
+  blocked,
   onClose,
   onSaved,
 }: {
   student: string;
   institution: string;
   previous?: StudyEventRead;
+  initial?: TransferEvent;
+  blocked: boolean;
   onSaved?: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation("school");
   const actions = useSchoolAdministrationActions();
+  const source = previous ?? initial;
   const [values, set] = useState({
-    type: previous?.event_type ?? "started",
-    date: previous?.effective_on ?? "",
-    reasonCode: previous?.reason_code ?? "",
-    field: previous?.field_code ?? "",
-    form: previous?.form_code ?? "",
-    source: previous?.source_reference ?? "",
+    type: source?.event_type ?? "started",
+    date: source?.effective_on ?? "",
+    reasonCode: source?.reason_code ?? "",
+    field: source?.field_code ?? "",
+    form: source?.form_code ?? "",
+    source: source?.source_reference ?? "",
     correction: "",
   });
   return (
@@ -223,7 +300,15 @@ function StudyEventForm({
       values={values}
       onClose={onClose}
       onSaved={onSaved}
-      disabled={!values.date || (!!previous && !values.correction.trim())}
+      disabled={
+        blocked ||
+        (!!initial &&
+          (!values.source.trim() ||
+            (values.type === "field_changed" && !values.field.trim()) ||
+            (values.type === "form_changed" && !values.form.trim()))) ||
+        !values.date ||
+        (!!previous && !values.correction.trim())
+      }
       onSubmit={() =>
         actions.createStudyEvent({
           student_id: student,
@@ -241,8 +326,10 @@ function StudyEventForm({
       }
     >
       <p>{t("admin.studyHint")}</p>
+      {initial && <p role="status">{t(blocked ? "transfer.blocked" : "transfer.review")}</p>}
       <div className="ui-form-grid" data-layout="filters">
         <Select
+          disabled={!!initial}
           label={t("admin.eventType")}
           value={values.type}
           onValueChange={(type) => {
@@ -258,6 +345,7 @@ function StudyEventForm({
         </Select>
         <DatePicker
           required
+          disabled={!!initial}
           label={t("admin.effectiveOn")}
           value={values.date}
           onChange={(date) => set({ ...values, date })}
@@ -272,12 +360,14 @@ function StudyEventForm({
         />
         <Input
           maxLength={100}
+          required={!!initial && values.type === "field_changed"}
           label={t("admin.fieldCode")}
           value={values.field}
           onChange={(e) => set({ ...values, field: e.target.value })}
         />
         <Input
           maxLength={100}
+          required={!!initial && values.type === "form_changed"}
           label={t("admin.formCode")}
           value={values.form}
           onChange={(e) => set({ ...values, form: e.target.value })}
@@ -291,6 +381,7 @@ function StudyEventForm({
       )}
       <Textarea
         maxLength={1000}
+        required={!!initial}
         label={t("admin.source")}
         value={values.source}
         onChange={(e) => set({ ...values, source: e.target.value })}

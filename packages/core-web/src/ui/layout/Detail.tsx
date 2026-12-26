@@ -37,7 +37,7 @@ export function DetailSection({
     <section className="ui-detail-section">
       <h3>{title}</h3>
       {children}
-      {actions && <div className="ui-detail-section-actions">{actions}</div>}
+      {actions && <div className="page-actions ui-detail-section-actions">{actions}</div>}
     </section>
   );
 }
@@ -48,7 +48,7 @@ export function DetailList({
   layout = "rows",
 }: {
   items: { key: string; label: ReactNode; value: ReactNode; fullWidth?: boolean }[];
-  layout?: "rows" | "columns" | "pairs";
+  layout?: "rows" | "columns" | "pairs" | "metrics";
 }) {
   if (!items.length) return null;
   return (

@@ -10,8 +10,15 @@ export function revealItem(
   if (!size || (vertical ? container.scrollHeight : container.scrollWidth) <= size) return;
   const item = target.getBoundingClientRect();
   const bounds = container.getBoundingClientRect();
-  const start = vertical ? item.top - bounds.top : item.left - bounds.left;
-  const end = start + (vertical ? item.height : item.width) - size;
+  // nech vyber mimo prechod na okraji, dlouhe volbe ponech celou sirku
+  const gap = vertical
+    ? 0
+    : Math.min(
+        Number.parseFloat(getComputedStyle(container).scrollPaddingLeft) || 0,
+        Math.max(0, Math.floor((size - item.width) / 2)),
+      );
+  const start = vertical ? item.top - bounds.top : item.left - bounds.left - gap;
+  const end = vertical ? item.bottom - bounds.top - size : item.right - bounds.left - size + gap;
   if ((start >= 0 && end <= 0) || (start <= 0 && end >= 0)) return;
   const delta = start < 0 ? Math.max(start, end) : Math.min(start, end);
   if (vertical) {

@@ -88,6 +88,7 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
     <div className="ui-stack">
       <Input
         label={t("notifications.deviceName")}
+        description={t("notifications.labelAudit")}
         maxLength={200}
         disabled={register.isPending}
         value={label}

@@ -148,7 +148,7 @@ export function MessageReactions({
   const { t } = useTranslation("communication");
   if (!controls.reactions.length) return null;
   return (
-    <ActionMenu className="communication-reactions" orientation="horizontal" label={t("reactions")}>
+    <ActionMenu className="ui-reaction-list" orientation="horizontal" label={t("reactions")}>
       {controls.reactions.map(({ emoji, count }) => (
         <ReactionButton
           key={emoji}

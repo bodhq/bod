@@ -19,6 +19,7 @@ import * as reportIssues from "./report-issues";
 import * as reportReview from "./report-review";
 import * as studentImport from "./student-import";
 import * as students from "./students";
+import * as studyTransfer from "./study-transfer";
 import * as workspace from "./workspace";
 import * as yearsRollover from "./years/rollover";
 
@@ -42,6 +43,7 @@ const messagesCatalog = mergeMessages(
   reportReview,
   studentImport,
   students,
+  studyTransfer,
   workspace,
   yearsRollover,
 );

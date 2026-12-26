@@ -49,52 +49,57 @@ export function AvatarCropDialog({
     <Dialog
       open
       title={t("profile.cropTitle")}
-      description={t("profile.cropDescription")}
+      description={loadError ? undefined : t("profile.cropDescription")}
       onClose={close}
+      showCancel={loadError}
       busy={save.isPending}
       size="compact"
     >
-      <div className="ui-stack">
-        <div className="avatar-crop-canvas" aria-busy={!area && !loadError}>
-          {source && (
-            <Suspense fallback={<Skeleton className="size-full" />}>
-              <Cropper
-                image={source}
-                crop={crop}
-                zoom={zoom}
-                aspect={1}
-                cropShape="round"
-                showGrid={false}
-                zoomWithScroll={false}
-                disableAutomaticStylesInjection
-                onCropChange={setCrop}
-                onZoomChange={setZoom}
-                onCropComplete={(_percent, pixels) => setArea(pixels)}
-                cropperProps={{ "aria-label": t("profile.cropPosition"), role: "group" }}
-                mediaProps={{ alt: "", onError: () => setLoadError(true) }}
-              />
-            </Suspense>
-          )}
+      {loadError ? (
+        <ErrorState message={t("profile.photoLoadError")} />
+      ) : (
+        <div className="ui-stack">
+          <div className="avatar-crop-canvas" aria-busy={!area}>
+            {source && (
+              <Suspense fallback={<Skeleton className="size-full" />}>
+                <Cropper
+                  image={source}
+                  crop={crop}
+                  zoom={zoom}
+                  aspect={1}
+                  cropShape="round"
+                  showGrid={false}
+                  zoomWithScroll={false}
+                  disableAutomaticStylesInjection
+                  onCropChange={setCrop}
+                  onZoomChange={setZoom}
+                  onCropComplete={(_percent, pixels) => setArea(pixels)}
+                  cropperProps={{ "aria-label": t("profile.cropPosition"), role: "group" }}
+                  mediaProps={{ alt: "", onError: () => setLoadError(true) }}
+                />
+              </Suspense>
+            )}
+          </div>
+          <Slider
+            label={t("profile.cropZoom")}
+            value={zoom}
+            min={1}
+            max={3}
+            step={0.01}
+            disabled={save.isPending}
+            onChange={(event) => setZoom(event.target.valueAsNumber)}
+          />
+          {save.isError && <ErrorState message={t("profile.cropError")} />}
+          <FormActions
+            onCancel={close}
+            dirty={dirty}
+            pending={save.isPending}
+            disabled={!area}
+            submitLabel={t("profile.cropSave")}
+            onSubmit={() => save.mutate()}
+          />
         </div>
-        <Slider
-          label={t("profile.cropZoom")}
-          value={zoom}
-          min={1}
-          max={3}
-          step={0.01}
-          disabled={save.isPending || loadError}
-          onChange={(event) => setZoom(event.target.valueAsNumber)}
-        />
-        {(loadError || save.isError) && <ErrorState message={t("profile.cropError")} />}
-        <FormActions
-          onCancel={close}
-          dirty={dirty}
-          pending={save.isPending}
-          disabled={!area || loadError}
-          submitLabel={t("profile.cropSave")}
-          onSubmit={() => save.mutate()}
-        />
-      </div>
+      )}
     </Dialog>
   );
 }

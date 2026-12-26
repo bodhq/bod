@@ -33,6 +33,10 @@ export function GenerationDiagnostics({
 }) {
   const { t, i18n } = useTranslation("timetable");
   const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 });
+  const share = new Intl.NumberFormat(i18n.resolvedLanguage, {
+    style: "percent",
+    maximumFractionDigits: 1,
+  });
   const stats = result.search_statistics;
   const totals = new Map<string, number>();
   for (const component of result.score_breakdown)
@@ -148,17 +152,16 @@ export function GenerationDiagnostics({
               },
               {
                 key: "penalty",
+                numeric: true,
                 label: t("generator.preferenceScore"),
                 render: (row) => number.format(row.penalty),
               },
               {
                 key: "share",
+                numeric: true,
                 label: t("generator.scoreShare"),
                 render: (row) =>
-                  new Intl.NumberFormat(i18n.resolvedLanguage, {
-                    style: "percent",
-                    maximumFractionDigits: 1,
-                  }).format(result.soft_penalty > 0 ? row.penalty / result.soft_penalty : 0),
+                  share.format(result.soft_penalty > 0 ? row.penalty / result.soft_penalty : 0),
               },
             ]}
           />
@@ -290,14 +293,5 @@ function ProgressDetails({ run, result, now }: ProgressProps & { now: number | n
         ]
       : []),
   ];
-  return (
-    <dl className="generation-metrics">
-      {metrics.map((item) => (
-        <div key={item.key}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <DetailList layout="columns" items={metrics} />;
 }

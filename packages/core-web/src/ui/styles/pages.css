@@ -108,7 +108,15 @@
     color: var(--status-destructive);
   }
   .ui-form-feedback[data-saved] > [role="status"] {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--bod-space-1);
     color: var(--status-success);
+  }
+  .ui-form-feedback[data-saved] > [role="status"] > svg {
+    flex: none;
+    width: 1.15em;
+    height: 1lh;
   }
   .form-actions,
   .ui-save-bar {

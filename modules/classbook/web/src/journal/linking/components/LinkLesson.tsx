@@ -112,6 +112,7 @@ function LinkLessonForm({
       <Textarea
         required
         label={t("linking.reason")}
+        description={t("copy.reasonAudit")}
         value={v.reason}
         maxLength={10000}
         onChange={(event) => set({ ...v, reason: event.target.value })}

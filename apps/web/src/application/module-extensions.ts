@@ -5,6 +5,7 @@ import { warnModule } from "./module-diagnostics";
 // kazdy jednohodnotovy vstup ma v aktualni distribuci jednoho poskytovatele
 const owners = {
   "access.account-actions": "school",
+  "access.correction-events": "classbook",
   "access.role-help": "classbook",
   "account.direct-message": "communication",
   "assignments.attempt-grading": "grading",

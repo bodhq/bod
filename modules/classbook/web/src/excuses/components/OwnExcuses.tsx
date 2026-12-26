@@ -54,7 +54,7 @@ export function OwnExcuses() {
           description={t("excuses.historyDescription")}
           actions={
             ready && (
-              <div className="page-actions">
+              <>
                 {can("attendance.request") && (
                   <Button variant="secondary" onClick={() => setNotice(true)}>
                     {t("notice.create")}
@@ -67,7 +67,7 @@ export function OwnExcuses() {
                     {t("excuses.newTitle")}
                   </Button>
                 ) : null}
-              </div>
+              </>
             )
           }
         />

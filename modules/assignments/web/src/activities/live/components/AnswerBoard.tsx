@@ -1,10 +1,8 @@
 import type { LiveProjection, StudentLiveRead } from "@bod/api-client";
 import type { useLiveAnswer } from "../hooks/useLiveAnswer";
 
-import { Button, ErrorState, useTranslation } from "@bod/core";
+import { Button, ErrorState, ProgressMeter, useTranslation } from "@bod/core";
 import { Check } from "lucide-react";
-
-const accents = ["lime", "cyan", "purple", "mint", "pink", "yellow"] as const;
 
 export function AnswerBoard({
   state,
@@ -35,9 +33,8 @@ export function AnswerBoard({
         data-compact={question.options.length > 4}
       >
         {question.options.map((option, i) => {
-          const accent = accents[i % accents.length];
           const answer = (
-            <span className="live-answer" data-accent-name={accent}>
+            <span className="live-answer">
               <span className="live-letter">{String.fromCharCode(65 + i)}</span>
               <span>{option}</span>
             </span>
@@ -59,13 +56,7 @@ export function AnswerBoard({
           const chosen = results && option === player?.accepted;
           const count = counts?.[option] ?? 0;
           return (
-            <div
-              key={option}
-              className="live-result"
-              data-accent-name={accent}
-              data-correct={correct}
-              data-selected={chosen}
-            >
+            <div key={option} className="live-result" data-correct={correct} data-selected={chosen}>
               {answer}
               {results && (
                 <div className="live-marks">
@@ -79,11 +70,7 @@ export function AnswerBoard({
                   {counts && <strong>{count}</strong>}
                 </div>
               )}
-              {counts && (
-                <span className="live-bar">
-                  <span style={{ width: `${total ? (100 * count) / total : 0}%` }} />
-                </span>
-              )}
+              {counts && <ProgressMeter label={option} value={count} max={total} />}
             </div>
           );
         })}

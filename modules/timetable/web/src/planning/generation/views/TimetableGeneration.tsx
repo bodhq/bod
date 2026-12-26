@@ -120,7 +120,7 @@ export function TimetableGeneration({
               description={description && t(description)}
               actions={
                 !applied && (
-                  <div className="generation-actions">
+                  <>
                     {(active || stale) && result && (
                       <Button
                         variant="secondary"
@@ -185,7 +185,7 @@ export function TimetableGeneration({
                         </>
                       )
                     )}
-                  </div>
+                  </>
                 )
               }
             />

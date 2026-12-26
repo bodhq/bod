@@ -286,13 +286,13 @@
     overflow: clip;
   }
   .app-shell > .app-sidebar {
-    --sidebar-fade: var(--bod-motion-surface) ease-out var(--bod-motion-instant);
+    --sidebar-fade: var(--bod-motion-control) var(--bod-easing-enter) var(--bod-motion-instant);
     --bell-motion: var(--bod-motion-surface) var(--bod-easing-glide) var(--bod-motion-instant);
     --copy-offset: 0px;
     --copy-opacity: 1;
   }
   .app-shell > .app-sidebar[data-collapsed="true"] {
-    --sidebar-fade: var(--bod-motion-control) ease-in-out;
+    --sidebar-fade: var(--bod-motion-fast) var(--bod-easing-exit);
     --bell-motion: var(--bod-motion-surface) var(--bod-easing-enter);
     --copy-offset: calc(-1 * var(--bod-space-1));
     --copy-opacity: 0;
@@ -604,25 +604,7 @@
       overflow-x: auto;
       overscroll-behavior-x: contain;
       scrollbar-width: none;
-      scroll-padding-inline: var(--bod-space-3);
-    }
-    @media (forced-colors: none) {
-      .responsive-navigation
-        .nav-list:is([data-scroll-start], [data-scroll-end]):not(:focus-within) {
-        mask-image: linear-gradient(
-          to right,
-          transparent,
-          black var(--fade-start, 0px),
-          black calc(100% - var(--fade-end, 0px)),
-          transparent
-        );
-      }
-      .responsive-navigation [data-scroll-start] {
-        --fade-start: var(--bod-space-3);
-      }
-      .responsive-navigation [data-scroll-end] {
-        --fade-end: var(--bod-space-3);
-      }
+      --scroll-edge: var(--bod-space-3);
     }
     .responsive-navigation .nav-list[data-orientation="horizontal"]::-webkit-scrollbar {
       display: none;

@@ -3,7 +3,6 @@ import type { Row } from "@bod/core";
 import {
   ActionDropdown,
   Button,
-  ClearFiltersButton,
   ContentColumns,
   CreateButton,
   contextSurface,
@@ -13,6 +12,7 @@ import {
   LoadingState,
   MenuAction,
   NavigationButton,
+  NoResults,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -29,13 +29,14 @@ import {
   useWorkspaceRefresh,
 } from "@bod/core";
 import { Building2, Ellipsis, Layers, Users } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useSchoolSpaces } from "../hooks/useSchoolSpaces";
 
 type Editor = { kind: "buildings" | "building_floors"; row?: Row; parent?: string };
 
 export function BuildingDirectory() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("rooms");
   const { queries, campus } = useSchoolSpaces();
   const { getResource } = useRecordCatalog();
@@ -129,6 +130,7 @@ export function BuildingDirectory() {
         {campus.length ? (
           <PanelToolbar>
             <Input
+              ref={searchRef}
               type="search"
               fieldWidth="standard"
               aria-label={t("campus.find")}
@@ -141,13 +143,11 @@ export function BuildingDirectory() {
           <EmptyState title={t("campus.start")} />
         )}
         {campus.length > 0 && buildings.length === 0 && (
-          <EmptyState
+          <NoResults
+            searchRef={searchRef}
             title={t("campus.noMatch")}
-            action={
-              <ClearFiltersButton onClick={() => writeSearch("")}>
-                {t("finder.clear")}
-              </ClearFiltersButton>
-            }
+            onClear={() => writeSearch("")}
+            clearLabel={t("finder.clear")}
           />
         )}
       </Panel>

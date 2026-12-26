@@ -150,6 +150,8 @@ export { CreateButton } from "./ui/actions/CreateButton";
 export { DragHandle } from "./ui/actions/DragHandle";
 export { type RowAction, RowActionItems, RowActions } from "./ui/actions/RowActions";
 export { usePointerDrag } from "./ui/actions/usePointerDrag";
+export { BrandHeader } from "./ui/brand/BrandHeader";
+export { GlassBand } from "./ui/brand/GlassBand";
 export { GlassClock } from "./ui/brand/GlassClock";
 export { Logo } from "./ui/brand/Logo";
 export { Avatar } from "./ui/feedback/Avatar";
@@ -157,6 +159,7 @@ export { Badge, BadgeGroup } from "./ui/feedback/Badge";
 export { EmptyState } from "./ui/feedback/EmptyState";
 export { ErrorState } from "./ui/feedback/ErrorState";
 export { LoadingState } from "./ui/feedback/LoadingState";
+export { NoResults } from "./ui/feedback/NoResults";
 export { ProfileCard, ProfilePreview } from "./ui/feedback/ProfilePreview";
 export { ProgressMeter } from "./ui/feedback/ProgressMeter";
 export { RecoveryContent, RecoveryPage } from "./ui/feedback/RecoveryPage";
@@ -234,6 +237,7 @@ export {
   type ContentState,
   type ContentValue,
 } from "./ui/feedback/AsyncContent";
+export { CountIndicator } from "./ui/feedback/CountIndicator";
 export { AgendaMonth, agendaPeriod, daysInPeriod, monthRange } from "./ui/forms/AgendaMonth";
 export { ChoicePicker, type PickerChoice } from "./ui/forms/ChoicePicker";
 export { DatePicker } from "./ui/forms/DatePicker";
@@ -251,6 +255,7 @@ export { MessageBubble } from "./ui/layout/MessageBubble";
 export { DataRow, RecordRow } from "./ui/layout/RecordRow";
 export { InlineText, TextContent } from "./ui/layout/TextContent";
 export { ListWorkspaceLoading, WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
+export { BackButton } from "./ui/navigation/BackButton";
 export { SectionLink } from "./ui/navigation/Link";
 export { NavigationButton, NavigationLink } from "./ui/navigation/NavigationButton";
 export { type NavItem, NavList } from "./ui/navigation/NavList";

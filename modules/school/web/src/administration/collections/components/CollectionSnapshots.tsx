@@ -1,4 +1,4 @@
-import type { ReportIssue } from "@bod/api-client";
+import type { ApiError } from "@bod/core";
 import type { CollectionReview } from "../hooks/useCollectionReview";
 
 import {
@@ -17,33 +17,11 @@ import {
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { reportIssueKey } from "../../../i18n/report-issues";
 import { reporting, useReportingActions } from "../api";
 import { useReportAccess } from "../hooks/useReportAccess";
 import { ReportFindings } from "./ReportFindings";
 import { ReportReceipts } from "./ReportReceipts";
-
-function SavedFindings({ issues }: { issues: ReportIssue[] }) {
-  const { t } = useTranslation("school");
-  const grouped = new Map<string, number>();
-  for (const issue of issues) {
-    const key = [
-      issue.severity === "warning" ? t("report.warning") : t("report.issue"),
-      issue.field,
-      t(reportIssueKey(issue.code)),
-    ]
-      .filter(Boolean)
-      .join(" / ");
-    grouped.set(key, (grouped.get(key) ?? 0) + 1);
-  }
-  return grouped.size ? (
-    <ul>
-      {[...grouped].map(([key, count]) => (
-        <li key={key}>{t("report.finding", { key, count })}</li>
-      ))}
-    </ul>
-  ) : null;
-}
+import { SavedFindings } from "./SavedFindings";
 
 export function CollectionSnapshots({ id, review }: { id: string; review: CollectionReview }) {
   const { t } = useTranslation("school");
@@ -51,7 +29,12 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
   const list = useQuery({ ...reporting.snapshots(id), enabled: !!access?.history });
   const { selected, select, preview } = review;
   const create = useReportingActions();
-  const plan = preview.isSuccess && preview.data.collection_id === id ? preview.data : undefined;
+  const failure = create.error as ApiError | null;
+  const stale = failure?.reason === "registry_snapshot_stale" || failure?.status === 409;
+  const plan =
+    access?.approve && !stale && preview.isSuccess && preview.data.collection_id === id
+      ? preview.data
+      : undefined;
   const current = selected || list.data?.[0]?.id;
   return (
     <Panel className="ui-stack">
@@ -78,8 +61,10 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
           )
         }
       />
-      {preview.isError && <ErrorState error={preview.error} />}
-      {preview.isSuccess && !plan && <ErrorState message={t("review.changed")} />}
+      {access?.approve && preview.isError && <ErrorState error={preview.error} />}
+      {access?.approve && preview.isSuccess && !plan && (
+        <ErrorState message={t("review.changed")} />
+      )}
       {plan && (
         <div className="ui-stack">
           <strong>

@@ -1,8 +1,8 @@
 import {
+  BrandHeader,
   formatLocale,
   GlassClock,
   localInstant,
-  Panel,
   PanelHeader,
   useOverviewClockMode,
   useSchoolClock,
@@ -25,25 +25,42 @@ export function OverviewHeader({
   const initial = clock ? "" : localInstant(new Date().toISOString());
   const time = clock?.time ?? initial.slice(11, 16);
   return (
-    <Panel className="overview-welcome" data-compact={compact}>
-      {glass && <div className="ui-glass-band overview-glass" aria-hidden="true" />}
-      <div className="overview-intro">
-        <Greeting hour={Number(time.slice(0, 2))} day={clock?.day ?? initial.slice(0, 10)} />
-        {children}
-      </div>
-      {(mode === "analog" || mode === "digital") && (
-        <GlassClock
-          mode={mode}
-          time={time}
-          second={Math.floor((clock?.now ?? Date.now()) / 1000) % 60}
+    <BrandHeader
+      className="overview-welcome"
+      compact={compact}
+      glass={glass}
+      heading={
+        <Greeting
+          compact={compact}
+          hour={Number(time.slice(0, 2))}
+          day={clock?.day ?? initial.slice(0, 10)}
         />
-      )}
-    </Panel>
+      }
+      aside={
+        (mode === "analog" || mode === "digital") && (
+          <GlassClock
+            mode={mode}
+            time={time}
+            second={Math.floor((clock?.now ?? Date.now()) / 1000) % 60}
+          />
+        )
+      }
+    >
+      {children}
+    </BrandHeader>
   );
 }
 
 // zmena polohy rucicky nevyzaduje novou sazbu data a pozdravu.
-const Greeting = memo(function Greeting({ hour, day }: { hour: number; day: string }) {
+const Greeting = memo(function Greeting({
+  hour,
+  day,
+  compact,
+}: {
+  hour: number;
+  day: string;
+  compact: boolean;
+}) {
   const { t, i18n } = useTranslation("overview");
   const greeting =
     hour < 5 || hour >= 18
@@ -58,6 +75,10 @@ const Greeting = memo(function Greeting({ hour, day }: { hour: number; day: stri
     timeZone: "UTC",
   }).format(new Date(`${day}T12:00:00Z`));
   return (
-    <PanelHeader variant="page" description={<time dateTime={day}>{date}</time>} title={greeting} />
+    <PanelHeader
+      variant={compact ? "page" : "intro"}
+      description={<time dateTime={day}>{date}</time>}
+      title={greeting}
+    />
   );
 });

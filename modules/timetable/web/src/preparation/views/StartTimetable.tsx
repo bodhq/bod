@@ -1,3 +1,5 @@
+import type { Row } from "@bod/core";
+
 import {
   Button,
   ErrorState,
@@ -6,12 +8,14 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  rowLabel,
   useRecordScope,
   useTranslation,
   ValueText,
 } from "@bod/core";
 import { CircleCheck, CircleDashed } from "lucide-react";
 
+import { CopyPublishedVersion } from "../../planning/versions/components/CopyPublishedVersion";
 import { TimetableGuide } from "../../workspace/components/TimetableGuide";
 import { usePreparationStatus } from "../hooks/usePreparationStatus";
 
@@ -19,10 +23,16 @@ const requirements = ["cycle", "setup", "groups", "teaching"] as const;
 
 export function StartTimetable({
   planId,
+  locked = false,
+  published,
+  onCopied,
   onCreate,
   onPrepare,
 }: {
   planId: string;
+  locked?: boolean;
+  published?: Row;
+  onCopied?: (created: Row) => void;
   onCreate?: () => void;
   onPrepare: (step: string) => void;
 }) {
@@ -39,24 +49,45 @@ export function StartTimetable({
   );
   const completed = requirements.filter((id) => ready[id] === true).length;
   const needsAdmin = missing === "groups" && !canOpenGroups;
+  const title = locked
+    ? "planner.inputs"
+    : missing
+      ? "planner.incomplete"
+      : onCreate
+        ? "planner.emptyDraft"
+        : "planner.inputs";
+  const description = locked
+    ? published
+      ? t("planner.frozenInputs", { name: rowLabel(published) })
+      : t("planner.lockedHint")
+    : needsAdmin
+      ? t("loads.askGroups", { year: scope?.interval.label ?? "" })
+      : missing
+        ? t(`planner.task.${missing}`)
+        : t(onCreate ? "planner.emptyDraftHint" : "planner.inputsHint");
   return (
     <Panel className="ui-stack">
       <PanelHeader
         variant="page"
-        title={t(
-          missing ? "planner.incomplete" : onCreate ? "planner.emptyDraft" : "planner.inputs",
-        )}
-        description={
-          needsAdmin
-            ? t("loads.askGroups", { year: scope?.interval.label ?? "" })
-            : missing
-              ? t(`planner.task.${missing}`)
-              : t(onCreate ? "planner.emptyDraftHint" : "planner.inputsHint")
-        }
+        title={t(title)}
+        description={description}
         actions={
           <>
             <TimetableGuide />
-            {!missing && onCreate ? (
+            {locked ? (
+              <>
+                <NavigationButton size="default" onClick={() => onPrepare("versions")}>
+                  {t("planner.openTimetable")}
+                </NavigationButton>
+                {published && onCopied && (
+                  <CopyPublishedVersion
+                    key={String(published.id)}
+                    version={published}
+                    onComplete={onCopied}
+                  />
+                )}
+              </>
+            ) : !missing && onCreate ? (
               <Button onClick={onCreate}>{t("planner.startDraft")}</Button>
             ) : (
               !needsAdmin && (

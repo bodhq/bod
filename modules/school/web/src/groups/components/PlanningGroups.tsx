@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import {
   ActionList,
+  BackButton,
   Button,
   CreateButton,
   Dialog,
@@ -11,7 +12,6 @@ import {
   LoadingState,
   MasterDetail,
   i18n as moduleI18n,
-  NavigationButton,
   NavigationLink,
   Panel,
   PanelHeader,
@@ -20,7 +20,7 @@ import {
   rowLabel,
   useTranslation,
 } from "@bod/core";
-import { ArrowLeft, ListFilter, School, Split, UsersRound } from "lucide-react";
+import { ListFilter, School, Split, UsersRound } from "lucide-react";
 
 import { usePlanningGroups } from "../hooks/usePlanningGroups";
 import { AutomaticGroupBuilder } from "./AutomaticGroupBuilder";
@@ -188,10 +188,11 @@ export function PlanningGroups({
         >
           <div className="ui-stack" data-compact="true">
             <div className="ui-master-detail-compact">
-              <NavigationButton data-pane-focus size="default" onClick={() => setSelectedId("")}>
-                <ArrowLeft size={16} aria-hidden="true" />
-                {t("groups.all")}
-              </NavigationButton>
+              <BackButton
+                label={t("groups.all")}
+                data-pane-focus
+                onClick={() => setSelectedId("")}
+              />
             </div>
             {selected ? (
               <GroupRelations key={String(selected.id)} model={studio} onOpenLoads={onOpenLoads} />
