@@ -1,5 +1,6 @@
 import type { PreflightRead } from "@bod/api-client";
 
+import { zPreflightInput } from "@bod/api-client/zod.gen";
 import {
   ChoiceGroup,
   CommandForm,
@@ -36,6 +37,7 @@ function resultKey(result: PreflightRead) {
   return result.local_valid ? "admin.xmlProfilePassed" : "admin.xml.valid";
 }
 
+const fileTypes = zPreflightInput.shape.file_type.unwrap().unwrap().options;
 export function PreflightForm({
   collection,
   onClose,
@@ -45,6 +47,9 @@ export function PreflightForm({
 }) {
   const { t } = useTranslation("school");
   const checkSession = useCommandSession();
+  const [fileType, setFileType] = useState<(typeof fileTypes)[number]>(
+    zPreflightInput.shape.file_type.parse(undefined),
+  );
   const [mode, setMode] = useState<"file" | "text">("file");
   const [file, setFile] = useState<File>();
   const [xml, setXml] = useState("");
@@ -72,7 +77,7 @@ export function PreflightForm({
             ? { content_base64: await originalBytes(file, t("admin.readXmlError")) }
             : { xml };
         checkSession();
-        const response = await preflightCollection(collection, body);
+        const response = await preflightCollection(collection, { ...body, file_type: fileType });
         checkSession();
         if (response.collection_id !== collection) throw new Error(t("review.changed"));
         return response;
@@ -80,6 +85,16 @@ export function PreflightForm({
       onSaved={(response) => setResult(response as PreflightRead)}
     >
       <p>{t("admin.xmlHint")}</p>
+      <ChoiceGroup
+        label={t("report.xmlType")}
+        showLabel
+        value={fileType}
+        options={fileTypes.map((value) => ({ value, label: value }))}
+        onChange={(value) => {
+          setFileType(value);
+          reset();
+        }}
+      />
       <ChoiceGroup<"file" | "text">
         label={t("admin.xmlSource")}
         value={mode}

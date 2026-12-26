@@ -3,6 +3,8 @@ import type {
   InstitutionChoice,
   ProfileConfirmationRead,
   ReportProfileRead,
+  SupplementaryFiles,
+  SupplementExport,
 } from "@bod/api-client";
 
 import {
@@ -17,6 +19,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Stack,
   TextContent,
   usePermissions,
   useTranslation,
@@ -29,6 +32,11 @@ import { reporting, useReportingActions } from "../api";
 import { useReportAccess } from "../hooks/useReportAccess";
 import { ExpertAssignments } from "./ExpertAssignments";
 
+const fileKeys = ["ssa_026", "po_026"] as const;
+const fileVersions = { ssa_026: "SSa.026", po_026: "PO.026" } satisfies Record<
+  keyof SupplementaryFiles,
+  SupplementExport["version"]
+>;
 type Props = { institution: InstitutionChoice; profile: ReportProfileRead };
 type Role = ConfirmProfile["role"];
 
@@ -49,6 +57,21 @@ export function ProfileApproval({ institution, profile }: Props) {
   return (
     <Panel stack>
       <PanelHeader title={t("report.approval")} description={t("report.approvalHint")} />
+      {profile.supplementary_layouts?.map((layout) => {
+        if (typeof layout.version !== "string" || !Array.isArray(layout.fields)) return null;
+        const names = layout.fields.flatMap((field) =>
+          field?.generated === false && typeof field.name === "string" ? [field.name] : [],
+        );
+        if (!names.length) return null;
+        return (
+          <details key={layout.version}>
+            <DisclosureSummary>
+              {t("report.editableFields", { version: layout.version })}
+            </DisclosureSummary>
+            <TextContent>{names.join(", ")}</TextContent>
+          </details>
+        );
+      })}
       {showHistory && list.isError ? (
         <ErrorState error={list.error} onRetry={list.refetch} />
       ) : showHistory && list.isPending ? (
@@ -179,7 +202,22 @@ function ConfirmationDetails({ row }: { row: ProfileConfirmationRead }) {
     <>
       <DateText value={row.confirmed_at} includeTime />
       <TextContent>{row.evidence_reference}</TextContent>
-      {row.role === "school" && (
+      {row.supplementary_files &&
+        fileKeys.map((key) => {
+          const item = row.supplementary_files?.[key];
+          return (
+            item && (
+              <TextContent key={key}>
+                {t("report.decision", {
+                  version: fileVersions[key],
+                  decision: t(item.required ? "report.need" : "report.skip"),
+                  reason: item.reason,
+                })}
+              </TextContent>
+            )
+          );
+        })}
+      {row.role === "school" && !row.supplementary_files && (
         <p>{t(row.primary_file_only_applicable ? "report.scopeYes" : "report.scopeNo")}</p>
       )}
     </>
@@ -194,6 +232,16 @@ function ConfirmationForm({
 }: Props & { role: Role; close: () => void }) {
   const { t } = useTranslation("school");
   const actions = useReportingActions();
+  const [decisions, setDecisions] = useState({
+    ssa_026: { value: "", reason: "" },
+    po_026: { value: "", reason: "" },
+  });
+  const separate = role === "school" && profile.additional_files_supported;
+  const decision = (key: keyof SupplementaryFiles) => ({
+    required: decisions[key].value === "yes",
+    reason: decisions[key].reason.trim(),
+  });
+  const files = separate ? { ssa_026: decision("ssa_026"), po_026: decision("po_026") } : undefined;
   const [scope, setScope] = useState("");
   const [reference, setReference] = useState("");
   return (
@@ -201,15 +249,25 @@ function ConfirmationForm({
       recoverable
       presentation="dialog"
       title={t(role === "school" ? "report.recordSchool" : "report.recordExpert")}
-      values={{ scope, reference }}
+      values={{ scope, reference, decisions }}
       onClose={close}
-      disabled={!reference.trim() || (role === "school" && !scope)}
+      disabled={
+        !reference.trim() ||
+        (separate
+          ? Object.values(decisions).some((item) => !item.value || !item.reason.trim())
+          : role === "school" && !scope)
+      }
       onSubmit={() =>
         actions.confirm(profile.id, {
           role,
           institution_id: institution.id,
           expected_profile_revision: profile.revision,
-          primary_file_only_applicable: role === "school" ? scope === "yes" : null,
+          supplementary_files: files,
+          primary_file_only_applicable: files
+            ? !(files.ssa_026.required || files.po_026.required)
+            : role === "school"
+              ? scope === "yes"
+              : null,
           evidence_reference: reference.trim(),
         })
       }
@@ -218,7 +276,36 @@ function ConfirmationForm({
         {t("report.institution", { name: institution.name, izo: institution.izo })}
       </TextContent>
       <p>{profile.version}</p>
-      {role === "school" && (
+      {separate &&
+        fileKeys.map((key) => {
+          const item = decisions[key];
+          const version = fileVersions[key];
+          const update = (patch: Partial<typeof item>) =>
+            setDecisions((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
+          return (
+            <Stack key={key}>
+              <ChoiceGroup
+                label={version}
+                required
+                showLabel
+                value={item.value}
+                onChange={(value) => update({ value })}
+                options={[
+                  { value: "yes", label: t("report.need") },
+                  { value: "no", label: t("report.skip") },
+                ]}
+              />
+              <Input
+                required
+                label={t("report.reasonFor", { version })}
+                value={item.reason}
+                maxLength={500}
+                onChange={(e) => update({ reason: e.target.value })}
+              />
+            </Stack>
+          );
+        })}
+      {role === "school" && !separate && (
         <ChoiceGroup
           label={t("report.applicable")}
           showLabel

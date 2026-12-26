@@ -2,6 +2,7 @@ import type {
   ApproveDocument,
   CodeListCreate,
   CollectionCreate,
+  ConfirmTransfer,
   DocumentCreate,
   DocumentRead,
   IncidentCreate,
@@ -18,10 +19,12 @@ import type {
   PreflightInput,
   RecordAssessment,
   StudyEventCreate,
+  StudyTransfer,
   TestResultCreate,
 } from "@bod/api-client";
 
 import {
+  confirmImportApiV1RegistryStudyEventsImportPost,
   createCodeListApiV1RegistryCodeListsPost,
   createCollectionApiV1RegistryCollectionsPost,
   createEventApiV1RegistryStudyEventsPost,
@@ -30,6 +33,7 @@ import {
   listEventsApiV1RegistryStudyEventsGet,
   listTestResultsApiV1RegistryCollectionsCollectionIdExternalTestResultsGet,
   preflightApiV1RegistryCollectionsCollectionIdTestPreflightPost,
+  previewImportApiV1RegistryStudyEventsImportPreviewPost,
   recordTestResultApiV1RegistryCollectionsCollectionIdExternalTestResultsPost,
   validateCollectionApiV1RegistryCollectionsCollectionIdValidationGet,
 } from "@bod/api-client/sdk.gen";
@@ -165,6 +169,11 @@ export const administrationQueries = {
     }),
 };
 
+export const previewStudyTransfer = async (body: StudyTransfer) =>
+  apiData(
+    await previewImportApiV1RegistryStudyEventsImportPreviewPost({ client: apiClient, body }),
+  );
+
 export const preflightCollection = async (id: string, body: PreflightInput) =>
   apiData(
     await preflightApiV1RegistryCollectionsCollectionIdTestPreflightPost({
@@ -196,6 +205,27 @@ export function useSchoolAdministrationActions() {
     createDocument: (body: Omit<DocumentCreate, "command_id">) => send("/registry/documents", body),
     approveDocument: (id: string, body: Omit<ApproveDocument, "command_id">) =>
       send(`/registry/documents/${id}/approval`, body),
+    importStudyEvents: async (body: Omit<ConfirmTransfer, "command_id">) => {
+      const key = [scope, "study-events", body.student_id, body.institution_id];
+      try {
+        return await command.mutateAsync({
+          key,
+          body,
+          execute: async (command_id) =>
+            apiData(
+              await confirmImportApiV1RegistryStudyEventsImportPost({
+                client: apiClient,
+                body: { ...body, command_id },
+              }),
+            ),
+        });
+      } catch (error) {
+        const failure = error as ApiError;
+        if (failure.reason !== "stale_revision") throw error;
+        void cache.invalidateQueries({ queryKey: key });
+        throw localizedApiError(failure, i18n.t("school:review.studyChanged"));
+      }
+    },
     createStudyEvent: async (body: Omit<StudyEventCreate, "command_id">) => {
       const key = [scope, "study-events", body.student_id, body.institution_id];
       try {

@@ -9,6 +9,8 @@ import type {
   ReportingRecordRead,
   ReportReceipt,
   BodSchoolRegistryCollectionSnapshotsSnapshotRead as Snapshot,
+  SupplementExport,
+  SupplementInput,
 } from "@bod/api-client";
 
 import {
@@ -205,25 +207,28 @@ export const reporting = {
           }),
         ),
     }),
-  preview: async (id: string) =>
+  preview: async (id: string, supplements?: SupplementInput) =>
     apiData(
       await previewSnapshotApiV1RegistryCollectionsCollectionIdSnapshotPreviewPost({
         client: apiClient,
+        body: supplements ? { supplements } : undefined,
         path: { collection_id: id },
       }),
     ),
   download: async (
     snapshot: Pick<Snapshot, "id" | "collection_id" | "filename" | "export_sha256">,
     checkSession: () => void,
+    attachment?: SupplementExport,
   ) => {
     checkSession();
-    const expected = snapshot.export_sha256;
+    const expected = attachment ? attachment.sha256 : snapshot.export_sha256;
     if (!expected || !/^[a-f0-9]{64}$/.test(expected) || !globalThis.crypto?.subtle)
       throw new Error(i18n.t("school:report.unverifiableDownload"));
     const data = apiData(
       await exportSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdExportGet({
         client: apiClient,
         parseAs: "blob",
+        query: attachment ? { file_type: attachment.version } : undefined,
         path: { collection_id: snapshot.collection_id, snapshot_id: snapshot.id },
       }),
     );
@@ -237,7 +242,7 @@ export const reporting = {
     const url = URL.createObjectURL(xml);
     const link = document.createElement("a");
     link.href = url;
-    link.download = snapshot.filename || "export.xml";
+    link.download = attachment?.filename || snapshot.filename || "export.xml";
     try {
       link.click();
     } finally {

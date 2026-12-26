@@ -11,13 +11,14 @@ import { render } from "../../render";
 
 const { load, save } = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 vi.mock("@modules/school/administration/api", () => ({
+  previewStudyTransfer: vi.fn(),
   administrationQueries: {
     studyEvents: (student: string, institution: string, all: boolean, offset: number) => ({
       queryKey: ["history", student, institution, all, offset],
       queryFn: load,
     }),
   },
-  useSchoolAdministrationActions: () => ({ createStudyEvent: save }),
+  useSchoolAdministrationActions: () => ({ createStudyEvent: save, importStudyEvents: vi.fn() }),
 }));
 vi.mock("@core/records/components/RecordPicker", () => ({ RecordPicker: () => null }));
 afterEach(() => {
