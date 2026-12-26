@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     credential_encryption_key: SecretStr | None = None
     require_privileged_mfa: bool = False
     audit_receipts_file: Path | None = None
+    audit_receipts_directory: Path | None = None
     push_enabled: bool = False
     push_vapid_private_key: SecretStr | None = None
     push_vapid_subject: str | None = None
@@ -58,6 +59,27 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
     )
+
+    @model_validator(mode="after")
+    def _bind_audit_register(self) -> "Settings":
+        directory = self.audit_receipts_directory
+        if directory is None:
+            return self
+        # A restored config can predate the first batch. Always consult the
+        # independent mount, even when that config contains no explicit path.
+        register = directory / "receipts.json"
+        if not directory.is_dir() or self.audit_receipts_file not in (None, register):
+            raise ValueError("Neplatná cesta k nezávislému registru údržby auditu.")
+        try:
+            register.lstat()
+        except FileNotFoundError:
+            # A fresh installation needs no file. An explicit path remains
+            # mandatory and verify_register will reject the missing file.
+            return self
+        if register.is_symlink() or not register.is_file():
+            raise ValueError("Registr údržby auditu musí být běžný soubor.")
+        self.audit_receipts_file = register
+        return self
 
     @model_validator(mode="after")
     def _fix_database_url(self) -> "Settings":

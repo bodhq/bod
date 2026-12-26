@@ -39,6 +39,29 @@ závislostí pomocí triggerů. První instalace vyžaduje možnost vytvořit ro
 Migrace `20261102_06_rooms_permission` převádí stávající ruční přidělení
 oprávnění správy místností na `rooms.manage`.
 
+## Registr údržby auditu při obnově
+
+Compose připojuje adresář `audit-register` v kořeni instalace do API jen
+pro čtení jako `/run/bod-audit`. Správce uchovává aktuální registr odděleně
+od záloh databáze, médií a konfigurace. Při obnově na jiném hostiteli
+jej musí přenést nezávisle před prvním startem API. Ověřte také použitou
+verzi obrazu a šablony Compose. Starší verze tuto kontrolu nemusejí provést.
+
+Před první schválenou dávkou zastavte zápisy. Správce přidá
+`planned_receipt_digest` z náhledu do `audit-register/receipts.json`.
+Soubor obsahuje neprázdné pole JSON všech schválených otisků bez duplicit.
+Účet API (UID 10001) potřebuje přístup pro čtení. Nastavte v `config.env`
+`AUDIT_RECEIPTS_FILE=/run/bod-audit/receipts.json`, aby chybějící soubor
+zablokoval i start se starou databází. Mimo Compose zadejte cestu k aktuálnímu
+registru na daném hostiteli pomocí `AUDIT_RECEIPTS_FILE`.
+
+API v Compose kontroluje přítomný soubor i po obnově konfigurace bez této
+volby. Bez registru a bez nastavení nelze odlišit kopii z doby před první
+dávkou od nové instalace. Při neshodě držte instalaci odstavenou, ověřte
+doklady a případnou nedokončenou dávku opakujte se stejnou revizí a ID.
+Před zpřístupněním porovnejte obnovu s původním protokolem pomocí
+`python -m server.scripts.check_restore --compare baseline.json`.
+
 ## Ověření
 
 Z kořene repozitáře můžete spustit cílenou kontrolu validace.

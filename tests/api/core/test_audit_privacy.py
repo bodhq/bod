@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from bod_core.audit.models import AuditEvent
-from bod_core.config import settings
+from bod_core.config import Settings, settings
 from bod_core.privacy.models import DataPolicy
 from bod_core.users.models import utcnow
 from server.audit_receipts import check_receipts, verify_register
@@ -13,6 +13,33 @@ from server.scripts.maintain_records import audit_retention_preview
 from sqlmodel import Session, select
 
 from tests.api.factories.accounts import issue
+
+
+def test_restored_configuration_cannot_skip_mounted_register(db_engine, tmp_path):
+    register = tmp_path / "receipts.json"
+
+    def configured(path=None):
+        return Settings(
+            database_url="sqlite://",
+            audit_receipts_directory=tmp_path,
+            audit_receipts_file=path,
+        ).audit_receipts_file
+
+    with Session(db_engine) as db:
+        assert configured() is None
+        verify_register(db, configured())
+        with pytest.raises(ValueError, match="nelze načíst"):
+            verify_register(db, configured(register))
+        register.write_text(json.dumps(["a" * 64]))
+        assert configured() == configured(register) == register
+        with pytest.raises(ValueError, match="neodpovídají"):
+            verify_register(db, configured())
+        with pytest.raises(ValueError, match="Neplatná cesta"):
+            configured(tmp_path / "old.json")
+        register.unlink()
+        register.symlink_to(tmp_path / "missing.json")
+        with pytest.raises(ValueError, match="běžný soubor"):
+            configured()
 
 
 def test_private_profile_never_copied_to_audit(admin, db_engine):
