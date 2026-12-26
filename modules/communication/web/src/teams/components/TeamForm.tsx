@@ -12,6 +12,7 @@ import {
   Input,
   LoadingState,
   Select,
+  Stack,
   today,
   useAuthUser,
   useTranslation,
@@ -175,7 +176,7 @@ export function TeamForm({
                     <ErrorState error={preview.error} onRetry={preview.refetch} />
                   ) : (
                     preview.data && (
-                      <div className="ui-stack">
+                      <Stack>
                         <p>
                           {t("teamStudentCount", { count: preview.data.proposed_member_count })}
                         </p>
@@ -202,7 +203,7 @@ export function TeamForm({
                             set({ ...values, selectionMade: true, memberIds })
                           }
                         />
-                      </div>
+                      </Stack>
                     )
                   )}
                 </>

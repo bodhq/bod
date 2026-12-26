@@ -8,6 +8,7 @@ import {
   Panel,
   PanelHeader,
   Select,
+  SupportingText,
   useAuthStore,
   useTranslation as useModuleTranslation,
   ValueText,
@@ -183,9 +184,9 @@ export function RoomTransfers({
             />
           )}
           {locked && (
-            <p className="text-sm text-(--color-muted-foreground)">
+            <SupportingText>
               {moduleI18n.t("rooms:copy.theseSettingsAreLockedCreateNewSettings")}
-            </p>
+            </SupportingText>
           )}
           {locked && mutation.isError && (
             <ErrorState

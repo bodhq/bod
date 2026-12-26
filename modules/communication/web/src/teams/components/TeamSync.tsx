@@ -7,6 +7,7 @@ import {
   DatePicker,
   ErrorState,
   LoadingState,
+  Stack,
   toast,
   today,
   useTranslation,
@@ -36,7 +37,7 @@ export function TeamSync(props: SyncProps) {
     enabled: !!date,
   });
   return (
-    <div className="ui-stack">
+    <Stack>
       <DatePicker
         label={t("teamRosterDate")}
         value={date}
@@ -61,7 +62,7 @@ export function TeamSync(props: SyncProps) {
             refresh={() => void preview.refetch()}
           />
         ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -102,7 +103,7 @@ function SyncChanges({
   return (
     <div className="communication-access">
       {candidates.length > 0 && (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <strong>{t("syncAdoption")}</strong>
           <p className="communication-note">{t("syncLegacyHint")}</p>
           <PeoplePicker
@@ -115,9 +116,9 @@ function SyncChanges({
               actions.reset();
             }}
           />
-        </div>
+        </Stack>
       )}
-      <div className="ui-stack" data-compact="true">
+      <Stack spacing="compact">
         {waiting ? (
           <LoadingState layout="inline" />
         ) : (
@@ -203,7 +204,7 @@ function SyncChanges({
             </>
           )
         )}
-      </div>
+      </Stack>
     </div>
   );
 }

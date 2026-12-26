@@ -1,6 +1,7 @@
 import type { ReviewModel } from "../hooks/useAttendanceReview";
 
 import {
+  BackButton,
   DateText,
   DisclosureSummary,
   NavigationButton,
@@ -12,7 +13,7 @@ import {
   ValueText,
   valueLabels,
 } from "@bod/core";
-import { ArrowLeft, Bell } from "lucide-react";
+import { Bell } from "lucide-react";
 import { useState } from "react";
 
 import { canResolve, needsExcuse, reviewStatus } from "../attendance-review";
@@ -38,15 +39,12 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
   return (
     <section className="ui-stack" data-compact="true">
       <div className="ui-master-detail-compact">
-        <NavigationButton
+        <BackButton
+          label={t("review.back")}
           data-pane-focus
-          size="default"
           disabled={decision.pending}
           onClick={() => decision.close()}
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("review.back")}
-        </NavigationButton>
+        />
       </div>
       <PanelHeader
         level="h3"

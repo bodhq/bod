@@ -23,13 +23,24 @@ export function useContainerMatch(
       setMatches(width >= minimumWidth(Number.parseFloat(getComputedStyle(root).fontSize)));
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    // prepnuti tabulky na seznam meni vysku korene. zapis odlozime mimo
+    // aktualni cyklus ResizeObserver, aby webkit neztratil dalsi mereni.
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
+    const observer = new ResizeObserver(schedule);
     observer.observe(element);
     observer.observe(root);
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", schedule);
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", schedule);
     };
   }, [ref, minimumWidth]);
   return matches;

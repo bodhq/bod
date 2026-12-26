@@ -14,7 +14,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <LanguageProvider>
       <QueryProvider>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
           <AppearanceProvider>
             <TooltipProvider>
               <ConfirmProvider>{children}</ConfirmProvider>

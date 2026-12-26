@@ -47,7 +47,7 @@ export function VerifyRecord(props: Props) {
   const { t } = useTranslation("school");
   const query = useQuery(records.school(props.student, props.field));
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={props.name}
         description={t(`correction.${props.field}`)}

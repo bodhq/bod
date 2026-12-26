@@ -1,14 +1,17 @@
 import type { FocusEvent, InputHTMLAttributes, ReactNode } from "react";
 
-import { Eye, EyeOff, Search } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { forwardRef, useId, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Field, type FieldProps, fieldDescription } from "./Field";
+import { SearchControl } from "./SearchControl";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldProps {
   labelAction?: ReactNode;
+  // pro stabilni formular predej vsechny mozne lokalizovane chyby pole
+  reserveErrors?: readonly string[];
 }
 
 // pro jeden radek s pristupnym popiskem, pro delsi poznamku pouzij Textarea.
@@ -17,6 +20,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     id,
     label,
     labelAction,
+    reserveErrors,
     description,
     error,
     fieldWidth,
@@ -45,6 +49,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       id={inputId}
       label={label}
       labelAction={labelAction}
+      reserveErrors={reserveErrors}
       description={description}
       error={error}
       fieldWidth={fieldWidth}
@@ -53,10 +58,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {password ? (
         <PasswordControl {...control} ref={ref} />
       ) : props.type === "search" ? (
-        <div className="ui-search-control">
-          <Search size={18} aria-hidden="true" />
+        <SearchControl>
           <input {...control} ref={ref} />
-        </div>
+        </SearchControl>
       ) : (
         <input {...control} ref={ref} />
       )}

@@ -5,6 +5,7 @@ import {
   ActionDropdown,
   Avatar,
   ClearFiltersButton,
+  CountIndicator,
   CreateButton,
   EmptyState,
   ErrorState,
@@ -14,6 +15,7 @@ import {
   NavigationButton,
   Panel,
   SelectionButton,
+  SelectionList,
   Tooltip,
   useActiveNavigation,
   useTranslation,
@@ -202,15 +204,7 @@ function TeamGroup({
             <strong className="communication-team-name">{team.name}</strong>
             {team.archived_at && <small>{kind}</small>}
           </span>
-          {unreadTotal > 0 && (
-            <span
-              className="communication-counter"
-              role="status"
-              aria-label={t("unread", { count: unreadTotal })}
-            >
-              {unreadTotal}
-            </span>
-          )}
+          <CountIndicator count={unreadTotal} label={t("unread", { count: unreadTotal })} />
         </NavigationButton>
         {canEdit || team.my_role === "owner" ? (
           <ActionDropdown
@@ -272,7 +266,7 @@ function TeamGroup({
       </div>
       {open &&
         (channels.length ? (
-          <ul className="ui-plain-list ui-selection-list">
+          <SelectionList>
             {channels.map((channel) => {
               const conversation = activity.get(channel.conversation_id);
               const unread = conversation?.unread_count ?? 0;
@@ -315,20 +309,12 @@ function TeamGroup({
                         </span>
                       )}
                     </span>
-                    {unread > 0 && (
-                      <span
-                        className="communication-counter"
-                        role="status"
-                        aria-label={t("unread", { count: unread })}
-                      >
-                        {unread}
-                      </span>
-                    )}
+                    <CountIndicator count={unread} label={t("unread", { count: unread })} />
                   </SelectionButton>
                 </li>
               );
             })}
-          </ul>
+          </SelectionList>
         ) : loading ? (
           <LoadingState layout="inline" />
         ) : canEdit ? (

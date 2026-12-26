@@ -1,7 +1,7 @@
 import type { LunchInterval } from "@bod/api-client";
 import type { TimetablePeriod } from "../../grid/components/TimetableGrid";
 
-import { useTranslation } from "@bod/core";
+import { Stack, useTranslation } from "@bod/core";
 
 export function scheduleLunchIntervals(intervals: LunchInterval[], day: string, scope: string) {
   const [kind, id] = scope.split(":");
@@ -61,7 +61,7 @@ export function ScheduleLunch({ intervals }: { intervals: LunchInterval[] }) {
   const { t } = useTranslation("timetable");
   if (!intervals.length) return null;
   return (
-    <div className="ui-stack gap-1">
+    <Stack spacing="label">
       {intervals.map((row) => (
         <span key={`${row.status}:${row.starts_at}:${row.ends_at}`}>
           {row.status === "found" && row.starts_at && row.ends_at
@@ -73,6 +73,6 @@ export function ScheduleLunch({ intervals }: { intervals: LunchInterval[] }) {
           {intervals.length > 1 && row.group_name ? ` (${row.group_name})` : ""}
         </span>
       ))}
-    </div>
+    </Stack>
   );
 }

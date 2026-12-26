@@ -18,6 +18,7 @@ import {
   queryContent,
   RecordPicker,
   RecordRow,
+  Stack,
   TextContent,
   today,
   usePermissions,
@@ -50,7 +51,7 @@ function SnapshotList() {
   const [create, setCreate] = useState(false);
   const [selected, setSelected] = useState<Snapshot | null>(null);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("snapshots.title")}
@@ -183,7 +184,7 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
   const [offset, setOffset] = useState(0);
   return (
     <Dialog open size="wide" title={t("snapshots.detailTitle")} onClose={onClose} showCancel>
-      <div className="ui-stack">
+      <Stack>
         <p>{t("snapshots.hint")}</p>
         <DetailList
           items={[
@@ -244,7 +245,7 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
           total={snapshot.entries.length}
           onChange={setOffset}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

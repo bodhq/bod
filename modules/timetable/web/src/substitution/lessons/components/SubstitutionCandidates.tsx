@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Stack,
   timeLabel,
   usePointerDrag,
   useTranslation,
@@ -75,7 +76,7 @@ export function SubstitutionCandidates({
       onClose={recommendations.reset}
       showCancel
     >
-      <div className="ui-stack" data-compact="true">
+      <Stack spacing="compact">
         <div
           className={candidates.length ? "ui-drop-target" : undefined}
           ref={
@@ -158,7 +159,7 @@ export function SubstitutionCandidates({
             </>
           )
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

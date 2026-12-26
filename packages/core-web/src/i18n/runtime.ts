@@ -50,7 +50,7 @@ type QualifiedLabel = {
 }[keyof TranslationCatalogs];
 
 export function messageLabel(reference: MessageReference) {
-  const key = `${reference.namespace}:${reference.key}` as QualifiedLabel;
+  const key = [reference.namespace, reference.key].join(":") as QualifiedLabel;
   return String(i18n.t(key));
 }
 

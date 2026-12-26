@@ -1,7 +1,6 @@
 import { AuthFrame } from "../../auth/components/AuthFrame";
 import { FactorInput } from "../../auth/components/CodeInput";
 import { authPaths } from "../../auth/routes";
-import { useAuthUser } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
@@ -10,6 +9,7 @@ import { LoadingState } from "../../ui/feedback/LoadingState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { Section } from "../../ui/layout/Page";
 import { StepProgress } from "../../ui/navigation/StepProgress";
 import { AuthenticatorSetup } from "../components/AuthenticatorSetup";
@@ -18,9 +18,8 @@ import { useMfaSettings } from "../hooks/useMfaSettings";
 
 export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => void }) {
   const { t } = useTranslation();
-  const required = useAuthUser()?.mfa_setup_required;
   const model = useMfaSettings(onEnrollment);
-  const { status, enabled, action, enrollment, recovery, save } = model;
+  const { status, required, enabled, action, enrollment, recovery, save } = model;
   const disabling = enabled && action === "disable";
   const label = enabled
     ? disabling
@@ -43,9 +42,9 @@ export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => v
   return (
     <Section
       title={t(recovery ? "identity.codes" : "identity.mfa")}
-      description={model.canManage && (status.data || recovery) ? t(description) : undefined}
+      description={model.canAccess && (status.data || recovery) ? t(description) : undefined}
     >
-      {!model.canManage ? (
+      {!model.canAccess ? (
         <ErrorState message={t(required ? "identity.requiredHelp" : "errors.AUTH_FORBIDDEN")} />
       ) : recovery ? (
         <RecoveryCodes codes={recovery} relogin={false} onFinish={model.finish} />
@@ -92,7 +91,7 @@ export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => v
                   error={incorrect ? t("identity.invalidOtp") : undefined}
                 />
               ) : (
-                <div className={enabled ? "ui-form-grid" : undefined}>
+                <FormGrid>
                   <Input
                     required
                     label={t("security.currentPassword")}
@@ -109,7 +108,7 @@ export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => v
                       onChange={(event) => model.setFactor(event.target.value.trim())}
                     />
                   )}
-                </div>
+                </FormGrid>
               )}
               {(enrollment || enabled) && (
                 <p className="field-description">

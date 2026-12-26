@@ -92,7 +92,7 @@ export function PeopleView() {
       />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("people.title")}

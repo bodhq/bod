@@ -3,6 +3,7 @@ import type { useChannelDirectory } from "../api";
 
 import {
   Avatar,
+  BackButton,
   Button,
   CreateButton,
   EmptyState,
@@ -12,21 +13,14 @@ import {
   Panel,
   PanelHeader,
   SelectionButton,
+  SelectionList,
+  Stack,
   useConfirm,
   useTranslation,
   WorkspaceDocument,
   WorkspaceHeader,
 } from "@bod/core";
-import {
-  Archive,
-  ArrowLeft,
-  ChevronRight,
-  Hash,
-  History,
-  MessagesSquare,
-  Plus,
-  UserCog,
-} from "lucide-react";
+import { Archive, ChevronRight, Hash, History, MessagesSquare, Plus, UserCog } from "lucide-react";
 
 import { ConversationRow } from "../../conversations/components/ConversationRow";
 import { useTeamActions } from "../api";
@@ -83,13 +77,11 @@ export function TeamWorkspace({
                       : "channelPermissions",
           )}
           leading={
-            <NavigationButton
-              aria-label={t(administration || channel ? "teamSettings" : "backToTeams")}
-              title={t(administration || channel ? "teamSettings" : "backToTeams")}
+            <BackButton
+              iconOnly
+              label={t(administration || channel ? "teamSettings" : "backToTeams")}
               onClick={() => navigate(teamId, "", administration || channel ? "settings" : "")}
-            >
-              <ArrowLeft size={18} />
-            </NavigationButton>
+            />
           }
           actions={
             settings && team?.my_role === "owner" ? (
@@ -178,7 +170,7 @@ export function TeamWorkspace({
           />
         ) : (
           <div className="communication-conversations">
-            <ul className="ui-plain-list ui-selection-list">
+            <SelectionList>
               {rows.map(({ target, conversation }) => (
                 <ConversationRow
                   key={target.id}
@@ -191,7 +183,7 @@ export function TeamWorkspace({
                   onOpen={() => navigate(target.team_id, target.conversation_id)}
                 />
               ))}
-            </ul>
+            </SelectionList>
           </div>
         )}
       </div>
@@ -216,7 +208,7 @@ function TeamSettings({
   const open = (section: string) => navigate(team.id, "", section);
   const archiveLabel = t(archived ? "restoreTeam" : "archiveTeam");
   return (
-    <div className="ui-stack">
+    <Stack>
       <PanelHeader
         variant="page"
         title={team.name}
@@ -250,7 +242,7 @@ function TeamSettings({
           {!channels.length ? (
             <EmptyState title={t("noChannels")} />
           ) : (
-            <ul className="ui-plain-list ui-selection-list">
+            <SelectionList>
               {channels.map((row) => (
                 <li key={row.id}>
                   <SelectionButton
@@ -272,7 +264,7 @@ function TeamSettings({
                   </SelectionButton>
                 </li>
               ))}
-            </ul>
+            </SelectionList>
           )}
         </>
       )}
@@ -305,6 +297,6 @@ function TeamSettings({
         }
       />
       {actions.isError && <ErrorState error={actions.error} />}
-    </div>
+    </Stack>
   );
 }

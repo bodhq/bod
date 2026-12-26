@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import type { ButtonProps } from "../actions/Button";
 
-import { ArrowLeft } from "lucide-react";
-
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { CancelButton } from "../actions/CancelButton";
 import { observeBarHeight } from "../layout/viewport";
-import { NavigationButton } from "../navigation/NavigationButton";
+import { BackButton } from "../navigation/BackButton";
 import { DialogActions } from "../overlays/DialogActions";
 
 function measureActions(bar: HTMLDivElement | null) {
@@ -85,13 +83,11 @@ export function FormActions({
           </CancelButton>
         )}
         {onBack && (
-          <NavigationButton
-            size="default"
+          <BackButton
+            label={backLabel ?? t("common.back")}
             disabled={pending || busy || backDisabled}
             onClick={onBack}
-          >
-            <ArrowLeft size={16} aria-hidden="true" /> {backLabel ?? t("common.back")}
-          </NavigationButton>
+          />
         )}
         <Button
           data-submit-action=""

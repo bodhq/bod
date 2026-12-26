@@ -6,10 +6,12 @@ import {
   DisclosureSummary,
   dateLabel,
   ErrorState,
+  FormGrid,
   LoadingState,
   NavigationButton,
   RecordShareButton,
   Select,
+  Stack,
   Textarea,
   timeLabel,
   useTranslation,
@@ -80,7 +82,7 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
       onSubmit={submit}
     >
       {props.original && (
-        <div className="ui-stack">
+        <Stack>
           <strong role="status">{t("substitute.updated")}</strong>
           {lessons.map((lesson, index) => {
             const before = props.original?.[index];
@@ -119,7 +121,7 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
               </div>
             );
           })}
-        </div>
+        </Stack>
       )}
       {!props.original && lessons.length > 1 && (
         <details open={lessons.length <= 3}>
@@ -185,7 +187,7 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
               </NavigationButton>
             </div>
           )}
-          <div className="ui-form-grid">
+          <FormGrid>
             <Select
               searchable
               label={t("copy.replacementTeacher")}
@@ -219,7 +221,7 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
               value={values.date}
               onChange={change("date")}
             />
-          </div>
+          </FormGrid>
           {sameVersion && slots.length > 0 && (
             <PeriodPicker
               slots={slots}

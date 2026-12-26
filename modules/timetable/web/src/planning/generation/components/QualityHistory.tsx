@@ -1,6 +1,7 @@
 import type { GenerationQualityPoint } from "@bod/api-client/types.gen";
 
 import {
+  Stack,
   schoolDay,
   schoolTimeZone,
   Tooltip,
@@ -24,10 +25,10 @@ export function QualityHistory({
   if (!first || !last) return null;
   if (first.soft_penalty <= last.soft_penalty) {
     return (
-      <div className="ui-stack gap-2">
+      <Stack spacing="related">
         <strong>{t("generator.trendTitle")}</strong>
         <p>{t(active ? "generator.awaitingGain" : "generator.unchanged")}</p>
-      </div>
+      </Stack>
     );
   }
   return active ? (

@@ -10,6 +10,7 @@ import {
   LoadingState,
   LoadMore,
   rowLabel,
+  Stack,
   usePermissions,
   ValueGroup,
   ValueText,
@@ -26,7 +27,7 @@ export function RolloverReview({ model: m }: { model: YearRolloverModel }) {
   const state = m.review.data;
   const classes = new Map(m.sourceClasses.map((row) => [String(row.id), rowLabel(row)]));
   return (
-    <div className="ui-stack">
+    <Stack>
       <DetailList
         items={[
           {
@@ -189,6 +190,6 @@ export function RolloverReview({ model: m }: { model: YearRolloverModel }) {
         onChange={(e) => m.setAcknowledged(e.target.checked)}
         disabled={!m.canConfirm}
       />
-    </div>
+    </Stack>
   );
 }

@@ -1,18 +1,28 @@
 import type { ReactNode } from "react";
 import type { OverviewModel } from "../hooks/useOverview";
 
-import { EmptyState, ErrorState, Panel, PanelHeader, useTranslation } from "@bod/core";
+import { EmptyState, Panel, PanelHeader, useTranslation } from "@bod/core";
 
 import { useOverviewApis } from "../api";
 import { usePersonalDay } from "../hooks/usePersonalDay";
 import { OverviewColumns } from "../views/OverviewLayout";
+import { AttendanceActions } from "./AttendanceActions";
 import { PersonalAttendance } from "./PersonalAttendance";
+import { PersonalDayPlaceholder } from "./PersonalDayPlaceholder";
 import { PersonalSchedule } from "./PersonalSchedule";
 
 type SchoolApi = typeof import("@bod/school");
 
 export function PersonalDay({ side, display }: { side?: ReactNode; display: OverviewModel }) {
   const { school } = useOverviewApis();
+  const { t } = useTranslation("overview");
+  if (display.parent && !school)
+    return (
+      <>
+        <EmptyState title={t("child.unavailable")} />
+        {side}
+      </>
+    );
   return school ? (
     <SchoolPersonalDay school={school} side={side} display={display} />
   ) : (
@@ -30,6 +40,9 @@ function SchoolPersonalDay({
   display: OverviewModel;
 }) {
   const selection = school.useChildren();
+  const { children } = selection;
+  if (selection.parent && children.isEnabled && !children.isFetchedAfterMount && !children.isError)
+    return <PersonalDayPlaceholder display={display} side={side} />;
   return (
     <PersonalDayContent
       selection={selection}
@@ -51,39 +64,37 @@ function PersonalDayContent({
   ChildPicker?: SchoolApi["ChildPicker"];
   side?: ReactNode;
 }) {
-  const { t } = useTranslation("overview");
   const model = usePersonalDay(selection, display);
   const { children, parent, student, setSelected, scheduleEnabled, attendanceEnabled } = model;
   return (
     <>
-      {parent && children && ChildPicker && (!student || children.data?.length !== 1) && (
-        <Panel className="overview-child">
-          <PanelHeader
-            title={t("child.title")}
-            actionLayout="inline"
-            actions={
-              !children.isError &&
-              (children.isPending || !!children.data?.length) && (
-                <ChildPicker
-                  compact
-                  query={children}
-                  value={model.childValue}
-                  onChange={setSelected}
-                />
-              )
-            }
-          />
-          {children.isError && <ErrorState error={children.error} onRetry={children.refetch} />}
-          {children.isSuccess && !children.data.length && <EmptyState title={t("child.empty")} />}
+      {parent && children && ChildPicker ? (
+        <Panel className="overview-child" surface="card">
+          <div className="overview-family">
+            {student && children.isSuccess && children.data.length === 1 ? (
+              <PanelHeader title={children.data[0]?.name} />
+            ) : (
+              <ChildPicker
+                compact
+                query={children}
+                value={model.childValue}
+                onChange={setSelected}
+              />
+            )}
+            <AttendanceActions model={model} />
+          </div>
         </Panel>
+      ) : (
+        <AttendanceActions model={model} />
       )}
       <OverviewColumns
         main={scheduleEnabled ? <PersonalSchedule model={model} /> : undefined}
         side={
           attendanceEnabled ? (
             <>
-              {side}
+              {!parent && side}
               <PersonalAttendance model={model} />
+              {parent && side}
             </>
           ) : (
             side

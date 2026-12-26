@@ -12,7 +12,7 @@ export function LiveFailure({
 }) {
   const { t } = useTranslation("assignments");
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <ErrorState error={error} onRetry={onRetry} />
       <div className="page-actions">
         <NavigationButton size="default" onClick={onClose}>

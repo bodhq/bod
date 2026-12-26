@@ -1,10 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { useTranslation } from "../../i18n/runtime";
 import { isSecondFactorRequired } from "../api";
-import { type LoginFormData, loginSchema, secondFactor } from "../validations";
+import {
+  type LoginFormData,
+  loginSchema,
+  passwordMessages,
+  secondFactor,
+  usernameMessages,
+} from "../validations";
 import { useAuth } from "./useAuth";
 import { useStepFocus } from "./useStepFocus";
 
@@ -12,6 +18,7 @@ export function useLoginForm() {
   const { t } = useTranslation();
   const {
     loginAsync,
+    isPending,
     error: authError,
     errorCode,
     activationRequired,
@@ -20,6 +27,7 @@ export function useLoginForm() {
   const [showFactor, setShowFactor] = useState(false);
   const {
     register,
+    control,
     getValues,
     setValue,
     unregister,
@@ -54,26 +62,45 @@ export function useLoginForm() {
   }
 
   const rejectedFactor = showFactor && errorCode === "AUTH_INVALID_CREDENTIALS";
-  function feedback() {
-    if (errors.username && errors.password) return t("auth.credentialsRequired");
-    if (errors.username) return t("auth.usernameRequired");
-    if (errors.password) return t("auth.passwordRequired");
-    if (errors.factor) return t("identity.factorInvalid");
-    if (activationRequired) return t("auth.activationRequired");
-    if (rejectedFactor) return t("identity.factorFailed");
-    return authError;
-  }
+  const hasUsername = useWatch({
+    control,
+    name: "username",
+    compute: (value) => Boolean(value?.trim()),
+  });
+  const names = usernameMessages();
+  const passwords = passwordMessages();
+  const usernameError = !errors.username
+    ? undefined
+    : !hasUsername
+      ? names.required
+      : errors.username.type === "invalid_format"
+        ? names.format
+        : names.length;
+  const passwordError = errors.password
+    ? errors.password.type === "too_big"
+      ? passwords.length
+      : passwords.required
+    : undefined;
+  const factorError = errors.factor
+    ? t("identity.factorInvalid")
+    : rejectedFactor
+      ? t("identity.factorFailed")
+      : undefined;
 
   return {
     register,
-    errors,
+    usernameErrors: Object.values(names),
+    passwordErrors: Object.values(passwords),
+    usernameError,
+    passwordError,
+    factorError,
     showFactor,
     switchAccount,
     username: getValues("username"),
-    pending: isSubmitting,
+    // mistni validace nesmi prerusit rozpracovanou nabidku pristupoveho klice
+    pending: isPending,
     submit: handleSubmit(submit),
     clearError: authError ? clearLoginError : undefined,
-    factorInvalid: !!errors.factor || rejectedFactor,
-    error: feedback(),
+    error: activationRequired ? t("auth.activationRequired") : rejectedFactor ? null : authError,
   };
 }

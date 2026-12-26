@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 
 import { useTranslation } from "../../i18n/runtime";
 import { identityApi } from "../identity-api";
-import { secondFactor } from "../validations";
+import { resetPasswordLimits, secondFactor } from "../validations";
 import { useStepFocus } from "./useStepFocus";
 
 type ResetStep = "request" | "sent" | "code" | "done";
@@ -56,25 +56,42 @@ export function usePasswordReset(activation: boolean) {
     if (requesting) email.current = getValues("email");
     changeStep(requesting ? "code" : "request");
   }
-  function feedback() {
-    if (errors.email) return t("identity.invalidEmail");
-    if (errors.token) return t("identity.incompleteCode");
-    if (errors.password)
-      return t(
-        errors.password.type === "blank" ? "security.passwordBlank" : "identity.passwordLength",
-      );
-    if (errors.confirm) return t("security.passwordMismatch");
-    if (errors.factor) return t("identity.factorInvalid");
-    return action.error;
+  const { min, max } = resetPasswordLimits;
+  const length =
+    min === null || max === null
+      ? t("identity.passwordInvalid")
+      : t("identity.passwordLength", { min, max });
+  function feedback(name: keyof ResetFields, messages: Record<string, string>, hint?: string) {
+    const issue = errors[name];
+    const reserveErrors = Object.values(messages);
+    if (hint) reserveErrors.push(hint);
+    return {
+      error: issue ? (messages[issue.type] ?? reserveErrors[0]) : undefined,
+      description: issue ? undefined : hint,
+      reserveErrors,
+    };
   }
   return {
     step,
     register,
-    errors,
+    fields: {
+      email: feedback("email", { validate: t("identity.invalidEmail") }),
+      token: feedback("token", { validate: t("identity.incompleteCode") }),
+      password: feedback("password", { length, blank: t("identity.passwordSpaces") }, length),
+      confirm: feedback("confirm", {
+        required: t("identity.repeatPassword"),
+        matches: t("security.passwordMismatch"),
+      }),
+      factor: feedback(
+        "factor",
+        { validate: t("identity.factorInvalid") },
+        t("identity.resetFactor"),
+      ),
+    },
     toggleRequest,
     submit: handleSubmit((data) => action.mutate(data)),
     pending: action.isPending,
     clearError: action.isError ? action.reset : undefined,
-    error: feedback(),
+    error: action.error,
   };
 }

@@ -71,7 +71,7 @@ export const cs = {
   "enrollment.conflict.linked_validation_failed":
     "Přesun neprošel kontrolou navázané výuky nebo pravidel školy.",
   "enrollment.clear": "Zrušit výběr žáků",
-  "enrollment.open": "Rozdělit žáky do tříd",
+  "enrollment.open": "Přidat žáky",
   "enrollment.title": "Zařazení žáků do tříd",
   "enrollment.hint":
     "Vyberte cílovou třídu a nezařazené žáky. Zařazení platí pro celý vybraný školní rok. Po dokončení můžete pokračovat další třídou. Zápisy se ukládají jednotlivě.",
@@ -174,7 +174,7 @@ export const en = {
   "enrollment.conflict.linked_validation_failed":
     "The transfer failed linked teaching or school rule validation.",
   "enrollment.clear": "Clear student selection",
-  "enrollment.open": "Assign students to classes",
+  "enrollment.open": "Add students",
   "enrollment.title": "Class enrollment",
   "enrollment.hint":
     "Choose a target class and unassigned students. Enrollment covers the selected school year. Continue with another class after saving. Records are saved individually.",

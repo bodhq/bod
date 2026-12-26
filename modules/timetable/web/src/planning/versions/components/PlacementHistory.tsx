@@ -13,6 +13,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -33,7 +34,7 @@ export function PlacementHistory({
   const title = t("commands.history");
   const description = t(scope === "own" ? "commands.undoOwn" : "commands.variantHistoryHint");
   const content = (
-    <div className="ui-stack">
+    <Stack>
       <ChoiceGroup
         variant="filter"
         label={t("commands.author")}
@@ -111,10 +112,10 @@ export function PlacementHistory({
           <LoadMore {...query.continuation} />
         </>
       )}
-    </div>
+    </Stack>
   );
   return embedded ? (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={title} description={description} />
       {content}
     </Panel>

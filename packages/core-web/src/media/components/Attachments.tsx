@@ -8,6 +8,8 @@ import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { Stack } from "../../ui/layout/Flow";
+import { ItemTitle } from "../../ui/layout/Panel";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -40,7 +42,7 @@ export function Attachments({
   const keepLast = keepLastHint && state.query.data?.length === 1;
   useEffect(() => onBusyChange?.(busy), [onBusyChange, busy]);
   return (
-    <div className="ui-stack">
+    <Stack>
       {state.remove.isError && <ErrorState error={state.remove.error} />}
       {state.query.isSuccess && !state.query.data.length && !editable && (
         <EmptyState title={t("media.empty")} />
@@ -101,7 +103,7 @@ export function Attachments({
           )}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -167,7 +169,7 @@ function RecordFiles({ sourceAction, embedded, expected, ...source }: RecordFile
       data-embedded={embedded || undefined}
       data-expected={expected || undefined}
     >
-      {!embedded && hasFiles && <h3>{t("media.attachments")}</h3>}
+      {!embedded && hasFiles && <ItemTitle>{t("media.attachments")}</ItemTitle>}
       {(visible || expected) && (!query.isPending || expected) && (
         <AttachmentGallery
           query={query}

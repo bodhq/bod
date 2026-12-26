@@ -24,6 +24,7 @@ export interface CoreExtensions {
   }>;
   "access.audit-titles": Record<string, MessageReference>;
   "access.account-actions": ComponentType<{ account: UserRead }>;
+  "access.correction-events": Record<string, readonly string[]>;
   "access.role-help": ComponentType<{ context: string; permissions: string[] }>;
   "account.direct-message": ComponentType<AccountMessageProps>;
   "records.share": ComponentType<RecordShareProps>;

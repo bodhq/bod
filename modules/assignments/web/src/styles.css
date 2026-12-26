@@ -55,35 +55,18 @@
   }
   .assignment-lane {
     container-type: inline-size;
+    gap: var(--bod-space-3);
   }
-  .assignment-cards {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-  .assignment-card {
+  .ui-record-row.assignment-card {
     display: grid;
-    min-width: 0;
-    gap: var(--bod-space-3) var(--bod-space-5);
-    align-items: center;
-    padding-block: var(--bod-space-4);
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: normal;
     overflow-wrap: anywhere;
-  }
-  .assignment-card:last-child {
-    padding-bottom: 0;
-  }
-  .assignment-card + .assignment-card {
-    border-top: 1px solid var(--color-border);
   }
   .assignment-copy {
     display: grid;
     gap: var(--bod-space-1);
     min-width: 0;
-  }
-  .assignment-copy h4 {
-    font-size: var(--bod-type-section);
-    font-weight: var(--bod-type-semibold);
-    line-height: 1.3;
   }
   .assignment-excerpt {
     display: -webkit-box;
@@ -113,7 +96,7 @@
     color: var(--status-warning);
   }
   @container (min-width: 33rem) {
-    .assignment-card {
+    .ui-record-row.assignment-card {
       grid-template-columns: 7.5rem minmax(0, 1fr);
     }
     .assignment-card .page-actions {
@@ -126,7 +109,7 @@
     }
   }
   @container (min-width: 52rem) {
-    .assignment-card {
+    .ui-record-row.assignment-card {
       grid-template-columns: 7.5rem minmax(0, 1fr) minmax(auto, 32%);
     }
     .assignment-card .page-actions {

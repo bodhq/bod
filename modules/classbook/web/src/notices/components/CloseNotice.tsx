@@ -1,6 +1,6 @@
 import type { ExcuseDetail } from "@bod/api-client";
 
-import { Button, ErrorState, useConfirm, usePermissions, useTranslation } from "@bod/core";
+import { Button, ErrorState, Stack, useConfirm, usePermissions, useTranslation } from "@bod/core";
 
 import { useNoticeActions } from "../api";
 export function CloseNotice({
@@ -28,7 +28,7 @@ export function CloseNotice({
     Date.parse(request.announced_to) > Date.now() ||
     request.items.some((item) => item.item.decision === "pending");
   return (
-    <div className="ui-stack">
+    <Stack>
       {waiting ? (
         <p>{t("notice.closeWaiting")}</p>
       ) : (
@@ -52,6 +52,6 @@ export function CloseNotice({
         </Button>
       )}
       {actions.isError && <ErrorState error={actions.error} onRetry={onRefresh} />}
-    </div>
+    </Stack>
   );
 }

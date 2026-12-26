@@ -9,6 +9,7 @@ import {
   DetailList,
   DetailSection,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   NavigationLink,
@@ -58,7 +59,7 @@ export function PersonDetails({
   );
   if (!person || query.error || person.redirected_to_id)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         {back}
         {query.error ? (
           <ErrorState error={query.error} onRetry={query.refetch} />
@@ -121,7 +122,7 @@ export function PersonDetails({
     person.display_name ||
     person.record_code;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={
@@ -313,7 +314,7 @@ function PersonForm({
     >
       {protectName && <p>{t("people.registeredName")}</p>}
       {!base && can("registry.manage") && <p>{t("people.newStudent")}</p>}
-      <div className="ui-form-grid">
+      <FormGrid>
         {(["first", "last", "display", "code", "email", "phone"] as const).map((key) => (
           <Input
             key={key}
@@ -340,11 +341,11 @@ function PersonForm({
             </option>
           ))}
         </Select>
-      </div>
+      </FormGrid>
       {!base && <PersonMatches model={matches} open={(item) => saved(item.person_id)} />}
       {!base && can("school.manage") && (
         <DetailSection title={t("people.roles")}>
-          <div className="ui-form-grid">
+          <FormGrid>
             {(["teacher", "parent", "employee", "contact", "student"] as const).map((role) => (
               <Checkbox
                 key={role}
@@ -357,7 +358,7 @@ function PersonForm({
                 }
               />
             ))}
-          </div>
+          </FormGrid>
         </DetailSection>
       )}
     </CommandForm>

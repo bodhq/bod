@@ -10,6 +10,7 @@ import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { DataTable } from "../../ui/layout/DataTable";
+import { Stack } from "../../ui/layout/Flow";
 import { Link } from "../../ui/navigation/Link";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -124,12 +125,12 @@ export function AttachmentPreview({
           {file.truncated && <p>{t("media.previewTruncated")}</p>}
         </div>
       ) : file?.kind === "download" ? (
-        <div className="ui-stack">
+        <Stack>
           {attachment && (
             <FileSummary name={name} type={file.content_type} size={attachment.size_bytes} />
           )}
           <p>{t("media.downloadOnly")}</p>
-        </div>
+        </Stack>
       ) : (
         <EmptyState title={t("media.previewUnavailable")} />
       )}
@@ -274,7 +275,7 @@ function TextPreview({
       : null;
   const [plain, setPlain] = useState(false);
   return (
-    <div className="ui-stack">
+    <Stack>
       {isMediaSource(type) && <p className="media-meta">{t("media.sourcePreview")}</p>}
       {!isPlainText(type) && (
         <p className="media-meta">
@@ -318,7 +319,7 @@ function TextPreview({
         </pre>
       )}
       {truncated && <p>{t("media.previewTruncated")}</p>}
-    </div>
+    </Stack>
   );
 }
 

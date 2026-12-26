@@ -5,11 +5,13 @@ import { useTranslation } from "../../i18n/runtime";
 import { useSearchParams } from "../../routing";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { Input } from "../../ui/forms/Input";
+import { Stack } from "../../ui/layout/Flow";
 import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { AlternativeLogin, PasskeyButton } from "../components/AlternativeLogin";
 import { AuthForm } from "../components/AuthForm";
 import { AuthContent } from "../components/AuthFrame";
 import { FactorInput } from "../components/CodeInput";
+import { LoginPlaceholder } from "../components/LoginPlaceholder";
 import { useAlternativeLogin } from "../hooks/useAlternativeLogin";
 import { useLoginForm } from "../hooks/useLoginForm";
 import { useLoginMethods } from "../hooks/useLoginMethods";
@@ -21,50 +23,39 @@ export default function LoginView() {
   const { t } = useTranslation();
   const { state } = useLocation();
   const session = useSessionCheck("public");
+  const methods = useLoginMethods(session.state !== "loading" && !session.user);
   if (session.user)
     return <Navigate to={loginDestination(session.user, state?.returnTo)} replace />;
-  if (session.state === "loading") {
-    return (
-      <>
-        <span className="sr-only" role="status">
-          {t("common.loading")}
-        </span>
-        <div className="login-fields login-placeholder" data-skeleton-group="" aria-hidden="true">
-          <Skeleton variant="title" />
-          <Skeleton />
-          <Skeleton variant="control" />
-          <Skeleton variant="control" />
-          <Skeleton variant="control" />
-          <Skeleton variant="title" />
-          <Skeleton variant="title" />
-        </div>
-      </>
-    );
-  }
   return (
     <AuthContent title={t("auth.title")}>
-      <LoginForm />
+      {session.state === "loading" ? (
+        <LoginPlaceholder methods={methods} />
+      ) : (
+        <LoginForm methods={methods} />
+      )}
     </AuthContent>
   );
 }
 
-function LoginForm() {
+function LoginForm({ methods }: { methods: ReturnType<typeof useLoginMethods> }) {
   const { t } = useTranslation();
   const expired = useSearchParams().get("error") === "unauthorized";
   const { state } = useLocation();
   const feedbackId = useId();
-  const methods = useLoginMethods();
   const alternative = useAlternativeLogin();
   const {
     register,
-    errors,
+    usernameErrors,
+    passwordErrors,
+    usernameError,
+    passwordError,
     showFactor,
     username,
     switchAccount,
     submit,
     pending,
     clearError,
-    factorInvalid,
+    factorError,
     error,
   } = useLoginForm();
   usePasskeyAutofill(
@@ -85,8 +76,11 @@ function LoginForm() {
   );
   return (
     <AuthForm
+      stackAlternatives
       afterSubmit={
-        !showFactor && methods.passkey ? (
+        !showFactor && methods.loadingPasskey ? (
+          <Skeleton variant="control" />
+        ) : !showFactor && methods.passkey ? (
           <PasskeyButton model={alternative} disabled={pending} />
         ) : null
       }
@@ -105,6 +99,7 @@ function LoginForm() {
       submitLabel={t(showFactor ? "identity.verifyLogin" : "auth.signIn")}
       alternatives={
         <>
+          {!showFactor && methods.loading && <Skeleton variant="control" />}
           {!showFactor && methods.available && (
             <NavigationButton
               size="default"
@@ -130,36 +125,38 @@ function LoginForm() {
       }
     >
       {showFactor ? (
-        <div className="ui-stack">
+        <Stack>
           <p>{t("identity.factorFor", { username })}</p>
           <FactorInput
             required
-            aria-describedby={feedbackId}
-            error={factorInvalid}
+            reserveErrors={[t("identity.factorInvalid"), t("identity.factorFailed")]}
+            error={factorError}
             {...register("factor")}
           />
-        </div>
+        </Stack>
       ) : (
-        <>
+        <div className="login-credentials">
           <Input
             label={t("auth.username")}
-            error={!!errors.username}
+            required
+            reserveErrors={usernameErrors}
+            error={usernameError}
             autoComplete={methods.passkey ? "username webauthn" : "username"}
             autoCapitalize="none"
             spellCheck={false}
-            aria-describedby={feedbackId}
             {...register("username")}
           />
           <Input
             label={t("auth.password")}
             labelAction={reset}
             type="password"
-            error={!!errors.password}
+            required
+            reserveErrors={passwordErrors}
+            error={passwordError}
             autoComplete="current-password"
-            aria-describedby={feedbackId}
             {...register("password")}
           />
-        </>
+        </div>
       )}
     </AuthForm>
   );

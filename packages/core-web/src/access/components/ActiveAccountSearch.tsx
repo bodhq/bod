@@ -8,6 +8,7 @@ import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
+import { Stack } from "../../ui/layout/Flow";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { LoadMore } from "../../ui/navigation/LoadMore";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
@@ -43,7 +44,7 @@ export function ActiveAccountSearch({
     else find(input.trim());
   }
   return (
-    <div className="ui-stack">
+    <Stack>
       <Input
         type="search"
         maxLength={500}
@@ -91,6 +92,6 @@ export function ActiveAccountSearch({
             <LoadMore {...query.continuation} />
           </>
         ))}
-    </div>
+    </Stack>
   );
 }

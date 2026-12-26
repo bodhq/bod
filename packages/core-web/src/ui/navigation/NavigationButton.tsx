@@ -1,11 +1,16 @@
 import type { ComponentPropsWithRef } from "react";
 
+import { Check, SlidersHorizontal } from "lucide-react";
+
 import { cn } from "../../utils";
 import { Tooltip } from "../overlays/Tooltip";
 import { Link } from "./Link";
+import { MenuChevron } from "./MenuChevron";
 
 type NavigationProps = Omit<ComponentPropsWithRef<"button">, "type"> & {
   disclosure?: boolean;
+  // jen pro nabidku s aria-expanded, nikoli pro rozbaleni vetve stromu
+  menuChevron?: boolean;
 } & (
     | { size: "default" | "inline"; children: React.ReactNode }
     | { size?: "icon" | "default" | "inline"; "aria-label": string }
@@ -32,6 +37,8 @@ export function NavigationButton({
   title,
   size = "icon",
   disclosure,
+  menuChevron,
+  children,
   tabIndex = 0,
   ...props
 }: NavigationProps) {
@@ -43,7 +50,42 @@ export function NavigationButton({
         tabIndex={tabIndex}
         {...navigationAppearance(size, className)}
         data-disclosure={disclosure || undefined}
-      />
+      >
+        {children}
+        {menuChevron && <MenuChevron />}
+      </button>
     </Tooltip>
+  );
+}
+
+// pro prepinani uprav rozlozeni na miste. popisek musi odpovidat nasledujici akci.
+export function CustomizeButton({
+  expanded,
+  iconOnly,
+  children,
+  ...props
+}: Pick<ComponentPropsWithRef<"button">, "ref" | "disabled" | "onClick"> & {
+  expanded: boolean;
+  iconOnly?: boolean;
+  children: string;
+}) {
+  const Icon = expanded ? Check : SlidersHorizontal;
+  if (iconOnly)
+    return (
+      <NavigationButton
+        {...props}
+        aria-label={children}
+        title={children}
+        disclosure
+        aria-expanded={expanded}
+      >
+        <Icon aria-hidden="true" size={16} />
+      </NavigationButton>
+    );
+  return (
+    <NavigationButton {...props} size="default" disclosure aria-expanded={expanded}>
+      <Icon aria-hidden="true" size={16} />
+      {children}
+    </NavigationButton>
   );
 }

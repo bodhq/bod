@@ -10,6 +10,7 @@ import {
   ErrorState,
   LoadingState,
   NavigationButton,
+  Stack,
   useQueryValue,
   useTranslation,
   ValueText,
@@ -87,7 +88,7 @@ function LunchDialog({
       onClose={onClose}
       showCancel
     >
-      <div className="ui-stack">
+      <Stack>
         <DatePicker selection="week" required value={m.start} onChange={m.setChosen} />
         <p>{t("lunch.actualDates")}</p>
         {!m.scoped || !m.start ? (
@@ -114,7 +115,7 @@ function LunchDialog({
                   items={data.breaks.map((row) => ({
                     key: `${row.day}:${row.entity_type}:${row.entity_id}:${row.preference_id}`,
                     label: (
-                      <div className="ui-stack gap-1">
+                      <Stack spacing="label">
                         <time dateTime={row.day}>
                           {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
                             weekday: "short",
@@ -128,10 +129,10 @@ function LunchDialog({
                             ? model.name(row.entity_id, "users", t("studio.teacher"))
                             : model.name(row.group_id, "teaching_groups", t("studio.group"))}
                         </span>
-                      </div>
+                      </Stack>
                     ),
                     value: (
-                      <div className="ui-stack gap-1">
+                      <Stack spacing="label">
                         {row.starts_at && row.ends_at && (
                           <span>
                             {time(row.starts_at)}–{time(row.ends_at)}
@@ -142,7 +143,7 @@ function LunchDialog({
                             {t(row.status === "missing" ? "lunch.missing" : "lunch.unverified")}
                           </ValueText>
                         )}
-                      </div>
+                      </Stack>
                     ),
                   }))}
                 />
@@ -150,7 +151,7 @@ function LunchDialog({
             </>
           )
         )}
-      </div>
+      </Stack>
       {rules && <DialogActions>{rules}</DialogActions>}
     </Dialog>
   );

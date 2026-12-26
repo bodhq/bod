@@ -11,6 +11,11 @@ export function usePanelContext() {
   return useContext(PanelContext);
 }
 
+// pro samostatny nadpis polozky. skupiny radku pouzivaji group, akce patri do PanelHeader.
+export function ItemTitle({ children, group = false }: { children: ReactNode; group?: boolean }) {
+  return <h3 className={group ? "ui-group-title" : "ui-item-title"}>{children}</h3>;
+}
+
 // pro obsah panelu pod zahlavim, pro akce pouzij PanelToolbar.
 export function PanelContent({ children }: { children: ReactNode }) {
   return <PanelContext.Provider value={true}>{children}</PanelContext.Provider>;
@@ -43,12 +48,14 @@ export function PanelToolbar({
 export function Panel({
   as: Element = "section",
   surface = "default",
+  stack,
   padded = surface === "default" ? undefined : true,
   className,
   children,
   ...props
 }: ComponentPropsWithoutRef<"section"> & {
   as?: "section" | "article" | "aside" | "div" | "li" | "ul" | "ol" | "form" | "details";
+  stack?: boolean | "compact";
   padded?: boolean;
   surface?: "default" | "plain" | "card";
 }) {
@@ -58,7 +65,8 @@ export function Panel({
         {...props}
         data-padded={padded}
         data-surface={surface}
-        className={cn("ui-panel", className)}
+        {...(stack === "compact" ? { "data-compact": true } : {})}
+        className={cn("ui-panel", stack && "ui-stack", className)}
       >
         {children}
       </Element>
@@ -83,7 +91,7 @@ export function PanelHeader({
   eyebrow?: ReactNode;
   actions?: ReactNode;
   level?: "h1" | "h2" | "h3";
-  variant?: "page" | "section";
+  variant?: "page" | "section" | "intro";
   icon?: ReactNode;
   context?: ReactNode;
   actionLayout?: "wrap" | "inline" | "fixed";

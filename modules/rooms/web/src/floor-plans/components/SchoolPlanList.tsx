@@ -8,6 +8,7 @@ import {
   DetailSection,
   PanelHeader,
   RowActions,
+  Stack,
   textMatcher,
   useTranslation,
   ValueGroup,
@@ -54,7 +55,7 @@ export function SchoolPlanList({
         })
       : plan.buildings;
   return (
-    <div className="ui-stack">
+    <Stack>
       {!!needle && !matches.size && <p role="status">{t("overview.noMatch")}</p>}
       {buildings.map((building) => (
         <section key={building.id} className="ui-stack">
@@ -101,7 +102,7 @@ export function SchoolPlanList({
                 key={floor.id}
                 title={floor.name}
                 actions={
-                  <div className="page-actions">
+                  <>
                     {selected.length > 0 && (
                       <Button disabled={disabled} onClick={() => onMove(floor.id)}>
                         {t("plan.placeHere", { count: selected.length })}
@@ -128,7 +129,7 @@ export function SchoolPlanList({
                           : []
                       }
                     />
-                  </div>
+                  </>
                 }
               >
                 <ValueGroup>
@@ -157,6 +158,6 @@ export function SchoolPlanList({
             ))}
         </section>
       ))}
-    </div>
+    </Stack>
   );
 }

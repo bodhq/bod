@@ -1,21 +1,29 @@
 import { Fragment, type ReactNode, useState } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { EmptyState } from "../feedback/EmptyState";
 import { ChoiceGroup } from "../forms/ChoiceGroup";
 import { Input } from "../forms/Input";
 import { Select } from "../forms/Select";
 import { textMatcher } from "../search";
+import { Stack } from "./Flow";
 import { PanelHeader } from "./Panel";
 
 // pro clenene nastaveni s vyberem oblasti, pro jednu skupinu pouzij SettingsList.
 export function SettingsBrowser({
   label,
+  search,
+  filtering,
+  footer,
   options,
   value,
   onChange,
   children,
 }: {
   label: string;
+  search?: ReactNode;
+  filtering?: boolean;
+  footer?: ReactNode;
   options: { value: string; label: string; description?: string }[];
   value: string;
   onChange: (value: string) => void;
@@ -25,34 +33,42 @@ export function SettingsBrowser({
   return (
     <div className="ui-settings-browser">
       <div className="ui-settings-split">
-        <ChoiceGroup
-          label={label}
-          options={options.map(({ value, label }) => ({ value, label }))}
-          value={value}
-          onChange={onChange}
-          layout="list"
-          variant="filter"
-        />
-        <Select
-          description={current?.description}
-          aria-label={label}
-          value={value}
-          onValueChange={onChange}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-        <div className="ui-stack" data-compact="true">
-          {current && (
+        <div className="ui-settings-navigation">
+          {search}
+          {!filtering && (
+            <>
+              <ChoiceGroup
+                label={label}
+                options={options.map(({ value, label }) => ({ value, label }))}
+                value={value}
+                onChange={onChange}
+                layout="list"
+                variant="filter"
+              />
+              <Select
+                description={current?.description}
+                aria-label={label}
+                value={value}
+                onValueChange={onChange}
+              >
+                {options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </>
+          )}
+        </div>
+        <Stack spacing="compact">
+          {!filtering && current && (
             <div className="ui-settings-heading">
-              <PanelHeader level="h3" title={current.label} description={current.description} />
+              <PanelHeader level="h2" title={current.label} description={current.description} />
             </div>
           )}
           {children}
-        </div>
+          {footer}
+        </Stack>
       </div>
     </div>
   );
@@ -79,9 +95,7 @@ export function SettingRow({
         <p>{title}</p>
         {description && <p className="field-description">{description}</p>}
       </div>
-      <div className="ui-stack" data-compact="true">
-        {children}
-      </div>
+      <Stack spacing="compact">{children}</Stack>
     </div>
   );
 }
@@ -92,6 +106,7 @@ export function SearchableSettings({
   label,
   searchLabel,
   emptyLabel,
+  footer,
   groups,
   value,
   onChange,
@@ -99,6 +114,7 @@ export function SearchableSettings({
   label: string;
   searchLabel: string;
   emptyLabel: string;
+  footer?: ReactNode;
   groups: {
     value: string;
     label: string;
@@ -107,6 +123,7 @@ export function SearchableSettings({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const active = groups.find((group) => group.value === value) ?? groups[0];
   const matches = textMatcher(query, "words");
@@ -124,19 +141,28 @@ export function SearchableSettings({
     </SettingsList>
   );
   return (
-    <>
-      <Input
-        type="search"
-        aria-label={searchLabel}
-        placeholder={searchLabel}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+    <SettingsBrowser
+      label={label}
+      footer={footer}
+      options={groups}
+      value={active?.value ?? value}
+      onChange={onChange}
+      filtering={!!query.trim()}
+      search={
+        <Input
+          type="search"
+          aria-label={searchLabel}
+          placeholder={t("select.placeholder")}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      }
+    >
       {query.trim() ? (
         results.length ? (
           results.map((group) => (
             <section key={group.value} className="ui-stack" data-compact="true">
-              <PanelHeader level="h3" title={group.label} />
+              <PanelHeader level="h2" title={group.label} />
               {list(group.rows)}
             </section>
           ))
@@ -144,12 +170,8 @@ export function SearchableSettings({
           <EmptyState role="status" title={emptyLabel} />
         )
       ) : (
-        active && (
-          <SettingsBrowser label={label} options={groups} value={active.value} onChange={onChange}>
-            {list(active.rows)}
-          </SettingsBrowser>
-        )
+        active && list(active.rows)
       )}
-    </>
+    </SettingsBrowser>
   );
 }

@@ -5,6 +5,7 @@ import {
   Checkbox,
   ChoiceGroup,
   DatePicker,
+  Stack,
   today,
   usePermissions,
   useTranslation,
@@ -55,7 +56,7 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
     );
   const ending = until === today();
   return (
-    <div className="ui-stack">
+    <Stack>
       <ChoiceGroup
         label={t("correction.field")}
         value={field}
@@ -119,6 +120,6 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
           {t(ending ? "correction.terminate" : "correction.save")}
         </Button>
       </div>
-    </div>
+    </Stack>
   );
 }

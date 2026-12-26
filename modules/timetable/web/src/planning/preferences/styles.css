@@ -16,7 +16,6 @@
 .planner-rule-instance + .planner-rule-instance {
   margin-block-start: var(--bod-space-5);
   padding-block-start: var(--bod-space-5);
-  border-block-start: 1px solid var(--color-border);
 }
 .planner-rule-instance h4 {
   font-weight: var(--bod-type-medium);

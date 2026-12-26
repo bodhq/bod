@@ -26,6 +26,7 @@ export function DatePicker({
   selection = "day",
   showWeekday = false,
   navigation = false,
+  todayShortcut,
   emptyMonth,
   "aria-label": ariaLabel,
   ...field
@@ -40,6 +41,7 @@ export function DatePicker({
   selection?: CalendarSelection;
   // v navigaci zvoleny den nebo tyden ihned otevre pohled, ve formulari vyzaduje potvrzeni
   navigation?: boolean;
+  todayShortcut?: string;
   // pro denni navigaci, kde chybi samostatny popisek dne
   showWeekday?: boolean;
   className?: string;
@@ -124,34 +126,39 @@ export function DatePicker({
             }
             modifiersClassNames={{ week: "ui-calendar-range-middle" }}
           />
-          {!instant && (
-            <div className="ui-date-range-presets">
+          <div className="ui-date-range-presets">
+            <NavigationButton
+              size="default"
+              aria-label={t("time.today")}
+              aria-keyshortcuts={todayShortcut}
+              disabled={(!!min && today() < min) || (!!max && today() > max)}
+              onClick={() => {
+                if (instant) {
+                  onChange(today());
+                  close();
+                  return;
+                }
+                setCleared(false);
+                const current = calendarDate(today());
+                setDraft(current);
+                if (current) setMonth(new Date(current.getFullYear(), current.getMonth(), 1));
+              }}
+            >
+              {t("time.today")}
+            </NavigationButton>
+            {!instant && !required && (
               <NavigationButton
                 size="default"
-                aria-label={t("time.today")}
-                disabled={(!!min && today() < min) || (!!max && today() > max)}
+                aria-label={t("date.clear")}
                 onClick={() => {
-                  const current = calendarDate(today());
-                  setDraft(current);
-                  if (current) setMonth(new Date(current.getFullYear(), current.getMonth(), 1));
+                  setDraft(undefined);
+                  setCleared(true);
                 }}
               >
-                {t("time.today")}
+                {t("date.clear")}
               </NavigationButton>
-              {!required && (
-                <NavigationButton
-                  size="default"
-                  aria-label={t("date.clear")}
-                  onClick={() => {
-                    setDraft(undefined);
-                    setCleared(true);
-                  }}
-                >
-                  {t("date.clear")}
-                </NavigationButton>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </>
       )}
     </DatePickerField>

@@ -1,4 +1,4 @@
-import { DetailSection, ErrorState, LoadingState, useTranslation } from "@bod/core";
+import { DetailSection, ErrorState, LoadingState, Stack, useTranslation } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { classbookQueries } from "../../workspace/queries";
@@ -12,7 +12,7 @@ export function ExcuseDetails({ id }: { id: string }) {
   if (query.isPending) return <LoadingState layout="detail" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   return (
-    <div className="ui-stack">
+    <Stack>
       <ExcuseSummary request={query.data} />
       <DetailSection title={t("excuses.decisionsTitle")}>
         <ExcuseHourList items={query.data.items} status={query.data.status} />
@@ -30,6 +30,6 @@ export function ExcuseDetails({ id }: { id: string }) {
           )}
         </p>
       )}
-    </div>
+    </Stack>
   );
 }

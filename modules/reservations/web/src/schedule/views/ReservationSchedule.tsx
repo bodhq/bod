@@ -171,7 +171,7 @@ export function ReservationSchedule({
     </AsyncList>
   );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={title}

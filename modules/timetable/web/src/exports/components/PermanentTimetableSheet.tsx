@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type { PermanentScope, PermanentSheet } from "../permanent-export";
 
-import { addDays, dateLabel, NavigationButton, useTranslation } from "@bod/core";
+import { addDays, dateLabel, Inline, NavigationButton, useTranslation } from "@bod/core";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 
@@ -85,7 +85,7 @@ export function PermanentTimetableSheet({
   }, [content]);
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <Inline spread>
         <p className="text-sm">{t("permanent.format")}</p>
         <NavigationButton
           aria-label={t(zoomed ? "permanent.fit" : "permanent.zoom")}
@@ -95,7 +95,7 @@ export function PermanentTimetableSheet({
           {zoomed ? <ZoomOut size={17} /> : <ZoomIn size={17} />}
           {t(zoomed ? "permanent.fit" : "permanent.zoom")}
         </NavigationButton>
-      </div>
+      </Inline>
       <section
         className="permanent-print-preview"
         data-zoomed={zoomed || undefined}

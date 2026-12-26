@@ -19,7 +19,7 @@ export function AssignmentVersions({ id, current }: { id: string; current: numbe
   const [number, select] = useState(current);
   const query = useQuery(assignmentWorkflowQueries.version(id, number));
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("workflow.versions")} description={t("workflow.versionHint")} />
       <Select
         label={t("attempts.version")}

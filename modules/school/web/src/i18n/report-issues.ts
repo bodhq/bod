@@ -1,7 +1,23 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "report.downloadMismatch":
+    "Otisk souboru se neshoduje s vybranou verzí. Soubor se neuložil. Obnovte seznam verzí.",
+  "report.unverifiableDownload":
+    "Otisk výkazu nelze ověřit. Zkontrolujte připojení přes HTTPS a obnovte seznam verzí.",
   "report.invalidDownload": "Výkaz se nepodařilo stáhnout jako soubor XML.",
+  "reportIssues.xml_profile_mismatch": "Zkontrolujte kořenový prvek výkazu a verzi profilu",
+  "reportIssues.xml_header_duplicate": "Odstraňte opakovanou položku záhlaví",
+  "reportIssues.xml_header_nested": "Odstraňte vnořené prvky a atributy ze záhlaví",
+  "reportIssues.xml_date_format_invalid": "Opravte formát data v XML",
+  "reportIssues.header_field_unknown": "Odstraňte neznámou položku záhlaví",
+  "reportIssues.xml_record_attributes": "Odstraňte atributy prvku věty",
+  "reportIssues.xml_field_duplicate": "Odstraňte opakovanou položku ve větě",
+  "reportIssues.xml_field_nested": "Položka nesmí obsahovat vnořené prvky ani atributy",
+  "reportIssues.xml_field_missing": "Doplňte povinnou položku ve větě",
+  "reportIssues.xml_record_duplicate": "Odstraňte duplicitní větu",
+  "reportIssues.xml_collection_mismatch": "Škola nebo její část neodpovídá sběru",
+  "reportIssues.xml_filename_mismatch": "Název v záhlaví neodpovídá škole a její části",
   "reportIssues.admission_after_validity": "Zahájení studia je po platnosti záznamu",
   "reportIssues.birth_period_invalid": "Zkontrolujte formát měsíce a roku narození",
   "reportIssues.birth_period_mismatch": "Měsíc nebo rok narození nesouhlasí s matrikou",
@@ -75,7 +91,23 @@ export const cs = {
 } as const;
 
 export const en = {
+  "report.downloadMismatch":
+    "The file does not match the selected version. Nothing was saved. Refresh the version list.",
+  "report.unverifiableDownload":
+    "The report checksum cannot be verified. Check your HTTPS connection and refresh the version list.",
   "report.invalidDownload": "Could not download the report as an XML file.",
+  "reportIssues.xml_profile_mismatch": "Check the report root element and profile version",
+  "reportIssues.xml_header_duplicate": "Remove the duplicate header field",
+  "reportIssues.xml_header_nested": "Remove nested elements and attributes from the header",
+  "reportIssues.xml_date_format_invalid": "Correct the XML date format",
+  "reportIssues.header_field_unknown": "Remove the unknown header field",
+  "reportIssues.xml_record_attributes": "Remove attributes from the record element",
+  "reportIssues.xml_field_duplicate": "Remove the duplicate field in the record",
+  "reportIssues.xml_field_nested": "Remove nested elements and attributes from the field",
+  "reportIssues.xml_field_missing": "Add the required record field",
+  "reportIssues.xml_record_duplicate": "Remove the duplicate record",
+  "reportIssues.xml_collection_mismatch": "The school or school unit does not match the collection",
+  "reportIssues.xml_filename_mismatch": "The header filename does not match the school and unit",
   "reportIssues.admission_after_validity": "Study begins after the record expires",
   "reportIssues.birth_period_invalid": "Check the birth month and year format",
   "reportIssues.birth_period_mismatch": "Birth month or year differs from the register",

@@ -11,11 +11,13 @@ import {
   dateLabel,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
   rowLabel,
   Select,
+  Stack,
   TaskPage,
   useDiscardChanges,
   useTranslation,
@@ -71,10 +73,10 @@ export function FilteredGroupPage({
       onClose={close}
       title={t(m.preview ? "filtered.reviewTitle" : "filtered.title")}
     >
-      <div className="ui-stack" data-compact="true">
+      <Stack spacing="compact">
         {!m.preview ? (
           <>
-            <div className="ui-form-grid">
+            <FormGrid>
               <Input
                 label={t("manual.name")}
                 value={values.name}
@@ -94,8 +96,8 @@ export function FilteredGroupPage({
                   setValues({ ...values, from, to: to ? addDays(to, 1) : "" })
                 }
               />
-            </div>
-            <div className="ui-stack" data-compact="true">
+            </FormGrid>
+            <Stack spacing="compact">
               <Select
                 searchable
                 label={t(values.classIds.length ? "filtered.addClass" : "filtered.classes")}
@@ -132,8 +134,8 @@ export function FilteredGroupPage({
               ) : (
                 <ValueText>{t("filtered.allClasses")}</ValueText>
               )}
-            </div>
-            <div className="ui-stack" data-compact="true">
+            </Stack>
+            <Stack spacing="compact">
               <ChoiceGroup
                 showLabel
                 variant="filter"
@@ -150,13 +152,13 @@ export function FilteredGroupPage({
                 ]}
               />
               {!!values.gender && <p>{t("filtered.genderHint")}</p>}
-            </div>
+            </Stack>
             <details>
               <DisclosureSummary>
                 {t("filtered.more")}
                 {extraCount > 0 && ` (${extraCount})`}
               </DisclosureSummary>
-              <div className="ui-form-grid" data-layout="filters">
+              <FormGrid layout="filters">
                 <Select
                   label={t("navigation.studyFields")}
                   value={values.studyField}
@@ -183,7 +185,7 @@ export function FilteredGroupPage({
                   disabled={m.pending}
                   onChange={(event) => setValues({ ...values, search: event.target.value })}
                 />
-              </div>
+              </FormGrid>
             </details>
           </>
         ) : (
@@ -252,7 +254,7 @@ export function FilteredGroupPage({
             m.preview ? (m.uncertain ? "filtered.retry" : "manual.create") : "filtered.preview",
           )}
         />
-      </div>
+      </Stack>
     </TaskPage>
   );
 }

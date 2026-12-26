@@ -17,6 +17,7 @@ import {
   request,
   resourcePath,
   Skeleton,
+  SupportingText,
   Tooltip,
   today,
   useTranslation as useModuleTranslation,
@@ -82,7 +83,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
   );
   return (
     <section className="ui-stack" aria-label={moduleI18n.t("timetable:copy.schoolYearCalendar")}>
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={moduleI18n.t("timetable:copy.teachingCalendar")}
@@ -247,9 +248,9 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
           })}
         </section>
         {locked && (
-          <p className="text-sm text-(--color-muted-foreground)">
+          <SupportingText>
             {moduleI18n.t("timetable:copy.thePlanIsLockedTheCalendarIs")}
-          </p>
+          </SupportingText>
         )}
       </Panel>
       {generating && calendarAction && (

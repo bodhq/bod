@@ -7,6 +7,7 @@ import {
   DatePicker,
   DateRangePicker,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   RecordPicker,
@@ -21,6 +22,7 @@ import { useState } from "react";
 import { CoursePicker } from "../../teaching/components/CoursePicker";
 import { useTeachingContext } from "../../teaching/hooks/useTeachingContext";
 import { useAssessmentActions } from "../api";
+import { lastPeriodDay } from "../period";
 import {
   formatWeight,
   GradeWeight,
@@ -61,7 +63,7 @@ export function AssessmentForm({
     subject: assessment?.subject_id ?? initial?.subject ?? "",
     kind: assessment?.kind ?? "written",
     from: assessment?.period_from ?? initial?.period?.from ?? "",
-    to: assessment ? addDays(assessment.period_to, -1) : (initial?.period?.to ?? ""),
+    to: assessment ? lastPeriodDay(assessment) : (initial?.period?.to ?? ""),
     date: assessment?.graded_on ?? initial?.date ?? today(),
     weight: formatWeight(assessment?.weight ?? 1),
     custom:
@@ -163,7 +165,7 @@ export function AssessmentForm({
           />
         ))}
       {!assessment && !context.teacher && (
-        <div className="ui-form-grid">
+        <FormGrid>
           <RecordPicker
             label={t("group")}
             resource="teaching_groups"
@@ -178,9 +180,9 @@ export function AssessmentForm({
             multiple={false}
             onChange={(ids) => set({ ...values, subject: ids[0] ?? "" })}
           />
-        </div>
+        </FormGrid>
       )}
-      <div className="ui-form-grid">
+      <FormGrid>
         <Select
           label={t("assessmentKind")}
           value={values.kind}
@@ -196,8 +198,8 @@ export function AssessmentForm({
           )}
         </Select>
         <GradeWeight value={values.weight} onChange={(weight) => set({ ...values, weight })} />
-      </div>
-      <div className="ui-form-grid">
+      </FormGrid>
+      <FormGrid>
         <DatePicker
           label={t("gradedOn")}
           value={values.date}
@@ -209,7 +211,7 @@ export function AssessmentForm({
           value={{ from, to }}
           onChange={(period) => set({ ...values, ...period })}
         />
-      </div>
+      </FormGrid>
       {!!from && !!to && !validPeriod && <p role="alert">{t("dateOutsidePeriod")}</p>}
       <Checkbox
         label={t("customAssessmentScale")}

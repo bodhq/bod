@@ -1,7 +1,6 @@
 import {
   ActionDropdown,
   Button,
-  ClearFiltersButton,
   CreateButton,
   Dialog,
   Distribution,
@@ -11,6 +10,7 @@ import {
   LoadingState,
   MenuAction,
   NavigationButton,
+  NoResults,
   Panel,
   PanelHeader,
   RecordDialog,
@@ -18,6 +18,7 @@ import {
   resourcePath,
   rowLabel,
   Select,
+  Stack,
   StepProgress,
   TaskPage,
   useQueryValue,
@@ -26,7 +27,7 @@ import {
   ValueText,
 } from "@bod/core";
 import { CalendarSearch, Ellipsis, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { RoomFinder } from "../../availability/views/RoomFinder";
 import { BuildingSelector } from "../components/BuildingSelector";
@@ -37,6 +38,7 @@ import { RoomTypes } from "../components/RoomTypes";
 import { useRoomStudio } from "../hooks/useRoomStudio";
 
 export function RoomStudio() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("rooms");
   const studio = useRoomStudio();
   const [typesOpen, setTypesOpen] = useState(false);
@@ -97,7 +99,7 @@ export function RoomStudio() {
         </div>
       )}
       {hasSelection && pendingRoom ? (
-        <Panel className="ui-stack">
+        <Panel stack>
           <Button variant="secondary" onClick={() => studio.setSelectedId("", { section: "" })}>
             {t(finding ? "finder.backToResults" : "detail.back")}
           </Button>
@@ -112,19 +114,12 @@ export function RoomStudio() {
               variant="page"
               title={t("directory.overview")}
               actions={
-                <div className="page-actions">
+                <>
                   {!!types.length && !!rooms.length && (
                     <CreateButton variant="secondary" onClick={() => setEditor({})}>
                       {t("overview.create")}
                     </CreateButton>
                   )}
-                  {!!rooms.length && (
-                    <Button onClick={() => setTool("availability")}>
-                      <CalendarSearch aria-hidden="true" />
-                      {t("directory.find")}
-                    </Button>
-                  )}
-
                   <ActionDropdown
                     contextual
                     lazy
@@ -165,7 +160,7 @@ export function RoomStudio() {
                       </>
                     )}
                   </ActionDropdown>
-                </div>
+                </>
               }
             />
             {locations.length > 1 && (
@@ -178,13 +173,21 @@ export function RoomStudio() {
             {rooms.length > 0 && (
               <div className="room-filter-bar" data-expanded={expanded || undefined}>
                 <Input
+                  ref={searchRef}
                   type="search"
                   label={t("overview.search")}
                   placeholder={t("overview.searchHint")}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <div className="room-filter-toggle">
+                <div className="room-filter-tools">
+                  <NavigationButton
+                    aria-label={t("directory.find")}
+                    title={t("directory.find")}
+                    onClick={() => setTool("availability")}
+                  >
+                    <CalendarSearch aria-hidden="true" />
+                  </NavigationButton>
                   <NavigationButton
                     aria-label={t("directory.filters")}
                     aria-expanded={expanded}
@@ -219,20 +222,18 @@ export function RoomStudio() {
             )}
 
             {rooms.length > 0 && !directory.length && (
-              <EmptyState
+              <NoResults
+                searchRef={searchRef}
                 title={t("overview.noMatch")}
                 description={t("overview.noMatchHint")}
-                action={
-                  <ClearFiltersButton onClick={studio.clearFilters}>
-                    {t("finder.clear")}
-                  </ClearFiltersButton>
-                }
+                onClear={studio.clearFilters}
+                clearLabel={t("finder.clear")}
               />
             )}
           </Panel>
           {!!directory.length && <RoomList model={studio} />}
           {!rooms.length && (
-            <Panel className="ui-stack">
+            <Panel stack>
               <StepProgress
                 steps={[t("setup.type"), t("setup.room"), t("setup.transfers")]}
                 current={types.length ? 1 : 0}
@@ -256,7 +257,7 @@ export function RoomStudio() {
         onClose={() => setSummaryOpen(false)}
         showCancel
       >
-        <div className="ui-stack">
+        <Stack>
           <ValueGroup>
             <ValueText>{t("types.count", { count: rooms.length })}</ValueText>
             <ValueText tone="success">
@@ -278,7 +279,7 @@ export function RoomStudio() {
               value: rooms.filter((room) => room.room_type_code === row.code).length,
             }))}
           />
-        </div>
+        </Stack>
       </Dialog>
       <TaskPage
         open={typesOpen}

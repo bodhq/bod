@@ -1,5 +1,6 @@
 import {
   Avatar,
+  BackButton,
   ClearFiltersButton,
   EmptyState,
   ErrorState,
@@ -8,13 +9,14 @@ import {
   LoadMore,
   NavigationButton,
   Panel,
+  SelectionList,
   searchText,
   useActiveNavigation,
   useAuthUser,
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, BookmarkMinus, Users } from "lucide-react";
+import { BookmarkMinus, Users } from "lucide-react";
 import { useState } from "react";
 
 import { conversationTitle, useConversationsById } from "../../conversations/api";
@@ -74,11 +76,7 @@ export function SavedMessages({
     <Panel surface="plain" padded={false} className="communication-directory">
       <WorkspaceHeader
         title={t("savedMessages")}
-        leading={
-          <NavigationButton aria-label={t("backToConversations")} onClick={onClose}>
-            <ArrowLeft size={18} />
-          </NavigationButton>
-        }
+        leading={<BackButton iconOnly label={t("backToConversations")} onClick={onClose} />}
       />
       <div className="communication-directory-body">
         {(!!saved.data?.length || !!query) && (
@@ -114,10 +112,7 @@ export function SavedMessages({
             }
           />
         ) : (
-          <ul
-            className="ui-plain-list ui-selection-list communication-directory-list"
-            ref={results}
-          >
+          <SelectionList className="communication-directory-list" ref={results}>
             {rows.slice(0, visible).map((item) => {
               const conversation = byId.get(item.conversation_id);
               const name = names.get(item.conversation_id) || t("savedMessage");
@@ -185,7 +180,7 @@ export function SavedMessages({
                 />
               </li>
             )}
-          </ul>
+          </SelectionList>
         )}
       </div>
     </Panel>

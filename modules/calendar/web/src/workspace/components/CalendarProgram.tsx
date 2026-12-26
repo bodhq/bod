@@ -3,20 +3,18 @@ import type { useCalendarPeriod } from "../hooks/useCalendarPeriod";
 
 import {
   AgendaMonth,
-  addDays,
   ChoiceGroup,
   CreateButton,
   DatePicker,
   DateRangePicker,
   ModuleLayout,
-  NavigationButton,
   Panel,
   PanelHeader,
   PanelToolbar,
+  PeriodNavigator,
   usePermissions,
   useTranslation,
 } from "@bod/core";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import "../../styles.css";
 
@@ -45,7 +43,7 @@ export function CalendarProgram({
     showMonth,
     chooseDay,
     presets,
-    active,
+
     day,
     setRange,
     shift,
@@ -68,59 +66,35 @@ export function CalendarProgram({
         <PanelToolbar>
           <ChoiceGroup
             variant="filter"
-            layout="wrap"
-            stretch={false}
             label={t("range")}
             options={[
               { value: "month", label: t("month") },
-              ...presets,
-              { value: "range", label: t("custom") },
+              { value: "range", label: t("periodList") },
             ]}
-            value={monthly ? "month" : (active?.value ?? "range")}
+            value={monthly ? "month" : "range"}
             onChange={(value) =>
-              value === "month"
-                ? showMonth(day)
-                : setRange(
-                    value === "range"
-                      ? calendar
-                      : { from: day, to: addDays(day, Number(value) - 1) },
-                  )
+              value === "month" ? showMonth(range.from || day) : setRange(calendar)
             }
           />
           <div className="calendar-range">
-            {monthly ? (
-              <DatePicker
-                aria-label={t("range")}
-                emptyMonth={calendar.from}
-                value={selected}
-                onChange={(date) => (date ? showMonth(date, date) : chooseDay(""))}
-              />
-            ) : (
-              <DateRangePicker
-                aria-label={t("range")}
-                value={range}
-                onChange={setRange}
-                max={addDays(range.from, 364)}
-              />
-            )}
-            <NavigationButton
-              size="default"
-              title={t("previousPeriod")}
-              aria-label={t("previousPeriod")}
-              onClick={() => shift(-1)}
-            >
-              <ChevronLeft size={18} />
-              <span className="calendar-direction">{t("previous")}</span>
-            </NavigationButton>
-            <NavigationButton
-              size="default"
-              title={t("nextPeriod")}
-              aria-label={t("nextPeriod")}
-              onClick={() => shift(1)}
-            >
-              <span className="calendar-direction">{t("next")}</span>
-              <ChevronRight size={18} />
-            </NavigationButton>
+            <PeriodNavigator before={t("previousPeriod")} after={t("nextPeriod")} step={shift}>
+              {monthly ? (
+                <DatePicker
+                  aria-label={t("range")}
+                  emptyMonth={calendar.from}
+                  value={selected}
+                  onChange={(date) => (date ? showMonth(date, date) : chooseDay(""))}
+                />
+              ) : (
+                <DateRangePicker
+                  aria-label={t("range")}
+                  value={range}
+                  presets={presets}
+                  onChange={setRange}
+                  maxDays={365}
+                />
+              )}
+            </PeriodNavigator>
           </div>
         </PanelToolbar>
         {monthly ? (

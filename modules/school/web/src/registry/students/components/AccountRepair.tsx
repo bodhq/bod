@@ -1,4 +1,5 @@
 import type { PersonChoice, RegistryStudentRead, RepairPlan, RepairRequest } from "@bod/api-client";
+import type { ApiError } from "@bod/core";
 
 import {
   Button,
@@ -179,11 +180,13 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
   const [person, choose] = useState<PersonChoice>();
   const [reason, setReason] = useState("");
   const [verified, verify] = useState(false);
+  const [stale, setStale] = useState(false);
   const moving = mode === "move";
   const target = moving ? person : undefined;
   const targetId = moving ? target?.person_id : row.person_id;
   const preview = useMutation({
     retry: false,
+    onSuccess: () => setStale(false),
     gcTime: 0,
     mutationFn: async (body: RepairRequest) => {
       actions.checkSession();
@@ -200,7 +203,7 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
         same_person_confirmed: moving && verified,
       });
   };
-  const snapshot = preview.data;
+  const snapshot = stale ? undefined : preview.data;
   const ready =
     !!snapshot &&
     snapshot.body.target_person_id === targetId &&
@@ -222,15 +225,22 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
           );
       }}
       recoverable
+      errorKey={String(preview.submittedAt)}
       busy={preview.isPending}
       submitTone="danger"
       submitLabel={t(moving ? "repair.move" : "repair.restore")}
       onSubmit={async () => {
         if (!ready) throw new Error(t("registry.stale"));
-        return actions.repair(row.id, {
-          ...snapshot.body,
-          expected_revision: snapshot.plan.preview_revision,
-        });
+        try {
+          return await actions.repair(row.id, {
+            ...snapshot.body,
+            expected_revision: snapshot.plan.preview_revision,
+          });
+        } catch (error) {
+          const failure = error as ApiError | null;
+          if (failure?.status === 409 || failure?.code === "RESOURCE_CONFLICT") setStale(true);
+          throw error;
+        }
       }}
       steps={[
         {
@@ -289,12 +299,16 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
           complete: ready,
           content: preview.isError ? (
             <ErrorState error={preview.error} onRetry={review} />
-          ) : !snapshot ? (
+          ) : preview.isPending ? (
             <LoadingState />
           ) : (
             <>
-              <RepairSummary plan={snapshot.plan} row={row} target={target} />
-              <p>{reason}</p>
+              {snapshot && (
+                <>
+                  <RepairSummary plan={snapshot.plan} row={row} target={target} />
+                  <p>{reason}</p>
+                </>
+              )}
 
               <Button variant="secondary" onClick={review}>
                 {t("repair.refresh")}

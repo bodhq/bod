@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { GlassBand } from "@bod/core";
 import { memo } from "react";
 
 const planes = ["purple", "cyan", "mint", "lime"];
@@ -8,7 +9,7 @@ const planes = ["purple", "cyan", "mint", "lime"];
 export const GlassStack = memo(function GlassStack() {
   return (
     <>
-      <div className="ui-glass-band live-glass" aria-hidden="true" />
+      <GlassBand projection />
       <div className="live-stack" aria-hidden="true">
         <div className="live-camera">
           {planes.map((color, index) => {

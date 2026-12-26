@@ -55,7 +55,7 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
     );
   const start = clampPageOffset(offset, rows.length, 20);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("academic.reviews")}
         actions={

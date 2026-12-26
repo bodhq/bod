@@ -17,6 +17,7 @@ import {
   Input,
   localInstant,
   RecordRow,
+  Stack,
   toast,
   useTranslation,
   ValueText,
@@ -105,7 +106,7 @@ export function SeriesChange({
       }}
     >
       <ContentColumns layout="paired">
-        <div className="ui-stack">
+        <Stack>
           <DetailSection title={anchor.purpose}>
             <DateText value={anchor.starts_at} includeTime />
             <ChoiceGroup
@@ -176,7 +177,7 @@ export function SeriesChange({
             </Button>
           </div>
           {preview.isError && <ErrorState error={preview.error} />}
-        </div>
+        </Stack>
         <DetailSection title={t("booking.impact")}>
           {reviewed ? (
             <ChangeSummary room={room} result={reviewed} />

@@ -11,6 +11,7 @@ import { LoadingState } from "../../ui/feedback/LoadingState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { Section } from "../../ui/layout/Page";
 import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import { SubNavigation } from "../../ui/navigation/SubNavigation";
@@ -25,9 +26,9 @@ export default function SecurityView() {
   const { t } = useTranslation();
   const user = useAuthUser();
   const firstPassword = !!user?.must_change_password;
-  const { status, canRead, canManage } = useMfaStatus(firstPassword);
+  const { status, canRead, canManage, canEnroll, required } = useMfaStatus(firstPassword);
   const { active, items } = useSettingsNavigation([
-    ...(!firstPassword && canRead
+    ...(!firstPassword && (canRead || required)
       ? [{ id: "methods", title: t("security.signIn"), icon: ShieldCheck }]
       : []),
     { id: "password", title: t("auth.password"), icon: KeyRound },
@@ -61,13 +62,13 @@ export default function SecurityView() {
   } = model;
   return (
     <>
-      <SubNavigation label={t("security.title")} items={items} />
+      <SubNavigation showTitle={false} label={t("security.title")} items={items} />
       {active === "methods" && (
         <Section
           icon={<ShieldCheck aria-hidden="true" />}
           title={t("identity.mfa")}
           description={t(
-            user?.mfa_setup_required ? "identity.requiredHint" : "identity.description",
+            required && !status.data?.enabled ? "identity.requiredHint" : "identity.description",
           )}
         >
           {status.isPending ? (
@@ -77,7 +78,7 @@ export default function SecurityView() {
           ) : (
             <div className="account-mfa-status">
               <p>{t(status.data.enabled ? "identity.enabled" : "identity.disabled")}</p>
-              {canManage && (
+              {(canEnroll || canManage) && (
                 <NavigationLink href={authPaths.mfa}>
                   {t(status.data.enabled ? "identity.manage" : "identity.enable")}
                 </NavigationLink>
@@ -105,7 +106,7 @@ export default function SecurityView() {
               changePassword.mutate();
             }}
           >
-            <div className="ui-form-grid">
+            <FormGrid>
               <Input
                 label={t("security.currentPassword")}
                 className="ui-field-wide"
@@ -145,7 +146,7 @@ export default function SecurityView() {
                 required
                 disabled={changePassword.isPending}
               />
-            </div>
+            </FormGrid>
             <FormActions
               dirty={!!(currentPassword || newPassword || confirmPassword)}
               pending={changePassword.isPending}

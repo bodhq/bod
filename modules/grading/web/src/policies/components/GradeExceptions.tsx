@@ -9,6 +9,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  Stack,
   Textarea,
   TextContent,
   useConfirm,
@@ -188,7 +189,7 @@ function ExceptionOptions({ grade, ids }: { grade: Mark; ids: Set<string> }) {
   const rule = approved.data.find((item) => ids.has(item.id) && item.allow_exceptions);
   if (!rule) return <p>{t("changeBlockedGrade")}</p>;
   return (
-    <div className="ui-stack">
+    <Stack>
       <strong>{policyFields(rule).title}</strong>
       <PolicyTerms policy={rule} />
       <ExceptionHistory key={rule.id} policy={rule.id} student={grade.student_id} />
@@ -218,7 +219,7 @@ function ExceptionOptions({ grade, ids }: { grade: Mark; ids: Set<string> }) {
       >
         {t("grantException")}
       </Button>
-    </div>
+    </Stack>
   );
 }
 

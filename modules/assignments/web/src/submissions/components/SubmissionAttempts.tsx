@@ -8,6 +8,7 @@ import {
   Panel,
   PanelHeader,
   RecordAttachments,
+  Stack,
   TextContent,
   useAuthStore,
   useAuthUser,
@@ -72,8 +73,8 @@ export function SubmissionAttempts({
   const access = editor ? "editor" : reader ? "reader" : null;
   const links = useQuery(attemptQueries.grades(attempt?.id ?? "", access, session));
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader title={t("board.studentWork")} />
         {query.isPending ? (
           <LoadingState />
@@ -172,6 +173,6 @@ export function SubmissionAttempts({
           ) : null}
         </>
       )}
-    </div>
+    </Stack>
   );
 }

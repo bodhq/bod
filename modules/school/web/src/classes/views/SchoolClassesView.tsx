@@ -1,30 +1,29 @@
 import type { ReactNode } from "react";
 
 import {
+  BackButton,
   Button,
   ClearFiltersButton,
-  CreateButton,
   EmptyState,
   ErrorState,
-  Input,
-  NavigationButton,
   NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
   RecordDialog,
-  RecordRow,
   RowActions,
   rowLabel,
   Skeleton,
+  Stack,
+  SupportingText,
   usePermissions,
   useQueryValue,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 
-import { StudentImport } from "../../student-import/views/StudentImport";
 import { BulkEnrollment } from "../components/BulkEnrollment";
+import { ClassDirectory } from "../components/ClassDirectory";
+import { ClassDirectoryPanel } from "../components/ClassDirectoryPanel";
 import { ClassRoster } from "../components/ClassRoster";
 import { useSchoolClasses } from "../hooks/useSchoolClasses";
 
@@ -38,7 +37,7 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   if (model.selected) groupQuery.set("groupClass", String(model.selected.id));
   if (fromPlan) groupQuery.set("plan", plan);
   const pending =
-    model.classes.isPending || model.enrollments.isPending || model.students?.isPending;
+    model.classes.isPending || model.enrollments.isPending || !!model.students?.isPending;
   const failed = model.classes.isError || model.enrollments.isError;
   const backToPlan = fromPlan && model.yearId && (
     <NavigationLink href={`/app/timetable?view=manage&step=groups&${groupQuery}`}>
@@ -46,10 +45,13 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
     </NavigationLink>
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       {model.selected ? (
         <>
-          <Panel className="ui-stack">
+          <div>
+            <BackButton label={t("classes.back")} onClick={() => model.setRecord("")} />
+          </div>
+          <Panel stack>
             <PanelHeader
               variant="page"
               title={rowLabel(model.selected)}
@@ -64,13 +66,6 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
               }
               actions={
                 <>
-                  <NavigationButton
-                    size="default"
-                    aria-label={t("classes.back")}
-                    onClick={() => model.setRecord("")}
-                  >
-                    {t("classes.back")}
-                  </NavigationButton>
                   {fromPlan ? (
                     backToPlan
                   ) : (
@@ -101,115 +96,44 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
           />
         </>
       ) : (
-        <Panel className="ui-stack">
-          <PanelHeader
-            variant="page"
-            title={t("classes.title")}
-            description={t("classes.description")}
-            actions={
-              !!model.yearId && (
-                <>
-                  {backToPlan}
-                  <StudentImport />
-                  <BulkEnrollment />
-                  <CreateButton onClick={() => model.setEditor({})}>
-                    {t("classes.create")}
-                  </CreateButton>
-                </>
-              )
-            }
-          />
-          {!model.yearId ? (
-            <EmptyState title={t("classes.needYear")}>
-              <NavigationLink href="/app/school?evidence=school_years">
-                {t("classes.openYears")}
-              </NavigationLink>
-            </EmptyState>
-          ) : (
+        <ClassDirectoryPanel
+          model={model}
+          filters={filters}
+          actions={
             <>
-              <PanelToolbar compact>
-                {filters}
-                <Input
-                  type="search"
-                  label={t(model.canFindStudent ? "classes.searchStudents" : "classes.search")}
-                  value={model.search}
-                  onChange={(event) => model.setSearch(event.target.value)}
-                  fieldWidth="standard"
-                />
-              </PanelToolbar>
-              {model.students?.isError && (
-                <ErrorState error={model.students.error} onRetry={model.students.refetch} />
-              )}
-              {failed ? (
-                <ErrorState
-                  error={model.classes.error ?? model.enrollments.error}
-                  onRetry={() => {
-                    void model.classes.refetch();
-                    void model.enrollments.refetch();
-                  }}
-                />
-              ) : (
-                <ul className="ui-plain-list">
-                  {pending
-                    ? [0, 1, 2].map((key) => <RecordRow key={key} pending />)
-                    : model.filtered.map((row) => (
-                        <RecordRow
-                          key={String(row.id)}
-                          title={rowLabel(row)}
-                          metadata={
-                            <>
-                              <ValueText kind="group">
-                                {t("classes.students", { count: model.studentCount(row.id) })}
-                              </ValueText>
-                              <ValueText
-                                kind="person"
-                                tone={row.class_teacher_id ? "neutral" : "warning"}
-                              >
-                                {row.class_teacher_id
-                                  ? (model.teacherOptions[String(row.class_teacher_id)] ??
-                                    t("classes.teacherUnavailable"))
-                                  : t("classes.noTeacher")}
-                              </ValueText>
-                              {row.grade_level != null && (
-                                <ValueText>
-                                  {t("classes.grade", { grade: String(row.grade_level) })}
-                                </ValueText>
-                              )}
-                            </>
-                          }
-                          open={{
-                            label: t("classes.open"),
-                            onClick: () => model.setRecord(String(row.id)),
-                          }}
-                        >
-                          {model.rosterMatches(row).length > 0 && (
-                            <p>
-                              {[...new Set(model.rosterMatches(row).map((match) => match.name))]
-                                .slice(0, 3)
-                                .join(", ")}
-                            </p>
-                          )}
-                        </RecordRow>
-                      ))}
-                </ul>
-              )}
-              {!pending && !failed && !model.filtered.length && (
-                <EmptyState
-                  title={model.search ? t("classes.noMatch") : t("classes.empty")}
-                  action={
-                    model.search ? (
-                      <ClearFiltersButton onClick={() => model.setSearch("")}>
-                        {t("classes.clearSearch")}
-                      </ClearFiltersButton>
-                    ) : undefined
-                  }
-                >
-                  {!model.search && t("classes.emptyHint")}
-                </EmptyState>
-              )}
+              {backToPlan}
+              <BulkEnrollment />
             </>
+          }
+        >
+          {model.students?.isError && (
+            <ErrorState error={model.students.error} onRetry={model.students.refetch} />
           )}
-        </Panel>
+          {failed ? (
+            <ErrorState
+              error={model.classes.error ?? model.enrollments.error}
+              onRetry={() => {
+                void model.classes.refetch();
+                void model.enrollments.refetch();
+              }}
+            />
+          ) : pending || model.filtered.length ? (
+            <ClassDirectory model={model} pending={pending} />
+          ) : (
+            <EmptyState
+              title={model.search ? t("classes.noMatch") : t("classes.empty")}
+              action={
+                model.search ? (
+                  <ClearFiltersButton onClick={() => model.setSearch("")}>
+                    {t("classes.clearSearch")}
+                  </ClearFiltersButton>
+                ) : undefined
+              }
+            >
+              {!model.search && t("classes.emptyHint")}
+            </EmptyState>
+          )}
+        </ClassDirectoryPanel>
       )}
       {model.editor &&
         (model.canAssignTeachers && model.teachersQuery.isPending ? (
@@ -238,10 +162,10 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
             label={t(model.editor.id ? "classes.save" : "classes.createAndContinue")}
           >
             {model.canAssignTeachers && !Object.keys(model.teacherOptions).length && (
-              <p className="text-sm text-(--color-muted-foreground)">{t("classes.teacherHint")}</p>
+              <SupportingText>{t("classes.teacherHint")}</SupportingText>
             )}
           </RecordDialog>
         ))}
-    </div>
+    </Stack>
   );
 }

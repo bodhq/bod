@@ -20,18 +20,6 @@
     display: grid;
     justify-items: center;
   }
-  .account-qr {
-    width: min(100%, 14rem);
-    aspect-ratio: 1;
-    display: grid;
-    place-items: center;
-  }
-  .account-qr > svg {
-    width: 100%;
-    height: auto;
-    border-radius: var(--radius-control);
-    forced-color-adjust: none;
-  }
   .account-setup-key {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 4ch));

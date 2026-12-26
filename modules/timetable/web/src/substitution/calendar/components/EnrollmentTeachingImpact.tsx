@@ -11,6 +11,7 @@ import {
   LoadingState,
   LoadMore,
   RecordRow,
+  Stack,
   usePageSeries,
   usePermissions,
   useReferenceNames,
@@ -63,7 +64,7 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
   );
   return (
     <DetailSection title={t("eventImpact.enrollmentTitle")}>
-      <div className="ui-stack">
+      <Stack>
         <p>{t("eventImpact.enrollmentHint")}</p>
         {disabled ? (
           <p role="status">{t("eventImpact.refreshEnrollment")}</p>
@@ -158,7 +159,7 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
             )}
           </>
         )}
-      </div>
+      </Stack>
     </DetailSection>
   );
 }

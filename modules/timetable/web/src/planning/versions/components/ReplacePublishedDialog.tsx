@@ -15,6 +15,7 @@ import {
   LoadingState,
   MoreRows,
   Select,
+  Stack,
   useDiscardChanges,
   useTranslation,
   useUnsavedChanges,
@@ -77,7 +78,7 @@ function ReplacePublishedDialog({
       onClose={close}
       busy={m.save.isPending}
     >
-      <div className="ui-stack">
+      <Stack>
         {m.plans.isLoading || m.versions.isLoading ? (
           <LoadingState />
         ) : m.plans.error || m.versions.error ? (
@@ -245,7 +246,7 @@ function ReplacePublishedDialog({
           }
           onSubmit={m.submit}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

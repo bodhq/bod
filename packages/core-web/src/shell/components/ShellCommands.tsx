@@ -7,6 +7,7 @@ import { useAccountNavigation } from "../../account/layout/AccountNavigation";
 import { accountPaths } from "../../account/navigation";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useTranslation } from "../../i18n/runtime";
+import { SearchTrigger } from "../../ui/forms/SearchControl";
 import { CommandRegistration, OpenCommands, type PageCommand } from "../../ui/navigation/commands";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { ActionDropdown, CopyMenuAction, MenuAction } from "../../ui/overlays/ActionMenu";
@@ -57,26 +58,35 @@ export function CommandTrigger({
   const { t } = useTranslation();
   const show = useContext(OpenCommands);
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  return (
-    <Tooltip label={t("palette.title")} disabled={!compact || mobile} side="right">
+  const trigger = {
+    "aria-keyshortcuts": "Control+k Meta+k",
+    disabled: !show,
+    onClick: show ?? undefined,
+  };
+  if (mobile) {
+    return (
       <NavigationButton
-        className={mobile ? "mobile-shell-search" : "sidebar-search"}
-        {...(mobile
-          ? { size: "icon" as const, "aria-label": t("palette.title") }
-          : { size: "default" as const, "aria-label": compact ? t("palette.title") : undefined })}
-        aria-keyshortcuts="Control+k Meta+k"
+        {...trigger}
+        className="mobile-shell-search"
+        aria-label={t("palette.title")}
         aria-haspopup="dialog"
-        disabled={!show}
-        onClick={show ?? undefined}
       >
         <Search aria-hidden="true" />
-        {!mobile && (
-          <span className="nav-label">
-            {t("palette.open")}
-            <kbd>{t(mac ? "palette.shortcutMac" : "palette.shortcut")}</kbd>
-          </span>
-        )}
       </NavigationButton>
+    );
+  }
+  return (
+    <Tooltip label={t("palette.title")} disabled={!compact} side="right">
+      <SearchTrigger
+        {...trigger}
+        className="sidebar-search"
+        aria-label={compact ? t("palette.title") : t("palette.open")}
+      >
+        <span className="nav-label">
+          {t("palette.open")}
+          <kbd>{t(mac ? "palette.shortcutMac" : "palette.shortcut")}</kbd>
+        </span>
+      </SearchTrigger>
     </Tooltip>
   );
 }

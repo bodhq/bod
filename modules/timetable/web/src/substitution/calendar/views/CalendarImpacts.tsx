@@ -59,7 +59,7 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
   );
   const start = clampPageOffset(offset, rows.length, impactLimits.events);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("eventImpact.title")}

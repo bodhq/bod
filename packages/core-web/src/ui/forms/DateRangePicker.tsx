@@ -24,6 +24,7 @@ export function DateRangePicker({
   "aria-label": ariaLabel,
   min,
   max,
+  maxDays,
   presets = false,
   allowOpenEnd = false,
   allowOpenStart = false,
@@ -36,7 +37,8 @@ export function DateRangePicker({
   disabled?: boolean;
   min?: string;
   max?: string;
-  presets?: boolean;
+  maxDays?: number;
+  presets?: boolean | readonly (DateRangeValue & { label: string })[];
   allowOpenEnd?: boolean;
   allowOpenStart?: boolean;
   fixedStart?: boolean;
@@ -59,11 +61,18 @@ export function DateRangePicker({
   const current = today();
   const monthStart = `${current.slice(0, 7)}-01`;
   const nextMonth = new Date(Number(current.slice(0, 4)), Number(current.slice(5, 7)), 1);
-  const shortcuts = [
-    { label: t("time.today"), from: current, to: current },
-    { label: t("date.thisWeek"), from: monday(current), to: addDays(monday(current), 6) },
-    { label: t("date.thisMonth"), from: monthStart, to: addDays(calendarValue(nextMonth), -1) },
-  ];
+  const shortcuts =
+    typeof presets === "boolean"
+      ? [
+          { label: t("time.today"), from: current, to: current },
+          { label: t("date.thisWeek"), from: monday(current), to: addDays(monday(current), 6) },
+          {
+            label: t("date.thisMonth"),
+            from: monthStart,
+            to: addDays(calendarValue(nextMonth), -1),
+          },
+        ]
+      : presets;
   const title = label ?? ariaLabel ?? t("date.range");
   const formatRange = (from?: Date, to?: Date) =>
     from && to
@@ -77,10 +86,18 @@ export function DateRangePicker({
   const from = openSide === "from" ? undefined : draft?.from;
   const to = openSide === "from" ? draft?.from : draft?.to;
   const withinBounds = (day: Date) => (!minDate || day >= minDate) && (!maxDate || day <= maxDate);
+  // limit delky se pocita od prvniho kliknuti, nikoli od drive ulozeneho obdobi
+  const anchor = draft?.from && calendarValue(draft.from);
+  const firstDay = maxDays && anchor ? calendarDate(addDays(anchor, 1 - maxDays)) : undefined;
+  const lastDay = maxDays && anchor ? calendarDate(addDays(anchor, maxDays - 1)) : undefined;
   const ready =
     !!draft?.from &&
     withinBounds(draft.from) &&
-    (openSide !== null || (!!draft.to && withinBounds(draft.to) && draft.to >= draft.from));
+    (openSide !== null ||
+      (!!draft.to &&
+        withinBounds(draft.to) &&
+        draft.to >= draft.from &&
+        (!lastDay || draft.to <= lastDay)));
   function toggleOpen(side: "from" | "to") {
     setOpenSide(openSide === side ? null : side);
     setDraft({ from: side === "from" ? (draft?.to ?? draft?.from) : draft?.from });
@@ -169,6 +186,7 @@ export function DateRangePicker({
         disabled={[
           ...(minDate ? [{ before: minDate }] : []),
           ...(maxDate ? [{ after: maxDate }] : []),
+          ...(firstDay && lastDay && !draft?.to ? [{ before: firstDay }, { after: lastDay }] : []),
         ]}
       />
       {(allowOpenEnd || allowOpenStart) && (

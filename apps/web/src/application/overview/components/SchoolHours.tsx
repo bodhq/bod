@@ -1,4 +1,4 @@
-import type { DayLesson } from "./DaySchedule";
+import type { DayLesson } from "../hooks/useDayLessons";
 
 import { timeLabel } from "@bod/core";
 

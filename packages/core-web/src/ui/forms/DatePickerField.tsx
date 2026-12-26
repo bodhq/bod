@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
 import { Popover } from "@base-ui/react/popover";
-import { CalendarDays, ChevronDown, Clock3, X } from "lucide-react";
+import { CalendarDays, Clock3, X } from "lucide-react";
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
+import { MenuChevron } from "../navigation/MenuChevron";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { observeOverlayContent } from "../overlays/overlay-layout";
 import { PopupBounds } from "../overlays/PopupBounds";
@@ -135,16 +136,17 @@ export function DatePickerField({
               summary
             )}
           </span>
-          <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
+          <MenuChevron />
         </Popover.Trigger>
         <Popover.Portal container={container ?? undefined}>
-          <PopupBounds gap={4}>
+          <PopupBounds>
             {(bounds) => (
               <Popover.Positioner
                 {...bounds}
                 className="ui-select-positioner ui-date-range-positioner"
                 positionMethod="fixed"
                 align="start"
+                collisionBoundary={[]}
                 collisionAvoidance={{ side: "shift", align: "shift" }}
               >
                 <Popover.Popup

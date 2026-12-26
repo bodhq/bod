@@ -10,6 +10,7 @@ import {
   Panel,
   PanelHeader,
   RowActions,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -133,7 +134,7 @@ export function RuleCard({
           )}
         </>
       ) : (
-        <div className="ui-stack">
+        <Stack>
           <p>{t(`priority.visual.empty.${code}`)}</p>
           <ValueText>{t("priority.notConfigured")}</ValueText>
           {writable && (
@@ -143,7 +144,7 @@ export function RuleCard({
               </Button>
             </div>
           )}
-        </div>
+        </Stack>
       )}
     </Panel>
   );

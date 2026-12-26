@@ -2,6 +2,7 @@ import {
   AppShell,
   AuthProvider,
   authPaths,
+  EntryPreview,
   ExtensionProvider,
   type FrontendModule,
   HOME_NAVIGATION,
@@ -21,6 +22,7 @@ import {
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
+import { Navigate } from "react-router";
 
 import { ModuleCatalog } from "./catalog";
 import { useInstalledModules } from "./hooks/useInstalledModules";
@@ -38,6 +40,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { t: app } = useTranslation("application");
   const pathname = usePathname();
+  const entry = pathname === "/";
   const params = useSearchParams();
   const user = useAuthUser();
   const can = usePermissions();
@@ -129,54 +132,62 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
       <RecordCatalogProvider catalog={catalog}>
         <ExtensionProvider value={extensions}>
           <AuthProvider
-            layout={(page) => (
-              <AppShell
-                navigation={navigation}
-                navigationPending={!user || (!failed && !modules)}
-                breadcrumbs={breadcrumbs}
-              >
-                {page}
-              </AppShell>
-            )}
+            layout={
+              entry
+                ? (page) => <EntryPreview>{page}</EntryPreview>
+                : (page) => (
+                    <AppShell
+                      navigation={navigation}
+                      navigationPending={!user || (!failed && !modules)}
+                      breadcrumbs={breadcrumbs}
+                    >
+                      {page}
+                    </AppShell>
+                  )
+            }
             onRetry={failed ? reloadApplication : undefined}
-            fallback={<WorkspaceLoading />}
+            fallback={entry ? <LoadingState /> : <WorkspaceLoading />}
           >
-            <PageBoundary route={pathname}>
-              {failed ? (
-                <RecoveryPage
-                  kind="load"
-                  title={t("modules.loadError")}
-                  description={
-                    failed === "unknown" ? t("common.loadHelp") : app(`modules.${failed}`)
-                  }
-                  onRetry={reloadApplication}
-                />
-              ) : unavailable || emptyOverview ? (
-                <RecoveryPage
-                  kind="load"
-                  title={unavailable?.title ?? t("modules.loadError")}
-                  description={
-                    dependency
-                      ? app("modules.dependency", {
-                          module:
-                            plugins?.modules.find((item) => item.id === dependency)?.title ??
-                            dependency,
-                        })
-                      : app("modules.unavailable")
-                  }
-                  onRetry={reloadApplication}
-                  homeHref={emptyOverview ? undefined : authPaths.home}
-                />
-              ) : (
-                <SchoolConfigurationProvider fallback={loading}>
-                  {apis ? (
-                    <OverviewApiProvider value={apis}>{content}</OverviewApiProvider>
-                  ) : (
-                    loading
-                  )}
-                </SchoolConfigurationProvider>
-              )}
-            </PageBoundary>
+            {entry ? (
+              <Navigate to={authPaths.home} replace />
+            ) : (
+              <PageBoundary route={pathname}>
+                {failed ? (
+                  <RecoveryPage
+                    kind="load"
+                    title={t("modules.loadError")}
+                    description={
+                      failed === "unknown" ? t("common.loadHelp") : app(`modules.${failed}`)
+                    }
+                    onRetry={reloadApplication}
+                  />
+                ) : unavailable || emptyOverview ? (
+                  <RecoveryPage
+                    kind="load"
+                    title={unavailable?.title ?? t("modules.loadError")}
+                    description={
+                      dependency
+                        ? app("modules.dependency", {
+                            module:
+                              plugins?.modules.find((item) => item.id === dependency)?.title ??
+                              dependency,
+                          })
+                        : app("modules.unavailable")
+                    }
+                    onRetry={reloadApplication}
+                    homeHref={emptyOverview ? undefined : authPaths.home}
+                  />
+                ) : (
+                  <SchoolConfigurationProvider fallback={loading}>
+                    {apis ? (
+                      <OverviewApiProvider value={apis}>{content}</OverviewApiProvider>
+                    ) : (
+                      loading
+                    )}
+                  </SchoolConfigurationProvider>
+                )}
+              </PageBoundary>
+            )}
           </AuthProvider>
         </ExtensionProvider>
       </RecordCatalogProvider>

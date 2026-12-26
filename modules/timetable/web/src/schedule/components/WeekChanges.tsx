@@ -2,6 +2,7 @@ import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
   dateLabel,
+  ItemTitle,
   NavigationButton,
   Popover,
   SelectionButton,
@@ -46,8 +47,8 @@ export function WeekChanges({
       )}
     >
       {(close) => (
-        <section className="ui-stack gap-2">
-          <h3>{label}</h3>
+        <section className="ui-stack" data-spacing="related">
+          <ItemTitle group>{label}</ItemTitle>
           {lessons?.map((lesson) => {
             const { teacher, room, time } = lessonChanges(lesson);
             const cancelled = lesson.change_type === "cancelled";
@@ -61,7 +62,7 @@ export function WeekChanges({
                   onChoose?.(lesson);
                 }}
               >
-                <span className="ui-stack gap-1">
+                <span className="ui-stack" data-spacing="label">
                   <strong>
                     {lesson.subject_name}, {lesson.group_name}
                   </strong>

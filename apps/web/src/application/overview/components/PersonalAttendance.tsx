@@ -1,34 +1,22 @@
 import type { usePersonalDay } from "../hooks/usePersonalDay";
 
-import {
-  ButtonLink,
-  ErrorState,
-  Panel,
-  PanelHeader,
-  SectionLink,
-  Skeleton,
-  useTranslation,
-} from "@bod/core";
+import { ErrorState, Panel, PanelHeader, SectionLink, Skeleton, useTranslation } from "@bod/core";
 
-import { OverviewList, OverviewRow, PendingOverviewRow } from "./OverviewList";
+import { OverviewList, OverviewRow } from "./OverviewList";
 
 export function PersonalAttendance({ model }: { model: ReturnType<typeof usePersonalDay> }) {
   const { t } = useTranslation("overview");
-  const { attendance, requests, available, pending, requestEnabled, studentQuery } = model;
+  const { attendance, requests, pending, requestEnabled, studentQuery } = model;
   const records = attendance.data ?? [];
   const counts = (["present", "absent", "late", "released_early"] as const).map((status) => ({
     status,
     count: records.filter((record) => record.status === status).length,
   }));
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel stack="compact">
       <PanelHeader
         title={t("attendance.title")}
-        description={
-          !model.scheduleEnabled && model.children?.data?.length === 1
-            ? `${model.children.data[0]?.name}, ${t("attendance.month")}`
-            : t("attendance.month")
-        }
+        description={t("attendance.month")}
         actionLayout="inline"
         actions={
           <SectionLink href={`/app/classbook?view=overview&${studentQuery}`}>
@@ -40,11 +28,20 @@ export function PersonalAttendance({ model }: { model: ReturnType<typeof usePers
       {requestEnabled && requests.isError && (
         <ErrorState error={requests.error} onRetry={requests.refetch} />
       )}
+      {requestEnabled && requests.isSuccess && pending > 0 && (
+        <OverviewList>
+          <OverviewRow
+            title={t("attendance.submitted", { count: pending })}
+            action={
+              <SectionLink href={`/app/classbook?view=excuses&${studentQuery}`}>
+                {t("attendance.requests")}
+              </SectionLink>
+            }
+          />
+        </OverviewList>
+      )}
       {attendance.isPending ? (
-        <div className="overview-attendance">
-          <Skeleton variant="avatar" />
-          <Skeleton count={4} />
-        </div>
+        <AttendancePlaceholder />
       ) : (
         attendance.isSuccess &&
         (records.length ? (
@@ -88,34 +85,15 @@ export function PersonalAttendance({ model }: { model: ReturnType<typeof usePers
           <p className="overview-note">{t("attendance.noRecords")}</p>
         ))
       )}
-      <OverviewList>
-        {requestEnabled && available > 0 && (
-          <OverviewRow
-            title={t("attendance.toExcuse", { count: available })}
-            action={
-              <ButtonLink variant="primary" href={`/app/classbook?view=attendance&${studentQuery}`}>
-                {t("attendance.excuse")}
-              </ButtonLink>
-            }
-          />
-        )}
-        {requestEnabled &&
-          (requests.isPending ? (
-            <PendingOverviewRow />
-          ) : (
-            requests.isSuccess &&
-            pending > 0 && (
-              <OverviewRow
-                title={t("attendance.pending", { count: pending })}
-                action={
-                  <SectionLink href={`/app/classbook?view=excuses&${studentQuery}`}>
-                    {t("attendance.requests")}
-                  </SectionLink>
-                }
-              />
-            )
-          ))}
-      </OverviewList>
     </Panel>
+  );
+}
+
+export function AttendancePlaceholder() {
+  return (
+    <div className="overview-attendance" aria-hidden="true">
+      <Skeleton variant="avatar" />
+      <Skeleton count={4} />
+    </div>
   );
 }

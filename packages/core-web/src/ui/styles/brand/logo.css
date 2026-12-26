@@ -1,0 +1,18 @@
+@layer components {
+  .ui-logo-inline {
+    display: inline-block;
+    width: auto;
+    height: 0.9em;
+    margin-inline: 0.2em;
+    vertical-align: baseline;
+  }
+  .ui-logo-dark {
+    display: none;
+  }
+  :root:is(.dark, [data-theme="dark"]) .ui-logo-light {
+    display: none;
+  }
+  :root:is(.dark, [data-theme="dark"]) .ui-logo-dark {
+    display: initial;
+  }
+}

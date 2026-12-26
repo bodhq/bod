@@ -5,6 +5,7 @@ import {
   addDays,
   dateLabel,
   ErrorState,
+  ItemTitle,
   NavigationButton,
   Panel,
   PanelHeader,
@@ -13,6 +14,7 @@ import {
   usePermissions,
   useSchoolDay,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -21,14 +23,17 @@ import { useOverviewApis } from "../api";
 import { bySchoolDay } from "../day";
 import { useExtraLessons } from "../hooks/useDaySchedule";
 import { useWeek } from "../hooks/useWeek";
-import { Metrics } from "./Metrics";
 import { OverviewLink, OverviewList } from "./OverviewList";
 import { WeekChart, WeekPlaceholder } from "./WeekChart";
 
 type SchoolLesson = ScheduleLesson | ExtraPublicRead;
 
+function isExtraLesson(lesson: SchoolLesson): lesson is ExtraPublicRead {
+  return "status" in lesson;
+}
+
 function activeLesson(lesson: SchoolLesson) {
-  return ("status" in lesson ? lesson.status : lesson.change_type) !== "cancelled";
+  return (isExtraLesson(lesson) ? lesson.status : lesson.change_type) !== "cancelled";
 }
 
 export function SchoolWeek() {
@@ -62,7 +67,7 @@ export function SchoolWeek() {
   const review = pending.find((date) => date > week.selected) ?? pending[0];
   const counts = week.dates.map((date) => days.get(date)?.filter(activeLesson).length ?? 0);
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel stack="compact">
       <PanelHeader
         title={t("week.title")}
         description={t("week.range", { start: dateLabel(day), end: dateLabel(addDays(day, 6)) })}
@@ -74,7 +79,7 @@ export function SchoolWeek() {
         }
       />
       {schedule.isPending || extra.isPending ? (
-        <WeekPlaceholder />
+        <WeekPlaceholder chart />
       ) : schedule.isError ? (
         <ErrorState error={schedule.error} onRetry={schedule.refetch} />
       ) : extra.isError ? (
@@ -111,33 +116,37 @@ export function SchoolWeekContent({
   const { t } = useTranslation("overview");
   const active = selected.filter(activeLesson);
   const unresolved = active.filter((lesson) => !!lesson.unresolved_reasons?.length);
+  const modified = active.filter(
+    (item) => "change_type" in item && item.change_type === "modified",
+  ).length;
+  const extra = active.filter(isExtraLesson).length;
+  const cancelled = selected.length - active.length;
   const changes = `/app/timetable?view=changes&changesTab=lessons&changesFrom=${week.selected}`;
   return (
     <>
-      <WeekChart week={week} />
+      <WeekChart week={week} chart />
       <div className="overview-period">
-        <h3>{dateLabel(week.selected)}</h3>
+        <ItemTitle>{dateLabel(week.selected)}</ItemTitle>
         {substitute && <SectionLink href={changes}>{t("week.substitutions")}</SectionLink>}
       </div>
-      <Metrics
-        items={[
-          { label: t("week.lessons"), value: active.length },
-          {
-            label: t("week.modified"),
-            value: active.filter((item) => "change_type" in item && item.change_type === "modified")
-              .length,
-          },
-          { label: t("week.cancelled"), value: selected.length - active.length },
-          { label: t("week.unresolved"), value: unresolved.length },
-        ]}
-      />
+      <div className="overview-row-detail" aria-live="polite">
+        <ValueText emphasis>{t("week.count", { count: active.length })}</ValueText>
+        {unresolved.length > 0 && (
+          <ValueText tone="warning">{t("week.unresolved", { count: unresolved.length })}</ValueText>
+        )}
+        {extra > 0 && <ValueText>{t("week.extra", { count: extra })}</ValueText>}
+        {modified > 0 && <ValueText>{t("week.modified", { count: modified })}</ValueText>}
+        {cancelled > 0 && <ValueText>{t("week.cancelled", { count: cancelled })}</ValueText>}
+        {!extra && !modified && !cancelled && !unresolved.length && (
+          <ValueText>{t(active.length ? "week.unchanged" : "week.free")}</ValueText>
+        )}
+      </div>
       {substitute && unresolved.length > 0 && (
         <OverviewList>
           {unresolved.slice(0, 3).map((lesson) => {
-            const key =
-              "id" in lesson
-                ? `extra:${lesson.id}`
-                : `${lesson.timetable_entry_id}:${lesson.scheduled_date}`;
+            const key = isExtraLesson(lesson)
+              ? `extra:${lesson.id}`
+              : `${lesson.timetable_entry_id}:${lesson.scheduled_date}`;
             return (
               <OverviewLink
                 key={key}
@@ -149,9 +158,9 @@ export function SchoolWeekContent({
                     <span>{lesson.teacher_name}</span>
                   </>
                 }
-                label={t("id" in lesson ? "day.timetable" : "week.resolve")}
+                label={t(isExtraLesson(lesson) ? "day.timetable" : "week.resolve")}
                 href={
-                  "id" in lesson
+                  isExtraLesson(lesson)
                     ? `/app/timetable?den=${week.selected}&scheduleFor=${encodeURIComponent(`group:${lesson.group_id}`)}`
                     : `${changes}&focusLesson=${encodeURIComponent(key)}`
                 }

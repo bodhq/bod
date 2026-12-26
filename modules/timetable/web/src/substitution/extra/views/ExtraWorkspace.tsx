@@ -42,7 +42,7 @@ export function ExtraWorkspace() {
   );
   if (creating) return <ExtraForm onClose={() => setCreating(false)} />;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("extra.title")}

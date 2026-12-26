@@ -1,0 +1,101 @@
+import { DataPolicies } from "@core/system/components/DataPolicies";
+import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { render } from "../../render";
+
+const { load, save } = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
+vi.mock("@core/system/api", () => ({
+  systemQueries: { policies: () => ({ queryKey: ["policies"], queryFn: load, retry: false }) },
+  useSystemActions: () => ({ policy: save }),
+}));
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+const original = {
+  dataset: "core.audit",
+  purpose: "test",
+  lawful_basis: "test",
+  source: "source",
+  recipients: ["test"],
+  retention_rule: "base",
+  retention_days: 90,
+  configured: true,
+  revision: "old",
+};
+const latest = { ...original, source: "remote", retention_days: 120, revision: "new" };
+const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: "Uložit" });
+async function mount() {
+  const client = new QueryClient();
+  load.mockResolvedValueOnce([original]);
+  render(
+    <QueryClientProvider client={client}>
+      <ConfirmProvider>
+        <DataPolicies canManage />
+      </ConfirmProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Upravit pravidlo/ }));
+  fireEvent.change(screen.getByLabelText(/Účel zpracování/), { target: { value: "local" } });
+  return client;
+}
+it("keeps the policy draft on refetch failure and adopts independent changes without saving", async () => {
+  const client = await mount();
+  load.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([latest]);
+  await act(() => client.refetchQueries());
+  await screen.findByText(/Aktuální pravidlo nelze ověřit/);
+  expect(screen.getByDisplayValue("local")).toBeVisible();
+  expect(submit()).toBeDisabled();
+  await act(() => client.refetchQueries());
+  fireEvent.click(await screen.findByRole("button", { name: "Sloučit změny do návrhu" }));
+  expect(save).not.toHaveBeenCalled();
+  expect(screen.getByDisplayValue("120")).toBeVisible();
+  fireEvent.click(submit());
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      "core.audit",
+      expect.objectContaining({
+        purpose: "local",
+        source: "remote",
+        retention_days: 120,
+        expected_revision: "new",
+      }),
+    ),
+  );
+});
+it.each([
+  true,
+  false,
+])("keeps the retention rule and duration together after a conflict (local: %s)", async (local) => {
+  await mount();
+  fireEvent.change(screen.getByLabelText(/Pravidlo uchování a jeho počátek/), {
+    target: { value: "edited" },
+  });
+  load.mockResolvedValueOnce([latest]);
+  save.mockRejectedValueOnce(
+    Object.assign(new Error("conflict"), { reason: "stale_revision", status: 409 }),
+  );
+  fireEvent.click(submit());
+  await screen.findByText(/Obě verze mění/);
+  expect(submit()).toBeDisabled();
+  fireEvent.click(
+    screen.getByRole("button", { name: local ? /ponechat moje/ : /převzít hodnoty/ }),
+  );
+  expect(save).toHaveBeenCalledOnce();
+  fireEvent.click(submit());
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      "core.audit",
+      expect.objectContaining({
+        retention_rule: local ? "edited" : "base",
+        retention_days: local ? 90 : 120,
+        expected_revision: "new",
+        purpose: "local",
+        source: "remote",
+      }),
+    ),
+  );
+});

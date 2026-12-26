@@ -12,6 +12,7 @@ import {
   ErrorState,
   LoadingState,
   SelectionPicker,
+  Stack,
   today,
   useTranslation,
   workspaceKey,
@@ -168,7 +169,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : plan ? (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           {!!plan.added.length && <p>{t("members.added", { names: names(plan.added) })}</p>}
           {!!plan.removed.length && <p>{t("members.removed", { names: names(plan.removed) })}</p>}
           <p>
@@ -182,7 +183,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
             <p>{t("members.overlap", { names: names(plan.overlap_student_ids) })}</p>
           )}
           {!plan.confirmation_available && <p role="alert">{t("members.blocked")}</p>}
-        </div>
+        </Stack>
       ) : (
         !!ids.length && !valid && <p role="alert">{t("manual.invalid")}</p>
       )}

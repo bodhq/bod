@@ -46,12 +46,7 @@ export function ResourceCanvas({
             ) : isTextField(field.name) ? (
               <span className="ui-data-table-prose">{format(field, row[field.name], row)}</span>
             ) : (
-              <RecordValueContent
-                label={format(field, row[field.name], row)}
-                value={resource.getValue?.(field, row)}
-                tone={field.optionTones?.[String(row[field.name])]}
-                reference={!!field.reference}
-              />
+              <RecordValueContent resource={resource} field={field} row={row} format={format} />
             ),
         }))}
       />
@@ -95,10 +90,11 @@ export function ResourceCanvas({
                 <h3>{heading}</h3>
                 {row?.status != null && statusField && (
                   <RecordValueContent
-                    label={format(statusField, row.status, row)}
-                    value={resource.getValue?.(statusField, row)}
-                    tone={statusField.optionTones?.[String(row.status)]}
-                    emphasis
+                    resource={resource}
+                    field={statusField}
+                    row={row}
+                    format={format}
+                    variant="status"
                   />
                 )}
               </div>
@@ -109,10 +105,10 @@ export function ResourceCanvas({
                     <dd>
                       {row ? (
                         <RecordValueContent
-                          label={format(field, row[field.name], row)}
-                          value={resource.getValue?.(field, row)}
-                          tone={field.optionTones?.[String(row[field.name])]}
-                          reference={!!field.reference}
+                          resource={resource}
+                          field={field}
+                          row={row}
+                          format={format}
                         />
                       ) : (
                         <Skeleton variant="value" />

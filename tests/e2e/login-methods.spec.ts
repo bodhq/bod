@@ -61,10 +61,10 @@ for (const mfa of [true, false]) {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto(security);
     await page.getByRole("button", { name: /Zabezpečení a relace Přihlašování/ }).click();
-    await page.getByText("Historie přihlášení", { exact: true }).click();
+    await page.getByRole("link", { name: "Historie přihlášení", exact: true }).click();
     await expect(page.getByText("Nový prohlížeč")).toBeVisible();
     await page.getByRole("button", { name: /Zabezpečení a relace Historie přihlášení/ }).click();
-    await page.getByText("Přihlašování", { exact: true }).click();
+    await page.getByRole("link", { name: "Přihlašování", exact: true }).click();
     await page.getByRole("button", { name: "Přidat přístupový klíč" }).click();
     const dialog = page.getByRole("dialog");
     const factor = dialog.getByLabel("Ověřovací nebo záložní kód");
@@ -87,15 +87,24 @@ test("login offers only configured alternatives and allows returning to password
 }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(anonymous));
   await page.goto("/login");
-  await expect(page.getByText("Přihlásit se přístupovým klíčem")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Použít přístupový klíč" })).toBeVisible();
   await expect(page.locator("input[name=username]")).toHaveAttribute(
     "autocomplete",
     "username webauthn",
   );
   await expect(page.getByText("Odkaz e-mailem")).toHaveCount(0);
   await page.getByText("Jiné přihlášené zařízení").click();
-  await expect(page.getByText("Zobrazit kód")).toBeDisabled();
+  const panel = page.locator(".login-panel");
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await panel.boundingBox();
+  await page.getByText("Zobrazit kód").click();
+  await expect(page.getByLabel("Uživatelské jméno")).toHaveAccessibleDescription(
+    "Zadejte uživatelské jméno.",
+  );
+  expect(await panel.boundingBox()).toEqual(initial);
   await page.getByLabel("Uživatelské jméno").fill("teacher");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  expect(await panel.boundingBox()).toEqual(initial);
   await expect(page.getByText("Zobrazit kód")).toBeEnabled();
   await page.getByText("Zpět k přihlašovacím údajům").click();
   await expect(page.locator("input[name=password]")).toBeVisible();

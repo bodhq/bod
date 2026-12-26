@@ -1,4 +1,4 @@
-import { QrCode, useTranslation } from "@bod/core";
+import { PanelHeader, QrCode, useTranslation } from "@bod/core";
 import { memo } from "react";
 
 // pro pozvanku hostitele. vedle QR vzdy ponech i dostupny kod kola.
@@ -19,8 +19,11 @@ export const LiveInvite = memo(function LiveInvite({
   return (
     <div className="live-invite">
       <div className="live-invitation">
-        <h2 data-long={title.length > 32}>{title}</h2>
-        <p>{t(code ? "game.scan" : "game.scanOnly")}</p>
+        <PanelHeader
+          variant="intro"
+          title={title}
+          description={t(code ? "game.scan" : "game.scanOnly")}
+        />
         {code && (
           <div className="live-code">
             <span>{t("activity.joinCode")}</span>

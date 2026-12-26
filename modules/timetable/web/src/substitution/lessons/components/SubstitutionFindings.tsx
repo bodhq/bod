@@ -1,6 +1,6 @@
 import type { SubstitutionPreview } from "@bod/api-client/types.gen";
 
-import { DisclosureSummary, dateLabel, useTranslation } from "@bod/core";
+import { DisclosureSummary, dateLabel, ItemTitle, Stack, useTranslation } from "@bod/core";
 
 import { PlanningIssues } from "../../../planning/analysis/components/PlanningIssues";
 
@@ -16,7 +16,7 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
   const existingErrors = changes.existing.filter((issue) => issue.severity === "error");
   const existingWarnings = changes.existing.filter((issue) => issue.severity !== "error");
   return (
-    <div className="ui-stack">
+    <Stack>
       {!!preview.checked_dates?.length && (
         <p>
           {t("substitute.checkedDates", {
@@ -26,31 +26,31 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
       )}
       {(changes.introduced.length > 0 ||
         (preview.can_apply && !preview.agenda_impacts?.length)) && (
-        <div className="ui-stack">
-          <h3>{t("substitute.newFindings")}</h3>
+        <Stack>
+          <ItemTitle>{t("substitute.newFindings")}</ItemTitle>
           {changes.introduced.length ? (
             <PlanningIssues issues={errorsFirst(changes.introduced)} />
           ) : preview.can_apply ? (
             <p>{t("substitute.noNewFindings")}</p>
           ) : null}
-        </div>
+        </Stack>
       )}
       {!!existingErrors.length && (
-        <div className="ui-stack">
-          <h3>{t("substitute.existingErrors")}</h3>
+        <Stack>
+          <ItemTitle>{t("substitute.existingErrors")}</ItemTitle>
           <p>{t("substitute.existingErrorsHint")}</p>
           <PlanningIssues issues={existingErrors} />
-        </div>
+        </Stack>
       )}
       {!!existingWarnings.length && (
         <details>
           <DisclosureSummary>
             {t("substitute.existingFindings", { count: existingWarnings.length })}
           </DisclosureSummary>
-          <div className="ui-stack">
+          <Stack>
             <p>{t("substitute.existingFindingsHint")}</p>
             <PlanningIssues issues={existingWarnings} />
-          </div>
+          </Stack>
         </details>
       )}
       {!!changes.resolved.length && (
@@ -61,6 +61,6 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
           <PlanningIssues issues={changes.resolved} resolved />
         </details>
       )}
-    </div>
+    </Stack>
   );
 }

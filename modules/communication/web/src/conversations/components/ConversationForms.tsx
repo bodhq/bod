@@ -1,6 +1,7 @@
 import type { ConversationView } from "@bod/api-client";
 
 import {
+  BackButton,
   Button,
   ErrorState,
   Input,
@@ -10,7 +11,7 @@ import {
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, ArrowRight, UsersRound } from "lucide-react";
+import { ArrowRight, UsersRound } from "lucide-react";
 import { useState } from "react";
 
 import { AccessReview } from "../../people/components/AccessReview";
@@ -66,12 +67,11 @@ export function ConversationForm({
           )
         }
         leading={
-          <NavigationButton
-            aria-label={t(mode === "group" ? "chat.friends" : "backToConversations")}
+          <BackButton
+            iconOnly
+            label={t(mode === "group" ? "chat.friends" : "backToConversations")}
             onClick={mode === "group" ? () => setMode("direct") : onClose}
-          >
-            <ArrowLeft size={18} />
-          </NavigationButton>
+          />
         }
       />
       <div className="communication-directory-body communication-start">

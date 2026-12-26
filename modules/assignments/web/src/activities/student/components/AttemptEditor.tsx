@@ -9,6 +9,7 @@ import {
   PanelHeader,
   ProgressMeter,
   RecordAttachments,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
@@ -41,7 +42,7 @@ export function AttemptEditor({
   const expired = Date.parse(activity.due_at) <= Date.now();
   const readOnly = attempt.status === "submitted" || expired;
   const questions = (
-    <div className="ui-stack">
+    <Stack>
       <RecordAttachments
         sourceType="activity_versions"
         sourceId={activity.id}
@@ -123,11 +124,11 @@ export function AttemptEditor({
               )}
             </>
           )}
-    </div>
+    </Stack>
   );
   if (readOnly)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           title={activity.title}
           actions={

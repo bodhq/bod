@@ -1,0 +1,86 @@
+@layer components {
+  .ui-select-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--control-gap);
+    text-align: start;
+    cursor: var(--cursor-link, pointer);
+  }
+  /* navigacni volba zabira jen sirku popisku, formularova cele pole */
+  .ui-field:has(> .ui-field-body > .ui-select-control.ui-navigation-button) {
+    width: fit-content;
+    max-width: 100%;
+  }
+  .ui-select-control.ui-navigation-button {
+    font-size: var(--bod-type-small);
+  }
+  .ui-select-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-select-control > svg + .ui-select-value {
+    flex: 1;
+  }
+  @container (width < 10rem) {
+    .ui-select-control.ui-navigation-button > svg:first-child {
+      display: none;
+    }
+  }
+  .ui-select-control > svg {
+    flex-shrink: 0;
+  }
+  svg.ui-menu-chevron {
+    width: var(--icon-control);
+    height: var(--icon-control);
+    color: var(--color-text-secondary);
+    transition: transform var(--bod-motion-control) var(--bod-easing-settle);
+  }
+  [aria-expanded="true"] > .ui-menu-chevron {
+    color: var(--color-brand-accessible);
+    transform: rotate(180deg);
+  }
+  .ui-select-positioner {
+    z-index: var(--layer-popup);
+    max-width: min(var(--available-width, 100vw), calc(100vw - 2 * var(--popup-inset)));
+  }
+  .ui-select-popup {
+    --focus-scroll-margin: var(--bod-space-1);
+    --page-scroll-start: 0px;
+    --save-bar-height: 0px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--bod-space-1);
+    width: max(var(--anchor-width), 16rem);
+    max-width: min(var(--available-width, 100vw), calc(100vw - 2 * var(--popup-inset)));
+    max-height: min(var(--available-height), 24rem);
+    padding: var(--menu-inset);
+    overflow: hidden;
+  }
+  /* filtr je zahlavi otevreneho vyberu, dve sousedni obruby by ukazovaly dva fokusy */
+  .ui-select-popup > .ui-search-control > .ui-control {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  :where(:root:not([data-pointer-focus]))
+    .ui-select-popup
+    > .ui-search-control:focus-within::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--control-padding-x);
+    inset-block-end: 0;
+    pointer-events: none;
+    height: var(--focus-ring-width);
+    background: var(--control-focus);
+  }
+  .ui-select-popup[data-variant="navigation"] {
+    width: max(var(--anchor-width), 11rem);
+  }
+  .ui-select-popup[data-categories] {
+    width: max(var(--anchor-width), 24rem);
+    max-height: min(var(--available-height), 30rem);
+  }
+}

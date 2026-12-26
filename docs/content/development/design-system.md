@@ -9,6 +9,49 @@ Webové agendy importují komponenty z [veřejného rozhraní `@bod/core`](../..
 Než vytvoříte vlastní ovládací prvek, projděte [knihovnu komponent](../../../packages/core-web/src/ui/).
 Pravidla školní agendy, překlady a volání API zůstávají u vlastníka obrazovky.
 
+## Galerie komponent
+
+Spusťte vývojový server příkazem `pnpm web:dev` a otevřete
+[galerii rozhraní](http://localhost:3000/app/dev/ui). Obsahuje skutečné
+ovladače, ukázku stejného obsahu v kartě a volném panelu i navigaci
+s přepínáním pohledů a průchodem kroky. V části Záznamy můžete porovnat
+odkaz na sekci, řádek otevírající detail, rozbalení na místě a výběr v tabulce.
+
+Při změně kategorie ponechte okolní rozložení v klidu. Změnu vyznačte
+na aktivní volbě. Pro přechod do jiné sekce použijte `SectionLink`, pro
+zobrazení obsahu na místě použijte `DisclosureSummary` uvnitř `details`.
+
+V náhledu můžete dočasně změnit motiv, akcent, zaoblení,
+hustotu a omezení pohybu. Galerie se do produkčního sestavení nezahrnuje.
+
+Při úpravě společného prvku porovnejte jeho varianty vedle sebe.
+Zkontrolujte i ovládání klávesnicí, dlouhé názvy a zobrazení na úzké
+obrazovce. Nakonec změnu ověřte v agendě, kde se prvek používá.
+
+## Kde hledat komponentu a její styly
+
+Začněte názvem komponenty ve veřejném vstupu. Soubor může exportovat celou rodinu prvků. Třídu z JSX pak vyhledejte v `packages/core-web/src/ui/styles`. Adresáře odpovídají oblastem v `ui`. [Vstupní stylopis](../../../packages/core-web/src/styles.css) určuje pořadí načítání.
+
+| Co upravujete | Komponenta v `ui/` | Styly v `ui/styles/` |
+| --- | --- | --- |
+| Nadpis položky nebo panelu | `layout/Panel.tsx` exportuje `ItemTitle` i `PanelHeader` | `layout/panel-header.css`, rozměry textového bloku v `layout/panel-header-copy.css` |
+| Seznam a detail | `layout/MasterDetail.tsx`, chování v `layout/hooks/` | `layout/master-detail.css` |
+| Nabídka s výběrem | `forms/Select.tsx` | `forms/select.css` a `forms/select-options.css` |
+| Tabulka a vodicí linky řádků | `layout/DataTable.tsx` | `layout/data-table.css` a `layout/row-guides.css` |
+
+Před přidáním varianty vyhledejte i stávající použití. Například z kořene repozitáře spustíte `rg -n 'ItemTitle|ui-item-title' packages/core-web/src modules apps/web/src`.
+
+Sdílejte prvky se stejným účelem a ovládáním. Kód pro měření plochy nebo návrat fokusu patří do háčku u komponenty. Pravidla pro formátování polí záznamu sdílí přehled i detail přes `records/components/RecordValueContent.tsx`. Základní komponenta `ValueText` tak nemusí znát strukturu záznamu.
+
+U specifických vizualizací začněte ve stylopisu modulu. [Komunikace](../../../modules/communication/web/src/styles.css) rozděluje pravidla podle částí obrazovky. [Mřížka rozvrhu](../../../modules/timetable/web/src/grid/grid.css) odděluje týdenní tabulku, denní pohled, obsah hodin a editor.
+
+## Vizuální hierarchie
+
+- **Akcent** označuje vybranou agendu v hlavní navigaci, dnešní den a primární akci. Vždy kombinujte `--color-brand-base` s `--color-brand-text`, aby změna akcentu zachovala správnou barvu popisku. Pro drobné ikony na světlém podkladu využijte `--color-brand-accessible`.
+- **Plocha** seskupuje související obsah. Pro souvislý seznam a tabulku používáme `--surface-raised` jednou kolem celé skupiny. Uvnitř stačí odstup nebo oddělení řádku podle uživatelských předvoleb. Pole používají `--surface-inset`.
+- **Orientace** vychází z názvu stránky, nadpisu oddílu a názvu položky. Tyto úrovně odpovídají `PanelHeader variant="page"`, běžnému `PanelHeader` a `ItemTitle`. Pro odkaz z nadpisu do agendy použijte `SectionLink`. Pro přepínač úprav rozložení slouží `CustomizeButton`.
+- **Sklo** v `BrandHeader` tvoří podklad kolem hodin. Zachovejte samostatnou volbu pro jeho skrytí. Vysoký kontrast a omezení průhlednosti sklo vypnou, omezení pohybu ponechá statický motiv. U tabulek a formulářů ponechte klidné pozadí.
+
 ## Rozložení
 
 | Potřeba | Komponenty |
@@ -24,7 +67,9 @@ Pro hlavní nadpis obrazovky použijte `<PanelHeader variant="page">` uvnitř
 Pod hlavičku patří `PanelToolbar` s hledáním a filtry. Pokud mají pole popisky
 a sousedí s tlačítky, zarovnejte je pomocí `align="end"`. Pro oddíly ponechte
 výchozí `PanelHeader`, pro jejich podnadpisy použijte `level="h3"`. Samostatný
-nadpis položky bez akcí může použít `<h3 className="ui-item-title">`.
+nadpis položky bez akcí patří do `ItemTitle`. Pro název skupiny řádků, třeba
+patra budovy nebo skupiny kontaktů, použijte `<ItemTitle group>`. Obě varianty
+používají úroveň `h3` pod nadpisem oddílu.
 Vizuální hierarchii určuje účel nadpisu bez ohledu na počet obalových prvků.
 `ModuleLayout` již poskytuje hlavní nadpis dokumentu pro čtečky.
 
@@ -70,6 +115,60 @@ Pro přechod na jinou obrazovku použijte odkaz.
 - Při výběru přílohy předejte `RecordSourceSelect` povolená ID, možnosti a případný dotaz přes `query`. Agenda zajišťuje oprávnění a sestaví popis.
 - Název ovladače odvozujte z viditelného textu. Další kontext připojte přes `aria-describedby` nebo `aria-description`. Samostatné ikoně dejte lokalizovaný název.
 - Pro bublinové nápovědy používejte `Tooltip`. Komponenty `Button`, `NavigationButton` a `Link` do něj předávají vlastnost `title` automaticky. Na HTML prvcích nativní `title` vynechte. U obrázků zachovejte alternativní text v `alt`.
+
+## Výběr ze seznamu a detail
+
+Pro seznam vedle detailu použijte `MasterDetail`. Navigaci sestavte ze
+`SelectionList` s popiskem a řádků `PaneItem`. Pro vlastní obsah řádku použijte
+`li` a uvnitř `SelectionButton variant="list"`. Další akce patří vedle tlačítka,
+aby zůstaly samostatně dosažitelné. Pro načítání se stejným rozložením slouží
+`AsyncList layout="selection"`. K porovnání údajů ve sloupcích použijte `DataTable`.
+
+Na úzké obrazovce se po otevření detailu přesune fokus na prvek s
+`data-pane-focus`, obvykle na tlačítko návratu. Vlastní spouštěč detailu označte
+`data-pane-trigger`. Při návratu dostane fokus původní řádek, pokud je stále
+dostupný. Jinak má přednost dostupný prvek označený `data-pane-focus`
+a poté první dostupný spouštěč.
+
+## Rozložení polí a filtrů
+
+Pro související pole použijte `FormGrid`. Pole se vejdou nejvýše do dvou sloupců.
+Počet sloupců určuje šířka dostupná uvnitř formuláře. Pro řadu nezávislých filtrů
+použijte `<FormGrid layout="filters">`. Pro společný popisek nebo zakázání
+celé skupiny předejte `as="fieldset"` a vložte `legend`. Ponechte pole přímo
+v mřížce, aby se vstupy zarovnaly i při delším popisku nebo chybě pod polem.
+
+Do `PanelToolbar align="end"` vložte skupinu polí a související akce.
+Varianta `compact` zmenší mezery mezi ovladači, jejich dotyková plocha zůstává stejná.
+
+## Rozestupy a Tailwind
+
+Pro svislé rozestupy mezi sekcemi použijte `Stack`. V jedné sekci se hodí
+`spacing="compact"`, u souvisejících ovladačů `spacing="related"` a u názvu
+s krátkou hodnotou `spacing="label"`. Pokud už obsah obaluje panel, stačí
+`<Panel stack>` nebo `<Panel stack="compact">`. Nevkládejte další obal jen kvůli mezerám.
+
+```tsx
+<Panel stack>
+  <PanelHeader title={title} />
+  <Stack spacing="related">
+    <Inline spread>
+      <ItemTitle>{name}</ItemTitle>
+      <ValueText tone={tone}>{status}</ValueText>
+    </Inline>
+    <SupportingText>{description}</SupportingText>
+  </Stack>
+</Panel>
+```
+
+- **Kompozice obrazovky.** Krátké hodnoty na jednom řádku skládá `Inline`. Při nedostatku místa se zalomí. Pro skupinu akcí použijte `PanelToolbar`, pro dvojici polí `FormGrid` a pro doprovodný text `SupportingText`. Stavové hlášení i nadále potřebuje odpovídající roli.
+- **Tailwind 4.** Jednoduché vlastnosti uvnitř společného prvku zapisujte jako úplné názvy utilit. Odstupy a barvy odvozujte od tokenů z `ui/styles/tokens.css`. Varianty vybírejte z hotových řetězců, aby je sestavení našlo. Nepřepisujte v agendě vzhled tlačítka nebo panelu utilitami.
+- **CSS.** Závislosti na dostupném prostoru, hustotě, stavu ovládání, motivu a přístupnosti patří ke komponentě v příslušné oblasti `ui/styles`. Geometrii výukové mřížky vlastní rozvrh. Jednu vlastnost daného stavu definujte na jednom místě.
+- **Samostatné sestavení.** Jádro načítá téma a základní styly jednou. Modul, který používá vlastní utility, musí zahrnout svůj zdroj přes `@source` a odkaz na téma přes `@reference`, viz [vstup rozvrhu](../../../modules/timetable/web/src/styles.css). Modul složený jen ze společných komponent nepotřebuje vlastní kopii Tailwindu.
+
+## Navigace na telefonu
+
+Když má `ModuleLayout` jednu navigaci s aktivní položkou, přesune její ovladač do horní lišty. Odkazy zůstávají u obsahu. Po otevření přejde fokus do seznamu, Escape jej vrátí na tlačítko. Při více navigacích ponechte každé vlastní název. Pro místní přepnutí dat používejte `ChoiceGroup`. Pro rozbalení v toku stránky s návratem fokusu slouží `useDisclosureDismiss`.
 
 ## Výběr postupu
 
@@ -128,10 +227,28 @@ Pro místní data použijte `MoreRows` a zobrazte
 posuvu i výběr. Hromadné akce musí popsat, zda zahrnují načtené položky,
 ruční výběr nebo všechny výsledky filtru.
 
+## Aktivní pole
+
+Pro vstup textu použijte `Input`, pro samostatné hledání `Input type="search"`.
+Textové pole při psaní a výběrové pole s otevřenou nabídkou sdílejí
+zvýraznění v `forms/input.css`. U výběru ho řídí `aria-expanded`, protože
+fokus se může přesunout do nabídky. Filtr uvnitř nabídky tvoří její záhlaví.
+Vybranou položku označuje zatržítko, podklad sleduje pohyb po seznamu.
+
 ## Volba způsobu otevření
 
-Stejnou úlohu otevírejte ze všech míst stejně. Výběr hodnoty a nabídku
-akcí umístěte do `Popover`, změnu jediného údaje přímo k hodnotě.
+Stejnou úlohu otevírejte ze všech míst stejně. Pro výběr hodnoty použijte
+`Select`, pro seznam akcí `ActionDropdown`. Vlastní obsah, třeba vyhledávání
+s filtry, patří do `Popover`. Předejte jeho vlastnosti spouštěči
+`NavigationButton` a u textového tlačítka s nabídkou použijte `menuChevron`.
+Směr šipky řídí `aria-expanded`. U větví stromu ponechte vlastní indikátor.
+
+Výšku polí a tlačítek určuje hustota rozhraní. Delší text může ovladač
+zvýšit. V modulu nepřidávejte pevnou výšku ani posun nabídky. Nabídka
+se při nedostatku místa může otevřít nad tlačítkem a dlouhý obsah se
+posouvá uvnitř. Po zavření klávesou Escape vraťte fokus na spouštěč.
+
+Změnu jediného údaje umístěte přímo k hodnotě.
 Pro náhled detailu vedle seznamu použijte `Dialog` s `placement="end"`
 a `showCancel`. Potvrzení a krátké úpravy patří do běžného dialogu.
 Nevkládejte další dialog do otevřeného dialogu.

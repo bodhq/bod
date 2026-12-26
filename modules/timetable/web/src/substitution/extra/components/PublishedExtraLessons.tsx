@@ -7,7 +7,7 @@ export function PublishedExtraLessons({ rows }: { rows: ExtraPublicRead[] }) {
   const can = usePermissions();
   if (!rows.length) return null;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t(
           can("timetable.edit") || can("timetable.substitute")

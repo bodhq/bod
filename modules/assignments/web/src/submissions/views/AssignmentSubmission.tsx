@@ -17,6 +17,7 @@ import {
   queryContent,
   RecordAttachments,
   RecordRow,
+  Stack,
   Textarea,
   TextContent,
   toast,
@@ -68,7 +69,7 @@ export function SubmissionDetail({
     canReturn &&
     (submission.workflow_status === "submitted" || submission.workflow_status === "reviewed");
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
         <PanelHeader
           variant="page"
@@ -114,7 +115,7 @@ export function SubmissionDetail({
           locked={locked}
           onEditingChange={setGrading}
         />
-        <div className="ui-stack">
+        <Stack>
           {editing ? (
             <FeedbackForm
               submission={submission}
@@ -122,7 +123,7 @@ export function SubmissionDetail({
               onClose={() => edit(false)}
             />
           ) : (
-            <Panel className="ui-stack">
+            <Panel stack>
               <PanelHeader title={t("board.feedbackFor", { number: submission.attempt })} />
               {submission.feedback && (
                 <DetailSection title={t("attempts.latestFeedback")}>
@@ -189,9 +190,9 @@ export function SubmissionDetail({
               <LoadMore {...history.continuation} />
             </Panel>
           )}
-        </div>
+        </Stack>
       </ContentColumns>
-    </div>
+    </Stack>
   );
 }
 function FeedbackForm({

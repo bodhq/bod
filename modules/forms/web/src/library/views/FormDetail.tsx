@@ -2,6 +2,7 @@ import type { FormVersionRead, ResponseRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  BackButton,
   Button,
   DateText,
   DetailList,
@@ -18,6 +19,7 @@ import {
   RecordAttachments,
   RecordShareButton,
   Skeleton,
+  Stack,
   useAuthUser,
   useConfirm,
   usePermissions,
@@ -27,7 +29,7 @@ import {
   ValueText,
   ViewSwitcher,
 } from "@bod/core";
-import { ArrowLeft, ChartBar, ChevronRight, ClipboardList, Settings, Users } from "lucide-react";
+import { ChartBar, ChevronRight, ClipboardList, Settings, Users } from "lucide-react";
 import { useState } from "react";
 
 import { FormDraftEditor } from "../../authoring/components/FormDraftEditor";
@@ -99,8 +101,8 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
         />
       );
     return (
-      <div className="ui-stack">
-        <Panel className="ui-stack">
+      <Stack>
+        <Panel stack>
           <PanelHeader
             variant="page"
             title={form.title}
@@ -178,12 +180,12 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
             </Button>
           </div>
         </Panel>
-      </div>
+      </Stack>
     );
   }
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={form.title}
@@ -197,10 +199,8 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
             </ValueGroup>
           }
           actions={
-            <div className="page-actions">
-              <NavigationButton title={t("back")} aria-label={t("back")} onClick={onClose}>
-                <ArrowLeft aria-hidden="true" />
-              </NavigationButton>
+            <>
+              <BackButton iconOnly label={t("back")} onClick={onClose} />
               {form.can_manage && form.status === "draft" && (
                 <>
                   <Button variant="secondary" onClick={() => setEditingDraft(true)}>
@@ -230,7 +230,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
                     {t("library.export")}
                   </Button>
                 )}
-            </div>
+            </>
           }
         />
         {form.can_manage && (
@@ -377,7 +377,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
       {(!form.can_manage || tab === "settings") && (
         <FormContext key={form.id} form={form} onEdit={() => setLinkingContext(true)} />
       )}
-    </div>
+    </Stack>
   );
 }
 

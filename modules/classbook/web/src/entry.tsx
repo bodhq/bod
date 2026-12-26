@@ -22,6 +22,13 @@ export default {
       `/app/classbook?view=${role === "student" || role === "parent" ? "excuses" : "decide"}&request=${encodeURIComponent(id)}`,
     "classbook.excuse-placeholder": ExcuseRequestLoading,
     "timetable.lesson-detail": ScheduledLessonDetail,
+    "access.correction-events": {
+      classbook_entries: [
+        "classbook.corrected",
+        "classbook.actual_lesson_linked",
+        "classbook.extra_lesson_linked",
+      ],
+    },
     "access.role-help": RoleHelp,
   },
 } satisfies FrontendModule;

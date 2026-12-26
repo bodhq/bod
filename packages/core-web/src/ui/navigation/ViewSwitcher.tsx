@@ -38,32 +38,45 @@ export function ViewSwitcher({
       : undefined,
   );
   const compactPreference = useContext(NavigationIconsOnly);
-  const iconsOnly = compactPreference && items.every((item) => item.icon);
+
   return (
-    <ResponsiveNavigation label={label} current={items.find((item) => item.id === value)?.title}>
-      <nav
-        ref={nav}
-        aria-label={label}
-        className="nav-list"
-        data-orientation="horizontal"
-        data-icons-only={iconsOnly || undefined}
-      >
-        {items.map(({ id, title, icon: Icon }) => (
-          <Tooltip key={id} label={title} disabled={!iconsOnly} side="bottom">
-            <button
-              tabIndex={0}
-              type="button"
-              className="nav-link"
-              aria-pressed={value === id}
-              aria-label={iconsOnly ? title : undefined}
-              onClick={() => onChange(id)}
-            >
-              {Icon && <Icon className="size-(--icon-control) shrink-0" aria-hidden="true" />}
-              <span className="nav-label">{title}</span>
-            </button>
-          </Tooltip>
-        ))}
-      </nav>
+    <ResponsiveNavigation
+      count={items.length}
+      label={label}
+      current={items.find((item) => item.id === value)?.title}
+    >
+      {(close) => {
+        const iconsOnly = !close && compactPreference && items.every((item) => item.icon);
+        return (
+          <nav
+            ref={close ? undefined : nav}
+            aria-label={label}
+            className="nav-list"
+            data-orientation={close ? "vertical" : "horizontal"}
+            data-icons-only={iconsOnly || undefined}
+          >
+            {items.map(({ id, title, icon: Icon }) => (
+              <Tooltip key={id} label={title} disabled={!iconsOnly} side="bottom">
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className="nav-link"
+                  aria-pressed={value === id}
+                  aria-label={iconsOnly ? title : undefined}
+                  data-initial-focus={close && value === id ? true : undefined}
+                  onClick={() => {
+                    close?.();
+                    onChange(id);
+                  }}
+                >
+                  {Icon && <Icon className="size-(--icon-control) shrink-0" aria-hidden="true" />}
+                  <span className="nav-label">{title}</span>
+                </button>
+              </Tooltip>
+            ))}
+          </nav>
+        );
+      }}
     </ResponsiveNavigation>
   );
 }

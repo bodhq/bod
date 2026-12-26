@@ -12,6 +12,7 @@ import {
   DateText,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
@@ -63,7 +64,7 @@ export function StudentIdentityView({ student, close }: Props) {
     );
   if (schools.isSuccess && !schools.data.length) return <SetupSchool close={close} />;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={name}
@@ -113,7 +114,7 @@ function SetupSchool({ close }: Pick<Props, "close">) {
       <OrganizationForm onClose={() => create(false)} />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("identity.setup")}
         description={t("identity.setupHint")}
@@ -197,7 +198,7 @@ function StudentRecords({ change, ...props }: Scope & { change?: () => void }) {
     );
   }
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("identity.chooseRecord")}
@@ -314,7 +315,7 @@ function IdentityForm({
       )}
       <PersonalIdField value={value} onChange={setValue} />
       {!previous && (
-        <div className="ui-form-grid">
+        <FormGrid>
           <Input
             label={t("report.part")}
             value={part}
@@ -324,7 +325,7 @@ function IdentityForm({
             onChange={(e) => setPart(e.target.value)}
           />
           <DatePicker label={t("report.from")} required value={from} onChange={setFrom} />
-        </div>
+        </FormGrid>
       )}
       <Input
         label={t("report.source")}

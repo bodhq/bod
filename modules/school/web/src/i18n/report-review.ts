@@ -1,6 +1,20 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "review.breakStart": "Začátek přerušení",
+  "review.months": "Měsíce přerušení",
+  "review.periodMonths": "Celé měsíce {{full}}, započaté {{touched}}",
+  "review.totalMonths": "Započaté měsíce od nástupu podle historie (orientačně)",
+  "review.longBreak": "Přerušení přesahuje 24 měsíců. Před podáním ověřte data a podklady.",
+  "review.departureDuringBreak":
+    "Studium skončilo během přerušení. Před podáním ověřte datum ukončení a příznak PRIZN_ST.",
+  "review.concurrentChanges":
+    "Obor a forma studia se změnily ve stejný den. Ověřte obě změny a hlavní důvod v navazující větě.",
+  "review.ambiguousTransition":
+    "Ověřte pořadí změn stavu studia. Přerušení nelze jednoznačně přiřadit.",
+  "review.overlappingBreaks": "Mezi dvěma přerušeními chybí záznam o návratu. Ověřte jejich data.",
+  "review.missingBreak": "Před návratem chybí záznam o přerušení studia.",
+  "review.loadFullHistory": "Pro kontrolu návaznosti událostí načtěte celou historii.",
   "review.relatedEvent": "Souvisí s nálezem",
   "review.moreEvents": "Další související události hledejte níže. Zbývá dohledat {{count}}.",
   "review.interruptionMonths":
@@ -15,6 +29,8 @@ export const cs = {
   "review.file": "Soubor",
   "review.manageAccess":
     "V původním režimu zahrnuje správa matriky i výkazy a stažení XML s rodnými čísly. V odděleném režimu správce přiděluje práva k výkazům zvlášť.",
+  "review.exportAccess":
+    "Toto oprávnění umožní stáhnout výkaz XML včetně rodných čísel i bez práva číst jednotlivé záznamy. Přidělte ho jen osobám pověřeným exportem.",
   "review.expertAccess": "Odborník potřebuje také platné pověření pro konkrétní školu.",
   "review.studyChanged":
     "Událost se mezitím změnila. Vraťte se do průběhu studia a zkontrolujte aktuální záznam.",
@@ -45,6 +61,21 @@ export const cs = {
 } as const;
 
 export const en = {
+  "review.breakStart": "Interruption started",
+  "review.months": "Months of interruption",
+  "review.periodMonths": "Full months {{full}}, calendar months touched {{touched}}",
+  "review.totalMonths": "Distinct months touched since admission (estimate from history)",
+  "review.longBreak":
+    "This interruption exceeds 24 months. Check dates and documentation before filing.",
+  "review.departureDuringBreak":
+    "The student left during an interruption. Check the end date and PRIZN_ST before submission.",
+  "review.concurrentChanges":
+    "The field and mode of study changed on the same day. Check both changes and the main reason in the following record.",
+  "review.ambiguousTransition":
+    "Check the order of study status changes. The interruption cannot be matched reliably.",
+  "review.overlappingBreaks": "No resumption is recorded between interruptions. Check the dates.",
+  "review.missingBreak": "No interruption is recorded before this resumption.",
+  "review.loadFullHistory": "Load the full history to check how the events relate.",
   "review.relatedEvent": "Related to this finding",
   "review.moreEvents":
     "Look further down the history for related events. Still to locate {{count}}.",
@@ -60,6 +91,8 @@ export const en = {
   "review.file": "File",
   "review.manageAccess":
     "In legacy mode, registry management includes reports and XML downloads containing national IDs. In split mode, report permissions are granted separately.",
+  "review.exportAccess":
+    "This permission allows XML reports containing national IDs to be downloaded even without access to individual records. Grant it only to designated exporters.",
   "review.expertAccess": "The reviewer also needs a current assignment for the school.",
   "review.studyChanged":
     "The event has changed. Return to the study history and check the current record.",

@@ -10,6 +10,8 @@ import {
   LoadingState,
   LoadMore,
   SelectionButton,
+  SelectionList,
+  Stack,
   Tooltip,
   useAuthUser,
   useExtension,
@@ -66,7 +68,7 @@ export function SharedItems({
       ) : !rows.length ? (
         <EmptyState title={t("shared.empty")} />
       ) : (
-        <ul className="ui-plain-list ui-selection-list">
+        <SelectionList>
           {rows.map((item) => {
             const Icon = icons[item.kind];
             const label =
@@ -95,7 +97,7 @@ export function SharedItems({
               </li>
             );
           })}
-        </ul>
+        </SelectionList>
       )}
       <LoadMore
         loaded={items.data?.pages.length ?? 0}
@@ -141,7 +143,7 @@ function WorkLink({ item }: { item: ChannelWork }) {
       ? `/app/assignments?assignmentArea=live&liveSession=${encodeURIComponent(item.live_session_id)}`
       : target;
   return (
-    <div className="ui-stack">
+    <Stack>
       <strong>{item.display_title}</strong>
       {item.context?.due_at && <DateText value={item.context.due_at} includeTime />}
       {href?.startsWith("/app/") && (
@@ -155,6 +157,6 @@ function WorkLink({ item }: { item: ChannelWork }) {
           )}
         </Link>
       )}
-    </div>
+    </Stack>
   );
 }

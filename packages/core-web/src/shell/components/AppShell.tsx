@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 
 import { Menu } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { usePathname } from "../../routing";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { BreadcrumbsProvider } from "../../ui/navigation/PageBreadcrumbs";
+import { MobileNavigationTarget } from "../../ui/navigation/ResponsiveNavigation";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { useShellLayout } from "../hooks/useShellLayout";
 import {
@@ -37,7 +38,7 @@ export function AppShell({
   const { t } = useTranslation();
   const pathname = usePathname();
   const restricted = !!useAuthUser()?.must_change_password;
-  const { screen, collapsed, drawer, open, close, toggle } = useShellLayout(pathname);
+  const { frame, screen, collapsed, drawer, open, close, toggle } = useShellLayout(pathname);
   const links = useMemo(
     () => shellNavigation(navigation, restricted, t("nav.overview")),
     [navigation, restricted, t],
@@ -46,11 +47,13 @@ export function AppShell({
     () => [...pageBreadcrumbs(pathname, false, links.items), ...(breadcrumbs ?? [])],
     [pathname, links, breadcrumbs],
   );
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const title = shellTitle(pathname, links.items);
   return (
     <ShellCommands navigation={links.items} pending={navigationPending}>
       <BreadcrumbsProvider items={trail}>
         <ShellFrame
+          ref={frame}
           collapsed={collapsed}
           before={
             <a tabIndex={0} href="#main-content" className="skip-link">
@@ -69,6 +72,7 @@ export function AppShell({
           }
           header={
             <MobileBar
+              navigationRef={screen === "phone" ? setTarget : undefined}
               title={title}
               pending={navigationPending && !title}
               menu={
@@ -108,7 +112,9 @@ export function AppShell({
             </>
           }
         >
-          {children}
+          <MobileNavigationTarget.Provider value={screen === "phone" ? target : null}>
+            {children}
+          </MobileNavigationTarget.Provider>
         </ShellFrame>
       </BreadcrumbsProvider>
     </ShellCommands>

@@ -6,6 +6,7 @@ import { useSettingsNavigation } from "../../account/hooks/useSettingsNavigation
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useTranslation } from "../../i18n/runtime";
 import { EmptyState } from "../../ui/feedback/EmptyState";
+import { Stack } from "../../ui/layout/Flow";
 import { Panel } from "../../ui/layout/Panel";
 import { SubNavigation } from "../../ui/navigation/SubNavigation";
 import { ConfigurationPanel } from "../components/ConfigurationPanel";
@@ -31,8 +32,8 @@ export default function SystemView({ library }: { library?: ReactNode }) {
     "moduleId",
   ]);
   return (
-    <div className="ui-stack">
-      <SubNavigation label={t("system.title")} items={navigation} />
+    <Stack>
+      <SubNavigation showTitle={false} label={t("system.title")} items={navigation} />
       {section === "configuration" ? (
         <ConfigurationPanel />
       ) : section === "policies" ? (
@@ -44,6 +45,6 @@ export default function SystemView({ library }: { library?: ReactNode }) {
           <EmptyState title={t("access.notAllowed")} />
         </Panel>
       )}
-    </div>
+    </Stack>
   );
 }

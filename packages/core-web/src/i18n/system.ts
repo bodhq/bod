@@ -30,9 +30,24 @@ export const cs = {
   "system.readOnly": "Pravidla můžete prohlížet. Změny může uložit správce školy nebo rolí.",
   "system.policyDetails": "Podrobnosti pravidla",
   "system.reviewed": "Poslední kontrola",
+  "system.auditManual": "Pravidlo samo záznamy auditu nemaže",
+  "system.auditCutoff": "Záznamy starší než",
+  "system.auditNoDays": "Bez pevné lhůty nelze určit datum.",
+  "system.auditPreviewHint":
+    "Datum je orientační. Před vyřazením prověřte kopie profilů včetně smazaných účtů, chráněnou historii a zálohy.",
   "system.fixedDays": "Pevná lhůta ve dnech",
   "system.invalidDays": "Zadejte celé číslo od 1 do 36 500 nebo pole nechte prázdné.",
   "system.recipientLimit": "Zadejte 1 až 100 příjemců, každého na samostatný řádek.",
+  "system.policyReload":
+    "Aktuální pravidlo nelze ověřit. Návrh zůstává ve formuláři. Načtěte pravidlo znovu.",
+  "system.policyChanged":
+    "Pravidlo se mezitím změnilo. Níže jsou aktuální hodnoty ze serveru. Po porovnání návrh zkontrolujte a uložte.",
+  "system.policyEmpty": "Nevyplněno",
+  "system.policyOverlap":
+    "Obě verze mění stejné údaje ({{fields}}). Vyberte, které hodnoty mají zůstat v návrhu.",
+  "system.policyKeep": "Při střetu ponechat moje hodnoty",
+  "system.policyTake": "Při střetu převzít hodnoty ze serveru",
+  "system.policyMerge": "Sloučit změny do návrhu",
   "system.policyRequired": "Vyplňte všechna pole kromě pevné lhůty ve dnech.",
   "system.editPolicy": "Upravit pravidlo",
   "system.configured": "Pravidlo zaznamenáno",
@@ -105,9 +120,24 @@ export const en = {
   "system.readOnly": "You can review policies. A school or role administrator can save changes.",
   "system.policyDetails": "Policy details",
   "system.reviewed": "Last reviewed",
+  "system.auditManual": "This policy does not delete audit records automatically",
+  "system.auditCutoff": "Records older than",
+  "system.auditNoDays": "A fixed number of days is needed to calculate the cutoff.",
+  "system.auditPreviewHint":
+    "The cutoff is an estimate. Review profile copies including deleted accounts, protected history and backups before removal.",
   "system.fixedDays": "Fixed retention period in days",
   "system.invalidDays": "Enter a whole number from 1 to 36,500 or leave this field empty.",
   "system.recipientLimit": "Enter 1 to 100 recipients, one per line.",
+  "system.policyReload":
+    "The current policy could not be verified. Your draft is still here. Reload the policy.",
+  "system.policyChanged":
+    "The policy changed. The latest server values are shown below. Review your draft after merging and save it separately.",
+  "system.policyEmpty": "Not set",
+  "system.policyOverlap":
+    "Both versions changed the same fields ({{fields}}). Choose which values to keep in your draft.",
+  "system.policyKeep": "Keep my values for conflicts",
+  "system.policyTake": "Use server values for conflicts",
+  "system.policyMerge": "Merge changes into draft",
   "system.policyRequired": "Fill in all fields except the optional fixed retention period.",
   "system.editPolicy": "Edit policy",
   "system.configured": "Policy recorded",
@@ -151,7 +181,9 @@ export const en = {
     "The server has not confirmed the command yet. This does not mean the change was not made.",
 } satisfies MessageShape<typeof cs>;
 
-export function datasetMessageKey(dataset: string): keyof typeof cs | undefined {
+type DatasetMessageKey = Extract<keyof typeof cs, `system.dataset.${string}`>;
+
+export function datasetMessageKey(dataset: string): DatasetMessageKey | undefined {
   const key = `system.dataset.${dataset}`;
-  return Object.hasOwn(cs, key) ? (key as keyof typeof cs) : undefined;
+  return Object.hasOwn(cs, key) ? (key as DatasetMessageKey) : undefined;
 }

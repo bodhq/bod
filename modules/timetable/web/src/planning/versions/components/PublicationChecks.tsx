@@ -3,6 +3,7 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
   addDays,
+  BackButton,
   Button,
   DateText,
   DisclosureSummary,
@@ -20,7 +21,6 @@ import {
   ViewSwitcher,
 } from "@bod/core";
 import {
-  ArrowLeft,
   CalendarRange,
   CircleAlert,
   CircleCheck,
@@ -364,14 +364,7 @@ export function PublicationChecks({
               </NavigationLink>
             )}
             {!dismissible && onEdit && (
-              <NavigationButton
-                title={t("studio.backToTimetable")}
-                aria-label={t("studio.backToTimetable")}
-                size="icon"
-                onClick={onEdit}
-              >
-                <ArrowLeft size={18} aria-hidden="true" />
-              </NavigationButton>
+              <BackButton iconOnly label={t("studio.backToTimetable")} onClick={onEdit} />
             )}
             {needsPeriod && model.writable && (
               <Button onClick={() => model.setEditingVersion(true)}>

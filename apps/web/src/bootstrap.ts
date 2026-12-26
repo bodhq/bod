@@ -7,10 +7,7 @@ export function prepareAppearance(
   rules: typeof appearanceRules,
 ) {
   const root = document.documentElement;
-  root.toggleAttribute(
-    "data-auth-entry",
-    location.pathname !== "/" && !/^\/app(?:\/|$)/i.test(location.pathname),
-  );
+  root.toggleAttribute("data-auth-entry", !/^\/app(?:\/|$)/i.test(location.pathname));
   let dark = matchMedia("(prefers-color-scheme: dark)").matches;
   let appearance: unknown;
   try {

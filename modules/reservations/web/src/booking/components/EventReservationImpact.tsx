@@ -4,6 +4,7 @@ import {
   ErrorState,
   LoadingState,
   RecordRow,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -33,7 +34,7 @@ export function EventReservationImpact({ id, ...interval }: BookingWindow & { id
                 key={row.reservation_id}
                 title={names.get(row.resource_id) ?? t("eventImpact.resource")}
               >
-                <div className="ui-stack" data-compact="true">
+                <Stack spacing="compact">
                   <DateText label={t("eventImpact.from")} value={row.proposed_start} includeTime />
                   <DateText label={t("eventImpact.to")} value={row.proposed_end} includeTime />
                   <ValueText
@@ -48,7 +49,7 @@ export function EventReservationImpact({ id, ...interval }: BookingWindow & { id
                       { count: row.available_quantity },
                     )}
                   </ValueText>
-                </div>
+                </Stack>
               </RecordRow>
             ))}
           </ul>

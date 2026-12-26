@@ -49,7 +49,7 @@ export function DocumentsView({ institution }: { institution: string }) {
   const rows = query.data ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("admin.documents")}
         description={t("admin.documentsHint")}
@@ -68,7 +68,7 @@ export function DocumentsView({ institution }: { institution: string }) {
               key={row.id}
               title={row.title}
               actions={
-                <div className="page-actions">
+                <>
                   <Button
                     variant="secondary"
                     onClick={() => setForm({ kind: "version", record: row })}
@@ -80,7 +80,7 @@ export function DocumentsView({ institution }: { institution: string }) {
                       {t("admin.approve")}
                     </Button>
                   )}
-                </div>
+                </>
               }
             >
               <DetailList

@@ -8,6 +8,7 @@ import {
   MoreRows,
   PAGE_SIZE,
   PaneItem,
+  SelectionList,
   textMatcher,
   useTranslation,
   ValueGroup,
@@ -66,7 +67,7 @@ export function GroupDirectory({
       />
       {visible.length ? (
         <>
-          <ul ref={list} className="ui-plain-list ui-selection-list" aria-label={t("groups.all")}>
+          <SelectionList ref={list} aria-label={t("groups.all")}>
             {visible.slice(0, offset + PAGE_SIZE).map((item) => {
               const Icon = item.wholeClass ? School : UsersRound;
               return (
@@ -90,7 +91,7 @@ export function GroupDirectory({
                 </PaneItem>
               );
             })}
-          </ul>
+          </SelectionList>
           <MoreRows
             listRef={list}
             offset={offset}

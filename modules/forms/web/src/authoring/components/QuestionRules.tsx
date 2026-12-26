@@ -2,7 +2,15 @@ import type { FormField } from "@bod/api-client";
 import type { FieldRules } from "../../library/field-contract";
 import type { UpdateField } from "../question-rules";
 
-import { DateRangePicker, Input, NavigationButton, Select, useTranslation } from "@bod/core";
+import {
+  DateRangePicker,
+  FormGrid,
+  Input,
+  NavigationButton,
+  Select,
+  Stack,
+  useTranslation,
+} from "@bod/core";
 import { Plus, X } from "lucide-react";
 
 import {
@@ -53,7 +61,7 @@ export function QuestionLimits({ field, update, defaults }: Props) {
     <>
       <details key={field.id + field.type} open={field.type === "file" || undefined}>
         <summary>{t("field.rules")}</summary>
-        <div className="ui-stack">
+        <Stack>
           {field.type === "date" ? (
             <DateRangePicker
               allowOpenEnd
@@ -66,7 +74,7 @@ export function QuestionLimits({ field, update, defaults }: Props) {
               }
             />
           ) : (
-            <div className="ui-form-grid">
+            <FormGrid>
               {field.type === "file" ? (
                 input("max_files", t("field.files"), defaults?.default_max_files)
               ) : field.type === "number" ? (
@@ -90,9 +98,9 @@ export function QuestionLimits({ field, update, defaults }: Props) {
                   )}
                 </>
               )}
-            </div>
+            </FormGrid>
           )}
-        </div>
+        </Stack>
       </details>
       {!valid && (
         <p role="alert" className="field-error">
@@ -118,7 +126,7 @@ export function QuestionConditions({
   const set = (index: number, patch: Partial<(typeof rules)[number]>) =>
     update({ visible_when: rules.map((item, i) => (index === i ? { ...item, ...patch } : item)) });
   return (
-    <div className="ui-stack">
+    <Stack>
       {rules.length > 0 && <strong>{t("field.visible")}</strong>}
       {rules.map((rule, index) => {
         const source = sources.find((other) => other.id === rule.field_id);
@@ -126,7 +134,7 @@ export function QuestionConditions({
         occurrences.set(rule.field_id, occurrence + 1);
         return (
           <div key={`${rule.field_id}:${occurrence}`} className="ui-stack">
-            <div className="ui-form-grid">
+            <FormGrid>
               <Select
                 label={t("field.source")}
                 value={source?.id ?? ""}
@@ -157,7 +165,7 @@ export function QuestionConditions({
                   ))}
                 </Select>
               )}
-            </div>
+            </FormGrid>
             {source &&
               source.type !== "file" &&
               (rule.operator ?? defaultOperator) !== "answered" && (
@@ -200,6 +208,6 @@ export function QuestionConditions({
           {t("field.add")}
         </NavigationButton>
       )}
-    </div>
+    </Stack>
   );
 }

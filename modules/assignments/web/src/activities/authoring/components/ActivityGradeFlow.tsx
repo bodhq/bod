@@ -62,7 +62,7 @@ export function ActivityGradeFlow({
   const weightValid = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,4})?$/.test(v.weight) && Number(v.weight) > 0;
   if (proposalId && !gradeId && (detail.isPending || detail.error))
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         {detail.error ? (
           <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
         ) : (
@@ -77,7 +77,7 @@ export function ActivityGradeFlow({
     );
   if (gradeId)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader title={t("author.gradeCreated")} />
         <p>
           {name}

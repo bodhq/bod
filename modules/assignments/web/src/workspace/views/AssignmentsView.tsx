@@ -9,6 +9,7 @@ import {
   NavigationButton,
   Panel,
   queryContent,
+  Stack,
   useFormNavigation,
   usePermissions,
   useQueryValue,
@@ -98,7 +99,7 @@ function AssignmentAgenda() {
     (created?.id === selected ? created : undefined);
 
   return (
-    <div className="ui-stack">
+    <Stack>
       {selected === "new" && canWrite ? (
         <AssignmentForm
           onClose={() => select("")}
@@ -153,6 +154,6 @@ function AssignmentAgenda() {
           }
         />
       )}
-    </div>
+    </Stack>
   );
 }

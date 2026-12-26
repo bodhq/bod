@@ -11,11 +11,13 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   MoreRows,
   RecordRow,
   rowLabel,
   Select,
+  Stack,
   ValueGroup,
   ValueText,
 } from "@bod/core";
@@ -24,7 +26,7 @@ import { useSchoolDirectory } from "../../../people/hooks/useSchoolDirectory";
 export function AllocationClasses({ m }: { m: AllocationModel }) {
   const { directory, byPerson } = useSchoolDirectory({ teachersOnly: true });
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{m.t("allocation.classesHint")}</p>
       {directory.isError && <ErrorState error={directory.error} onRetry={directory.refetch} />}
       <DatePicker
@@ -54,7 +56,7 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
               </Button>
             }
           >
-            <div className="ui-form-grid" data-layout="filters">
+            <FormGrid layout="filters">
               <Input
                 required
                 label={m.t("allocation.className")}
@@ -126,7 +128,7 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
                     </option>
                   ))}
               </Select>
-            </div>
+            </FormGrid>
           </RecordRow>
         ))}
       </ul>
@@ -136,7 +138,7 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
         </Button>
       </div>
       <p>{m.t("allocation.limits")}</p>
-    </div>
+    </Stack>
   );
 }
 export function AllocationStudents({ m }: { m: AllocationModel }) {
@@ -161,7 +163,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
           ]}
         />
         {editing.allowed_class_keys != null && (
-          <div className="ui-stack">
+          <Stack>
             {m.classes.map((row) => (
               <Checkbox
                 key={row.key}
@@ -180,14 +182,14 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
                 }
               />
             ))}
-          </div>
+          </Stack>
         )}
       </DetailSection>
     );
   const offset = clampPageOffset(m.offset, m.visible.length, 30);
   const all = m.visible.length > 0 && m.visible.every((row) => selected.has(row.id));
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{m.t("allocation.studentHint")}</p>
       <Input
         type="search"
@@ -291,6 +293,6 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
         <EmptyState title={m.t("allocation.empty")} />
       )}
       <MoreRows offset={offset} pageSize={30} total={m.visible.length} onChange={m.setOffset} />
-    </div>
+    </Stack>
   );
 }

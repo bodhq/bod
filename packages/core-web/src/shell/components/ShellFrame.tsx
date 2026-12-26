@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { Menu, PanelLeftClose, Search } from "lucide-react";
 
@@ -6,6 +6,7 @@ import { cs } from "../../i18n";
 import { Logo } from "../../ui/brand/Logo";
 import { ProfilePreview } from "../../ui/feedback/ProfilePreview";
 import { Skeleton } from "../../ui/feedback/Skeleton";
+import { SearchTrigger } from "../../ui/forms/SearchControl";
 import { TaskOutlet } from "../../ui/layout/TaskPage";
 import { WorkspaceLoading } from "../../ui/layout/WorkspaceLoading";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
@@ -14,6 +15,7 @@ import { Tooltip } from "../../ui/overlays/Tooltip";
 
 // pro vnejsi ram aplikace, v agende pouzij ModuleLayout.
 export function ShellFrame({
+  ref,
   sidebar,
   header,
   children,
@@ -22,6 +24,7 @@ export function ShellFrame({
   collapsed,
   placeholder = false,
 }: {
+  ref?: Ref<HTMLDivElement>;
   sidebar: ReactNode;
   header: ReactNode;
   children?: ReactNode;
@@ -32,6 +35,7 @@ export function ShellFrame({
 }) {
   return (
     <div
+      ref={ref}
       {...(!placeholder && contextFallback)}
       className={`app-shell${placeholder ? " shell-placeholder" : ""}`}
       data-sidebar-collapsed={collapsed}
@@ -69,11 +73,13 @@ export function SidebarNavigationPlaceholder() {
 
 // na uzke obrazovce pro pristup k nabidce, odkazy agendy ponech v jejim zahlavi.
 export function MobileBar({
+  navigationRef,
   menu,
   title,
   pending = true,
   children,
 }: {
+  navigationRef?: Ref<HTMLDivElement>;
   menu: ReactNode;
   title?: string;
   pending?: boolean;
@@ -82,6 +88,7 @@ export function MobileBar({
   return (
     <header className="mobile-shell-header">
       {menu}
+      <div className="mobile-shell-navigation" ref={navigationRef} />
       <Tooltip label={title}>
         <p className="mobile-shell-title">
           {pending ? <Skeleton variant="title" /> : (title ?? <Logo className="sidebar-mark" />)}
@@ -134,10 +141,11 @@ export function ShellPlaceholder() {
               <Logo className="sidebar-mark" />
             </span>
           </div>
-          <span className="nav-link sidebar-search">
-            <Search aria-hidden="true" />
-            <span className="nav-label">{cs["palette.open"]}</span>
-          </span>
+          <SearchTrigger className="sidebar-search" tabIndex={-1} aria-label={cs["palette.open"]}>
+            <span className="nav-label">
+              <Skeleton variant="value" />
+            </span>
+          </SearchTrigger>
           <SidebarNavigationPlaceholder />
           <SidebarFooter>
             <AccountPlaceholder />

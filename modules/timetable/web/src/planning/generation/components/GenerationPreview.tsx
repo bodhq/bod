@@ -3,6 +3,7 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 import type { GenerationFindingFilter } from "../review";
 
 import {
+  BackButton,
   Button,
   ChoiceGroup,
   DetailList,
@@ -20,13 +21,7 @@ import {
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
-import {
-  ArrowLeft,
-  CalendarRange,
-  ClipboardCheck,
-  GitCompareArrows,
-  ListChecks,
-} from "lucide-react";
+import { CalendarRange, ClipboardCheck, GitCompareArrows, ListChecks } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { weekdays } from "../../../grid/names";
@@ -183,16 +178,7 @@ export function GenerationPreview({
           validateLocally={false}
           toolbar={
             <>
-              {origin && (
-                <NavigationButton
-                  size="default"
-                  aria-label={backLabel}
-                  onClick={() => changeView(origin.view)}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                  {backLabel}
-                </NavigationButton>
-              )}
+              {origin && <BackButton label={backLabel} onClick={() => changeView(origin.view)} />}
               <ChoiceGroup
                 variant="filter"
                 label={t("generator.previewSide")}

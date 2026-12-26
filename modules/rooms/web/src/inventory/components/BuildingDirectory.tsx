@@ -3,16 +3,17 @@ import type { Row } from "@bod/core";
 import {
   ActionDropdown,
   Button,
-  ClearFiltersButton,
   ContentColumns,
   CreateButton,
   contextSurface,
   EmptyState,
   ErrorState,
   Input,
+  ItemTitle,
   LoadingState,
   MenuAction,
   NavigationButton,
+  NoResults,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -20,6 +21,7 @@ import {
   RecordDialog,
   request,
   rowLabel,
+  Stack,
   searchText,
   useConfirm,
   useQueryValue,
@@ -29,13 +31,14 @@ import {
   useWorkspaceRefresh,
 } from "@bod/core";
 import { Building2, Ellipsis, Layers, Users } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useSchoolSpaces } from "../hooks/useSchoolSpaces";
 
 type Editor = { kind: "buildings" | "building_floors"; row?: Row; parent?: string };
 
 export function BuildingDirectory() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("rooms");
   const { queries, campus } = useSchoolSpaces();
   const { getResource } = useRecordCatalog();
@@ -123,12 +126,13 @@ export function BuildingDirectory() {
     </CreateButton>
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
         <PanelHeader variant="page" title={t("copy.buildings")} actions={addBuilding} />
         {campus.length ? (
           <PanelToolbar>
             <Input
+              ref={searchRef}
               type="search"
               fieldWidth="standard"
               aria-label={t("campus.find")}
@@ -141,13 +145,11 @@ export function BuildingDirectory() {
           <EmptyState title={t("campus.start")} />
         )}
         {campus.length > 0 && buildings.length === 0 && (
-          <EmptyState
+          <NoResults
+            searchRef={searchRef}
             title={t("campus.noMatch")}
-            action={
-              <ClearFiltersButton onClick={() => writeSearch("")}>
-                {t("finder.clear")}
-              </ClearFiltersButton>
-            }
+            onClear={() => writeSearch("")}
+            clearLabel={t("finder.clear")}
           />
         )}
       </Panel>
@@ -170,7 +172,7 @@ export function BuildingDirectory() {
                 return (
                   <section key={floor.id} className="campus-level">
                     <div className="campus-level-heading" {...contextSurface}>
-                      <h3>{floor.name}</h3>
+                      <ItemTitle group>{floor.name}</ItemTitle>
                       {!!floor.rooms.length && (
                         <span className="room-seats">
                           <Users size={16} aria-hidden="true" />
@@ -260,6 +262,6 @@ export function BuildingDirectory() {
           }}
         />
       )}
-    </div>
+    </Stack>
   );
 }

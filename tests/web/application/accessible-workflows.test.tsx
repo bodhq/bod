@@ -43,7 +43,12 @@ function wrapper({ children }: { children: ReactNode }) {
       }
     >
       <RecordCatalogProvider catalog={{ resources, workflows }}>
-        <ExtensionProvider value={{ "access.role-labels": roleLabels }}>
+        <ExtensionProvider
+          value={{
+            "access.role-labels": roleLabels,
+            "access.correction-events": { classbook_entries: ["classbook.corrected"] },
+          }}
+        >
           <ConfirmProvider>{children}</ConfirmProvider>
         </ExtensionProvider>
       </RecordCatalogProvider>
@@ -379,4 +384,70 @@ it("deletes only the teacher's empty draft through the existing delete endpoint"
     within(confirmation).getByRole("button", { name: "Odstranit návrh", exact: true }),
   );
   await waitFor(() => expect(deleted).toEqual(["/api/v1/classbook/lessons/empty"]));
+});
+
+it("filters possible profile copies across pages without exposing stored values", async () => {
+  useAuthStore.setState({ user: { id: "viewer", permissions: ["audit.read"] } as User });
+  const paths: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url);
+      paths.push(url.pathname);
+      if (!Number(url.searchParams.get("offset")))
+        return Response.json(Array.from({ length: 50 }, (_, i) => auditEvent(String(i))));
+      return Response.json([
+        {
+          ...auditEvent("removed"),
+          entity_type: "users",
+          event_code: "user.deleted",
+          before_data: { email: "deleted@example.org" },
+        },
+        { ...auditEvent("reset"), entity_type: "users", event_code: "password.reset" },
+        { ...auditEvent("other"), event_code: "user.updated" },
+      ]);
+    }),
+  );
+  render(<Audit />, { wrapper });
+  await screen.findAllByText("Zápisy třídnice (Upraveno)");
+  const filter = screen.getByRole("checkbox", { name: /možnou kopií profilu/ });
+  fireEvent.click(filter);
+  expect(screen.queryByText("Zápisy třídnice (Upraveno)")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Načíst další" }));
+  expect(await screen.findByText(/odpovídá filtru 1 z 53/)).toBeVisible();
+  fireEvent.click(screen.getByText("Zobrazit změnu"));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText(/Server může uchovávat/)).toBeVisible();
+  expect(dialog.getByText("user.deleted")).toBeVisible();
+  expect(screen.queryByText(/deleted@example.org/)).toBeNull();
+  expect(paths.every((path) => path.endsWith("/audit"))).toBe(true);
+});
+
+it("combines text and profile event filters without rendering the free text", async () => {
+  useAuthStore.setState({ user: { id: "viewer", permissions: ["audit.read"] } as User });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json([
+        { ...auditEvent("fix", "private marker"), event_code: "classbook.corrected" },
+        {
+          ...auditEvent("device"),
+          entity_type: "notification_push_devices",
+          event_code: "notifications.push_device_registered",
+        },
+        { ...auditEvent("account"), entity_type: "users", event_code: "profile.updated" },
+        { ...auditEvent("other"), entity_type: "users", event_code: "classbook.corrected" },
+      ]),
+    ),
+  );
+  render(<Audit />, { wrapper });
+  fireEvent.click(screen.getByRole("checkbox", { name: /kopií volného textu/ }));
+  expect(await screen.findByText(/odpovídá filtru 2 z 4/)).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox", { name: /kopií profilu/ }));
+  expect(await screen.findByText(/odpovídá filtru 3 z 4/)).toBeVisible();
+  fireEvent.click(screen.getAllByText("Zobrazit změnu")[0]);
+  expect(
+    within(screen.getByRole("dialog")).getByText(/Důvod opravy nebo název zařízení/),
+  ).toBeVisible();
+  expect(screen.queryByText(/private marker/)).toBeNull();
 });

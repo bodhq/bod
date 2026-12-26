@@ -12,6 +12,7 @@ import {
   LoadingState,
   NavigationButton,
   ProgressMeter,
+  Stack,
   uploadMediaFile,
   useAuthStore,
   useTranslation,
@@ -280,7 +281,7 @@ function DeliveryReview({ item }: { item: Delivery }) {
   if (attachments.length && !preview.data?.confirmation_available)
     return <ErrorState title={t("shared.denied")} onRetry={refresh} />;
   return (
-    <div className="ui-stack">
+    <Stack>
       {!!groups.length && <p>{t("notice.people", { count: audience.data?.count ?? 0 })}</p>}
       <NavigationButton size="default" aria-label={t("chat.refreshReview")} onClick={refresh}>
         <RotateCcw />
@@ -298,7 +299,7 @@ function DeliveryReview({ item }: { item: Delivery }) {
       >
         {t("chat.confirmAgain")}
       </Button>
-    </div>
+    </Stack>
   );
 }
 

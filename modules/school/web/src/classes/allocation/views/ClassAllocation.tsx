@@ -4,6 +4,7 @@ import {
   FormActions,
   NavigationLink,
   RecordRow,
+  Stack,
   StepProgress,
   TaskPage,
   useDiscardChanges,
@@ -44,7 +45,7 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
       busy={m.pending}
       contentKey={`${m.step}:${m.editing ?? ""}:${!!m.result}`}
     >
-      <div className="ui-stack">
+      <Stack>
         {m.result ? (
           <>
             <p role="status">{m.t("allocation.done")}</p>
@@ -130,7 +131,7 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
             />
           </>
         )}
-      </div>
+      </Stack>
     </TaskPage>
   );
 }

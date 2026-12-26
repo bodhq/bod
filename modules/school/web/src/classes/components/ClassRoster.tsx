@@ -12,6 +12,7 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   MoreRows,
@@ -27,6 +28,8 @@ import {
   resourcePath,
   rowLabel,
   Select,
+  Stack,
+  SupportingText,
   TaskPage,
   useTranslation,
   ValueText,
@@ -101,7 +104,7 @@ export function ClassRoster({
   } = useClassRoster({ classroom, initialSearch, initialDay });
   if (years.isPending)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader title={t("roster.title")} />
         <LoadingState
           placeholder={
@@ -125,7 +128,7 @@ export function ClassRoster({
       />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("roster.title")}
         actions={
@@ -155,7 +158,7 @@ export function ClassRoster({
           </>
         }
       />
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <DatePicker
           label={t("student.day")}
           value={day}
@@ -180,7 +183,7 @@ export function ClassRoster({
             ))}
           </Select>
         )}
-      </div>
+      </FormGrid>
       {context.data && <p role="status">{t("roster.count", { count: matched })}</p>}
       {(directoryQuery.isError || enrollments.isError) && (
         <ErrorState
@@ -266,16 +269,16 @@ export function ClassRoster({
                     {can("school.manage") && (
                       <RowActions
                         label={name}
-                        primary={{
-                          label: t("enrollment.transfer"),
-                          onClick: () =>
-                            setTransferStudent({
-                              id: String(row.student_id),
-                              name,
-                              classId: String(classroom.id),
-                            }),
-                        }}
                         actions={[
+                          {
+                            label: t("enrollment.transfer"),
+                            onClick: () =>
+                              setTransferStudent({
+                                id: String(row.student_id),
+                                name,
+                                classId: String(classroom.id),
+                              }),
+                          },
                           {
                             label: t("roster.editEnrollment"),
                             onClick: () => setEditingRange(row),
@@ -370,7 +373,7 @@ export function ClassRoster({
           { name: rowLabel(classroom), year: String(year?.name ?? "") },
         )}
       >
-        <div className="ui-stack">
+        <Stack>
           <Input
             type="search"
             label={t("selection.search")}
@@ -395,7 +398,7 @@ export function ClassRoster({
               />
             </div>
           </details>
-          <p className="text-sm text-(--color-muted-foreground)">{t("roster.candidatesHint")}</p>
+          <SupportingText>{t("roster.candidatesHint")}</SupportingText>
           {pool.isError ? (
             <ErrorState error={pool.error} onRetry={pool.refetch} />
           ) : pool.isPending ? (
@@ -406,7 +409,7 @@ export function ClassRoster({
                 <Checkbox
                   key={user.id}
                   label={
-                    <span className="ui-stack gap-1">
+                    <span className="ui-stack" data-spacing="label">
                       <span>{user.name}</span>
                       <PersonCode code={user.record_code} />
                     </span>
@@ -423,9 +426,7 @@ export function ClassRoster({
                 />
               ))}
               {!candidates.length && (
-                <p className="py-5 text-sm text-(--color-muted-foreground)">
-                  {t("roster.noCandidates")}
-                </p>
+                <SupportingText className="py-5">{t("roster.noCandidates")}</SupportingText>
               )}
             </div>
           )}
@@ -453,7 +454,7 @@ export function ClassRoster({
               </Button>
             </div>
           </DialogActions>
-        </div>
+        </Stack>
       </Dialog>
     </Panel>
   );

@@ -9,6 +9,7 @@ import {
   Panel,
   PanelHeader,
   request,
+  Stack,
   useDomainCommand,
   useTranslation,
 } from "@bod/core";
@@ -101,7 +102,7 @@ export function BatchReview({
         <ErrorState error={preview.error} onRetry={preview.refetch} />
       ) : (
         data && (
-          <div className="ui-stack">
+          <Stack>
             <p>{t("batchCount", { count: entries.length })}</p>
             {publication && <p>{t("batchPublicationHint")}</p>}
             <DataTable
@@ -174,7 +175,7 @@ export function BatchReview({
                 {t(publication ? "publish" : "batchSave")}
               </Button>
             </div>
-          </div>
+          </Stack>
         )
       )}
     </Panel>

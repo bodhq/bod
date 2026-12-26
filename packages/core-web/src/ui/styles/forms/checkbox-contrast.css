@@ -1,0 +1,28 @@
+@layer accessibility {
+  @media (forced-colors: active) {
+    .ui-checkbox,
+    .ui-checkbox[aria-invalid="true"],
+    .ui-checkbox:hover:not(:disabled),
+    .checkbox-field:hover .ui-checkbox:not(:disabled) {
+      forced-color-adjust: none;
+      border-color: ButtonText;
+      background: Canvas;
+    }
+    .ui-checkbox:checked,
+    .ui-checkbox:indeterminate,
+    .checkbox-field:hover .ui-checkbox:is(:checked, :indeterminate):not(:disabled) {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    .ui-checkbox-mark {
+      forced-color-adjust: none;
+      stroke: HighlightText;
+    }
+    .ui-checkbox:focus-visible {
+      outline-color: Highlight;
+    }
+    .ui-checkbox:disabled {
+      border-color: GrayText;
+    }
+  }
+}

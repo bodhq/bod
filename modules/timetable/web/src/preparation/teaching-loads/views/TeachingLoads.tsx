@@ -11,6 +11,7 @@ import {
   Distribution,
   EmptyState,
   ErrorState,
+  Inline,
   Input,
   LoadingState,
   NavigationButton,
@@ -19,6 +20,7 @@ import {
   RecordDialog,
   type Row,
   Select,
+  Stack,
   usePermissions,
   useRecordScope,
   useTranslation,
@@ -86,7 +88,7 @@ export function TeachingLoads({
   if (data.loading) return <LoadingState>{t("loads.loading")}</LoadingState>;
   if (data.error)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <ErrorState error={data.error} onRetry={data.retry} />
         {editingBatch && (
           <div className="page-actions">
@@ -147,7 +149,7 @@ export function TeachingLoads({
     label:
       items.length === 1 ? t("loads.column", { code: String(items[0]?.code) }) : t("loads.hours"),
     render: (row) => (
-      <div className="ui-stack gap-2">
+      <Stack spacing="related">
         {items.map((week) => (
           <TeachingLoadValue
             drafts={drafts}
@@ -164,14 +166,14 @@ export function TeachingLoads({
             readOnly={readOnly || !canEdit}
           />
         ))}
-      </div>
+      </Stack>
     ),
   });
   const hourColumns =
     weeks.length === 2 ? weeks.map((week) => hourColumn([week])) : [hourColumn(weeks)];
   return (
-    <Panel className="ui-stack" data-compact="true">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <Panel stack="compact">
+      <Inline spread>
         {focused ? (
           <ValueText emphasis tone="info">
             {t("loads.focused")}
@@ -218,9 +220,9 @@ export function TeachingLoads({
             </Button>
           ) : undefined}
         </div>
-      </div>
+      </Inline>
       {toolsOpen && (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <div className="page-actions">
             {!drafts.count && !readOnly && canEdit && !!weeks.length && !!rows.length && (
               <Button variant="secondary" onClick={() => setBatchPlan(planId)}>
@@ -247,7 +249,7 @@ export function TeachingLoads({
               <ValueText>{t("loads.editorHint")}</ValueText>
             </>
           )}
-        </div>
+        </Stack>
       )}
       {readOnly && (
         <div className="page-actions">
@@ -308,7 +310,7 @@ export function TeachingLoads({
               key: "subject",
               label: t("loads.subject"),
               render: (row) => (
-                <div className="ui-stack gap-1">
+                <Stack spacing="label">
                   {label(row.subject_id, "subjects", t("loads.subject"))}
                   {!!row.required_room_type_code && (
                     <ValueText>
@@ -331,7 +333,7 @@ export function TeachingLoads({
                       {t("loads.start", { position: String(row.preferred_start_position) })}
                     </ValueText>
                   )}
-                </div>
+                </Stack>
               ),
             },
             {
@@ -414,7 +416,7 @@ function TeachingLoadFilters({ model }: { model: ReturnType<typeof useTeachingLo
     clearFilters,
   } = model;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <Inline>
       <div className="min-w-0 flex-1 basis-52">
         <Input
           type="search"
@@ -478,6 +480,6 @@ function TeachingLoadFilters({ model }: { model: ReturnType<typeof useTeachingLo
       {filtered && (
         <ClearFiltersButton onClick={clearFilters}>{t("loads.showAll")}</ClearFiltersButton>
       )}
-    </div>
+    </Inline>
   );
 }

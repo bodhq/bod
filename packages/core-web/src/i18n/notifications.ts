@@ -3,6 +3,8 @@ import type { MessageShape } from "./catalog";
 export const cs = {
   "notifications.denied": "Povolte oznámení v nastavení tohoto prohlížeče.",
   "notifications.unsupported": "Tento prohlížeč nebo připojení nepodporuje oznámení.",
+  "notifications.labelAudit":
+    "Použijte obecný název bez osobních údajů. V protokolu změn může zůstat i po odpojení zařízení.",
   "notifications.deviceName": "Název zařízení, například domácí notebook",
   "notifications.enable": "Zapnout oznámení v tomto prohlížeči",
   "notifications.enabled": "Prohlížeč je připojený.",
@@ -21,6 +23,7 @@ export const cs = {
   "notifications.all": "Všechna oznámení",
   "notifications.unread": "Nepřečtená",
   "notifications.empty": "Nemáte žádná oznámení",
+  "notifications.noMore": "Žádná další oznámení",
   "notifications.markRead": "Označit jako přečtené",
   "notifications.markAllRead": "Označit zobrazená a starší jako přečtená",
   "notifications.unreadCount": "Nepřečteno: {{count}}",
@@ -52,6 +55,8 @@ export const cs = {
 export const en = {
   "notifications.denied": "Allow notifications in this browser’s settings.",
   "notifications.unsupported": "This browser or connection does not support notifications.",
+  "notifications.labelAudit":
+    "Use a generic name without personal details. It may remain in the audit log after the device is disconnected.",
   "notifications.deviceName": "Device name, for example home laptop",
   "notifications.enable": "Enable notifications in this browser",
   "notifications.enabled": "This browser is registered.",
@@ -70,6 +75,7 @@ export const en = {
   "notifications.all": "All notifications",
   "notifications.unread": "Unread",
   "notifications.empty": "You have no notifications",
+  "notifications.noMore": "No more notifications",
   "notifications.markRead": "Mark as read",
   "notifications.markAllRead": "Mark displayed and older as read",
   "notifications.unreadCount": "Unread: {{count}}",

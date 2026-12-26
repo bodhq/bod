@@ -6,6 +6,7 @@ import {
   DataTable,
   DetailSection,
   EmptyState,
+  Inline,
   Input,
   LoadingState,
   NavigationButton,
@@ -45,7 +46,7 @@ export function GroupRelations({
   const id = String(selected.id);
   const entry = directory.find((item) => item.id === id);
   return (
-    <Panel className="ui-stack" data-compact="true">
+    <Panel stack="compact">
       <PanelHeader
         title={entry?.name ?? rowLabel(selected)}
         description={
@@ -64,7 +65,7 @@ export function GroupRelations({
           )
         }
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <Inline spread>
         <ChoiceGroup
           variant="filter"
           layout="wrap"
@@ -103,7 +104,7 @@ export function GroupRelations({
               students={students}
             />
           )}
-      </div>
+      </Inline>
       {!!selected.division_id && (
         <DivisionCompleteness division={String(selected.division_id)} summary={view !== "review"} />
       )}

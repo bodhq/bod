@@ -14,6 +14,7 @@ import {
   RecordScopeProvider,
   type Row,
   Select,
+  Stack,
   today,
   usePagedRows,
   usePermissions,
@@ -136,10 +137,10 @@ export function SchoolYearScope({
     typeof children === "function" ? (
       children(selector)
     ) : (
-      <div className="ui-stack">
+      <Stack>
         {selector}
         {children}
-      </div>
+      </Stack>
     );
   return (
     <RecordScopeProvider value={scope}>

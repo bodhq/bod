@@ -5,6 +5,7 @@ import {
   DateRangePicker,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   MoreRows,
   Panel,
@@ -136,7 +137,7 @@ export function CompletenessView() {
   const { year, groups, selected, period, rangeError, tooLong } = model;
   const error = rangeError || (tooLong ? t("completeness.range") : undefined);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("completeness.title")}
@@ -151,7 +152,7 @@ export function CompletenessView() {
         <EmptyState title={t("completeness.noClasses")} />
       ) : (
         <>
-          <div className="ui-form-grid" data-layout="filters">
+          <FormGrid layout="filters">
             <Select label={t("completeness.year")} value={year.id} onValueChange={model.changeYear}>
               {model.years.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -180,7 +181,7 @@ export function CompletenessView() {
               presets
               error={error}
             />
-          </div>
+          </FormGrid>
           {!error &&
             (groups.length === 0 ? (
               <EmptyState title={t("completeness.noClasses")} />

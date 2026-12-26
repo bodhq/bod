@@ -12,6 +12,7 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
@@ -73,7 +74,7 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
               actions={
                 editable &&
                 item.data.status === "active" && (
-                  <div className="page-actions">
+                  <>
                     <Button
                       variant="secondary"
                       onClick={() => setForm({ id: item.data.id, cancel: false })}
@@ -87,7 +88,7 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
                     >
                       {t("events.cancelSeries")}
                     </Button>
-                  </div>
+                  </>
                 )
               }
             >
@@ -219,7 +220,7 @@ function SeriesForm({
           />
           {dates.length > 0 && (
             <DetailSection title={t("events.exclusions")}>
-              <div className="ui-form-grid">
+              <FormGrid>
                 {dates.map((day) => (
                   <Checkbox
                     key={day}
@@ -235,7 +236,7 @@ function SeriesForm({
                     }
                   />
                 ))}
-              </div>
+              </FormGrid>
             </DetailSection>
           )}
         </>

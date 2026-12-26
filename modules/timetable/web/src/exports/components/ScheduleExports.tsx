@@ -6,6 +6,7 @@ import {
   downloadCsv,
   downloadText,
   ErrorState,
+  Stack,
   schoolTimeZone,
   useAuthUser,
   usePermissions,
@@ -113,7 +114,7 @@ export function ScheduleExports({
           onClose={() => setOpen(false)}
           showCancel
         >
-          <div className="ui-stack">
+          <Stack>
             <p>{title}</p>
             {(selectionReady || !selectedCalendar) && (
               <div className="page-actions">
@@ -155,7 +156,7 @@ export function ScheduleExports({
                 {user?.active_role && <CalendarSubscriptions studentId={child} />}
               </DetailSection>
             )}
-          </div>
+          </Stack>
         </Dialog>
       )}
     </>

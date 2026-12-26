@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 
-import { ChevronDown } from "lucide-react";
-import { createContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useRef } from "react";
+import { createPortal } from "react-dom";
 
+import { Popover } from "../overlays/Popover";
 import { NavigationButton } from "./NavigationButton";
 
+// do titulku telefonu patri pouze jedina navigace agendy, nikoli filtry uvnitr stranky.
+export const MobileNavigationTarget = createContext<HTMLElement | null>(null);
+export const SingleModuleNavigation = createContext(false);
 export const NavigationIconsOnly = createContext(false);
 
 // pro navigaci reagujici na dostupnou sirku, pri skryti textu zachovej pristupne nazvy.
@@ -12,62 +16,67 @@ export function ResponsiveNavigation({
   children,
   label,
   current,
+  count,
 }: {
-  children: ReactNode;
+  children: (close?: () => void) => ReactNode;
   label?: string;
   current?: string;
+  count: number;
 }) {
-  const id = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const links = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    const list = links.current;
-    const button = toggle.current;
-    if (!expanded || !list || !button) return;
-    const close = () => {
-      setExpanded(false);
-      if (button.getClientRects().length) button.focus({ preventScroll: true });
-    };
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !button.getClientRects().length) return;
-      event.stopPropagation();
-      event.preventDefault();
-      close();
-    };
-    const select = (event: MouseEvent) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      if (event.target instanceof Element && event.target.closest("a,button[aria-pressed]"))
-        close();
-    };
-    list.addEventListener("click", select);
-    list.addEventListener("keydown", onEscape);
-    button.addEventListener("keydown", onEscape);
+  const target = useContext(MobileNavigationTarget);
+  const single = useContext(SingleModuleNavigation);
+  const mobile = single && current ? target : null;
+  const title = current || label;
+  const inline = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  // pri zmene sirky zanikne portal nebo se misto spoustece objevi radek odkazu
+  const observeMenu = useCallback((menu: HTMLDivElement | null) => {
+    if (!menu) return;
     return () => {
-      list.removeEventListener("click", select);
-      list.removeEventListener("keydown", onEscape);
-      button.removeEventListener("keydown", onEscape);
+      const button = trigger.current;
+      if (!menu.contains(document.activeElement) && document.activeElement !== document.body)
+        return;
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body || button?.getClientRects().length) return;
+        const active = inline.current?.querySelector<HTMLElement>(
+          'a[aria-current="page"], button[aria-pressed="true"]',
+        );
+        const next = active?.getClientRects().length ? active : trigger.current;
+        next?.focus({ preventScroll: true });
+      });
     };
-  }, [expanded]);
-  return (
-    <div className="responsive-navigation">
-      {(label || current) && (
+  }, []);
+  const menu = title && (
+    <Popover
+      lazy
+      triggerRef={trigger}
+      label={label || title}
+      className="responsive-navigation-popup"
+      trigger={(props) => (
         <NavigationButton
+          {...props}
           className="responsive-navigation-toggle"
-          ref={toggle}
           size="default"
+          menuChevron
           disclosure
-          aria-expanded={expanded}
-          aria-controls={id}
-          onClick={() => setExpanded(!expanded)}
         >
           {label && current && label !== current && <span className="sr-only">{label} </span>}
-          <span className="nav-label">{current || label}</span>
-          <ChevronDown size={18} aria-hidden="true" />
+          <span className="nav-label">{title}</span>
         </NavigationButton>
       )}
-      <div id={id} ref={links} className="responsive-navigation-links">
-        {children}
+    >
+      {(close) => <div ref={observeMenu}>{children(close)}</div>}
+    </Popover>
+  );
+  return (
+    <div
+      className="responsive-navigation"
+      data-in-header={mobile ? true : undefined}
+      data-short={count <= 2 || undefined}
+    >
+      {mobile ? createPortal(menu, mobile) : menu}
+      <div ref={inline} className="responsive-navigation-links">
+        {children()}
       </div>
     </div>
   );

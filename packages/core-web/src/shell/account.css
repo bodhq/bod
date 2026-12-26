@@ -1,0 +1,82 @@
+@layer components {
+  .sidebar-bottom {
+    flex: none;
+    margin-top: auto;
+    padding-block-start: var(--bod-space-2);
+  }
+  .sidebar-user {
+    position: relative;
+    display: grid;
+    grid-auto-rows: minmax(var(--sidebar-end-row), auto);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-3);
+  }
+  .sidebar-user:has(> .sidebar-notifications) {
+    --account-tools-width: calc(var(--bod-layout-touch) + var(--nav-gap));
+    padding-block-start: var(--sidebar-account-top, 0px);
+  }
+  .sidebar-user:has(> .sidebar-notifications) > .sidebar-account {
+    grid-area: 1 / 1;
+    margin-inline-end: var(--sidebar-account-reserve, var(--account-tools-width));
+  }
+  .sidebar-user > .sidebar-notifications {
+    position: absolute;
+    grid-area: 1 / 1;
+    inset-inline-end: 0;
+    inset-block-start: 50%;
+    width: var(--bod-layout-touch);
+    min-height: var(--bod-layout-touch);
+    justify-content: center;
+    padding: 0;
+    transform: translateY(var(--sidebar-bell-offset, -50%));
+    transition:
+      background-color var(--bod-motion-fast),
+      color var(--bod-motion-fast);
+  }
+  .sidebar-account.nav-link {
+    gap: var(--bod-space-2);
+    min-height: var(--sidebar-end-row);
+    min-width: 0;
+    padding: var(--bod-space-1) var(--sidebar-avatar-padding);
+    overflow: hidden;
+    transition:
+      background-color var(--bod-motion-fast),
+      color var(--bod-motion-fast);
+  }
+  :root[data-corners="round"] .sidebar-account.nav-link {
+    min-height: var(--bod-layout-touch);
+    align-self: center;
+    border-radius: calc(var(--bod-layout-touch) / 2);
+    padding-block: max(0px, (var(--bod-type-small) - var(--bod-space-4)) / 2);
+  }
+  .sidebar-account > svg {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+  }
+  .sidebar-notifications[data-unread] > svg {
+    color: var(--color-brand-accessible);
+    stroke-width: 2.25;
+  }
+  .sidebar-account .ui-profile-preview {
+    gap: var(--sidebar-avatar-padding);
+    min-width: 0;
+  }
+  .app-shell > .app-sidebar .sidebar-account .ui-profile-preview-copy {
+    flex: none;
+    width: calc(
+      var(--sidebar-copy-size) -
+      var(--sidebar-avatar-padding) -
+      var(--account-tools-width, 0px)
+    );
+  }
+  .sidebar-account :is(.ui-profile-preview-name, .ui-profile-preview-detail) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .account-menu-theme {
+    display: grid;
+    gap: var(--bod-space-2);
+    padding-block: var(--bod-space-3);
+  }
+}

@@ -1,0 +1,22 @@
+@layer components {
+  .ui-form-grid {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--content-gap);
+    /* dva sloupce se vejdou az pri dostatku mista pro obe pole i mezeru */
+    --field-basis: max(15rem, (100% - var(--content-gap)) / 2);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--field-basis)), 1fr));
+  }
+  .ui-form-grid[data-layout="filters"] {
+    --field-basis: 16rem;
+    gap: var(--group-gap);
+  }
+  .ui-form-grid[data-layout="filters"]:has(> .ui-field > .ui-choice-group[data-segmented])
+    > .ui-field:not(:has(> label, > legend)) {
+    justify-content: center;
+  }
+  .ui-form-grid > .ui-field-wide,
+  .ui-form-grid > :not(.ui-field) {
+    grid-column: 1 / -1;
+  }
+}

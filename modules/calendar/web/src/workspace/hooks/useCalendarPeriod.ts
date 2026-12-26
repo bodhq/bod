@@ -25,14 +25,11 @@ export function useCalendarPeriod() {
   const showMonth = (date: string, focus = "") =>
     selectMonth(monthRange(date || day).from, { from: "", to: "", eventDay: focus });
   const presets = [
-    { value: "1", label: t("currentDay") },
-    { value: "7", label: t("nextWeek") },
-    { value: "30", label: t("nextMonth") },
+    { from: day, to: day, label: t("currentDay") },
+    { from: day, to: addDays(day, 6), label: t("nextWeek") },
+    { from: day, to: addDays(day, 29), label: t("nextMonth") },
   ];
   const range = monthly ? { from: day, to: addDays(day, 29) } : { from, to };
-  const active = presets.find(
-    (item) => range.from === day && range.to === addDays(day, Number(item.value) - 1),
-  );
   const setRange = (value: typeof range) => {
     selectFrom(value.from, { to: value.to, eventDay: "" });
   };
@@ -57,7 +54,6 @@ export function useCalendarPeriod() {
     showMonth,
     chooseDay,
     presets,
-    active,
     day,
     setRange,
     shift,

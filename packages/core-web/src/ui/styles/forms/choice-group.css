@@ -1,0 +1,198 @@
+@layer components {
+  .ui-choice-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bod-space-1);
+    min-width: 0;
+  }
+  .ui-choice-group[data-variant="filter"] {
+    --choice-padding: var(--control-padding-y) max(var(--bod-space-2), var(--control-inset-min));
+  }
+  /* spolecna draha pro prepinani jedine hodnoty, i bez karty pod ni */
+  .ui-choice-group[data-segmented] {
+    padding: var(--bod-space-1);
+    border-radius: var(--radius-track);
+    background-color: var(--theme-surface-200);
+    --choice-surface: transparent;
+    --selection-background: var(--theme-surface-100);
+    --selection-border: var(--theme-border-subtle);
+    --selection-text: var(--color-text-primary);
+  }
+  :where(.ui-setting-row, .ui-popover, .ui-panel[data-surface="card"])
+    .ui-choice-group[data-segmented] {
+    background-color: var(--theme-surface-0);
+  }
+  .ui-choice-group[data-layout="grid"] {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, max(7rem, calc((100% - 3 * var(--bod-space-1)) / 4))), 1fr)
+      );
+  }
+  .ui-choice-group[data-layout="list"],
+  .ui-choice-group[data-layout="methods"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-2);
+    --choice-justify: flex-start;
+    --choice-padding: var(--bod-space-3) max(var(--bod-space-3), var(--control-inset-min));
+    --choice-text-align: left;
+  }
+  .ui-choice-group[data-layout="methods"] {
+    --choice-surface: transparent;
+    --choice-padding: var(--bod-space-2) max(var(--bod-space-2), var(--control-inset-min));
+  }
+  .ui-choice-group[data-layout="methods"] .ui-control-copy {
+    gap: var(--bod-space-1);
+    color: var(--color-text-primary);
+  }
+  .ui-choice-group[data-layout="methods"] .ui-control-description {
+    color: var(--color-text-secondary);
+  }
+  .ui-method-check {
+    visibility: hidden;
+  }
+  .ui-choice > input:checked + span .ui-method-check {
+    visibility: visible;
+  }
+  .ui-choice-group[data-layout="swatches"] {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    --choice-padding: 0;
+    --choice-surface: transparent;
+    --selection-background: transparent;
+    --selection-border: transparent;
+  }
+  @container settings (width < 24rem) {
+    .ui-choice-group[data-layout="swatches"] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @container settings (width < 12rem) {
+    .ui-choice-group[data-layout="swatches"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ui-swatch {
+    display: grid;
+    place-items: center;
+    margin-inline: auto;
+    width: var(--bod-space-8);
+    height: var(--bod-space-8);
+    color: var(--bod-brand-ink);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--theme-border-transparent);
+  }
+  :where(.ui-swatch) svg {
+    opacity: 0;
+  }
+  .ui-choice input:checked + span .ui-swatch {
+    outline: 2px solid var(--color-text-primary);
+    outline-offset: 2px;
+  }
+  :where(.ui-choice input:checked + span .ui-swatch) svg {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(:root:not([data-reduce-motion="true"]) .ui-swatch) svg {
+      transition: opacity var(--bod-motion-fast);
+    }
+  }
+  .ui-choice-group[data-layout="scroll"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: var(--bod-space-1);
+  }
+  .ui-choice-group[data-layout="scroll"][data-variant="filter"] {
+    max-width: 100%;
+  }
+  .ui-choice-group[data-layout="scroll"]::-webkit-scrollbar {
+    display: none;
+  }
+  .ui-cursor-sample {
+    width: 4.5rem;
+    height: 1.5rem;
+    background:
+      var(--cursor-arrow-image) left center no-repeat,
+      var(--cursor-link-image) center no-repeat,
+      var(--cursor-text-image) right center no-repeat;
+  }
+  .ui-option-categories.ui-choice-group {
+    flex: none;
+    min-width: 0;
+    max-block-size: max(var(--bod-layout-touch), 4.5rem);
+    overscroll-behavior: contain;
+    --scroll-edge: var(--bod-space-4);
+  }
+  .ui-option-categories .ui-choice > span {
+    min-height: var(--bod-layout-touch);
+    padding-block: var(--bod-space-1);
+    padding-inline: max(var(--bod-space-2), var(--control-inset-min));
+  }
+  .ui-option-categories .ui-choice > span > span {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .ui-choice-group[data-segmented] > .ui-choice > span {
+    min-height: max(var(--bod-layout-touch), var(--control-size));
+  }
+  .ui-choice-group[data-segmented] > .ui-choice > input:focus + span {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+  .ui-choice-strip {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    flex: none;
+  }
+  .ui-choice-strip > .ui-choice-group[data-layout="scroll"] {
+    flex: 0 1 auto;
+    min-width: 0;
+    width: max-content;
+    --scroll-edge: var(--bod-space-3);
+  }
+  .ui-choice-strip .ui-choice > span {
+    white-space: nowrap;
+  }
+  .ui-choice-strip .ui-choice > span > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ui-choice-strip > button[aria-disabled="true"] {
+    opacity: var(--opacity-disabled);
+  }
+  @media (pointer: coarse) and (width < 768px) {
+    .ui-choice-strip > button {
+      display: none;
+    }
+  }
+  .ui-choice-group[data-segmented]:is([data-layout="wrap"], [data-layout="grid"]):not(
+    :has(> :nth-child(5))
+  ) {
+    container: segments / inline-size;
+    contain-intrinsic-inline-size: 20rem;
+    display: flex;
+    & > .ui-choice {
+      flex: 1 1 0;
+      @container segments (width < 16rem) {
+        flex-basis: 100%;
+      }
+    }
+    &:has(> :nth-child(4)) > .ui-choice {
+      @container segments (16rem <= width < 27rem) {
+        flex-basis: calc(50% - var(--bod-space-1));
+      }
+    }
+  }
+  @container segments (16rem <= width < 24rem) {
+    .ui-choice > span:has(> svg) {
+      flex-direction: column;
+      justify-content: flex-start;
+      --choice-padding: var(--bod-space-2) var(--bod-space-1);
+    }
+  }
+}

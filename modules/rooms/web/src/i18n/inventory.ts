@@ -12,7 +12,7 @@ export const cs = {
   "campus.remove": "Opravdu odstranit „{{name}}“? Akci nelze vrátit.",
   "campus.manage": "Upravit nebo odstranit {{name}}",
   "directory.manage": "Správa učeben",
-  "directory.find": "Volné učebny",
+  "directory.find": "Najít volnou učebnu",
   "directory.filters": "Typ a kapacita",
   "directory.floor": "Patro {{number}}",
   "directory.unplaced": "Bez přiřazeného patra",

@@ -1,6 +1,6 @@
 import type { OverviewModel } from "../hooks/useOverview";
 
-import { ModuleLayout, NavigationButton, NavigationLink, useTranslation } from "@bod/core";
+import { CustomizeButton, ModuleLayout, NavigationLink, useTranslation } from "@bod/core";
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 
 import { OverviewHeader } from "../components/OverviewHeader";
@@ -28,24 +28,28 @@ export function OverviewLayout({
     <ModuleLayout title={t("nav.overview")} variant="wide" className="overview">
       <OverviewHeader compact={compact} glass={glass}>
         <div className="page-actions">
+          <CustomizeButton
+            iconOnly
+            ref={trigger}
+            expanded={editing}
+            disabled={loading}
+            onClick={() => setEditing(!editing)}
+          >
+            {overview(editing ? "settings.done" : "settings.edit")}
+          </CustomizeButton>
+        </div>
+      </OverviewHeader>
+      {model.pinned.length > 0 && (
+        <div className="page-actions">
+          {" "}
           {model.pinned.map(({ id, href, title, icon: Icon }) => (
             <NavigationLink key={id} href={href}>
               <Icon aria-hidden="true" size={16} />
               {title}
             </NavigationLink>
           ))}
-          <NavigationButton
-            ref={trigger}
-            size="default"
-            disclosure
-            aria-expanded={editing}
-            disabled={loading}
-            onClick={() => setEditing(!editing)}
-          >
-            {overview(editing ? "settings.done" : "settings.edit")}
-          </NavigationButton>
         </div>
-      </OverviewHeader>
+      )}
       {editing && (
         <OverviewSettings
           model={model}
@@ -56,7 +60,9 @@ export function OverviewLayout({
         />
       )}
       <LayoutContext.Provider value={{ stacked: layout === "stack", sideFirst }}>
-        <div className="ui-stack overview-body">{children}</div>
+        <div className="ui-stack overview-body" aria-busy={loading}>
+          {children}
+        </div>
       </LayoutContext.Provider>
     </ModuleLayout>
   );

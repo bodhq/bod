@@ -6,6 +6,7 @@ import { type ReactNode, useId } from "react";
 import { cn } from "../../utils";
 import { useActiveNavigation } from "../navigation/useActiveNavigation";
 import { Tooltip } from "../overlays/Tooltip";
+import { ChoiceStrip } from "./ChoiceStrip";
 import { ControlCopy } from "./ControlCopy";
 import { MethodContent } from "./MethodContent";
 
@@ -20,8 +21,9 @@ export interface Choice<T extends string> {
 }
 
 // pro jednu hodnotu pouzij radia ovladana sipkami, pro zmenu stranky SubNavigation.
-// filtr ma sirku obsahu, stretch zapni jen pro stejne dulezite volby ve vyhrazenem radku.
-// pro dlouhe popisky pouzij wrap. bezne filtry se na telefonu zalomi i pri scroll.
+// kratke prepinace sdileji podklad a vyplni radek, stretch u delsich voleb povoli rust podle mista.
+// pro dlouhe popisky pouzij wrap. scroll pouzij pro kratke filtry s posuvem po radku.
+// categories drzi kratke predvolby v jednom radku a odhali aktivni volbu i pri ovladani sipkami.
 export function ChoiceGroup<T extends string>({
   label,
   showLabel = false,
@@ -55,23 +57,21 @@ export function ChoiceGroup<T extends string>({
 }) {
   const name = useId();
   const categories = variant === "categories";
+  const strip = layout === "scroll" && (categories || variant === "filter");
+  const segmented =
+    layout === "wrap" || layout === "scroll" || (layout === "grid" && variant === "filter");
   const tabValue = options.some((option) => option.value === value) ? value : options[0]?.value;
   const ref = useActiveNavigation<HTMLDivElement>(
     value,
     ".ui-choice:has(> input:checked)",
-    layout === "scroll"
-      ? categories
-        ? "tabs"
-        : "nearest"
-      : layout === "wrap"
-        ? "selection"
-        : "none",
+    layout === "scroll" ? (strip ? "tabs" : "nearest") : segmented ? "selection" : "none",
   );
   const group = (
     <div
       ref={ref}
       className={cn("ui-choice-group", categories && "ui-option-categories", className)}
       data-layout={layout}
+      data-segmented={segmented || undefined}
       data-variant={categories ? "filter" : variant}
       data-stretch={stretch}
       role="radiogroup"
@@ -135,12 +135,13 @@ export function ChoiceGroup<T extends string>({
       ))}
     </div>
   );
+  const content = strip ? <ChoiceStrip list={ref}>{group}</ChoiceStrip> : group;
   return showLabel ? (
     <fieldset className="ui-field">
       <legend>{label}</legend>
-      {group}
+      {content}
     </fieldset>
   ) : (
-    group
+    content
   );
 }

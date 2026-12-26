@@ -9,6 +9,7 @@ import {
   DateTimePicker,
   DetailList,
   DetailSection,
+  FormGrid,
   Input,
   localInstant,
   QuestionWorkspace,
@@ -166,7 +167,7 @@ export function ActivityBuilder({
                   <TeachingTargetPicker target={target} />
                 </>
               )}
-              <div className="ui-form-grid" data-layout="filters">
+              <FormGrid layout="filters">
                 <DateTimePicker
                   required
                   label={t("due")}
@@ -185,7 +186,7 @@ export function ActivityBuilder({
                     onChange={(event) => set({ ...v, attempts: event.target.value })}
                   />
                 )}
-              </div>
+              </FormGrid>
             </>
           ),
         },

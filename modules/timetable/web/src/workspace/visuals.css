@@ -50,9 +50,6 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
-  .bell-period + .bell-period {
-    border-block-start: 1px solid var(--color-border);
-  }
   .bell-period > span:nth-child(n + 3) {
     font-size: var(--bod-type-small);
     color: var(--color-text-secondary);

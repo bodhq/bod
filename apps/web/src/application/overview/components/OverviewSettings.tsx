@@ -39,7 +39,7 @@ export function OverviewSettings({
   if (links.length) options.push({ value: "pins", label: t("settings.pins") });
   const current = options.some((item) => item.value === section) ? section : "layout";
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("settings.heading")} description={t("settings.hint")} />
       <SettingsBrowser
         label={t("settings.heading")}

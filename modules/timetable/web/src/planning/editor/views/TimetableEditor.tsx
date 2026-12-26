@@ -17,6 +17,7 @@ import {
   resourcePath,
   rowLabel,
   Skeleton,
+  Stack,
   useQueryValue,
   useTranslation,
   ValueText,
@@ -182,7 +183,7 @@ export function TimetableEditor({
               >
                 <Skeleton variant="title" />
                 <Skeleton variant="control" />
-                <div className="planner-side-content ui-stack gap-3">
+                <div className="planner-side-content ui-stack" data-compact>
                   <Skeleton variant="title" />
                   <Skeleton count={3} />
                 </div>
@@ -391,7 +392,7 @@ export function TimetableEditor({
                 />
               </div>
             )}
-            <div className="planner-side-content ui-stack gap-3">
+            <div className="planner-side-content ui-stack" data-compact>
               {!!studio.visibleAssignments.length && !studio.selected && !swap.active && (
                 <EditorProgress
                   model={studio}
@@ -405,7 +406,7 @@ export function TimetableEditor({
               {writable &&
                 (!!studio.visibleAssignments.length || swap.active) &&
                 (swap.active ? (
-                  <div className="ui-stack gap-2">
+                  <Stack spacing="related">
                     <strong>{t("commands.swap")}</strong>
 
                     <p>{t("commands.swapHint")}</p>
@@ -419,7 +420,7 @@ export function TimetableEditor({
                     >
                       {t("swap.cancel")}
                     </NavigationButton>
-                  </div>
+                  </Stack>
                 ) : (
                   <TeachingBacklog drag={drag} model={studio} onChoose={showCalendar} />
                 ))}

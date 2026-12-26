@@ -1,15 +1,8 @@
 import type { ReactNode } from "react";
 
-import {
-  EmptyState,
-  NavList,
-  Panel,
-  PanelHeader,
-  usePermissions,
-  useRecordCatalog,
-  useTranslation,
-} from "@bod/core";
+import { usePermissions, useRecordCatalog } from "@bod/core";
 
+import { AvailableAgendas } from "../components/AvailableAgendas";
 import { ClassSizes } from "../components/ClassSizes";
 import { Deadlines } from "../components/Deadlines";
 import { ExcuseTasks } from "../components/ExcuseTasks";
@@ -24,35 +17,19 @@ import { OverviewColumns, OverviewLayout } from "./OverviewLayout";
 
 export default function OverviewView() {
   const model = useOverview();
-  const {
-    personal,
-    parent,
-    teacher,
-    day,
-    attendance,
-    records,
-    deadlines,
-    canDecide,
-    hasSchoolRecords,
-    hasSchoolTasks,
-    schoolWeek,
-  } = model;
-  const school = hasSchoolRecords || hasSchoolTasks || schoolWeek;
-  const side = (
-    <>
-      {canDecide && <ExcuseTasks hideEmpty={!teacher && school} />}
-      {deadlines && <Deadlines parent={parent} hideEmpty={(teacher && day) || school} />}
-    </>
-  );
+  const { parent, teacher, day, deadlines, canDecide, view } = model;
+  const school = view === "school";
+  const side = deadlines && <Deadlines parent={parent} hideEmpty={(teacher && day) || school} />;
   return (
     <OverviewLayout model={model}>
-      {personal && (day || attendance) ? (
+      {canDecide && <ExcuseTasks collapsible={view !== "tasks"} />}
+      {view === "personal" ? (
         <PersonalDay side={side} display={model} />
-      ) : teacher && (day || records) ? (
+      ) : view === "teacher" ? (
         <TeacherDay side={side} display={model} />
       ) : school ? (
         <SchoolDashboard model={model} side={side} />
-      ) : canDecide || deadlines ? (
+      ) : view === "tasks" ? (
         side
       ) : (
         !model.pinned.length && <AvailableAgendas model={model} />
@@ -72,38 +49,22 @@ function SchoolDashboard({ model, side }: { model: OverviewModel; side: ReactNod
   );
   const preparation = hasSchoolRecords && <SchoolSetup model={setup} />;
   return (
-    <>
-      {model.summary && <SchoolSummary model={setup} />}
-      <OverviewColumns
-        main={
-          <>
-            {setup.needsFirstYear && preparation}
-            {schoolWeek && <SchoolWeek />}
-            {hasSchoolTasks && <SchoolTasks display={model} />}
-          </>
-        }
-        side={
-          <>
-            {side}
-            {model.sizes && <ClassSizes model={setup} />}
-            {!setup.needsFirstYear && preparation}
-          </>
-        }
-      />
-    </>
-  );
-}
-
-function AvailableAgendas({ model }: { model: OverviewModel }) {
-  const { t } = useTranslation("overview");
-  return (
-    <Panel className="ui-stack">
-      <PanelHeader title={t("account.agendas")} />
-      {model.links.length ? (
-        <NavList ariaLabel={t("account.agendas")} items={model.links} />
-      ) : (
-        <EmptyState title={t("account.empty")} />
-      )}
-    </Panel>
+    <OverviewColumns
+      main={
+        <>
+          {setup.needsFirstYear && preparation}
+          {schoolWeek && <SchoolWeek />}
+          {hasSchoolTasks && <SchoolTasks display={model} />}
+        </>
+      }
+      side={
+        <>
+          {side}
+          {model.summary && <SchoolSummary model={setup} />}
+          {model.sizes && <ClassSizes model={setup} />}
+          {!setup.needsFirstYear && preparation}
+        </>
+      }
+    />
   );
 }

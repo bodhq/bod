@@ -10,6 +10,7 @@ import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { toast } from "../../ui/feedback/toast";
+import { Stack } from "../../ui/layout/Flow";
 import { Panel } from "../../ui/layout/Panel";
 import { LoadMore } from "../../ui/navigation/LoadMore";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -280,10 +281,10 @@ export function ResourceManager({
         {detail &&
           (placeholder ??
             (record && (
-              <div className="ui-stack">
+              <Stack>
                 <RecordSummary resource={resource} row={record} format={format} />
                 {detailContent?.(record)}
-              </div>
+              </Stack>
             )))}
       </Dialog>
       {action && (

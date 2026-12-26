@@ -1,4 +1,4 @@
-import { DetailSection, Dialog, NavigationButton, useTranslation } from "@bod/core";
+import { DetailSection, Dialog, NavigationButton, Stack, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 // pro dalsi krok podle stavu rozvrhu, nenahrazuj jim navigaci.
@@ -12,7 +12,7 @@ export function TimetableGuide() {
       </NavigationButton>
       {open && (
         <Dialog open title={t("guide.title")} onClose={() => setOpen(false)} showCancel>
-          <div className="ui-stack">
+          <Stack>
             <p>{t("planner.planAndDraft")}</p>
             <DetailSection title={t("guide.prepareTitle")}>
               <p>{t("guide.prepareHint")}</p>
@@ -30,7 +30,7 @@ export function TimetableGuide() {
             <DetailSection title={t("guide.generationTitle")}>
               <p>{t("guide.generationHint")}</p>
             </DetailSection>
-          </div>
+          </Stack>
         </Dialog>
       )}
     </>

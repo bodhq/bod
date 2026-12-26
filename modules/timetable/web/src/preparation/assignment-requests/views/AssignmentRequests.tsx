@@ -15,6 +15,7 @@ import {
   PanelHeader,
   personIdFor,
   RecordRow,
+  Stack,
   Textarea,
   today,
   useAuthUser,
@@ -118,7 +119,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
       </DecideRequest>
     );
   const content = (
-    <div className="ui-stack">
+    <Stack>
       <div className="page-actions">
         <NavigationButton
           aria-label={t("assignmentRequests.refresh")}
@@ -146,7 +147,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
               title={label("subjects", row.subject_id)}
               actions={
                 row.status === "proposed" && (
-                  <div className="page-actions">
+                  <>
                     {can("timetable.assignment.review") && (
                       <>
                         <Button onClick={() => setDecision({ row, action: "approve" })}>
@@ -171,7 +172,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
                           {t("assignmentRequests.withdraw")}
                         </Button>
                       )}
-                  </div>
+                  </>
                 )
               }
             >
@@ -206,7 +207,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
         </ul>
       )}
       <LoadMore {...query.continuation} />
-    </div>
+    </Stack>
   );
   const heading = {
     title: t("assignmentRequests.title"),
@@ -217,7 +218,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
       {content}
     </Dialog>
   ) : (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader {...heading} />
       {content}
     </Panel>

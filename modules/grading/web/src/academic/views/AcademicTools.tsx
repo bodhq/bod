@@ -1,12 +1,11 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
-  addDays,
-  DateText,
   DetailList,
   NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
   useAuthUser,
   usePermissions,
   useTranslation,
@@ -15,6 +14,7 @@ import {
 import { schoolRole } from "@bod/school";
 import { Accessibility, ClipboardPenLine, Scale } from "lucide-react";
 
+import { GradePeriodText } from "../../assessments/components/GradePeriodText";
 import { Adjustments } from "../components/Adjustments";
 import { ClassificationDrafts } from "../components/ClassificationDrafts";
 import { ClassificationReviews } from "../components/ClassificationReviews";
@@ -48,8 +48,8 @@ export function AcademicTools({
   ];
   const current = items.find((item) => item.id === area)?.id ?? items[0]?.id;
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={t("academic.title")}
@@ -68,13 +68,7 @@ export function AcademicTools({
             {
               key: "period",
               label: t("period"),
-              value: (
-                <>
-                  <DateText value={grade.period_from} />
-                  {" – "}
-                  <DateText value={addDays(grade.period_to, -1)} />
-                </>
-              ),
+              value: <GradePeriodText grade={grade} />,
             },
           ]}
         />
@@ -92,6 +86,6 @@ export function AcademicTools({
       ) : current === "reviews" ? (
         <ClassificationReviews key={grade.id} grade={grade} />
       ) : null}
-    </div>
+    </Stack>
   );
 }

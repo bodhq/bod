@@ -2,13 +2,13 @@ import type { GradeRead } from "@bod/api-client";
 
 import {
   AsyncList,
-  addDays,
   Button,
   DateText,
   DetailList,
   DetailSection,
   EmptyState,
   ErrorState,
+  ItemTitle,
   LoadMore,
   NavigationButton,
   NavigationLink,
@@ -18,6 +18,7 @@ import {
   RecordAttachments,
   RecordRow,
   RecordShareButton,
+  Stack,
   TextContent,
   useAuthUser,
   useExtension,
@@ -32,6 +33,7 @@ import { useState } from "react";
 
 import { AcademicTools } from "../../academic/views/AcademicTools";
 import { GradeAverage } from "../../assessments/components/GradeAverage";
+import { GradePeriodText } from "../../assessments/components/GradePeriodText";
 import { GradeWeightValue } from "../../assessments/components/GradeWeight";
 import { PublishedGradeSource } from "../../assignment-links/components/PublishedGradeSource";
 import { DecisionHistory } from "../../classification/components/Decisions";
@@ -82,7 +84,7 @@ export function GradeDetail({
   if (change && editable && grade.status !== "withdrawn")
     return <GradeChangeForm grade={grade} mode={change} onClose={() => setChange(null)} />;
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
         <PanelHeader
           title={grade.assessment_title ?? identity.subject}
@@ -170,13 +172,7 @@ export function GradeDetail({
             {
               key: "period",
               label: t("period"),
-              value: (
-                <>
-                  <DateText value={grade.period_from} />
-                  {" – "}
-                  <DateText value={addDays(grade.period_to, -1)} />
-                </>
-              ),
+              value: <GradePeriodText grade={grade} />,
             },
             ...(identity.teacher
               ? [{ key: "teacher", label: t("teacher"), value: identity.teacher }]
@@ -235,7 +231,7 @@ export function GradeDetail({
         </div>
         {editable && (
           <>
-            <h3>{t("history")}</h3>
+            <ItemTitle>{t("history")}</ItemTitle>
             <AsyncList
               state={queryContent(history)}
               onRetry={() => history.refetch()}
@@ -264,6 +260,6 @@ export function GradeDetail({
           </>
         )}
       </Panel>
-    </div>
+    </Stack>
   );
 }

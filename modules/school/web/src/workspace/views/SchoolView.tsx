@@ -4,6 +4,7 @@ import {
   Panel,
   RelatedRecords,
   ResourceManager,
+  Stack,
   useAuthStore,
   useTranslation as useModuleTranslation,
   usePermissions,
@@ -48,7 +49,7 @@ export function SchoolView() {
           );
         if (resource.id === "teaching_groups")
           return (
-            <div className="ui-stack">
+            <Stack>
               <PlanningGroups filters={filters} />
               <Panel as="details">
                 <DisclosureSummary tabIndex={0} className="text-sm font-medium">
@@ -81,7 +82,7 @@ export function SchoolView() {
                   />
                 </div>
               </Panel>
-            </div>
+            </Stack>
           );
       }}
     />

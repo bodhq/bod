@@ -9,8 +9,11 @@ import { Button } from "../../ui/actions/Button";
 import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { QrCode } from "../../ui/visuals/QrCode";
+import { deviceApprovalUrl } from "../device-approval";
+import { useDeviceApproval } from "../hooks/useDeviceApproval";
 import { useStepFocus } from "../hooks/useStepFocus";
-import { AuthForm } from "./AuthForm";
+import { AuthForm, AuthStep } from "./AuthForm";
 import { FactorInput } from "./CodeInput";
 
 type Model = ReturnType<typeof useAlternativeLogin>;
@@ -47,46 +50,57 @@ export function AlternativeLogin({ model, methods }: { model: Model; methods: Me
   );
   if (step === "choice" || step === "sent" || step === "restart" || step === "password") {
     return (
-      <>
-        <FormFeedback
-          error={message}
-          hint={t(
-            step === "sent"
-              ? "methods.sent"
-              : step === "restart"
-                ? "methods.retry"
-                : "methods.choose",
+      <AuthStep alternatives={back}>
+        <div className="login-form">
+          <FormFeedback
+            error={message}
+            hint={t(
+              step === "sent"
+                ? "methods.sent"
+                : step === "restart"
+                  ? "methods.retry"
+                  : "methods.choose",
+            )}
+          />
+          {step === "choice" && (
+            <div className="login-fields">
+              {methods.passkey && <PasskeyButton model={model} />}
+              {methods.school && (
+                <Button
+                  disabled={busy}
+                  variant="secondary"
+                  onClick={() => action.mutate("redirect")}
+                >
+                  <School aria-hidden="true" />
+                  {t("methods.school")}
+                </Button>
+              )}
+              {methods.email && (
+                <Button disabled={busy} variant="secondary" onClick={() => show("email")}>
+                  <Mail aria-hidden="true" />
+                  {t("methods.email")}
+                </Button>
+              )}
+              <Button disabled={busy} variant="secondary" onClick={() => show("device")}>
+                <MonitorSmartphone aria-hidden="true" />
+                {t("methods.device")}
+              </Button>
+            </div>
           )}
-        />
-        {step === "choice" && (
-          <div className="login-fields">
-            {methods.passkey && <PasskeyButton model={model} />}
-            {methods.school && (
-              <Button disabled={busy} variant="secondary" onClick={() => action.mutate("redirect")}>
-                <School aria-hidden="true" />
-                {t("methods.school")}
-              </Button>
-            )}
-            {methods.email && (
-              <Button disabled={busy} variant="secondary" onClick={() => show("email")}>
-                <Mail aria-hidden="true" />
-                {t("methods.email")}
-              </Button>
-            )}
-            <Button disabled={busy} variant="secondary" onClick={() => show("device")}>
-              <MonitorSmartphone aria-hidden="true" />
-              {t("methods.device")}
-            </Button>
-          </div>
-        )}
-        {back}
-      </>
+        </div>
+      </AuthStep>
+    );
+  }
+  if (step === "waiting") {
+    return (
+      <AuthStep alternatives={back}>
+        {device && <DeviceLogin device={device} action={action} message={message} />}
+      </AuthStep>
     );
   }
   const labels = {
     email: ["methods.emailHint", "methods.send"],
     device: ["methods.deviceHint", "methods.showCode"],
-    waiting: ["methods.codeHint", "methods.done"],
     factor: ["identity.factorHint", "identity.verifyLogin"],
     school: ["methods.schoolHint", "auth.signIn"],
     link: ["methods.linkHint", "auth.signIn"],
@@ -96,38 +110,76 @@ export function AlternativeLogin({ model, methods }: { model: Model; methods: Me
     value,
     ref: field,
     required: true,
-    "aria-describedby": feedback,
+    reserveErrors: model.fieldErrors,
+    error: model.fieldError,
+    "aria-describedby": model.fieldError ? undefined : feedback,
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => setValue(event.target.value),
   };
   return (
     <AuthForm
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy && model.valid) action.mutate(step);
+        if (busy) return;
+        if (model.validate()) action.mutate(step);
+        else field.current?.focus();
       }}
       pending={busy}
-      disabled={!model.valid}
+      clearError={action.isError ? action.reset : undefined}
       feedback={{ id: feedback, hint: t(hint), error: message }}
       submitLabel={t(submit)}
       alternatives={back}
     >
-      {step === "email" && (
-        <Input {...props} type="email" autoComplete="email" label={t("identity.email")} />
-      )}
-      {step === "device" && (
-        <Input
-          {...props}
-          autoComplete="username"
-          autoCapitalize="none"
-          label={t("auth.username")}
-        />
-      )}
-      {step === "factor" && <FactorInput {...props} />}
-      {step === "waiting" && device && (
-        <p role="status">
-          <strong>{device.code}</strong>
-        </p>
+      {(step === "email" || step === "device" || step === "factor") && (
+        <div className="login-credentials">
+          {step === "email" && (
+            <Input {...props} type="email" autoComplete="email" label={t("identity.email")} />
+          )}
+          {step === "device" && (
+            <Input
+              {...props}
+              autoComplete="username"
+              autoCapitalize="none"
+              label={t("auth.username")}
+            />
+          )}
+          {step === "factor" && <FactorInput {...props} />}
+        </div>
       )}
     </AuthForm>
+  );
+}
+
+function DeviceLogin({
+  device,
+  action,
+  message,
+}: Pick<Model, "action" | "message"> & { device: NonNullable<Model["device"]> }) {
+  const { t } = useTranslation();
+  const finish = () => action.mutate("waiting");
+  const statusFailed = useDeviceApproval(device.ticket, action.isPending || action.isError, finish);
+  return (
+    <div className="login-form">
+      <FormFeedback hint={t("methods.codeHint")} error={message} />
+      <div className="login-device">
+        <div className="ui-qr-frame">
+          <QrCode
+            value={deviceApprovalUrl(device.code)}
+            size={224}
+            label={t("methods.qrLabel")}
+            unavailable={t("methods.qrUnavailable")}
+          />
+        </div>
+        <strong role="status">{device.code}</strong>
+      </div>
+      {statusFailed || action.isError ? (
+        <Button disabled={action.isPending} onClick={finish}>
+          {t("methods.done")}
+        </Button>
+      ) : (
+        <p role="status" className="login-device-status">
+          {t(action.isPending ? "methods.finishing" : "methods.awaiting")}
+        </p>
+      )}
+    </div>
   );
 }

@@ -60,7 +60,7 @@ export function TeacherRequests({
       detailKey={key}
       active={!!selected || history}
       navigation={
-        <Panel className="ui-stack" data-compact="true">
+        <Panel stack="compact">
           <div className="ui-master-detail-compact">
             <NavigationButton
               size="default"

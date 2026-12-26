@@ -37,7 +37,7 @@ export function ConversationPins({
           label={t("pinnedMessages")}
           empty={<EmptyState title={t("noPinnedMessages")} />}
           getKey={(message) => message.id}
-          className="ui-plain-list ui-selection-list"
+          layout="selection"
         >
           {(item) =>
             item.status === "loading" ? (

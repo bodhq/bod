@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import {
   ActionList,
+  BackButton,
   Button,
   CreateButton,
   Dialog,
@@ -11,16 +12,16 @@ import {
   LoadingState,
   MasterDetail,
   i18n as moduleI18n,
-  NavigationButton,
   NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
   RecordDialog,
   rowLabel,
+  Stack,
   useTranslation,
 } from "@bod/core";
-import { ArrowLeft, ListFilter, School, Split, UsersRound } from "lucide-react";
+import { ListFilter, School, Split, UsersRound } from "lucide-react";
 
 import { usePlanningGroups } from "../hooks/usePlanningGroups";
 import { AutomaticGroupBuilder } from "./AutomaticGroupBuilder";
@@ -79,7 +80,7 @@ export function PlanningGroups({
     );
   if (data.loading || data.errors.length)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
         {data.loading ? (
           <LoadingState>{moduleI18n.t("school:copy.loadingGroupMembership")}</LoadingState>
@@ -175,7 +176,7 @@ export function PlanningGroups({
           active={studio.detailOpen}
           detailKey={String(selected?.id ?? "")}
           navigation={
-            <Panel className="ui-stack" data-compact="true">
+            <Panel stack="compact">
               {!filters && createButton}
               <GroupDirectory
                 key={String(scope.defaults.school_year_id)}
@@ -186,22 +187,23 @@ export function PlanningGroups({
             </Panel>
           }
         >
-          <div className="ui-stack" data-compact="true">
+          <Stack spacing="compact">
             <div className="ui-master-detail-compact">
-              <NavigationButton data-pane-focus size="default" onClick={() => setSelectedId("")}>
-                <ArrowLeft size={16} aria-hidden="true" />
-                {t("groups.all")}
-              </NavigationButton>
+              <BackButton
+                label={t("groups.all")}
+                data-pane-focus
+                onClick={() => setSelectedId("")}
+              />
             </div>
             {selected ? (
               <GroupRelations key={String(selected.id)} model={studio} onOpenLoads={onOpenLoads} />
             ) : (
               empty
             )}
-          </div>
+          </Stack>
         </MasterDetail>
       ) : (
-        <Panel className="ui-stack">
+        <Panel stack>
           {!filters && createButton}
           {empty}
         </Panel>

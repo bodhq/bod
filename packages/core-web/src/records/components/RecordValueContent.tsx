@@ -1,26 +1,31 @@
-import type { RecordValue } from "../types";
+import type { FieldDefinition, RecordValueFormatter, ResourceDefinition, Row } from "../types";
 
 import { ValueText } from "../../ui/layout/ValueText";
 
 // pro hodnotu pole podle jeho definice, pro cely zaznam pouzij RecordSummary.
 export function RecordValueContent({
-  label,
-  value,
-  tone,
-  reference = false,
-  emphasis = false,
+  resource,
+  field,
+  row,
+  format,
+  variant = "field",
 }: {
-  label: string;
-  value?: RecordValue;
-  tone?: RecordValue["tone"];
-  reference?: boolean;
-  emphasis?: boolean;
+  resource: ResourceDefinition;
+  field: FieldDefinition;
+  row: Row;
+  format: RecordValueFormatter;
+  variant?: "field" | "status";
 }) {
-  if (reference) return <span className="record-reference-value">{label}</span>;
+  const raw = row[field.name];
+  const label = format(field, raw, row);
+  if (variant === "field" && field.reference)
+    return <span className="record-reference-value">{label}</span>;
+  const value = resource.getValue?.(field, row);
+  const tone = value?.tone ?? field.optionTones?.[String(raw)];
   return (
     <div className="record-value">
       {value?.description && <span>{value.description}</span>}
-      <ValueText emphasis={emphasis} tone={value?.tone ?? tone}>
+      <ValueText emphasis={variant === "status"} tone={tone}>
         {value?.label ?? label}
       </ValueText>
     </div>

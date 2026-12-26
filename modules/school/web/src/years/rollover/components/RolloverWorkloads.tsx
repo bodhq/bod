@@ -6,12 +6,14 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   MoreRows,
   NavigationButton,
   RecordRow,
   Select,
+  Stack,
   searchText,
   ValueGroup,
   ValueText,
@@ -51,7 +53,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
   );
   return (
     <DetailSection title={t("rollover.workloadSelection")}>
-      <div className="ui-stack">
+      <Stack>
         <p>{t("rollover.workloadSelectionHint")}</p>
         <ValueText>
           {t("rollover.workloadCount", { count: selected.length, total: available.length })}
@@ -59,7 +61,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
         {m.selectionChanged && <p role="status">{t("rollover.selectionChanged")}</p>}
         {m.workloads.length > 0 ? (
           <>
-            <div className="ui-form-grid" data-layout="filters">
+            <FormGrid layout="filters">
               <Select
                 searchable
                 label={t("rollover.sourcePlan")}
@@ -89,7 +91,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
                   setOffset(0);
                 }}
               />
-            </div>
+            </FormGrid>
             <div className="page-actions">
               <NavigationButton
                 size="default"
@@ -117,7 +119,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               </NavigationButton>
             </div>
             {m.affectedAssignments.size > 0 && (
-              <div className="ui-stack">
+              <Stack>
                 <ErrorState error={m.error} message={t("rollover.incompleteBlock")} />
                 <div className="page-actions">
                   {blockCanBeSelected && (
@@ -143,7 +145,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
                     {t("rollover.omitBlock")}
                   </NavigationButton>
                 </div>
-              </div>
+              </Stack>
             )}
             <ul className="ui-plain-list">
               {matches.slice(0, start + m.pageSize).map((row) => {
@@ -220,7 +222,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
         ) : (
           <EmptyState title={t("rollover.noWorkloads")} />
         )}
-      </div>
+      </Stack>
     </DetailSection>
   );
 }

@@ -7,6 +7,7 @@ import {
   dateLabel,
   ErrorState,
   LoadingState,
+  Stack,
   useAccountIdentity,
   useConfirm,
   useTranslation,
@@ -76,7 +77,7 @@ function Recipient({
     : t("deadline.account", { id: row.recipient_id.slice(-8) });
   const label = t(row.sent_at ? "deadline.resend" : "deadline.send");
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       <ValueGroup>
         <strong>{name}</strong>
         {row.sent_at ? (
@@ -103,6 +104,6 @@ function Recipient({
           {label}
         </Button>
       </div>
-    </div>
+    </Stack>
   );
 }

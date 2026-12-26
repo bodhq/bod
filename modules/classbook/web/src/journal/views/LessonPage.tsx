@@ -17,6 +17,7 @@ import {
   ResourceManager,
   SaveBar,
   SaveStatus,
+  SupportingText,
   schoolDay,
   Textarea,
   useConfirm,
@@ -209,6 +210,7 @@ export function LessonPage({
           {signed && (
             <Textarea
               label={t("copy.reasonForCorrection")}
+              description={t("copy.reasonAudit")}
               rows={2}
               value={correctionReason}
               onChange={(event) => setCorrectionReason(event.target.value)}
@@ -296,9 +298,7 @@ export function LessonPage({
                 : t("copy.noLessonTopicHasBeenRecordedYet"))}
           </p>
           {current?.note && (
-            <p className="whitespace-pre-wrap text-sm text-(--color-muted-foreground)">
-              {current.note}
-            </p>
+            <SupportingText className="whitespace-pre-wrap">{current.note}</SupportingText>
           )}
           {current &&
             !writable &&
@@ -415,6 +415,7 @@ export function LessonPage({
       {current && canCorrectAsManager && adminEditor && (
         <RecordDialog
           title={t(signed ? "copy.correctLessonRecord" : "copy.editRecord")}
+          description={signed ? t("copy.reasonAudit") : undefined}
           editing
           initial={{ ...current, correction_reason: "" }}
           fields={getResource("classbook_entries")

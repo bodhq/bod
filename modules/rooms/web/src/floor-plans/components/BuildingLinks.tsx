@@ -1,7 +1,7 @@
 import type { SchoolPlan } from "../school-plan";
 import type { SchoolAreaTarget } from "./SchoolAreaDialog";
 
-import { Button, EmptyState, RecordRow, Select, useTranslation, ValueText } from "@bod/core";
+import { Button, EmptyState, RecordRow, Select, Stack, useTranslation, ValueText } from "@bod/core";
 import { useState } from "react";
 
 import { displayCost } from "../../transfers/connections";
@@ -27,7 +27,7 @@ export function BuildingLinks({
       .map((l) => [l.from === from.id ? l.to : l.from, l]),
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <div className="school-plan-tools">
         <Select searchable label={t("plan.linkOrigin")} value={from.id} onValueChange={choose}>
           {plan.buildings.map((b) => (
@@ -62,7 +62,7 @@ export function BuildingLinks({
                   </>
                 }
                 actions={
-                  <div className="page-actions">
+                  <>
                     {link && (
                       <Button
                         variant="secondary"
@@ -81,12 +81,12 @@ export function BuildingLinks({
                     >
                       {t("plan.editLink")}
                     </Button>
-                  </div>
+                  </>
                 }
               />
             );
           })}
       </ul>
-    </div>
+    </Stack>
   );
 }

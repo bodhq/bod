@@ -43,7 +43,7 @@ export function IncidentsView() {
   if (form === "new") return <IncidentForm kind={kind} onClose={() => setForm(null)} />;
   if (form) return <AssessmentForm incident={form} onClose={() => setForm(null)} />;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("admin.incidents")}
         description={t("admin.incidentsHint")}

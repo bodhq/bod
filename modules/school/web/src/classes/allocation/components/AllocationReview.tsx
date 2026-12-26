@@ -6,6 +6,7 @@ import {
   DetailSection,
   MoreRows,
   RecordRow,
+  Stack,
   ValueText,
 } from "@bod/core";
 
@@ -32,7 +33,7 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
     );
   const offset = clampPageOffset(m.offset, preview.students.length, 30);
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{m.t("allocation.reviewHint")}</p>
       {!preview.confirmation_available && <p role="alert">{m.t("allocation.blocked")}</p>}
       <DetailSection title={m.t("allocation.classSummary")}>
@@ -103,6 +104,6 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
           onChange={m.setOffset}
         />
       </DetailSection>
-    </div>
+    </Stack>
   );
 }

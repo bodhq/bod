@@ -1,6 +1,6 @@
 import type { AttendanceReviewRead, OwnAttendanceRead } from "@bod/api-client";
 
-import { DateText, DetailList, useTranslation, ValueGroup, ValueText } from "@bod/core";
+import { DateText, DetailList, Stack, useTranslation, ValueGroup, ValueText } from "@bod/core";
 
 type DeadlineRecord = Pick<
   OwnAttendanceRead,
@@ -30,7 +30,7 @@ export function AttendanceDeadline({
     { key: "escalation", label: t("deadline.escalation"), value: record.escalation_at },
   ].filter((row) => !!row.value);
   return (
-    <div className="ui-stack">
+    <Stack>
       {!record.deadline_at && <p>{t("deadline.noRule")}</p>}
       <DetailList
         layout="columns"
@@ -53,7 +53,7 @@ export function AttendanceDeadline({
           )}
         </p>
       )}
-    </div>
+    </Stack>
   );
 }
 // pro upozorneni k terminum, zachovej textovy vyznam vedle barvy.

@@ -3,6 +3,7 @@ import {
   Panel,
   ResourceManager,
   recordQueries,
+  Stack,
   today,
   useRecordCatalog,
   useTranslation,
@@ -25,7 +26,7 @@ export function SchoolYearsView() {
     ends_on: `${start + 1}-09-01`,
   };
   return (
-    <div className="ui-stack">
+    <Stack>
       {years.isSuccess &&
         (!years.data.length ? (
           <Panel>
@@ -60,6 +61,6 @@ export function SchoolYearsView() {
           })),
         }}
       />
-    </div>
+    </Stack>
   );
 }

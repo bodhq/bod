@@ -10,6 +10,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -88,7 +89,7 @@ export function TimetableGeneration({
   const showImpact = active && !stale && !showPreview && result?.complete;
   const description = generationDescription(run, result, stale, m.result.data?.total_differences);
   const content = (
-    <div className="ui-stack">
+    <Stack>
       {editing && (m.latestRuns.isPending || (m.activeRun && !m.latestRuns.isError)) ? (
         <LoadingState layout="inline">{t("generator.loadingRun")}</LoadingState>
       ) : editing ? (
@@ -120,7 +121,7 @@ export function TimetableGeneration({
               description={description && t(description)}
               actions={
                 !applied && (
-                  <div className="generation-actions">
+                  <>
                     {(active || stale) && result && (
                       <Button
                         variant="secondary"
@@ -185,7 +186,7 @@ export function TimetableGeneration({
                         </>
                       )
                     )}
-                  </div>
+                  </>
                 )
               }
             />
@@ -314,7 +315,7 @@ export function TimetableGeneration({
           }
         />
       )}
-    </div>
+    </Stack>
   );
   const history = (
     <GenerationHistory
@@ -337,9 +338,9 @@ export function TimetableGeneration({
       aria-label={t("generator.open")}
       tabIndex={-1}
     >
-      {editing ? content : <Panel className="ui-stack">{content}</Panel>}
+      {editing ? content : <Panel stack>{content}</Panel>}
       {showImpact && (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader
             title={t("generator.peopleTitle")}
             icon={<ChartNoAxesCombined size={19} />}
@@ -351,7 +352,7 @@ export function TimetableGeneration({
         </Panel>
       )}
       {run && result && showPreview && (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader
             title={String(model.version.name ?? t("generator.proposal"))}
             icon={<WandSparkles size={19} />}
@@ -373,7 +374,7 @@ export function TimetableGeneration({
         <Panel>
           <details>
             <DisclosureSummary>{t("generator.diagnostics")}</DisclosureSummary>
-            <div className="ui-stack">
+            <Stack>
               {result && (
                 <GenerationDiagnostics
                   result={result}
@@ -423,7 +424,7 @@ export function TimetableGeneration({
                   />
                 </>
               )}
-            </div>
+            </Stack>
           </details>
         </Panel>
       )}

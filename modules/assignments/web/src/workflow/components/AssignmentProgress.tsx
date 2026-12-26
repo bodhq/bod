@@ -13,6 +13,7 @@ import {
   PanelHeader,
   ProgressMeter,
   RecordRow,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -40,7 +41,7 @@ export function AssignmentProgressView({
       </Panel>
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("workflow.summary", { submitted, expected: total })}
         actions={
@@ -93,7 +94,7 @@ export function AssignmentProgressView({
           }
         />
       ) : (
-        <div className="ui-stack">
+        <Stack>
           {queue.states.slice(1).map((group) => {
             const entries = students.filter((row) => row.state === group);
             if (!entries.length) return null;
@@ -133,7 +134,7 @@ export function AssignmentProgressView({
               </section>
             );
           })}
-        </div>
+        </Stack>
       )}
       <MoreRows
         offset={queue.offset}

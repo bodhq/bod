@@ -10,6 +10,8 @@ import {
   MoreRows,
   NavigationButton,
   PanelHeader,
+  Stack,
+  SupportingText,
   Tooltip,
   useTranslation,
   ValueText,
@@ -43,8 +45,8 @@ function AssignmentChoices({ model, onChoose, drag }: Props) {
   );
   if (model.noPendingPeriods) {
     return (
-      <div className="ui-stack gap-2">
-        <p className="text-sm text-(--color-muted-foreground)">
+      <Stack spacing="related">
+        <SupportingText>
           {t(
             model.excess || model.unset
               ? "studio.checkHours"
@@ -52,7 +54,7 @@ function AssignmentChoices({ model, onChoose, drag }: Props) {
                 ? "studio.weekOff"
                 : "studio.completeBacklog",
           )}
-        </p>
+        </SupportingText>
         <NavigationButton
           size="default"
           aria-label={t("studio.showAllAssignments")}
@@ -60,11 +62,11 @@ function AssignmentChoices({ model, onChoose, drag }: Props) {
         >
           {t("studio.showAllAssignments")}
         </NavigationButton>
-      </div>
+      </Stack>
     );
   }
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       {(model.search || model.visibleAssignments.length > pageSize) && (
         <Input
           aria-label={t("studio.search")}
@@ -149,8 +151,8 @@ function AssignmentChoices({ model, onChoose, drag }: Props) {
         />
       )}
       {!model.backlog.length && (
-        <div className="ui-stack gap-3" role="status">
-          <p className="text-sm text-(--color-muted-foreground)">{t("studio.emptyBacklog")}</p>
+        <div className="ui-stack" data-compact role="status">
+          <SupportingText>{t("studio.emptyBacklog")}</SupportingText>
           {(model.search || model.remainingOnly) && (
             <NavigationButton
               size="default"
@@ -165,7 +167,7 @@ function AssignmentChoices({ model, onChoose, drag }: Props) {
           )}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -208,7 +210,7 @@ export function TeachingBacklog({ model, onChoose, drag }: Props) {
         }
       />
       {model.moving ? (
-        <div className="ui-stack">
+        <Stack>
           <PlacementTerms model={model} rows={[model.moving]} />
           <p role="status">{t("studio.movingHint")}</p>
           <NavigationButton
@@ -218,7 +220,7 @@ export function TeachingBacklog({ model, onChoose, drag }: Props) {
           >
             {t("studio.cancelMove")}
           </NavigationButton>
-        </div>
+        </Stack>
       ) : model.selected ? (
         <>
           <ValueText>{t("studio.chooseSlot")}</ValueText>

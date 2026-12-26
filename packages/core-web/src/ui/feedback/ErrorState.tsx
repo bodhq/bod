@@ -64,7 +64,7 @@ export function ErrorState({
   return (
     <div className={cn("ui-error", className)} {...props}>
       <div className="ui-error-copy" ref={focusDialogError} role="alert">
-        <AlertCircle aria-hidden="true" className="ui-error-icon" />
+        <AlertCircle aria-hidden="true" className="ui-feedback-icon" />
         <div>
           {title && <Heading>{title}</Heading>}
           {detail && detail !== title && <div>{detail}</div>}

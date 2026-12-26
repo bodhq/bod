@@ -10,6 +10,7 @@ import {
   approveDeviceApiV1AuthMethodsDeviceApprovePost as approveDevice,
   changeLoginPolicyApiV1AuthMethodsPolicyRoleCodePut as changePolicy,
   deviceRequestApiV1AuthMethodsDeviceRequestPost as deviceRequest,
+  deviceStatusApiV1AuthMethodsDeviceStatusPost as deviceStatus,
   emailLinkApiV1AuthMethodsEmailRequestPost as emailLink,
   finishLoginApiV1AuthMethodsFinishPost as finishLogin,
   keyChallengeApiV1AuthMethodsPasskeysChallengePost as keyChallenge,
@@ -95,6 +96,8 @@ export const methodsApi = {
   device: async (username: string) => apiData(await deviceRequest({ client, body: { username } })),
   approve: async (code: string, proof: MfaProofWritable) =>
     apiVoid(await approveDevice({ client, body: { code, ...proof } })),
+  deviceApproved: async (ticket: string, signal: AbortSignal) =>
+    apiData(await deviceStatus({ client, body: { ticket }, signal })),
   verifyDevice: async (ticket: string) => apiData(await verifyDevice({ client, body: { ticket } })),
   sendLink: async (email: string) => apiData(await emailLink({ client, body: { email } })),
   verifyLink: async (token: string) => apiData(await verifyLink({ client, body: { token } })),

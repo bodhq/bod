@@ -1,7 +1,7 @@
 import type { Row } from "@bod/core";
 import type { PlanningContext } from "../validation";
 
-import { ErrorState, Input, Select, useTranslation } from "@bod/core";
+import { ErrorState, Input, Select, Stack, useTranslation } from "@bod/core";
 
 import { usePlacementRooms } from "../hooks/usePlacementRooms";
 
@@ -28,7 +28,7 @@ export function PlacementRoomSelect({
   const { t } = useTranslation("timetable");
   const { options, query, requested } = usePlacementRooms(entry, entries, assignments, context);
   return available || context.versionId ? (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       <Select
         searchable
         label={label ?? t("studio.room")}
@@ -64,7 +64,7 @@ export function PlacementRoomSelect({
       {requested && query.isSuccess && !query.data.length && (
         <p role="status">{t("placement.noSuitableRooms")}</p>
       )}
-    </div>
+    </Stack>
   ) : (
     <Input
       label={label ?? t("studio.room")}

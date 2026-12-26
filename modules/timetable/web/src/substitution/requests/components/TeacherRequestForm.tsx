@@ -1,20 +1,20 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
+  BackButton,
   ChoiceGroup,
   DatePicker,
   ErrorState,
   FormActions,
   LoadingState,
-  NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
   Textarea,
   useDiscardChanges,
   useTranslation,
   useUnsavedChanges,
 } from "@bod/core";
-import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 
 import { PeriodPicker } from "../../../grid/components/PeriodPicker";
@@ -43,17 +43,14 @@ export function TeacherRequestForm({
     [m.dirty, m.save.isPending, onStateChange],
   );
   return (
-    <Panel className="ui-stack" data-compact="true">
+    <Panel stack="compact">
       <div className="ui-master-detail-compact">
-        <NavigationButton
+        <BackButton
+          label={t("requests.back")}
           data-pane-focus
-          size="default"
           disabled={m.save.isPending}
           onClick={close}
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("requests.back")}
-        </NavigationButton>
+        />
       </div>
       <PanelHeader title={lesson.subject_name} />
       <LessonTime lesson={lesson} showDate />
@@ -68,7 +65,7 @@ export function TeacherRequestForm({
         ]}
       />
       {m.kind === "move" && (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           {lesson.change_type === "modified" && <p>{t("requests.preserveAssignment")}</p>}
           <DatePicker
             label={t("requests.date")}
@@ -97,7 +94,7 @@ export function TeacherRequestForm({
               </p>
             </>
           )}
-        </div>
+        </Stack>
       )}
       {m.kind === "cancel" && <p className="panel-description">{t("requests.approval")}</p>}
       <Textarea

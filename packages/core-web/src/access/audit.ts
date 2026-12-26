@@ -15,3 +15,17 @@ export function auditMetadata(event: AuditEventRead) {
 }
 
 export type AuditMetadata = ReturnType<typeof auditMetadata>;
+
+const profileEvents = new Set([
+  "admin.bootstrapped",
+  "user.created",
+  "user.updated",
+  "user.emergency_blocked",
+  "user.deleted",
+  "profile.updated",
+]);
+
+// metadata oznacuji jen typ zapisu, ne pritomnost hodnot v databazi
+export function isProfileEvent(event: AuditMetadata) {
+  return event.entity_type === "users" && profileEvents.has(event.event_code);
+}

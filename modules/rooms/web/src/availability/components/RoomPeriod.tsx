@@ -3,8 +3,6 @@ import type { RoomBookingProps } from "../../public";
 import {
   DateTimeRangePicker,
   localInstant,
-  NavigationButton,
-  PanelToolbar,
   schoolInstant,
   useExtension,
   useTranslation,
@@ -45,24 +43,17 @@ export function RoomPeriod({
 }) {
   const { t } = useTranslation("rooms");
   return (
-    <>
-      <PanelToolbar compact>
-        {[45, 90].map((minutes) => (
-          <NavigationButton
-            key={minutes}
-            size="default"
-            aria-label={t("finder.startNow", { minutes })}
-            onClick={() => set(currentPeriod(minutes))}
-          >
-            {t("finder.startNow", { minutes })}
-          </NavigationButton>
-        ))}
-      </PanelToolbar>
-      <DateTimeRangePicker
-        required
-        value={{ from: v.starts, to: v.ends }}
-        onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
-      />
-    </>
+    <DateTimeRangePicker
+      presets={[45, 90].map((minutes) => ({
+        label: t("finder.startNow", { minutes }),
+        resolve: () => {
+          const { starts, ends } = currentPeriod(minutes);
+          return { from: starts, to: ends };
+        },
+      }))}
+      required
+      value={{ from: v.starts, to: v.ends }}
+      onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
+    />
   );
 }

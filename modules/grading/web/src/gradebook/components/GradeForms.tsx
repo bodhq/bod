@@ -11,6 +11,7 @@ import {
   DateRangePicker,
   DetailSection,
   ErrorState,
+  FormGrid,
   LoadingState,
   RecordPicker,
   Select,
@@ -32,6 +33,7 @@ import {
   standardValues,
   weightValue,
 } from "../../assessments/components/GradeWeight";
+import { lastPeriodDay } from "../../assessments/period";
 import { BlockedGrade } from "../../policies/components/GradeExceptions";
 import { CoursePicker } from "../../teaching/components/CoursePicker";
 import { useTeachingContext } from "../../teaching/hooks/useTeachingContext";
@@ -221,7 +223,7 @@ export function GradeForm({
           </>
         )}
       </DetailSection>
-      <div className="ui-form-grid">
+      <FormGrid>
         {own ? (
           <Select
             label={t("student")}
@@ -274,7 +276,7 @@ export function GradeForm({
           }
           required
         />
-      </div>
+      </FormGrid>
       {!!v.student_id && ready && !studentIds.has(v.student_id) && (
         <p role="alert">{t("studentOutsideGroup")}</p>
       )}
@@ -423,14 +425,14 @@ export function GradeChangeForm({
               ))}
             </Select>
           )}
-          <div className="ui-form-grid">
+          <FormGrid>
             <DatePicker
               label={t("gradedOn")}
               value={v.graded_on}
               disabled={linked}
               onChange={(graded_on) => set({ ...v, graded_on })}
               min={grade.period_from}
-              max={addDays(grade.period_to, -1)}
+              max={lastPeriodDay(grade)}
               error={
                 v.graded_on && (v.graded_on < grade.period_from || v.graded_on >= grade.period_to)
                   ? t("dateOutsidePeriod")
@@ -443,7 +445,7 @@ export function GradeChangeForm({
               disabled={linked}
               onChange={(weight) => set({ ...v, weight })}
             />
-          </div>
+          </FormGrid>
           {linked && <p>{t("fixedWeight")}</p>}
           {!linked && weight && Number(weight) !== Number(grade.weight) && (
             <ValueText tone="warning" role="status">

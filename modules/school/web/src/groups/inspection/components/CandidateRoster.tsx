@@ -7,11 +7,13 @@ import {
   DatePicker,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
   recordQueries,
   rowLabel,
+  Stack,
   today,
   usePagedRows,
   useRecordCatalog,
@@ -63,7 +65,7 @@ export function CandidateRoster({ group }: { group: Row }) {
     20,
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("inspection.candidatesHint")}</p>
       {group.division_id && divisions.isPending ? (
         <LoadingState />
@@ -75,7 +77,7 @@ export function CandidateRoster({ group }: { group: Row }) {
         />
       ) : (
         <>
-          <div className="ui-form-grid" data-layout="filters">
+          <FormGrid layout="filters">
             <DatePicker
               required
               label={t("inspection.day")}
@@ -93,7 +95,7 @@ export function CandidateRoster({ group }: { group: Row }) {
               maxLength={100}
               onChange={(event) => setSearch(event.target.value)}
             />
-          </div>
+          </FormGrid>
           <ChoiceGroup
             variant="filter"
             stretch={false}
@@ -150,6 +152,6 @@ export function CandidateRoster({ group }: { group: Row }) {
           <LoadMore {...query.continuation} />
         </>
       )}
-    </div>
+    </Stack>
   );
 }

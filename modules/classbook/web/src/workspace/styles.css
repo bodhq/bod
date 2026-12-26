@@ -26,7 +26,6 @@
   }
   .journal-tools {
     padding-block-start: var(--bod-space-4);
-    border-block-start: 1px solid var(--color-border);
   }
   .journal-quick-select {
     display: flex;
@@ -154,7 +153,6 @@
     --bod-layout-column-min: 18rem;
     gap: var(--bod-space-2);
     padding-block-start: var(--bod-space-4);
-    border-block-start: 1px solid var(--color-border);
   }
   .attendance-lists[data-layout="paired"] {
     row-gap: 0;
@@ -182,7 +180,6 @@
     font-size: var(--bod-type-small);
   }
   .attendance-person {
-    border-block-end: 1px solid var(--color-border);
     scroll-margin-block: var(--bod-space-4) 9rem;
   }
   .attendance-person-line {
@@ -238,7 +235,6 @@
   }
   .attendance-day-header {
     min-block-size: var(--bod-layout-touch);
-    border-block-end: 1px solid var(--color-border);
     font-size: var(--bod-type-small);
     color: var(--color-text-secondary);
   }
@@ -292,10 +288,6 @@
   }
   .excuse-hour-row {
     padding-block: var(--bod-space-1) var(--bod-space-2);
-    border-bottom: 1px solid var(--color-border);
-  }
-  .excuse-hour-row:last-child {
-    border-bottom: 0;
   }
   .excuse-hour-list[data-selection-enabled="true"]
     :is(.excuse-hour-content, .attendance-lesson-caption) {
@@ -339,17 +331,6 @@
     align-items: end;
     gap: var(--bod-space-3);
   }
-  .classbook-filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: var(--bod-space-4) var(--bod-space-6);
-    min-width: 0;
-  }
-  .classbook-filter-bar > .personal-attendance-filter-fields {
-    flex: 1 1 24rem;
-    width: auto;
-  }
 }
 
 @layer components {
@@ -366,6 +347,5 @@
   .lesson-attendance-item + .lesson-attendance-item {
     padding-block-start: var(--bod-space-4);
     margin-block-start: var(--bod-space-4);
-    border-block-start: 1px solid var(--color-border);
   }
 }

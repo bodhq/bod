@@ -313,7 +313,7 @@ export function PlanningIssues({
               </div>
             )}
             {context && !!assignments.length && (
-              <ul className="ui-stack gap-2">
+              <ul className="ui-stack" data-spacing="related">
                 {assignments.map((row) => (
                   <li key={String(row.id)} className="flex flex-wrap items-center gap-2">
                     <span>{context.subject(row)}</span>

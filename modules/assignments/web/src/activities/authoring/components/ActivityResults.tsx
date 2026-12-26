@@ -32,7 +32,7 @@ export function ActivityResults({
 
   const query = usePagedRows((offset) => activityQueries.results(activity.id, offset), 30);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("author.results")}
         actions={

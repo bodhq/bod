@@ -5,6 +5,7 @@ import {
   CommandForm,
   DateRangePicker,
   ErrorState,
+  FormGrid,
   Input,
   RecordPicker,
   Select,
@@ -80,7 +81,7 @@ export function PolicyForm({
       }}
     >
       {!previous && (
-        <div className="ui-form-grid">
+        <FormGrid>
           <RecordPicker
             label={t("schoolYear")}
             resource="school_years"
@@ -108,7 +109,7 @@ export function PolicyForm({
                 ))}
             </Select>
           )}
-        </div>
+        </FormGrid>
       )}
       <Input
         label={t("policyTitle")}

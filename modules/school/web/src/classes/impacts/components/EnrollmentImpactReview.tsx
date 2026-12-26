@@ -9,6 +9,7 @@ import {
   LoadingState,
   LoadMore,
   PAGE_SIZE,
+  Stack,
   usePageSeries,
   useTranslation,
 } from "@bod/core";
@@ -66,7 +67,7 @@ export function EnrollmentImpactReview<T extends ImpactResult>({
   const current = query.data?.preview_revision === preview.preview_revision;
   return (
     <DetailSection title={title}>
-      <div className="ui-stack">
+      <Stack>
         <p>{description}</p>
         {disabled ? (
           <p role="status">{t("agendaImpact.refresh")}</p>
@@ -100,7 +101,7 @@ export function EnrollmentImpactReview<T extends ImpactResult>({
             </>
           ))
         )}
-      </div>
+      </Stack>
     </DetailSection>
   );
 }

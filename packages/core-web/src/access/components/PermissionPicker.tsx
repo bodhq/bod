@@ -11,6 +11,7 @@ import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { SwitchField } from "../../ui/forms/Switch";
 import { DetailList, DetailSection } from "../../ui/layout/Detail";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { SettingsList } from "../../ui/layout/Settings";
 import { searchText } from "../../ui/search";
 import { usePermissionLabel } from "../hooks/usePermissionLabel";
@@ -66,7 +67,7 @@ export function PermissionPicker({
     .sort((a, b) => label(a.code).localeCompare(label(b.code)));
   return (
     <DetailSection title={t("access.permissions")}>
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Input
           type="search"
           label={t("access.searchPermission")}
@@ -87,7 +88,7 @@ export function PermissionPicker({
               </option>
             ))}
         </Select>
-      </div>
+      </FormGrid>
       <SettingsList>
         <SwitchField
           label={t("access.onlyAssigned")}

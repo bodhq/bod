@@ -6,11 +6,13 @@ import {
   Checkbox,
   ChoiceGroup,
   EmptyState,
+  FormGrid,
   Input,
   MoreRows,
   NavigationButton,
   Select,
   SelectionButton,
+  Stack,
   searchText,
   useTranslation,
   ValueGroup,
@@ -87,7 +89,7 @@ export function RoomTransferBoard({
   const missing = setup.coverage.some((row) => row.room.id !== origin.id && row.counts.missing);
   return (
     <div className="ui-stack route-exceptions">
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Select
           searchable
           label={t("board.origin")}
@@ -121,9 +123,9 @@ export function RoomTransferBoard({
             setOffset(0);
           }}
         />
-      </div>
+      </FormGrid>
       <div className="route-exception-grid">
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <div className="ui-inline-summary">
             <Checkbox
               label={t("board.visibleCount", { count: visible.length })}
@@ -226,7 +228,7 @@ export function RoomTransferBoard({
               {t("board.nextMissing")}
             </NavigationButton>
           )}
-        </div>
+        </Stack>
         <section
           className="ui-stack ui-context-pane"
           data-compact="true"

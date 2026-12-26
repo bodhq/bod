@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
-import { ChevronRight } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { SelectionButton } from "../forms/SelectionButton";
+import { ForwardIndicator } from "../navigation/ForwardIndicator";
 
-// pro vyber detailu v navigaci MasterDetail uvnitr ui-selection-list.
+// pro vyber detailu v navigaci MasterDetail uvnitr SelectionList.
 // doplnky jsou pouze informacni, samostatne akce patri do detailu.
 export function PaneItem({
   title,
@@ -35,12 +36,12 @@ export function PaneItem({
         onClick={onSelect}
       >
         {leading}
-        <span className="ui-stack">
+        <span className="ui-stack" data-spacing="label">
           <strong>{title}</strong>
           {children}
         </span>
         {trailing}
-        <ChevronRight size={16} aria-hidden="true" />
+        {selected ? <Check size={18} aria-hidden="true" /> : <ForwardIndicator />}
       </SelectionButton>
     </li>
   );

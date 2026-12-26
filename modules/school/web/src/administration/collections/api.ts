@@ -45,6 +45,8 @@ import {
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 
+import { fileChecksum } from "./file-checksum";
+
 const scope = "school-administration";
 type Payload<T> = Omit<T, "command_id">;
 
@@ -211,10 +213,13 @@ export const reporting = {
       }),
     ),
   download: async (
-    snapshot: Pick<Snapshot, "id" | "collection_id" | "filename">,
+    snapshot: Pick<Snapshot, "id" | "collection_id" | "filename" | "export_sha256">,
     checkSession: () => void,
   ) => {
     checkSession();
+    const expected = snapshot.export_sha256;
+    if (!expected || !/^[a-f0-9]{64}$/.test(expected) || !globalThis.crypto?.subtle)
+      throw new Error(i18n.t("school:report.unverifiableDownload"));
     const data = apiData(
       await exportSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdExportGet({
         client: apiClient,
@@ -224,13 +229,20 @@ export const reporting = {
     );
     checkSession();
     const xml: unknown = data;
-    if (!(xml instanceof Blob)) throw new TypeError(i18n.t("school:report.invalidDownload"));
+    if (!(xml instanceof Blob) || !xml.size || !/^application\/xml(?:;|$)/i.test(xml.type))
+      throw new TypeError(i18n.t("school:report.invalidDownload"));
+    const actual = await fileChecksum(xml);
+    checkSession();
+    if (actual !== expected) throw new Error(i18n.t("school:report.downloadMismatch"));
     const url = URL.createObjectURL(xml);
     const link = document.createElement("a");
     link.href = url;
     link.download = snapshot.filename || "export.xml";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    try {
+      link.click();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }
   },
 };
 

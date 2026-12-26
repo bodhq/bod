@@ -1,6 +1,6 @@
 import type { SchoolContext } from "@bod/api-client";
 
-import { addDays, DateText, useTranslation } from "@bod/core";
+import { addDays, DateText, Stack, useTranslation } from "@bod/core";
 
 export function SchoolContextSummary({
   account,
@@ -16,7 +16,7 @@ export function SchoolContextSummary({
     { title: t("admin.contextDerived"), rows: context.derived_class_memberships },
   ];
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("admin.contextHint")}</p>
       {sections.map((section) => {
         const rows = section.rows.filter((row) => row.account_id === account);
@@ -44,6 +44,6 @@ export function SchoolContextSummary({
       {!sections.some((section) => section.rows.some((row) => row.account_id === account)) && (
         <p>{t("admin.contextEmpty")}</p>
       )}
-    </div>
+    </Stack>
   );
 }

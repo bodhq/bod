@@ -1,10 +1,11 @@
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
+import { UserPlus } from "lucide-react";
 import { useId, useState } from "react";
 
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
+import { CreateButton } from "../../ui/actions/CreateButton";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
@@ -12,6 +13,8 @@ import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Textarea } from "../../ui/forms/Textarea";
 import { DataTable } from "../../ui/layout/DataTable";
+import { SupportingText } from "../../ui/layout/Flow";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -22,9 +25,13 @@ export function AccountCreation({ model }: { model: ReturnType<typeof useAccessM
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button disabled={!!model.issuedAccounts.length} onClick={() => setOpen(true)}>
+      <CreateButton
+        icon={UserPlus}
+        disabled={!!model.issuedAccounts.length}
+        onClick={() => setOpen(true)}
+      >
         {t("access.createAccountsTitle")}
-      </Button>
+      </CreateButton>
       {open && <AccountCreationForm model={model} onClose={() => setOpen(false)} />}
     </>
   );
@@ -113,7 +120,7 @@ function AccountCreationForm({
             ]}
           />
           {mode === "single" ? (
-            <div className="ui-form-grid">
+            <FormGrid>
               <Input
                 label={t("access.username")}
                 value={username}
@@ -140,7 +147,7 @@ function AccountCreationForm({
                 value={profile.email}
                 onChange={(event) => setProfile({ ...profile, email: event.target.value })}
               />
-            </div>
+            </FormGrid>
           ) : (
             <>
               <Textarea
@@ -189,9 +196,7 @@ function AccountCreationForm({
                       },
                     ]}
                   />
-                  <p className="text-sm text-(--color-muted-foreground)">
-                    {t("access.batchPreviewHint")}
-                  </p>
+                  <SupportingText>{t("access.batchPreviewHint")}</SupportingText>
                 </>
               )}
             </>

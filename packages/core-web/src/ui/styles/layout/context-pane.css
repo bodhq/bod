@@ -1,0 +1,70 @@
+@layer components {
+  .ui-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--section-gap);
+    min-width: 0;
+  }
+  .ui-split > :empty {
+    display: none;
+  }
+  /* spolecny povrch vyberu, filtru a nastroju vedle pracovni plochy */
+  .ui-context-pane {
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: var(--context-inset);
+    border-radius: var(--radius-context);
+    background-color: var(--surface-context);
+    box-shadow: var(--surface-outline);
+  }
+  .ui-data-group,
+  :where(.ui-section) > .section-content,
+  .ui-settings-split .ui-setting-list,
+  .ui-panel[data-surface="default"] > .ui-setting-list:not(.section-content *, .ui-context-pane *) {
+    padding: var(--context-inset);
+    border-radius: var(--radius-context);
+    background-color: var(--theme-surface-100);
+    box-shadow: var(--surface-outline);
+  }
+  .ui-settings-split .ui-setting-list:has(.ui-choice-group[data-layout="wrap"]),
+  .ui-panel[data-surface="default"] > .ui-setting-list:has(.ui-choice-group[data-layout="wrap"]) {
+    border-radius: var(--radius-context-group);
+  }
+  .ui-context-pane:has(
+    > :last-child :is(.ui-group-list, .record-list, .ui-data-table):last-child:not(:empty)
+  ) {
+    border-end-start-radius: var(--radius-context-group);
+    border-end-end-radius: var(--radius-context-group);
+  }
+  .ui-split > .ui-context-pane {
+    align-self: start;
+  }
+  .ui-context-pane[data-docked] {
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  @media (min-height: 34rem) {
+    .ui-context-pane[data-sticky] {
+      position: sticky;
+      top: var(--pane-top, calc(var(--module-topbar-height, 0px) + var(--bod-space-3)));
+      max-block-size: calc(
+        100dvh -
+        var(--pane-top, calc(var(--module-topbar-height, 0px) + var(--bod-space-3))) -
+        var(--bod-space-3) -
+        var(--bod-safe-bottom)
+      );
+      overflow: auto;
+      scrollbar-width: thin;
+      scroll-padding-block: var(--context-inset);
+    }
+  }
+  @container (min-width: 48rem) {
+    .ui-split:has(> :not(:empty) + :not(:empty)) {
+      grid-template-columns: var(--split-columns, repeat(2, minmax(0, 1fr)));
+    }
+    .ui-split:has(> .ui-context-pane:not(:empty)) > :not(.ui-context-pane) {
+      padding-block-start: var(--context-inset);
+    }
+  }
+}

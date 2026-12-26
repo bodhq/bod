@@ -1,6 +1,6 @@
 const buttonSprings = {
-  press: { stiffness: 10000, damping: 200, initialVelocity: 42 },
-  release: { stiffness: 650, damping: 44 },
+  press: { stiffness: 6400, damping: 160, initialVelocity: 48 },
+  release: { stiffness: 800, damping: 40 },
 } as const;
 
 export function bindButtonInteractions(root: Document = document) {

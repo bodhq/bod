@@ -12,6 +12,7 @@ import {
   LoadingState,
   NavigationButton,
   Select,
+  Stack,
   StoredAttachments,
   Textarea,
   useTranslation,
@@ -28,10 +29,10 @@ export function FormPreview({ fields }: { fields: FormField[] }) {
   const { t } = useTranslation("forms");
   const sheet = useAnswerSheet(fields);
   return (
-    <div className="ui-stack">
+    <Stack>
       <p className="form-field-description">{t("library.previewHint")}</p>
       <AnswerFields sheet={sheet} />
-    </div>
+    </Stack>
   );
 }
 

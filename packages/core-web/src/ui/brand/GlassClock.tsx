@@ -176,7 +176,7 @@ export function GlassClock({
   const hour = Number(time.slice(0, 2));
   const minute = Number(time.slice(3, 5));
   return (
-    <time className="ui-glass-clock" dateTime={time}>
+    <time className="ui-glass-clock" data-mode={mode} dateTime={time}>
       <span className="sr-only">{time}</span>
       <svg
         viewBox={mode === "digital" ? "-600 -260 1200 520" : "-600 -600 1200 1200"}

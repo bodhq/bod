@@ -9,10 +9,12 @@ import {
   EmptyState,
   ErrorState,
   FormActions,
+  FormGrid,
   LoadingState,
   rowLabel,
   Select,
   SelectionPicker,
+  Stack,
   StepProgress,
   TaskPage,
   useDiscardChanges,
@@ -55,7 +57,7 @@ export function EnrollmentPage({
         m.saved ? "result" : m.assign.isError ? "failure" : reviewing ? "review" : "selection"
       }
     >
-      <div className="ui-stack">
+      <Stack>
         <StepProgress
           compactOnNarrow
           steps={[
@@ -77,7 +79,7 @@ export function EnrollmentPage({
                 )}
               </ValueGroup>
             )}
-            <div className="ui-form-grid">
+            <FormGrid>
               <DateRangePicker
                 required
                 allowOpenEnd
@@ -109,7 +111,7 @@ export function EnrollmentPage({
                   ))}
                 </Select>
               )}
-            </div>
+            </FormGrid>
             {m.lastDay && m.sourceId && <p>{t("people.noReturn")}</p>}
           </>
         )}
@@ -222,7 +224,7 @@ export function EnrollmentPage({
             />
           </>
         )}
-      </div>
+      </Stack>
     </TaskPage>
   );
 }

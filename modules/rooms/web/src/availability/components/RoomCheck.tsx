@@ -36,7 +36,7 @@ export function RoomCheck({ room }: { room: Row }) {
       onSaved={() => void results.refetch()}
     >
       {(reserve) => (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader title={t("check.title")} />
           <form
             className="ui-stack"

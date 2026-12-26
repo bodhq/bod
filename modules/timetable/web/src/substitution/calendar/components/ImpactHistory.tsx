@@ -39,7 +39,7 @@ export function ImpactHistory({
   );
   const start = clampPageOffset(offset, rows.length, impactLimits.history);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("eventImpact.history")} description={t("eventImpact.historyHint")} />
       {query.isPending ? (
         <LoadingState />

@@ -37,6 +37,7 @@ import { useSearchParams } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { parseAccountBatch } from "../account-batch";
 import { getAccount, getAuditPage } from "../api";
+import { permissionChanges, roleChanged } from "../role-changes";
 import { accountIdentityQuery } from "./useAccountIdentity";
 
 const isCurrentSession = (version: number | undefined) =>
@@ -74,7 +75,8 @@ export function useAccessManagement() {
     "",
   );
   const [rolePermissions, setRolePermissions] = useState<string[]>([]);
-  const [editingRole, setEditingRole] = useState<string | null>(null);
+  const [original, setEditingRole] = useState<RoleRead | null>(null);
+  const editingRole = original?.code ?? null;
   const canManageUsers = user?.permissions?.includes("users.manage") ?? false;
   const canManageRoles = user?.permissions?.includes("roles.manage") ?? false;
   const canAssignRoles = user?.permissions?.includes("accounts.roles.assign") ?? false;
@@ -297,19 +299,37 @@ export function useAccessManagement() {
     },
   });
   const saveRole = useMutation({
-    ...sessionMutation,
+    // formular ukazuje konflikt i chybu primo u upravovanych prav
+    onMutate: sessionMutation.onMutate,
     mutationFn: async () => {
-      if (editingRole) {
+      if (original) {
+        const version = useAuthStore.getState().sessionVersion;
+        const latest = await rolesQuery.refetch({ throwOnError: true });
+        const current = latest.data?.find((role) => role.code === original.code);
+        const revision = original.revision;
+        if (
+          !isCurrentSession(version) ||
+          !current ||
+          revision !== current.revision ||
+          roleChanged(original, current)
+        ) {
+          throw new Error(t("access.roleConflict"));
+        }
         const result = await updateRoleApiV1AdminRolesCodePut({
           client: apiClient,
-          path: { code: editingRole },
+          path: { code: original.code },
           body: {
+            expected_revision: revision,
             name: roleName.trim(),
             description: roleDescription.trim() || null,
             permission_codes: rolePermissions,
             school_role_code: roleContext || null,
           },
         });
+        if (result.response?.status === 409 && isCurrentSession(version)) {
+          await rolesQuery.refetch();
+          throw new Error(t("access.roleConflict"));
+        }
         apiVoid(result);
       } else {
         const result = await createRoleApiV1AdminRolesPost({
@@ -362,23 +382,48 @@ export function useAccessManagement() {
   });
   const beginEditRole = (role: RoleRead) => {
     saveRole.reset();
-    setEditingRole(role.code);
+    setEditingRole(role);
     setRoleCode(role.code);
     setRoleName(role.name);
     setRoleDescription(role.description ?? "");
     setRolePermissions(role.permission_codes ?? []);
     setRoleContext(role.school_role_code ?? "");
   };
-  const original = rolesQuery.data?.find((role) => role.code === editingRole);
-  const roleDirty = editingRole
-    ? !!original &&
-      (roleName !== original.name ||
-        roleDescription !== (original.description ?? "") ||
-        roleContext !== (original.school_role_code ?? "") ||
-        [...rolePermissions].sort().join("\n") !==
-          [...(original.permission_codes ?? [])].sort().join("\n"))
+  const currentRole = rolesQuery.data?.find((role) => role.code === editingRole);
+  const roleConflict =
+    !!original &&
+    rolesQuery.isSuccess &&
+    (!currentRole ||
+      original.revision !== currentRole.revision ||
+      roleChanged(original, currentRole));
+  const changes = permissionChanges(original?.permission_codes ?? [], rolePermissions);
+  const reapplyPermissions =
+    roleConflict &&
+    currentRole &&
+    original &&
+    currentRole.name === original.name &&
+    (currentRole.description ?? "") === (original.description ?? "") &&
+    (currentRole.school_role_code ?? "") === (original.school_role_code ?? "")
+      ? () => {
+          const merged = new Set(currentRole.permission_codes);
+          for (const code of changes.removed) merged.delete(code);
+          for (const code of changes.added) merged.add(code);
+          saveRole.reset();
+          setEditingRole(currentRole);
+          setRolePermissions([...merged]);
+        }
+      : null;
+  const roleDirty = original
+    ? roleChanged(original, {
+        code: original.code,
+        name: roleName,
+        description: roleDescription,
+        school_role_code: roleContext,
+        permission_codes: rolePermissions,
+      })
     : !!(roleCode || roleName || roleDescription || roleContext || rolePermissions.length);
   const roleFormUnavailable =
+    roleConflict ||
     rolesQuery.isPending ||
     rolesQuery.isError ||
     permissionsQuery.isPending ||
@@ -447,6 +492,13 @@ export function useAccessManagement() {
     saveRole,
     deleteRole,
     beginEditRole,
+    roleConflict,
+    reapplyPermissions,
+    permissionChanges: changes,
+    incomingPermissions:
+      roleConflict && currentRole && original
+        ? permissionChanges(original.permission_codes ?? [], currentRole.permission_codes ?? [])
+        : null,
     roleDirty,
     roleFormUnavailable,
     visibleSections,

@@ -8,6 +8,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -232,7 +233,7 @@ function AccessEditor({
                   ]}
                 />
               ))}
-            <div className="ui-stack" data-compact="true">
+            <Stack spacing="compact">
               <strong aria-live="polite">
                 {!targets.length
                   ? t("teamPickMembers")
@@ -270,7 +271,7 @@ function AccessEditor({
                   {changes.length ? t("teamApply", { count: changes.length }) : t("teamSubmit")}
                 </Button>
               </div>
-            </div>
+            </Stack>
           </div>
         </div>
       )}

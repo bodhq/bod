@@ -1,18 +1,21 @@
 import { ActionList, Button, Dialog, usePermissions, useTranslation } from "@bod/core";
-import { School, Split } from "lucide-react";
+import { FileUp, School, Split } from "lucide-react";
 import { useState } from "react";
 
+import { useCanImportStudents } from "../../student-import/hooks/useCanImportStudents";
+import { StudentImportPage } from "../../student-import/views/StudentImport";
 import { ClassAllocation } from "../allocation/views/ClassAllocation";
 import { EnrollmentPage } from "./EnrollmentPage";
 
 export function BulkEnrollment() {
   const { t } = useTranslation("school");
   const can = usePermissions();
-  const [method, setMethod] = useState<"choose" | "existing" | "new" | null>(null);
+  const canImport = useCanImportStudents();
+  const [method, setMethod] = useState<"choose" | "import" | "existing" | "new" | null>(null);
   if (!can("school.manage")) return null;
   return (
     <>
-      <Button variant="secondary" onClick={() => setMethod("choose")}>
+      <Button aria-haspopup="dialog" variant="secondary" onClick={() => setMethod("choose")}>
         {t("enrollment.open")}
       </Button>
       {method === "choose" && (
@@ -21,6 +24,16 @@ export function BulkEnrollment() {
             label={t("allocation.choose")}
             onSelect={(value) => setMethod(value)}
             options={[
+              ...(canImport
+                ? [
+                    {
+                      value: "import" as const,
+                      icon: <FileUp size={20} aria-hidden="true" />,
+                      label: t("import.open"),
+                      description: t("allocation.importHint"),
+                    },
+                  ]
+                : []),
               {
                 value: "existing",
                 icon: <School size={20} aria-hidden="true" />,
@@ -36,6 +49,9 @@ export function BulkEnrollment() {
             ]}
           />
         </Dialog>
+      )}
+      {method === "import" && canImport && (
+        <StudentImportPage registry={false} onClose={() => setMethod(null)} />
       )}
       {method === "existing" && <EnrollmentPage onClose={() => setMethod(null)} />}
       {method === "new" && <ClassAllocation onClose={() => setMethod(null)} />}

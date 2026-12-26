@@ -1,6 +1,6 @@
 import type { useAttendanceData } from "../hooks/useAttendanceData";
 
-import { DateRangePicker, useTranslation } from "@bod/core";
+import { DateRangePicker, FormGrid, useTranslation } from "@bod/core";
 import { ChildPicker } from "@bod/school";
 
 type AttendanceScope = Pick<
@@ -21,11 +21,7 @@ export function AttendancePeriodFields({
   const { t } = useTranslation("classbook");
   const { parent, children, childValue, setStudent, period, rangeError, setPeriod } = attendance;
   return (
-    <fieldset
-      disabled={disabled}
-      className="ui-form-grid personal-attendance-filter-fields"
-      data-layout="filters"
-    >
+    <FormGrid as="fieldset" disabled={disabled} layout="filters">
       <legend className="sr-only">{t(parent ? "filters.childPeriod" : "filters.period")}</legend>
       {parent && (
         <ChildPicker
@@ -43,6 +39,6 @@ export function AttendancePeriodFields({
         error={rangeError || undefined}
         presets
       />
-    </fieldset>
+    </FormGrid>
   );
 }

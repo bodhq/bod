@@ -14,7 +14,6 @@ export function PersonalSchedule({ model }: { model: ReturnType<typeof usePerson
       title={scheduleTitle}
       day={scheduleDay}
       week={model.week}
-      context={model.children?.data?.length === 1 ? model.children.data[0]?.name : undefined}
       now={now}
       timetable={timetable}
       schedule={schedule}

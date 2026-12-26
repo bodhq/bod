@@ -14,11 +14,10 @@ import {
   LoadingState,
   LoadMore,
   NavigationLink,
+  Stack,
   StepProgress,
   TaskPage,
   Textarea,
-  usePermissions,
-  useRecordScope,
   useTranslation,
 } from "@bod/core";
 import { type ReactNode, useState } from "react";
@@ -29,21 +28,16 @@ import { ImportChanges } from "../components/ImportChanges";
 import { ImportData } from "../components/ImportData";
 import { ImportIssues } from "../components/ImportIssues";
 import { RecentImports } from "../components/RecentImports";
+import { useCanImportStudents } from "../hooks/useCanImportStudents";
 import { useStudentImport } from "../hooks/useStudentImport";
 import { isImportField } from "../model";
 
 // pro import zaku do vybraneho roku, pred zapisem ukaz dopady.
 export function StudentImport({ registry = false }: { registry?: boolean }) {
   const { t } = useTranslation("school");
-  const can = usePermissions();
-  const scope = useRecordScope();
+  const allowed = useCanImportStudents(registry);
   const [open, setOpen] = useState(false);
-  if (
-    !can("school.manage") ||
-    !can(registry ? "people.manage" : "users.manage") ||
-    (!registry && !scope)
-  )
-    return null;
+  if (!allowed) return null;
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
@@ -95,7 +89,7 @@ export function StudentImportPage({
       busy={m.pending}
       contentKey={m.completed ? "result" : (m.plan?.id ?? "data")}
     >
-      <div className="ui-stack">
+      <Stack>
         <StepProgress
           compactOnNarrow
           label={title}
@@ -186,14 +180,14 @@ export function StudentImportPage({
               )}
             </DetailSection>
             {!registry && m.kind !== "parent_link" && m.kind !== "person" && (
-              <div className="ui-stack">
+              <Stack>
                 <p>{t("import.credentialsHint")}</p>
                 <div>
                   <NavigationLink href="/app/settings/access?section=accounts">
                     {t("import.manageAccess")}
                   </NavigationLink>
                 </div>
-              </div>
+              </Stack>
             )}
           </>
         ) : (
@@ -348,7 +342,7 @@ export function StudentImportPage({
             submitLabel={t(m.plan ? "import.confirm" : "import.preview")}
           />
         )}
-      </div>
+      </Stack>
     </TaskPage>
   );
 }

@@ -11,6 +11,7 @@ import {
   ErrorState,
   patchRow,
   RowActions,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
@@ -61,7 +62,7 @@ export function PlacementInspector({
       showCancel
       busy={toggleLock.isPending}
     >
-      <div className="ui-stack">
+      <Stack>
         {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
         {linked.size > 1 && <p>{t("placement.linkedCount", { count: linked.size })}</p>}
         {linkedLocked && !inspected.is_locked && <p role="status">{t("placement.blockLocked")}</p>}
@@ -176,7 +177,7 @@ export function PlacementInspector({
             </div>
           </DialogActions>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

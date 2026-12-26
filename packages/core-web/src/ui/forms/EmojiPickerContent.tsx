@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { Tooltip } from "../overlays/Tooltip";
 import { resolveEmojiData } from "./emoji-data";
+import { SearchControl } from "./SearchControl";
 
 // pro vnitrni obsah otevrene nabidky, na strance pouzij EmojiPicker se spoustecem.
 export default function EmojiPickerContent({
@@ -42,22 +43,24 @@ export default function EmojiPickerContent({
         if (!disabled) onSelect(emoji.emoji);
       }}
     >
-      <Picker.Search
-        autoFocus={autoFocus}
-        type="search"
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-          const popover = event.currentTarget.closest<HTMLElement>(":popover-open");
-          if (!popover) return;
-          event.preventDefault();
-          event.stopPropagation();
-          popover.hidePopover();
-        }}
-        aria-label={t("emoji.search")}
-        placeholder={t("emoji.search")}
-        className="ui-control"
-        disabled={disabled}
-      />
+      <SearchControl>
+        <Picker.Search
+          autoFocus={autoFocus}
+          type="search"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            const popover = event.currentTarget.closest<HTMLElement>(":popover-open");
+            if (!popover) return;
+            event.preventDefault();
+            event.stopPropagation();
+            popover.hidePopover();
+          }}
+          aria-label={t("emoji.search")}
+          placeholder={t("emoji.search")}
+          className="ui-control"
+          disabled={disabled}
+        />
+      </SearchControl>
       <Picker.Viewport ref={viewport} className="ui-emoji-viewport">
         <Picker.Loading className="ui-emoji-state">{t("emoji.loading")}</Picker.Loading>
         <Picker.Empty className="ui-emoji-state">{t("emoji.empty")}</Picker.Empty>

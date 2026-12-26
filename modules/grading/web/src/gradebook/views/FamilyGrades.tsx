@@ -1,7 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
-  addDays,
+  BackButton,
   Button,
   ChoiceGroup,
   DateRangePicker,
@@ -11,12 +11,12 @@ import {
   ErrorState,
   LoadingState,
   MasterDetail,
-  NavigationButton,
   PaneItem,
   Panel,
   PanelHeader,
   personIdFor,
   SelectionButton,
+  SelectionList,
   Tooltip,
   useAuthUser,
   useQueryValue,
@@ -24,7 +24,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { ChildPicker, resolveChild, useChildren } from "@bod/school";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { useGradeAverage } from "../../assessments/components/GradeAverage";
 import {
@@ -32,6 +32,7 @@ import {
   isStandardScale,
   useGradeLabel,
 } from "../../assessments/components/GradeWeight";
+import { lastPeriodDay } from "../../assessments/period";
 
 type Report = { id: string; name: string; period: string; latest: GradeRead; marks: GradeRead[] };
 
@@ -95,10 +96,7 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
   return (
     <Panel>
       <div className="ui-master-detail-compact">
-        <NavigationButton size="default" data-pane-focus onClick={back}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("allSubjects")}
-        </NavigationButton>
+        <BackButton label={t("allSubjects")} data-pane-focus onClick={back} />
       </div>
       <PanelHeader title={report.name} description={report.period} />
       {published && (
@@ -190,7 +188,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
     const report = reports.get(id) ?? {
       id,
       name: g.subject_name ?? names.subjects?.[g.subject_id] ?? t("unknownSubject"),
-      period: [dateLabel(g.period_from), dateLabel(addDays(g.period_to, -1))].join(" – "),
+      period: [dateLabel(g.period_from), dateLabel(lastPeriodDay(g))].join(" – "),
       latest: g,
       marks: [] as GradeRead[],
     };
@@ -234,7 +232,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
           {t("clearPeriod")}
         </Button>
       )}
-      <ul className="ui-plain-list ui-selection-list" aria-label={t("allSubjects")}>
+      <SelectionList aria-label={t("allSubjects")}>
         {rows.map((row) => (
           <PaneItem
             key={row.id}
@@ -253,7 +251,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
             <span>{row.period}</span>
           </PaneItem>
         ))}
-      </ul>
+      </SelectionList>
       {!report && activeStudent && (
         <EmptyState
           title={t("empty")}
@@ -266,7 +264,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
   );
   if (!report) return navigation;
   return (
-    <MasterDetail active={!!active} navigation={navigation}>
+    <MasterDetail active={!!active} detailKey={report.id} navigation={navigation}>
       <SubjectResults report={report} back={() => setSubject("", { term: "" })} />
     </MasterDetail>
   );

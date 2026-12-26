@@ -1,3 +1,6 @@
+export { AccentChoice } from "./appearance/components/AccentChoice";
+export { EntryPreview } from "./auth/components/EntryPreview";
+
 import type { CoreExtensions } from "./modules/extension-types";
 
 export type { ApiError } from "./api/api-errors";
@@ -129,6 +132,7 @@ export { DateText } from "./time/components/DateText";
 export { DayNavigator } from "./time/components/DayNavigator";
 export { DayPages } from "./time/components/DayPages";
 export { DayStrip } from "./time/components/DayStrip";
+export { PeriodNavigator } from "./time/components/PeriodNavigator";
 export { useSchoolClock, useSchoolDay } from "./time/hooks/useSchoolClock";
 export {
   addDays,
@@ -150,6 +154,8 @@ export { CreateButton } from "./ui/actions/CreateButton";
 export { DragHandle } from "./ui/actions/DragHandle";
 export { type RowAction, RowActionItems, RowActions } from "./ui/actions/RowActions";
 export { usePointerDrag } from "./ui/actions/usePointerDrag";
+export { BrandHeader } from "./ui/brand/BrandHeader";
+export { GlassBand } from "./ui/brand/GlassBand";
 export { GlassClock } from "./ui/brand/GlassClock";
 export { Logo } from "./ui/brand/Logo";
 export { Avatar } from "./ui/feedback/Avatar";
@@ -157,6 +163,7 @@ export { Badge, BadgeGroup } from "./ui/feedback/Badge";
 export { EmptyState } from "./ui/feedback/EmptyState";
 export { ErrorState } from "./ui/feedback/ErrorState";
 export { LoadingState } from "./ui/feedback/LoadingState";
+export { NoResults } from "./ui/feedback/NoResults";
 export { ProfileCard, ProfilePreview } from "./ui/feedback/ProfilePreview";
 export { ProgressMeter } from "./ui/feedback/ProgressMeter";
 export { RecoveryContent, RecoveryPage } from "./ui/feedback/RecoveryPage";
@@ -176,12 +183,14 @@ export { Slider } from "./ui/forms/Slider";
 export { Switch, SwitchField } from "./ui/forms/Switch";
 export { Textarea } from "./ui/forms/Textarea";
 export { ContentColumns } from "./ui/layout/ContentColumns";
+export { FormGrid } from "./ui/layout/FormGrid";
 export { useContainerMatch } from "./ui/layout/hooks/useContainerMatch";
 export { MasterDetail, WorkspaceDocument, WorkspaceHeader } from "./ui/layout/MasterDetail";
 export { ModuleLayout, Page, PageHeader } from "./ui/layout/Page";
 export { PaneItem } from "./ui/layout/PaneItem";
-export { Panel, PanelBoundary, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
+export { ItemTitle, Panel, PanelBoundary, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
 export { resetPageScroll } from "./ui/layout/page-scroll";
+export { SelectionList } from "./ui/layout/SelectionList";
 export { SettingRow, SettingsBrowser, SettingsList } from "./ui/layout/Settings";
 export { TaskPage } from "./ui/layout/TaskPage";
 export { ValueGroup, ValueText } from "./ui/layout/ValueText";
@@ -226,6 +235,7 @@ export {
   uploadMediaFile,
   validMediaFile,
 } from "./media/upload";
+export { useWorkOverview } from "./notifications/hooks/useWorkOverview";
 export { NotificationsView } from "./notifications/views/NotificationsView";
 export { ResourceLoading } from "./records/components/ResourceLoading";
 export {
@@ -234,6 +244,7 @@ export {
   type ContentState,
   type ContentValue,
 } from "./ui/feedback/AsyncContent";
+export { CountIndicator } from "./ui/feedback/CountIndicator";
 export { AgendaMonth, agendaPeriod, daysInPeriod, monthRange } from "./ui/forms/AgendaMonth";
 export { ChoicePicker, type PickerChoice } from "./ui/forms/ChoicePicker";
 export { DatePicker } from "./ui/forms/DatePicker";
@@ -246,13 +257,20 @@ export { ReactionPicker } from "./ui/forms/ReactionPicker";
 export { SelectionPicker } from "./ui/forms/SelectionPicker";
 export { DataTable, type DataTableColumn } from "./ui/layout/DataTable";
 export { DetailHeader, DetailList, DetailSection } from "./ui/layout/Detail";
-export { DisclosureSummary } from "./ui/layout/DisclosureSummary";
+export { DisclosureButton, DisclosureSummary } from "./ui/layout/DisclosureSummary";
+export { Inline, Stack, SupportingText } from "./ui/layout/Flow";
 export { MessageBubble } from "./ui/layout/MessageBubble";
 export { DataRow, RecordRow } from "./ui/layout/RecordRow";
 export { InlineText, TextContent } from "./ui/layout/TextContent";
 export { ListWorkspaceLoading, WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
+export { BackButton } from "./ui/navigation/BackButton";
+export { useDisclosureDismiss } from "./ui/navigation/hooks/useDisclosureDismiss";
 export { SectionLink } from "./ui/navigation/Link";
-export { NavigationButton, NavigationLink } from "./ui/navigation/NavigationButton";
+export {
+  CustomizeButton,
+  NavigationButton,
+  NavigationLink,
+} from "./ui/navigation/NavigationButton";
 export { type NavItem, NavList } from "./ui/navigation/NavList";
 export { clampPageOffset, Pagination, pageIndex } from "./ui/navigation/Pagination";
 export { SubNavigation } from "./ui/navigation/SubNavigation";

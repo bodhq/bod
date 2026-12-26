@@ -1,6 +1,7 @@
 import type { RecordValueFormatter, ResourceDefinition, Row } from "../types";
 
 import { DetailHeader, DetailList } from "../../ui/layout/Detail";
+import { Stack } from "../../ui/layout/Flow";
 import { ValueText } from "../../ui/layout/ValueText";
 import { isTextField } from "../fields";
 import { recordLabel } from "../format";
@@ -33,17 +34,18 @@ export function RecordSummary({
   );
   const status = resource.readFields.find((field) => field.name === "status");
   return (
-    <div className="ui-stack">
+    <Stack>
       <DetailHeader
         title={recordLabel(resource, row, format)}
         metadata={row.code != null ? <ValueText>{String(row.code)}</ValueText> : undefined}
         status={
           status && row.status != null ? (
             <RecordValueContent
-              label={format(status, row.status, row)}
-              value={resource.getValue?.(status, row)}
-              tone={status.optionTones?.[String(row.status)]}
-              emphasis
+              resource={resource}
+              field={status}
+              row={row}
+              format={format}
+              variant="status"
             />
           ) : undefined
         }
@@ -56,15 +58,10 @@ export function RecordSummary({
           value: isTextField(field.name) ? (
             format(field, row[field.name], row)
           ) : (
-            <RecordValueContent
-              label={format(field, row[field.name], row)}
-              value={resource.getValue?.(field, row)}
-              tone={field.optionTones?.[String(row[field.name])]}
-              reference={!!field.reference}
-            />
+            <RecordValueContent resource={resource} field={field} row={row} format={format} />
           ),
         }))}
       />
-    </div>
+    </Stack>
   );
 }

@@ -6,6 +6,7 @@ import {
   DatePicker,
   ErrorState,
   LoadingState,
+  Stack,
   schoolDay,
   useReferenceNames,
   useTranslation,
@@ -26,7 +27,7 @@ export function EventConflict(props: Props) {
   const [day, setDay] = useState(() => schoolDay(props.original.starts_at));
   const current = useQuery(currentEventQuery(props.original, day));
   return (
-    <div className="ui-stack">
+    <Stack>
       <p role="alert">{t("events.conflict")}</p>
       {!day || (current.isSuccess && !current.data) ? (
         <>
@@ -40,7 +41,7 @@ export function EventConflict(props: Props) {
       ) : (
         current.data && <Comparison key={current.data.revision} {...props} current={current.data} />
       )}
-    </div>
+    </Stack>
   );
 }
 function Comparison({ original, current, draft, onApply }: Props & { current: EventRead }) {

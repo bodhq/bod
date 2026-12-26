@@ -100,7 +100,7 @@ function ActivityAttempts({
   const unfinished = rows.find((row) => row.status === "in_progress");
   const pastDue = Date.parse(activity.due_at) <= Date.now();
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={activity.title}

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import { readDeviceCode } from "../../auth/device-approval";
 import { useLoginMethods } from "../../auth/hooks/useLoginMethods";
 import { forgetSchool, methodsApi, schoolCallback } from "../../auth/methods-api";
 import { secondFactor, validSecondFactor } from "../../auth/validations";
@@ -23,6 +24,9 @@ export function useLinkedMethods(mfa: boolean) {
   const [callback] = useState(() =>
     location.search.includes("state=") ? schoolCallback(location.search) : null,
   );
+  const [scanned, setScanned] = useState(() =>
+    callback ? undefined : readDeviceCode(location.hash),
+  );
   const [action, setAction] = useState<MethodAction | null>(() =>
     callback ? { kind: "confirmLink" } : null,
   );
@@ -40,6 +44,22 @@ export function useLinkedMethods(mfa: boolean) {
       navigate(location.pathname, { replace: true, state: location.state });
     }
   }, [location, navigate, t, callback]);
+
+  useEffect(() => {
+    if (!location.hash.startsWith("#device=") || callback) return;
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: location.state },
+    );
+  }, [location, navigate, callback]);
+
+  useEffect(() => {
+    if (!scanned || linked.isPending) return;
+    setScanned(undefined);
+    if (!linked.data?.policy.device) return;
+    setValue(scanned);
+    setAction({ kind: "approve" });
+  }, [scanned, linked.data, linked.isPending]);
 
   function close() {
     setAction(null);

@@ -2,6 +2,8 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } 
 
 import { useAppearanceStore } from "../../appearance/preferences";
 import { resetPageScroll } from "../../ui/layout/page-scroll";
+import { useNavigationFocus } from "./useNavigationFocus";
+import { useSidebarMotion } from "./useSidebarMotion";
 
 const phone = "(width < 768px)";
 const narrow = "(width < 1024px)";
@@ -31,6 +33,8 @@ export function useShellLayout(pathname: string) {
     setDrawer(true);
   }, [screen, pathname]);
   const close = useCallback(() => setDrawer(false), []);
+  const frame = useSidebarMotion(collapsed, screen === "desktop");
+  useNavigationFocus(frame, screen === "phone");
   const toggle = useCallback(() => setCollapsed(!preference), [preference, setCollapsed]);
 
   useLayoutEffect(() => {
@@ -38,8 +42,27 @@ export function useShellLayout(pathname: string) {
     if (!position) return;
     if (drawer) {
       if (position.screen !== screen) close();
-      else if (screen === "phone" && window.scrollY)
-        window.scrollTo({ top: 0, behavior: "instant" });
+      else if (screen === "phone") {
+        if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+        // po otevreni nechame aktivni odkaz nad panelem uctu
+        const reveal = requestAnimationFrame(() => {
+          const panel = frame.current?.querySelector<HTMLElement>(
+            ".mobile-navigation[open] .app-sidebar",
+          );
+          const active = panel?.querySelector('.nav-link[aria-current="page"]');
+          const footer = panel?.querySelector(".sidebar-bottom");
+          if (!panel || !active || !footer) return;
+          const overlap =
+            active.getBoundingClientRect().bottom - footer.getBoundingClientRect().top;
+          if (overlap <= 0) return;
+          const scroller = getComputedStyle(panel).overflowY === "visible" ? window : panel;
+          scroller.scrollBy({
+            top: overlap + 2 * Number.parseFloat(getComputedStyle(footer).paddingTop),
+            behavior: "instant",
+          });
+        });
+        return () => cancelAnimationFrame(reveal);
+      }
       return;
     }
     pagePosition.current = null;
@@ -49,7 +72,7 @@ export function useShellLayout(pathname: string) {
       window.scrollY !== position.top
     )
       window.scrollTo({ top: position.top, behavior: "instant" });
-  }, [drawer, pathname, screen, close]);
+  }, [drawer, pathname, screen, close, frame]);
   const lastRoute = useRef(pathname);
   useLayoutEffect(() => {
     if (lastRoute.current === pathname) return;
@@ -59,5 +82,5 @@ export function useShellLayout(pathname: string) {
     resetPageScroll(main);
   }, [pathname, close]);
 
-  return { screen, collapsed, drawer, open, close, toggle };
+  return { frame, screen, collapsed, drawer, open, close, toggle };
 }

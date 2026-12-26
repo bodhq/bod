@@ -6,6 +6,7 @@ import {
   DetailList,
   DetailSection,
   ErrorState,
+  FormGrid,
   Input,
   PanelToolbar,
   Select,
@@ -60,7 +61,7 @@ export function ImportData({
       {(m.kind === "student" || m.kind === "person") &&
         (selector || m.classes.error || (!m.mapping.class_id && !m.mapping.class_name)) && (
           <>
-            <fieldset className="ui-form-grid" disabled={m.pending}>
+            <FormGrid as="fieldset" disabled={m.pending}>
               {selector}
               {m.classes.error ? (
                 <ErrorState error={m.classes.error} onRetry={() => m.classes.refetch()} />
@@ -95,7 +96,7 @@ export function ImportData({
                   ))}
                 </Select>
               ) : null}
-            </fieldset>
+            </FormGrid>
             {m.classId && <p>{t("import.classDates")}</p>}
           </>
         )}
@@ -171,7 +172,7 @@ export function ImportData({
           {!!m.removed.length && (
             <p role="status">{t("import.removedColumns", { columns: m.removed.join(", ") })}</p>
           )}
-          <div className="ui-form-grid">
+          <FormGrid>
             {m.headers.map((header) => (
               <Select
                 key={header}
@@ -188,7 +189,7 @@ export function ImportData({
                 ))}
               </Select>
             ))}
-          </div>
+          </FormGrid>
         </DetailSection>
       )}
       {m.named?.error && (

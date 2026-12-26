@@ -12,6 +12,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { lastPeriodDay } from "../../assessments/period";
 import { useGradeIdentities, useGradeRoster } from "../../gradebook/hooks/useGradebook";
 import { type Course, courseKey } from "../components/CoursePicker";
 import { useTeachingContext } from "./useTeachingContext";
@@ -181,7 +182,7 @@ export function gradePeriod(courseGrades: GradeRead[], day: string, year?: Row) 
     if (g.status !== "withdrawn" && g.period_from <= day && day < g.period_to)
       matchingPeriods.set(g.period_from + g.period_to, {
         from: g.period_from,
-        to: addDays(g.period_to, -1),
+        to: lastPeriodDay(g),
       });
   }
   return matchingPeriods.size === 1

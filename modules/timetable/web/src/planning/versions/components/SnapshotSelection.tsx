@@ -153,7 +153,7 @@ export function SnapshotSelection({
               },
             ] as const
           ).map((side) => (
-            <section key={side.side} className="ui-stack gap-3">
+            <section key={side.side} className="ui-stack" data-compact>
               {(!same || !side.query.data || side.query.data.length < 2) && (
                 <PanelHeader
                   title={!same && side.overview.data ? side.overview.data.version.name : side.label}

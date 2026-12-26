@@ -21,6 +21,7 @@ import {
   LoadMore,
   RecordRow,
   Select,
+  Stack,
   Textarea,
   useCollectionSeries,
   useDomainCommand,
@@ -64,7 +65,7 @@ export function Retakes({ grade }: { grade: GradeRead }) {
           onClose={() => setSelected(null)}
         />
       ) : (
-        <div className="ui-stack">
+        <Stack>
           {grade.status === "published" &&
             !plans.some(
               (plan) =>
@@ -113,7 +114,7 @@ export function Retakes({ grade }: { grade: GradeRead }) {
               ))}
             </ul>
           )}
-        </div>
+        </Stack>
       )}
     </DetailSection>
   );

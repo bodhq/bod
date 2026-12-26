@@ -10,6 +10,7 @@ import {
   LoadingState,
   personIdFor,
   Select,
+  Stack,
   timeLabel,
   today,
   useAuthUser,
@@ -52,7 +53,7 @@ export function LessonChoice({ groupIds, subjectId, value, onChange }: LessonCho
   }, [value, query.isSuccess, available, onChange]);
   if (!can("timetable.read")) return <p>{t("lessonChoice.permission")}</p>;
   return (
-    <div className="ui-stack">
+    <Stack>
       <DatePicker
         label={t("lessonChoice.day")}
         value={day}
@@ -100,6 +101,6 @@ export function LessonChoice({ groupIds, subjectId, value, onChange }: LessonCho
           <DateText value={value.ends_at} includeTime />
         </p>
       )}
-    </div>
+    </Stack>
   );
 }

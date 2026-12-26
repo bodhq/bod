@@ -18,6 +18,7 @@ import {
   RecordAttachments,
   RecordRow,
   requireValue,
+  Stack,
   Textarea,
   TextContent,
   useAuthUser,
@@ -82,8 +83,8 @@ function EventWorkspace({
       />
     );
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={event.title}
@@ -238,7 +239,7 @@ function EventWorkspace({
       {(editable ? section === "registration" : section === "event") && (
         <EventRegistration event={event} editable={editable} onClose={onClose} />
       )}
-    </div>
+    </Stack>
   );
 }
 

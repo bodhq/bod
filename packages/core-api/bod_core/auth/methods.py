@@ -90,6 +90,10 @@ def throttle(action: str, identity: str, limit: int, ttl: int = 300) -> None:
             raise AccountLockedException()
 
 
+def _state_key(purpose: str, ticket: str) -> str:
+    return f"auth:methods:{purpose}:{digest(ticket)}"
+
+
 # stav ma oddeleny prostor podle ucelu. GETDEL nepripusti dve pouziti
 # ani pri soubehu vice procesu api.
 def remember(
@@ -98,7 +102,7 @@ def remember(
     ticket = key or secrets.token_urlsafe(32)
     with available():
         if not get_redis_client().set(
-            f"auth:methods:{purpose}:{digest(ticket)}",
+            _state_key(purpose, ticket),
             json.dumps(data),
             ex=ttl,
             nx=True,
@@ -107,9 +111,16 @@ def remember(
     return ticket
 
 
+def device_approved(ticket: str) -> bool:
+    # pouze puvodni prohlizec ma ticket. kontrola stavu nesmi spotrebovat schvaleni.
+    key = _state_key("approved", digest(ticket))
+    with available():
+        return get_redis_client().get(key) is not None
+
+
 def take(purpose: str, ticket: str) -> dict[str, str]:
     with available():
-        value = get_redis_client().getdel(f"auth:methods:{purpose}:{digest(ticket)}")
+        value = get_redis_client().getdel(_state_key(purpose, ticket))
     if not isinstance(value, str):
         raise InvalidCredentialsException()
     result: dict[str, str] = json.loads(value)

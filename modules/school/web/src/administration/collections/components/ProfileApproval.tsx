@@ -47,7 +47,7 @@ export function ProfileApproval({ institution, profile }: Props) {
     enabled: showHistory,
   });
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("report.approval")} description={t("report.approvalHint")} />
       {showHistory && list.isError ? (
         <ErrorState error={list.error} onRetry={list.refetch} />

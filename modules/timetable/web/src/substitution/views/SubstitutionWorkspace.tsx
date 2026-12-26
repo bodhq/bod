@@ -5,6 +5,7 @@ import {
   DateText,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
@@ -12,6 +13,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Stack,
   SubNavigation,
   useTranslation,
   useUnsavedChanges,
@@ -60,7 +62,7 @@ export function SubstitutionWorkspace({
   const lessons = m.hydrated,
     selected = lessons.filter((row) => m.selected.includes(substitutionLessonKey(row)));
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       <Panel>
         <SubNavigation
           label={t(personal ? "requests.title" : "navigation.changes")}
@@ -89,7 +91,7 @@ export function SubstitutionWorkspace({
           </Panel>
         ))}
       {m.section === "lessons" && m.can("timetable.substitute") && (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           {returnToAbsence && m.can("timetable.read") && (
             <div className="page-actions">
               <NavigationButton size="default" onClick={returnToAbsence}>
@@ -97,7 +99,7 @@ export function SubstitutionWorkspace({
               </NavigationButton>
             </div>
           )}
-          <div className="ui-form-grid" data-layout="filters">
+          <FormGrid layout="filters">
             <DateRangePicker
               label={t("substitute.period")}
               value={m.period}
@@ -112,7 +114,7 @@ export function SubstitutionWorkspace({
                 onChange={(event) => setSearch(event.target.value)}
               />
             )}
-          </div>
+          </FormGrid>
           {m.validPeriod && m.can("timetable.read") && (
             <SubstitutionWork key={`work:${m.scopeKey}`} from={m.period.from} to={m.period.to} />
           )}
@@ -137,7 +139,7 @@ export function SubstitutionWorkspace({
               pending={m.recommendations.isPending}
             />
           )}
-        </div>
+        </Stack>
       )}
       <SubstitutionCandidates model={m} onEdit={(lesson) => m.setEditing({ lessons: [lesson] })} />
       {m.section === "requests" && m.ownRequests && !m.can("timetable.substitute") && (
@@ -148,7 +150,7 @@ export function SubstitutionWorkspace({
         />
       )}
       {m.section === "requests" && m.can("timetable.substitute") && (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader title={t("substitute.proposals")} />
           {m.proposals.isPending ? (
             <LoadingState>{t("review.loading")}</LoadingState>
@@ -228,6 +230,6 @@ export function SubstitutionWorkspace({
           }}
         />
       )}
-    </div>
+    </Stack>
   );
 }

@@ -9,6 +9,7 @@ import {
   LoadingState,
   LoadMore,
   RecordRow,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -31,7 +32,7 @@ export function AccountChoices({
       ?.filter((row) => row.is_active && !selected.includes(row.account_id))
       .slice(0, Math.max(0, limit - selected.length)) ?? [];
   return (
-    <div className="ui-stack">
+    <Stack>
       <Input
         type="search"
         label={t("registry.accountSearch")}
@@ -81,6 +82,6 @@ export function AccountChoices({
         </ul>
       )}
       <LoadMore {...m.query.continuation} />
-    </div>
+    </Stack>
   );
 }

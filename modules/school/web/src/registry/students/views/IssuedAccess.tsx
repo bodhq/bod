@@ -29,7 +29,7 @@ export function IssuedAccess() {
   const { t } = useTranslation("school");
   const [tab, choose] = useState<"invitations" | "batches">("invitations");
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("people.issuance")} />
       <ChoiceGroup
         variant="filter"

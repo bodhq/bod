@@ -61,7 +61,7 @@ function NavigationGroup({
             aria-controls={id}
             onClick={() => setExpanded(!expanded)}
           >
-            <span className="nav-label">{title}</span>
+            <span className="nav-label ui-eyebrow">{title}</span>
             <ChevronDown aria-hidden="true" />
           </NavigationButton>
         </div>
@@ -98,7 +98,6 @@ const NavItems = memo(function NavItems({
   orientation = "vertical",
 }: NavListProps & { pathname: string }) {
   const compactPreference = useContext(NavigationIconsOnly);
-  const iconsOnly = orientation === "horizontal" && compactPreference;
   const isCurrent = (item: NavItem) => isNavigationActive(item, pathname);
   const groups = new Map<string | undefined, NavItem[]>();
   for (const item of items) {
@@ -126,62 +125,77 @@ const NavItems = memo(function NavItems({
     '[aria-current="page"]',
     orientation === "horizontal" ? "tabs" : "vertical",
   );
-  const wrap = (content: ReactNode) =>
-    orientation === "horizontal" ? (
-      <ResponsiveNavigation label={ariaLabel} current={items[activeIndex]?.title}>
-        {content}
-      </ResponsiveNavigation>
-    ) : (
-      content
-    );
-  return wrap(
-    <nav
-      ref={nav}
-      aria-label={ariaLabel}
-      className={cn("nav-list", className)}
-      data-orientation={orientation}
-      data-icons-only={iconsOnly || undefined}
-    >
-      {Array.from(groups, ([group, members]) => {
-        const links = members.map((item) => {
-          const { title, href, icon: Icon } = item;
-          const active = isCurrent(item);
-          return (
-            <Tooltip
-              key={item.id ?? href}
-              label={title}
-              disabled={!isMinimized && !iconsOnly}
-              side={isMinimized ? "right" : "bottom"}
-            >
-              <Link
-                href={href}
-                onClick={onNavigate}
-                aria-current={active ? "page" : undefined}
-                aria-label={isMinimized || iconsOnly ? title : undefined}
-                data-collapsed={isMinimized}
-                className="nav-link"
+  const renderLinks = (close?: () => void) => {
+    const iconsOnly = !close && orientation === "horizontal" && compactPreference;
+    return (
+      <nav
+        ref={close ? undefined : nav}
+        aria-label={ariaLabel}
+        className={cn("nav-list", className)}
+        data-orientation={close ? "vertical" : orientation}
+        data-icons-only={iconsOnly || undefined}
+      >
+        {Array.from(groups, ([group, members]) => {
+          const links = members.map((item) => {
+            const { title, href, icon: Icon } = item;
+            const active = isCurrent(item);
+            return (
+              <Tooltip
+                key={item.id ?? href}
+                label={title}
+                disabled={!isMinimized && !iconsOnly}
+                side={isMinimized ? "right" : "bottom"}
               >
-                <Icon aria-hidden="true" />
-                <span className="nav-label" aria-hidden={isMinimized || iconsOnly || undefined}>
-                  {title}
-                </span>
-              </Link>
-            </Tooltip>
+                <Link
+                  href={href}
+                  data-initial-focus={close && active ? true : undefined}
+                  onClick={
+                    close
+                      ? (event) => {
+                          onNavigate?.(event);
+                          if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
+                            close();
+                        }
+                      : onNavigate
+                  }
+                  aria-current={active ? "page" : undefined}
+                  aria-label={isMinimized || iconsOnly ? title : undefined}
+                  data-collapsed={isMinimized}
+                  className="nav-link"
+                >
+                  <Icon aria-hidden="true" />
+                  <span className="nav-label" aria-hidden={isMinimized || iconsOnly || undefined}>
+                    {title}
+                  </span>
+                </Link>
+              </Tooltip>
+            );
+          });
+          return group ? (
+            <NavigationGroup
+              key={group}
+              title={group}
+              active={members.find(isCurrent)?.href}
+              compact={isMinimized}
+            >
+              {links}
+            </NavigationGroup>
+          ) : (
+            links
           );
-        });
-        return group ? (
-          <NavigationGroup
-            key={group}
-            title={group}
-            active={members.find(isCurrent)?.href}
-            compact={isMinimized}
-          >
-            {links}
-          </NavigationGroup>
-        ) : (
-          links
-        );
-      })}
-    </nav>,
+        })}
+      </nav>
+    );
+  };
+  return orientation === "horizontal" ? (
+    <ResponsiveNavigation
+      count={items.length}
+      label={ariaLabel}
+      current={items[activeIndex]?.title}
+    >
+      {renderLinks}
+    </ResponsiveNavigation>
+  ) : (
+    renderLinks()
   );
 });

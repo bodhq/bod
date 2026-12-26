@@ -20,6 +20,7 @@ import {
   PanelHeader,
   PanelToolbar,
   RecordRow,
+  Stack,
   useAccountIdentity,
   usePageSeries,
   usePermissions,
@@ -189,7 +190,7 @@ export function StudentRegistryView() {
     );
   if (selected)
     return (
-      <div className="ui-stack">
+      <Stack>
         <Panel>
           <PanelHeader
             variant="page"
@@ -212,8 +213,8 @@ export function StudentRegistryView() {
           />
         </Panel>
         <ContentColumns layout="paired">
-          <div className="ui-stack">
-            <Panel className="ui-stack">
+          <Stack>
+            <Panel stack>
               <PanelHeader title={t("identity.details")} />
               <ul className="ui-plain-list">
                 <RecordRow
@@ -260,7 +261,7 @@ export function StudentRegistryView() {
                   ))}
               </ul>
             </Panel>
-            <Panel className="ui-stack">
+            <Panel stack>
               <PanelHeader
                 title={t("registry.account")}
                 actions={
@@ -313,10 +314,10 @@ export function StudentRegistryView() {
                 </p>
               )}
             </Panel>
-          </div>
-          <div className="ui-stack">
+          </Stack>
+          <Stack>
             {can("school.manage") && (
-              <Panel className="ui-stack">
+              <Panel stack>
                 <Memberships
                   key={selected.id}
                   student={selected.id}
@@ -326,7 +327,7 @@ export function StudentRegistryView() {
                 />
               </Panel>
             )}
-            <Panel className="ui-stack">
+            <Panel stack>
               <PanelHeader
                 title={t("registry.scope")}
                 actions={
@@ -362,15 +363,15 @@ export function StudentRegistryView() {
               />
               <p>{t("registry.scopeHint")}</p>
             </Panel>
-          </div>
+          </Stack>
         </ContentColumns>
         {can("school.identity.verify") && (
           <CorrectionQueue key={selected.id} student={selected.id} />
         )}
-      </div>
+      </Stack>
     );
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
         <PanelHeader
           variant="page"
@@ -388,7 +389,7 @@ export function StudentRegistryView() {
             </>
           }
         />
-        <div className="ui-stack">
+        <Stack>
           <PanelToolbar>
             <Input
               type="search"
@@ -512,9 +513,9 @@ export function StudentRegistryView() {
           ) : (
             <LoadMore {...query.continuation} />
           )}
-        </div>
+        </Stack>
       </Panel>
       {importing && <ReconcileStudents onClose={() => setImporting(false)} />}
-    </div>
+    </Stack>
   );
 }

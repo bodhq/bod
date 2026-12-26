@@ -38,7 +38,7 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
   );
   if (!id)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           variant="page"
           title={t("booking.series")}
@@ -69,7 +69,7 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
   if (detail.isPending) return <LoadingState layout="list" />;
   if (detail.isError)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         {back}
         <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
       </Panel>
@@ -89,7 +89,7 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
       />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={series.resource_name} actions={back} />
       <ul className="ui-plain-list">
         {series.reservations.map((row) => (

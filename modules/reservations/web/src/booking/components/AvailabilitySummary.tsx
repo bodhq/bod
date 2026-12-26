@@ -1,13 +1,13 @@
 import type { AvailabilityRead } from "@bod/api-client";
 
-import { DetailList, useTranslation, ValueText } from "@bod/core";
+import { DetailList, Stack, useTranslation, ValueText } from "@bod/core";
 
 import { reservationReasonKeys } from "../model";
 
 export function AvailabilitySummary({ value, room }: { value: AvailabilityRead; room: boolean }) {
   const { t } = useTranslation("reservations");
   return (
-    <div className="ui-stack">
+    <Stack>
       <ValueText tone={value.available ? (value.verified ? "success" : "warning") : "danger"}>
         {room
           ? t(value.available ? "booking.roomFree" : "booking.roomBusy")
@@ -39,6 +39,6 @@ export function AvailabilitySummary({ value, room }: { value: AvailabilityRead; 
           ))}
         </ul>
       )}
-    </div>
+    </Stack>
   );
 }

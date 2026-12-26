@@ -8,6 +8,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
+import { Stack } from "../../ui/layout/Flow";
 import { Section } from "../../ui/layout/Page";
 
 export function ContactVerification() {
@@ -33,7 +34,7 @@ export function ContactVerification() {
       ) : !user?.email ? (
         <p>{t("identity.noEmail")}</p>
       ) : (
-        <div className="ui-stack">
+        <Stack>
           <p>{user.email}</p>
           <div className="page-actions">
             <Button
@@ -85,7 +86,7 @@ export function ContactVerification() {
               </Button>
             </div>
           </form>
-        </div>
+        </Stack>
       )}
     </Section>
   );

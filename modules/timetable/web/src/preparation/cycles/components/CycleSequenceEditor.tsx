@@ -13,6 +13,8 @@ import {
   PanelHeader,
   RecordDialog,
   RecordRow,
+  Stack,
+  SupportingText,
   useTranslation,
 } from "@bod/core";
 import { CalendarDays, CalendarSync } from "lucide-react";
@@ -62,23 +64,23 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
           }}
         />
         {phases.length > 0 && (
-          <p className="pb-2 text-sm text-(--color-muted-foreground)">
+          <SupportingText className="pb-2">
             {t("cycle.duration", {
               count: phases.reduce((sum, phase) => sum + phase.duration, 0),
             })}
-          </p>
+          </SupportingText>
         )}
       </div>
       {anchor && monday(anchor) !== anchor && (
-        <p role="alert" className="text-sm text-(--color-warning)">
+        <SupportingText tone="warning" role="alert">
           {moduleI18n.t("timetable:copy.chooseAMondayTheSelectedDateIs")}
-        </p>
+        </SupportingText>
       )}
     </>
   );
   if (studio.quickStart && !locked)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader title={t("cycle.startTitle")} description={t("cycle.startHint")} />
         <ChoiceGroup
           label={t("cycle.startTitle")}
@@ -126,7 +128,7 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
             ? t("cycle.types", { codes: weeks.map((week) => week.code).join(", ") })
             : t("copy.repeatingWeeks")}
         </DisclosureSummary>
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader
             title={moduleI18n.t("timetable:copy.repeatingWeeks")}
             description={moduleI18n.t("timetable:copy.aWeekTypeIsOneTimetablePattern")}
@@ -163,9 +165,9 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
             </EmptyState>
           )}
           {locked && (
-            <p className="text-sm text-(--color-muted-foreground)">
+            <SupportingText>
               {moduleI18n.t("timetable:copy.thePlanIsLockedTheCycleIs")}
-            </p>
+            </SupportingText>
           )}
         </Panel>
       </details>
@@ -173,16 +175,16 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
         <div className="grid items-start gap-(--section-gap) xl:grid-cols-[minmax(0,1fr)_280px]">
           <Panel className="ui-stack min-w-0">
             {!positionsValid && draft === null && (
-              <div className="ui-stack">
-                <p role="alert" className="text-sm text-(--color-warning)">
+              <Stack>
+                <SupportingText tone="warning" role="alert">
                   {moduleI18n.t("timetable:copy.aStepIsMissingFromTheSaved")}
-                </p>
+                </SupportingText>
                 {!locked && (
                   <Button variant="secondary" onClick={() => change(cyclePhases(steps))}>
                     {moduleI18n.t("timetable:copy.fixStepOrder")}
                   </Button>
                 )}
-              </div>
+              </Stack>
             )}
             <PanelHeader
               title={t("cycle.sequenceTitle")}
@@ -230,9 +232,7 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
               </Button>
             )}
             {startDate}
-            {!locked && (
-              <p className="text-sm text-(--color-muted-foreground)">{t("cycle.calendarHint")}</p>
-            )}
+            {!locked && <SupportingText>{t("cycle.calendarHint")}</SupportingText>}
             {!locked && (
               <div className="flex flex-wrap gap-2">
                 <Button

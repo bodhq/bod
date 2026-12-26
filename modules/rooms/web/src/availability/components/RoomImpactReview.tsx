@@ -11,6 +11,7 @@ import {
   FormActions,
   LoadingState,
   RecordRow,
+  Stack,
   useTranslation,
 } from "@bod/core";
 
@@ -40,7 +41,7 @@ export function RoomImpactReview({
   const { query, range, valid, preview, changeRange, refresh, incomplete, stale, suggested } =
     useRoomImpactReview(roomId, changes, error, clearError);
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("finder.impactHint")}</p>
       <DateTimeRangePicker required disabled={pending} value={range} onChange={changeRange} />
       {!valid ? (
@@ -115,6 +116,6 @@ export function RoomImpactReview({
           onConfirm({ starts_at, ends_at, preview_revision });
         }}
       />
-    </div>
+    </Stack>
   );
 }

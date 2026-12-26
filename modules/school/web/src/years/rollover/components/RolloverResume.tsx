@@ -9,6 +9,7 @@ import {
   LoadingState,
   NavigationButton,
   rowLabel,
+  Stack,
 } from "@bod/core";
 
 export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
@@ -19,7 +20,7 @@ export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
   const missing = (m.savedState.error as ApiError | null)?.status === 404;
   const loadError = m.savedState.error ?? m.dataError;
   return (
-    <div className="ui-stack">
+    <Stack>
       <DetailSection title={t(completed ? "rollover.savedCompleted" : "rollover.savedFound")}>
         {loadError ? (
           <ErrorState
@@ -114,6 +115,6 @@ export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
         }
         onSubmit={() => m.resumeSaved.mutate()}
       />
-    </div>
+    </Stack>
   );
 }

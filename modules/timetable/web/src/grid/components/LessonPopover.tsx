@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import { NavigationButton, PanelHeader, Popover, useTranslation } from "@bod/core";
+import { NavigationButton, PanelHeader, Popover, Stack, useTranslation } from "@bod/core";
 import { X } from "lucide-react";
 
 // pro kratky nahled hodiny u bunky, delsi upravu otevri v editoru.
@@ -17,7 +17,7 @@ export function LessonPopover({
   return (
     <Popover contextual lazy label={title} size="detail" trigger={trigger}>
       {(close) => (
-        <div className="ui-stack">
+        <Stack>
           <PanelHeader
             actionLayout="fixed"
             title={title}
@@ -28,7 +28,7 @@ export function LessonPopover({
             }
           />
           {children}
-        </div>
+        </Stack>
       )}
     </Popover>
   );

@@ -15,12 +15,6 @@
     pointer-events: none;
     z-index: -1;
   }
-  .live-join-visual .live-stack {
-    width: min(80%, 19rem, 35dvh);
-    top: 50%;
-    left: 50%;
-    translate: -50% -50%;
-  }
   .live-camera {
     position: absolute;
     inset: 0;
@@ -89,7 +83,7 @@
     --zoom: 1.82;
     --spread: 5.2;
   }
-  .live-stage[data-scene="invite"] .live-glass {
+  .live-stage[data-scene="invite"] .ui-glass-band {
     opacity: 0.58;
     transform: translateX(34%) scale(1.12);
   }
@@ -107,28 +101,12 @@
     --zoom: 1.12;
     --pan: 46deg;
   }
-  .live-stage[data-scene="question"] .live-stack {
-    --spread: 3;
-    --zoom: 1.24;
-    --pan: 68deg;
-    opacity: 0.08;
-  }
-  .live-stage[data-scene="podium"] .live-stack {
-    --zoom: 1.35;
-    --pan: 14deg;
-    opacity: 0.14;
-  }
   @container (max-width: 39rem) {
-    .live-stage[data-scene="invite"] .live-glass {
+    .live-stage[data-scene="invite"] .ui-glass-band {
       transform: translateY(28%) scale(1.05);
     }
     .live-stage[data-scene="invite"] .live-stack {
       --zoom: 1.54;
-    }
-  }
-  @container (max-width: 34rem) {
-    .live-join-visual .live-stack {
-      width: min(60%, 12rem, 23dvh);
     }
   }
   @keyframes live-orient {
@@ -147,9 +125,6 @@
   .live-stage:fullscreen .live-plane {
     transform: translateX(calc(var(--depth) * 2%)) rotate(calc(var(--depth) * 14deg));
   }
-  .live-stage:fullscreen:is([data-scene="question"], [data-scene="podium"]) .live-stack {
-    display: none;
-  }
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     :root:not([data-reduce-motion="true"]) {
       .live-stage:not(:fullscreen) .live-stack[data-ready] {
@@ -158,18 +133,18 @@
           transform 0.55s var(--live-ease),
           opacity 0.62s ease;
       }
-      :is(.live-join-visual, .live-stage:not(:fullscreen)) .live-camera {
+      .live-stage:not(:fullscreen) .live-camera {
         animation: live-orient 16s linear infinite;
-      }
-      .live-stage:is([data-scene="question"], [data-scene="podium"]) .live-camera {
-        animation-play-state: paused;
       }
       .live-stage:not(:fullscreen) .live-plane {
         transition: transform 0.5s var(--live-ease);
       }
     }
   }
-  @media (forced-colors: active) {
+  :root[data-high-contrast="true"] .live-stack {
+    display: none;
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     .live-stack {
       display: none;
     }

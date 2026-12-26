@@ -10,6 +10,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  Stack,
   StoredAttachments,
   Textarea,
   TextContent,
@@ -33,7 +34,7 @@ export function ClosedDraft({ assignmentId }: { assignmentId: string }) {
   const query = useQuery(workQuery(assignmentId));
   const draft = query.data;
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("work.title")} description={t("work.closed")} />
       {query.isPending ? (
         <LoadingState />
@@ -185,7 +186,7 @@ function WorkEditor({
       />
       {!canAttach && count > 0 && <p role="alert">{t("work.permission")}</p>}
       {canAttach && (
-        <div className="ui-stack">
+        <Stack>
           {(fileLimit == null || ids.length < fileLimit) && (
             <AttachmentPicker
               multiple
@@ -202,7 +203,7 @@ function WorkEditor({
           ) : (
             !!count && <p>{t("work.hint")}</p>
           )}
-        </div>
+        </Stack>
       )}
       <div className="page-actions">
         <Button

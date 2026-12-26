@@ -10,7 +10,7 @@
       "!**/coverage",
       "!**/playwright-report",
       "!**/test-results",
-      "!**/.local-notes",
+      "!var/demo-school.json",
       "!packages/api-client/src",
       "!apps/api/schema/openapi.json"
     ]
@@ -68,6 +68,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["modules/school/api/bod_school/registry/data/supplement_codes.json"],
+      "formatter": { "enabled": false }
+    },
     {
       "includes": [
         "apps/web/src/**/*.{ts,tsx}",

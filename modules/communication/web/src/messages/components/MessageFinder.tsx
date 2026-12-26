@@ -1,4 +1,5 @@
 import {
+  BackButton,
   ChoiceGroup,
   ClearFiltersButton,
   DateRangePicker,
@@ -10,12 +11,14 @@ import {
   NavigationButton,
   Panel,
   RecordAttachments,
+  SelectionList,
+  Stack,
   useActiveNavigation,
   usePagedRows,
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useConversationTitles } from "../../conversations/api";
@@ -129,11 +132,7 @@ export function MessageFinder({
         <WorkspaceHeader
           title={title}
           actions={
-            onClose && (
-              <NavigationButton aria-label={t("workspace.closeSearch")} onClick={onClose}>
-                <ArrowLeft size={18} />
-              </NavigationButton>
-            )
+            onClose && <BackButton iconOnly label={t("workspace.closeSearch")} onClick={onClose} />
           }
         />
       ) : (
@@ -190,7 +189,7 @@ export function MessageFinder({
           </NavigationButton>
         </form>
         {expanded && (
-          <div className="ui-stack">
+          <Stack>
             <DateRangePicker
               presets
               allowOpenEnd
@@ -216,7 +215,7 @@ export function MessageFinder({
                 }}
               />
             )}
-          </div>
+          </Stack>
         )}
         {filtered && (
           <ClearFiltersButton
@@ -247,10 +246,7 @@ export function MessageFinder({
             )}
           />
         ) : (
-          <ul
-            ref={results}
-            className="ui-plain-list ui-selection-list communication-directory-list"
-          >
+          <SelectionList ref={results} className="communication-directory-list">
             {items.map((item) => {
               const openMessage = () => {
                 session.lastResult = {
@@ -296,7 +292,7 @@ export function MessageFinder({
                 <LoadMore {...source.continuation} />
               </li>
             )}
-          </ul>
+          </SelectionList>
         )}
       </div>
     </Panel>

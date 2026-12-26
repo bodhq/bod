@@ -1,7 +1,7 @@
 import type { ReplacedLesson, VersionOverview } from "@bod/api-client";
 import type { transferOutcomes } from "../transfers";
 
-import { DetailList, DisclosureSummary, MoreRows, useTranslation } from "@bod/core";
+import { DetailList, DisclosureSummary, MoreRows, Stack, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 export function TransferOutcomes({
@@ -51,7 +51,7 @@ export function TransferOutcomes({
       <DisclosureSummary>
         {t("replacement.outcome", { count: outcomes.pairs.length })}
       </DisclosureSummary>
-      <div className="ui-stack">
+      <Stack>
         {outcomes.pairs.slice(0, offset + size).map(({ id, before, after }) => {
           const subject = overview.assignments.find(
             (item) => item.group_id === after.group_id && item.subject_id === after.subject_id,
@@ -74,7 +74,7 @@ export function TransferOutcomes({
           total={outcomes.pairs.length}
           onChange={setOffset}
         />
-      </div>
+      </Stack>
     </details>
   );
 }

@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
 
-import { ArrowRight } from "lucide-react";
 import { Link as RouterLink } from "react-router";
 
 import { Tooltip } from "../overlays/Tooltip";
+import { ForwardIndicator } from "./ForwardIndicator";
 import { useTouchIntent } from "./useLinkIntent";
 
 // pro odkaz s vlastnim obsahem, pro standardni navigacni akci pouzij NavigationLink.
@@ -35,7 +35,7 @@ export function SectionLink({
       title={typeof children === "string" ? children : undefined}
     >
       <span>{children}</span>
-      <ArrowRight aria-hidden="true" />
+      <ForwardIndicator className="ui-section-indicator" />
     </Link>
   );
 }

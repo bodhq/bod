@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { LogOut } from "lucide-react";
 
 import { useAccountNavigation } from "../../account/layout/AccountNavigation";
 import { accountPaths } from "../../account/navigation";
@@ -13,6 +13,8 @@ import { Link } from "../../routing";
 import { Avatar } from "../../ui/feedback/Avatar";
 import { ProfileCard, ProfilePreview } from "../../ui/feedback/ProfilePreview";
 import { Skeleton } from "../../ui/feedback/Skeleton";
+import { Stack } from "../../ui/layout/Flow";
+import { ForwardIndicator } from "../../ui/navigation/ForwardIndicator";
 import { NavList } from "../../ui/navigation/NavList";
 import { Popover } from "../../ui/overlays/Popover";
 import { Tooltip } from "../../ui/overlays/Tooltip";
@@ -87,9 +89,16 @@ export function SidebarAccount({
           onClick={onNavigate}
         >
           <ProfilePreview {...profile} />
-          <ChevronRight size={16} aria-hidden="true" />
+          <ForwardIndicator />
         </Link>
-        <LogoutButton variant="secondary" />
+        <LogoutButton
+          variant="secondary"
+          size="icon"
+          title={t("auth.signOut")}
+          aria-label={t("auth.signOut")}
+        >
+          <LogOut size={18} aria-hidden="true" />
+        </LogoutButton>
       </>
     );
   return (
@@ -103,7 +112,7 @@ export function SidebarAccount({
             {...props}
             type="button"
             className="nav-link sidebar-account"
-            aria-description={t("nav.profile")}
+            aria-label={label}
           >
             <ProfilePreview {...profile} />
           </button>
@@ -111,10 +120,10 @@ export function SidebarAccount({
       )}
     >
       {(close) => (
-        <div className="ui-stack">
+        <Stack>
           <ProfileCard {...profile} username={user.username} />
           <AccountMenu close={close} />
-        </div>
+        </Stack>
       )}
     </Popover>
   );

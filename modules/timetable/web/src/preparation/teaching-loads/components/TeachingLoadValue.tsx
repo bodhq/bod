@@ -36,7 +36,8 @@ export function TeachingLoadValue({
   });
   return (
     <form
-      className="ui-stack gap-1"
+      className="ui-stack"
+      data-spacing="label"
       onSubmit={(event) => {
         event.preventDefault();
         if (!readOnly && dirty) review();

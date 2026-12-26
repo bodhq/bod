@@ -8,12 +8,11 @@ import {
   Panel,
   PanelHeader,
   ProgressMeter,
-  Skeleton,
   usePermissions,
   useTranslation,
 } from "@bod/core";
 
-import { Metrics } from "./Metrics";
+import { Metrics, PendingSchoolSummary } from "./Metrics";
 import { OverviewLink, OverviewList, OverviewRow } from "./OverviewList";
 
 type Model = ReturnType<typeof useSchoolSetup>;
@@ -22,9 +21,10 @@ export function SchoolSummary({ model }: { model: Model }) {
   const { t } = useTranslation("overview");
   const items = (Object.keys(model.counts) as (keyof Model["counts"])[]).flatMap((key) => {
     const value = model.counts[key];
-    return value == null ? [] : [{ value, label: t(`school.${key}`) }];
+    return value == null ? [] : [{ key, value, label: t(`school.${key}`) }];
   });
   if (!model.steps.length || (!model.pending && !model.error && !model.year)) return null;
+  if (model.pending && !model.error) return <PendingSchoolSummary />;
   return (
     <Panel className="overview-summary">
       <PanelHeader
@@ -37,8 +37,6 @@ export function SchoolSummary({ model }: { model: Model }) {
       />
       {model.error ? (
         <ErrorState error={model.error} onRetry={model.retry} />
-      ) : model.pending ? (
-        <Skeleton variant="control" />
       ) : (
         <Metrics items={items} />
       )}
@@ -73,7 +71,7 @@ function SchoolSetupContent({ model }: { model: Model }) {
   const completed = model.steps.filter((step) => step.done).length;
   const progress = t("setup.progress", { count: completed, total: model.steps.length });
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel stack="compact">
       {next && (
         <>
           <PanelHeader title={t("setup.title")} />

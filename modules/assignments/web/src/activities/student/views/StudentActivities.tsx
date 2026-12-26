@@ -49,7 +49,7 @@ export function StudentActivities() {
     );
 
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         variant="page"
         title={t("activity.quizzes")}

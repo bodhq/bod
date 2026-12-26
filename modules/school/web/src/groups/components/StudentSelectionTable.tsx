@@ -5,10 +5,14 @@ import {
   ClearFiltersButton,
   DataTable,
   EmptyState,
+  FormGrid,
+  Inline,
   Input,
   NavigationButton,
+  PanelToolbar,
   rowLabel,
   Select,
+  SupportingText,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -54,7 +58,7 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
   );
   return (
     <section className="ui-stack" data-compact="true" aria-label={t("selection.title")}>
-      <div className="flex flex-wrap items-end gap-3">
+      <PanelToolbar align="end">
         <div className="min-w-0 flex-1 basis-56">
           <Input
             type="search"
@@ -86,9 +90,9 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
           {t("groups.filters")}
           {advancedCount > 0 && ` (${advancedCount})`}
         </NavigationButton>
-      </div>
+      </PanelToolbar>
       {expanded && (
-        <div className="ui-form-grid" data-layout="filters">
+        <FormGrid layout="filters">
           <Select
             label={t("selection.specialization")}
             value={filters.specializationId}
@@ -151,7 +155,7 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
             checked={sort.descending}
             onChange={() => sortBy(sort.field)}
           />
-        </div>
+        </FormGrid>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Checkbox
@@ -192,14 +196,14 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
           </NavigationButton>
         )}
       </div>
-      <div role="status" className="text-sm text-(--color-muted-foreground)">
+      <SupportingText as="div" role="status">
         {t("selection.summary", {
           visible: rows.length,
           total: roster.length,
           selected: selected.length,
         })}
         {selectedOutside > 0 && <p>{t("selection.outside", { count: selectedOutside })}</p>}
-      </div>
+      </SupportingText>
       <DataTable
         label={t("selection.title")}
         rows={rows}
@@ -209,7 +213,7 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
             key: "student",
             label: t("selection.student"),
             render: (row) => (
-              <div className="flex flex-wrap items-center gap-2">
+              <Inline>
                 <Checkbox
                   label={row.name}
                   aria-label={t("selection.selectStudent", {
@@ -227,7 +231,7 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
                 />
                 <StudentIdentifier value={row.identifier} />
                 {!row.active && <ValueText>{t("selection.inactive")}</ValueText>}
-              </div>
+              </Inline>
             ),
           },
           {
@@ -248,7 +252,7 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
         ]}
       />
       {!rows.length && <EmptyState title={t("selection.empty")} />}
-      <p className="text-sm text-(--color-muted-foreground)">{t("selection.hint")}</p>
+      <SupportingText>{t("selection.hint")}</SupportingText>
     </section>
   );
 }
