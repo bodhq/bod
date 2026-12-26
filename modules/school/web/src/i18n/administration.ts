@@ -154,6 +154,14 @@ export const cs = {
     "Ručně zaznamenaný výsledek testu mimo systém. Bod jej neověřuje a soubor na portál neodesílá.",
   "admin.recordTest": "Zaznamenat výsledek testu",
   "admin.noTests": "Žádné zaznamenané testy",
+  "admin.testFile": "Spočítat otisk z testovaného XML",
+  "admin.testFileHint":
+    "Vyberte soubor do 20 MB nebo zadejte otisk ručně. Soubor zůstane v zařízení.",
+  "admin.hashFailed":
+    "Otisk nelze spočítat. Zkontrolujte soubor a jeho velikost nebo zadejte otisk ručně.",
+  "admin.hashMatches": "Shoda s verzemi sběru ({{versions}}).",
+  "admin.hashMismatch":
+    "Otisk neodpovídá žádné uložené verzi tohoto sběru. Zkontrolujte soubor nebo obnovte seznam verzí.",
   "admin.fileHash": "SHA-256 souboru",
   "admin.testOutcome": "Výsledek externího testu",
   "admin.testedAt": "Datum a čas testu",
@@ -161,6 +169,19 @@ export const cs = {
   "admin.test.failed": "Uvedený výsledek: neúspěšný",
   "admin.test.inconclusive": "Uvedený výsledek: neprůkazný",
   "admin.checkXml": "Zkontrolovat strukturu XML",
+  "admin.xmlSource": "Zdroj XML",
+  "admin.xmlFile": "Soubor",
+  "admin.xmlPaste": "Vložit text",
+  "admin.xmlFileLabel": "Soubor XML",
+  "admin.xmlFileHint": "Vyberte původní XML do 20 MB. Kontrola zachová kódování i otisk souboru.",
+  "admin.xmlPasteHint":
+    "Vložený text se převede na UTF-8. Pro porovnání otisku s výkazem vyberte původní soubor.",
+  "admin.xmlSize": "Soubor je prázdný nebo přesahuje 20 MB.",
+  "admin.readXmlError": "Soubor se nepodařilo přečíst. Vyberte ho znovu.",
+  "admin.xmlProfileFailed": "XML má správnou strukturu, ale neprošlo kontrolou výkazového profilu.",
+  "admin.xmlProfilePassed":
+    "XML prošlo místní kontrolou výkazového profilu. Přijetí portálem tím není potvrzeno.",
+  "admin.xmlTextHash": "SHA-256 vloženého textu v UTF-8",
   "admin.xmlHint":
     "XML se odešle pouze tomuto školnímu serveru ke kontrole struktury. Neověřuje se oficiální schéma a nic se neodesílá na portál ministerstva.",
   "admin.xml.valid": "Struktura XML je platná. Nejde o potvrzení správnosti výkazu.",
@@ -424,6 +445,14 @@ export const en = {
     "A manually recorded result from an external test. Bod does not verify it or submit the file to the portal.",
   "admin.recordTest": "Record test result",
   "admin.noTests": "No recorded tests",
+  "admin.testFile": "Calculate checksum from the tested XML",
+  "admin.testFileHint":
+    "Select a file up to 20 MB or enter the checksum manually. The file stays on this device.",
+  "admin.hashFailed":
+    "Could not calculate the checksum. Check the file and its size or enter the checksum manually.",
+  "admin.hashMatches": "Matching collection versions ({{versions}}).",
+  "admin.hashMismatch":
+    "No saved version in this collection matches the checksum. Check the file or reload the versions.",
   "admin.fileHash": "File SHA-256",
   "admin.testOutcome": "External test outcome",
   "admin.testedAt": "Test date and time",
@@ -431,6 +460,20 @@ export const en = {
   "admin.test.failed": "Reported outcome: failed",
   "admin.test.inconclusive": "Reported outcome: inconclusive",
   "admin.checkXml": "Check XML structure",
+  "admin.xmlSource": "XML source",
+  "admin.xmlFile": "File",
+  "admin.xmlPaste": "Paste text",
+  "admin.xmlFileLabel": "XML file",
+  "admin.xmlFileHint":
+    "Choose the original XML file up to 20 MB. The check preserves its encoding and checksum.",
+  "admin.xmlPasteHint":
+    "Pasted text is encoded as UTF-8. Choose the original file to compare its checksum with the report.",
+  "admin.xmlSize": "The file is empty or exceeds 20 MB.",
+  "admin.readXmlError": "The file could not be read. Select it again.",
+  "admin.xmlProfileFailed": "The XML is well formed but failed the report profile checks.",
+  "admin.xmlProfilePassed":
+    "The XML passed the local report profile checks. This does not confirm portal acceptance.",
+  "admin.xmlTextHash": "SHA-256 of pasted UTF-8 text",
   "admin.xmlHint":
     "XML is sent only to this school server for structural checking. The official schema is not checked and nothing is sent to the ministry portal.",
   "admin.xml.valid": "XML structure is valid. This does not confirm report correctness.",

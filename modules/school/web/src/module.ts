@@ -12,6 +12,7 @@ export const definition: ModuleDefinition = {
   id: "school",
   permissionNotes: {
     "registry.manage": { message: { namespace: "school", key: "review.manageAccess" } },
+    "registry.report.export": { message: { namespace: "school", key: "review.exportAccess" } },
     "registry.profile.approve": { message: { namespace: "school", key: "review.expertAccess" } },
   },
   loading: SchoolLoadingView,

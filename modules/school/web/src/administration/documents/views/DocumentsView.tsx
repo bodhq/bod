@@ -68,7 +68,7 @@ export function DocumentsView({ institution }: { institution: string }) {
               key={row.id}
               title={row.title}
               actions={
-                <div className="page-actions">
+                <>
                   <Button
                     variant="secondary"
                     onClick={() => setForm({ kind: "version", record: row })}
@@ -80,7 +80,7 @@ export function DocumentsView({ institution }: { institution: string }) {
                       {t("admin.approve")}
                     </Button>
                   )}
-                </div>
+                </>
               }
             >
               <DetailList

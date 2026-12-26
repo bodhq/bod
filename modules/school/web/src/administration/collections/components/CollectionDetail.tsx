@@ -1,4 +1,4 @@
-import type { CollectionRead, PreflightRead, TestResultRead } from "@bod/api-client";
+import type { CollectionRead, TestResultRead } from "@bod/api-client";
 
 import {
   ChoiceGroup,
@@ -18,21 +18,19 @@ import {
   schoolInstant,
   Textarea,
   TextContent,
-  useAuthStore,
   usePagedRows,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import {
-  administrationQueries,
-  preflightCollection,
-  useSchoolAdministrationActions,
-} from "../../api";
+import { administrationQueries, useSchoolAdministrationActions } from "../../api";
+import { reporting } from "../api";
+import { fileChecksum } from "../file-checksum";
 import { useCollectionReview } from "../hooks/useCollectionReview";
 import { useReportAccess } from "../hooks/useReportAccess";
 import { CollectionSnapshots } from "./CollectionSnapshots";
+import { PreflightForm } from "./PreflightForm";
 import { ReportRepair } from "./ReportRepair";
 
 export function collectionStatusKey({ status }: CollectionRead) {
@@ -69,7 +67,7 @@ export function CollectionDetail({
   );
   const [recording, setRecording] = useState(false);
   const [preflight, setPreflight] = useState(false);
-  if (review.repair)
+  if (access?.approve && review.repair && (review.repair.source === "study" || access.write))
     return <ReportRepair collection={collection} target={review.repair} review={review} />;
   if (access?.approve && recording)
     return <ExternalTestForm collection={collection} onClose={() => setRecording(false)} />;
@@ -172,7 +170,7 @@ function TestResult({ row }: { row: TestResultRead }) {
   );
 }
 
-function ExternalTestForm({
+export function ExternalTestForm({
   collection,
   onClose,
 }: {
@@ -187,6 +185,36 @@ function ExternalTestForm({
     evidence: "",
     time: "",
   });
+  const access = useReportAccess();
+  const picker = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const [readError, setReadError] = useState(false);
+  const validHash = /^[0-9a-f]{64}$/.test(values.hash);
+  const compare = !!(access?.history && collection.profile_id && validHash);
+  const versions = useQuery({ ...reporting.snapshots(collection.id), enabled: compare });
+  const matches =
+    compare && versions.isSuccess
+      ? versions.data.filter(
+          (row) => row.collection_id === collection.id && row.export_sha256 === values.hash,
+        )
+      : undefined;
+  async function identify(file: File) {
+    setReadError(false);
+    setReading(true);
+    set((old) => ({ ...old, hash: "" }));
+    try {
+      if (!file.size || file.size > 20_000_000) {
+        setReadError(true);
+        return;
+      }
+      const hash = await fileChecksum(file);
+      set((old) => ({ ...old, hash }));
+    } catch {
+      setReadError(true);
+    } finally {
+      setReading(false);
+    }
+  }
   let time = "";
   try {
     time = schoolInstant(values.time);
@@ -200,7 +228,13 @@ function ExternalTestForm({
       title={t("admin.recordTest")}
       values={values}
       onClose={onClose}
-      disabled={!/^[0-9a-f]{64}$/.test(values.hash) || !values.evidence.trim() || !validTime}
+      busy={reading}
+      disabled={
+        !validHash ||
+        (compare && (versions.isFetching || !matches?.length)) ||
+        !values.evidence.trim() ||
+        !validTime
+      }
       onSubmit={() =>
         actions.recordExternalTest(collection.id, {
           collection_revision: collection.revision,
@@ -213,12 +247,45 @@ function ExternalTestForm({
     >
       <p>{t("admin.externalTestHint")}</p>
       <Input
+        ref={picker}
+        type="file"
+        accept=".xml,application/xml,text/xml"
+        label={t("admin.testFile")}
+        description={t("admin.testFileHint")}
+        error={readError && t("admin.hashFailed")}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void identify(file);
+          else {
+            setReadError(false);
+            set({ ...values, hash: "" });
+          }
+        }}
+      />
+      <Input
         required
         maxLength={64}
         label={t("admin.fileHash")}
         value={values.hash}
-        onChange={(event) => set({ ...values, hash: event.target.value.toLowerCase().trim() })}
+        onChange={(event) => {
+          setReadError(false);
+          if (picker.current) picker.current.value = "";
+          set({ ...values, hash: event.target.value.toLowerCase().trim() });
+        }}
       />
+      {compare &&
+        (versions.isFetching ? (
+          <LoadingState layout="inline" />
+        ) : versions.isError ? (
+          <ErrorState error={versions.error} onRetry={versions.refetch} />
+        ) : matches?.length ? (
+          <p role="status">
+            {t("admin.hashMatches", { versions: matches.map((row) => row.number).join(", ") })}
+          </p>
+        ) : (
+          <ErrorState message={t("admin.hashMismatch")} onRetry={versions.refetch} />
+        ))}
+
       <ChoiceGroup
         label={t("admin.testOutcome")}
         value={values.outcome}
@@ -242,60 +309,6 @@ function ExternalTestForm({
         value={values.evidence}
         onChange={(event) => set({ ...values, evidence: event.target.value })}
       />
-    </CommandForm>
-  );
-}
-
-function PreflightForm({ collection, onClose }: { collection: string; onClose: () => void }) {
-  const { t } = useTranslation("school");
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const [xml, setXml] = useState("");
-  const [result, setResult] = useState<PreflightRead | null>(null);
-  return (
-    <CommandForm
-      title={t("admin.checkXml")}
-      values={xml}
-      onClose={onClose}
-      disabled={!xml.trim()}
-      submitLabel={t("admin.checkXml")}
-      onSubmit={async () => {
-        setResult(null);
-        const check = () => {
-          if (version !== useAuthStore.getState().sessionVersion)
-            throw new Error(t("registry.sessionChanged"));
-        };
-        check();
-        const response = await preflightCollection(collection, xml);
-        check();
-        return response;
-      }}
-      onSaved={(response) => setResult(response as PreflightRead)}
-    >
-      <p>{t("admin.xmlHint")}</p>
-      <Textarea
-        required
-        maxLength={1000000}
-        label={t("admin.xmlLabel")}
-        value={xml}
-        onChange={(event) => {
-          setXml(event.target.value);
-          setResult(null);
-        }}
-      />
-      {result && (
-        <div role="status" className="ui-stack">
-          <p>{t(result.issue ? `admin.xml.${result.issue}` : "admin.xml.valid")}</p>
-          <DetailList
-            items={[
-              {
-                key: "hash",
-                label: t("admin.fileHash"),
-                value: <code className="break-all">{result.sha256}</code>,
-              },
-            ]}
-          />
-        </div>
-      )}
     </CommandForm>
   );
 }

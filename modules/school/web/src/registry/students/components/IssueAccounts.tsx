@@ -1,4 +1,5 @@
 import type { AccountChoice, AccountIssued } from "@bod/api-client";
+import type { ApiError } from "@bod/core";
 
 import { zAccountChoice } from "@bod/api-client/zod.gen";
 import {
@@ -21,7 +22,7 @@ import {
   ValueText,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   invitationHandoff,
@@ -109,29 +110,45 @@ export function IssueAccounts({
       }));
       const preview = await previewStudentAccounts({ people });
       actions.checkSession();
-      return { people, preview };
+      const rows = new Map(preview.rows.map((row) => [row.person_id, row]));
+      if (
+        rows.size !== people.length ||
+        preview.rows.length !== people.length ||
+        people.some((person) => rows.get(person.person_id)?.username !== person.username)
+      )
+        throw new Error(t("registry.stale"));
+      return { people, preview, rows };
     },
   });
+  const preview = review.data?.preview;
+  const ready =
+    preview?.confirmation_available &&
+    preview.rows.every((row) => row.existing_account === reactivate && !row.conflicts.length) &&
+    review.data?.people.length === recipients.length &&
+    review.data.people.every(
+      (person, index) =>
+        person.person_id === recipients[index]?.person_id &&
+        person.delivery_method === delivery &&
+        (reactivate || (role && roles.includes(role) && person.role_codes?.[0] === role)),
+    );
   const issue = useMutation({
     retry: false,
     gcTime: 0,
     mutationFn: async () => {
       const current = review.data;
-      if (
-        !current?.preview.confirmation_available ||
-        (reactivate && !checked) ||
-        current.preview.rows.some((row) => row.existing_account !== reactivate)
-      )
-        throw new Error(t("registry.stale"));
+      if (!current || !ready || (reactivate && !checked)) throw new Error(t("registry.stale"));
       return actions.issue({ people: current.people, expected_revision: current.preview.revision });
+    },
+    onError: (error) => {
+      const failure = error as ApiError;
+      if (failure.status === 409 || failure.code === "RESOURCE_CONFLICT") {
+        verify(false);
+        review.reset();
+      }
     },
   });
   const busy = review.isPending || issue.isPending;
   const close = useDiscardChanges(changed && !issue.data, busy, onClose);
-  const preview = review.data?.preview;
-  const ready =
-    preview?.confirmation_available &&
-    !preview.rows.some((row) => row.existing_account !== reactivate);
   const [detail, setDetail] = useState<AccountIssued>();
   return (
     <Panel className="ui-stack">
@@ -229,7 +246,7 @@ export function IssueAccounts({
           )}
           <div className="ui-form-grid">
             {recipients.map((row, index) => {
-              const result = preview?.rows.find((item) => item.person_id === row.person_id);
+              const result = review.data?.rows.get(row.person_id);
               const conflict = result?.conflicts[0];
               return (
                 <Input
@@ -289,6 +306,7 @@ export function IssueAccounts({
             onBack={
               ready
                 ? () => {
+                    verify(false);
                     review.reset();
                     issue.reset();
                   }
@@ -303,8 +321,19 @@ export function IssueAccounts({
                   !zAccountChoice.shape.username.safeParse(name.trim().toLowerCase()).success,
               )
             }
-            submitLabel={t(ready ? "registry.issueConfirm" : "registry.issuePreview")}
-            onSubmit={() => (ready ? issue.mutate() : review.mutate())}
+            submitLabel={t(
+              ready
+                ? reactivate
+                  ? "registry.reissueConfirm"
+                  : "registry.issueConfirm"
+                : "registry.issuePreview",
+            )}
+            onSubmit={() => {
+              if (ready) return issue.mutate();
+              issue.reset();
+              verify(false);
+              review.mutate();
+            }}
           />
         </>
       )}
@@ -324,14 +353,39 @@ export function Invitation({ id, onClose }: { id: string; onClose: () => void })
   });
   // kod zustava jen po dobu predani, mimo url a sdilenou cache
   const [token, setToken] = useState("");
+  const generation = useRef(0);
+  const timeout = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const hide = () => {
+      generation.current++;
+      window.clearTimeout(timeout.current);
+      setToken("");
+    };
+    const visibility = () => {
+      if (document.hidden) hide();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      generation.current++;
+      window.clearTimeout(timeout.current);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", hide);
+    };
+  }, []);
   const handoff = useMutation({
     gcTime: 0,
     retry: false,
     mutationFn: async () => {
       actions.checkSession();
+      const request = generation.current;
       const result = await invitationHandoff(id);
       actions.checkSession();
+      if (request !== generation.current || document.hidden) return;
+      const remaining = Date.parse(result.expires_at) - Date.now();
+      if (!(remaining > 0)) throw new Error(t("registry.invitation.expired"));
       setToken(result.token);
+      timeout.current = window.setTimeout(() => setToken(""), Math.min(60_000, remaining));
     },
   });
   if (query.isPending) return <LoadingState />;
@@ -347,6 +401,7 @@ export function Invitation({ id, onClose }: { id: string; onClose: () => void })
       {token && (
         <Input
           label={t("registry.code")}
+          description={t("registry.codeVisibility")}
           value={token}
           readOnly
           autoComplete="off"
@@ -382,6 +437,7 @@ export function Invitation({ id, onClose }: { id: string; onClose: () => void })
               confirmLabel: t("registry.revoke"),
               destructive: true,
               onConfirm: () => {
+                window.clearTimeout(timeout.current);
                 setToken("");
                 revoke.mutate(invitation.revision);
               },
