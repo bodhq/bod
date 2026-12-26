@@ -10,7 +10,7 @@
       "!**/coverage",
       "!**/playwright-report",
       "!**/test-results",
-      "!**/.local-notes",
+      "!var/demo-school.json",
       "!packages/api-client/src",
       "!apps/api/schema/openapi.json"
     ]

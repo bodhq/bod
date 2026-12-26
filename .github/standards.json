@@ -1,0 +1,39 @@
+{
+  "roots": [".github/", "apps/", "packages/", "modules/", "scripts/", "deploy/", "tests/"],
+  "required": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "packages/core-web/src/index.ts",
+    "apps/web/src/application/Application.tsx",
+    "packages/core-web/src/ui/styles/tokens.css"
+  ],
+  "excluded_names": [
+    ".env",
+    ".env.local",
+    ".env.production",
+    ".env.development",
+    "AGENTS.md",
+    "AGENTS.override.md"
+  ],
+  "assets": {
+    ".editorconfig": "4afc0408e58472f715b5d93a323392b0a23b0da783200acc9030042baa97faf7",
+    ".github/standards.py": "9c5575b66c2fb25652bac33f80976baa130e3f9a2b6550dbc013cc3f30342db4"
+  },
+  "boundaries": [
+    {
+      "files": "^packages/core-web/src/ui/",
+      "forbid": "(?:from\\s+|import\\s*\\()[\"'](?:@bod/api-client|@modules/|@application/|(?:\\.\\./)+api/)",
+      "message": "Porušení hranice vrstvy. Přesuň závislost do nadřazené části."
+    },
+    {
+      "files": "^(?:modules/[^/]+/web/src/|packages/core-web/src/)",
+      "forbid": "(?:from\\s+|import\\s*\\()[\"'](?:@application/|@bod/web|[^\"']*apps/web/src/)",
+      "message": "Porušení hranice vrstvy. Přesuň závislost do nadřazené části."
+    },
+    {
+      "files": "^(?:packages/core-web/src/(?!ui/styles/tokens\\.css$)|modules/[^/]+/web/src/|apps/web/src/).*\\.css$",
+      "forbid": "(?i)#[0-9a-f]{6}\\b",
+      "message": "Barvu deklaruj v tokenech jádra."
+    }
+  ]
+}

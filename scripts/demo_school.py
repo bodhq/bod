@@ -823,10 +823,14 @@ def main():
         type=date.fromisoformat,
         default=datetime.now(ZoneInfo("Europe/Prague")).date(),
     )
-    state = Path(".local-notes/operations/demo-school.json")
-    previous = Path(".local-notes/demo-school.json")
-    if previous.is_file() and not state.exists():
-        state = previous
+    state = Path("var/demo-school.json")
+    for previous in (
+        Path(".local-notes/operations/demo-school.json"),
+        Path(".local-notes/demo-school.json"),
+    ):
+        if not state.exists() and previous.is_file():
+            state = previous
+            break
     parser.add_argument("--state", type=Path, default=state)
     args = parser.parse_args()
     if urllib.parse.urlparse(args.url).hostname not in {

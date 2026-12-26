@@ -59,9 +59,13 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
-# Local development notes and assistant instructions
-/.local-notes/
-AGENTS.md
+# Soukromý stav ukázkové školy a starší lokální data
+/var/demo-school.json
+/var/demo-school.tmp
+/.local-notes/operations/
+/.local-notes/demo-2026/
+/.local-notes/demo-school.json
+/.local-notes/benchmarks/backups/
 
 # Lokální provoz a pracovní podklady
 /deploy/config.env

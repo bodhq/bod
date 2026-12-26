@@ -178,8 +178,8 @@ Verze a lockfiles měň ve stejném PR.
 - Dokumentace popisuje dostupné funkce, skutečné kontrakty a reprodukovatelné postupy.
   Návrhy budoucího nasazení, produktové plány a průběžné výsledky práce patří do
   lokálních poznámek, nikoli do verzovaného obsahu.
-- Pracovní audity, screenshoty a poznámky ke konkrétním instalacím ukládej lokálně
-  do ignorované `.local-notes/`. Do `docs` patří trvalé návody a pravidla.
+- Pracovní audity, screenshoty a poznámky ke konkrétním instalacím uchovávej mimo
+  repozitář. Do `docs` patří trvalé návody a pravidla.
 - `.gitignore` již sledovaný soubor neodstraní. Pokud byly lokální poznámky
   omylem verzované, ponech je na disku a odeber pouze ze sledování Gitem
   pomocí `git rm --cached`.
@@ -187,3 +187,17 @@ Verze a lockfiles měň ve stejném PR.
 Tón značky je přímočarý: „Nová generace školních systémů. Navrženo pro lepší
 školu. Od studentů, pro studenty. #myslimenabudoucnost“.
 V technických návodech mají přednost konkrétní kroky.
+
+## Společná pravidla kódu
+
+Používej anglické identifikátory, PascalCase pro komponenty a pohledy,
+snake_case pro soubory Pythonu a stručné komentáře vysvětlující důvod.
+Dodržuj .editorconfig a formátovač projektu. Uživatelské texty piš
+s diakritikou a respektuj lokalizaci.
+
+Jádro rozhraní nepřebírá kontrakty agend. Vzhled ovladačů definuj v jádře, specifické vizualizace v agendě. Před úpravou společných prvků přečti vývojový návod k architektuře a systému rozhraní.
+
+Z kořene repozitáře spusť `python3 .github/standards.py`. Stejnou kontrolu
+spouští CI. Pravidla v `.github/standards.json` určují kontrolované oblasti,
+vyžadované soubory a otisky. Při změně otisku nejprve ověř zdroj a popiš
+důvod změny v PR. Kontrola struktury doplňuje lint, kontrolu typů a revizi.
