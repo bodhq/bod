@@ -205,12 +205,15 @@ def main() -> None:
     try:
         with Session(engine) as db:
             report = inventory(db)
-            for registry in (settings.audit_receipts_file, args.required_receipts):
-                if registry:
-                    try:
-                        verify_register(db, registry)
-                    except ValueError:
-                        report.update(ok=False, reason="audit_maintenance_missing")
+            if "inventory" in report:
+                try:
+                    verify_register(
+                        db, settings.audit_receipts_file or args.required_receipts
+                    )
+                    if settings.audit_receipts_file and args.required_receipts:
+                        verify_register(db, args.required_receipts)
+                except ValueError:
+                    report.update(ok=False, reason="audit_maintenance_missing")
     except (SQLAlchemyError, OSError, ValueError):
         report = {"ok": False, "reason": "database_check_failed"}
     if args.compare and "inventory" in report:

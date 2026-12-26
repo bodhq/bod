@@ -11,6 +11,7 @@ from uuid import UUID
 from bod_core.access.repository import AccessRepository
 from bod_core.audit.models import AuditEvent
 from bod_core.audit.privacy import FIELDS, project
+from bod_core.config import settings
 from bod_core.database import engine
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import instant
@@ -23,13 +24,12 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
+from server.audit_receipts import RECEIPT, verify_register
 from server.scripts.maintain_records import (
     PROTECTED_EVENTS,
     PROTECTED_HISTORY,
     audit_retention_preview,
 )
-
-RECEIPT = "privacy.audit_batch"
 
 
 class Approval(BaseModel):
@@ -102,6 +102,8 @@ def batch(
             or (confirm and receipt.get("revision") != confirm)
         ):
             raise ValueError("batch_id")
+        if confirm is not None:
+            verify_register(db, settings.audit_receipts_file)
         return {
             "status": "already_applied",
             "receipt": receipt,
@@ -154,7 +156,18 @@ def batch(
         if len(selected) < approval.limit:
             selected.append((row["id"], digest(row), patch))
     revision = digest([request_hash, selected])
+    receipt = {
+        "approval": request_hash,
+        "revision": revision,
+        "action": approval.action,
+        "count": len(selected),
+        "approver_id": str(approval.approver_id),
+    }
+    receipt_digest = digest([approval.batch_id, receipt])
     report.update(
+        planned_receipt_digest=None
+        if approval.suspended or not selected
+        else receipt_digest,
         status="suspended" if approval.suspended else "preview",
         **inventory(db),
         eligible_by_code=dict(eligible),
@@ -166,18 +179,12 @@ def batch(
         return report
     if approval.suspended or confirm != revision or not selected:
         raise ValueError("confirmation")
+    verify_register(db, settings.audit_receipts_file, pending=receipt_digest)
     for identity, _, patch in selected:
         stmt = delete(events) if expire else update(events).values(**patch)
         db.execute(
             stmt.where(events.c.id == identity).returning(events.c.id)
         ).scalar_one()
-    receipt = {
-        "approval": request_hash,
-        "revision": revision,
-        "action": approval.action,
-        "count": len(selected),
-        "approver_id": str(approval.approver_id),
-    }
     db.add(
         AuditEvent(
             id=approval.batch_id,
@@ -194,7 +201,7 @@ def batch(
     report.update(
         status="applied",
         receipt=receipt,
-        receipt_digest=digest([approval.batch_id, receipt]),
+        receipt_digest=receipt_digest,
         deleted=len(selected) if expire else 0,
     )
     return report
@@ -225,7 +232,7 @@ def main() -> None:
     except (OSError, ValueError, SQLAlchemyError, AppException):
         parser.error(
             "Kontrola nebo zápis selhal. Zkontrolujte oprávnění, pozastavení, "
-            "cílovou databázi, pravidlo a nový náhled."
+            "registr údržby, cílovou databázi, pravidlo a nový náhled."
         )
     print(json.dumps(report, sort_keys=True))
 

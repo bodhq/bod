@@ -21,6 +21,5 @@ def convert_legacy(connection: Connection) -> None:
 
 def init_db() -> None:
     migrate(engine, legacy_upgrade=convert_legacy)
-    if settings.audit_receipts_file is not None:
-        with Session(engine) as db:
-            verify_register(db, settings.audit_receipts_file)
+    with Session(engine) as db:
+        verify_register(db, settings.audit_receipts_file)

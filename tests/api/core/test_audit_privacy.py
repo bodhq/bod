@@ -1,8 +1,10 @@
+import json
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
 from bod_core.audit.models import AuditEvent
+from bod_core.config import settings
 from bod_core.privacy.models import DataPolicy
 from bod_core.users.models import utcnow
 from server.audit_receipts import check_receipts, verify_register
@@ -64,7 +66,9 @@ def test_private_profile_never_copied_to_audit(admin, db_engine):
 @pytest.mark.parametrize(
     "backend", ["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)]
 )
-def test_approved_retention_and_minimization(admin, db_engine, backend, tmp_path):
+def test_approved_retention_and_minimization(
+    admin, db_engine, backend, tmp_path, monkeypatch
+):
     uid = UUID(admin.get("/api/v1/auth/me").json()["id"])
     second = UUID(issue(admin, username="reviewer", roles=["admin"])["user"]["id"])
     now = utcnow()
@@ -133,17 +137,31 @@ def test_approved_retention_and_minimization(admin, db_engine, backend, tmp_path
         assert db.get(AuditEvent, old).before_data["email"] == "marker"
         with pytest.raises(ValueError):
             batch(db, review.model_copy(update={"suspended": True}), rev)
+        monkeypatch.setattr(settings, "audit_receipts_file", None)
+        verify_register(db, None)
+        with pytest.raises(ValueError, match="registru"):
+            batch(db, review, rev)
+        register = tmp_path / "receipts.json"
+        monkeypatch.setattr(settings, "audit_receipts_file", register)
+        first = preview["planned_receipt_digest"]
+        assert first
+        for value in (
+            "invalid",
+            "[]",
+            json.dumps(["0" * 64]),
+            json.dumps([first, first]),
+        ):
+            register.write_text(value)
+            with pytest.raises(ValueError):
+                batch(db, review, rev)
+        register.write_text(json.dumps([first]))
         result = batch(db, review, rev)
+        assert result["receipt_digest"] == first
         db.rollback()
         assert db.get(AuditEvent, old).before_data["email"] == "marker"
         assert not check_receipts(db, [result["receipt_digest"]])
-        import json
-
-        register = tmp_path / "receipts.json"
-        for value in ("invalid", "[]", json.dumps([result["receipt_digest"]])):
-            register.write_text(value)
-            with pytest.raises(ValueError):
-                verify_register(db, register)
+        with pytest.raises(ValueError):
+            verify_register(db, register)
         batch(db, review, rev)
         db.commit()
         db.expire_all()
@@ -151,6 +169,8 @@ def test_approved_retention_and_minimization(admin, db_engine, backend, tmp_path
         assert inventory(db)["needs_minimization"]["user.updated"] == 1
         assert check_receipts(db, [result["receipt_digest"]])
         verify_register(db, register)
+        with pytest.raises(ValueError, match="registru"):
+            verify_register(db, None)
         assert batch(db, review, rev)["status"] == "already_applied"
         removal = review.model_copy(
             update=dict(
@@ -160,7 +180,9 @@ def test_approved_retention_and_minimization(admin, db_engine, backend, tmp_path
                 event_codes=["user.updated", "sample", "registry.account_repaired"],
             )
         )
-        revision = batch(db, removal)["preview_revision"]
+        next_plan = batch(db, removal)
+        revision = next_plan["preview_revision"]
+        second_digest = next_plan["planned_receipt_digest"]
         if backend == "postgres":
             from sqlalchemy import text
             from sqlalchemy.exc import OperationalError
@@ -182,8 +204,19 @@ def test_approved_retention_and_minimization(admin, db_engine, backend, tmp_path
         with pytest.raises(ValueError, match="stale_revision"):
             batch(db, removal, revision)
         db.rollback()
+        # Withdrawing the pending approval prevents an old confirmation.
+        for entries in ([first], [second_digest]):
+            register.write_text(json.dumps(entries))
+            with pytest.raises(ValueError):
+                batch(db, removal, revision)
+            assert db.get(AuditEvent, old) is not None
+        register.write_text(json.dumps([first, second_digest]))
         assert batch(db, removal, revision)["deleted"] == 1
         db.commit()
+        verify_register(db, register)
+        register.write_text(json.dumps([first]))
+        with pytest.raises(ValueError):
+            verify_register(db, register)
         assert db.get(AuditEvent, old) is None
         assert db.get(AuditEvent, boundary).before_data["email"] == "marker"
         assert (
