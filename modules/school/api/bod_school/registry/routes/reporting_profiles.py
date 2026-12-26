@@ -650,7 +650,8 @@ def field_guidance(
             if len(preceding) == 1
             else None
         )
-        warnings = study_warnings(history, row, attributes, previous)
+        evidence: dict[str, Any] = {}
+        warnings = study_warnings(history, row, attributes, previous, evidence=evidence)
         result = []
         identity: UUID | None
         for spec in FIELDS:
@@ -713,6 +714,7 @@ def field_guidance(
                     suggested_value=value,
                     issues=codes,
                     study_warnings=review,
+                    study_evidence=evidence if name == "PRERUS" else None,
                 )
             )
         return result

@@ -27,6 +27,7 @@ from .schemas import (
     MeRead,
     ProfilePatch,
     ProfileSources,
+    RoleCreate,
     RoleWrite,
     UserCreate,
     UserDirectoryRead,
@@ -425,7 +426,9 @@ class AccessService:
         self.avatar_storage.delete(avatar_key)
 
     def role_data(self, role: Role) -> dict[str, object]:
-        return {
+        from bod_core.operations.service import digest
+
+        data = {
             "code": role.code,
             "name": role.name,
             "description": role.description,
@@ -437,15 +440,33 @@ class AccessService:
             "school_role_code": self.repo.role_context(role.code),
         }
 
+        return {**data, "revision": digest(data)}
+
     def write_role(
         self,
         actor: AccessContext,
         code: str,
-        payload: RoleWrite,
+        payload: RoleWrite | RoleCreate,
         *,
         create: bool = False,
     ) -> dict[str, object]:
         actor = self.manage(actor, "roles.manage")
+        role = Role(code=code, name=payload.name) if create else self.repo.role(code)
+        before = None if create else self.role_data(role)
+        if before is not None:
+            from bod_core.operations.service import reject
+
+            if (
+                not isinstance(payload, RoleWrite)
+                or before["revision"] != payload.expected_revision
+            ):
+                reject(
+                    "stale_revision",
+                    "Role se mezitím změnila.",
+                    record_id=code,
+                    current_revision=before["revision"],
+                    expected_revision=getattr(payload, "expected_revision", None),
+                )
         permissions = set(payload.permission_codes)
         if not create:
             permissions |= {
@@ -459,8 +480,6 @@ class AccessService:
             DEFAULT_ROLE_CONTEXTS.get(code),
         }:
             raise AccessError("invalid_request", "Kontext výchozí role je neměnný.")
-        role = Role(code=code, name=payload.name) if create else self.repo.role(code)
-        before = None if create else self.role_data(role)
         role.name, role.description = payload.name, payload.description
         self.repo.add(role)
         self.repo.flush()

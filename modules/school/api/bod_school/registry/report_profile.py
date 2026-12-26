@@ -128,7 +128,7 @@ def definition() -> dict[str, Any]:
     return {
         "id": PROFILE_ID,
         "version": PROFILE_VERSION,
-        "local_rules_version": 1,
+        "local_rules_version": 2,
         "reference_date": REFERENCE_DATE.isoformat(),
         "window_start": WINDOW_START.isoformat(),
         "fields": [asdict(field) for field in FIELDS],

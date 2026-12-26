@@ -164,6 +164,7 @@ def record_view(
 
 
 class FieldGuidance(DomainRead):
+    study_evidence: dict[str, Any] | None = None
     label_key: str
     read_only: bool
     name: str

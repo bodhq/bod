@@ -248,7 +248,7 @@ class AccessRepository:
             ) from error
 
     def role(self, code: str) -> Role:
-        role = self.db.get(Role, code)
+        role = self.db.get(Role, code, populate_existing=True)
         if role is None:
             raise AccessError("not_found", "Role nebyla nalezena.")
         return role

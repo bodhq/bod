@@ -110,3 +110,8 @@ def assert_concurrent_admin_deactivation(admin):
                 pool.map(deactivate, [(admin, root_id), (second, issued["user"]["id"])])
             )
         assert sorted(statuses) == [200, 409]
+
+
+def role_revision(client, code):
+    roles = client.get("/api/v1/admin/roles").json()
+    return next(row["revision"] for row in roles if row["code"] == code)

@@ -344,6 +344,7 @@ def calculate_snapshot(
         findings.extend(study_findings(history, record, attributes))
         sequence = sequences[student["id"]]
         previous = sequence[-1] if sequence else None
+        study_evidence: dict[str, Any] = {}
         findings.extend(
             study_warnings(
                 history,
@@ -352,6 +353,7 @@ def calculate_snapshot(
                 values[previous["id"]]
                 if previous and adjacent_records(previous, record)
                 else None,
+                evidence=study_evidence,
             )
         )
         values[record["id"]] = attributes
@@ -375,6 +377,7 @@ def calculate_snapshot(
             {
                 "record_id": str(record["id"]),
                 "record_revision": digest(record),
+                "study_evidence": study_evidence,
                 "student_id": str(student["id"]),
                 "person_id": str(student["person_id"]),
                 "student_name": student["first_name"] + " " + student["last_name"],

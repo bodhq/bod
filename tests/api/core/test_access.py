@@ -15,6 +15,7 @@ from tests.api.factories.accounts import (
     assert_concurrent_bootstrap,
     complete_password,
     issue,
+    role_revision,
     sign_in,
 )
 from tests.api.support.http import HEADERS
@@ -150,7 +151,11 @@ def test_role_permissions_and_revocation(admin):
         )
         response = admin.put(
             "/api/v1/admin/roles/teacher",
-            json={"name": "Učitel", "permission_codes": ["timetable.read"]},
+            json={
+                "expected_revision": role_revision(admin, "teacher"),
+                "name": "Učitel",
+                "permission_codes": ["timetable.read"],
+            },
         )
         assert response.status_code == 200, response.text
         assert (
@@ -241,7 +246,12 @@ def test_admin_separation_and_last_admin(admin):
     assert admin.delete("/api/v1/admin/users/" + root["id"]).status_code == 409
     assert (
         admin.put(
-            "/api/v1/admin/roles/admin", json={"name": "Admin", "permission_codes": []}
+            "/api/v1/admin/roles/admin",
+            json={
+                "expected_revision": role_revision(admin, "admin"),
+                "name": "Admin",
+                "permission_codes": [],
+            },
         ).status_code
         == 409
     )
@@ -362,7 +372,11 @@ def test_active_role_is_session_local_and_permissions_are_not_combined(admin):
     issued = issue(admin, roles=["teacher", "parent"])
     response = admin.put(
         "/api/v1/admin/roles/parent",
-        json={"name": "Rodič", "permission_codes": ["profile.self.read"]},
+        json={
+            "expected_revision": role_revision(admin, "parent"),
+            "name": "Rodič",
+            "permission_codes": ["profile.self.read"],
+        },
     )
     assert response.status_code == 200
     with (

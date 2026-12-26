@@ -9,7 +9,13 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from server.main import app
 
-from tests.api.factories.accounts import complete_password, issue, login, sign_in
+from tests.api.factories.accounts import (
+    complete_password,
+    issue,
+    login,
+    role_revision,
+    sign_in,
+)
 from tests.api.support.http import HEADERS
 
 AUTH = "/api/v1/auth/"
@@ -22,7 +28,12 @@ def restrict(admin, removed):
     assert removed <= original
     expected = original - removed
     response = admin.put(
-        ROLES + "/admin", json={"name": "Admin", "permission_codes": sorted(expected)}
+        ROLES + "/admin",
+        json={
+            "expected_revision": role_revision(admin, "admin"),
+            "name": "Admin",
+            "permission_codes": sorted(expected),
+        },
     )
     assert response.status_code == 200
     assert set(admin.get(AUTH + "me").json()["permissions"]) == expected
@@ -224,3 +235,29 @@ def test_mandatory_setup_rechecks_other_session_and_isolates_accounts(
         assert tab.get(AUTH + "me").status_code == 401
         assert other.get(AUTH + "me").json()["mfa_setup_required"]
         assert other.get(ROLES).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "backend", ["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)]
+)
+def test_two_administrators_cannot_overwrite_revocation(admin, backend):
+    issued = issue(admin, username="review.admin", roles=["admin"])
+    with TestClient(app, headers=HEADERS) as other:
+        sign_in(other, issued)
+        complete_password(other, issued)
+        old = next(r for r in other.get(ROLES).json() if r["code"] == "admin")
+        stale = {"name": old["name"], "permission_codes": old["permission_codes"]}
+        assert other.put(ROLES + "/admin", json=stale).status_code == 422
+        new = restrict(admin, {"people.manage"})
+        conflict = other.put(
+            ROLES + "/admin", json=stale | {"expected_revision": old["revision"]}
+        )
+        assert conflict.status_code == 409
+        error = conflict.json()["error"]
+        assert error["reason"] == "stale_revision"
+        assert (
+            error["context"]["current_revision"]
+            == role_revision(other, "admin")
+            != old["revision"]
+        )
+        assert set(other.get(AUTH + "me").json()["permissions"]) == new
