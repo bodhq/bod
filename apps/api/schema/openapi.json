@@ -6638,6 +6638,22 @@
         "title": "BlockWrite",
         "type": "object"
       },
+      "Body_preview_snapshot_api_v1_registry_collections__collection_id__snapshot_preview_post": {
+        "properties": {
+          "supplements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Body_preview_snapshot_api_v1_registry_collections__collection_id__snapshot_preview_post",
+        "type": "object"
+      },
       "BuildingFloorLayoutRead": {
         "properties": {
           "building_id": {
@@ -14709,6 +14725,16 @@
             "pattern": "^[0-9a-f]{64}$",
             "title": "Expected Source Revision",
             "type": "string"
+          },
+          "supplements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -33155,6 +33181,16 @@
             "description": "P\u016fvodn\u00ed bajty exportu v base64; otisk odpov\u00edd\u00e1 skute\u010dn\u00e9mu souboru.",
             "title": "Content Base64"
           },
+          "file_type": {
+            "default": "SS.026",
+            "enum": [
+              "SS.026",
+              "SSa.026",
+              "PO.026"
+            ],
+            "title": "File Type",
+            "type": "string"
+          },
           "xml": {
             "anyOf": [
               {
@@ -38001,6 +38037,14 @@
             "title": "Structure Url",
             "type": "string"
           },
+          "supplementary_layouts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Supplementary Layouts",
+            "type": "array"
+          },
           "version": {
             "title": "Version",
             "type": "string"
@@ -38032,6 +38076,7 @@
           "code_bundle_revision",
           "coverage",
           "additional_files_supported",
+          "supplementary_layouts",
           "official_xsd_available",
           "xml_encoding",
           "external_validation_automatic",
@@ -47963,6 +48008,116 @@
         "title": "SupplementDecision",
         "type": "object"
       },
+      "SupplementExport": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "reported_external_evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported External Evidence Id"
+          },
+          "reported_external_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "inconclusive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported External Outcome"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "version": {
+            "enum": [
+              "SSa.026",
+              "PO.026"
+            ],
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "filename",
+          "sha256"
+        ],
+        "title": "SupplementExport",
+        "type": "object"
+      },
+      "SupplementInput": {
+        "additionalProperties": false,
+        "properties": {
+          "po_026": {
+            "items": {
+              "$ref": "#/components/schemas/SupplementRow"
+            },
+            "maxItems": 10000,
+            "title": "Po 026",
+            "type": "array"
+          },
+          "ssa_026": {
+            "items": {
+              "$ref": "#/components/schemas/SupplementRow"
+            },
+            "maxItems": 10000,
+            "title": "Ssa 026",
+            "type": "array"
+          }
+        },
+        "title": "SupplementInput",
+        "type": "object"
+      },
+      "SupplementRow": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "record_id": {
+            "description": "ID aktu\u00e1ln\u00ed verze v\u00fdkazov\u00e9 v\u011bty SS.026.",
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "attributes"
+        ],
+        "title": "SupplementRow",
+        "type": "object"
+      },
       "SupplementaryFiles": {
         "additionalProperties": false,
         "properties": {
@@ -51432,6 +51587,16 @@
           "file_sha256": {
             "pattern": "^[0-9a-f]{64}$",
             "title": "File Sha256",
+            "type": "string"
+          },
+          "file_type": {
+            "default": "SS.026",
+            "enum": [
+              "SS.026",
+              "SSa.026",
+              "PO.026"
+            ],
+            "title": "File Type",
             "type": "string"
           },
           "reported_outcome": {
@@ -55826,6 +55991,13 @@
           "student_count": {
             "title": "Student Count",
             "type": "integer"
+          },
+          "supplementary_exports": {
+            "items": {
+              "$ref": "#/components/schemas/SupplementExport"
+            },
+            "title": "Supplementary Exports",
+            "type": "array"
           },
           "system_verified_external_outcome": {
             "const": false,
@@ -122296,6 +122468,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_snapshot_api_v1_registry_collections__collection_id__snapshot_preview_post"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -122963,6 +123144,21 @@
             "schema": {
               "format": "uuid",
               "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file_type",
+            "required": false,
+            "schema": {
+              "default": "SS.026",
+              "enum": [
+                "SS.026",
+                "SSa.026",
+                "PO.026"
+              ],
+              "title": "File Type",
               "type": "string"
             }
           },

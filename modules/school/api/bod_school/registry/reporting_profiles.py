@@ -38,6 +38,7 @@ class ReportProfileRead(DomainRead):
     code_bundle_revision: str
     coverage: str
     additional_files_supported: bool
+    supplementary_layouts: list[dict[str, Any]]
     official_xsd_available: bool
     xml_encoding: str
     external_validation_automatic: bool

@@ -23,6 +23,7 @@ from .report_profile import (
     validate_record,
 )
 from .study_review import adjacent_records, study_codes, study_warnings
+from .supplements import SupplementInput, prepare_supplements
 
 
 def current_record_filter(
@@ -194,7 +195,9 @@ def study_findings(
 
 
 def calculate_snapshot(
-    repo: DomainRepository, collection: dict[str, Any]
+    repo: DomainRepository,
+    collection: dict[str, Any],
+    supplements: SupplementInput | None = None,
 ) -> dict[str, Any]:
     require(
         collection.get("profile_id") == PROFILE_ID,
@@ -235,9 +238,11 @@ def calculate_snapshot(
             issues.append(
                 ReportIssue(code="registry_profile_confirmation_required", field=role)
             )
+    scope = confirmations.get("school", {}).get("supplementary_files")
     if (
         "school" in confirmations
         and not confirmations["school"]["primary_file_only_applicable"]
+        and not scope
     ):
         issues.append(
             ReportIssue(
@@ -525,6 +530,20 @@ def calculate_snapshot(
     }
     from fastapi.encoders import jsonable_encoder
 
+    if scope:
+        extra = prepare_supplements(
+            supplements or SupplementInput(),
+            prepared,
+            organization["red_izo"],
+            scope,
+            issues,
+        )
+        if extra:
+            payload["supplements"] = extra
+    elif supplements:
+        issues.append(
+            ReportIssue(code="registry_supplement_scope_required", field="supplements")
+        )
     payload = jsonable_encoder(payload)
     by_student_id = {str(key): value for key, value in students.items()}
     for issue in issues:

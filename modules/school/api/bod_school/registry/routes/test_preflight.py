@@ -18,7 +18,8 @@ from sqlalchemy import select
 
 from ..models import RegistryCollectionPreparation, RegistryExternalTestResult
 from ..report_access import ReportPermission
-from ..report_profile import PROFILE_ID, REFERENCE_DATE, ReportIssue
+from ..report_profile import PROFILE_ID, REFERENCE_DATE, ReportIssue, decrypt
+from ..supplements import LAYOUTS
 from ..test_preflight import (
     PreflightInput,
     PreflightRead,
@@ -73,8 +74,15 @@ def preflight(
             institution = current.repo.one(
                 "registry_institutions", id=collection["institution_id"]
             )
+            layout = LAYOUTS.get(payload.file_type)
+            organization = current.repo.one(
+                "registry_organizations", id=institution["organization_id"]
+            )
             result = validate_xml(
-                content, expected_school=(institution["izo"], collection["school_part"])
+                content,
+                expected_school=(institution["izo"], collection["school_part"]),
+                layout=layout,
+                expected_red_izo=organization["red_izo"],
             )
             if (
                 collection["reference_date"] != REFERENCE_DATE
@@ -104,6 +112,11 @@ def preflight(
                     if key != "sent_to_portal"
                 },
             )
+        require(
+            payload.file_type == "SS.026",
+            "Sběr nepodporuje přílohy.",
+            reason="registry_profile_unsupported",
+        )
         issue: Literal["xml_malformed", "xml_dtd_forbidden"] | None = None
         if b"<!DOCTYPE" in content.upper() or b"<!ENTITY" in content.upper():
             issue = "xml_dtd_forbidden"
@@ -153,7 +166,37 @@ def record_test_result(
             if record_revision(collection) != payload.collection_revision:
                 reject("stale_revision", "Podklad sběru se změnil.")
             snapshot_revision = None
-            if collection.get("profile_id") is not None:
+            if payload.file_type != "SS.026":
+                require(
+                    collection.get("profile_id") == PROFILE_ID
+                    and payload.snapshot_revision is not None,
+                    "Pro přílohu zvolte konkrétní snímek.",
+                    reason="registry_external_test_snapshot_required",
+                )
+                selected = next(
+                    (
+                        row
+                        for row in current.repo.rows(
+                            "registry_collection_snapshots", collection_id=collection_id
+                        )
+                        if record_revision(row) == payload.snapshot_revision
+                    ),
+                    None,
+                )
+                if selected is None:
+                    reject("stale_revision", "Snímek neodpovídá revizi.")
+                assert selected is not None
+                files = decrypt(selected["encrypted_payload"]).get(
+                    "supplementary_exports", {}
+                )
+                require(
+                    files.get(payload.file_type, {}).get("sha256")
+                    == payload.file_sha256,
+                    "Otisk neodpovídá zvolené příloze.",
+                    reason="registry_external_test_export_mismatch",
+                )
+                snapshot_revision = payload.snapshot_revision
+            elif collection.get("profile_id") is not None:
                 matches = current.repo.rows(
                     "registry_collection_snapshots",
                     collection_id=collection_id,

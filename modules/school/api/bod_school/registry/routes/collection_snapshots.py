@@ -1,6 +1,7 @@
+import base64
 import re
 from datetime import date
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
@@ -11,7 +12,7 @@ from bod_core.domain.service import require
 from bod_core.domain.workflows import service
 from bod_core.operations.service import execute, reject
 from bod_core.users.models import utcnow
-from fastapi import Query, Response
+from fastapi import Body, Query, Response
 
 from ..collection_engine import calculate_snapshot
 from ..collection_snapshots import (
@@ -27,11 +28,13 @@ from ..models import MinistryReceipt, RegistryCollectionSnapshot
 from ..report_access import ReportPermission
 from ..report_profile import (
     PROFILE_ID,
+    decrypt,
     encrypt,
     file_sha256,
     profile_revision,
     serialize_xml,
 )
+from ..supplements import LAYOUTS, FileType, SupplementInput
 
 router = domain_router("/registry/collections", "immutable registry collections")
 
@@ -45,7 +48,10 @@ def visible_snapshot(actor: AccessContext, result: dict[str, Any]) -> dict[str, 
 
 @router.post("/{collection_id}/snapshot-preview", response_model=SnapshotPreview)
 def preview_snapshot(
-    collection_id: UUID, actor: CurrentContextDep, session: SessionDep
+    collection_id: UUID,
+    actor: CurrentContextDep,
+    session: SessionDep,
+    supplements: Annotated[SupplementInput | None, Body(embed=True)] = None,
 ) -> object:
     permission = ReportPermission.APPROVE.for_actor(actor)
     current = service(
@@ -59,7 +65,9 @@ def preview_snapshot(
         collection = current.repo.one(
             "registry_collection_preparations", id=collection_id
         )
-        plan = calculate_snapshot(current.repo, collection)
+        if supplements:
+            current.access.require(fresh, ReportPermission.WRITE.for_actor(fresh))
+        plan = calculate_snapshot(current.repo, collection, supplements)
         return SnapshotPreview(
             collection_id=collection_id,
             profile_id=PROFILE_ID,
@@ -92,11 +100,14 @@ def create_snapshot(
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
+        if payload.supplements:
+            current.access.require(fresh, ReportPermission.WRITE.for_actor(fresh))
+
         def apply() -> dict[str, Any]:
             collection = current.repo.one(
                 "registry_collection_preparations", id=collection_id
             )
-            plan = calculate_snapshot(current.repo, collection)
+            plan = calculate_snapshot(current.repo, collection, payload.supplements)
             if payload.expected_source_revision != plan["source_revision"]:
                 reject(
                     "registry_snapshot_stale",
@@ -112,6 +123,7 @@ def create_snapshot(
                 + (collection["school_part"] or "")
                 + ".xml"
             )
+            supplements = plan["payload"].pop("supplements", {})
             if plan["export_available"]:
                 content = serialize_xml(
                     collection | {"filename": filename},
@@ -127,6 +139,39 @@ def create_snapshot(
                     reason="registry_generated_export_invalid",
                     context={"issues": validation["issues"]},
                 )
+                exports = {}
+                for version, rows in supplements.items():
+                    layout = LAYOUTS[version]
+                    name = filename.removesuffix(".xml") + layout.suffix + ".xml"
+                    data = serialize_xml(
+                        collection | {"filename": name},
+                        rows,
+                        created_at,
+                        fields=layout.fields,
+                        version=layout.version,
+                    )
+                    validation = validate_xml(
+                        data,
+                        layout=layout,
+                        expected_school=(
+                            plan["payload"]["institution"]["izo"],
+                            collection["school_part"],
+                        ),
+                        expected_red_izo=plan["payload"]["organization"]["red_izo"],
+                    )
+                    require(
+                        validation["local_valid"],
+                        "Příloha neodpovídá profilu.",
+                        reason="registry_generated_export_invalid",
+                        context={"issues": validation["issues"]},
+                    )
+                    exports[version] = {
+                        "filename": name,
+                        "sha256": file_sha256(data),
+                        "content": base64.b64encode(data).decode("ascii"),
+                    }
+                if exports:
+                    plan["payload"]["supplementary_exports"] = exports
             entity = RegistryCollectionSnapshot(
                 collection_id=collection_id,
                 number=plan["number"],
@@ -265,6 +310,7 @@ def export_snapshot(
     snapshot_id: UUID,
     actor: CurrentContextDep,
     session: SessionDep,
+    file_type: FileType = "SS.026",
 ) -> Response:
     permission = ReportPermission.EXPORT.for_actor(actor)
     current = service(
@@ -287,9 +333,25 @@ def export_snapshot(
             "Snímek nemá dostupný export.",
             reason="registry_export_unavailable",
         )
-        content = cipher().decrypt(row["encrypted_export"].encode())
+        filename = row["filename"]
+        checksum = row["export_sha256"]
+        if file_type == "SS.026":
+            content = cipher().decrypt(row["encrypted_export"].encode())
+        else:
+            stored = (
+                decrypt(row["encrypted_payload"])
+                .get("supplementary_exports", {})
+                .get(file_type)
+            )
+            require(
+                stored is not None,
+                "Snímek neobsahuje požadovanou přílohu.",
+                reason="registry_export_unavailable",
+            )
+            content = base64.b64decode(stored["content"], validate=True)
+            filename, checksum = stored["filename"], stored["sha256"]
         require(
-            file_sha256(content) == row["export_sha256"],
+            file_sha256(content) == checksum,
             "Otisk exportu nesouhlasí s uloženým snímkem.",
             reason="registry_export_integrity_failed",
         )
@@ -298,15 +360,15 @@ def export_snapshot(
             "registry.collection_export_downloaded",
             "registry_collection_snapshots",
             str(snapshot_id),
-            after={"sha256": row["export_sha256"], "filename": row["filename"]},
+            after={"sha256": checksum, "filename": filename},
         )
         return Response(
             content,
             media_type="application/xml; charset=windows-1250",
             headers={
-                "Content-Disposition": 'attachment; filename="' + row["filename"] + '"',
+                "Content-Disposition": 'attachment; filename="' + filename + '"',
                 "Cache-Control": "no-store",
-                "X-Content-SHA256": row["export_sha256"],
+                "X-Content-SHA256": checksum,
                 "X-Registry-Validation": "local-profile-only",
             },
         )

@@ -49,3 +49,61 @@ SHA-256 extrahovaného souboru je
 `2c0e6ea5d1ac1a098e14a346b10a86dffb14662e28a5018b2872826985de12e1`.
 Backend jej při načtení kontroluje. Balík obsahuje 24 číselníků, včetně 6 401
 položek obcí; běžné vlastní číselníky se nikdy automaticky neoznačí jako ověřené.
+
+## Přílohy M8 v revizi pravidel 3
+
+- [Struktura SSa.026](https://msmt.gov.cz/media/wp-content/uploads/2026/09/stru_SSa.026.pdf)
+  má SHA-256 `6e62ef21ed1b12fbf2a7283303ea66712bfc14d32ee51d161ea71d8b2dd748cb`.
+- [Struktura PO.026](https://msmt.gov.cz/media/wp-content/uploads/2026/09/stru_PO.026.pdf)
+  má SHA-256 `6df9208253b2558b11ea1a502f462c8a9279449806bace539b766a0fc5515f3e`.
+- [Metodika 2026](https://msmt.gov.cz/media/wp-content/uploads/2026/09/2026_metodicke_poznamky.pdf)
+  popisuje společný okamžik vytvoření na str. 6 a vztahy položek na str. 23–31.
+
+Pro přílohy se ze stejného ověřeného sešitu vybírají platné kódy pro SŠ
+z listů NAZP, RAIP, RAPP, RATT, RAZN a RAZP. V aplikaci je uložen jen seznam
+kódů. Číselníky hlavního souboru zůstávají beze změny.
+
+```sh
+scripts/run uv run --no-project --with xlrd python \
+  tests/api/fixtures/registry_ss026/extract_supplements.py /cesta/ciselniky.xls \
+  > /tmp/supplement_codes.json
+cmp modules/school/api/bod_school/registry/data/supplement_codes.json \
+  /tmp/supplement_codes.json
+```
+
+### Jak zopakovat místní zkoušku
+
+Spusťte `tests/api/modules/school/test_registry_supplements.py` podle návodu
+pro testy API. Syntetická data obsahují jednu větu a jedno opatření.
+Zkouška na PostgreSQL vyžaduje samostatnou testovací databázi.
+Žádný z těchto testů neodesílá soubory mimo instalaci.
+
+1. Načtěte `GET /api/v1/registry/report-profiles` a použijte novou revizi
+   profilu `cz_ss_026`. Škola v `supplementary_files` rozhodne o obou souborech.
+   Profil musí potvrdit i přidělený expert.
+2. V cestách pod `/api/v1/registry/collections/{collection_id}` odešlete
+   `POST /snapshot-preview` s objektem `supplements`. Pole `ssa_026` a `po_026`
+   obsahují seznamy objektů s `record_id` aktuální verze věty SS.026
+   a s `attributes`. Vkládejte pouze položky s `generated=false` ze
+   `supplementary_layouts` a data v ISO formátu. Vzor je ve funkci
+   `setup_supplements` v uvedeném testu. Pro samotný hlavní soubor
+   lze nadále použít náhled bez těla.
+3. Při potvrzení pomocí `POST /snapshots` zopakujte stejný objekt
+   `supplements` spolu s `command_id` a `expected_source_revision`.
+   Náhled i potvrzení s přílohami vyžadují práva k zápisu a schválení.
+   Chyba povinné přílohy zablokuje celou sadu. PO.026 vyžaduje příslušnou
+   platnou větu SSa.026, z níž se odvozují společné údaje.
+4. Výsledek `supplementary_exports` vrací metadata a otisky. Při oprávnění
+   k exportu použijte `GET /snapshots/{snapshot_id}/export?file_type=SSa.026`
+   nebo `file_type=PO.026`. Výchozí typ je SS.026. Soubory zůstávají
+   v šifrovaném snímku. Čtení historie neposkytuje jejich obsah.
+5. Na `POST /test-preflight` předejte `file_type` a `content_base64`
+   původních bajtů. Po skutečné externí zkoušce doplňte na
+   `POST /external-test-results` typ souboru, revize sběru i snímku a
+   otisk příslušné přílohy. Místní kontrola ani ručně zaznamenaný výsledek
+   nepotvrzují přijetí na portálu.
+
+Kód žáka vzniká z IZO, stálého interního ID žáka a klíče instalace.
+Obnova musí zachovat tyto hodnoty. Při přechodu z jiného systému nebo
+výměně klíče předem ověřte návaznost kódů se školou. Automatické převzetí
+původních kódů z cizího systému tento postup neposkytuje.

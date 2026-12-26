@@ -7,9 +7,11 @@ from bod_core.operations.schemas import IdempotentCommand
 from pydantic import Field, model_validator
 
 from .report_profile import ReportIssue
+from .supplements import FileType
 
 
 class PreflightInput(DomainInput):
+    file_type: FileType = "SS.026"
     xml: str | None = Field(
         default=None,
         min_length=1,
@@ -52,7 +54,13 @@ class PreflightRead(DomainRead):
 
 
 class TestResultCreate(IdempotentCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"snapshot_revision"})
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
+        {"snapshot_revision", "file_type"}
+    )
+    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
+        frozenset({"file_type"}),
+    )
+    file_type: FileType = "SS.026"
     snapshot_revision: str | None = Field(
         default=None,
         pattern=r"^[0-9a-f]{64}$",

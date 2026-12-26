@@ -161,7 +161,7 @@ def test_school_records_each_supplement_and_preserves_its_evidence(registry, eng
         assert result.json()["supplementary_files"] == needed
         blocked = preview(registry)
         assert not blocked["export_available"]
-        assert "registry_supplementary_files_unsupported" in {
+        assert "registry_supplement_scope_mismatch" in {
             i["code"] for i in blocked["issues"]
         }
         assert clerk.post(path, json=legacy).status_code == 422
