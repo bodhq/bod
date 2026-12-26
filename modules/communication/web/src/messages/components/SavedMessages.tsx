@@ -1,5 +1,6 @@
 import {
   Avatar,
+  BackButton,
   ClearFiltersButton,
   EmptyState,
   ErrorState,
@@ -14,7 +15,7 @@ import {
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, BookmarkMinus, Users } from "lucide-react";
+import { BookmarkMinus, Users } from "lucide-react";
 import { useState } from "react";
 
 import { conversationTitle, useConversationsById } from "../../conversations/api";
@@ -74,11 +75,7 @@ export function SavedMessages({
     <Panel surface="plain" padded={false} className="communication-directory">
       <WorkspaceHeader
         title={t("savedMessages")}
-        leading={
-          <NavigationButton aria-label={t("backToConversations")} onClick={onClose}>
-            <ArrowLeft size={18} />
-          </NavigationButton>
-        }
+        leading={<BackButton iconOnly label={t("backToConversations")} onClick={onClose} />}
       />
       <div className="communication-directory-body">
         {(!!saved.data?.length || !!query) && (

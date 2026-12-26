@@ -253,8 +253,8 @@
 }
 .communication-conversation-heading strong,
 .communication-last small,
-.communication-reply-context span,
-.communication-reply-draft span {
+.communication-reply-context > span,
+.communication-reply-draft > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -294,33 +294,9 @@
     white-space: normal;
   }
 }
-.communication-counter {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.55em;
-  padding-inline: 0.38em;
-  border-radius: var(--radius-full);
-  font-size: var(--bod-type-caption);
-  color: var(--theme-surface-100);
-  background: var(--status-info);
-  font-weight: var(--bod-type-semibold);
-  transition:
-    opacity var(--bod-motion-control),
-    transform var(--bod-motion-control) var(--bod-easing-settle);
-}
-[data-muted="true"] .communication-counter {
-  color: var(--color-text-secondary);
-  background: var(--theme-surface-hover);
-}
 [data-unread="true"] .communication-last small {
   color: var(--color-text-primary);
   font-weight: var(--bod-type-semibold);
-}
-@starting-style {
-  .communication-counter {
-    opacity: 0;
-    transform: scale(0.88);
-  }
 }
 .communication-row-menu {
   display: flex;
@@ -706,9 +682,7 @@
 }
 .communication-message-copy header:not(.sr-only),
 .communication-message-identity,
-.communication-delivery,
-.communication-reply-draft,
-.communication-composer-error {
+.communication-delivery {
   display: flex;
   gap: var(--bod-space-2);
   align-items: baseline;
@@ -738,6 +712,7 @@
   color: var(--color-primary-accessible);
 }
 .communication-reply-context {
+  text-align: start;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -755,15 +730,6 @@
   display: inline-flex;
   align-items: center;
   color: var(--color-text-secondary);
-}
-.communication-reactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bod-space-1);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 .communication-message-tools {
   float: inline-end;
@@ -894,13 +860,6 @@
   min-inline-size: 0;
   justify-content: flex-start;
 }
-.communication-reply-context > span {
-  flex: 1;
-  text-align: start;
-}
-.communication-reply-context {
-  text-align: start;
-}
 .communication-suggestions {
   margin: 0;
   min-width: 0;
@@ -930,10 +889,12 @@
   color: var(--color-text-secondary);
   font-size: var(--bod-type-small);
 }
-.communication-reply-draft span {
+.communication-reply-context > span,
+.communication-reply-draft > span {
   flex: 1;
 }
 .communication-reply-draft {
+  min-block-size: var(--bod-layout-touch);
   background: var(--theme-surface-200);
   border-radius: var(--radius-control);
   transition:

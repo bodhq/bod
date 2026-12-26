@@ -3,6 +3,7 @@ import type { ConversationView } from "@bod/api-client";
 import {
   ActionDropdown,
   Avatar,
+  CountIndicator,
   contextSurface,
   dateLabel,
   ErrorState,
@@ -102,7 +103,7 @@ export function ConversationRow({
   const { pinned, muted } = useChatPreferences(id);
   const session = useChatSession();
   return (
-    <li {...contextSurface} data-chat-row="" data-unread={unread > 0 && !muted} data-muted={muted}>
+    <li {...contextSurface} data-chat-row="" data-unread={unread > 0 && !muted}>
       <SelectionButton
         data-pane-trigger=""
         variant="list"
@@ -135,15 +136,7 @@ export function ConversationRow({
           </span>
           <span className="communication-last">
             <ConversationPreview conversation={conversation} channel={channel} />
-            {unread > 0 && (
-              <span
-                className="communication-counter"
-                role="status"
-                aria-label={t("unread", { count: unread })}
-              >
-                {unread}
-              </span>
-            )}
+            <CountIndicator count={unread} muted={muted} label={t("unread", { count: unread })} />
           </span>
         </span>
       </SelectionButton>

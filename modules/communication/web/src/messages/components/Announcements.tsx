@@ -3,6 +3,7 @@ import type { People } from "../mentions";
 
 import {
   Button,
+  CountIndicator,
   DateText,
   Dialog,
   EmptyState,
@@ -39,16 +40,12 @@ export function PendingNotices({
       <NavigationButton
         disclosure
         size="default"
-        aria-label={t("notice.pending")}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
         <ClipboardCheck size={17} />
         {t("notice.pending")}
-        <span className="communication-counter">
-          {items.length}
-          {pending.hasNextPage ? "+" : ""}
-        </span>
+        <CountIndicator count={items.length} hasMore={pending.hasNextPage} />
       </NavigationButton>
       {expanded && (
         <>

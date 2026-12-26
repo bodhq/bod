@@ -1,9 +1,10 @@
-import { Paperclip, X } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { AttachmentPreview } from "./AttachmentPreview";
+import { RemoveAttachmentButton } from "./RemoveAttachmentButton";
 
 // pro jiz ulozene soubory, cekajici zobraz v AttachmentQueue.
 export function StoredAttachments({
@@ -27,12 +28,10 @@ export function StoredAttachments({
             {name(index)}
           </NavigationButton>
           {onChange && (
-            <NavigationButton
-              aria-label={t("copy.labelValue", { label: t("media.remove"), value: name(index) })}
-              onClick={() => onChange(ids.filter((item) => item !== id))}
-            >
-              <X aria-hidden="true" size={16} />
-            </NavigationButton>
+            <RemoveAttachmentButton
+              name={name(index)}
+              onRemove={() => onChange(ids.filter((item) => item !== id))}
+            />
           )}
         </div>
       ))}
