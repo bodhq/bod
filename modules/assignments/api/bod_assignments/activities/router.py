@@ -32,10 +32,10 @@ from .schemas import (
 )
 from .service import (
     catalog_item,
+    evaluate_answers,
     manager,
     permission,
     student_access,
-    validate_answers,
     validate_content,
     view,
 )
@@ -585,7 +585,7 @@ def save_attempt(
                 and utcnow() <= instant(version["due_at"]),
                 "Pokus již nelze upravit.",
             )
-            validate_answers(version["questions"], payload.answers)
+            evaluate_answers(version, payload.answers)
             entity.answers = payload.answers
             current.repo.add(entity)
             current.repo.flush()
@@ -637,17 +637,14 @@ def submit_attempt(
                 and utcnow() <= instant(version["due_at"]),
                 "Pokus již nelze odevzdat.",
             )
-            validate_answers(version["questions"], entity.answers)
+            outcomes = evaluate_answers(version, entity.answers)
             require(
                 set(entity.answers)
                 == {question["id"] for question in version["questions"]},
                 "Vyplň všechny otázky.",
             )
             entity.points = (
-                sum(
-                    entity.answers[question["id"]] == question["correct_option"]
-                    for question in version["questions"]
-                )
+                sum(result is True for result in outcomes.values())
                 if version["kind"] == "quiz"
                 else None
             )

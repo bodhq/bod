@@ -40,7 +40,7 @@ from ..live import (
 )
 from ..models import LiveAnswer, LiveParticipant, LiveSession
 from ..schemas import PublicQuestion
-from ..service import manager, permission, student_access
+from ..service import evaluate_answer, manager, permission, student_access
 
 router = domain_router("/activities/live", "live activities")
 
@@ -684,9 +684,7 @@ def answer_live(
                 reason="activity_live_question_closed",
             )
             question = version["questions"][payload.question_index]
-            require(
-                payload.answer in question["options"], "Odpověď nepatří mezi možnosti."
-            )
+            correct = evaluate_answer(version["kind"], question, payload.answer)
             require(
                 not current.repo.rows(
                     "activity_live_answers",
@@ -701,11 +699,7 @@ def answer_live(
                 student_id=fresh.person_id,
                 question_index=payload.question_index,
                 answer=payload.answer,
-                correct=(
-                    payload.answer == question["correct_option"]
-                    if version["kind"] == "quiz"
-                    else None
-                ),
+                correct=correct,
                 received_at=now,
             )
             if entity.correct:

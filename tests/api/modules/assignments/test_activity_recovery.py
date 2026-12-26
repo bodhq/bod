@@ -242,3 +242,26 @@ def test_simultaneous_draft_edits_have_one_winner(activity_setup):
         response.json() for response in results if response.status_code == 200
     )
     assert author.get(path).json()["title"] == winner["title"]
+
+
+def test_existing_attempt_and_live_answers_share_exact_option_contract():
+    from bod_assignments.activities.service import evaluate_answer, evaluate_answers
+    from bod_core.access.repository import AccessError
+
+    for kind, expected in [("quiz", True), ("poll", None)]:
+        question = {
+            "id": "q1",
+            "options": ["A", "B"],
+            "correct_option": "A" if kind == "quiz" else None,
+        }
+        version = {"kind": kind, "questions": [question]}
+        historical = {"q1": "A"}
+        assert evaluate_answers(version, historical) == {"q1": expected}
+        assert evaluate_answer(kind, question, "A") is expected
+        assert evaluate_answers(version, {}) == {}
+        assert historical == {"q1": "A"}
+        for invalid in [{"q1": "a"}, {"q2": "A"}]:
+            with pytest.raises(AccessError):
+                evaluate_answers(version, invalid)
+        with pytest.raises(AccessError):
+            evaluate_answer(kind, question, "a")
