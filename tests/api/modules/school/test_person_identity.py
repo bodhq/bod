@@ -287,7 +287,7 @@ def test_person_directory_and_registration(api, clients):
 
 
 def test_registry_repair_keeps_people_and_history(
-    api, student, engine, clerk, anonymous_client
+    api, student, engine, clerk, anonymous_client, monkeypatch, registry, clients
 ):
     import pyotp
     from bod_core.auth.identity import issue
@@ -374,6 +374,62 @@ def test_registry_repair_keeps_people_and_history(
         "registry/students",
         dict(first_name="Petr", last_name="Malý", command_id=str(uuid4())),
     )
+    from bod_core.operations.service import digest
+
+    from tests.api.factories.reporting import command as make_command
+
+    year = post(
+        api,
+        "school/school-years",
+        dict(name="2031/2032", starts_on="2031-09-01", ends_on="2032-07-01"),
+    )
+    cls = post(api, "school/classes", dict(name="1.C", school_year_id=year["id"]))
+    for index, card in enumerate((row, other)):
+        post(
+            api,
+            "school/class-enrollments",
+            dict(
+                student_id=card["person_id"],
+                class_id=cls["id"],
+                valid_from="2031-09-01",
+            ),
+        )
+        post(
+            api,
+            "registry/study-events",
+            make_command(
+                student_id=card["id"],
+                institution_id=registry["institution"]["id"],
+                effective_on="2031-09-01",
+                event_type="started",
+                source_reference=f"source-{index}",
+            ),
+        )
+    clients("student", {"communication.use"})
+    chat = post(
+        api,
+        "communication/conversations",
+        make_command(kind="direct", member_ids=[identity]),
+    )
+    post(
+        student,
+        "communication/conversations/" + chat["id"] + "/messages",
+        make_command(body="Test"),
+    )
+
+    def evidence():
+        with Session(engine) as db:
+            return {
+                table: sorted(map(digest, DomainRepository(db).rows(table)))
+                for table in (
+                    "messages",
+                    "registry_study_events",
+                    "class_enrollments",
+                    "conversation_members",
+                )
+            }
+
+    before = evidence()
     request = dict(target_person_id=other["person_id"], reason="Záměna jmenovců")
     repair = path + "/account-repair/"
     blocked = api.post(repair + "preview", json=request).json()
@@ -383,6 +439,9 @@ def test_registry_repair_keeps_people_and_history(
     preview = api.post(repair + "preview", json=request).json()
     assert preview["confirmation_available"], preview
     assert preview["requires_personal_activation"]
+    assert preview["account_history"]["authored_messages"] == 1
+    for side in ("source", "target"):
+        assert preview[side]["study_events"] == preview[side]["enrollments"] == 1
     command = request | dict(
         expected_revision=preview["preview_revision"], command_id=str(uuid4())
     )
@@ -392,8 +451,55 @@ def test_registry_repair_keeps_people_and_history(
         ).status_code
         == 409
     )
-    result = api.post(repair + "confirm", json=command)
-    assert result.status_code == 200, result.text
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from bod_core.access.repository import AccessError, AccessRepository
+
+    original_audit = AccessRepository.audit
+
+    def fail_audit(self, actor, event, *args, **kwargs):
+        if event == "registry.account_repaired":
+            raise AccessError("conflict", "Test rollback", reason="test_audit_failure")
+        return original_audit(self, actor, event, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AccessRepository, "audit", fail_audit)
+        failed = api.post(repair + "confirm", json=command)
+        assert (
+            failed.status_code == 409
+            and failed.json()["error"]["reason"] == "test_audit_failure"
+        )
+    assert (
+        student.get("/api/v1/auth/me").status_code
+        == anonymous_client.get("/api/v1/auth/me").status_code
+        == 200
+    )
+    assert api.get(path).json() == row
+    assert api.get("/api/v1/registry/students/" + other["id"]).json() == other
+    with Session(engine) as db:
+        unchanged = db.get(User, student.actor_id)
+        assert (
+            unchanged.is_active
+            and not unchanged.activation_pending
+            and unchanged.email == "old@example.org"
+            and unchanged.email_verified_at
+        )
+        assert db.get(MfaCredential, unchanged.id).enabled
+    assert evidence() == before
+    assert api.post(repair + "preview", json=request).json() == preview
+    commands = [command, command | {"command_id": str(uuid4())}]
+    barrier = Barrier(2)
+
+    def submit(request):
+        barrier.wait(timeout=10)
+        return api.post(repair + "confirm", json=request)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(submit, commands))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    index = next(i for i, r in enumerate(results) if r.status_code == 200)
+    result, command = results[index], commands[index]
     assert api.post(repair + "confirm", json=command).json() == result.json()
     assert student.get("/api/v1/auth/me").status_code == 401
     assert anonymous_client.get("/api/v1/auth/me").status_code == 401
@@ -469,6 +575,7 @@ def test_registry_repair_keeps_people_and_history(
         ).status_code
         == 200
     )
+    assert evidence() == before
     assert api.get(path).json()["link_state"] == "missing"
     target = api.get("/api/v1/registry/students/" + other["id"]).json()
     assert (
