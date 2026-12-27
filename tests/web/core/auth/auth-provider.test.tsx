@@ -191,3 +191,70 @@ it("checks again after a return during renewal and ignores events after unmount"
   fireEvent(document, new Event("visibilitychange"));
   expect(getMe).toHaveBeenCalledTimes(2);
 });
+
+describe("access changes while the page stays open", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  const minute = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+  async function openEditor() {
+    const editor = { ...user, permissions: ["school.manage"] } as User;
+    vi.mocked(getMe).mockReset().mockResolvedValue(editor);
+    const screen = render(
+      <AuthProvider>
+        <Draft />
+      </AuthProvider>,
+      { wrapper },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(useAuthStore.getState().user).toBe(editor);
+    queryClient.setQueryData(["private"], "old");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "unfinished" } });
+    return screen;
+  }
+
+  it("preserves drafts through a network failure and clears them after permission loss", async () => {
+    const screen = await openEditor();
+    vi.mocked(getMe).mockRejectedValueOnce(new TypeError("offline"));
+    await minute();
+    expect(getMe).toHaveBeenLastCalledWith({
+      signal: expect.any(AbortSignal),
+      headers: { "X-Session-Refresh": "skip" },
+    });
+    expect(screen.getByRole("textbox")).toHaveValue("unfinished");
+    expect(queryClient.getQueryData(["private"])).toBe("old");
+    await minute();
+    expect(screen.getByRole("textbox")).toHaveValue("unfinished");
+    vi.mocked(getMe).mockResolvedValueOnce({ ...user, permissions: [] });
+    await minute();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(queryClient.getQueryData(["private"])).toBeUndefined();
+    screen.unmount();
+    await minute();
+    expect(getMe).toHaveBeenCalledTimes(4);
+  });
+
+  it("skips hidden pages and resumes after the normal return check", async () => {
+    const screen = await openEditor();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await minute();
+    expect(getMe).toHaveBeenCalledTimes(1);
+    visibility.mockReturnValue("visible");
+    await act(async () => {
+      fireEvent(document, new Event("visibilitychange"));
+    });
+    expect(getMe).toHaveBeenLastCalledWith({ signal: expect.any(AbortSignal) });
+    await minute();
+    expect(getMe).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("textbox")).toHaveValue("unfinished");
+  });
+});

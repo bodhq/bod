@@ -60,3 +60,22 @@ test("a failed check can be retried before showing the login form", async ({ pag
   await expect(page.locator('input[name="username"]')).toBeVisible();
   expect(attempts).toBe(2);
 });
+
+test("a visible protected tab checks access without extending an expired session", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const checks: string[] = [];
+  await page.route("**/api/v1/auth/me", async (route) => {
+    const mode = route.request().headers()["x-session-refresh"] ?? "allow";
+    checks.push(mode);
+    await route.fulfill(mode === "skip" ? anonymous : { json: user });
+  });
+  await page.goto("/app");
+  await expect.poll(() => checks.length).toBeGreaterThan(0);
+  await expect(page.locator("main").first()).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await expect(page).toHaveURL(/\/login\?error=unauthorized/);
+  expect(checks.filter((value) => value === "skip")).toHaveLength(1);
+  await expect(page.locator('input[name="username"]')).toBeVisible();
+});
