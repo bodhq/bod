@@ -157,6 +157,8 @@ class ChangeSet:
     def web_changed(self) -> bool:
         return self.touches(
             "scripts/lint/",
+            "stylelint.config.mjs",
+            "tests/tooling/css.test.mjs",
             "tests/web/",
             "tests/e2e/",
             *(f"modules/{name}/web/" for name in self.modules),

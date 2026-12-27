@@ -154,6 +154,7 @@ jobs:
       - uses: ./.github/actions/setup-env
         with:
           python: "false"
+      - run: node --test tests/tooling/css.test.mjs
       - run: corepack pnpm catalog:check
       - run: corepack pnpm gen:client
       - run: scripts/run python3 scripts/checks.py lint
@@ -236,6 +237,7 @@ jobs:
       - if: needs.changes.outputs.web != 'true'
         run: |
           corepack pnpm exec biome check --error-on-warnings apps/docs
+          corepack pnpm lint:css
           corepack pnpm lint:layout
           corepack pnpm lint:docs
       - run: corepack pnpm --filter @bod/docs check

@@ -318,3 +318,13 @@ Z kořene repozitáře spusťte `pnpm audit:ui`. Příkaz čte TSX hostitele, j�
 - Paletu pro světlý a tmavý motiv propojuje s rolemi `tokens.css`. Ve stylech sdílených ovladačů používejte role podle účelu. V prohlížeči ověřuje `theme-contract.spec.ts` páry rolí a `control-geometry.spec.ts` výsledné ovladače.
 
 Při opakování uvnitř agendy začněte místní komponentou. Do jádra přeneste pouze obecné chování bez znalosti školní agendy. Závislosti mají vést od obrazovky přes rozvržení a složené ovladače ke konkrétním primitivům. Každý nový sdílený prvek popište přímo u exportu včetně situace, ve které je vhodný.
+
+## Kontrola stylů
+
+Spusťte `pnpm lint:css` pro stručný výsledek nebo `pnpm audit:css` pro všechny dvojice souborů a řádků. Kontrola pracuje s CSS v pracovním stromu včetně nových souborů, které Git neignoruje. Patří také do `pnpm lint` a CI. Ve VS Code doporučené rozšíření Stylelint kontroluje otevřený soubor. Formátování a duplicity vlastností uvnitř bloku zajišťuje Biome. Porovnání souborů spouštějte z kořene repozitáře.
+
+- Stylelint zastaví kontrolu při opakovaném selektoru ve stejném kontextu, duplicitním importu nebo nadbytečných hodnotách zkratky. Ve stylech aplikace a agend kontroluje také přímé číselné odsazení a mezery v pixelech a vybrané zápisy barev mimo paletu. Výčet vlastností a formátů určuje `stylelint.config.mjs`.
+- PostCSS porovnává bloky alespoň čtyř deklarací ve stejném kontextu vrstev, podmínek a zanoření. Přesná kopie zachovává pořadí a důležitost deklarací. Podobný blok sdílí nejméně pět různých deklarací a alespoň 80 % délky většího bloku. Klíčové snímky se neporovnávají.
+- K ruční revizi patří i pevné poloměry, úpravy vzhledu sdílených ovladačů v agendách a samostatné třídy bez nalezené textové reference. Třídy mohou vznikat dynamicky nebo pocházet ze šablony. Před odstraněním ověřte vykreslený obsah a všechny stavy.
+
+Před sloučením pravidel zkontrolujte pořadí v kaskádě, motivy a zobrazení na úzké obrazovce. Automatické sjednocení podobných bloků se neprovádí. Pravidla ověříte příkazem `node --test tests/tooling/css.test.mjs`.

@@ -516,6 +516,7 @@ def lint(api: bool, web: bool) -> None:
         )
     if web:
         run("web.lint", *PNPM, "exec", "biome", "check", "--error-on-warnings", ".")
+        run("style.css", *PNPM, "--silent", "lint:css")
         run("style.layout", *PNPM, "--silent", "lint:layout")
         run("style.docs", *PNPM, "--silent", "lint:docs")
 

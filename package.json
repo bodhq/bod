@@ -33,8 +33,10 @@
     "gen:api": "pnpm api:openapi && pnpm gen:client",
     "gen:client": "scripts/run python3 -m scripts.build client",
     "catalog:check": "node apps/web/config/community-index.ts",
-    "audit:repo": "python3 scripts/lint/repository.py && pnpm --silent audit:ui",
+    "audit:repo": "python3 scripts/lint/repository.py && pnpm --silent audit:ui && pnpm --silent audit:css",
     "audit:ui": "node --experimental-strip-types apps/web/config/ui-structure.ts",
+    "lint:css": "node scripts/lint/css.mjs",
+    "audit:css": "node scripts/lint/css.mjs --report",
     "lint:layout": "node scripts/lint/layout.mjs",
     "lint:docs": "prettier --check \"**/*.{md,yml,yaml}\"",
     "format:web": "biome check --write --linter-enabled=false . && node scripts/lint/layout.mjs --write",
@@ -54,6 +56,7 @@
     "concurrently": "^10.1.0",
     "postcss": "8.5.32",
     "prettier": "3.10.2",
+    "stylelint": "18.3.0",
     "typescript": "6.0.3"
   },
   "pnpm": {

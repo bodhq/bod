@@ -42,7 +42,8 @@ backups/
 # OS and editor
 .DS_Store
 .idea/
-.vscode/
+**/.vscode/*
+!/.vscode/extensions.json
 
 # Logs
 *.log
