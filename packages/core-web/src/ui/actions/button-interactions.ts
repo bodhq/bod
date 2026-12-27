@@ -6,17 +6,14 @@ export function bindButtonInteractions(root: Document = document) {
   let current: HTMLElement | null = null;
   let pointer: number | null = null;
   let key: string | null = null;
-  let frame = 0;
-  let released = false;
+  let pending: Promise<Animation> | undefined;
 
   const reset = () => {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
+    pending = undefined;
     current?.removeAttribute("data-pointer-pressed");
     current?.removeAttribute("data-keyboard-pressed");
     current = null;
     pointer = key = null;
-    released = false;
   };
 
   const start = (target: EventTarget | null, input: number | string) => {
@@ -31,19 +28,38 @@ export function bindButtonInteractions(root: Document = document) {
       key = input;
       button.dataset.keyboardPressed = "true";
     }
-    if (reduced?.matches || root.documentElement.dataset.reduceMotion === "true") return;
-    frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (released) reset();
-      });
-    });
   };
 
+  // cekame jen na skutecny dojezd cela, nikdy neodkladame kliknuti ani odeslani
   const release = () => {
-    if (frame) released = true;
-    else reset();
+    if (
+      !current ||
+      reduced?.matches ||
+      root.documentElement.dataset.reduceMotion === "true" ||
+      current.dataset.pointerPressed === "false"
+    ) {
+      reset();
+      return;
+    }
+    const label = current.querySelector(":scope > .button-content");
+    const travel = label
+      ?.getAnimations?.()
+      .find(
+        (animation) =>
+          "transitionProperty" in animation && animation.transitionProperty === "transform",
+      );
+    if (!travel) {
+      reset();
+      return;
+    }
+    const finished = travel.finished;
+    pending = finished;
+    const finish = () => {
+      if (pending === finished) reset();
+    };
+    void finished.then(finish, finish);
   };
+
   const down = (event: PointerEvent) => {
     if (event.button === 0 && event.isPrimary !== false) start(event.target, event.pointerId ?? 0);
   };
@@ -54,7 +70,7 @@ export function bindButtonInteractions(root: Document = document) {
     if (pointer === (event.pointerId ?? 0)) reset();
   };
   const move = (event: PointerEvent) => {
-    if (!current || released || pointer !== (event.pointerId ?? 0)) return;
+    if (!current || pending || pointer !== (event.pointerId ?? 0)) return;
     if (!(event.target instanceof Node) || !current.contains(event.target)) return;
     if (event.relatedTarget instanceof Node && current.contains(event.relatedTarget)) return;
     current.dataset.pointerPressed = String(event.type === "pointerover");

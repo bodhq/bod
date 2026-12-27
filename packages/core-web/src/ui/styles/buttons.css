@@ -7,8 +7,8 @@
     --button-ink: var(--color-primary-foreground);
     --button-secondary-surface: var(--theme-surface-100);
     --button-travel: 0px;
-    --button-duration: var(--bod-motion-control);
-    --button-easing: var(--bod-easing-settle);
+    --button-duration: var(--button-press-duration, var(--bod-motion-surface));
+    --button-easing: var(--bod-easing-press);
     --button-depth: var(--bod-action-depth);
     --button-lift: var(--bod-action-lift);
     position: relative;
@@ -208,8 +208,8 @@
   .ui-button[aria-pressed="true"],
   .ui-button[aria-busy="true"] {
     --button-travel: var(--button-depth);
-    --button-duration: var(--bod-motion-instant);
-    --button-easing: var(--bod-easing-enter);
+    --button-press-duration: var(--bod-motion-fast);
+    --button-easing: var(--bod-easing-glide);
   }
 
   .ui-button:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"]) {
@@ -266,11 +266,13 @@
   @media (prefers-reduced-motion: reduce) {
     .ui-button {
       --button-lift: 0px;
+      --button-duration: 0s;
     }
   }
 
   :where(:root[data-reduce-motion="true"]) .ui-button {
     --button-lift: 0px;
+    --button-duration: 0s;
   }
 }
 

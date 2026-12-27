@@ -341,3 +341,35 @@ test("raised actions move only the face and label, then recover after interrupti
   await page.mouse.move(1, 1);
   await expect.poll(position).toEqual(rest);
 });
+
+test("a short tap completes both strokes without delaying the click", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/login");
+  const button = page.locator('.login-fields button[type="submit"]').first();
+  await button.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const events = await button.evaluate(async (element) => {
+    const label = element.querySelector(".button-content");
+    if (!label) throw new Error("Missing button label");
+    const events: string[] = [];
+    element.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        events.push("click");
+      },
+      { once: true },
+    );
+    label.addEventListener("transitionend", (event) => {
+      if (event instanceof TransitionEvent && event.propertyName === "transform")
+        events.push(String(Math.round(event.elapsedTime * 1000)));
+    });
+    const init = { bubbles: true, isPrimary: true, pointerId: 1, button: 0 };
+    element.dispatchEvent(new PointerEvent("pointerdown", init));
+    element.dispatchEvent(new PointerEvent("pointerup", init));
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    for (let i = 0; i < 80 && events.length < 3; i++) await new Promise(requestAnimationFrame);
+    return events;
+  });
+  expect(events).toEqual(["click", "140", "220"]);
+});

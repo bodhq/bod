@@ -21,12 +21,26 @@ describe("raised button feedback", () => {
     vi.useRealTimers();
   });
 
-  it("shows a tap completed within one frame and settles without a timer", () => {
+  function mockTravel(finished: Promise<void>) {
+    const label = document.createElement("span");
+    label.className = "button-content";
+    button.append(label);
+    Object.defineProperty(label, "getAnimations", {
+      value: () => [{ transitionProperty: "transform", finished }],
+    });
+  }
+
+  it("waits for the press transition even when a tap ends in the same frame", async () => {
+    const travel = Promise.withResolvers<void>();
+    mockTravel(travel.promise);
     fireEvent.pointerDown(button, { isPrimary: true, button: 0 });
     fireEvent.pointerUp(button);
     vi.advanceTimersToNextFrame();
     expect(button).toHaveAttribute("data-pointer-pressed", "true");
     vi.advanceTimersByTime(600);
+    expect(button).toHaveAttribute("data-pointer-pressed", "true");
+    travel.resolve();
+    await travel.promise;
     expect(button).not.toHaveAttribute("data-pointer-pressed");
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -59,11 +73,22 @@ describe("raised button feedback", () => {
     expect(button.style.length).toBe(0);
   });
 
-  it("does not release a newer press on the previous tap's frame", () => {
+  it("releases a tap even if the transition is cancelled", async () => {
+    const travel = Promise.withResolvers<void>();
+    mockTravel(travel.promise);
+    fireEvent.pointerDown(button, { isPrimary: true, button: 0 });
+    fireEvent.pointerUp(button);
+    travel.reject(new Error("cancelled"));
+    await Promise.resolve();
+    expect(button).not.toHaveAttribute("data-pointer-pressed");
+  });
+
+  it("does not release a newer press when an earlier transition ends", async () => {
+    mockTravel(Promise.resolve());
     fireEvent.pointerDown(button, { isPrimary: true, button: 0 });
     fireEvent.pointerUp(button);
     fireEvent.pointerDown(button, { isPrimary: true, button: 0 });
-    vi.advanceTimersByTime(100);
+    await Promise.resolve();
     expect(button).toHaveAttribute("data-pointer-pressed", "true");
     fireEvent.blur(window);
     expect(button).not.toHaveAttribute("data-pointer-pressed");
