@@ -40,7 +40,6 @@ import { TimetableGrid } from "../../../grid/components/TimetableGrid";
 import { TimetableLesson } from "../../../grid/components/TimetableLesson";
 import { useTimetableLayout } from "../../../grid/hooks/useTimetableLayout";
 import { weekdays } from "../../../grid/names";
-import { loadingPeriods } from "../../../grid/schedule-periods";
 import { TimetableGuide } from "../../../workspace/components/TimetableGuide";
 import { TimetableAnalysis } from "../../analysis/views/TimetableAnalysis";
 import { TimetableGeneration } from "../../generation/views/TimetableGeneration";
@@ -194,7 +193,7 @@ export function TimetableEditor({
                   pending
                   label={t("studio.canvas")}
                   days={grid.days}
-                  periods={slots.length ? grid.periods : loadingPeriods}
+                  periods={slots.length ? grid.periods : []}
                   renderCell={() => <TimetableLesson pending title="" />}
                 />
               </div>

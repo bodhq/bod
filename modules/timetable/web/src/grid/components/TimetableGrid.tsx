@@ -195,6 +195,13 @@ export function TimetableGrid<Period extends TimetablePeriod>({
           {pending ? t("copy.loadingTimetable") : label}
         </span>
         {feedback}
+        {pending && !periods.length && (
+          <div className="ui-stack" data-skeleton-group="" aria-hidden="true">
+            {(daily ? [active] : days).map(
+              (day) => day && <Skeleton key={day.id} grouped variant="block" />,
+            )}
+          </div>
+        )}
         {periods.length > 0 &&
           (!daily ? (
             <WeekViewport
@@ -344,7 +351,7 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                       >
                         <Tooltip label={pause ? undefined : gap(index)}>
                           <div className="timetable-agenda-time">
-                            {pending ? (
+                            {pending && !period.start ? (
                               <strong>
                                 <Skeleton grouped />
                               </strong>
@@ -352,9 +359,15 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                               <strong>{t("copy.period4", { value0: period.position })}</strong>
                             ) : null}
                             <span className="timetable-agenda-time-range">
-                              <time>{time.start}</time>
-                              <span aria-hidden="true">{"–"}</span>
-                              <time>{time.end}</time>
+                              {time.start && time.end ? (
+                                <>
+                                  <time>{time.start}</time>
+                                  <span aria-hidden="true">{"–"}</span>
+                                  <time>{time.end}</time>
+                                </>
+                              ) : (
+                                <Skeleton grouped />
+                              )}
                             </span>
                             {dated && <span className="timetable-today">{t("copy.now")}</span>}
                           </div>

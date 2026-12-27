@@ -31,7 +31,7 @@ import {
   TimetableLesson,
 } from "../../grid/components/TimetableLesson";
 import { classGroupLabel } from "../../grid/names";
-import { loadingPeriods, scheduleDays, schedulePeriods } from "../../grid/schedule-periods";
+import { pendingPeriods, scheduleDays, schedulePeriods } from "../../grid/schedule-periods";
 import { AssignmentRequestsButton } from "../../preparation/assignment-requests/views/AssignmentRequests";
 import { PublishedExtraLessons } from "../../substitution/extra/components/PublishedExtraLessons";
 import { type BoardLesson, hasMissingClassData, lessonKey, lessonRoom } from "../board-lesson";
@@ -130,7 +130,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     (!authorized ||
       query.isLoading ||
       (showExtras && extras.isPending && !displayed.length && !query.isError) ||
-      (regular ? published.query.isPending : bellSchedule.isPending));
+      (regular ? published.query.isPending : bellSchedule.isPending && !displayed.length));
   const error = query.error ?? (regular ? published.query.error : bellSchedule.error);
   const failed =
     !!error && (parent || !query.data || (regular ? !published.query.data : !bellSchedule.data));
@@ -156,8 +156,10 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const slots =
     childProblem || failed || (!pending && entities.unavailable)
       ? []
-      : pending && !periods.length
-        ? loadingPeriods
+      : pending && !regular && !query.data
+        ? authorized
+          ? pendingPeriods(bellSchedule.data)
+          : []
         : periods;
   const weekend = regular
     ? sheet?.days.length === 7
