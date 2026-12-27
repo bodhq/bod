@@ -13,6 +13,8 @@ from bod_core.privacy.router import router as privacy_router
 from bod_core.users.router import router as avatar_router
 from fastapi import APIRouter
 
+from .community import router as community_router
+
 api_router = APIRouter()
 for router in routers():
     api_router.include_router(router)
@@ -24,6 +26,7 @@ def installed_modules() -> dict[str, list[str]]:
 
 
 for router in (
+    community_router,
     auth_router,
     identity_router,
     methods_router,

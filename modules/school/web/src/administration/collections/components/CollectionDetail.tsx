@@ -6,6 +6,7 @@ import {
   DateText,
   DateTimePicker,
   DetailList,
+  DisclosureSummary,
   EmptyState,
   ErrorState,
   Input,
@@ -159,6 +160,23 @@ function TestResult({ row }: { row: TestResultRead }) {
     <RecordRow title={t(`admin.test.${row.reported_outcome}`)}>
       <DateText value={row.tested_at} includeTime />
       <TextContent>{row.evidence_reference}</TextContent>
+      {(row.snapshot_revision || row.collection_revision) && (
+        <details>
+          <DisclosureSummary>{t("report.revisions")}</DisclosureSummary>
+          {row.collection_revision && (
+            <p>
+              {t("report.collectionRevision")}{" "}
+              <code className="break-all">{row.collection_revision}</code>
+            </p>
+          )}
+          {row.snapshot_revision && (
+            <p>
+              {t("report.snapshotRevision")}{" "}
+              <code className="break-all">{row.snapshot_revision}</code>
+            </p>
+          )}
+        </details>
+      )}
       <DetailList
         items={[
           {

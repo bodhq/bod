@@ -6,6 +6,7 @@ import {
   DetailList,
   DisclosureSummary,
   downloadText,
+  ErrorState,
   Input,
   NavigationButton,
   RecordRow,
@@ -13,8 +14,10 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { previewStudyTransfer, useSchoolAdministrationActions } from "../../api";
 import {
   compareEvents,
   eventTypes,
@@ -45,9 +48,20 @@ export function StudyTransfer({
   const { t } = useTranslation("school");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const actions = useSchoolAdministrationActions();
+  const preview = useMutation({ mutationFn: previewStudyTransfer, gcTime: 0 });
+  const save = useMutation({ mutationFn: actions.importStudyEvents, gcTime: 0 });
+  const plan = preview.variables?.events === events && !save.isError ? preview.data : undefined;
+  const count = plan?.rows.filter((row) => row.status === "new").length ?? 0;
+  const busy = preview.isPending || save.isPending;
+  function reset() {
+    preview.reset();
+    save.reset();
+    replace([]);
+  }
   const statuses = ready ? compareEvents(events, rows) : [];
   async function read(file: File, input: HTMLInputElement) {
-    replace([]);
+    reset();
     setError("");
     if (!file.size || file.size > 1_000_000) {
       setError(t("transfer.invalid"));
@@ -101,7 +115,7 @@ export function StudyTransfer({
           type="file"
           accept=".json,application/json"
           label={t("transfer.file")}
-          disabled={pending}
+          disabled={pending || busy}
           error={error}
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -111,24 +125,67 @@ export function StudyTransfer({
         />
         {!!events.length && (
           <>
-            <Button variant="secondary" onClick={() => replace([])}>
+            <Button variant="secondary" disabled={busy} onClick={reset}>
               {t("transfer.clear")}
             </Button>
-            {!ready ? (
+            <div className="page-actions">
+              <Button
+                variant="secondary"
+                disabled={busy}
+                isLoading={preview.isPending}
+                onClick={() => {
+                  save.reset();
+                  preview.mutate({
+                    version: 1,
+                    student_id: student,
+                    institution_id: institution,
+                    events,
+                  });
+                }}
+              >
+                {t("importPlan.validate")}
+              </Button>
+              {plan?.confirmation_available && count > 0 && !save.isSuccess && (
+                <Button
+                  isLoading={save.isPending}
+                  disabled={busy}
+                  onClick={() => {
+                    if (preview.variables)
+                      save.mutate({ ...preview.variables, expected_revision: plan.revision });
+                  }}
+                >
+                  {t("importPlan.save", { count })}
+                </Button>
+              )}
+            </div>
+            {preview.isError && <ErrorState error={preview.error} />}
+            {save.isError && <ErrorState error={save.error} />}
+            {plan && (
+              <p role="status">
+                {save.isSuccess
+                  ? t("importPlan.done", { count })
+                  : t("importPlan.reviewPlan", { count, total: plan.rows.length })}
+              </p>
+            )}
+            {plan && !plan.confirmation_available && <p role="alert">{t("importPlan.fix")}</p>}
+            {!ready && !plan ? (
               <p role="status">{t("transfer.wait")}</p>
             ) : (
               <>
-                <p role="status">
-                  {t("transfer.summary", {
-                    total: events.length,
-                    missing: statuses.filter((x) => x === "missing").length,
-                    present: statuses.filter((x) => x === "present").length,
-                  })}
-                </p>
+                {!plan && (
+                  <p role="status">
+                    {t("transfer.summary", {
+                      total: events.length,
+                      missing: statuses.filter((x) => x === "missing").length,
+                      present: statuses.filter((x) => x === "present").length,
+                    })}
+                  </p>
+                )}
                 <ul className="ui-plain-list">
                   {events.map((item, index) => {
                     const state = statuses[index];
-                    if (!state) return null;
+                    const result = plan?.rows[index];
+                    if (!state && !result) return null;
                     return (
                       <RecordRow
                         key={JSON.stringify([item.effective_on, item.event_type, index])}
@@ -142,19 +199,39 @@ export function StudyTransfer({
                           </>
                         }
                         metadata={
-                          <ValueText
-                            tone={
-                              state === "present"
-                                ? "success"
-                                : state === "missing"
-                                  ? "info"
-                                  : "warning"
-                            }
-                          >
-                            {t(`transfer.${state}`)}
-                          </ValueText>
+                          result ? (
+                            <ValueText
+                              tone={
+                                result.status === "existing" || save.isSuccess
+                                  ? "success"
+                                  : result.status === "new"
+                                    ? "info"
+                                    : "warning"
+                              }
+                            >
+                              {t(
+                                `importPlan.${save.isSuccess && result.status === "new" ? "created" : result.status}`,
+                              )}
+                            </ValueText>
+                          ) : (
+                            state && (
+                              <ValueText
+                                tone={
+                                  state === "present"
+                                    ? "success"
+                                    : state === "missing"
+                                      ? "info"
+                                      : "warning"
+                                }
+                              >
+                                {t(`transfer.${state}`)}
+                              </ValueText>
+                            )
+                          )
                         }
                         actions={
+                          !plan &&
+                          !busy &&
                           state === "missing" && (
                             <NavigationButton size="default" onClick={() => prepare(item)}>
                               {t("transfer.prepare")}

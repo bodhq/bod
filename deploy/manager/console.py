@@ -60,6 +60,8 @@ COMMAND_TITLES = {
     "doctor": "kontrola prostředí",
     "modules": "agendy",
     "backup": "záloha",
+    "archive": "oddělená záloha",
+    "backup-health": "kontrola dostupnosti zálohy",
     "restore": "obnova",
     "status": "stav instalace",
     "start": "spuštění služeb",

@@ -1,11 +1,11 @@
 import {
   AsyncList,
-  DayNavigator,
   isSchoolDate,
   ModuleLayout,
   Panel,
   PanelHeader,
   RecordRow,
+  Skeleton,
   today,
   useAuthUser,
   usePermissions,
@@ -13,8 +13,10 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { JournalHeader } from "../../journal/components/JournalHeader";
 import { ClassbookNavigation } from "../components/ClassbookNavigation";
 import { classbookViews } from "../navigation";
+import "../styles.css";
 
 export function ClassbookLoadingView() {
   const { t } = useTranslation("classbook");
@@ -58,19 +60,17 @@ export function ClassbookLoadingView() {
     );
   return (
     <ModuleLayout title={t("navigation.title")} navigation={navigation}>
-      <Panel stack>
-        <PanelHeader variant="page" title={t("journal.context")} />
-        <DayNavigator value={day} onChange={() => {}} />
-        <AsyncList
-          state={{ status: "loading" }}
-          onRetry={() => {}}
-          label={t("navigation.title")}
-          empty={null}
-          getKey={() => ""}
-        >
-          {() => <RecordRow pending />}
-        </AsyncList>
-      </Panel>
+      <section className="lesson-journal">
+        <div className="ui-split journal-workbench">
+          <Panel as="div" className="journal-context ui-context-pane" data-sticky>
+            <JournalHeader day={day} onChange={() => {}} onTools={() => {}} />
+            <Skeleton variant="block" grouped />
+          </Panel>
+          <div className="journal-current-lesson">
+            <Skeleton variant="block" grouped />
+          </div>
+        </div>
+      </section>
     </ModuleLayout>
   );
 }

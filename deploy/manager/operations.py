@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import time
 from argparse import Namespace
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from .compose import validate_limits
 from .files import TEMPLATES, read_env
 from .installation import Installation
 from .release import Release
+from .scheduled_backup import Archive
 from .service_logs import SERVICES as SERVICE_NAMES
 
 SERVICES = tuple(SERVICE_NAMES)
@@ -61,6 +63,9 @@ def maintain(school: Installation, args: Namespace) -> None:
     if args.command == "logs":
         logs(school, args)
         return
+    if args.command == "backup-health":
+        Archive(school).health(args.max_age_hours)
+        return
     if args.command == "status":
         status(school, as_json=args.json)
         return
@@ -73,6 +78,10 @@ def maintain(school: Installation, args: Namespace) -> None:
                 uninstall(school, args)
             case "cache":
                 clean_cache(school, dry_run=args.dry_run)
+            case "archive":
+                with console.step("archive", "Oddělená záloha a kontrolní čtení"):
+                    Archive(school).capture(args.keep)
+                console.outcome("Kopie je uložená a kontrolní součty souhlasí.")
             case "backup":
                 with console.step("backup", "Záloha školních dat"):
                     school.backup(args.destination)
@@ -81,6 +90,7 @@ def maintain(school: Installation, args: Namespace) -> None:
                 confirm("Obnovit školní data ze zálohy?", yes=args.yes)
                 with console.step("restore", "Obnova školních dat"):
                     school.restore(args.source, bundle=args.bundle)
+                    Archive(school).record(restored=int(time.time()))
             case _:
                 raise ValueError(f"Neznámý příkaz: {args.command}")
 

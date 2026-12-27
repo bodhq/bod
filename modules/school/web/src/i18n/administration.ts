@@ -52,6 +52,21 @@ export const cs = {
   "report.missing": "Chybí potvrzení",
   "report.recordSchool": "Zapsat stanovisko školy",
   "report.recordExpert": "Zapsat posouzení",
+  "report.revisions": "Revize podkladů",
+  "report.collectionRevision": "Revize sběru",
+  "report.snapshotRevision": "Revize uložené verze",
+  "report.editableFields": "Vyplňované položky přílohy {{version}}",
+  "report.decision": "{{version}} {{decision}}. {{reason}}",
+  "report.xmlType": "Typ XML souboru",
+  "report.need": "Povinná příloha",
+  "report.skip": "Nevyžaduje se",
+  "report.reasonFor": "Odůvodnění pro {{version}}",
+  "report.supplements": "Přílohy výkazu (JSON)",
+  "report.supplementHint":
+    "Vyberte soubor do 20 MB s objektem s poli ssa_026 nebo po_026. Každý řádek obsahuje record_id aktuální věty a objekt attributes.",
+  "report.invalidSupplement": "Zkontrolujte formát příloh, ID záznamů a atributy.",
+  "report.months":
+    "Přerušení studia v měsících. Celých {{full}}, započatých {{touched}}, z ukončených přerušení {{completed}}.",
   "report.supplementaryUnsupported":
     "Tato verze výkazu nepodporuje doplňkové soubory. Samotný základní soubor škole nestačí.",
   "report.approvalHistory": "Dřívější potvrzení ({{count}})",
@@ -343,6 +358,21 @@ export const en = {
   "report.missing": "Awaiting confirmation",
   "report.recordSchool": "Record school decision",
   "report.recordExpert": "Record expert review",
+  "report.revisions": "Referenced revisions",
+  "report.collectionRevision": "Collection revision",
+  "report.snapshotRevision": "Snapshot revision",
+  "report.editableFields": "Editable fields for {{version}}",
+  "report.decision": "{{version}} {{decision}}. {{reason}}",
+  "report.xmlType": "XML file type",
+  "report.need": "Required supplement",
+  "report.skip": "Not required",
+  "report.reasonFor": "Reason for {{version}}",
+  "report.supplements": "Report supplements (JSON)",
+  "report.supplementHint":
+    "Select a file up to 20 MB containing an object with ssa_026 or po_026 arrays. Each row contains the current record_id and an attributes object.",
+  "report.invalidSupplement": "Check supplement format, record IDs and attributes.",
+  "report.months":
+    "Study interruptions in months. Full {{full}}, touched {{touched}}, from completed interruptions {{completed}}.",
   "report.supplementaryUnsupported":
     "This report version does not support supplementary files. The primary file alone is insufficient for this school.",
   "report.approvalHistory": "Previous confirmations ({{count}})",

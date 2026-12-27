@@ -39,7 +39,10 @@ it("sends original bytes and shows profile errors on well-formed XML", async () 
   if (!button.form) throw new Error("Missing preflight form");
   fireEvent.submit(button.form);
   await screen.findByText(/neprošlo kontrolou výkazového profilu/);
-  expect(preflight).toHaveBeenCalledWith("fixture", { content_base64: "PHg+njwveD4=" });
+  expect(preflight).toHaveBeenCalledWith("fixture", {
+    file_type: "SS.026",
+    content_base64: "PHg+njwveD4=",
+  });
   expect(screen.getByText(/Doplňte povinnou položku ve větě/)).toBeVisible();
   fireEvent.change(input, { target: { files: [] } });
   expect(screen.queryByText(result.sha256)).toBeNull();
@@ -48,11 +51,12 @@ it("sends original bytes and shows profile errors on well-formed XML", async () 
 it("keeps the UTF-8 text mode separate from file input", async () => {
   preflight.mockResolvedValue({ ...result, profile_fields_checked: false, local_valid: false });
   const button = mount();
+  fireEvent.click(screen.getByText("PO.026"));
   fireEvent.click(screen.getByText("Vložit text"));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "<x/>" } });
   fireEvent.click(button);
   await screen.findByText(/SHA-256 vloženého textu/);
-  expect(preflight).toHaveBeenCalledWith("fixture", { xml: "<x/>" });
+  expect(preflight).toHaveBeenCalledWith("fixture", { file_type: "PO.026", xml: "<x/>" });
   expect(screen.queryByText(/prošlo místní kontrolou/)).toBeNull();
 });
 it("rejects empty or oversized files before contacting the server", () => {

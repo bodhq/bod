@@ -36,6 +36,7 @@ export default function ModuleLibrary() {
     select,
     inspectDependency,
     current,
+    schoolModules,
     revision,
     release,
   } = useModuleLibrary();
@@ -83,6 +84,12 @@ export default function ModuleLibrary() {
         value={query}
         onChange={(event) => search(event.target.value)}
       />
+      {schoolModules.length > 0 && (
+        <Panel stack>
+          <PanelHeader title={t("schoolPackages")} description={t("schoolPackagesHint")} />
+          <DetailList items={schoolModules} />
+        </Panel>
+      )}
       {current ? (
         <SettingsBrowser
           label={t("choose")}
@@ -141,7 +148,7 @@ export default function ModuleLibrary() {
             )}
           </div>
         </SettingsBrowser>
-      ) : (
+      ) : schoolModules.length ? null : (
         <EmptyState
           title={t("empty")}
           description={query ? t("noMatch") : undefined}

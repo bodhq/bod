@@ -89,6 +89,12 @@ def service_commands(commands: CommandGroup) -> None:
 def maintenance_commands(commands: CommandGroup) -> None:
     backup = commands.add("backup", "Zálohovat data a sestavu")
     backup.add_argument("destination", type=Path)
+    archive = commands.add("archive", "Zálohovat školu do odděleného úložiště Restic")
+    archive.add_argument(
+        "--keep", type=int, required=True, help="Počet ověřených kopií"
+    )
+    health = commands.add("backup-health", "Ověřit dostupnost a stáří poslední kopie")
+    health.add_argument("--max-age-hours", type=int, required=True)
     verify = commands.add("verify", "Ověřit zálohu")
     verify.add_argument("source", type=Path)
     verify.add_argument(

@@ -1,0 +1,11 @@
+[Unit]
+Description=BOD – ověřená kopie školních dat
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/bod/archive.env
+UMask=0077
+ExecStart=/usr/local/bin/bod archive --keep ${BOD_KEEP}
+TimeoutStartSec=6h

@@ -3,14 +3,16 @@
   <img src="docs/assets/banner.svg" alt="bod. Nová generace školních systémů." width="100%">
 </picture>
 
-<p align="center">
-  <a href="https://bodhq.cz/"><strong>Web projektu</strong></a> |
-  <a href="https://docs.bodhq.cz/">Nápověda</a> |
-  <a href="https://discord.gg/EVzeUAKp7c">Discord</a> |
-  <a href="https://github.com/bodhq/bod/issues/new/choose">Nahlásit chybu</a>
-</p>
+<h1 align="center">bod</h1>
 
-# bod
+<p align="center">Školní informační systém od plánování výuky po třídnici. Maturitní projekt ve vývoji.</p>
+
+<p align="center">
+  <a href="#první-spuštění">Spuštění</a> &nbsp;
+  <a href="#kde-hledat-v-kódu">Architektura</a> &nbsp;
+  <a href="#příkazy-pro-vývoj">Vývoj</a> &nbsp;
+  <a href="#provoz-a-podpora">Podpora</a>
+</p>
 
 bod je modulární školní informační systém s otevřeným zdrojovým kódem.
 Rozvrhář rozdělí výuku do skupin,
@@ -96,6 +98,13 @@ prohlížeče i přípravu samostatných testovacích databází. Před změnou
 rozhraní si přečtěte [návod k API](docs/content/development/api.md).
 
 ## Provoz a podpora
+
+<p align="center">
+  <a href="https://bodhq.cz/"><strong>Web projektu</strong></a> &nbsp;
+  <a href="https://docs.bodhq.cz/">Nápověda</a> &nbsp;
+  <a href="https://discord.gg/EVzeUAKp7c">Discord</a> &nbsp;
+  <a href="https://github.com/bodhq/bod/issues/new/choose">Nahlásit chybu</a>
+</p>
 
 Školní instalace používá Linux a Docker Compose. Společně spouští Caddy,
 API, PostgreSQL a Redis. Instalátor vybírá balíčky podle katalogu vydání

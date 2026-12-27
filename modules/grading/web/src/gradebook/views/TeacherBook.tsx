@@ -1,6 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
+  Button,
   ChoiceGroup,
   ClearFiltersButton,
   CreateButton,
@@ -129,14 +130,14 @@ export function TeacherBook({
         actions={
           <>
             {canWrite && (
-              <NavigationButton
-                size="default"
+              <Button
+                variant="secondary"
                 disabled={busy || !enabled}
                 title={t("detailedEntry")}
                 onClick={() => setCreate("single")}
               >
                 {t("singleMark")}
-              </NavigationButton>
+              </Button>
             )}
             <CreateButton
               disabled={busy || (teacher && !choice)}

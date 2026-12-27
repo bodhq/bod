@@ -11,6 +11,10 @@
   .lesson-journal {
     container: journal / inline-size;
   }
+  .journal-progress {
+    display: block;
+    min-block-size: 1lh;
+  }
   .journal-workbench {
     --split-columns: var(--context-pane-width) minmax(0, 1fr);
   }
