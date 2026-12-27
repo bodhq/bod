@@ -105,10 +105,6 @@
     gap: var(--bod-space-4);
   }
 
-  .login-fields .ui-field:has(.ui-field-feedback) {
-    --field-gap: var(--bod-space-1);
-  }
-
   .login-fields .ui-button {
     text-wrap: balance;
   }
@@ -134,22 +130,19 @@
     grid-column: 1 / -1;
   }
 
-  .login-credentials .field-description,
   .login-credentials .ui-field-feedback {
     align-self: start;
-    margin-block-start: var(--bod-space-1);
   }
 
-  /* napovedu nahradi chyba ve stejnem radku, vysku drzi delsi z obou textu */
-  .login-credentials .ui-field:has(.field-description) {
+  /* pri aktivaci se napoveda a chyba stridaji ve stejne rezerve */
+  .login-credentials .ui-field:has(.field-description + .ui-field-feedback) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .login-credentials .ui-field-body > .field-description,
+  .login-credentials .ui-field-body > .field-description:has(+ .ui-field-feedback),
   .login-credentials .ui-field-body > .field-description + .ui-field-feedback {
     grid-area: 3 / 1;
-    line-height: var(--leading-control);
   }
 
   .login-credentials .ui-field-action {

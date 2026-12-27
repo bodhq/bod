@@ -197,3 +197,103 @@ test("field icons share the text edge and password actions keep their target", a
     }
   }
 });
+
+test("labels, hints and validation keep the same rhythm when copy wraps", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui");
+  await page.getByRole("switch", { name: "Ukázat stavy" }).click();
+  const input = page.getByRole("textbox", { name: "Název skupiny" });
+  const group = page.locator(".ui-field").filter({ has: input });
+  await expect(input).toHaveAccessibleDescription(/rozvrhu\. Zadejte název skupiny\./);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, density, gap, scale] of [
+    [320, "compact", 4, "200%"],
+    [400, "standard", 6, "100%"],
+    [1280, "relaxed", 8, "100%"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    const before = await group.evaluate(
+      (field, { density, scale }) => {
+        const root = document.documentElement;
+        root.dataset.density = density;
+        root.style.fontSize = scale;
+        const nodes = ["label", "input", ".field-description", ".field-error"].map((selector) => {
+          const node = field.querySelector(selector);
+          if (!node) throw new Error(selector);
+          return node;
+        });
+        const rects = nodes.map((node) => node.getBoundingClientRect());
+        return {
+          gaps: rects.slice(1).map((rect, i) => {
+            const previous = rects[i];
+            if (!previous) throw new Error("Missing preceding row");
+            return rect.top - previous.bottom;
+          }),
+          lines: nodes
+            .filter((node) => !node.matches("input"))
+            .map((node) => {
+              const css = getComputedStyle(node);
+              return parseFloat(css.lineHeight) / parseFloat(css.fontSize);
+            }),
+          height: field.getBoundingClientRect().height,
+        };
+      },
+      { density, scale },
+    );
+    expect(before.gaps).toEqual([gap, gap, gap]);
+    for (const line of before.lines) expect(line).toBeCloseTo(1.4);
+    await input.fill("A");
+    await expect(group.getByRole("alert")).toHaveCount(0);
+    await expect(input).toHaveAccessibleDescription(/rozvrhu\.$/);
+    expect((await group.boundingBox())?.height).toBe(before.height);
+    await input.clear();
+    await expect(group.getByRole("alert")).toBeVisible();
+    expect((await group.boundingBox())?.height).toBe(before.height);
+  }
+});
+
+test("login reserves equal gaps above and below both inputs", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/v1/auth/methods", (route) =>
+    route.fulfill({ json: { origin: "https://school.invalid", school: false, email: false } }),
+  );
+  const fields = page.locator("form .login-credentials .ui-field");
+  for (const [width, density, gap] of [
+    [320, "compact", 4],
+    [400, "standard", 6],
+    [1280, "relaxed", 8],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/login");
+    await expect(fields).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate((density) => {
+      document.documentElement.dataset.density = density;
+    }, density);
+    const geometry = () =>
+      fields.evaluateAll((fields) =>
+        fields.map((field) => {
+          const rect = (selector: string) => {
+            const el = field.querySelector(selector);
+            if (!el) throw new Error(selector);
+            return el.getBoundingClientRect();
+          };
+          const input = rect("input");
+          return {
+            top: input.top,
+            above: input.top - rect("label").bottom,
+            below: rect(".ui-field-feedback").top - input.bottom,
+          };
+        }),
+      );
+    const initial = await geometry();
+    for (const row of initial) expect([row.above, row.below]).toEqual([gap, gap]);
+    await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
+    await expect(fields.getByRole("alert")).toHaveCount(2);
+    expect(await geometry()).toEqual(initial);
+    await fields.first().locator("input").fill("test.teacher");
+    await fields.last().locator("input").fill("example");
+    await expect(fields.getByRole("alert")).toHaveCount(0);
+    expect(await geometry()).toEqual(initial);
+  }
+});

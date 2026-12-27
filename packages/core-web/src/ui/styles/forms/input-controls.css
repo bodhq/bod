@@ -171,15 +171,4 @@
     outline-offset: var(--focus-ring-offset);
     border-radius: var(--radius-control);
   }
-
-  .field-description {
-    color: var(--color-text-secondary);
-    font-size: var(--bod-type-small);
-    line-height: var(--leading-copy);
-  }
-
-  .field-error {
-    color: var(--status-destructive);
-    font-size: var(--form-copy-size, var(--bod-type-small));
-  }
 }

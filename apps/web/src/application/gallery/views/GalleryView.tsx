@@ -251,6 +251,8 @@ export default function GalleryView() {
                   {states && (
                     <Input
                       label={t("groupName")}
+                      description={t("groupNameHint")}
+                      reserveErrors={[t("invalid")]}
                       value={groupName}
                       error={groupName.trim() ? undefined : t("invalid")}
                       onChange={(event) => setGroupName(event.target.value)}

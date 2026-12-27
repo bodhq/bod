@@ -31,10 +31,7 @@
     align-items: start;
     min-width: 0;
     min-block-size: 2lh;
-    line-height: 1.45;
     color: var(--color-text-secondary);
-    font-size: var(--form-copy-size, var(--bod-type-small));
-    overflow-wrap: anywhere;
   }
 
   .ui-form-feedback > span {

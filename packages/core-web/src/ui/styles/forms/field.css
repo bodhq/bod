@@ -7,13 +7,31 @@
     width: 100%;
   }
 
+  /* viditelna zprava i jeji rezerva musi zalomit text na stejnem miste */
+  .ui-field > label,
+  .ui-field > legend,
+  .switch-field label,
+  .field-description,
+  .field-error,
+  .ui-field-feedback,
+  .ui-form-feedback {
+    font-size: var(--form-copy-size, var(--bod-type-small));
+    line-height: var(--leading-control);
+    overflow-wrap: anywhere;
+  }
+
+  .field-description {
+    color: var(--color-text-secondary);
+  }
+
+  .field-error {
+    color: var(--status-destructive);
+  }
+
   /* stejne jako u FormFeedback urcuje vysku nejdelsi zalomeny text */
   .ui-field-feedback {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    font-size: var(--form-copy-size, var(--bod-type-small));
-    line-height: var(--leading-control);
-    overflow-wrap: anywhere;
   }
 
   .ui-field-feedback > * {
@@ -100,11 +118,8 @@
   .ui-field > legend,
   .switch-field label {
     color: var(--color-text-primary);
-    font-size: var(--form-copy-size, var(--bod-type-small));
     font-weight: var(--bod-type-semibold);
-    line-height: var(--leading-control);
     letter-spacing: var(--tracking-label);
-    overflow-wrap: anywhere;
   }
 
   .ui-field > legend {
