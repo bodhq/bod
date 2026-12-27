@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-  <img src="docs/assets/banner.svg" alt="bod. Nová generace školních systémů." width="100%">
+  <img src="docs/assets/banner.svg" alt="bod" width="100%">
 </picture>
 
 <h1 align="center">bod</h1>
