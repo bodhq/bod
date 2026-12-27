@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     require_privileged_mfa: bool = False
     community_view_file: Path | None = None
     community_visibility_file: Path | None = None
+    community_worker_directory: Path | None = None
     audit_receipts_file: Path | None = None
     audit_receipts_directory: Path | None = None
     push_enabled: bool = False

@@ -16,6 +16,7 @@ import {
 } from "@bod/core";
 import { Suspense } from "react";
 
+import { SchoolForm } from "../components/SchoolForm";
 import { useModuleLibrary } from "../hooks/useModuleLibrary";
 
 export default function ModuleLibrary() {
@@ -88,6 +89,16 @@ export default function ModuleLibrary() {
         <Panel stack>
           <PanelHeader title={t("schoolPackages")} description={t("schoolPackagesHint")} />
           <DetailList items={schoolModules} />
+          {schoolModules.map(
+            (item) =>
+              item.formPlan && (
+                <SchoolForm
+                  key={JSON.stringify([item.session, item.key, item.formPlan])}
+                  title={item.label}
+                  target={{ module: item.key, version: item.value, plan: item.formPlan }}
+                />
+              ),
+          )}
         </Panel>
       )}
       {current ? (

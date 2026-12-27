@@ -82,3 +82,77 @@ def test_community_view_is_bound_to_school_plan_account_and_role(
         db.delete(item)
         db.commit()
     assert api.get(path).json() == []
+
+
+def test_form_requires_explicit_grant_and_current_plan(tmp_path, monkeypatch, api):
+    import socket
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+
+    path = "/api/v1/system/community"
+    view = tmp_path / "current.json"
+    grants = tmp_path / "visibility.json"
+    monkeypatch.setattr(settings, "community_view_file", view)
+    monkeypatch.setattr(settings, "community_visibility_file", grants)
+    binding = {"format": 1, "school": "a" * 64, "plan": "b" * 64}
+    module = {"id": "library", "version": "0.1.0", "title": "Knihovna"}
+    view.write_text(
+        json.dumps(
+            dict(binding, checked=int(time.time()), core=core_version, modules=[module])
+        )
+    )
+    grant = {
+        "user": str(api.actor_id),
+        "role": "school_manager",
+        "permission": "school.manage",
+        "module": "library",
+    }
+
+    def permit(run):
+        grants.write_text(json.dumps(dict(binding, grants=[dict(grant, run_form=run)])))
+
+    def post(**changes):
+        request = {
+            "module": "library",
+            "version": "0.1.0",
+            "plan": binding["plan"],
+            **changes,
+        }
+        return api.post(path + "/form", json=request)
+
+    permit(True)
+    assert post().status_code == 403
+    with tempfile.TemporaryDirectory() as work, socket.socket(socket.AF_UNIX) as server:
+        monkeypatch.setattr(settings, "community_worker_directory", Path(work))
+        server.bind(str(Path(work) / "library.sock"))
+        server.listen(1)
+        server.settimeout(8)
+        permit(False)
+        assert api.get(path).json() == [module]
+        assert post().status_code == 403
+        permit(True)
+        assert api.get(path).json() == [dict(module, form_plan=binding["plan"])]
+        assert post(plan="0" * 64).status_code == 403
+        assert post(version="1.0.0").status_code == 403
+
+        def respond(revoke):
+            connection, _ = server.accept()
+            with connection:
+                packet = json.loads(connection.recv(4096))
+                if revoke:
+                    permit(False)
+                connection.sendall(b'{"outputs":{"count":"Count"},"data":{"count":2}}')
+                return packet
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            for revoke in (False, True):
+                reply = pool.submit(respond, revoke)
+                response = post(values={"fields": "a b"})
+                assert response.status_code == (403 if revoke else 200), response.text
+                assert reply.result() == {
+                    "selection": "library@0.1.0",
+                    "school": binding["school"],
+                    "plan": binding["plan"],
+                    "values": {"fields": "a b"},
+                }

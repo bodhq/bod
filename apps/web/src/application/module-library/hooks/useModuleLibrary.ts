@@ -116,6 +116,8 @@ export function useModuleLibrary() {
               key: item.id,
               label: item.title,
               value: item.version,
+              session,
+              formPlan: item.form_plan,
             }))
         : [],
     revision: index.revision,
