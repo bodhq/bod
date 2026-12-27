@@ -1,17 +1,18 @@
 ---
-const { head, entry, id } = Astro.locals.starlightRoute;
-const metadata = head.filter(({ tag, attrs }) => {
-  if (tag === "title") return false;
-  if (id !== "404") return true;
-  return attrs?.rel !== "canonical" && attrs?.property !== "og:url";
-});
----
+import developer from "../cards/developer.jpg";
+import docs from "../cards/docs.jpg";
+import { isTechnical } from "../navigation";
+import SearchHead from "./SearchHead.astro";
 
-<title>{entry.data.title}</title>
-{id === "404" && <meta name="robots" content="noindex" />}
-{metadata.map(({ tag: Tag, attrs, content }) => (
-  <Tag {...attrs} set:html={content} />
-))}
+const technical = isTechnical(Astro.locals.starlightRoute.id);
+---
+<SearchHead
+  siteName="Návody k bodu"
+  section="Nápověda pro školy"
+  article
+  image={technical ? developer.src : docs.src}
+  alt={technical ? "bod – Dokumentace" : "bod – Návody"}
+/>
 
 <script>
   import { bindButtonInteractions } from "../../../../packages/core-web/src/ui/actions/button-interactions";

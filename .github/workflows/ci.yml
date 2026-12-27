@@ -240,6 +240,7 @@ jobs:
           corepack pnpm lint:docs
       - run: corepack pnpm --filter @bod/docs check
       - run: corepack pnpm docs:build
+      - run: python3 apps/docs/scripts/seo.py apps/docs/dist
   validate-packages:
     needs: changes
     if: needs.changes.outputs.release != 'true' && needs.changes.outputs.build_packages == 'true'

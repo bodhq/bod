@@ -1,0 +1,70 @@
+---
+interface Props {
+  siteName: string;
+  section: string;
+  image: string;
+  alt: string;
+  preview?: boolean;
+  article?: boolean;
+}
+
+const { siteName, section, image, alt, preview, article } = Astro.props;
+const { head, entry, id } = Astro.locals.starlightRoute;
+const { title, description } = entry.data;
+const root = new URL("/", Astro.site);
+const current = new URL(Astro.url.pathname, root);
+const home = current.pathname === "/";
+const hidden = preview || id === "404" || current.pathname === "/404.html";
+const card = new URL(image, root).href;
+const metadata = head.filter(({ tag, attrs }) => {
+  if (tag === "title" || attrs?.rel === "canonical") return false;
+  const name = String(attrs?.property ?? attrs?.name ?? "");
+  return name !== "robots" && !name.startsWith("og:") && !name.startsWith("twitter:");
+});
+const data = {
+  "@context": "https://schema.org",
+  "@type": home ? "WebSite" : article ? "TechArticle" : "WebPage",
+  name: home ? siteName : title,
+  headline: article && !home ? title : undefined,
+  description,
+  url: current.href,
+  image: card,
+  inLanguage: "cs",
+  breadcrumb: home
+    ? undefined
+    : {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: section, item: root.href },
+          { "@type": "ListItem", position: 2, name: title, item: current.href },
+        ],
+      },
+};
+---
+<title>{title} | {siteName}</title>
+{metadata.map(({ tag: Tag, attrs, content }) => (
+  <Tag {...attrs} set:html={content} />
+))}
+{hidden ? <meta name="robots" content="noindex,nofollow" /> : (
+  <>
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="canonical" href={current.href} />
+    <meta property="og:url" content={current.href} />
+    <meta property="og:type" content={article && !home ? "article" : "website"} />
+    <meta property="og:locale" content="cs_CZ" />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={card} />
+    <meta name="twitter:image:alt" content={alt} />
+    <script type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, "\\u003c")} />
+  </>
+)}
