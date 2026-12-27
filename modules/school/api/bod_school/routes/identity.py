@@ -32,10 +32,9 @@ from ..identity.access import (
 )
 from ..identity.records import view, write
 from ..identity.service import change, command, expired, purge_expired, submit, summary
+from ..identity.values import decrypt
 from ..models import IdentityAuthority, IdentityRequest
 from ..parent_access import school_today
-from ..registry.report_access import ReportPermission, check_record_history
-from ..registry.report_profile import decrypt
 from ..resources import RESOURCES
 from ..service import SchoolDomainService
 
@@ -353,20 +352,7 @@ def reveal(
             raise AccountLockedException() from error
         except LoginRateLimitUnavailable as error:
             raise LoginUnavailableException() from error
-        if payload.report_id:
-            current.access.require(fresh, "registry.manage")
-            current.access.require(fresh, ReportPermission.READ.for_actor(fresh))
-            row = current.repo.one("registry_reporting_records", id=payload.report_id)
-            authorize(
-                field == "national_id"
-                and row["student_id"] == student_id
-                and not payload.proposal_id,
-                "Výkazový údaj není dostupný.",
-            )
-            check_record_history(current, fresh, row)
-            value = decrypt(row["encrypted_attributes"]).get("RODC")
-            result = {"kind": "report", "value": value}
-        elif payload.proposal_id:
+        if payload.proposal_id:
             item = current.repo.entity(IdentityRequest, {"id": payload.proposal_id})
             authorize(
                 item.student_id == student_id
@@ -379,9 +365,7 @@ def reveal(
                 reject("identity_no_proposal", "Žádost neobsahuje návrh.")
             result = decrypt(item.encrypted_proposal) if item.encrypted_proposal else {}
         else:
-            if view(
-                current.repo, student_id, field, include_drafts=False
-            ).verification_required:
+            if view(current.repo, student_id, field).verification_required:
                 reject("identity_verification_required", "Údaj vyžaduje ověření.")
             encrypted = current.repo.one(
                 "school_identity_fields", student_id=student_id, field=field
@@ -395,7 +379,6 @@ def reveal(
             after=dict(
                 field=field,
                 proposal_id=payload.proposal_id,
-                report_id=payload.report_id,
             ),
             operation="created",
         )

@@ -5,8 +5,7 @@ import pytest
 from bod_core.access.repository import AccessError
 from bod_school.registry import study_import
 
-from tests.api.factories.registry import issue_and_activate, preview_and_import
-from tests.api.factories.reporting import command
+from tests.api.factories.registry import command, issue_and_activate, preview_and_import
 from tests.api.support.http import post
 
 BASE = "/api/v1/registry/study-events"

@@ -6,8 +6,6 @@ import {
   ChoiceGroup,
   ContentColumns,
   clampPageOffset,
-  DateText,
-  DetailList,
   EmptyState,
   ErrorState,
   Input,
@@ -32,7 +30,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { StudentIdentityView } from "../../../administration/collections/views/StudentIdentityView";
 import { CorrectionQueue } from "../../../identity/views/CorrectionQueue";
 import { VerifyRecord } from "../../../identity/views/VerifyRecord";
 import { PersonCode } from "../../../people/components/PersonCode";
@@ -82,7 +79,7 @@ export function StudentRegistryView() {
   const canIssue = can("accounts.issue") && (can("accounts.roles.assign") || can("roles.manage"));
 
   const [editing, setEditing] = useState<{
-    type: "national_id" | "legal_name" | "number" | "name" | "account" | "repair";
+    type: "national_id" | "legal_name" | "name" | "account" | "repair";
     row: RegistryStudentRead;
   } | null>(null);
   const [creating, setCreating] = useState(false);
@@ -169,8 +166,6 @@ export function StudentRegistryView() {
         close={() => setEditing(null)}
       />
     );
-  if (editing?.type === "number" && editing.row.id === record)
-    return <StudentIdentityView student={editing.row} close={() => setEditing(null)} />;
   if (editing?.type === "repair" && canRepair && editing.row.id === record)
     return <AccountRepair row={editing.row} onClose={() => setEditing(null)} />;
   if (editing?.type === "account" && canLink && editing.row.id === record)
@@ -230,19 +225,6 @@ export function StudentRegistryView() {
                   }
                 >
                   {[selected.first_name, selected.last_name].join(" ")}
-                </RecordRow>
-                <RecordRow
-                  title={t("correction.report")}
-                  actions={
-                    <Button
-                      variant="secondary"
-                      onClick={() => setEditing({ type: "number", row: selected })}
-                    >
-                      {t("identity.manage")}
-                    </Button>
-                  }
-                >
-                  {t("identity.scope")}
                 </RecordRow>
                 {can("school.identity.verify") &&
                   (["national_id", "legal_name"] as const).map((field) => (
@@ -327,42 +309,11 @@ export function StudentRegistryView() {
                 />
               </Panel>
             )}
-            <Panel stack>
-              <PanelHeader
-                title={t("registry.scope")}
-                actions={
-                  <NavigationLink
-                    href={`/app/school?schoolArea=administration&adminSection=history&registryStudent=${encodeURIComponent(selected.id)}`}
-                  >
-                    {t("admin.studyHistory")}
-                  </NavigationLink>
-                }
-              />
-              <DetailList
-                layout="columns"
-                items={[
-                  {
-                    key: "date",
-                    label: t("admin.referenceDate"),
-                    value: selected.registration_reference_date ? (
-                      <DateText value={selected.registration_reference_date} />
-                    ) : (
-                      t("student.noValue")
-                    ),
-                  },
-                  {
-                    key: "validation",
-                    label: t("registry.check"),
-                    value: selected.registration_complete
-                      ? t("registry.valid")
-                      : selected.registration_error_count == null
-                        ? t("registry.noRecord")
-                        : t("registry.errorCount", { count: selected.registration_error_count }),
-                  },
-                ]}
-              />
-              <p>{t("registry.scopeHint")}</p>
-            </Panel>
+            <NavigationLink
+              href={`/app/school?schoolArea=administration&adminSection=history&registryStudent=${encodeURIComponent(selected.id)}`}
+            >
+              {t("admin.studyHistory")}
+            </NavigationLink>
           </Stack>
         </ContentColumns>
         {can("school.identity.verify") && (

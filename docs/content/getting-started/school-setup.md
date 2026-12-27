@@ -61,9 +61,7 @@ o doplnění nebo žádost s uvedením důvodu zamítnout. Vlastní žádost
 musí posoudit někdo jiný.
 
 Bez žádosti otevřete kartu žáka v matrice a u příslušného údaje zvolte
-**Zkontrolovat a ověřit**. U rodného čísla zkontrolujte rozdíly v podkladech
-a vyberte rozpracované řádky M8, které chcete aktualizovat.
-Historické snímky zůstávají beze změny.
+**Zkontrolovat a ověřit**.
 
 V přístupech rodiny nastavte datum zletilosti. U aktivního pověření
 zákonného zástupce nebo zvlášť pověřené osoby zvolte **Ověřit zastoupení

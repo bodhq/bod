@@ -21,13 +21,8 @@
     "registry.routes.profiles",
     "registry.routes.obligations",
     "registry.routes.study_events",
-    "registry.routes.code_lists",
-    "registry.routes.collections",
     "registry.routes.documents",
-    "registry.routes.test_preflight",
-    "incidents.router",
-    "registry.routes.reporting_profiles",
-    "registry.routes.collection_snapshots"
+    "incidents.router"
   ],
   "tables": [
     "school_person_roles",
@@ -76,13 +71,7 @@
     "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
     "school.manage": "Spravovat evidenci školy, tříd a skupin",
     "registry.manage": "Spravovat matriční evidenci",
-    "registry.report.read": "Číst aktuální výkazové údaje matriky",
-    "registry.report.write": "Připravovat a opravovat výkazové údaje matriky",
-    "registry.report.approve": "Schvalovat rozsah výkazů školy a vytvářet snímky",
-    "registry.report.export": "Stahovat výkazy matriky",
-    "registry.report.history": "Kontrolovat historii výkazů matriky",
-    "incidents.manage": "Spravovat omezenou evidenci úrazů",
-    "registry.profile.approve": "Potvrzovat odborný rozsah matričního rozhraní"
+    "incidents.manage": "Spravovat omezenou evidenci úrazů"
   },
   "roles": {
     "student": {

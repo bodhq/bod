@@ -7,8 +7,6 @@ from pydantic import SecretStr
 
 from tests.api.support.http import post
 
-_REGISTRY_PROFILE = "registry/report-profiles/cz_ss_026"
-
 
 @pytest.fixture
 def clerk(clients, monkeypatch):
@@ -31,7 +29,7 @@ def registry(clients, monkeypatch):
         settings, "credential_encryption_key", SecretStr(Fernet.generate_key().decode())
     )
     clerk = clients("registry_clerk", {"registry.manage"})
-    expert = clients("registry_expert", {"registry.profile.approve"})
+    expert = clients("registry_expert", {"profile.self.read"})
     organization = post(
         clerk,
         "registry/organizations",
@@ -49,18 +47,9 @@ def registry(clients, monkeypatch):
             name="Testovací střední škola",
             izo="123456789",
             kind="ss",
-            activity_codes=["M8"],
+            activity_codes=["SS"],
         ),
     )
-    grant = clerk.post(
-        "/api/v1/registry/report-profiles/institutions/"
-        + institution["id"]
-        + "/experts",
-        json=_registry_command(
-            user_id=str(expert.actor_id), active=True, expected_version=0
-        ),
-    )
-    assert grant.status_code == 200, grant.text
     student = post(
         clerk,
         "registry/students",
@@ -79,33 +68,9 @@ def registry(clients, monkeypatch):
             source_reference="synthetic-test",
         ),
     )
-    profile = clerk.get("/api/v1/registry/report-profiles").json()[0]
-    codes = post(
-        clerk,
-        _REGISTRY_PROFILE + "/code-lists/import",
-        _registry_command(expected_bundle_revision=profile["code_bundle_revision"]),
-    )
-    collection = post(
-        clerk,
-        "registry/collections",
-        _registry_command(
-            institution_id=institution["id"],
-            collection_code="M8",
-            reference_date="2026-09-30",
-            profile_id=profile["id"],
-            school_part="01",
-            contact_name="Testovací správce",
-            contact_email="matrika@example.com",
-            contact_phone="000000000",
-            code_list_version_ids=[row["id"] for row in codes],
-        ),
-    )
     return {
         "clerk": clerk,
         "expert": expert,
         "student": student,
-        "profile": profile,
         "institution": institution,
-        "codes": codes,
-        "collection": collection,
     }

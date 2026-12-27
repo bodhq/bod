@@ -3,7 +3,6 @@ from typing import Any
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
-from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import DomainService, authorize
 from bod_core.domain.workflows import record_revision
 from bod_core.operations.service import digest
@@ -16,7 +15,6 @@ from .schemas import RegistryStudentRead
 def student_view(
     row: dict[str, Any],
     account: dict[str, Any] | None = None,
-    repo: DomainRepository | None = None,
 ) -> dict[str, Any]:
     status = "unlinked"
     if row["linked_user_id"] is not None:
@@ -35,20 +33,12 @@ def student_view(
                 )
                 else "differs"
             )
-    from .collection_engine import student_field_status
-
-    fields = student_field_status(repo, row["id"]) if repo is not None else {}
-    return (
-        row
-        | fields
-        | {"registration_checked": repo is not None}
-        | {
-            "revision": record_revision(row),
-            "account_first_name": account["first_name"] if account else None,
-            "account_last_name": account["last_name"] if account else None,
-            "account_name_status": status,
-        }
-    )
+    return row | {
+        "revision": record_revision(row),
+        "account_first_name": account["first_name"] if account else None,
+        "account_last_name": account["last_name"] if account else None,
+        "account_name_status": status,
+    }
 
 
 def student_rows(
@@ -68,7 +58,6 @@ def student_rows(
     account_status: str | None = None,
     metadata_only: bool = False,
 ) -> list[RegistryStudentRead]:
-    from .report_profile import PROFILE_ID, REFERENCE_DATE, WINDOW_START
 
     repo = current.repo
     students = repo.table("registry_students")
@@ -193,25 +182,6 @@ def student_rows(
         .mappings()
         .all()
     )
-    reports = repo.table("registry_reporting_records")
-    newer = reports.alias("newer")
-    counts = {
-        key: count
-        for key, count in repo.db.execute(
-            select(reports.c.student_id, func.count())
-            .where(
-                reports.c.student_id.in_([r["id"] for r in rows]),
-                reports.c.profile_id == PROFILE_ID,
-                reports.c.effective_from <= REFERENCE_DATE,
-                or_(
-                    reports.c.effective_to.is_(None),
-                    reports.c.effective_to >= WINDOW_START,
-                ),
-                ~exists(select(1).where(newer.c.previous_id == reports.c.id)),
-            )
-            .group_by(reports.c.student_id)
-        )
-    }
     result = []
     for row in rows:
         account = {
@@ -219,10 +189,7 @@ def student_rows(
             "last_name": row["account_last_name"],
         }
         student = {column.name: row[column.name] for column in students.c}
-        count = counts.get(row["id"], 0)
-        view = student_view(
-            student, account, repo if count and not metadata_only else None
-        )
+        view = student_view(student, account)
         state = row["link_state"]
         actions = []
         if state == "confirmed":
@@ -266,8 +233,6 @@ def student_rows(
             else None,
             record_code=row["record_code"],
             link_conflict=row["link_conflict"],
-            reporting_record_count=count,
-            registration_checked=not metadata_only,
         )
         if "accounts.issue" in fresh.permissions or "users.manage" in fresh.permissions:
             view.update(

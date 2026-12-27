@@ -49,8 +49,6 @@ class VerifiedValue(DomainInput):
     data: IdentityValue
     source: Source
     valid_until: date | None = None
-    differences_checked: bool = False
-    update_draft_ids: list[UUID] = Field(default_factory=list, max_length=100)
 
 
 class VerifyField(RevisionCommand):
@@ -89,13 +87,12 @@ class FieldRead(DomainRead):
     can_report: bool
     can_propose: bool
     verification_required: bool
-    reason: Literal["report_conflict", "verification_required", "expired"] | None = None
+    reason: Literal["verification_required", "expired"] | None = None
 
 
 class SchoolField(FieldRead):
     verified_by: UUID | None = None
     verified_at: datetime | None = None
-    draft_ids: list[UUID]
 
 
 class SubmitCorrection(RevisionCommand):
@@ -132,7 +129,6 @@ class RevealIdentity(DomainInput):
     password: SecretStr = Field(min_length=1, max_length=256)
     otp: SecretStr | None = Field(default=None, max_length=12)
     proposal_id: UUID | None = None
-    report_id: UUID | None = None
 
 
 class RevealedValue(DomainRead):
