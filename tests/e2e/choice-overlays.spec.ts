@@ -230,11 +230,135 @@ test("action rows fill narrow panels and labelled filters align with search", as
           };
         });
         expect(metrics.overflow).toBeLessThanOrEqual(1);
+        if (route) {
+          const spacing = await toolbar.evaluate((el) => {
+            const css = getComputedStyle(el);
+            return [css.paddingInlineStart, css.paddingBlockStart, css.rowGap, css.columnGap];
+          });
+          expect(new Set(spacing).size).toBe(1);
+        }
         if (!route && width <= 400) expect(metrics.gap).toBeLessThan(1);
         if (route && width === 1280 && size === 100)
           expect(metrics.bottoms[0]).toBe(metrics.bottoms[1]);
         if (width === 320 && size === 200) expect(metrics.stacked).toBe(true);
       }
+    }
+  }
+});
+
+test("date, range and clock actions share both edges with the footer", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [route, index, selector] of [
+    ["", 0, ".ui-date-range-presets button"],
+    ["", 1, ".ui-date-range-presets button"],
+    ["/navigation", 1, ".ui-clock .ui-choice"],
+  ] as const) {
+    await page.goto(`/app/dev/ui${route}`);
+    const trigger = page.locator(".ui-date-range-control").nth(index);
+    await trigger.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, corners, size] of [
+      [1280, "soft", "100%"],
+      [400, "subtle", "100%"],
+      [320, "round", "100%"],
+      [320, "round", "200%"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.evaluate(
+        ({ corners, size }) => {
+          document.documentElement.dataset.corners = corners;
+          document.documentElement.style.fontSize = size;
+        },
+        { corners, size },
+      );
+      await trigger.click();
+      const popup = page.locator(".ui-date-range-popup");
+      await expect(popup.locator(selector).first()).toBeVisible();
+      const spacing = await popup.evaluate((el, selector) => {
+        const css = getComputedStyle(el);
+        const inset = parseFloat(css.paddingInlineStart);
+        const gaps: number[] = [];
+        for (const choice of el.querySelectorAll(selector)) {
+          const previous = choice.previousElementSibling;
+          if (!previous?.matches(selector)) continue;
+          const current = choice.getBoundingClientRect();
+          const before = previous.getBoundingClientRect();
+          gaps.push(
+            current.top === before.top ? current.left - before.right : current.top - before.bottom,
+          );
+        }
+        return { inset, gaps, between: parseFloat(css.rowGap) };
+      }, selector);
+      expect(spacing.inset).toBe(4);
+      expect(spacing.between).toBe(spacing.inset);
+      expect(spacing.gaps.length).toBeGreaterThan(0);
+      for (const gap of spacing.gaps) expect(Math.abs(gap - spacing.inset)).toBeLessThan(1);
+      const footer = await popup
+        .locator(".ui-date-range-footer .ui-button")
+        .evaluate((el) => el.getBoundingClientRect().toJSON());
+      const rows = await popup.locator(selector).evaluateAll((elements) => {
+        const bounds = new Map<number, { left: number; right: number }>();
+        for (const el of elements) {
+          const { top, left, right } = el.getBoundingClientRect();
+          const row = bounds.get(top);
+          bounds.set(top, { left: row?.left ?? left, right });
+        }
+        return [...bounds.values()];
+      });
+      for (const row of rows) {
+        expect(Math.abs(row.left - footer.left)).toBeLessThan(1);
+        expect(Math.abs(row.right - footer.right)).toBeLessThan(1);
+      }
+      await page.keyboard.press("Escape");
+      await expect(popup).toBeHidden();
+    }
+  }
+});
+
+test("corner close targets and glyphs keep equal top and side insets", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui");
+  const dates = page.locator(".ui-date-range-control");
+  await dates.first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, corners, size] of [
+    [320, "round", "200%"],
+    [400, "subtle", "100%"],
+    [320, "round", "100%"],
+    [1280, "soft", "100%"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.evaluate(
+      ({ corners, size }) => {
+        document.documentElement.dataset.corners = corners;
+        document.documentElement.style.fontSize = size;
+      },
+      { corners, size },
+    );
+    for (const [trigger, selector] of [
+      [page.getByRole("button", { name: "Zobrazit oznámení" }), ".ui-toast"],
+      [page.getByRole("button", { name: "Otevřít náhled" }), "dialog[open]"],
+      [dates.first(), ".ui-date-range-popup"],
+      [dates.last(), ".ui-date-range-popup"],
+    ] as const) {
+      await trigger.click();
+      const overlay = page.locator(selector);
+      const close = overlay.locator("button:has(.lucide-x)");
+      await expect(close).toBeVisible();
+      const offsets = await overlay.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return [...el.querySelectorAll("button:has(.lucide-x),button .lucide-x")].map((node) => {
+          const rect = node.getBoundingClientRect();
+          return [rect.top - box.top, box.right - rect.right] as const;
+        });
+      });
+      expect(offsets).toHaveLength(2);
+      for (const [top, right] of offsets) expect(Math.abs(top - right)).toBeLessThan(1);
+      const target = await close.boundingBox();
+      expect(target?.width).toBeGreaterThanOrEqual(44);
+      expect(target?.height).toBeGreaterThanOrEqual(44);
+      await close.click();
+      await expect(overlay).toBeHidden();
     }
   }
 });

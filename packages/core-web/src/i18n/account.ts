@@ -94,7 +94,7 @@ export const cs = {
   "appearance.cursorHint":
     "Barva kurzoru se přizpůsobí motivu a akcentu. Při vyšším kontrastu zůstává systémový kurzor.",
   "appearance.corners": "Zaoblení",
-  "appearance.subtle": "Bez zaoblení",
+  "appearance.subtle": "Minimální",
   "appearance.roundedDefault": "Výrazné (výchozí)",
   "appearance.round": "Plné",
   "appearance.accessibility": "Přístupnost",
@@ -243,7 +243,7 @@ export const en = {
   "appearance.cursorHint":
     "The cursor follows your theme and accent color. Higher contrast keeps the system cursor.",
   "appearance.corners": "Corners",
-  "appearance.subtle": "Square",
+  "appearance.subtle": "Minimal",
   "appearance.roundedDefault": "Rounded (default)",
   "appearance.round": "Full",
   "appearance.accessibility": "Accessibility",

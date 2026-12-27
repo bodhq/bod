@@ -55,7 +55,7 @@
     --save-bar-height: 0px;
     display: flex;
     flex-direction: column;
-    gap: var(--bod-space-1);
+    gap: var(--menu-inset);
     width: max(var(--anchor-width), 16rem);
     max-width: min(var(--available-width, 100vw), calc(100vw - 2 * var(--popup-inset)));
     max-height: min(var(--available-height), 24rem);

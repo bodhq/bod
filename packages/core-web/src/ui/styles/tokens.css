@@ -117,7 +117,7 @@
     --bod-layout-choice-min: 16rem;
     --bod-layout-touch: 44px;
     --bod-layout-inline-action: var(--bod-layout-touch);
-    --bod-shape-subtle: 0px;
+    --bod-shape-subtle: var(--bod-space-2);
     --bod-shape-soft: 16px;
     --bod-shape-round: 24px;
     --bod-shape-inset: max(0px, calc(var(--radius) - 4px));
@@ -435,10 +435,6 @@
   }
   :root[data-corners="subtle"] {
     --radius: var(--bod-shape-subtle);
-    --radius-control: var(--bod-shape-subtle);
-    --radius-menu: var(--bod-shape-subtle);
-    --radius-panel: var(--bod-shape-subtle);
-    --radius-overlay: var(--bod-shape-subtle);
   }
   :root[data-corners="round"] {
     --radius: var(--bod-shape-round);
@@ -456,7 +452,6 @@
       var(--bod-space-1),
       var(--bod-space-5)
     );
-    --menu-inset: var(--bod-space-2);
     /* soustredne plochy pricitaji k polomeru i sirku okraje */
     --radius-track: calc(var(--radius-control) + var(--bod-space-1));
     --radius-group: var(--radius-track);

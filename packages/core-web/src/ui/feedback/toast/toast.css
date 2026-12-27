@@ -93,6 +93,10 @@
     padding-inline-start: var(--bod-space-4);
   }
 
+  .toast-content > .ui-navigation-button {
+    align-self: start;
+  }
+
   .ui-toast[data-type="error"] {
     --feedback-tone: var(--status-destructive);
   }
@@ -122,7 +126,7 @@
   @container (max-width: 20rem) {
     .toast-content {
       gap: var(--bod-space-2);
-      padding-inline: var(--bod-space-3) var(--bod-space-1);
+      padding-inline-start: var(--bod-space-3);
     }
 
     .toast-content > .ui-feedback-icon {

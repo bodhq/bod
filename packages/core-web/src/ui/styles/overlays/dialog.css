@@ -132,8 +132,9 @@
 
   .dialog-heading > .ui-navigation-button {
     flex: 0 0 auto;
+    align-self: start;
     margin-block: calc(-1 * var(--bod-space-2));
-    margin-inline-end: calc(-1 * var(--bod-space-2));
+    margin-inline-end: calc(var(--bod-space-2) - var(--dialog-padding));
   }
 
   .dialog-header {
@@ -201,13 +202,6 @@
     .app-dialog[data-presentation="dialog"]:has(> .dialog-footer:not(:empty)) {
     border-end-start-radius: var(--radius-popover);
     border-end-end-radius: var(--radius-popover);
-  }
-
-  :root[data-corners="round"]
-    .app-dialog:not(.ui-command-palette, .ui-viewer)
-    .dialog-heading
-    > .ui-navigation-button {
-    margin-inline-end: calc(var(--bod-space-2) - var(--dialog-padding));
   }
 
   .dialog-title {

@@ -1,7 +1,8 @@
 @layer components {
   .ui-viewer .dialog-header {
     container: viewer-header / inline-size;
-    padding: var(--bod-space-2) var(--bod-space-3);
+    padding: var(--bod-space-2);
+    padding-inline-start: var(--bod-space-3);
     border: 0;
   }
 

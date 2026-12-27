@@ -17,6 +17,10 @@
     flex: none;
   }
 
+  .ui-select-popup .ui-selection-list {
+    gap: var(--menu-inset);
+  }
+
   .ui-select-list {
     min-height: 0;
     overflow: auto;

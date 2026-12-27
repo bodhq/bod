@@ -123,9 +123,12 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
       const item = el.querySelector(".ui-select-option");
       if (!item) throw new Error("Missing menu option");
       const option = getComputedStyle(item);
+      const list = item.closest(".ui-selection-list");
+      if (!list) throw new Error("Missing option list");
       const icon = el.querySelector(".ui-search-control > svg");
       if (!icon) throw new Error("Missing menu search icon");
       return {
+        spacing: [css.rowGap, getComputedStyle(list).rowGap, css.paddingInlineStart],
         labelInset: parseFloat(option.paddingInlineStart),
         iconInset: parseFloat(getComputedStyle(icon).insetInlineStart),
         outside: parseFloat(css.borderTopLeftRadius),
@@ -135,8 +138,9 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
         curve: css.transitionTimingFunction,
       };
     });
+    expect(metrics.spacing).toEqual(["4px", "4px", "4px"]);
     expect(metrics.labelInset).toBeCloseTo(metrics.iconInset);
-    expect(metrics.outside).toBe(corners === "subtle" ? 0 : metrics.inside + metrics.inset);
+    expect(metrics.outside).toBe(metrics.inside + metrics.inset);
     if (reduction === "none") {
       expect(metrics.time).toContain("0.22s");
       expect(metrics.curve).toContain("cubic-bezier");
@@ -175,7 +179,7 @@ test("data marks follow corners and keep short labels intact at double type", as
     for (const [corners, fontSize, markRadius, trackRadius] of [
       ["soft", "100%", "3px", "12px"],
       ["round", "200%", "4px", "44px"],
-      ["subtle", "100%", "0px", "0px"],
+      ["subtle", "100%", "1px", "4px"],
     ] as const) {
       const metrics = await row.evaluate(
         (element, prefs) => {

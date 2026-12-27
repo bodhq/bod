@@ -18,7 +18,7 @@
   .ui-date-range-content {
     display: flex;
     flex-direction: column;
-    gap: var(--bod-space-1);
+    gap: var(--menu-inset);
     min-height: 0;
     overflow: auto;
     scroll-padding-block: var(--bod-space-2);
@@ -89,12 +89,12 @@
   }
 
   .ui-date-range-heading,
-  .ui-date-range-presets {
+  .ui-date-range-presets,
+  .ui-date-range-footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--bod-space-1);
-    padding-inline: var(--bod-space-2);
+    gap: var(--menu-inset);
   }
 
   .ui-date-range-heading {
@@ -106,15 +106,15 @@
     font-weight: var(--bod-type-semibold);
   }
 
+  .ui-date-range-heading > .ui-navigation-button {
+    align-self: start;
+  }
+
   .ui-date-range-hint {
-    padding: var(--bod-space-1) var(--calendar-gutter) var(--bod-space-2);
+    padding-inline: var(--calendar-gutter);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
     line-height: var(--leading-copy);
-  }
-
-  .ui-date-range-presets {
-    padding-inline: var(--bod-space-1);
   }
 
   .ui-date-range-presets .ui-navigation-button[data-size="default"] {
@@ -133,12 +133,7 @@
   }
 
   .ui-date-range-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--bod-space-2);
     flex-shrink: 0;
-    padding: 0;
   }
 
   .ui-date-range-footer .ui-button {
@@ -155,7 +150,7 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    padding-inline: var(--bod-space-2);
+    padding-inline: var(--calendar-gutter);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
     gap: var(--bod-space-1);
@@ -165,7 +160,6 @@
     display: grid;
     flex-shrink: 0;
     gap: var(--bod-space-2);
-    padding: var(--bod-space-2);
     font-variant-numeric: tabular-nums;
   }
 
@@ -194,11 +188,16 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
     gap: var(--bod-space-3);
-    padding: var(--bod-space-2);
+    padding-block: var(--bod-space-2);
   }
 
   .ui-clock-range fieldset {
     min-width: 0;
+  }
+
+  .ui-clock .ui-field > :is(label, legend),
+  .ui-clock-range legend {
+    padding-inline: var(--calendar-gutter);
   }
 
   .ui-clock-range legend {
@@ -221,6 +220,7 @@
   }
 
   .ui-clock .ui-choice-group[data-layout="grid"] {
+    gap: var(--menu-inset);
     --choice-padding: var(--bod-space-1);
     grid-template-columns: repeat(6, minmax(0, 1fr));
 
@@ -245,8 +245,8 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.8fr) auto;
     align-items: center;
-    gap: var(--bod-space-1);
-    padding-block: var(--bod-space-2);
+    gap: var(--menu-inset);
+    padding-block-end: var(--menu-inset);
   }
 
   .ui-calendar-navigation .ui-field {

@@ -13,8 +13,7 @@
 
   .ui-command-palette .dialog-header {
     position: absolute;
-    inset-block-start: calc(var(--bod-space-2) + var(--control-size) / 2);
-    translate: 0 -50%;
+    inset-block-start: var(--bod-space-2);
     inset-inline-end: var(--bod-space-2);
     z-index: 1;
     padding: 0;
