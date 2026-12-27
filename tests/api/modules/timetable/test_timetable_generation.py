@@ -1,10 +1,12 @@
 from uuid import UUID, uuid4
 
-from bod_timetable.generation.service import _claim, _execute, _worker_stop
+import pytest
+from bod_timetable.generation.service import _claim, _execute
 
 from tests.api.factories.timetable import publish, setup_plan
 
 
+@pytest.mark.usefixtures("manual_generation_worker")
 def test_generation_worker_acceptance_and_published_student_schedule(
     api, teacher, student, engine
 ):
@@ -39,7 +41,6 @@ def test_generation_worker_acceptance_and_published_student_schedule(
     assert response.status_code == 202, response.text
     run_id = response.json()["id"]
     worker_id = uuid4()
-    _worker_stop.clear()
     assert _claim(engine, worker_id) == UUID(run_id)
     _execute(engine, worker_id, UUID(run_id))
     run_url = f"/api/v1/timetable/generation-runs/{run_id}"

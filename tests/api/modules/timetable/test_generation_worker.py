@@ -1,6 +1,7 @@
 from threading import Event
 from uuid import UUID, uuid4
 
+import pytest
 from bod_timetable.generation.process import _solve_job
 from bod_timetable.generation.service import _claim
 
@@ -20,6 +21,7 @@ class WorkerMessages:
         self.closed = True
 
 
+@pytest.mark.usefixtures("manual_generation_worker")
 def test_solver_worker_reports_real_candidate_through_its_channel(
     api, teacher, student, engine
 ):
@@ -66,6 +68,7 @@ def test_solver_worker_reports_missing_job_without_leaking_channel(engine):
     ]
 
 
+@pytest.mark.usefixtures("manual_generation_worker")
 def test_solver_places_unassigned_lessons_in_room_outside_teacher_absence(
     api, teacher, student, engine
 ):

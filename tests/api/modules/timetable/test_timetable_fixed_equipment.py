@@ -185,8 +185,9 @@ def test_equipment_requirements_reject_unknown_nonpositive_and_inactive_types(
     assert inactive.json()["error"]["reason"] == "assignment_equipment_inactive"
 
 
+@pytest.mark.usefixtures("manual_generation_worker")
 def test_generator_respects_fixed_equipment_quantities(api, teacher, student, engine):
-    from bod_timetable.generation.service import _claim, _execute, _worker_stop
+    from bod_timetable.generation.service import _claim, _execute
 
     schema = engine.get_execution_options().get("schema_translate_map", {}).get(None)
     if schema:
@@ -212,7 +213,6 @@ def test_generator_respects_fixed_equipment_quantities(api, teacher, student, en
     assert response.status_code == 202, response.text
     run_id = UUID(response.json()["id"])
     worker_id = uuid4()
-    _worker_stop.clear()
     assert _claim(engine, worker_id) == run_id
     _execute(engine, worker_id, run_id)
     path = "/api/v1/timetable/generation-runs/" + str(run_id)
