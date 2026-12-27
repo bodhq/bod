@@ -177,7 +177,6 @@
     flex: none;
     justify-content: flex-start;
     text-align: start;
-    gap: var(--control-gap);
   }
 
   .ui-menu-action[data-tone="danger"] {

@@ -63,15 +63,24 @@
     overflow: hidden;
   }
 
-  /* filtr je zahlavi otevreneho vyberu, dve sousedni obruby by ukazovaly dva fokusy */
+  /* hledani je soucast nabidky, akcent zustava u zvolene hodnoty */
   .ui-select-popup > .ui-search-control > .ui-control {
-    background: transparent;
+    background: var(--theme-surface-200);
     border-color: transparent;
     box-shadow: none;
   }
 
   .ui-select-popup > .ui-search-control > .ui-control:focus {
-    background: var(--control-halo);
+    border-color: var(--theme-border-strong);
+  }
+
+  /* sipkami zustava kurzor v poli, Enter uz potvrzuje oznaceny radek */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-high-contrast="true"])
+      .ui-select-popup:has(.ui-select-option[data-highlighted])
+      .ui-control[aria-activedescendant]:not([aria-activedescendant=""]):focus-visible {
+      outline-color: transparent;
+    }
   }
 
   /* plocha volba v navigaci, formularova pole sdileji aktivni stav v input.css */

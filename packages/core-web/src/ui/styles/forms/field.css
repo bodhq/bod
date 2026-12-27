@@ -117,7 +117,7 @@
   .ui-field > label,
   .ui-field > legend,
   .switch-field label {
-    color: var(--color-text-primary);
+    color: var(--color-text-secondary);
     font-weight: var(--bod-type-semibold);
     letter-spacing: var(--tracking-label);
   }

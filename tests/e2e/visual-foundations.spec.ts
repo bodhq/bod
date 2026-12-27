@@ -123,7 +123,11 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
       const item = el.querySelector(".ui-select-option");
       if (!item) throw new Error("Missing menu option");
       const option = getComputedStyle(item);
+      const icon = el.querySelector(".ui-search-control > svg");
+      if (!icon) throw new Error("Missing menu search icon");
       return {
+        labelInset: parseFloat(option.paddingInlineStart),
+        iconInset: parseFloat(getComputedStyle(icon).insetInlineStart),
         outside: parseFloat(css.borderTopLeftRadius),
         inside: parseFloat(option.borderTopLeftRadius),
         inset: parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth),
@@ -131,11 +135,23 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
         curve: css.transitionTimingFunction,
       };
     });
+    expect(metrics.labelInset).toBeCloseTo(metrics.iconInset);
     expect(metrics.outside).toBe(corners === "subtle" ? 0 : metrics.inside + metrics.inset);
     if (reduction === "none") {
       expect(metrics.time).toContain("0.22s");
       expect(metrics.curve).toContain("cubic-bezier");
     } else expect(metrics.time).toBe("0s");
+    await page.keyboard.press("ArrowDown");
+    const search = menu.getByRole("combobox");
+    const option = menu.locator(".ui-select-option[data-highlighted]");
+    await expect(search).toBeFocused();
+    await expect(search).toHaveAttribute("aria-activedescendant", /.+/);
+    await expect(option).toHaveAttribute(
+      "id",
+      (await search.getAttribute("aria-activedescendant")) ?? "",
+    );
+    await expect(search).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+    await expect(option).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await page.keyboard.press("Enter");

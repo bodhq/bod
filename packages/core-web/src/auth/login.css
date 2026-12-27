@@ -84,7 +84,6 @@
   }
 
   .login-step {
-    --navigation-action-color: var(--color-text-primary);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--bod-space-3);
@@ -214,6 +213,7 @@
 
   .login-recovery > .ui-navigation-button[data-size] {
     flex: 1 1 max-content;
+    font-size: var(--bod-type-navigation);
   }
 
   @container (width < 20rem) {

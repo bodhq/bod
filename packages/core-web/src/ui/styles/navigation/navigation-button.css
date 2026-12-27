@@ -22,6 +22,18 @@
     min-inline-size: var(--bod-layout-touch);
   }
 
+  /* text polozky zacina na stejne ose jako lupa ve filtru */
+  .nav-link:is(.ui-select-option, .ui-command-item, .ui-menu-action) {
+    padding-inline: var(--field-icon-inset);
+    gap: var(--control-gap);
+    min-height: var(--control-size);
+    font-size: var(--bod-type-navigation);
+    font-weight: var(--bod-type-medium);
+    --navigation-action-color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+    cursor: var(--cursor-link, pointer);
+  }
+
   /* u pole odsazujeme jen podklad a fokus, dotykovy cil zustava cely */
   :is(.ui-field-action, .ui-password-control) > .ui-navigation-button[data-size] {
     isolation: isolate;

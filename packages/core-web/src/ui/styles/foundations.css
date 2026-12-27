@@ -15,6 +15,25 @@
     --space-section-mobile: min(var(--section-gap), var(--content-gap) + var(--bod-space-1));
   }
 
+  /* ikony meri od vnejsi hrany pole, vcetne mista pro dotyk */
+  :where(
+    .ui-control,
+    .ui-search-control,
+    .ui-password-control,
+    .ui-select-popup,
+    .ui-menu-action,
+    .ui-command-item
+  ) {
+    --field-edge: 1px;
+    --field-icon-inset: max(
+      var(--control-padding-x) +
+      var(--field-edge),
+      (var(--bod-layout-touch) - var(--icon-control)) /
+      2
+    );
+    --field-action-size: calc(2 * var(--field-icon-inset) + var(--icon-control));
+  }
+
   /* pouze standardni piktogramy Lucide, vlastni kresby a loga maji sve meritko */
   :where(svg.lucide[width="16"][height="16"]) {
     --glyph-size: var(--icon-inline);

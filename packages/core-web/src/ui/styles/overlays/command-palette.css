@@ -106,15 +106,6 @@
     }
   }
 
-  .ui-command-item {
-    cursor: var(--cursor-link, pointer);
-    min-height: var(--bod-layout-touch);
-    font-size: var(--bod-type-navigation);
-    font-weight: var(--bod-type-medium);
-    color: var(--color-text-primary);
-    overflow-wrap: anywhere;
-  }
-
   .ui-command-item > svg {
     color: var(--color-text-secondary);
   }
