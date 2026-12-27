@@ -297,3 +297,47 @@ test("login reserves equal gaps above and below both inputs", async ({ page }) =
     expect(await geometry()).toEqual(initial);
   }
 });
+
+test("raised actions move only the face and label, then recover after interruption", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/login");
+  const button = page.locator('.login-fields button[type="submit"]').first();
+  await button.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const position = () =>
+    button.evaluate((el) => {
+      const y = (style: CSSStyleDeclaration) => new DOMMatrixReadOnly(style.transform).m42;
+      const label = el.querySelector(".button-content");
+      if (!label) throw new Error("Missing button label");
+      return {
+        face: y(getComputedStyle(el, "::before")),
+        edge: y(getComputedStyle(el, "::after")),
+        label: y(getComputedStyle(label)),
+        top: el.getBoundingClientRect().top,
+      };
+    });
+  const rest = await position();
+  expect(rest.edge).toBeGreaterThan(0);
+  await button.hover();
+  await expect.poll(async () => (await position()).face).toBeLessThan(0);
+  await page.mouse.down();
+  await expect.poll(async () => (await position()).face).toBeCloseTo(rest.edge);
+  const pressed = await position();
+  expect(pressed.label - rest.label).toBeCloseTo(rest.edge);
+  expect(pressed.top).toBe(rest.top);
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await expect.poll(position).toEqual(rest);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await button.hover();
+  await expect.poll(position).toEqual(rest);
+  await button.focus();
+  await page.keyboard.down("Space");
+  await expect.poll(async () => (await position()).face).toBeCloseTo(rest.edge);
+  await page.keyboard.press("Tab");
+  await page.keyboard.up("Space");
+  await page.mouse.move(1, 1);
+  await expect.poll(position).toEqual(rest);
+});
