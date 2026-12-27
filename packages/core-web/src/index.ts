@@ -22,6 +22,7 @@ export { createAccount } from "./access/api";
 export { type AccountChoice, ActiveAccountSearch } from "./access/components/ActiveAccountSearch";
 export { IssuedCredentials } from "./access/components/IssuedCredentials";
 export { accountIdentityQuery, useAccountIdentity } from "./access/hooks/useAccountIdentity";
+export { avatarAccept } from "./account/avatar-policy";
 export {
   AccountMessageAction,
   type AccountMessageProps,
@@ -174,6 +175,7 @@ export { toast } from "./ui/feedback/toast";
 export { Toaster } from "./ui/feedback/toast/Toaster";
 export { Checkbox } from "./ui/forms/Checkbox";
 export { ChoiceGroup } from "./ui/forms/ChoiceGroup";
+export { FileInput } from "./ui/forms/FileInput";
 export { FormActions, SaveBar } from "./ui/forms/FormActions";
 export { FormFeedback } from "./ui/forms/FormFeedback";
 export { Input } from "./ui/forms/Input";
@@ -219,6 +221,7 @@ export interface ModuleExtensions extends CoreExtensions {}
 export interface TranslationCatalogs {
   core: typeof import("./i18n").cs;
 }
+
 export type { Locale, MessageReference } from "./i18n/runtime";
 export type { NotificationPresentation } from "./notifications/presentation";
 

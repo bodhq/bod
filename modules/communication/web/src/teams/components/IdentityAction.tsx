@@ -3,10 +3,12 @@ import type { ChannelRead, TeamRead } from "@bod/api-client";
 import {
   Avatar,
   AvatarCropDialog,
+  avatarAccept,
   Button,
   Checkbox,
   Dialog,
   ErrorState,
+  FileInput,
   FormActions,
   Input,
   NavigationButton,
@@ -115,16 +117,7 @@ function IdentityDialog({ team, channel, onClose }: Identity & { onClose: () => 
         {!channel && (
           <div className="page-actions">
             <Avatar name={name} src={image} />
-            <input
-              ref={input}
-              hidden
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => {
-                setFile(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
+            <FileInput ref={input} accept={avatarAccept} onFiles={([file]) => setFile(file)} />
             <Button
               variant="secondary"
               disabled={actions.isPending}

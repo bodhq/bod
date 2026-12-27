@@ -10,6 +10,7 @@ import {
   DisclosureSummary,
   EmptyState,
   ErrorState,
+  FileInput,
   Input,
   LoadMore,
   NavigationButton,
@@ -301,14 +302,10 @@ export function SchoolPlanEditor({
           )}
         </>
       )}
-      <input
+      <FileInput
         ref={file}
-        type="file"
         accept="application/json,.json"
-        hidden
-        onChange={async (event) => {
-          const input = event.currentTarget;
-          const chosen = input.files?.[0];
+        onFiles={async ([chosen]) => {
           if (!chosen) return;
           try {
             if (chosen.size > 2_000_000) throw new Error(t("plan.fileTooLarge"));
@@ -317,8 +314,6 @@ export function SchoolPlanEditor({
             setSelected([]);
           } catch (cause) {
             setError(cause instanceof Error ? cause.message : t("plan.invalidFile"));
-          } finally {
-            input.value = "";
           }
         }}
       />

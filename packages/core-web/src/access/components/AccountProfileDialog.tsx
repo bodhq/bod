@@ -12,6 +12,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
+import { avatarAccept, avatarDetails, avatarError } from "../../account/avatar-policy";
 import { AvatarCropDialog } from "../../account/components/AvatarCropDialog";
 import { apiClient } from "../../api/client";
 import { apiData, apiVoid } from "../../api/result";
@@ -96,9 +97,8 @@ export function AccountProfileDialog({
           }),
         );
       }
-      if (file.size > 5 * 1024 * 1024) throw new Error(t("profile.photoSizeError"));
-      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-        throw new Error(t("profile.photoTypeError"));
+      const error = avatarError(file);
+      if (error) throw new Error(error);
       return apiData(
         await uploadAvatarApiV1UsersUserIdAvatarPut({
           client: apiClient,
@@ -145,18 +145,16 @@ export function AccountProfileDialog({
           <Input
             type="file"
             label={t("access.uploadPhoto")}
-            description={t("access.photoDescription")}
-            accept="image/png,image/jpeg,image/webp"
+            description={t("access.photoDescription", avatarDetails())}
+            accept={avatarAccept}
             disabled={photo.isPending || model.updateAccount.isPending}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
               if (!file) return;
-              setPhotoError("");
-              if (file.size > 5 * 1024 * 1024) setPhotoError(t("profile.photoSizeError"));
-              else if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-                setPhotoError(t("profile.photoTypeError"));
-              else setCropping(file);
+              const error = avatarError(file);
+              setPhotoError(error ?? "");
+              if (!error) setCropping(file);
             }}
           />
           {avatar.avatar_kind === "uploaded" && (

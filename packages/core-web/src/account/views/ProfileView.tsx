@@ -12,6 +12,7 @@ import { ProfileCard } from "../../ui/feedback/ProfilePreview";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { toast } from "../../ui/feedback/toast";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { FileInput } from "../../ui/forms/FileInput";
 import { FormActions } from "../../ui/forms/FormActions";
 import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
@@ -21,6 +22,7 @@ import { Panel } from "../../ui/layout/Panel";
 import { SettingRow } from "../../ui/layout/Settings";
 import { SubNavigation } from "../../ui/navigation/SubNavigation";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
+import { avatarAccept, avatarError } from "../avatar-policy";
 import { AvatarCropDialog } from "../components/AvatarCropDialog";
 import { ContactVerification } from "../components/ContactVerification";
 import { useLanguageSettings } from "../hooks/useLanguageSettings";
@@ -77,20 +79,15 @@ export default function ProfileView() {
                 <Camera className="size-4" aria-hidden="true" />
                 {t("profile.changePhoto")}
               </Button>
-              <input
+              <FileInput
                 ref={fileInput}
-                hidden
                 aria-label={t("profile.photo")}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept={avatarAccept}
                 disabled={uploadAvatar.isPending || deleteAvatar.isPending}
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
+                onFiles={([file]) => {
                   if (!file) return;
-                  if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
-                  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-                    return toast.error(t("profile.photoTypeError"));
+                  const error = avatarError(file);
+                  if (error) return toast.error(error);
                   setPhotoFile(file);
                 }}
               />

@@ -27,7 +27,29 @@ const extensions = formats.flatMap((format) => format.extensions);
 if (new Set(extensions).size !== extensions.length) {
   throw new Error("Ambiguous attachment extension in OpenAPI.");
 }
+
+// Obě cesty používají stejný výběr a ořez. Rozdílný kontrakt musí řešit klient explicitně.
+function avatarPolicy(path) {
+  const body = spec.paths[path].put.requestBody.content;
+  const types = Object.keys(body).sort();
+  const limit = body[types[0]]?.schema?.["x-maxSizeBytes"];
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit <= 0 ||
+    types.some(
+      (type) => !type.startsWith("image/") || body[type].schema?.["x-maxSizeBytes"] !== limit,
+    )
+  ) {
+    throw new Error(`Invalid avatar metadata: ${path}`);
+  }
+  return { types, limit };
+}
+
+const avatar = avatarPolicy("/api/v1/users/me/avatar");
+if (JSON.stringify(avatar) !== JSON.stringify(avatarPolicy("/api/v1/users/{user_id}/avatar"))) {
+  throw new Error("Avatar upload contracts differ.");
+}
 writeFileSync(
   new URL("./src/media-formats.gen.ts", import.meta.url),
-  `export const attachmentFormats = ${JSON.stringify(formats, null, 2)} as const;\n`,
+  `export const attachmentFormats = ${JSON.stringify(formats, null, 2)} as const;\nexport const avatarUpload = ${JSON.stringify(avatar, null, 2)} as const;\n`,
 );

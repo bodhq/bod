@@ -6,6 +6,7 @@ import {
   DetailList,
   DetailSection,
   ErrorState,
+  FileInput,
   FormGrid,
   Input,
   PanelToolbar,
@@ -129,16 +130,12 @@ export function ImportData({
           {t("import.template")}
         </Button>
       </PanelToolbar>
-      <input
+      <FileInput
         ref={picker}
-        hidden
-        type="file"
         accept=".csv,.tsv,text/csv,text/tab-separated-values"
         disabled={m.pending}
-        onChange={(event) => {
-          const selected = event.target.files?.[0];
-          event.target.value = "";
-          if (selected) m.file.mutate(selected);
+        onFiles={([file]) => {
+          if (file) m.file.mutate(file);
         }}
       />
       {m.file.isError ? (

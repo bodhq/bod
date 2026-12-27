@@ -43,6 +43,20 @@ import { registryHref } from "../../workspace/school-navigation";
 import { useClassRoster } from "../hooks/useClassRoster";
 import { EnrollmentPage } from "./EnrollmentPage";
 
+function RosterLoading() {
+  return (
+    <LoadingState
+      placeholder={
+        <ul className="ui-plain-list">
+          <RecordRow pending />
+          <RecordRow pending />
+          <RecordRow pending />
+        </ul>
+      }
+    />
+  );
+}
+
 export function ClassRoster({
   classroom,
   initialSearch,
@@ -106,15 +120,7 @@ export function ClassRoster({
     return (
       <Panel stack>
         <PanelHeader title={t("roster.title")} />
-        <LoadingState
-          placeholder={
-            <ul className="ui-plain-list">
-              <RecordRow pending />
-              <RecordRow pending />
-              <RecordRow pending />
-            </ul>
-          }
-        />
+        <RosterLoading />
       </Panel>
     );
   if (years.isError)
@@ -195,15 +201,7 @@ export function ClassRoster({
         />
       )}
       {context.isPending ? (
-        <LoadingState
-          placeholder={
-            <ul className="ui-plain-list">
-              <RecordRow pending />
-              <RecordRow pending />
-              <RecordRow pending />
-            </ul>
-          }
-        />
+        <RosterLoading />
       ) : context.isError ? (
         <ErrorState error={context.error} onRetry={() => context.refetch()} />
       ) : !rows.length && (studentSearch || group) ? (

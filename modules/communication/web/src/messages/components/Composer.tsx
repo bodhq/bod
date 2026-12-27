@@ -5,6 +5,7 @@ import {
   Button,
   EmojiPicker,
   ErrorState,
+  FileInput,
   LoadingState,
   mediaAccept,
   mediaImageAccept,
@@ -373,17 +374,7 @@ export function Composer({
           </span>
         </fieldset>
       )}
-      <input
-        ref={fileInput}
-        hidden
-        type="file"
-        multiple
-        accept={mediaAccept}
-        onChange={(event) => {
-          acceptFiles(Array.from(event.target.files ?? []));
-          event.target.value = "";
-        }}
-      />
+      <FileInput ref={fileInput} multiple accept={mediaAccept} onFiles={acceptFiles} />
       <div className="communication-compose-line ui-composer-field">
         {enabled && (
           <ComposerMenu

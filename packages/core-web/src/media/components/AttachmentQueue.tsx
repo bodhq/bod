@@ -2,6 +2,7 @@ import { Paperclip } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { FileInput } from "../../ui/forms/FileInput";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import {
   mediaAccept,
@@ -103,18 +104,13 @@ export function AttachmentPicker({
   );
   return (
     <div className="media-picker">
-      <input
+      <FileInput
         ref={input}
-        hidden
-        type="file"
         multiple={multiple}
         disabled={disabled}
         accept={mediaAccept}
         aria-label={label}
-        onChange={(event) => {
-          select(Array.from(event.currentTarget.files ?? []));
-          event.currentTarget.value = "";
-        }}
+        onFiles={select}
       />
       <NavigationButton
         size="default"
