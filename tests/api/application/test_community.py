@@ -55,6 +55,8 @@ def test_community_view_is_bound_to_school_plan_account_and_role(
         assert api.get(path).json() == []
     permit()
     for changes in (
+        {"modules": [{**module, "publisher": "other", "official": True}]},
+        {"modules": [{**module, "official": True}]},
         {"modules": [{**module, "title": "Knihovna\n"}]},
         {"modules": [{**module, "title": "Kni\u200bhovna"}]},
         {"school": "f" * 64},

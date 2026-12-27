@@ -11941,6 +11941,50 @@
             "title": "Id",
             "type": "string"
           },
+          "official": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "record_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary_access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "maxLength": 160,
             "minLength": 1,
@@ -46149,6 +46193,179 @@
           "unavailability"
         ],
         "title": "SubstitutionWorkSummary",
+        "type": "object"
+      },
+      "SummaryAccess": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expires_at"
+        ],
+        "title": "SummaryAccess",
+        "type": "object"
+      },
+      "SummaryDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Approval",
+            "type": "string"
+          },
+          "module": {
+            "pattern": "^[a-z][a-z0-9_]{0,99}$",
+            "title": "Module",
+            "type": "string"
+          },
+          "plan": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan",
+            "type": "string"
+          },
+          "revoke": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoke"
+          },
+          "version": {
+            "maxLength": 40,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval",
+          "module",
+          "version",
+          "plan",
+          "revoke"
+        ],
+        "title": "SummaryDecision",
+        "type": "object"
+      },
+      "SummaryExecution": {
+        "additionalProperties": false,
+        "properties": {
+          "access_id": {
+            "format": "uuid",
+            "title": "Access Id",
+            "type": "string"
+          },
+          "approval": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Approval",
+            "type": "string"
+          },
+          "module": {
+            "pattern": "^[a-z][a-z0-9_]{0,99}$",
+            "title": "Module",
+            "type": "string"
+          },
+          "plan": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 40,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval",
+          "module",
+          "version",
+          "plan",
+          "access_id"
+        ],
+        "title": "SummaryExecution",
+        "type": "object"
+      },
+      "SummaryOffer": {
+        "properties": {
+          "approval": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Approval",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "izo": {
+            "pattern": "^[0-9]{9}$",
+            "title": "Izo",
+            "type": "string"
+          },
+          "plan": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan",
+            "type": "string"
+          },
+          "profile": {
+            "pattern": "^[a-z][a-z0-9_]{0,99}$",
+            "title": "Profile",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duration_minutes",
+          "plan",
+          "approval",
+          "izo",
+          "profile",
+          "start",
+          "end"
+        ],
+        "title": "SummaryOffer",
+        "type": "object"
+      },
+      "SummaryResult": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "empty",
+              "overlap",
+              "disjoint"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SummaryResult",
         "type": "object"
       },
       "SystemPostRead": {
@@ -164784,6 +165001,174 @@
           }
         },
         "summary": "Community Form",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/system/community/record-summary": {
+      "post": {
+        "operationId": "check_record_summary_api_v1_system_community_record_summary_post",
+        "parameters": [
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummaryExecution"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Record Summary",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/system/community/record-summary/access": {
+      "post": {
+        "operationId": "decide_summary_access_api_v1_system_community_record_summary_access_post",
+        "parameters": [
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummaryDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SummaryAccess"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Decide Summary Access Api V1 System Community Record Summary Access Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Summary Access",
         "tags": [
           "system"
         ]

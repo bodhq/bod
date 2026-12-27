@@ -817,3 +817,58 @@ pro nesenzitivní vstupy bez vedlejších účinků. Nezadávejte školní expor
    Při nedostupnosti služby ověřte její stav, přesnou verzi, oprávnění
    soketu a aktuálnost podpisů. Časový limit reverzní proxy musí pokrýt
    i dobu spuštění kontejneru. Neopakujte automaticky odeslané požadavky.
+
+### Kontrola zařazení žáků ve více částech školy
+
+Volitelné místní rozhraní `record-summary.v1` vyžaduje aktivní modul Škola,
+schválené vydání podporující tuto úlohu a službu se soketem popsanou výše.
+Oprávnění `run_form` povoluje pouze formulář. Pro kontrolu souhrnu přidejte do
+jednoho pravidla v `grants` pro konkrétní účet, roli a modul následující položku.
+Příklad obsahuje fiktivní IZO. Přesný identifikátor profilu a jeho období
+ověřte u poskytovatele dat.
+
+```json
+{
+  "record_summary": {
+    "version": "0.1.0",
+    "izo": "000000001",
+    "profile": "sample",
+    "start": "2026-01-01",
+    "end": "2026-06-30"
+  }
+}
+```
+
+Uživatel potřebuje současně `school.manage`, `registry.manage` a právo
+uvedené v pravidle. Více odpovídajících souhrnů pro tentýž modul kontrolu
+zablokuje. Platnost věty musí zasahovat do období včetně krajních dat.
+Opravenou větu nahrazuje její nová verze, i když se přesunula mimo období.
+
+Po aktualizaci školního nástroje obnovte místní přehled. Starší přehled
+bez vydavatele stále zobrazí balíčky, ale neumožní kontrolu souhrnu.
+Nejprve aktualizujte API a web, potom službu registru. Předchozí API
+může odmítnout nová pole přehledu. Při návratu obnovte odpovídající verzi
+služby a přehled znovu vytvořte ze schválené sestavy.
+
+1. Na kartě **Komunita** zkontrolujte vydavatele, IZO, profil a období.
+   Označení oficiálního rozšíření vyžaduje samostatný klíč organizace
+   ve školním nástroji. Samo o sobě nezvyšuje oprávnění.
+2. Zvolte **Povolit na 15 min**. Souhlas je vázaný na právě přihlášeného
+   uživatele, jeho relaci, roli a nabídku. Kontrola se sama nespustí.
+3. Zvolte **Zkontrolovat souhrn**. Do konce platnosti lze kontrolu opakovat.
+   Po vypršení platnosti nebo změně nabídky je třeba nový souhlas.
+4. Volbou **Odvolat přístup** zrušíte povolení v této relaci. Pro zákaz
+   dalších souhlasů odeberte pravidlo na straně školy.
+
+Při spuštění místně předáte počty platných vět,
+jedinečných žáků a dvojic žák–část. Malé počty mohou být citlivé.
+Vyhodnoťte účel a rozsah před povolením. Modul nedostane IZO, data období,
+identifikátory osob ani obsah vět. Výsledek modulu je orientační.
+Prázdný výsledek může znamenat také nesprávně zvolený profil.
+
+Souhlas a jeho odvolání zaznamenávají události `community.summary_allowed`
+a `community.summary_revoked`. Dočasné povolení používá existující úložiště
+plánů operací. Změna pravidla `record_summary` vyžaduje obnovení nabídky. Při změně oprávnění nebo vět během výpočtu BOD výsledek
+nevydá. Již předané počty nelze vzít zpět. Záznamy `registry.summary_requested`
+a `registry.summary_completed` umožňují rozlišit požadavek a dokončení.
+Schválení kontroly nezakládá oprávnění ke stažení XML.
