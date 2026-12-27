@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from bod_core.modules import installed
 from bod_core.operations.service import digest
 from bod_core.users.avatar_storage import LocalAvatarStorage
 from bod_core.users.models import utcnow
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, SQLModel
@@ -190,6 +192,43 @@ def snapshot(db: Session) -> dict[str, Any]:
     }
 
 
+class RecoveryDrill(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    recovery_point_at: AwareDatetime
+    incident_at: AwareDatetime
+    rpo_seconds: int | None = Field(default=None, ge=0)
+    rto_seconds: int | None = Field(default=None, ge=0)
+
+
+def assess_recovery(
+    drill: RecoveryDrill,
+    baseline: dict[str, Any],
+    started: datetime,
+    finished: datetime,
+) -> dict[str, Any]:
+    # The source was frozen before its inventory and remained offline through
+    # the backup. Never infer the restore point from the last audit event.
+    captured = datetime.fromisoformat(baseline["finished_at"])
+    if not (
+        captured <= drill.recovery_point_at <= drill.incident_at <= started <= finished
+    ):
+        raise ValueError("Časy zkoušky na sebe nenavazují.")
+    age = (drill.incident_at - drill.recovery_point_at).total_seconds()
+    elapsed = (finished - drill.incident_at).total_seconds()
+    return {
+        **drill.model_dump(mode="json"),
+        "recovery_point_age_seconds": age,
+        "seconds_to_verified_inventory": elapsed,
+        "within_rpo": age <= drill.rpo_seconds
+        if drill.rpo_seconds is not None
+        else None,
+        "inventory_within_rto": (
+            elapsed <= drill.rto_seconds if drill.rto_seconds is not None else None
+        ),
+        "service_availability_verified": False,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Porovná databázi a soubory v odstavené instalaci bez zápisu."
@@ -200,7 +239,20 @@ def main() -> None:
         type=Path,
         help="Nezávislý registr otisků dokončených údržeb auditu (pole JSON).",
     )
+    parser.add_argument(
+        "--recovery-drill",
+        type=Path,
+        help="Časy zkoušky obnovy a volitelné cíle RPO a RTO v JSON.",
+    )
     args = parser.parse_args()
+    drill = None
+    if args.recovery_drill:
+        if not args.compare:
+            parser.error("Zkouška obnovy vyžaduje původní protokol --compare.")
+        try:
+            drill = RecoveryDrill.model_validate_json(args.recovery_drill.read_bytes())
+        except (OSError, ValueError):
+            parser.error("Neplatné podklady pro zkoušku obnovy.")
     started = utcnow()
     try:
         with Session(engine) as db:
@@ -249,6 +301,17 @@ def main() -> None:
                     if previous.get(name) != current[section].get(name)
                 )
         report["ok"] = report["ok"] and not changed
+        if drill and report["ok"]:
+            try:
+                metrics = assess_recovery(drill, baseline, started, utcnow())
+            except (KeyError, TypeError, ValueError):
+                parser.error("Zkontrolujte pořadí časů a časová pásma zkoušky.")
+            report["recovery_drill"] = metrics
+            if (
+                metrics["within_rpo"] is False
+                or metrics["inventory_within_rto"] is False
+            ):
+                report.update(ok=False, reason="recovery_target_exceeded")
     report["started_at"] = started.isoformat()
     report["finished_at"] = utcnow().isoformat()
     print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))

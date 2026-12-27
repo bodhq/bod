@@ -68,3 +68,34 @@ def test_restore_detects_content_changes_at_equal_counts_and_sizes(engine, teach
             media = report["inventory"]["media"]
             assert media["damaged_attachments"] == int(not missing)
             assert media["unavailable_attachments"] == int(missing)
+
+
+def test_recovery_drill_measures_age_and_inventory_without_assuming_school_targets():
+    from server.scripts.check_restore import RecoveryDrill, assess_recovery
+
+    point = utcnow()
+    incident = point + timedelta(seconds=15)
+    finish = incident + timedelta(seconds=30)
+    baseline = {"finished_at": point.isoformat()}
+    drill = RecoveryDrill(recovery_point_at=point, incident_at=incident)
+    report = assess_recovery(drill, baseline, incident, finish)
+    assert report["recovery_point_age_seconds"] == 15
+    assert report["seconds_to_verified_inventory"] == 30
+    assert report["within_rpo"] is report["inventory_within_rto"] is None
+    assert not report["service_availability_verified"]
+    limits = drill.model_copy(update={"rpo_seconds": 15, "rto_seconds": 30})
+    report = assess_recovery(limits, baseline, incident, finish)
+    assert report["within_rpo"] and report["inventory_within_rto"]
+    delayed = limits.model_copy(update={"incident_at": incident + timedelta(seconds=1)})
+    report = assess_recovery(delayed, baseline, finish, finish + timedelta(seconds=2))
+    assert not report["within_rpo"] and not report["inventory_within_rto"]
+    with pytest.raises(ValueError):
+        assess_recovery(drill, baseline, point, finish)
+    with pytest.raises(ValueError):
+        assess_recovery(drill, {"finished_at": finish.isoformat()}, incident, finish)
+    with pytest.raises(ValueError):
+        RecoveryDrill(
+            recovery_point_at=point.replace(tzinfo=None), incident_at=incident
+        )
+    with pytest.raises(ValueError):
+        RecoveryDrill(recovery_point_at=point, incident_at=incident, rto_seconds=-1)
