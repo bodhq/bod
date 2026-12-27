@@ -3,12 +3,14 @@
 import json
 import os
 import sys
+import tomllib
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from coverage import Coverage, CoverageData
 
+from scripts.coverage_policy import MAIN_MINIMUM, main_required
 from tests.api.support.partition import selection_id
 
 
@@ -46,7 +48,7 @@ def selection_count(folder: Path) -> int:
 
 def combined_percent(folder: Path) -> float:
     with TemporaryDirectory() as work:
-        result = Coverage(data_file=str(Path(work) / ".coverage"))
+        result = Coverage(data_file=str(Path(work) / ".coverage"), config_file=False)
         for name in ("even", "odd"):
             path = folder / f"coverage.{name}"
             if not path.is_file():
@@ -57,6 +59,18 @@ def combined_percent(folder: Path) -> float:
                 raise ValueError(f"Prázdné měření API {name}.")
             result.get_data().update(data)
         return result.report(file=StringIO())
+
+
+def require_coverage(percent: float) -> None:
+    config = Path(__file__).resolve().parents[3] / "pyproject.toml"
+    report = tomllib.loads(config.read_text())["tool"]["coverage"]["report"]
+    minimum = report["fail_under"]
+    if not 0 < minimum <= 100:
+        raise ValueError("Chybí platná dolní hranice pokrytí API.")
+    if main_required():
+        minimum = max(minimum, MAIN_MINIMUM)
+    if not percent >= minimum:
+        raise ValueError(f"Pokrytí API {percent:.2f} % nedosáhlo minima {minimum} %.")
 
 
 if __name__ == "__main__":
@@ -71,3 +85,7 @@ if __name__ == "__main__":
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(summary).open("a") as out:
             print(message, file=out)
+    try:
+        require_coverage(percent)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None

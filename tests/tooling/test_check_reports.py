@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import sys
 import unittest
@@ -11,6 +12,28 @@ from scripts import check_reports, checks
 
 
 class ReportTests(unittest.TestCase):
+    def test_incomplete_web_coverage_fails_even_with_a_total(self):
+        summary = Path("summary.json")
+        root = Path.cwd()
+        report = {"total": {}}
+        for source in [
+            "apps/web/src/main.ts",
+            "packages/core-web/src/view.tsx",
+            "modules/demo/web/src/index.ts",
+        ]:
+            path = root / source
+            path.parent.mkdir(parents=True)
+            path.touch()
+            report[str(path)] = {}
+        (root / "apps/web/src/env.d.ts").touch()
+        summary.write_text(json.dumps(report))
+        self.assertTrue(check_reports.complete_web_coverage(root, summary))
+        del report[str(path)]
+        summary.write_text(json.dumps(report))
+        self.assertFalse(check_reports.complete_web_coverage(root, summary))
+        summary.unlink()
+        self.assertFalse(check_reports.complete_web_coverage(root, summary))
+
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -127,6 +150,20 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Celkem 2, neúspěšných 1, přeskočených 1", text)
         self.assertIn("test_bad", text)
         self.assertNotIn("private-value", text)
+
+    def test_web_coverage_failure_reports_the_metric_and_limit(self):
+        report = check_reports.TestReport(checks.MESSAGES, checks.safe_text)
+        count = report.web_notices(
+            io.BytesIO(
+                b"ERROR: Coverage for lines (19.44%) "
+                b"does not meet global threshold (80%)\nprivate-value\n"
+            )
+        )
+        self.assertEqual(count, 1)
+        self.assertIn(
+            "Řádky  Pokrytí 19.44 % nedosáhlo požadovaných 80 %.", list(report.render())
+        )
+        self.assertNotIn("private-value", str(list(report.render())))
 
     def test_vitest_junit_and_coverage(self):
         path = Path("web.xml")

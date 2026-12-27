@@ -11,6 +11,28 @@ MAX_RECORD_BYTES = 64 * 1024
 MAX_DIAGNOSTICS = 100
 
 
+def complete_web_coverage(root: Path, summary: Path) -> bool:
+    """V8 může dokončit běh i při chybě transformace části zdrojů."""
+    try:
+        report = json.loads(summary.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(report, dict) or "total" not in report:
+        return False
+    roots = [
+        root / "apps/web/src",
+        root / "packages/core-web/src",
+        *root.glob("modules/*/web/src"),
+    ]
+    expected = {
+        str(path.resolve())
+        for folder in roots
+        for path in folder.rglob("*.ts*")
+        if path.suffix in {".ts", ".tsx"} and not path.name.endswith(".d.ts")
+    }
+    return bool(expected) and expected.issubset(report)
+
+
 def records(stream: IO[bytes]) -> Iterator[bytes | None]:
     while raw := stream.readline(MAX_RECORD_BYTES):
         if len(raw) == MAX_RECORD_BYTES and not raw.endswith(b"\n"):
@@ -185,6 +207,25 @@ class TestReport:
                         self.failed += int(value)
             elif "Warning:" in line:
                 self.warnings += 1
+
+    def web_notices(self, stream: IO[bytes]) -> int:
+        unknown = 0
+        for raw in records(stream):
+            match = re.fullmatch(
+                rb"ERROR: Coverage for (lines|functions|statements|branches) "
+                rb"\(([\d.]+)%\) does not meet global threshold \(([\d.]+)%\)",
+                (raw or b"").strip(),
+            )
+            if match:
+                key = match[1].decode()
+                message = self.messages["coverage_failed"].format(
+                    actual=match[2].decode(), required=match[3].decode()
+                )
+                self.totals[key] = message
+                self.metrics.append(f"{self.messages[key]}  {message}")
+            else:
+                unknown += 1
+        return unknown
 
     def metrics_from(self, stream: IO[bytes]) -> None:
         for raw in records(stream):

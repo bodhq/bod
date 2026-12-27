@@ -202,14 +202,28 @@ Testy databáze samy nevytvářejí ani neodstraňují.
 scripts/run python3 scripts/checks.py unit --suite integration
 ```
 
-Pro pilotní řadu 0.2.x sleduje pytest-cov host API, jádro a agendy Škola,
-Učebny, Rozvrh a Třídnice. Testy ostatních agend se spouštějí také, ale do
-procenta pokrytí se zatím nezapočítávají. Rozsah určuje
-[`pyproject.toml`](../../../pyproject.toml).
+## Povinné pokrytí
 
-Pro pilotní řadu platí dočasný práh 50 % pro sledované balíčky.
-Před dalším vydáním mimo pilotní řadu znovu posuďte hranici vůči
-cílovým 80 % podle aktuálních výsledků CI.
+Pro PR do `main`, frontu sloučení do této větve, běh na `main` a značky
+vydání `v*` musí projít všechny tři kontroly i při úpravě samotné dokumentace.
+[Společné minimum](../../../scripts/coverage_policy.py) vyhodnocuje CI pro každou sadu zvlášť.
+
+| Sada | Podmínka pro main                  | Co kontroluje                                                                                                                                      |
+| ---- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web  | Alespoň 80 % řádků                 | Vitest a V8 měří TS a TSX hostitele, sdíleného jádra a agend. Mimo jsou deklarace a generovaný klient. Chybějící zdroj v souhrnu zastaví kontrolu. |
+| API  | Alespoň 80 % spustitelných příkazů | pytest a coverage.py měří server, jádro, sadu pro moduly a Python v agendách. Počítá se sjednocení zásahů obou částí.                              |
+| E2E  | Úspěšný samostatný běh v Chromiu   | Playwright ověřuje celé postupy. Výsledky nepřičítáme k pokrytí webu ani API.                                                                      |
+
+Kontrola `check` vyžaduje úspěch úloh `web`, `api-tests` a `browser`.
+Pro API jsou navíc povinné integrace PostgreSQL a Redis. Do procenta se nezapočítávají.
+
+Na vývojových větvích platí výběr podle změn a minima 19 % řádků webu
+a 75 % příkazů API. Pro web ve všech větvích platí ještě 18,5 % příkazů,
+15,5 % funkcí a 14,5 % větví podle [konfigurace Vitestu](../../../apps/web/vitest.config.ts).
+Jedna část API vyžaduje 50 %. Společné vývojové minimum určuje
+[nastavení API](../../../pyproject.toml). Vyšší pokrytí jedné sady nevyrovnává nižší pokrytí druhé.
+
+## Další kontroly vydání
 
 Při vydání se navíc prověří uzamčené Python runtime závislosti přes pip-audit
 a npm závislosti přes `pnpm audit --audit-level high`. Audit exportuje hashované

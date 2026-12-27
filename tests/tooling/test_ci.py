@@ -9,10 +9,12 @@ from unittest.mock import patch
 from scripts import checks, ci
 
 
-def select(*paths):
+def select(*paths, target="develop"):
     output = io.StringIO()
     with (
-        patch.dict(os.environ, {"BOD_BASE": "base"}, clear=True),
+        patch.dict(
+            os.environ, {"BOD_BASE": "base", "BOD_COVERAGE_TARGET": target}, clear=True
+        ),
         patch(
             "scripts.ci.subprocess.check_output",
             return_value="".join(path + "\0" for path in paths),
@@ -32,6 +34,35 @@ def select(*paths):
 
 
 class ScopeTests(unittest.TestCase):
+    def test_main_checks_every_surface_even_for_docs(self):
+        for target in ("main", "refs/heads/main", "refs/tags/v1.0.0"):
+            with self.subTest(target=target):
+                scope = select("docs/content/index.md", target=target)
+                self.assertTrue(scope["api"] and scope["api_tests"] and scope["web"])
+                self.assertFalse(scope["release"])
+
+    def test_main_enforces_coverage_only_for_complete_unit_suites(self):
+        for suite, extra, option in [
+            ("web", "", "--coverage.thresholds.lines=80"),
+            ("api", "", "--cov-fail-under=80"),
+            ("api", "--api-part=even", None),
+            ("integration", "", None),
+        ]:
+            with (
+                self.subTest(suite=suite, extra=extra),
+                patch.dict(
+                    os.environ, BOD_COVERAGE_TARGET="main", PYTEST_ADDOPTS=extra
+                ),
+                patch.object(checks, "run") as run,
+                patch.object(checks, "selected_suites", return_value=(suite,)),
+            ):
+                checks.unit(True, True, suite)
+                command = run.call_args.args[1:]
+                self.assertEqual(
+                    command,
+                    (*checks.SUITES[suite], option) if option else checks.SUITES[suite],
+                )
+
     def test_docs_only(self):
         scope = select("docs/content/development/setup.md")
         self.assertTrue(scope["docs"])
@@ -173,7 +204,12 @@ class ScopeTests(unittest.TestCase):
             ("scripts/release-modules.jq", {"release_notes"}),
             ("deploy/VERSION", {"api", "deploy_tests", "installer_check"}),
             ("deploy/install.sh", {"api", "deploy_tests", "installer_check"}),
-            ("deploy/compose.yml", {"api", "deploy_tests", "installer_check"}),
+            (
+                "deploy/compose.yml",
+                {"api", "deploy_tests", "installer_check", "style_only"},
+            ),
+            ("README.md", {"style_only"}),
+            (".prettierrc.json", {"style_only"}),
             ("deploy/Dockerfile", {"api", "deploy_tests", "installer_check"}),
             (".dockerignore", {"api_image", "installer_check"}),
             (

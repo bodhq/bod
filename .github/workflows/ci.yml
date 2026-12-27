@@ -2,9 +2,13 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  merge_group:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+env:
+  BOD_COVERAGE_TARGET: ${{ github.base_ref || github.event.merge_group.base_ref || github.ref }}
 permissions:
   contents: read
 concurrency:
@@ -32,12 +36,20 @@ jobs:
         with:
           fetch-depth: 2
       - run: python3 .github/standards.py
+      - run: python3 scripts/lint/repository.py
+      - run: python3 scripts/lint/config.py
       - id: scope
         run: python3 -m scripts.ci scope
         env:
           BOD_BASE: ${{ github.event.pull_request.base.sha }}
           BOD_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
           BOD_VERSION: ${{ github.ref_name }}
+      - if: steps.scope.outputs.style_only == 'true'
+        uses: ./.github/actions/setup-env
+        with:
+          python: "false"
+      - if: steps.scope.outputs.style_only == 'true'
+        run: corepack pnpm lint:docs
       - name: Check installer inputs before building the release
         if: steps.scope.outputs.installer_check == 'true'
         run: python3 scripts/checks.py infra
@@ -102,6 +114,7 @@ jobs:
           COVERAGE_FILE: ${{ runner.temp }}/coverage.${{ matrix.part }}
           PYTEST_ADDOPTS: >-
             -n 4 --dist=load --maxschedchunk=2
+            --cov-fail-under=50
             -p tests.api.support.partition --api-part=${{ matrix.part }}
             --api-selection="${{ runner.temp }}/selection.${{ matrix.part }}.json"
             -p tests.api.support.timings --durations=10
@@ -208,7 +221,8 @@ jobs:
           python: "false"
       - run: corepack pnpm gen:client
       - run: corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell chromium
-      - run: corepack pnpm test:e2e
+      - name: E2E · Chromium
+        run: corepack pnpm test:e2e
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
@@ -220,7 +234,10 @@ jobs:
         with:
           python: "false"
       - if: needs.changes.outputs.web != 'true'
-        run: corepack pnpm exec biome check --error-on-warnings apps/docs
+        run: |
+          corepack pnpm exec biome check --error-on-warnings apps/docs
+          corepack pnpm lint:layout
+          corepack pnpm lint:docs
       - run: corepack pnpm --filter @bod/docs check
       - run: corepack pnpm docs:build
   validate-packages:
@@ -342,7 +359,21 @@ jobs:
           retention-days: 7
           compression-level: 0
   check:
-    needs: [changes, api, api-part, api-tests, web, docs, integration, browser, validate-packages, validate-image, build-packages, build-api-image]
+    needs:
+      [
+        changes,
+        api,
+        api-part,
+        api-tests,
+        web,
+        docs,
+        integration,
+        browser,
+        validate-packages,
+        validate-image,
+        build-packages,
+        build-api-image,
+      ]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2

@@ -12,6 +12,7 @@ from scripts import ci, packages
 
 class GateTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, BOD_COVERAGE_TARGET="develop"))
         self.flags = {
             key: json.dumps(value)
             for key, value in ci.ChangeSet(None, ("school",)).jobs(True).items()
@@ -39,6 +40,21 @@ class GateTests(unittest.TestCase):
             needs["changes"]["outputs"] = self.flags
         with patch.dict(os.environ, BOD_NEEDS=json.dumps(needs)):
             ci.gate()
+
+    def test_main_requires_web_api_and_browser_separately(self):
+        self.flags = dict.fromkeys(self.flags, "false")
+        with patch.dict(os.environ, BOD_COVERAGE_TARGET="main"):
+            with self.assertRaises(SystemExit):
+                self.check()
+            self.flags.update(api="true", api_tests="true", web="true")
+            self.check()
+            for job in ("web", "api-tests", "browser"):
+                with (
+                    self.subTest(job=job),
+                    patch.dict(self.jobs, {job: "skipped"}),
+                    self.assertRaises(SystemExit),
+                ):
+                    self.check()
 
     def test_release_requires_all_results(self):
         self.check()
@@ -94,6 +110,7 @@ class PublicationTests(unittest.TestCase):
     index = "sha256:" + "c" * 64
 
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, BOD_COVERAGE_TARGET="develop"))
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(packages, "ROOT", self.root))
         self.capture = self.enterContext(patch.object(packages.builder, "capture"))
@@ -226,6 +243,7 @@ class PublicationTests(unittest.TestCase):
 
 class StagedPackageTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, BOD_COVERAGE_TARGET="develop"))
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(packages, "ROOT", self.root))
         self.dist = self.root / "dist"

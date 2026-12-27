@@ -13,6 +13,7 @@ from deploy.manager.images import INSTALLER_IMAGES
 from deploy.manager.platforms import ARCHITECTURES, installer_name
 from deploy.manager.self_update import version_number
 from scripts.commit_conventions import validate_message
+from scripts.coverage_policy import main_required
 
 
 def metadata() -> None:
@@ -84,6 +85,7 @@ class ChangeSet:
         return self.touches(
             "scripts/run",
             "scripts/ci.py",
+            "scripts/coverage_policy.py",
             "scripts/build.py",
             "scripts/packages.py",
             "scripts/wheels.py",
@@ -128,8 +130,10 @@ class ChangeSet:
             ".nvmrc",
             "tsconfig.base.json",
             "biome.json",
+            ".editorconfig",
             "pnpm-",
             "scripts/serve_modules.py",
+            "scripts/workspace.py",
         )
 
     def docs_changed(self) -> bool:
@@ -285,7 +289,18 @@ def scope() -> None:
             raise SystemExit(str(error)) from None
         if release and os.environ.get("BOD_VERSION") != version:
             raise SystemExit("Značka vydání neodpovídá deploy/VERSION.")
-    write_outputs(changes.jobs(release))
+    jobs = changes.jobs(release)
+    if main_required():
+        jobs.update(api=True, api_tests=True, web=True)
+    # u samostatne zmeny textu nebo YAML nevyzadujeme sestaveni cele dokumentace
+    jobs["style_only"] = not (jobs["web"] or jobs["docs"]) and (
+        changes.files is None
+        or any(
+            path.endswith((".md", ".yaml", ".yml")) or path.startswith(".prettier")
+            for path in changes.files
+        )
+    )
+    write_outputs(jobs)
 
 
 # pro kazdy vystup vyberu jsou povinne vsechny odpovidajici ulohy
@@ -317,6 +332,10 @@ def gate() -> None:
     ):
         raise SystemExit("Výběr kontrol CI je neúplný.")
 
+    if main_required() and any(
+        outputs[key] != "true" for key in ("api", "api_tests", "web")
+    ):
+        raise SystemExit("Pro main musí proběhnout API, web i E2E.")
     release = outputs["release"] == "true"
     if release and any(outputs[key] != "true" for key in flags):
         raise SystemExit("Pro vydání je nutný úplný výběr kontrol.")

@@ -21,6 +21,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts import check_reports
+from scripts.coverage_policy import MAIN_MINIMUM, main_required
 
 UV = ["uv", "run", "--locked", "--all-packages"]
 PNPM = ["corepack", "pnpm"]
@@ -336,7 +337,10 @@ def run_tests(action: str, command: tuple[str, ...]) -> int:
                 notices = pool.submit(count_messages, process.stdout)
                 results.unittest(process.stderr)
             else:
-                notices = pool.submit(count_messages, process.stderr)
+                notices = pool.submit(
+                    results.web_notices if action == "web.tests" else count_messages,
+                    process.stderr,
+                )
                 results.metrics_from(process.stdout)
             unknown = notices.result()
             code = process.wait()
@@ -349,6 +353,13 @@ def run_tests(action: str, command: tuple[str, ...]) -> int:
         print(f"  {line}", file=sys.stderr)
     if os.getenv("GITHUB_ACTIONS") == "true" and results.total:
         write_summary(f"- {MESSAGES[action]}  " + " / ".join(results.summary()))
+    if action == "web.tests" and not code:
+        cache = Path(os.environ.get("BOD_CACHE_DIR", Path.home() / ".cache/bod"))
+        if not check_reports.complete_web_coverage(
+            Path.cwd(), cache / "coverage/web/coverage-summary.json"
+        ):
+            print(MESSAGES["incomplete_web_coverage"], file=sys.stderr)
+            code = 1
     if results.failed:
         code = code or 1
     if not results.total:
@@ -486,6 +497,8 @@ def infra() -> None:
 
 
 def lint(api: bool, web: bool) -> None:
+    run("style.config", sys.executable, "scripts/lint/config.py")
+    run("style.repository", sys.executable, "scripts/lint/repository.py")
     if api:
         run("python.lint", *UV, "ruff", "check", "--output-format", "json-lines", ".")
         run("python.format", *UV, "ruff", "format", "--check", "--quiet", ".")
@@ -503,6 +516,8 @@ def lint(api: bool, web: bool) -> None:
         )
     if web:
         run("web.lint", *PNPM, "exec", "biome", "check", "--error-on-warnings", ".")
+        run("style.layout", *PNPM, "--silent", "lint:layout")
+        run("style.docs", *PNPM, "--silent", "lint:docs")
 
 
 def typecheck(api: bool, web: bool) -> None:
@@ -546,7 +561,14 @@ def selected_suites(api: bool, web: bool, suite: str | None) -> tuple[str, ...]:
 
 def unit(api: bool, web: bool, suite: str | None = None) -> None:
     for name in selected_suites(api, web, suite):
-        run(f"{name}.tests", *SUITES[name])
+        command = SUITES[name]
+        if main_required():
+            if name == "web":
+                command += (f"--coverage.thresholds.lines={MAIN_MINIMUM}",)
+            elif name == "api" and "--api-part=" not in os.getenv("PYTEST_ADDOPTS", ""):
+                # V CI se minimum počítá až po spojení obou částí.
+                command += (f"--cov-fail-under={MAIN_MINIMUM}",)
+        run(f"{name}.tests", *command)
 
 
 def enabled_flag(name: str) -> bool:

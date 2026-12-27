@@ -11,15 +11,30 @@ nebo explicitní `TEST_*` adresy.
 
 ## Kontrolní příkazy
 
-| Příkaz | Rozsah |
-| --- | --- |
-| `pnpm lint` | Python a frontendové zdroje |
+| Příkaz           | Rozsah                                                                       |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `pnpm lint`      | Python a frontendové zdroje                                                  |
 | `pnpm typecheck` | Python, web včetně scénářů Playwrightu v TypeScriptu a generovaný API klient |
-| `pnpm test` | Testy API, instalátoru, vývojových nástrojů a webu |
-| `pnpm build` | Produkční frontend a samostatné agendy |
-| `pnpm check` | Shoda OpenAPI, lint, typy, testy a sestavení webu |
-| `pnpm test:e2e` | Prohlížečové scénáře |
-| `pnpm test:load` | Souběžné čtení v dočasné škole se všemi agendami |
+| `pnpm test`      | Testy API, instalátoru, vývojových nástrojů a webu                           |
+| `pnpm build`     | Produkční frontend a samostatné agendy                                       |
+| `pnpm check`     | Shoda OpenAPI, lint, typy, testy a sestavení webu                            |
+| `pnpm test:e2e`  | Prohlížečové scénáře                                                         |
+| `pnpm test:load` | Souběžné čtení v dočasné škole se všemi agendami                             |
+
+## Kontrola pevných hodnot a opakovaného kódu
+
+`pnpm audit:repo` projde textové soubory v Gitu i nové neignorované soubory.
+Přeskočí symbolické odkazy a binární soubory. Hledá cesty do uživatelských
+adresářů, privátní adresy IPv4 v URL, vybrané přihlašovací údaje v URL a
+hlavičky soukromých klíčů. V běhovém kódu hlídá také odkazy na místní server.
+Výchozí povolený původ pro vývoj patří do nastavení API. Nález vypíše cestu,
+řádek a pravidlo. Pro kontrolu tajemství používejte také Gitleaks.
+
+Mimo testy kontroluje shodná těla funkcí Pythonu od 12 příkazů. Součástí je
+`pnpm audit:ui`, který kontroluje přímá formulářová pole mimo sdílené
+prvky a stejné stromy JSX od pěti prvků i uvnitř jednoho souboru.
+Pouhá podobnost rozložení slouží k revizi. Před sdílením komponenty ověřte,
+že obě místa mají stejná pravidla přístupu, interakce a chybové stavy.
 
 ## Výběr jedné sady
 
@@ -27,14 +42,14 @@ Po úvodním nastavení projektu můžete spustit stejnou sadu jako konkrétní 
 Například pro ověření instalátoru použijte
 `scripts/run python3 scripts/checks.py unit --suite deploy`.
 
-| Hodnota `--suite` | Co ověří | Co potřebuje |
-| --- | --- | --- |
-| `api` | Rychlé scénáře bez značek `postgres` a `redis` | uv a balíčky Pythonu |
-| `integration` | Scénáře s alespoň jednou z těchto značek | uv a obě testovací služby |
-| `deploy` | Instalátor a správa nasazení | uv a balíčky Pythonu |
-| `tooling` | Vývojové nástroje včetně pravidel CI | uv a balíčky Pythonu |
-| `metadata` | Pravidla commitů a výběr úloh pro PR | Pouze Python, bez instalace projektu |
-| `web` | Webové testy ve Vitestu | Corepack, závislosti pnpm a aktuální klient z `pnpm gen:client` |
+| Hodnota `--suite` | Co ověří                                       | Co potřebuje                                                    |
+| ----------------- | ---------------------------------------------- | --------------------------------------------------------------- |
+| `api`             | Rychlé scénáře bez značek `postgres` a `redis` | uv a balíčky Pythonu                                            |
+| `integration`     | Scénáře s alespoň jednou z těchto značek       | uv a obě testovací služby                                       |
+| `deploy`          | Instalátor a správa nasazení                   | uv a balíčky Pythonu                                            |
+| `tooling`         | Vývojové nástroje včetně pravidel CI           | uv a balíčky Pythonu                                            |
+| `metadata`        | Pravidla commitů a výběr úloh pro PR           | Pouze Python, bez instalace projektu                            |
+| `web`             | Webové testy ve Vitestu                        | Corepack, závislosti pnpm a aktuální klient z `pnpm gen:client` |
 
 Bez `--suite` se postupně spustí `api`, `deploy`, `tooling` a `web`.
 Pro běžnou práci použijte `pnpm test`, který nejdřív vygeneruje klienta.
@@ -53,23 +68,23 @@ do samostatného modulu msmt. Běžné testy školy jeho instalaci nevyžadují.
 
 ## Uspořádání scénářů
 
-| Složka | Odpovědnost |
-| --- | --- |
-| `tests/api/core` | Identity, oprávnění, ochrana dat a společné API služby |
-| `tests/api/modules` | API jedné školní agendy, rozdělené podle modulu |
-| `tests/api/application` | Spuštění a provoz hostitelské aplikace |
-| `tests/api/workflows` | Průchody přes více agend a společné kontrakty |
-| `tests/api/architecture` | Registrace modulů a architektonické hranice |
-| `tests/api/factories` | Sdílené sestavení doménových dat pro API scénáře |
-| `tests/api/support` | Pomocné funkce pro HTTP, SQLite a náhrada Redis |
-| `tests/api/fixtures` | Sdílené vstupy pro opakovatelné scénáře |
-| `tests/tooling` | Kontrola formátu commitů a pravidel nástrojů |
-| `tests/deploy` | Instalátor, balíčky, aktivace, zálohy a obnova |
-| `tests/web/core` | Přístupy, účty, API klient, přihlášení a sdílené UI |
-| `tests/web/architecture` | Kontrola hranic mezi jádrem, hostem a agendami |
-| `tests/web/modules` | Chování školních agend |
-| `tests/web/application` | Zapojení agend a společné přehledy |
-| `tests/e2e` | Ovládání aplikace v prohlížeči |
+| Složka                   | Odpovědnost                                            |
+| ------------------------ | ------------------------------------------------------ |
+| `tests/api/core`         | Identity, oprávnění, ochrana dat a společné API služby |
+| `tests/api/modules`      | API jedné školní agendy, rozdělené podle modulu        |
+| `tests/api/application`  | Spuštění a provoz hostitelské aplikace                 |
+| `tests/api/workflows`    | Průchody přes více agend a společné kontrakty          |
+| `tests/api/architecture` | Registrace modulů a architektonické hranice            |
+| `tests/api/factories`    | Sdílené sestavení doménových dat pro API scénáře       |
+| `tests/api/support`      | Pomocné funkce pro HTTP, SQLite a náhrada Redis        |
+| `tests/api/fixtures`     | Sdílené vstupy pro opakovatelné scénáře                |
+| `tests/tooling`          | Kontrola formátu commitů a pravidel nástrojů           |
+| `tests/deploy`           | Instalátor, balíčky, aktivace, zálohy a obnova         |
+| `tests/web/core`         | Přístupy, účty, API klient, přihlášení a sdílené UI    |
+| `tests/web/architecture` | Kontrola hranic mezi jádrem, hostem a agendami         |
+| `tests/web/modules`      | Chování školních agend                                 |
+| `tests/web/application`  | Zapojení agend a společné přehledy                     |
+| `tests/e2e`              | Ovládání aplikace v prohlížeči                         |
 
 Test ukládejte k vrstvě a agendě, jejíž chování ověřuje. Například scénáře
 konverzací patří do `tests/api/modules/communication`, i když pro založení
@@ -99,7 +114,7 @@ scripts/run uv run --all-packages pytest tests/api/modules --no-cov
 
 Konfiguraci vlastní kořenový `pyproject.toml`. Jednotkové testy používají
 SQLite a lokální limiter. Práh pokrytí určuje `pyproject.toml`;
-aktuální pilotní výjimku a cílové pokrytí popisuje
+povinné minimum a cílové pokrytí popisuje
 [CI a vydávání](releases.md).
 
 Pro rychlé testy vytvoří každý proces pytest jednu šablonu SQLite se
@@ -279,3 +294,16 @@ Audity npm a Python runtime závislostí jsou také součástí [release CI](rel
 Průchod od sestavení po převzetí a zveřejnění rozvrhu ověřuje
 [`test_timetable_generation.py`](../../../tests/api/modules/timetable/test_timetable_generation.py).
 Samostatně ověřujte kolize, požadované vybavení a zachování zamčených hodin.
+
+## Převzetí změny před sloučením do main
+
+```sh
+BOD_COVERAGE_TARGET=main scripts/run python3 scripts/checks.py unit --suite web
+BOD_COVERAGE_TARGET=main scripts/run python3 scripts/checks.py unit --suite api
+corepack pnpm test:e2e
+```
+
+[Minima vydání](releases.md#povinné-pokrytí) platí pro celé sady. Cílené běhy
+slouží k diagnostice. Přidejte i případ chybného vstupu, odmítnutého oprávnění
+nebo přerušení. U sdíleného pole ověřte v prohlížeči oba motivy, fokus, otevření
+nabídky a stabilitu okolního obsahu. Příklad je v tests/e2e/control-geometry.spec.ts.

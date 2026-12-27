@@ -8,12 +8,16 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from coverage import CoverageData
 
-from tests.api.support.coverage_report import combined_percent, selection_count
+from tests.api.support.coverage_report import (
+    combined_percent,
+    require_coverage,
+    selection_count,
+)
 from tests.api.support.partition import (
     Selection,
     fingerprint,
@@ -49,6 +53,23 @@ class ApiPartition(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "odd"):
                         combined_percent(folder)
             self.assertEqual(combined_percent(folder), 100)
+
+    def test_main_threshold_is_applied_before_rounding(self):
+        with patch.dict(os.environ, BOD_COVERAGE_TARGET="main"):
+            require_coverage(80)
+            with self.assertRaises(ValueError):
+                require_coverage(79.9999)
+        with patch.dict(os.environ, BOD_COVERAGE_TARGET="develop"):
+            require_coverage(75)
+
+    def test_rejects_undercovered_combined_api(self):
+        require_coverage(100)
+        for percent in (0, 49.99, 74.99, float("nan")):
+            with (
+                self.subTest(percent=percent),
+                self.assertRaisesRegex(ValueError, "minima"),
+            ):
+                require_coverage(percent)
 
     def test_requires_exactly_one_run_of_each_selected_case(self):
         names = [fingerprint(name) for name in ["case[a]", "case[b]", "other"]]

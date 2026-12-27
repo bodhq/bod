@@ -1,6 +1,11 @@
 {
   "version": 1,
   "cs": {
+    "incomplete_web_coverage": "V reportu pokrytí webu chybí zdrojové soubory nebo celý report.",
+    "style.repository": "Pevné hodnoty a kopie funkcí",
+    "style.config": "Textové soubory, TOML a shell",
+    "style.layout": "Rozestupy zdrojového kódu",
+    "style.docs": "Markdown a YAML",
     "infra.shell": "Syntaxe instalátoru",
     "infra.compose": "Konfigurace Docker Compose",
     "infra.installer": "Dockerfile správce",
@@ -31,7 +36,7 @@
     "registry_error": "Operace v registru selhala. Zkontrolujte přístup a dostupnost registru.",
     "no_digest": "ORAS nevrátil platný otisk balíčku.",
     "metadata.tests": "Kontrola pravidel PR a výběru úloh",
-    "browser.tests": "Prohlížečové scénáře",
+    "browser.tests": "E2E · Prohlížečové scénáře",
     "flaky": "Úspěch po opakování",
     "flaky_count": "úspěšných po opakování {count}",
     "timedout": "Vypršel čas",
@@ -87,6 +92,11 @@
     "package.publish-image": "Publikace obrazu API"
   },
   "en": {
+    "incomplete_web_coverage": "Missing web coverage report or source files in the report.",
+    "style.repository": "Hardcoded values and duplicate functions",
+    "style.config": "Text files, TOML and shell",
+    "style.layout": "Source spacing",
+    "style.docs": "Markdown and YAML",
     "infra.shell": "Installer syntax",
     "infra.compose": "Docker Compose configuration",
     "infra.installer": "Manager Dockerfile",
@@ -117,7 +127,7 @@
     "registry_error": "Registry operation failed. Check access and registry availability.",
     "no_digest": "ORAS did not return a valid package digest.",
     "metadata.tests": "PR rules and job selection",
-    "browser.tests": "Browser scenarios",
+    "browser.tests": "E2E · Browser scenarios",
     "flaky": "Passed on retry",
     "flaky_count": "passed on retry {count}",
     "timedout": "Timed out",
