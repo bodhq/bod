@@ -14,18 +14,12 @@
         .ui-navigation-button[popovertarget],
         .ui-select-option,
         .ui-popover .nav-link
-      ):focus-visible,
-    :root:not([data-high-contrast="true"])
-      :is(.ui-settings-navigation, .ui-panel-toolbar, .ui-form-grid[data-layout="filters"])
-      .ui-control.ui-select-control:not([aria-invalid="true"])[aria-expanded="true"],
-    :root:not([data-pointer-focus], [data-high-contrast="true"])
-      :is(.ui-settings-navigation, .ui-panel-toolbar, .ui-form-grid[data-layout="filters"])
-      .ui-control.ui-select-control:not([aria-invalid="true"]):focus-visible {
-      outline-color: transparent;
-      border-color: transparent;
+      ):focus-visible {
+      outline-color: var(--control-focus);
+      outline-offset: calc(-1 * var(--focus-ring-width));
       background: var(--control-halo);
       color: var(--control-focus);
-      box-shadow: inset 0 calc(-1 * var(--focus-ring-width)) var(--control-focus);
+      box-shadow: none;
       transition: none;
       & :is(.ui-select-indicator, .ui-menu-chevron) {
         color: inherit;

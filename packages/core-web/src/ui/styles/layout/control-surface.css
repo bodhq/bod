@@ -8,7 +8,7 @@
     --surface-inset: var(--bod-space-1);
     padding: var(--surface-inset);
     background-color: var(--surface-elevated);
-    box-shadow: var(--surface-raised);
+    box-shadow: var(--surface-outline);
     border-radius: calc(var(--radius-control) + var(--surface-inset));
   }
   :is(.ui-panel-toolbar, .ui-form-grid[data-layout="filters"]):has(

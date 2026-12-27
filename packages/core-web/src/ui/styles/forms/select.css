@@ -65,16 +65,17 @@
     border-color: transparent;
     box-shadow: none;
   }
-  :where(:root:not([data-pointer-focus]))
-    .ui-select-popup
-    > .ui-search-control:focus-within::after {
-    content: "";
-    position: absolute;
-    inset-inline: var(--control-padding-x);
-    inset-block-end: 0;
-    pointer-events: none;
-    height: var(--focus-ring-width);
-    background: var(--control-focus);
+  .ui-select-popup > .ui-search-control > .ui-control:focus {
+    background: var(--control-halo);
+  }
+  /* otevreny vyber zustava v rovine pole, fokus klavesnice ma vlastni obrys */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-high-contrast="true"])
+      .ui-select-control[aria-expanded="true"]:not([aria-invalid="true"]) {
+      background-color: var(--control-halo);
+      border-color: var(--control-focus);
+      box-shadow: none;
+    }
   }
   .ui-select-popup[data-variant="navigation"] {
     width: max(var(--anchor-width), 11rem);

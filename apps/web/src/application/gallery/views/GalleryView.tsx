@@ -2,6 +2,7 @@ import {
   AccentChoice,
   Button,
   ChoiceGroup,
+  DatePicker,
   Dialog,
   FormGrid,
   Input,
@@ -45,6 +46,7 @@ export default function GalleryView() {
     () => window.matchMedia("(min-width: 58rem)").matches,
   );
   const [open, setOpen] = useState(false);
+  const [filterDay, setFilterDay] = useState("");
   const [view, setView] = useState("week");
   const [group, setGroup] = useState("A");
   const [states, setStates] = useState(false);
@@ -177,6 +179,10 @@ export default function GalleryView() {
               <StepExamples />
               <Panel stack>
                 <PanelHeader title={t("filters")} />
+                <FormGrid layout="filters">
+                  {selection}
+                  <DatePicker value={filterDay} onChange={setFilterDay} label={t("date")} />
+                </FormGrid>
                 <ChoiceGroup
                   label={t("layout")}
                   options={choices}
