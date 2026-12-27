@@ -341,6 +341,66 @@ Pro provoz nastavte pravidelné spouštění `bod backup` přes školní plánov
 kopii mimo server a pravidelnou zkušební obnovu. Místní záloha před aktualizací
 nenahrazuje pravidelnou zálohu školních dat.
 
+### Pravidelná oddělená kopie
+
+Volitelné jednotky v adresáři `deploy/systemd` předpokládají Linux se
+systemd, správce v `/usr/local/bin/bod` a Restic v cestě služby. Nejsou
+automaticky zapnuté. Dřív než je nasadíte, se školou určete správce,
+přijatelnou ztrátu dat, dobu obnovy, odstávku a dobu uchování. Záloha
+na chvíli zastaví služby, následné ověření už probíhá po jejich spuštění.
+
+Každé škole vyhraďte samostatný šifrovaný repozitář Restic mimo hostitele.
+Předem jej inicializujte a ověřte z druhého stroje. Použijte omezený účet,
+ověřené spojení a nezávisle chráněnou kopii odolnou proti smazání.
+Klíč k obnově uložte ještě odděleně u pověřené osoby. Při výměně klíče
+nejdřív ověřte čtení novým klíčem na jiném stroji. Soubor s heslem
+uchovávejte mimo kořen instalace. Chraňte i dočasné soubory na šifrovaném
+disku s místem na dvě kopie a po přerušení prověřte zbytky `.archive-*`.
+
+Příklad `/etc/bod/archive.env` pro jedinou školu. Hodnoty jsou ilustrační.
+Soubor i heslo smějí být čitelné jen správcem služby.
+
+```sh
+BOD_ROOT=/srv/bod
+RESTIC_REPOSITORY=sftp:backup-host:/backups/school
+RESTIC_PASSWORD_FILE=/etc/bod/restic-password
+BOD_KEEP=14
+BOD_MAX_AGE_HOURS=30
+```
+
+Ověřte cestu k nástroji, SSH klíč hostitele, kapacitu, časové pásmo a
+čas v jednotce. Příklad počítá s denním během ve 02:00 a hodinovou kontrolou.
+Zmeškaný běh se může spustit po zapnutí hostitele i mimo běžné okno.
+Jestli to škola nepovoluje, změňte plán před aktivací. Z kořene zdrojů
+nainstalujte jednotky a nejdřív vyzkoušejte jednorázový běh ve sjednaném okně.
+
+```sh
+install -m 0644 deploy/systemd/bod-* /etc/systemd/system/
+systemctl daemon-reload
+systemctl start bod-archive.service
+systemctl start bod-backup-health.service
+systemctl enable --now bod-archive.timer bod-backup-health.timer
+systemctl list-timers 'bod-*'
+```
+
+`bod archive --keep 14` sdílí zámek údržby s aktualizací. Po uložení
+načte snímek zpět a ověří archivy, součty a původní značku dokončení.
+Teprve potom odstraní staré spravované snímky pomocí `restic forget`.
+Pravidelné uvolnění místa příkazem `restic prune` plánujte zvlášť.
+Správce neodstraňuje místní zálohy aktualizací. Změnu repozitáře
+je nutné řešit jako řízenou migraci včetně zachování starých kopií.
+
+`bod backup-health --max-age-hours 30 --json` vrátí při chybě nenulový kód.
+Časy jsou sekundy UTC od unixové epochy. Sledujte obě služby z jiného stroje,
+včetně chybějícího výsledku kontroly. Nastavte doručení výstrahy pověřené
+osobě a otestujte je při výpadku. Na samotném hostiteli nelze zjistit ztrátu
+celého stroje. Kontrola dostupnosti nenahrazuje zkušební obnovu.
+
+Na čistém stroji zvolte podle času a štítku školy přesné ID z
+`restic snapshots`. Do prázdného chráněného adresáře proveďte
+`restic restore "$ID" --target "$DEST" --verify`, pak `bod verify "$DEST"`
+a následující zkoušku. Připravte také balíčky příslušného vydání.
+
 ### Zkouška obnovy
 
 Příkaz `bod verify` zkontroluje soubory zálohy. U aktuálního formátu porovná
