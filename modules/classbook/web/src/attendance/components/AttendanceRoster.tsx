@@ -4,6 +4,7 @@ import {
   ActionDropdown,
   Checkbox,
   ContentColumns,
+  Inline,
   Input,
   ItemTitle,
   MenuAction,
@@ -306,7 +307,7 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
   const split = Math.ceil(rows.length / 2);
   return (
     <section className="attendance-roster" aria-label={t("copy.lessonAttendance")}>
-      <div className="attendance-heading">
+      <Inline spread>
         <div>
           <ItemTitle>{t("journal.roster")}</ItemTitle>
           <ValueGroup role="status" className="attendance-summary">
@@ -338,7 +339,7 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
             }}
           />
         )}
-      </div>
+      </Inline>
       {prefilled && <p className="attendance-hint">{t("journal.prefilledAttendance")}</p>}
       {!props.readOnly && <p className="attendance-hint">{t("journal.markHint")}</p>}
       {!rows.length ? (

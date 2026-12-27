@@ -85,11 +85,11 @@
     scroll-margin-block: var(--focus-scroll-margin, 6rem 10rem);
 
     .app-main & {
-      scroll-margin-block-start: calc(
-        var(--page-scroll-start, 0px) +
-        var(--control-scroll-start, var(--bod-space-3))
-      );
-      scroll-margin-block-end: var(--bod-space-3);
+      scroll-margin-block: calc(
+          var(--page-scroll-start, 0px) +
+          var(--control-scroll-start, var(--bod-space-3))
+        )
+        var(--bod-space-3);
 
       @media (min-height: 34rem) {
         scroll-margin-block-end: calc(var(--save-bar-height, 0px) + var(--bod-space-3));

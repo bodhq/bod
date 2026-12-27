@@ -1,7 +1,6 @@
 @layer components {
   .ui-content-columns {
-    column-count: 2;
-    column-width: var(--bod-layout-column-min);
+    columns: var(--bod-layout-column-min) 2;
     column-gap: calc(2 * var(--section-gap));
     column-rule: 1px solid var(--theme-border-subtle);
     min-inline-size: 0;

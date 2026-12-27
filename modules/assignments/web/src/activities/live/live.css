@@ -300,8 +300,7 @@
   .live-invite {
     display: grid;
     grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
-    justify-items: center;
-    align-items: center;
+    place-items: center;
     padding-block: var(--bod-space-3);
     min-height: min(46cqi, 48dvh);
   }

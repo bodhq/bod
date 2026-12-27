@@ -87,8 +87,7 @@
   .app-sidebar > .nav-list :is(a, span).nav-link {
     display: grid;
     grid-template-columns: var(--bod-layout-touch) minmax(0, 1fr);
-    justify-items: start;
-    align-items: center;
+    place-items: center start;
     padding-inline: 0;
     gap: 0;
     min-height: var(--sidebar-row);
@@ -185,8 +184,7 @@
     min-height: 0;
     --scroll-fade: var(--bod-space-4);
     scroll-padding-block: var(--scroll-fade);
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
   }

@@ -10,6 +10,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   Skeleton,
   Stack,
   Textarea,
@@ -113,7 +114,7 @@ export function OwnAttendance({
             </ValueGroup>
             <Stack spacing="compact">
               {canRequest && spansDays(eligible) && (
-                <div className="excuse-actions">
+                <PanelToolbar compact>
                   <LessonSelection
                     ids={eligible.map((row) => row.id)}
                     selected={selected}
@@ -122,7 +123,7 @@ export function OwnAttendance({
                     label={t("excuses.restoreHours")}
                     clearLabel={t("excuses.clearHours")}
                   />
-                </div>
+                </PanelToolbar>
               )}
               <AttendanceHours
                 key={`${student}:${attendance.period.from}:${attendance.period.to}`}

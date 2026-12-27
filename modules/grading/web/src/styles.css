@@ -249,8 +249,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  column-gap: var(--bod-space-6);
-  row-gap: var(--bod-space-4);
+  gap: var(--bod-space-4) var(--bod-space-6);
   padding-block: var(--bod-space-4);
 }
 

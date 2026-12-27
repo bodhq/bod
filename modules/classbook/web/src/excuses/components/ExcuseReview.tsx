@@ -9,6 +9,7 @@ import {
   ErrorState,
   LoadingState,
   NavigationButton,
+  PanelToolbar,
   Stack,
   Textarea,
   useTranslation,
@@ -85,7 +86,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                     />
                   )}
                 {selectable && (model.invalid || spansDays(available)) && (
-                  <div className="excuse-actions">
+                  <PanelToolbar compact>
                     {model.invalid ? (
                       <NavigationButton
                         size="default"
@@ -104,7 +105,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                         clearLabel={t("excuses.clearHours")}
                       />
                     )}
-                  </div>
+                  </PanelToolbar>
                 )}
                 <ExcuseHourList
                   key={currentView}

@@ -214,9 +214,8 @@
     }
 
     .timetable-agenda-time {
-      flex-direction: row;
+      flex-flow: row wrap;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: var(--bod-space-1);
       padding-inline: var(--bod-space-3);
     }

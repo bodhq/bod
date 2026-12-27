@@ -28,8 +28,7 @@
   .ui-identity-row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    align-items: center;
-    justify-items: start;
+    place-items: center start;
     gap: var(--bod-space-1) var(--bod-space-3);
     min-inline-size: 0;
   }

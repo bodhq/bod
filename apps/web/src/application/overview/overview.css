@@ -518,8 +518,7 @@
     inset: 0;
     width: 100%;
     display: grid;
-    align-items: center;
-    justify-items: end;
+    place-items: center end;
     padding-inline: var(--bod-space-2);
     color: var(--color-text-secondary);
     cursor: var(--cursor-link, pointer);

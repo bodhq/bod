@@ -153,11 +153,11 @@ export function AssignmentBoard({
                           }
                         >
                           {feedback?.feedback && (pending || group.id === "submitted") ? (
-                            <div className="assignment-excerpt" inert>
+                            <div className="assignment-excerpt ui-excerpt" inert>
                               {feedback.feedback}
                             </div>
                           ) : (
-                            <div className="assignment-excerpt" inert>
+                            <div className="assignment-excerpt ui-excerpt" inert>
                               <TextContent>{row.instructions}</TextContent>
                             </div>
                           )}

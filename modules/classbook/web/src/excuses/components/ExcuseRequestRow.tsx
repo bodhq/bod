@@ -5,6 +5,7 @@ import {
   DateText,
   dateLabel,
   i18n as moduleI18n,
+  PanelToolbar,
   RecordRow,
   Skeleton,
   schoolDay,
@@ -96,7 +97,7 @@ function ExcuseRequestFrame({
     <RecordRow
       title={<span className="excuse-request-title">{heading}</span>}
       metadata={metadata}
-      actions={<div className="excuse-actions">{actions}</div>}
+      actions={<PanelToolbar compact>{actions}</PanelToolbar>}
     >
       {details}
       {reason && <p className="excuse-request-reason">{reason}</p>}

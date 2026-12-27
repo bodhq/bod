@@ -36,8 +36,7 @@
     list-style: none;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 34ch), 1fr));
-    column-gap: var(--section-gap);
-    row-gap: var(--bod-space-2);
+    gap: var(--bod-space-2) var(--section-gap);
     font-family: monospace;
     font-size: var(--bod-type-small);
     overflow-wrap: anywhere;

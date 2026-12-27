@@ -191,14 +191,6 @@
     row-gap: 0;
   }
 
-  .attendance-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--bod-space-2);
-  }
-
   .attendance-search {
     flex: 0 1 14rem;
     max-inline-size: 100%;
@@ -326,13 +318,6 @@
     max-width: 65ch;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-
-  .excuse-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--bod-space-2);
   }
 
   .excuse-hour-list {

@@ -94,13 +94,6 @@
     color: var(--color-text-primary);
   }
 
-  .form-field-copy[data-compact] .form-field-label {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
   .form-question-preview li,
   .form-result-row,
   .form-collection-summary {

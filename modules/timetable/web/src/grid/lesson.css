@@ -23,8 +23,7 @@
   .timetable-lesson-content {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-content: center;
+    place-content: center;
     align-items: stretch;
     flex: 1 0 auto;
     gap: var(--bod-space-2);
@@ -60,8 +59,7 @@
 
   .timetable-lesson-context {
     display: flex;
-    flex-wrap: wrap;
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: center;
     width: 100%;
     color: var(--color-text-secondary);

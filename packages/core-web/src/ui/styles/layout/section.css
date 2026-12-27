@@ -3,8 +3,7 @@
     container: page-section / inline-size;
     display: grid;
     grid-template-columns: minmax(min(160px, 40%), 0.7fr) minmax(0, 1.8fr);
-    row-gap: var(--bod-space-3);
-    column-gap: var(--section-gap);
+    gap: var(--bod-space-3) var(--section-gap);
   }
 
   .section-header {
