@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -24,8 +24,6 @@ class RegistryStudentRead(DomainRead):
     account_id: UUID | None = None
     account_status: Literal["missing", "pending", "active", "inactive"] | None = None
     link_conflict: bool | None = None
-    reporting_record_count: int | None = None
-    registration_checked: bool = False
     person_id: UUID | None = None
     id: UUID
     first_name: str
@@ -40,12 +38,6 @@ class RegistryStudentRead(DomainRead):
     revision: str | None = None
     created_by: UUID
     created_at: datetime
-    registration_complete: bool = False
-    registration_scope: Literal["ss_026_local_fields"] = "ss_026_local_fields"
-    registration_profile_id: str = "cz_ss_026"
-    registration_reference_date: date = date(2026, 9, 30)
-    registration_error_count: int | None = None
-    externally_validated: Literal[False] = False
 
 
 class ChangeStudentAccount(RevisionCommand):

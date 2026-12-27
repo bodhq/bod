@@ -568,3 +568,16 @@ wheels a s ověřením hashů exportovaných z `uv.lock`. `requirements.txt` v b
 zachycuje externí závislosti. ORAS vybírá platformu a sdílené blob objekty znovu
 používá. Offline export připne přímo vybraný platformní manifest, aby nemusel
 přenášet knihovny pro jinou architekturu.
+
+## Smlouva náhledu školního modulu
+
+Verzovaný vstup `@bod/core/preview-v1` poskytuje komponentu `ModulePreview`.
+Vývojový hostitel zajišťuje router, `AppProviders`, simulovanou relaci a
+stav načítání. Předá definici `FrontendModule` a obsah pro zamítnutý přístup
+a neznámou cestu. Jádro používá stejný `AppShell`, navigaci, drobečky,
+poskytovatele modulu a náhradní pohled jako aplikace. Ostatní agendy se
+v náhledu nespouštějí. Rozměry určuje viewport rámce, nikoli třída zařízení.
+
+Veřejné adresáře značky a písem určuje `bodPreview.assets` v balíčku jádra
+vzhledem k `apps/web/public`. Rozložení, přístupnost a breakpointy se vyvíjejí
+v jádře. Při nekompatibilní změně vstupů přidejte další verzi exportu.

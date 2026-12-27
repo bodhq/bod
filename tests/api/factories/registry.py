@@ -72,3 +72,7 @@ def register(api, student):
             command_id=str(uuid4()),
         ),
     )
+
+
+def command(**values):
+    return {"command_id": str(uuid4()), **values}

@@ -14,9 +14,8 @@ from bod_core.operations.service import digest, reject
 from pydantic import Field, field_validator
 
 from .models import RegistryStudyEvent
-from .report_profile import bundle_revision, code_indexes
+from .study_codes import ADMISSIONS, CHANGES, DEPARTURES, bundle_revision, code_indexes
 from .study_events import EventType
-from .study_review import ADMISSIONS, CHANGES, DEPARTURES
 
 
 class EventValues(DomainInput):
@@ -124,7 +123,7 @@ def prepare(current: DomainService, payload: StudyImport | StudyTransfer) -> Imp
                 "missing"
                 if not value
                 else "valid"
-                if value in indexes.get(catalog, {})
+                if value in indexes.get(catalog, [])
                 else "unknown"
             )
         ref = reference(payload, item)

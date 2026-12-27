@@ -33,6 +33,5 @@ GET /api/v1/school/classes
 | `school.manage` | Spravovat evidenci školy, tříd a skupin |
 | `registry.manage` | Spravovat matriční evidenci |
 | `incidents.manage` | Spravovat omezenou evidenci úrazů |
-| `registry.profile.approve` | Potvrzovat odborný rozsah matričního rozhraní |
 
 [Přehled agend](../README.md) | [Práce s API](../../docs/content/development/api.md) | [Architektura backendu](../../docs/content/development/architecture.md#jak-najít-kód-backendu)

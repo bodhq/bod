@@ -1,0 +1,53 @@
+name: Community catalog
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "31 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: community-catalog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/checkout@v7
+        with:
+          repository: bodhq/registry
+          ref: main
+          path: registry-source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /public.json
+      - name: Validate history and prepare a reviewable patch
+        id: compare
+        run: |
+          set -euo pipefail
+          revision=$(git -C registry-source rev-parse HEAD)
+          echo "Source: https://github.com/bodhq/registry/commit/$revision" >> "$GITHUB_STEP_SUMMARY"
+          index=apps/web/src/application/module-library/community.json
+          node apps/web/config/community-index.ts registry-source/public.json --preview | tee -a "$GITHUB_STEP_SUMMARY"
+          node apps/web/config/community-index.ts registry-source/public.json --write
+          node apps/web/config/community-index.ts registry-source/public.json
+          if ! git diff --quiet -- "$index"; then
+            git diff -- "$index" > "$RUNNER_TEMP/community.patch"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: steps.compare.outputs.changed == 'true'
+        with:
+          name: community-catalog-${{ github.sha }}
+          path: ${{ runner.temp }}/community.patch
+          if-no-files-found: error

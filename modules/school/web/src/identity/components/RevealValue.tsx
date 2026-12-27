@@ -11,12 +11,10 @@ export function RevealValue({
   student,
   field,
   proposal,
-  report,
 }: {
   student: string;
   field: Field;
   proposal?: string;
-  report?: string;
 }) {
   const { t } = useTranslation("school");
   const [open, show] = useState(false);
@@ -47,9 +45,7 @@ export function RevealValue({
     const timer = setTimeout(close, 30000);
     return () => clearTimeout(timer);
   }, [close, data]);
-  const label = t(
-    proposal ? "correction.showProposal" : report ? "correction.showReport" : "correction.show",
-  );
+  const label = t(proposal ? "correction.showProposal" : "correction.show");
   // heslo, kod a plna hodnota nesmi zustat v mezipameti dotazu
   return (
     <>
@@ -91,7 +87,6 @@ export function RevealValue({
                             password: String(form.get("password")),
                             otp: String(form.get("otp") ?? "").trim() || undefined,
                             proposal_id: proposal,
-                            report_id: report,
                           },
                           controller.signal,
                         );

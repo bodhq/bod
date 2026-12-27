@@ -376,7 +376,7 @@ def test_registry_repair_keeps_people_and_history(
     )
     from bod_core.operations.service import digest
 
-    from tests.api.factories.reporting import command as make_command
+    from tests.api.factories.registry import command as make_command
 
     year = post(
         api,

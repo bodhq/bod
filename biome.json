@@ -69,10 +69,6 @@
   },
   "overrides": [
     {
-      "includes": ["modules/school/api/bod_school/registry/data/supplement_codes.json"],
-      "formatter": { "enabled": false }
-    },
-    {
       "includes": [
         "apps/web/src/**/*.{ts,tsx}",
         "packages/core-web/src/**/*.{ts,tsx}",

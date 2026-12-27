@@ -8,14 +8,6 @@ from pydantic import SecretStr
 from sqlalchemy import text
 
 from tests.api.factories.registry import register
-from tests.api.factories.reporting import (
-    PROFILE,
-    attributes,
-    confirm,
-    export,
-    record,
-    snapshot,
-)
 
 pytestmark = pytest.mark.postgres
 BASE = "/api/v1/school/"
@@ -247,64 +239,6 @@ def test_stale_and_supplement(api, family):
         ]
         == "withdrawn"
     )
-
-
-def test_report_conflict(api, registry, engine):
-    path = "identity-records/" + registry["student"]["id"] + "/national_id"
-    record(registry, attributes=attributes(RODC="010101X123"))
-    record(registry, attributes=attributes(RODC="010101Y123"))
-    state = api.get(BASE + path).json()
-    assert state["reason"] == "report_conflict"
-    body = dict(
-        command_id=str(uuid4()), verified=VERIFIED, expected_revision=state["revision"]
-    )
-    assert "identity_report_conflict" in api.put(BASE + path, json=body).text
-    body["verified"] = dict(
-        VERIFIED, differences_checked=True, update_draft_ids=state["draft_ids"]
-    )
-    assert send(api, path, "put", **body)["masked_value"] == "********34"
-    with engine.connect() as conn:
-        assert (
-            conn.execute(
-                text("select count(*) from registry_reporting_records")
-            ).scalar()
-            == 4
-        )
-
-
-def test_snapshot_and_report_redaction(api, registry, engine):
-    from bod_school.registry.report_profile import decrypt
-
-    row = record(registry)
-    confirm(registry)
-    saved = snapshot(registry)
-    original = export(registry, saved).content
-    path = "identity-records/" + registry["student"]["id"] + "/national_id"
-    state = api.get(BASE + path).json()
-    assert state["draft_ids"] == []
-    clerk = registry["clerk"]
-    url = "/api/v1/" + PROFILE + "/records"
-    listing = clerk.get(
-        url, params=dict(institution_id=registry["institution"]["id"])
-    ).json()
-    assert listing[0]["attributes"]["RODC"] is None
-    assert "0901010000" not in clerk.get(url + "/" + row["id"]).text
-    record(
-        registry,
-        previous_id=row["id"],
-        expected_previous_revision=row["revision"],
-        correction_reason="school",
-        attributes=listing[0]["attributes"] | {"TRIDA": "2.A"},
-    )
-    with engine.connect() as conn:
-        encrypted = conn.execute(
-            text(
-                "select encrypted_attributes from registry_reporting_records "
-                "where version=2"
-            )
-        ).scalar()
-        assert decrypt(encrypted)["RODC"] == "0901010000"
-    assert export(registry, saved).content == original
 
 
 def test_expiry_and_rejection(api, family, engine):

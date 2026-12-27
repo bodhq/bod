@@ -98,7 +98,6 @@ class ChangeSet:
             "uv.lock",
             "pyproject.toml",
             "scripts/demo_school.py",
-            "scripts/extract_registry_ss026_codes.py",
             "apps/api/",
             "packages/core-api/",
             "packages/module-kit/",

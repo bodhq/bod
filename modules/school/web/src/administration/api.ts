@@ -1,7 +1,5 @@
 import type {
   ApproveDocument,
-  CodeListCreate,
-  CollectionCreate,
   ConfirmTransfer,
   DocumentCreate,
   DocumentRead,
@@ -16,26 +14,16 @@ import type {
   OrganizationCreate,
   OrganizationRead,
   OrganizationUpdate,
-  PreflightInput,
   RecordAssessment,
   StudyEventCreate,
   StudyTransfer,
-  TestResultCreate,
 } from "@bod/api-client";
 
 import {
   confirmImportApiV1RegistryStudyEventsImportPost,
-  createCodeListApiV1RegistryCodeListsPost,
-  createCollectionApiV1RegistryCollectionsPost,
   createEventApiV1RegistryStudyEventsPost,
-  listCodeListsApiV1RegistryCodeListsGet,
-  listCollectionsApiV1RegistryCollectionsGet,
   listEventsApiV1RegistryStudyEventsGet,
-  listTestResultsApiV1RegistryCollectionsCollectionIdExternalTestResultsGet,
-  preflightApiV1RegistryCollectionsCollectionIdTestPreflightPost,
   previewImportApiV1RegistryStudyEventsImportPreviewPost,
-  recordTestResultApiV1RegistryCollectionsCollectionIdExternalTestResultsPost,
-  validateCollectionApiV1RegistryCollectionsCollectionIdValidationGet,
 } from "@bod/api-client/sdk.gen";
 import {
   type ApiError,
@@ -50,7 +38,6 @@ import {
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 
-export const codeListPageSize = 10;
 const scope = "school-administration";
 const list = <T>(path: string, query: Record<string, string>, signal: AbortSignal) =>
   collectPages(
@@ -113,74 +100,11 @@ export const administrationQueries = {
           }),
         ),
     }),
-  codeLists: (code: string, offset: number) =>
-    queryOptions({
-      queryKey: [scope, "code-lists", code, offset],
-      enabled: !!code,
-      queryFn: async ({ signal }) =>
-        apiData(
-          await listCodeListsApiV1RegistryCodeListsGet({
-            client: apiClient,
-            signal,
-            query: { code_list: code, offset, limit: codeListPageSize },
-          }),
-        ),
-    }),
-  collections: (institution: string, offset: number) =>
-    queryOptions({
-      queryKey: [scope, "collections", institution, offset],
-      enabled: !!institution,
-      queryFn: async ({ signal }) =>
-        apiData(
-          await listCollectionsApiV1RegistryCollectionsGet({
-            client: apiClient,
-            signal,
-            query: { institution_id: institution, offset, limit: PAGE_SIZE },
-          }),
-        ),
-    }),
-  validation: (id: string) =>
-    queryOptions({
-      queryKey: [scope, "validation", id],
-      enabled: !!id,
-      queryFn: async ({ signal }) =>
-        apiData(
-          await validateCollectionApiV1RegistryCollectionsCollectionIdValidationGet({
-            client: apiClient,
-            signal,
-            path: { collection_id: id },
-          }),
-        ),
-    }),
-  externalTests: (id: string, offset: number) =>
-    queryOptions({
-      queryKey: [scope, "external-tests", id, offset],
-      enabled: !!id,
-      gcTime: 0,
-      queryFn: async ({ signal }) =>
-        apiData(
-          await listTestResultsApiV1RegistryCollectionsCollectionIdExternalTestResultsGet({
-            client: apiClient,
-            signal,
-            path: { collection_id: id },
-            query: { offset, limit: PAGE_SIZE },
-          }),
-        ),
-    }),
 };
 
 export const previewStudyTransfer = async (body: StudyTransfer) =>
   apiData(
     await previewImportApiV1RegistryStudyEventsImportPreviewPost({ client: apiClient, body }),
-  );
-
-export const preflightCollection = async (id: string, body: PreflightInput) =>
-  apiData(
-    await preflightApiV1RegistryCollectionsCollectionIdTestPreflightPost({
-      client: apiClient,
-      path: { collection_id: id },
-      body,
-    }),
   );
 
 export function useSchoolAdministrationActions() {
@@ -252,42 +176,5 @@ export function useSchoolAdministrationActions() {
         throw error;
       }
     },
-    createCodeList: (body: Omit<CodeListCreate, "command_id">) =>
-      command.mutateAsync({
-        key: [scope, "create-code-lists"],
-        body,
-        execute: async (command_id) =>
-          apiData(
-            await createCodeListApiV1RegistryCodeListsPost({
-              client: apiClient,
-              body: { ...body, command_id },
-            }),
-          ),
-      }),
-    createCollection: (body: Omit<CollectionCreate, "command_id">) =>
-      command.mutateAsync({
-        key: [scope, "create-collections"],
-        body,
-        execute: async (command_id) =>
-          apiData(
-            await createCollectionApiV1RegistryCollectionsPost({
-              client: apiClient,
-              body: { ...body, command_id },
-            }),
-          ),
-      }),
-    recordExternalTest: (id: string, body: Omit<TestResultCreate, "command_id">) =>
-      command.mutateAsync({
-        key: [scope, "external-tests", id],
-        body,
-        execute: async (command_id) =>
-          apiData(
-            await recordTestResultApiV1RegistryCollectionsCollectionIdExternalTestResultsPost({
-              client: apiClient,
-              path: { collection_id: id },
-              body: { ...body, command_id },
-            }),
-          ),
-      }),
   };
 }

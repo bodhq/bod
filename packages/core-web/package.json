@@ -6,7 +6,14 @@
   "exports": {
     ".": "./src/index.ts",
     "./bootstrap": "./src/bootstrap.ts",
+    "./preview-v1": "./src/preview/components/ModulePreview.tsx",
     "./styles.css": "./src/styles.css"
+  },
+  "bodPreview": {
+    "assets": [
+      "brand",
+      "fonts"
+    ]
   },
   "sideEffects": [
     "**/*.css"

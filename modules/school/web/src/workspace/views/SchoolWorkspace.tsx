@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 
 import {
   EmptyState,
-  ErrorState,
   LoadingState,
   ModuleLayout,
   NavList,
@@ -20,10 +19,6 @@ import {
 } from "@bod/core";
 import { ClipboardCheck, List } from "lucide-react";
 
-import {
-  ReportAccessContext,
-  useReportAccessQuery,
-} from "../../administration/collections/hooks/useReportAccess";
 import { ClassDirectoryPlaceholder } from "../../classes/components/ClassDirectoryPanel";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import {
@@ -51,11 +46,7 @@ export function SchoolWorkspace({
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const reports = useReportAccessQuery();
-  const access = reports.isSuccess ? reports.data : undefined;
   const administration = schoolAdministrationSections.filter((section) => {
-    if (section.permission === "registry.report.read") return access?.read;
-    if (section.id === "approvals") return can(section.permission) && !access?.read;
     return can(section.permission);
   });
   const people = peopleSections.filter((section) => can(section.permission));
@@ -159,11 +150,6 @@ export function SchoolWorkspace({
       showTitle={resource?.id !== "teaching_groups" && resource?.id !== "group_divisions"}
     />
   );
-  const wantsReports =
-    area === "administration" &&
-    (requested === "collections" || requested === "codeLists" || requested === "approvals");
-  const denied = wantsReports && requested !== section?.id;
-  const waitingForReports = wantsReports || (!hasEvidence && !people.length && !resource);
   return (
     <ModuleLayout
       contentKey={currentGroup?.id}
@@ -176,10 +162,7 @@ export function SchoolWorkspace({
     >
       <div className="ui-stack min-w-0">
         {subNavigation}
-        {reports.isError && <ErrorState error={reports.error} onRetry={reports.refetch} />}
-        {waitingForReports && reports.isLoading ? (
-          <LoadingState />
-        ) : waitingForReports && reports.isError ? null : denied || (!section && !resource) ? (
+        {!section && !resource ? (
           <Panel>
             <EmptyState
               title={core("records.noAccess")}
@@ -188,14 +171,7 @@ export function SchoolWorkspace({
           </Panel>
         ) : section ? (
           renderAdministration ? (
-            <ReportAccessContext.Provider
-              value={access}
-              key={
-                section.permission === "registry.report.read" ? JSON.stringify(access) : section.id
-              }
-            >
-              {renderAdministration(section.id, () => router.push(hrefForSection("profile")))}
-            </ReportAccessContext.Provider>
+            renderAdministration(section.id, () => router.push(hrefForSection("profile")))
           ) : (
             <Panel>
               <LoadingState />

@@ -45,15 +45,11 @@ Proměnná `BOD_API=false` vypíná pythonové kontroly, `BOD_WEB=false` webové
 Výchozí hodnota obou je `true`. Překlep v hodnotě, vypnutí obou částí nebo
 výslovný výběr zakázané sady ukončí spouštěč s kódem 2.
 
-### Výkazy matriky
+### Matrika a výkazy
 
-Celou skupinu scénářů pro výkazy vyberete v shellu pomocí
-`tests/api/modules/school/test_registry_reporting*.py`. Výchozí soubor
-obsahuje průchody od přípravy po export a opravu. Soubory s příponami
-`_format`, `_permissions`, `_history` a `_receipts` ověřují jednotlivá
-pravidla a postupy. Soubor `_postgres` pokrývá databázové migrace
-a souběžné zápisy. Při přesunu scénáře zachovejte název funkce, parametry
-a značky, aby zůstal dohledatelný ve výsledcích starších běhů.
+Testy školy ověřují evidenci osob, historii studia a zachování archivních
+tabulek při aktualizaci. Scénáře zpracování výkazů a vzorová XML patří
+do samostatného modulu msmt. Běžné testy školy jeho instalaci nevyžadují.
 
 ## Uspořádání scénářů
 

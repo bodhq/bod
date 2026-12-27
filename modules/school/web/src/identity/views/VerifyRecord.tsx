@@ -88,20 +88,15 @@ function Decision({ student, item, field, record, close }: Props & { record: Sch
   const [data, set] = useState(() => emptyValue(field));
   const [source, pick] = useState<VerifiedValueWritable["source"]>("official_document");
   const [until, date] = useState("");
-  const [drafts, update] = useState<string[]>([]);
-  const [checked, check] = useState(false);
   const [verified, confirm] = useState(false);
   const reveal = can("school.identity.reveal");
   const approving = action === "approve";
-  const conflict = record.reason === "report_conflict";
-  const valid = !approving || (!stale && complete(data) && (!conflict || checked) && verified);
+  const valid = !approving || (!stale && complete(data) && verified);
   const save = () => {
     const value = {
       data,
       source,
       valid_until: until || null,
-      differences_checked: checked,
-      update_draft_ids: drafts,
     };
     if (item)
       command.send(
@@ -193,32 +188,6 @@ function Decision({ student, item, field, record, close }: Props & { record: Sch
             <option value="school_verification">{t("correction.school")}</option>
           </Select>
           <DatePicker label={t("correction.untilOptional")} value={until} onChange={date} />
-          {can("registry.manage") && record.draft_ids.length > 0 && (
-            <>
-              <p>{t("correction.drafts")}</p>
-              {record.draft_ids.map((id) => (
-                <div key={id} className="ui-stack">
-                  <Checkbox
-                    checked={drafts.includes(id)}
-                    label={t("correction.draft", { id: id.slice(0, 8) })}
-                    onChange={(e) =>
-                      update(
-                        e.target.checked ? [...drafts, id] : drafts.filter((row) => row !== id),
-                      )
-                    }
-                  />
-                  {reveal && <RevealValue student={student} field={field} report={id} />}
-                </div>
-              ))}
-            </>
-          )}
-          {conflict && (
-            <Checkbox
-              label={t("correction.conflict")}
-              checked={checked}
-              onChange={(e) => check(e.target.checked)}
-            />
-          )}
           <Checkbox
             label={t("correction.confirm")}
             checked={verified}

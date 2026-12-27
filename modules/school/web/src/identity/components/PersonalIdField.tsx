@@ -41,9 +41,7 @@ export function PersonalIdField({
           }}
           onBlur={() => touch(true)}
           error={
-            touched && value && !validPersonalId(value)
-              ? t("reportIssues.national_id_invalid")
-              : undefined
+            touched && value && !validPersonalId(value) ? t("correction.invalidNumber") : undefined
           }
         />
       )}

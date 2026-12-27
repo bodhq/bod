@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
@@ -11,6 +11,9 @@ const directory = resolve(import.meta.dirname, "../src/application/module-librar
 const destination = resolve(directory, "community.json");
 const modules = await readdir(resolve(import.meta.dirname, "../../../modules"));
 async function read(path: string) {
+  const info = await lstat(path);
+  if (!info.isFile() || info.size > 8 * 1024 * 1024)
+    throw new Error("Přehled musí být běžný soubor do 8 MiB.");
   const data = await readFile(path, "utf8");
   const index = communityIndex(JSON.parse(data), modules);
   if (data !== `${JSON.stringify(index, null, 2)}\n`)

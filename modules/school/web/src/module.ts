@@ -12,8 +12,6 @@ export const definition: ModuleDefinition = {
   id: "school",
   permissionNotes: {
     "registry.manage": { message: { namespace: "school", key: "review.manageAccess" } },
-    "registry.report.export": { message: { namespace: "school", key: "review.exportAccess" } },
-    "registry.profile.approve": { message: { namespace: "school", key: "review.expertAccess" } },
   },
   loading: SchoolLoadingView,
   audience: schoolRole,
@@ -37,8 +35,6 @@ export const definition: ModuleDefinition = {
     can("school.identity.verify") ||
     can("school.manage") ||
     can("registry.manage") ||
-    can("registry.report.read") ||
-    can("registry.profile.approve") ||
     can("incidents.manage") ||
     can("people.manage") ||
     can("accounts.issue"),

@@ -3,10 +3,7 @@ import type { Field } from "../api";
 
 import { ChoiceGroup, DateText, Input, Stack, useTranslation, ValueText } from "@bod/core";
 
-import {
-  PersonalIdField,
-  validPersonalId,
-} from "../../administration/collections/components/PersonalIdField";
+import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 
 export function emptyValue(field: Field): IdentityValueWritable {
   return { kind: field === "legal_name" ? "legal_name" : "assigned", value: "" };
@@ -135,12 +132,8 @@ export function CommandError({ error }: { error: unknown }) {
       ? "contact"
       : reason === "identity_interval_invalid"
         ? "interval"
-        : reason === "identity_report_conflict"
-          ? "report_conflict"
-          : reason === "stale_revision" ||
-              reason === "identity_request_closed" ||
-              reason === "identity_draft_unavailable"
-            ? "refresh"
-            : "failed";
+        : reason === "stale_revision" || reason === "identity_request_closed"
+          ? "refresh"
+          : "failed";
   return <p role="alert">{t(`correction.${message}`)}</p>;
 }

@@ -145,6 +145,15 @@ konkrétního vydání systému.
 
 ### Převzetí přehledu vydání
 
+[Community catalog](../../../.github/workflows/community-catalog.yml) porovná
+jednou týdně na výchozí větvi nebo při ručním spuštění na zvolené větvi
+školní přehled s verzí z hlavní větve [registru](https://github.com/bodhq/registry).
+Čte pouze veřejný index. V souhrnu běhu je zdrojová revize a seznam změn.
+Při rozdílu vznikne artefakt s `community.patch`. Po kontrole zdroje a obsahu
+použijte na stejné revizi bodu `git apply --check community.patch` a
+`git apply community.patch`. Změnu zařaďte k revizi jako běžný pull request.
+Úloha nemá práva k zápisu. Školní prohlížeč registr nekontaktuje.
+
 V kořeni bodu ověřte formát místního přehledu. Máte-li nový soubor
 `public.json`, ověřte před zápisem jeho původ a revizi. Následující příkazy
 postupně zkontrolují místní data, zobrazí změny bez zápisu, převezmou novou

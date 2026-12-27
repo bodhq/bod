@@ -170,7 +170,7 @@ it("keeps local edits and stops a stale role update before PUT", async () => {
         {
           code: "reviewer",
           name: "Kontrola",
-          permission_codes: changed ? ["profile.self.read"] : ["registry.report.export"],
+          permission_codes: changed ? ["profile.self.read"] : ["school.identity.reveal"],
         },
       ]);
     }),
@@ -189,12 +189,12 @@ it("keeps local edits and stops a stale role update before PUT", async () => {
   expect(screen.getByText("Mezitím uložená oprávnění")).toBeTruthy();
   expect(screen.getByText("Odebráno")).toBeTruthy();
   expect(screen.getByText("Přidáno")).toBeTruthy();
-  expect(screen.getByText("registry.report.export")).toBeTruthy();
+  expect(screen.getByText("school.identity.reveal")).toBeTruthy();
   const merge = screen.getByRole("button", { name: "Převzít nová práva a zachovat úpravy" });
   await waitFor(() => expect((merge as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(merge);
   expect(screen.queryByText("Mezitím uložená oprávnění")).toBeNull();
-  expect(screen.queryByText("registry.report.export")).toBeNull();
+  expect(screen.queryByText("school.identity.reveal")).toBeNull();
   expect((screen.getByLabelText("Číst vlastní profil") as HTMLInputElement).checked).toBe(true);
   expect((box as HTMLInputElement).checked).toBe(true);
   expect(writes).toEqual([]);

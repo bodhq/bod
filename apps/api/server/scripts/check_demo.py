@@ -90,9 +90,7 @@ def database_status(db: Session, accounts: dict[str, str]) -> dict[str, Any]:
     missing = sorted({"school", "communication", "classbook"} - set(installed))
     if changes or missing:
         return {"ready": False, "revisions": changes, "missing_modules": missing}
-    if not schema.has_table("registry_reporting_records") or not schema.has_table(
-        "registry_students"
-    ):
+    if not schema.has_table("registry_students"):
         return {"ready": False, "reason": "registry_schema_missing"}
     populated = bool(db.scalar(text("SELECT EXISTS (SELECT 1 FROM registry_students)")))
     checks = {kind: account_status(db, kind, name) for kind, name in accounts.items()}

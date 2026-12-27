@@ -1,7 +1,7 @@
 import type { MessageShape } from "@bod/core";
 export const cs = {
+  "correction.invalidNumber": "Zkontrolujte rodné číslo",
   "correction.checkGrants": "Pověření ke kontrole ({{count}})",
-  "correction.keepReport": "Ponechte prázdné pro zachování původního čísla ve výkazu.",
   "correction.recipient": "Osobně jsem ověřil totožnost příjemce aktivačního kódu.",
   "correction.mine": "Údaje vedené školou",
   "correction.intro":
@@ -13,7 +13,6 @@ export const cs = {
   "correction.number": "Přidělené nebo náhradní",
   "correction.unassigned": "Nepřiděleno",
   "correction.restricted": "Můžete nahlásit chybu bez zobrazení údaje.",
-  "correction.report_conflict": "Výkazy obsahují rozdílné údaje. Škola musí zkontrolovat podklady.",
   "correction.verification_required": "Čeká na ověření školou",
   "correction.expired": "Platnost ověření skončila",
   "correction.source": "Podklad ověření",
@@ -66,7 +65,6 @@ export const cs = {
   "correction.empty": "Tomuto výběru neodpovídá žádná žádost.",
   "correction.review": "Vyřídit",
   "correction.verify": "Zkontrolovat a ověřit",
-  "correction.report": "Výkaz M8",
   "correction.action": "Vyřízení žádosti",
   "correction.approve": "Schválit opravu",
   "correction.reject": "Zamítnout",
@@ -74,13 +72,8 @@ export const cs = {
   "correction.reasonLabel": "Důvod",
   "correction.stale": "Od podání žádosti se údaj změnil. Pro novou opravu je potřeba nová žádost.",
   "correction.save": "Uložit ověření",
-  "correction.drafts":
-    "Vyberte rozpracované řádky M8, do kterých chcete opravu promítnout. Historické výkazy zůstanou beze změny.",
-  "correction.draft": "Řádek M8 {{id}}",
-  "correction.conflict": "Zkontroloval jsem rozdíly ve výkazech.",
   "correction.confirm": "Ověřil jsem zadaný údaj podle podkladu.",
   "correction.show": "Zobrazit ověřený údaj",
-  "correction.showReport": "Zobrazit údaj ve výkazu",
   "correction.showProposal": "Zobrazit návrh žadatele",
   "correction.audit":
     "Zobrazení se zaznamená. Údaj se skryje po 30 sekundách nebo po opuštění karty.",
@@ -118,8 +111,8 @@ export const cs = {
   "correction.attention": "Ke kontrole",
 } as const;
 export const en = {
+  "correction.invalidNumber": "Check the personal ID number",
   "correction.checkGrants": "Grants to review ({{count}})",
-  "correction.keepReport": "Leave blank to keep the current number in this report.",
   "correction.recipient": "I verified the recipient’s identity in person.",
   "correction.mine": "School records",
   "correction.intro":
@@ -131,7 +124,6 @@ export const en = {
   "correction.number": "Assigned or substitute",
   "correction.unassigned": "Not assigned",
   "correction.restricted": "You can report a problem without seeing the value.",
-  "correction.report_conflict": "Reports disagree. The school must check the supporting records.",
   "correction.verification_required": "School verification needed",
   "correction.expired": "Verification expired",
   "correction.source": "Verification source",
@@ -184,7 +176,6 @@ export const en = {
   "correction.empty": "No requests match these filters.",
   "correction.review": "Review",
   "correction.verify": "Check and verify",
-  "correction.report": "M8 report",
   "correction.action": "Decision",
   "correction.approve": "Approve correction",
   "correction.reject": "Reject",
@@ -193,12 +184,8 @@ export const en = {
   "correction.stale":
     "The record has changed since submission. A new request is needed for a correction.",
   "correction.save": "Save verification",
-  "correction.drafts": "Choose draft M8 rows to update. Historical reports will stay unchanged.",
-  "correction.draft": "M8 row {{id}}",
-  "correction.conflict": "I checked the differences between reports.",
   "correction.confirm": "I verified the entered value against the evidence.",
   "correction.show": "Reveal verified value",
-  "correction.showReport": "Reveal reported value",
   "correction.showProposal": "Reveal proposed value",
   "correction.audit":
     "Access is logged. The value is hidden after 30 seconds or when you leave this tab.",

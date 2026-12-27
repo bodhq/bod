@@ -14,7 +14,7 @@ description: Import osob, matrika, třídy, kontakty a převod do nového školn
 2. Zadejte název **Matrikář** a volný kód, například `matrikar`. Ponechte
    **Provozní role**. Vyberte pouze **Spravovat matriční evidenci**
    (`registry.manage`) a zvolte **Uložit roli**. Tím povolíte i úpravy
-   matriky. Pro pouhé čtení výkazů použijte samostatné oprávnění níže.
+   matriky.
 3. V **Účtech** otevřete u konkrétního člověka **Přiřadit role**. Zachovejte
    jeho dosavadní role, přidejte novou a zvolte **Uložit role účtu**. Ke správě
    účtu potřebujete `users.manage` a pro přidělení role `roles.manage` nebo
@@ -27,28 +27,9 @@ description: Import osob, matrika, třídy, kontakty a převod do nového školn
 Samotný název role ani správa školy přístup k matrice nezaručují. Přidáním
 oprávnění do společné role by ho získali všichni její držitelé.
 
-### Co zkontrolovat při úpravě role
+## Výkazy pro ministerstvo
 
-Ve výchozím režimu `legacy` zahrnuje `registry.manage` všech pět práv
-k výkazům včetně stažení XML s rodnými čísly. V režimu `split` se práva
-k výkazům přidělují samostatně. V obou režimech můžete dát pracovníkovi
-přístup jen k výkazům bez správy celé matriky.
-
-| Činnost na webu | Potřebná oprávnění v odděleném režimu |
-| --- | --- |
-| Otevřít sběry, číselníky a aktuální údaje žáků ve výkazu | `registry.report.read` |
-| Připravit podklad nebo opravit záznam | Ke čtení přidat `registry.report.write` |
-| Zapsat stanovisko školy, zkontrolovat data nebo vytvořit snímek | Ke čtení přidat `registry.report.approve` |
-| Otevřít uložené verze a historii testů | Ke čtení přidat `registry.report.history` |
-| Stáhnout XML z uložené verze | Ke čtení a historii přidat `registry.report.export` |
-
-Výběr nového žáka z matriky a oprava průběhu studia vyžadují navíc
-`registry.manage`. Pro samotné odborné posouzení stačí
-`registry.profile.approve` a pověření pro konkrétní školu.
-
-Správce instalace může v `config.env` nastavit `BOD_REGISTRY_REPORT_ACCESS=split`.
-Nejdřív přiřaďte potřebná práva aktivním rolím. Změnu načte nově vytvořený
-kontejner API. Po změně režimu ověřte přístup pod jednotlivými rolemi.
+Výkazy jsou oddělené od matriky. Aktualizace zachová dříve uložené podklady. V základní instalaci je nelze upravovat ani stahovat. Před aktualizací dokončete rozpracované sběry a zajistěte potřebné exporty.
 
 ## Jak dohledat změnu
 
@@ -62,75 +43,6 @@ v tomto protokolu nezobrazují.
 Volbou **Historie vybraného záznamu** omezíte výpis na stejný typ a
 identifikátor. Starší události se načítají postupně. Volba **Celá historie**
 filtr zruší.
-
-## Kdo potvrzuje rozsah výkazu M8
-
-Ve **Škole → Správa školy → Příprava výkazů** vyberte školu a otevřete
-**Výkaz M8**. Zkontrolujte verzi, rozhodný den a metodiku. V **Potvrzení
-rozsahu** se pro každou stranu zobrazuje poslední potvrzení aktuální verze.
-Starší doklady najdete v **Dřívějších potvrzeních**.
-
-1. Pracovník s právem schvalovat výkazy zvolí **Zapsat stanovisko školy**. Uvede,
-   zda škole stačí základní soubor, a doplní odkaz nebo číslo dokladu.
-   Pokud škola potřebuje doplňkové soubory, samotný základní soubor nestačí.
-2. Správce s přístupem k výkazům, `registry.manage` a `users.manage` rozbalí **Pověření odborníků**.
-   Vyhledá aktivní účet, zkontroluje uživatelské jméno a IZO školy a zvolí
-   **Pověřit odborníka**. Účet už musí mít roli s `registry.profile.approve`.
-   Stejně lze pověření odvolat. Dřívější potvrzení zůstanou v evidenci.
-3. Odborník s tímto oprávněním bez čtení výkazů otevře **Škola → Odborné
-   posouzení výkazu**. Pokud má přidělených více škol, jednu vybere.
-   Zkontroluje název, IZO a verzi výkazu a zvolí **Zapsat posouzení**.
-   S právem číst výkazy najde tuto akci v **Přípravě výkazů**.
-   Také v tomto případě potřebuje pověření pro danou školu.
-
-Obě potvrzení dokládají posouzení rozsahu. Přijetí výkazu ministerstvem
-ověřte samostatně podle výsledku podání.
-
-Pro vlastní podklad zvolte **Připravit podklad**. Zadejte rozhodný den a
-vyhledejte číselník podle kódu. Nová volba verze stejného číselníku nahradí
-předchozí výběr. Při změně dne zkontrolujte označené verze. Neplatnou verzi
-nahraďte nebo odeberte.
-
-## Jak opravit nález ve výkazu M8
-
-1. V podkladu zvolte **Zkontrolovat data**. Výsledky můžete omezit podle
-   závažnosti a vyhledat podle jména žáka, evidenčního kódu, položky nebo
-   popisu chyby. U shodných jmen porovnejte evidenční kód.
-2. Pokud je chyba ve výkazu, zvolte **Opravit výkazový záznam**. Ověřte
-   část školy, období a zdroj. Uveďte důvod opravy. Ve druhém kroku se
-   předvybere dotčená položka, pokud ji lze upravit. Další pole otevřete
-   volbou **Zobrazit všechny položky**.
-3. Pokud nesouhlasí podklad o studiu, otevřete **Průběh studia**.
-   Pokud kontrola určila konkrétní události, poznáte je podle štítku
-   **Souvisí s nálezem**. Před opravou ověřte datum účinnosti a zdroj.
-   U přerušení porovnejte počet celých měsíců s počtem měsíců včetně
-   neúplných, pokud je kontrola uvádí. Rozhoduje metodika sběru.
-   Původní záznam po
-   opravě dohledáte volbou **Zobrazit i záznamy nahrazené opravou**.
-4. Po uložení se spustí nová kontrola. Hledání i výběr závažnosti zůstanou
-   zachované. Před uložením nové verze projděte také ostatní nálezy.
-   Dříve uložené verze a jejich výsledky zůstávají beze změny.
-
-Pokud systém nedokáže žáka jednoznačně přiřadit, zkontrolujte nejprve
-jeho údaje v matrice a zopakujte kontrolu.
-
-### Stažení výkazu
-
-U uložené verze zvolte **Stáhnout XML**. Před potvrzením porovnejte
-číslo verze, počet záznamů, název souboru a otisk SHA-256. XML může
-obsahovat rodná čísla. Uložte ho do úložiště určeného školou.
-Potvrzení stažení nemění oprávnění účtu ani neodesílá soubor na portál.
-
-## Jak doložit výsledek podání
-
-Vyberte uloženou verzi a ověřte, že otisk SHA-256 odpovídá odeslanému
-souboru. V části **Výsledek z portálu** zvolte **Zapsat výsledek**.
-Podle dokladu z portálu vyberte výsledek a uveďte odkaz nebo číslo dokladu.
-
-Chybný zápis upravíte volbou **Opravit výsledek podání**. Změňte výsledek
-nebo odkaz a doplňte důvod. Dřívější zápisy najdete v **Předchozích
-dokladech**. Bod výsledek pouze eviduje. Soubor odešlete a přijetí ověřte
-přímo na portálu.
 
 ## Jak zkontrolovat pravidla zpracování dat
 
