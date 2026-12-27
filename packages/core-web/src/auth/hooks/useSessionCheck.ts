@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { usePageReturn } from "../../hooks/usePageReturn";
 import { refreshAuthUser } from "../session";
 import { useAuthStore, useAuthUser } from "../store";
 
@@ -15,23 +16,11 @@ export function useSessionCheck(scope: "public" | "protected") {
     return user ? "refreshing" : "loading";
   });
   const pending = useRef(false);
-  useEffect(() => {
-    if (scope !== "protected") return;
-    const refresh = () => {
-      if (document.visibilityState !== "visible" || !useAuthStore.getState().user) return;
-      if (check === "refreshing") pending.current = true;
-      else if (check === "ready") setCheck("refreshing");
-    };
-    const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) refresh();
-    };
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("pageshow", restore);
-    return () => {
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("pageshow", restore);
-    };
-  }, [scope, check]);
+  usePageReturn(scope === "protected", () => {
+    if (!useAuthStore.getState().user) return;
+    if (check === "refreshing") pending.current = true;
+    else if (check === "ready") setCheck("refreshing");
+  });
 
   useEffect(() => {
     if (check === "ready" && pending.current) {

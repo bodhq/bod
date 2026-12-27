@@ -56,6 +56,7 @@ export { refreshAuthUser } from "./auth/session";
 export { personIdFor, useAuthStore, useAuthUser } from "./auth/store";
 export { default as LoginView } from "./auth/views/LoginView";
 export { useDiscardChanges, useDiscardGuard } from "./hooks/useDiscardChanges";
+export { usePageReturn } from "./hooks/usePageReturn";
 export { useQueryValue } from "./hooks/useQueryValue";
 export { useUnsavedChanges } from "./hooks/useUnsavedChanges";
 export { AttachmentPreview } from "./media/components/AttachmentPreview";

@@ -9,7 +9,6 @@ import {
   LoadingState,
   matchesNavigationPath,
   navigationTitle,
-  pluginCatalogQuery,
   RecordCatalogProvider,
   RecoveryPage,
   SchoolConfigurationProvider,
@@ -20,12 +19,12 @@ import {
   useTranslation,
   WorkspaceLoading,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
 import { Navigate } from "react-router";
 
 import { ModuleCatalog } from "./catalog";
 import { useInstalledModules } from "./hooks/useInstalledModules";
+import { useModuleCatalog } from "./hooks/useModuleCatalog";
 import { moduleNavigation, workspaceBreadcrumbs } from "./navigation";
 import { notificationPresentation } from "./notification-presentation";
 import { OverviewApiProvider, overviewApis } from "./overview/api";
@@ -45,8 +44,8 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const user = useAuthUser();
   const can = usePermissions();
   // prvni overeni relace vycisti cache, katalog proto nacitame az po nem
-  const { data: plugins, isError } = useQuery({ ...pluginCatalogQuery, enabled: !!user });
-  const { loaded, definitions, error } = useInstalledModules(user ? plugins : undefined);
+  const { plugins, isError } = useModuleCatalog(!!user);
+  const { loaded, definitions, error } = useInstalledModules(plugins);
   const failed = isError ? "catalog" : error;
   const modules = loaded?.modules;
   const unavailable = loaded?.failures.find((item) => matchesNavigationPath(pathname, item.href));
