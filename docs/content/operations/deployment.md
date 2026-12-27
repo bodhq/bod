@@ -783,7 +783,7 @@ balíčky do prostředí API, zdrojů webu ani seznamu vestavěných modulů.
 
 API při každém požadavku kontroluje relaci, povinnou změnu hesla,
 požadavek na nastavení MFA, oprávnění `school.manage`, účet, aktivní roli
-a oprávnění z pravidla. Pravidlo dovoluje pouze zobrazit položku v knihovně.
+a oprávnění z pravidla. Výchozí pravidlo dovoluje pouze zobrazení.
 Po změně plánu rozhodněte o viditelnosti znovu. Pro okamžité odebrání
 při příštím dotazu odstraňte odpovídající pravidlo. Otevřená karta
 se při běžném připojení dotazuje po 30 sekundách.
@@ -792,3 +792,28 @@ Přehled starý 24 hodin, neplatná konfigurace, nesoulad sestavy, školy
 nebo verze jádra vedou k prázdnému seznamu. Obnovujte přehled pouze
 z důvěryhodné aktuální revize. Čas přehledu určuje poslední místní kontrolu.
 Aplikace sama nezjišťuje nová stažení vydání z registru.
+
+### Spuštění schváleného formuláře z knihovny
+
+Tuto volitelnou funkci použijte na Linuxu s místním školním nástrojem
+z [registru](https://github.com/bodhq/registry#spojení-s-knihovnou-bodu).
+Škola určí konkrétní vydání, ověří oprávnění a zprovozní jeho službu
+`--form ID@VERZE --worker ADRESÁŘ`. Používejte pouze úlohy určené
+pro nesenzitivní vstupy bez vedlejších účinků. Nezadávejte školní exporty.
+
+1. Připojte adresář unixových soketů do API pouze pro čtení. Nastavte
+   `COMMUNITY_WORKER_DIRECTORY` na jeho absolutní cestu v API. Uživatel
+   API musí mít právo připojit se k soketu. Nikdy nepřipojujte Docker,
+   neveřejné klíče, OCI ani databázi schválení.
+2. Do konkrétního pravidla v poli `grants` přidejte `"run_form": true`.
+   Samotný přístup k přehledu ani jiné pravidlo pro jinou roli nestačí.
+   Po změně sestavy obnovte službu a znovu posuďte pravidla.
+3. V knihovně na kartě **Komunita** otevřete úlohu u příslušného
+   balíčku. Popisky a výsledky pocházejí od vydavatele. BOD zobrazuje
+   pouze text, nabídky a seznamy názvů. Službě předává identifikátor
+   a verzi, otisky školy a plánu a zadané hodnoty bez relace uživatele.
+4. Odstraňte `run_form` pro návrat k pouhému zobrazení. BOD znovu čte
+   pravidla i po výpočtu. Odebrání oprávnění nezruší již spuštěný výpočet.
+   Při nedostupnosti služby ověřte její stav, přesnou verzi, oprávnění
+   soketu a aktuálnost podpisů. Časový limit reverzní proxy musí pokrýt
+   i dobu spuštění kontejneru. Neopakujte automaticky odeslané požadavky.

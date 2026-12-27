@@ -11762,9 +11762,180 @@
         "title": "CommandAcknowledgement",
         "type": "object"
       },
-      "CommunitySummary": {
+      "CommunityFormField": {
+        "properties": {
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "const": "identifiers",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "CommunityFormField",
+        "type": "object"
+      },
+      "CommunityFormRequest": {
         "additionalProperties": false,
         "properties": {
+          "module": {
+            "pattern": "^[a-z][a-z0-9_]{0,99}$",
+            "title": "Module",
+            "type": "string"
+          },
+          "plan": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan",
+            "type": "string"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                "maxProperties": 12,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          },
+          "version": {
+            "maxLength": 40,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "version",
+          "plan"
+        ],
+        "title": "CommunityFormRequest",
+        "type": "object"
+      },
+      "CommunityFormResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      "type": "array"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "const": "form.v1",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CommunityFormField"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Outputs",
+            "type": "object"
+          }
+        },
+        "required": [
+          "outputs"
+        ],
+        "title": "CommunityFormResponse",
+        "type": "object"
+      },
+      "CommunityItem": {
+        "additionalProperties": false,
+        "properties": {
+          "form_plan": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Plan"
+          },
           "id": {
             "pattern": "^[a-z][a-z0-9_]{0,99}$",
             "title": "Id",
@@ -11788,7 +11959,7 @@
           "version",
           "title"
         ],
-        "title": "CommunitySummary",
+        "title": "CommunityItem",
         "type": "object"
       },
       "CompleteReset": {
@@ -164512,7 +164683,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/CommunitySummary"
+                    "$ref": "#/components/schemas/CommunityItem"
                   },
                   "title": "Response Community Modules Api V1 System Community Get",
                   "type": "array"
@@ -164533,6 +164704,86 @@
           }
         },
         "summary": "Community Modules",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/system/community/form": {
+      "post": {
+        "operationId": "community_form_api_v1_system_community_form_post",
+        "parameters": [
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityFormRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityFormResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Community Form",
         "tags": [
           "system"
         ]

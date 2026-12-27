@@ -15,8 +15,16 @@ export const cs = {
   clear: "Zrušit hledání",
   installedHint: "Webové agendy z katalogu této školy. Verze jádra je {{version}}.",
   schoolPackages: "Balíčky převzaté školou",
-  schoolPackagesHint:
-    "Schválené verze Pythonu. Web modulu a přístup ke školním datům zůstávají vypnuté.",
+  schoolPackagesHint: "Spustit lze jen úlohy povolené pro váš účet a aktuální roli.",
+  openForm: "Otevřít úlohu {{title}}",
+  loadingForm: "Načítám zadání…",
+  runForm: "Spustit úlohu",
+  runningForm: "Zpracovávám…",
+  closeForm: "Zavřít",
+  formPrivacy: "Popisky a výsledek dodává autor modulu. Nevkládejte osobní údaje, hesla ani klíče.",
+  formIdentifiers: "Zadejte pouze názvy oddělené mezerou nebo čárkou.",
+  formFailed: "Úlohu nelze dokončit. Zkontrolujte zadání a dostupnost modulu u správce.",
+  emptyFormResult: "Žádné",
   communityHint: "Plánované komunitní moduly. Převzetí balíčků spravuje škola mimo web.",
   registryHint:
     "Přehled vydání a plánovaných modulů. Revize registru {{revision}}. Balíčky spravuje škola mimo web.",
@@ -81,8 +89,18 @@ export const en = {
   clear: "Clear search",
   installedHint: "Web modules in this school's catalogue. Core version {{version}}.",
   schoolPackages: "Packages accepted by your school",
-  schoolPackagesHint:
-    "Approved Python versions. Module web interfaces and school data access remain disabled.",
+  schoolPackagesHint: "Only tasks approved for your account and active role are available.",
+  openForm: "Open {{title}} task",
+  loadingForm: "Loading form…",
+  runForm: "Run task",
+  runningForm: "Running…",
+  closeForm: "Close",
+  formPrivacy:
+    "The author supplies the labels and results. Do not enter personal information, passwords or keys.",
+  formIdentifiers: "Enter names only, separated by spaces or commas.",
+  formFailed:
+    "Cannot complete this task. Check your input and ask your administrator about module availability.",
+  emptyFormResult: "None",
   communityHint: "Planned community modules. Your school manages packages outside the web app.",
   registryHint:
     "Releases and planned modules. Registry revision {{revision}}. Your school manages packages outside the web app.",
