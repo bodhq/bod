@@ -56,6 +56,7 @@
   container: planning / inline-size;
   flex: 1;
   min-block-size: 0;
+  gap: var(--bod-space-3);
 }
 
 .planner-context-row {
@@ -149,6 +150,7 @@
   min-inline-size: 0;
   display: flex;
   flex-direction: column;
+  align-self: stretch;
 }
 
 .planner-side {
@@ -329,10 +331,6 @@
   min-height: 100%;
 }
 
-.planner-canvas-pane {
-  align-self: stretch;
-}
-
 @container (min-width: 33rem) {
   .planner-workbench[data-pane] .planner-side {
     display: grid;
@@ -374,6 +372,7 @@
   gap: var(--bod-space-3);
   align-items: end;
   min-inline-size: 0;
+  container-type: inline-size;
 }
 
 .planner-backlog {
@@ -383,14 +382,6 @@
 .planner-backlog .ui-field {
   min-inline-size: 0;
   max-inline-size: 100%;
-}
-
-.planner-placement-tools {
-  container-type: inline-size;
-}
-
-.planner-workspace {
-  gap: var(--bod-space-3);
 }
 
 .planner-slot-clear {

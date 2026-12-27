@@ -211,7 +211,8 @@
   align-items: center;
   gap: var(--bod-space-3);
   text-align: start;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto auto;
+  padding-block: var(--bod-space-1);
 }
 
 .grading-copy {
@@ -228,11 +229,6 @@
 
 .grading-results {
   container: results / inline-size;
-}
-
-.grading-result {
-  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto auto;
-  padding-block: var(--bod-space-1);
 }
 
 .grading-result-value {

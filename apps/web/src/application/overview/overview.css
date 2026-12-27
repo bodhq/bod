@@ -386,6 +386,11 @@
 
   .overview-attendance dt::before {
     background: var(--ink);
+    content: "";
+    width: 0.65em;
+    height: 0.65em;
+    border-radius: var(--radius-control);
+    flex-shrink: 0;
   }
 
   .overview-attendance dl > div,
@@ -394,14 +399,6 @@
     align-items: center;
     gap: var(--bod-space-2);
     font-size: var(--bod-type-small);
-  }
-
-  .overview-attendance dt::before {
-    content: "";
-    width: 0.65em;
-    height: 0.65em;
-    border-radius: var(--radius-control);
-    flex-shrink: 0;
   }
 
   .overview-attendance dd {

@@ -21,6 +21,7 @@
     --rail-radius: min(var(--radius-panel), var(--radius-control) + var(--rail-padding));
     border-radius: var(--rail-radius);
     box-shadow: var(--surface-raised);
+    --copy-opacity: 1;
   }
 
   .sidebar-brand {
@@ -60,6 +61,7 @@
   .app-shell > .app-sidebar .sidebar-home {
     flex-shrink: 0;
     margin-inline-start: 0;
+    opacity: var(--copy-opacity);
   }
 
   .sidebar-toggle svg path:last-child {
@@ -238,10 +240,6 @@
     opacity: var(--copy-opacity, 1);
   }
 
-  .app-sidebar > .nav-list a.nav-link:not([aria-current]) > svg {
-    color: var(--color-text-secondary);
-  }
-
   .app-sidebar .nav-group-heading > div {
     display: flex;
     align-items: center;
@@ -294,10 +292,6 @@
     overflow: clip;
   }
 
-  .app-shell > .app-sidebar {
-    --copy-opacity: 1;
-  }
-
   .app-shell > .app-sidebar[data-collapsed="true"] {
     --copy-opacity: 0;
     --rail-heading: 0fr;
@@ -311,10 +305,6 @@
   .app-shell > .app-sidebar .sidebar-account .ui-profile-preview-copy {
     opacity: var(--copy-opacity);
     pointer-events: none;
-  }
-
-  .app-shell > .app-sidebar .sidebar-home {
-    opacity: var(--copy-opacity);
   }
 
   @media (max-height: 52rem) and (min-width: 768px) {

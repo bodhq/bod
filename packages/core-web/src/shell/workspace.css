@@ -24,6 +24,10 @@
       calc(var(--bar-gutter, 0px) + var(--main-safe-end, 0px));
   }
 
+  .ui-navigation-surface {
+    background: var(--theme-surface-0);
+  }
+
   .module-topbar {
     position: sticky;
     top: var(--shell-top, 0px);
@@ -35,18 +39,14 @@
     min-height: calc(var(--nav-height) + var(--bod-space-6));
     --bar-gutter: var(--page-padding);
     padding-block: var(--bod-space-2);
+    background: var(--surface-toolbar);
+    backdrop-filter: var(--filter-floating);
   }
 
   .module-topbar,
   .ui-navigation-surface {
-    background: var(--theme-surface-0);
     --navigation-selected: var(--surface-navigation-active);
     --navigation-edge: var(--surface-navigation-edge);
-  }
-
-  .module-topbar {
-    background: var(--surface-toolbar);
-    backdrop-filter: var(--filter-floating);
   }
 
   .module-topbar .nav-link:is([aria-current="page"], [aria-pressed="true"]) > svg {

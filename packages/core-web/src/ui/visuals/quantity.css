@@ -40,6 +40,9 @@
   .visual-distribution {
     display: grid;
     gap: var(--bod-space-3);
+    min-width: 0;
+    padding: 0;
+    border: 0;
   }
 
   .visual-bar-row {
@@ -48,12 +51,6 @@
     gap: var(--bod-space-3);
     align-items: center;
     font-size: var(--bod-type-caption);
-  }
-
-  .visual-distribution {
-    min-width: 0;
-    padding: 0;
-    border: 0;
   }
 
   .visual-bar-row > span {
