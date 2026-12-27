@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!**/.venv",
+      "!**/.vscode",
       "!**/node_modules",
       "!**/dist",
       "!**/.astro",
