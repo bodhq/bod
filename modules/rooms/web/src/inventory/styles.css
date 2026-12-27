@@ -119,13 +119,6 @@
     color: var(--status-warning);
   }
 
-  .room-seats {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--bod-space-2);
-    font-variant-numeric: tabular-nums;
-  }
-
   @container room-building (width < 16rem) {
     .room-directory .ui-navigation-button {
       display: grid;

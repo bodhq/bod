@@ -145,3 +145,49 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
     await expect(trigger).toBeFocused();
   }
 });
+
+test("data marks follow corners and keep short labels intact at double type", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui/records");
+  const row = page.locator(".visual-bar-row").first();
+  await row.waitFor();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  for (const width of [320, 400, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [corners, fontSize, markRadius, trackRadius] of [
+      ["soft", "100%", "3px", "12px"],
+      ["round", "200%", "4px", "44px"],
+      ["subtle", "100%", "0px", "0px"],
+    ] as const) {
+      const metrics = await row.evaluate(
+        (element, prefs) => {
+          const root = document.documentElement;
+          Object.assign(root.dataset, { corners: prefs.corners, density: "standard" });
+          root.style.fontSize = prefs.fontSize;
+          const mark = document.querySelector(".visual-dots > span");
+          const label = element.querySelector("span");
+          const track = element.querySelector(".visual-bar-track");
+          if (!mark || !label || !track?.firstElementChild)
+            throw new Error("Missing distribution sample");
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          return {
+            radii: [mark, track, track.firstElementChild].map(
+              (node) => getComputedStyle(node).borderTopLeftRadius,
+            ),
+            lines: range.getClientRects().length,
+            overflow: element.scrollWidth > element.clientWidth + 1,
+            stacked: track.getBoundingClientRect().top >= label.getBoundingClientRect().bottom,
+          };
+        },
+        { corners, fontSize },
+      );
+      expect(metrics.radii).toEqual([markRadius, trackRadius, trackRadius]);
+      expect(metrics.lines).toBe(1);
+      expect(metrics.overflow).toBe(false);
+      if (width === 320) expect(metrics.stacked).toBe(fontSize === "200%");
+    }
+  }
+});

@@ -9,7 +9,7 @@
 
   .visual-dots > span {
     height: 0.8rem;
-    border-radius: 3px;
+    border-radius: var(--radius-data-mark);
     background: color-mix(in srgb, var(--color-primary) 45%, var(--color-surface-200));
     border: 1px solid var(--color-border);
   }
@@ -24,7 +24,7 @@
 
   .visual-bar-track {
     height: 0.65rem;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     background: var(--color-surface-200);
     overflow: hidden;
   }
@@ -38,11 +38,15 @@
   }
 
   .visual-distribution {
-    display: grid;
-    gap: var(--bod-space-3);
     min-width: 0;
     padding: 0;
     border: 0;
+  }
+
+  .visual-bar-list {
+    container: distribution / inline-size;
+    display: grid;
+    gap: var(--bod-space-3);
   }
 
   .visual-bar-row {
@@ -51,6 +55,18 @@
     gap: var(--bod-space-3);
     align-items: center;
     font-size: var(--bod-type-caption);
+  }
+
+  @container distribution (width < 15rem) {
+    .visual-bar-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--bod-space-1) var(--bod-space-2);
+    }
+
+    .visual-bar-track {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
 
   .visual-bar-row > span {

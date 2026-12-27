@@ -2,10 +2,12 @@ import {
   Badge,
   DataTable,
   DisclosureSummary,
+  Distribution,
   Inline,
   Panel,
   PanelHeader,
   ProgressMeter,
+  Quantity,
   RecordRow,
   SectionLink,
   Stack,
@@ -81,6 +83,15 @@ export function RecordExamples({
           </Inline>
           <ProgressMeter value={group.assigned} max={group.capacity} label={t("assigned")} />
         </Stack>
+        <Quantity label={t("capacity")} value={group.capacity} />
+        <Distribution
+          label={t("assigned")}
+          items={groups.map((row) => ({
+            id: row.id,
+            label: t("exampleGroup", { id: row.id }),
+            value: row.assigned,
+          }))}
+        />
       </Panel>
     </>
   );

@@ -6,6 +6,8 @@
       calc(var(--bod-type-title) + 2.5cqi),
       var(--bod-type-display)
     );
+    /* male znacky dat sleduji rohy ovladacu, nejvyse jeden krok mrizky */
+    --radius-data-mark: min(var(--bod-space-1), var(--radius-control) / 4);
     --icon-inline: var(--bod-type-body);
     --icon-navigation: var(--bod-type-section);
     --icon-feature: calc(var(--bod-type-body) * 1.5);

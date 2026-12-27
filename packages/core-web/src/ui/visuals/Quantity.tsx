@@ -52,15 +52,17 @@ export function Distribution({
   return (
     <fieldset className="visual-distribution">
       <legend className="sr-only">{label}</legend>
-      {values.map((item) => (
-        <div key={item.id} className="visual-bar-row">
-          <span>{item.label}</span>
-          <div className="visual-bar-track" aria-hidden="true">
-            <div style={{ width: `${(item.value / max) * 100}%` }} />
+      <div className="visual-bar-list">
+        {values.map((item) => (
+          <div key={item.id} className="visual-bar-row">
+            <span>{item.label}</span>
+            <div className="visual-bar-track" aria-hidden="true">
+              <div style={{ width: `${(item.value / max) * 100}%` }} />
+            </div>
+            <strong>{item.value}</strong>
           </div>
-          <strong>{item.value}</strong>
-        </div>
-      ))}
+        ))}
+      </div>
     </fieldset>
   );
 }
