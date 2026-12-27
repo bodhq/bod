@@ -266,13 +266,6 @@
     }
   }
 
-  @media (max-width: 24rem) {
-    .ui-date-range-control {
-      padding-inline: max(var(--bod-space-2), var(--control-inset-min));
-      gap: var(--bod-space-1);
-    }
-  }
-
   .ui-calendar-table {
     width: 100%;
     table-layout: fixed;

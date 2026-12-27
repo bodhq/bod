@@ -44,7 +44,7 @@
 
   .ui-search-control > svg {
     position: absolute;
-    inset-inline-start: var(--control-padding-x);
+    inset-inline-start: var(--field-icon-inset);
     top: 50%;
     width: var(--icon-control);
     height: var(--icon-control);
@@ -55,12 +55,17 @@
   }
 
   .ui-search-control > input {
-    padding-inline-start: calc(var(--control-padding-x) + var(--icon-control) + var(--control-gap));
+    padding-inline-start: calc(
+      var(--field-icon-inset) -
+      var(--field-edge) +
+      var(--icon-control) +
+      var(--control-gap)
+    );
     text-overflow: ellipsis;
   }
 
   .ui-password-control input {
-    padding-inline-end: var(--bod-layout-touch);
+    padding-inline-end: var(--field-action-size);
   }
 
   .ui-password-control input::-ms-reveal {
@@ -68,7 +73,9 @@
   }
 
   .ui-password-control > .ui-navigation-button {
-    --action-inset: calc(var(--bod-space-1) + 1px);
+    --action-inset: calc(var(--bod-space-1) + var(--field-edge));
+    width: var(--field-action-size);
+    height: 100%;
     position: absolute;
     inset-inline-end: 0;
     top: 50%;

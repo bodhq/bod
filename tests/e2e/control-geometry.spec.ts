@@ -120,3 +120,80 @@ for (const theme of ["light", "dark"] as const) {
     );
   });
 }
+
+test("field icons share the text edge and password actions keep their target", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const route of ["/app/dev/ui", "/login"]) {
+    await page.goto(route);
+    const login = route === "/login";
+    const area = page.locator(login ? ".ui-password-control" : "body").first();
+    await (login ? area : area.locator(".ui-form-grid .ui-date-range-control").first()).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 400, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const failures = await area.evaluate((area, login) => {
+        const root = document.documentElement;
+        const errors: string[] = [];
+        const samples = login
+          ? [area]
+          : [
+              ".ui-form-grid .ui-search-control",
+              ".ui-form-grid button.ui-select-control",
+              ".ui-form-grid .ui-date-range-control",
+            ].map((selector) => area.querySelector(selector));
+        for (const [density, corners, fontSize, inset] of [
+          ["standard", "soft", "100%", 13],
+          ["compact", "round", "100%", 17.5],
+          ["relaxed", "round", "100%", 19],
+          ["standard", "subtle", "200%", 13],
+        ] as const) {
+          Object.assign(root.dataset, { density, corners });
+          root.style.fontSize = fontSize;
+          for (const sample of samples) {
+            const icon = sample?.querySelector("svg:last-of-type");
+            if (!sample || !icon) throw new Error("Missing field icon");
+            const box = sample.getBoundingClientRect();
+            const glyph = icon.getBoundingClientRect();
+            const search = sample.matches(".ui-search-control");
+            const edge = search ? glyph.left - box.left : box.right - glyph.right;
+            const key = [density, corners, fontSize, sample.className].join(" ");
+            if (Math.abs(edge - inset) > 0.5) errors.push(`${key} inset ${edge}`);
+            if (Math.abs(glyph.top + glyph.height / 2 - box.top - box.height / 2) > 0.5)
+              errors.push(`${key} center`);
+            if (search) {
+              const input = sample.querySelector("input");
+              if (!input) throw new Error("Missing search input");
+              const css = getComputedStyle(input);
+              const text = parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
+              if (Math.abs(text - edge - glyph.width - 8) > 0.5) errors.push(`${key} gap`);
+            }
+            if (login) {
+              const target = sample.querySelector("button")?.getBoundingClientRect();
+              if (
+                !target ||
+                target.width < 44 ||
+                target.height !== box.height ||
+                Math.abs(target.width - 2 * inset - glyph.width) > 0.5
+              )
+                errors.push(`${key} target`);
+            }
+          }
+        }
+        return errors;
+      }, login);
+      expect(failures, `${route} ${width}`).toEqual([]);
+    }
+    if (login) {
+      const field = area.locator("input");
+      const action = area.getByRole("button");
+      await field.fill("example");
+      await field.press("Tab");
+      await expect(action).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(field).toHaveAttribute("type", "text");
+      await page.keyboard.press("Tab");
+      await expect(field).toHaveAttribute("type", "password");
+    }
+  }
+});
