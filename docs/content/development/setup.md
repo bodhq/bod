@@ -137,6 +137,13 @@ Pro všechny agendy použijte `pnpm modules:build:dev`. Vývojové sestavení
 zachovává starší soubory s hashem pro již otevřené stránky. Produkční
 `pnpm modules:build` výstup čistí a vytváří samostatný aktuální balíček.
 
+Při delší práci na jedné agendě můžete v dalším terminálu spustit
+`pnpm --filter @bod/school build --mode development --watch`. Po dokončení
+sestavení hostitel automaticky obnoví stránku. Při přepnutí větve nebo přesunu
+agendy mezi moduly ukončete sledování a znovu spusťte `pnpm dev`, aby se
+obnovily také odstraněné vstupy, seznam tras API a registrace oprávnění.
+Samotné obnovení záložky nezmění soubory poskytované z `web/dist`.
+
 Bez školních agend lze API spustit s `BOD_MODULES=none`. V produkci určuje
 skutečně nainstalované wheels a jejich verze `BOD_MODULES_FILE`; nejde o
 přepínač schovávající funkce plného obrazu.
