@@ -6,7 +6,7 @@ import { EntryHeader } from "../../ui/brand/EntryHeader";
 export function EntryPreview({ children }: { children?: ReactNode }) {
   return (
     <div className="login-scene auth-preview">
-      <div className="login-glass" aria-hidden="true" />
+      <div className="login-glass ui-glass-art" aria-hidden="true" />
       <div className="login-view">
         <EntryHeader />
         {children}

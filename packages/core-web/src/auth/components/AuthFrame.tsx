@@ -17,7 +17,7 @@ export function AuthScene({ wide, children }: { wide?: boolean; children: ReactN
   const main = useAuthLayout();
   return (
     <div className="login-scene">
-      <GlassBackdrop className="login-glass" />
+      <GlassBackdrop className="login-glass ui-glass-art" />
       <div className="login-view">
         <EntryHeader>
           <div className="login-preferences ui-control-surface">

@@ -116,7 +116,7 @@ export default function GalleryView() {
       </div>
       <div className="gallery-workspace" data-settings={settingsOpen}>
         <aside id="gallery-settings" hidden={!settingsOpen}>
-          <Panel surface="plain" stack>
+          <Panel surface="card" stack>
             <PanelHeader
               title={t("appearance")}
               actionLayout="fixed"

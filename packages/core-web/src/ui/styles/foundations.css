@@ -3,7 +3,7 @@
   :root {
     --type-intro: clamp(
       var(--bod-type-page),
-      calc(var(--bod-type-title) + 2.5cqi),
+      calc(var(--bod-type-title) + 5cqi),
       var(--bod-type-display)
     );
     /* male znacky dat sleduji rohy ovladacu, nejvyse jeden krok mrizky */

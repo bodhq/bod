@@ -2,7 +2,7 @@ import { type MessageShape, registerTranslations } from "@bod/core";
 
 const cs = {
   system: "Design systém",
-  intro: "Komponenty, barvy a interakce školního systému bod.",
+  intro: "Změň motiv, barvu nebo zaoblení a vyzkoušej si ovládání.",
   states: "Ukázat stavy",
   sampleName: "např. anna.novakova",
   sampleSearch: "Najít skupinu…",
@@ -72,7 +72,7 @@ const cs = {
 };
 const en: MessageShape<typeof cs> = {
   system: "Design system",
-  intro: "Components, colours and interactions in bod.",
+  intro: "Change the theme, colour or corners and try the controls.",
   states: "Show states",
   sampleName: "e.g. anna.smith",
   sampleSearch: "Find a group…",

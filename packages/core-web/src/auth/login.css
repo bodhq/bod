@@ -29,6 +29,21 @@
     outline: none;
   }
 
+  /* siroky vstup drzi sklo mimo cteni, paticka zustava na ose formulare */
+  @media (min-width: 62rem) {
+    .login-view:has(.login-main:not([data-wide])) {
+      grid-template-columns: minmax(0, 1fr) minmax(26rem, 55%);
+
+      & > .ui-entry-header {
+        grid-column: 1 / -1;
+      }
+
+      & > :is(.login-main, .login-footer) {
+        grid-column: 2;
+      }
+    }
+  }
+
   .login-main[data-wide] {
     width: min(100%, 46rem);
   }
@@ -42,7 +57,8 @@
   }
 
   .login-panel > .panel-header h1 {
-    font-size: clamp(var(--bod-type-section), 20cqi, var(--bod-type-page));
+    font-size: clamp(var(--bod-type-title), 12cqi, var(--type-intro));
+    letter-spacing: var(--bod-tracking-display);
     line-height: 1.2;
     text-wrap: balance;
   }
@@ -241,11 +257,6 @@
     margin: 0;
   }
 
-  .login-panel:has(.login-recovery[data-stack]) > .panel-header,
-  .login-step:has(.login-recovery[data-stack]) .ui-form-feedback {
-    text-align: center;
-  }
-
   .login-panel:has(.login-step) {
     gap: var(--bod-space-1);
   }
@@ -262,15 +273,6 @@
       linear-gradient(to right, transparent, black 15%, black 42%, transparent 90%),
       linear-gradient(to top, transparent, black 15%, black 48%, transparent 94%);
     mask-composite: intersect;
-    --glass-face: url("/brand/glass-light.webp");
-  }
-
-  .login-glass:empty {
-    background: var(--glass-face) center / cover no-repeat;
-  }
-
-  :root:is(.dark, [data-theme="dark"]) .login-glass {
-    --glass-face: url("/brand/glass-dark.webp");
   }
 
   @media (min-aspect-ratio: 1 / 1) {

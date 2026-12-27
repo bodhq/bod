@@ -95,6 +95,16 @@
     }
   }
 
+  /* stejny vyrez pri prvnim vykresleni i na statickych plochach */
+  .ui-glass-art:empty {
+    pointer-events: none;
+    background: url("/brand/glass-light.webp") left bottom / cover no-repeat;
+  }
+
+  :root:is(.dark, [data-theme="dark"]) .ui-glass-art:empty {
+    background-image: url("/brand/glass-dark.webp");
+  }
+
   .ui-glass-band {
     pointer-events: none;
     position: absolute;
@@ -180,11 +190,12 @@
     --glass-face: url("/brand/glass-band-dark.webp");
   }
 
-  :root[data-high-contrast="true"] .ui-glass-band {
+  :root[data-high-contrast="true"] :is(.ui-glass-art, .ui-glass-band) {
     display: none;
   }
 
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .ui-glass-art,
     .ui-glass-band {
       display: none;
     }
