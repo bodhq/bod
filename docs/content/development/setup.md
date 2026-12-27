@@ -8,12 +8,12 @@ description: Spuštění API, webu, databáze a vývojových nástrojů v jednom
 Pro vyzkoušení vývojové verze použijte fiktivní školní data.
 Připravte si Git, běžící Docker s Compose a následující nástroje.
 
-| Nástroj | Verze |
-| --- | --- |
-| Node.js | [`.nvmrc`](../../../.nvmrc) |
-| pnpm | `packageManager` v [`package.json`](../../../package.json) |
-| Python | [`.python-version`](../../../.python-version) |
-| uv | 0.11.0 v CI |
+| Nástroj | Verze                                                      |
+| ------- | ---------------------------------------------------------- |
+| Node.js | [`.nvmrc`](../../../.nvmrc)                                |
+| pnpm    | `packageManager` v [`package.json`](../../../package.json) |
+| Python  | [`.python-version`](../../../.python-version)              |
+| uv      | 0.11.0 v CI                                                |
 
 ## První spuštění
 
@@ -38,13 +38,13 @@ Existující `.env` nepřepisujte. Pro lokální HTTP má obsahovat
 `COOKIE_SECURE=false` a původ `http://localhost:3000`, stejně jako
 [`.env.example`](../../../.env.example). Ponechte soubory se zámky verzí beze změny.
 
-| Služba | Adresa |
-| --- | --- |
-| Web | `http://localhost:3000` |
-| API | `http://localhost:8000` |
-| PostgreSQL | `localhost:5433` |
-| Redis | `localhost:6379` |
-| ClamAV | `127.0.0.1:3310` |
+| Služba     | Adresa                  |
+| ---------- | ----------------------- |
+| Web        | `http://localhost:3000` |
+| API        | `http://localhost:8000` |
+| PostgreSQL | `localhost:5433`        |
+| Redis      | `localhost:6379`        |
+| ClamAV     | `127.0.0.1:3310`        |
 
 `pnpm db:dev` spouští také antivirovou kontrolu příloh. U staršího souboru
 `.env` doplňte `CLAMAV_HOST=127.0.0.1` a restartujte API, aby kontrolovalo
@@ -110,11 +110,11 @@ Ve VS Code otevřete kořen repozitáře a jako Python interpreter vyberte
 cestu, kterou vypíše `pnpm python:path`. Projekt používá kořenový `pyrightconfig.json`.
 Po změně prostředí restartujte Python language server.
 
-| Problém | Ověření |
-| --- | --- |
-| Chybí Python balíčky | Zopakujte `pnpm dev:setup` |
-| Editor nenachází `server` | Spusť `scripts/run uv run --all-packages python -c 'import server; print(server.__file__)'` |
-| API se nepřipojí k databázi | Ověřte Docker, `pnpm db:dev` a adresu v `.env` |
+| Problém                     | Ověření                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| Chybí Python balíčky        | Zopakujte `pnpm dev:setup`                                                                  |
+| Editor nenachází `server`   | Spusť `scripts/run uv run --all-packages python -c 'import server; print(server.__file__)'` |
+| API se nepřipojí k databázi | Ověřte Docker, `pnpm db:dev` a adresu v `.env`                                              |
 
 SQLite slouží testům; provozní databází je PostgreSQL.
 
@@ -205,26 +205,66 @@ verze nástrojů a příkaz, u kterého jste se zastavili. Před sdílením chyb
 zprávy odstraňte hesla, přístupové adresy, tokeny a údaje o osobách.
 Soubor `.env` nesdílejte.
 
+## Každodenní práce
+
+`pnpm run help` vypíše hlavní operace. Za příkazem uveďte cíl, například
+`pnpm dev web`, `pnpm build docs` nebo `pnpm format python`. Bez cíle zůstává
+původní rozsah. `pnpm dev doctor` ověří dostupnost nástrojů, Dockeru,
+konfigurace a vytvořeného klienta. Nečte hodnoty z `.env` ani nespouští služby.
+
+- `pnpm dev db` připraví místní služby. `pnpm dev` sestaví agendy a spustí IS.
+- `pnpm test api` a `pnpm test web` spouštějí oddělené sady. Pouze web potřebuje
+  generování klienta. `pnpm test e2e` běží samostatně přes Playwright.
+- `pnpm run test --help` vypíše také instalační a integrační sady.
+  Jejich [předpoklady a izolace](testing.md) zůstávají stejné.
+
+## Komunitní modul vedle IS
+
+Příkaz `pnpm bodx` používá nainstalovaný nástroj z PATH. Pro souběžný vývoj
+jednou vyberte vlastní důvěryhodný klon [bodx](https://github.com/bodhq/bodx).
+Cesty v ukázce nahraďte skutečnými cestami.
+
+```sh
+git config --local bod.bodxProject ../bodx
+pnpm bodx --version
+pnpm bodx doctor ../library
+pnpm bodx check ../library
+pnpm bodx dev ../library
+```
+
+Nastavení je místní pro tento klon. Proměnná `BODX_PROJECT` má přednost před
+nastavením Gitu. Volbu zrušíte přes `git config --local --unset bod.bodxProject`.
+Vybraný klon používá vlastní uzamčené prostředí uv. Cílem je tento kořen bodu
+přes `BODX_AGAINST`. Parametr `--against` jej může přepsat. U staršího bodx
+předejte výslovně `--against .`. Náhled spouští důvěryhodný kód s fiktivními
+daty, modul tím neinstalujete do školy.
+
 ## Přehled příkazů z kořene
 
 Příkazy v tabulce spouštějte pomocí `pnpm`, například `pnpm check:api`.
-Přesné argumenty určuje kořenový `package.json`. Při chybě složeného příkazu
-se následující kroky za `&&` nespustí. Pro diagnostiku zopakujte jen neúspěšný
+Vstupy určuje kořenový `package.json`, postupy skládá `scripts/workspace.py`.
+Po chybě se další kroky nespustí. Pro diagnostiku zopakujte jen neúspěšný
 krok se stejnou konfigurací. Kontroly v CI mají [vlastní výběr sad](releases.md).
 
-| Příkaz | Vstupy, výsledek a vliv na prostředí |
-| --- | --- |
-| `hooks:install`, `dev:setup` | První nastaví místní Git na `.githooks`. Druhý navíc synchronizuje uzamčené prostředí uv a generuje klienta. Hooky kontrolují zprávu commitu a rozsah před odesláním přes `scripts/commit_conventions.py`. |
-| `python:path` | Vypíše cestu k Pythonu ve workspace pro nastavení editoru. |
-| `db:dev`, `db:seed` | Docker Compose načte `.env` a čeká na vývojové služby. Seed zapisuje do nakonfigurované databáze. Používejte pouze samostatnou cvičnou databázi. |
-| `dev`, `web:dev`, `api:dev` | První sestaví agendy a spustí web, API a server agend současně. Druhý spouští samotný Vite. Třetí spouští Uvicorn s migracemi a automatickým restartem na portu 8000. |
-| `modules:build:dev`, `modules:build`, `modules:dev` | První dvě varianty sestaví vývojové nebo produkční soubory agend. Poslední poskytuje již sestavený obsah na lokálním portu 8080. |
-| `api:openapi`, `check:api` | První přepíše verzované schéma podle Pythonu. Druhý pouze porovná definice a vrátí chybu při odchylce. |
-| `gen:client`, `gen:api` | Obnoví klienta z uloženého schématu. Druhá varianta předtím spustí také export OpenAPI. |
-| `lint`, `format`, `typecheck` | Kontrola pravidel, zápis formátování do souborů, případně vygenerování klienta a kontrola typů. Formátování mění pracovní strom. |
-| `test`, `test:e2e` | První obnoví klienta a spustí jednotkové sady. Druhý spustí samostatné scénáře v prohlížeči. Požadavky na služby a fiktivní data uvádí [testování](testing.md). |
-| `test:deployment`, `test:load` | Zkouška instalace v dočasných projektech Dockeru a samostatný zátěžový scénář. Obojí spouštějte na izolovaném stroji s dostatkem místa. |
-| `build:web`, `build:api`, `build` | Sestavení webu, místního obrazu Dockeru `bod-api:local` nebo kontrola smlouvy API s vygenerováním klienta a sestavením webu. Obraz API se při souhrnném sestavení nevytváří. |
-| `catalog:check` | Node ověří místní přehled komunitních modulů. Do školní instalace nic nepřidává. |
-| `check` | Ověří schéma, vytvoří klienta, zkontroluje pravidla a typy, spustí jednotkové sady a sestaví web. Prohlížeč, integrace a vydání mají samostatné kontroly. |
-| `docs:dev`, `docs:build`, `docs:preview` | Vývojový server příruček, statická sestava Astro a její místní náhled. Samostatný `scripts/docs` vytváří maturitní práci v kontejneru TeX Live. |
+| Příkaz                                              | Vstupy, výsledek a vliv na prostředí                                                                                                                                                                       |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks:install`, `dev:setup`                        | První nastaví místní Git na `.githooks`. Druhý navíc synchronizuje uzamčené prostředí uv a generuje klienta. Hooky kontrolují zprávu commitu a rozsah před odesláním přes `scripts/commit_conventions.py`. |
+| `python:path`                                       | Vypíše cestu k Pythonu ve workspace pro nastavení editoru.                                                                                                                                                 |
+| `db:dev`, `db:seed`                                 | Docker Compose načte `.env` a čeká na vývojové služby. Seed zapisuje do nakonfigurované databáze. Používejte pouze samostatnou cvičnou databázi.                                                           |
+| `dev`, `web:dev`, `api:dev`                         | První sestaví agendy a spustí web, API a server agend současně. Druhý spouští samotný Vite. Třetí spouští Uvicorn s migracemi a automatickým restartem na portu 8000.                                      |
+| `modules:build:dev`, `modules:build`, `modules:dev` | První dvě varianty sestaví vývojové nebo produkční soubory agend. Poslední poskytuje již sestavený obsah na lokálním portu 8080.                                                                           |
+| `api:openapi`, `check:api`                          | První přepíše verzované schéma podle Pythonu. Druhý pouze porovná definice a vrátí chybu při odchylce.                                                                                                     |
+| `gen:client`, `gen:api`                             | Obnoví klienta z uloženého schématu. Druhá varianta předtím spustí také export OpenAPI.                                                                                                                    |
+| `lint`, `format`, `typecheck`                       | Kontrola pravidel, zápis formátování do souborů, případně vygenerování klienta a kontrola typů. Formátování mění pracovní strom.                                                                           |
+| `test`, `test:e2e`                                  | První obnoví klienta a spustí jednotkové sady. Druhý spustí samostatné scénáře v prohlížeči. Požadavky na služby a fiktivní data uvádí [testování](testing.md).                                            |
+| `test:deployment`, `test:load`                      | Zkouška instalace v dočasných projektech Dockeru a samostatný zátěžový scénář. Obojí spouštějte na izolovaném stroji s dostatkem místa.                                                                    |
+| `build:web`, `build:api`, `build`                   | Sestavení webu, místního obrazu Dockeru `bod-api:local` nebo kontrola smlouvy API s vygenerováním klienta a sestavením webu. Obraz API se při souhrnném sestavení nevytváří.                               |
+| `catalog:check`                                     | Node ověří místní přehled komunitních modulů. Do školní instalace nic nepřidává.                                                                                                                           |
+| `check`                                             | Ověří schéma, vytvoří klienta, zkontroluje pravidla a typy, spustí jednotkové sady a sestaví web. Prohlížeč, integrace a vydání mají samostatné kontroly.                                                  |
+| `docs:dev`, `docs:build`, `docs:preview`            | Vývojový server příruček, statická sestava Astro a její místní náhled. Samostatný `scripts/docs` vytváří maturitní práci v kontejneru TeX Live.                                                            |
+| `help`, `doctor`                                    | Spouštějte přes `pnpm run help` a `pnpm run doctor`. Jde o přehled a diagnostiku. Samotné `pnpm doctor` patří správci balíčků.                                                                             |
+| `bodx`                                              | Předá argumenty nástroji pro komunitní moduly a nastaví cíl na aktuální IS.                                                                                                                                |
+| `audit:repo`                                        | Prověří pevně zapsané adresy a přístupy, kopie funkcí Pythonu a strukturu JSX.                                                                                                                             |
+| `audit:ui`                                          | Vyhledá podobné struktury komponent k ruční revizi.                                                                                                                                                        |
+| `format:web`, `format:python`, `format:docs`        | Upraví pouze webové zdroje, Python nebo Markdown a YAML.                                                                                                                                                   |
+| `lint:layout`, `lint:docs`                          | Ověří rozestupy mezi deklaracemi nebo formátování Markdownu a YAML bez zápisu.                                                                                                                             |

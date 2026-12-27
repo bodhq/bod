@@ -31,17 +31,17 @@ první písmeno popisu a žádnou tečku na konci. Zbytek zprávy piš také ang
 Popis pojmenuje konkrétní změnu a její účel. `update`, `wip`, `tmp`, `changes`
 a `fix bug` nestačí. Delší vysvětlení důvodu patří do těla za prázdný řádek.
 
-| Povolený typ | Použití |
-| --- | --- |
-| `feat` | Nová funkce |
-| `fix` | Oprava chování |
-| `refactor` | Změna struktury bez změny chování |
-| `docs` | Dokumentace |
-| `test` | Testy a jejich scénáře |
-| `chore` | Údržba repozitáře a závislostí |
-| `ci` | Automatické kontroly a vydávání |
-| `perf` | Zrychlení nebo menší spotřeba prostředků |
-| `build` | Sestavení a balení |
+| Povolený typ | Použití                                  |
+| ------------ | ---------------------------------------- |
+| `feat`       | Nová funkce                              |
+| `fix`        | Oprava chování                           |
+| `refactor`   | Změna struktury bez změny chování        |
+| `docs`       | Dokumentace                              |
+| `test`       | Testy a jejich scénáře                   |
+| `chore`      | Údržba repozitáře a závislostí           |
+| `ci`         | Automatické kontroly a vydávání          |
+| `perf`       | Zrychlení nebo menší spotřeba prostředků |
+| `build`      | Sestavení a balení                       |
 
 Scope píš malými písmeny, začíná písmenem a může obsahovat číslice a pomlčky.
 Odpovídá vlastníkovi změny, například `api`, `web`, `core-api`, `core-web`,
@@ -114,6 +114,21 @@ Název PR má stejná pravidla jako hlavička commitu. U breaking PR uveď také
 `BREAKING CHANGE:` v jeho popisu a zachovej jej v následném squash commitu.
 Popis stručně vysvětlí problém, výsledné chování, skutečně provedené kontroly
 a podstatná omezení. Review vyžádej podle `.github/CODEOWNERS`.
+
+Formát sjednotíš přes `pnpm format`. Kontrolu bez zápisu spustíš přes `pnpm lint`.
+Příkazy `format:web`, `format:python` a `format:docs` lze spustit samostatně přes pnpm.
+
+- Biome spravuje JS, TS, JSX, TSX, JSON a CSS včetně Tailwindu. Používáme dvě mezery,
+  šířku 100 znaků a oddělené skupiny importů. `scripts/lint/layout.mjs` doplní prázdný
+  řádek kolem samostatných funkcí, tříd a větších deklarací na úrovni souboru
+  a mezi pravidly CSS. Souvislé deklarace vlastností nechává u sebe.
+- Ruff řadí importy a formátuje Python se čtyřmi mezerami a šířkou 88 znaků.
+  Uvnitř funkce odděluj samostatné kroky jedním prázdným řádkem podle významu.
+- Prettier spravuje Markdown a YAML. Zachovává zalomení odstavců a obsah ukázek
+  kódu. Zámek závislostí aktualizuje pnpm. Podklady maturitní práce jsou mimo formátování.
+- TOML a shellové skripty včetně Git hooků kontrolujeme syntakticky bez spuštění.
+  U SQL, HTML, Astro, pravidel Grit, jq, Dockerfile a jednotek systemd hlídáme
+  UTF-8, ukončení řádků a koncové mezery.
 
 Před **každým commitem** prohlédni `git diff --staged` a spusť lint, typecheck
 a relevantní testy. Standardní příkazy z kořene jsou:

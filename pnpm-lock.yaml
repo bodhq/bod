@@ -30,6 +30,15 @@ importers:
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
+      postcss:
+        specifier: 8.5.32
+        version: 8.5.32
+      prettier:
+        specifier: 3.10.2
+        version: 3.10.2
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
   apps/docs:
     dependencies:

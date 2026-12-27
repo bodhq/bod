@@ -20,7 +20,8 @@
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 100,
-    "lineEnding": "lf"
+    "lineEnding": "lf",
+    "useEditorconfig": true
   },
   "linter": {
     "enabled": true,
@@ -33,6 +34,13 @@
             "inputComponents": ["Checkbox"]
           }
         }
+      },
+      "suspicious": {
+        "noDuplicateProperties": "error",
+        "noDuplicateCustomProperties": "error",
+        "noShorthandPropertyOverrides": "error",
+        "noEmptyBlock": "error",
+        "noImportantInKeyframe": "error"
       }
     }
   },
@@ -75,11 +83,19 @@
         "modules/*/web/src/**/*.{ts,tsx}",
         "!apps/web/src/application/module-diagnostics.ts"
       ],
-      "linter": { "rules": { "suspicious": { "noConsole": "error" } } }
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "error"
+          }
+        }
+      }
     },
     {
       "includes": ["apps/web/src/application/module-library/community.json"],
-      "formatter": { "enabled": false }
+      "formatter": {
+        "enabled": false
+      }
     },
     {
       "includes": [
@@ -166,12 +182,22 @@
       "quoteStyle": "double",
       "jsxQuoteStyle": "double",
       "trailingCommas": "all",
-      "semicolons": "always"
+      "semicolons": "always",
+      "arrowParentheses": "always",
+      "bracketSpacing": true,
+      "bracketSameLine": false
     }
   },
   "css": {
     "parser": {
       "tailwindDirectives": true
+    },
+    "formatter": {
+      "enabled": true,
+      "quoteStyle": "double"
+    },
+    "linter": {
+      "enabled": true
     }
   }
 }
