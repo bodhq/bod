@@ -32,12 +32,12 @@ obrazovce. Nakonec změnu ověřte v agendě, kde se prvek používá.
 
 Začněte názvem komponenty ve veřejném vstupu. Soubor může exportovat celou rodinu prvků. Třídu z JSX pak vyhledejte v `packages/core-web/src/ui/styles`. Adresáře odpovídají oblastem v `ui`. [Vstupní stylopis](../../../packages/core-web/src/styles.css) určuje pořadí načítání.
 
-| Co upravujete | Komponenta v `ui/` | Styly v `ui/styles/` |
-| --- | --- | --- |
-| Nadpis položky nebo panelu | `layout/Panel.tsx` exportuje `ItemTitle` i `PanelHeader` | `layout/panel-header.css`, rozměry textového bloku v `layout/panel-header-copy.css` |
-| Seznam a detail | `layout/MasterDetail.tsx`, chování v `layout/hooks/` | `layout/master-detail.css` |
-| Nabídka s výběrem | `forms/Select.tsx` | `forms/select.css` a `forms/select-options.css` |
-| Tabulka a vodicí linky řádků | `layout/DataTable.tsx` | `layout/data-table.css` a `layout/row-guides.css` |
+| Co upravujete                | Komponenta v `ui/`                                       | Styly v `ui/styles/`                                                                |
+| ---------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Nadpis položky nebo panelu   | `layout/Panel.tsx` exportuje `ItemTitle` i `PanelHeader` | `layout/panel-header.css`, rozměry textového bloku v `layout/panel-header-copy.css` |
+| Seznam a detail              | `layout/MasterDetail.tsx`, chování v `layout/hooks/`     | `layout/master-detail.css`                                                          |
+| Nabídka s výběrem            | `forms/Select.tsx`                                       | `forms/select.css` a `forms/select-options.css`                                     |
+| Tabulka a vodicí linky řádků | `layout/DataTable.tsx`                                   | `layout/data-table.css` a `layout/row-guides.css`                                   |
 
 Před přidáním varianty vyhledejte i stávající použití. Například z kořene repozitáře spustíte `rg -n 'ItemTitle|ui-item-title' packages/core-web/src modules apps/web/src`.
 
@@ -54,13 +54,13 @@ U specifických vizualizací začněte ve stylopisu modulu. [Komunikace](../../.
 
 ## Rozložení
 
-| Potřeba | Komponenty |
-| --- | --- |
-| Běžná stránka nebo nastavení | `ModuleLayout`, `Page`, `Section`, `Panel` a `PanelHeader` |
-| Přehled s více sloupci | `ModuleLayout` s variantou `wide`, případně `ContentColumns` |
-| Souvislá pracovní plocha | `MasterDetail` s variantou `workspace`, `WorkspaceHeader`, `WorkspaceDocument` |
-| Filtrování a porovnání záznamů | `PanelToolbar`, `DataTable` s popiskem a stabilním klíčem řádku |
-| Delší postup | `StepProgress` a samostatný obsah kroku |
+| Potřeba                        | Komponenty                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| Běžná stránka nebo nastavení   | `ModuleLayout`, `Page`, `Section`, `Panel` a `PanelHeader`                     |
+| Přehled s více sloupci         | `ModuleLayout` s variantou `wide`, případně `ContentColumns`                   |
+| Souvislá pracovní plocha       | `MasterDetail` s variantou `workspace`, `WorkspaceHeader`, `WorkspaceDocument` |
+| Filtrování a porovnání záznamů | `PanelToolbar`, `DataTable` s popiskem a stabilním klíčem řádku                |
+| Delší postup                   | `StepProgress` a samostatný obsah kroku                                        |
 
 Pro hlavní nadpis obrazovky použijte `<PanelHeader variant="page">` uvnitř
 `Panel`. Název a hlavní akci v `actions` ponechte na místě i u prázdného seznamu.
@@ -140,6 +140,19 @@ v mřížce, aby se vstupy zarovnaly i při delším popisku nebo chybě pod pol
 
 Do `PanelToolbar align="end"` vložte skupinu polí a související akce.
 Varianta `compact` zmenší mezery mezi ovladači, jejich dotyková plocha zůstává stejná.
+
+## Typografie, ikony a pohyb
+
+Základní stupnice je v `ui/styles/tokens.css`. Soubor `ui/styles/foundations.css`
+odvozuje velikost úvodního nadpisu, ikon a mobilní rozestupy. Nadpisu zvolte
+roli podle účelu a úroveň HTML podle struktury dokumentu. Běžná stránka používá
+variantu `page`, výrazný úvod `intro`. Delší názvy nechte zalomit.
+
+Čtvercové ikony Lucide 16, 18, 20 a 24 se přizpůsobují velikosti textu.
+V ovladači použijte `--icon-control` a pro jeho cíl `--control-size`.
+U nabídky zachovejte hranu i odsazení zahrnuté v `--radius-menu`.
+Přechody používají délky `--bod-motion-*` a křivky `--bod-easing-*`.
+Ověřte opakované otevření během zavírání i omezení pohybu z účtu a systému.
 
 ## Rozestupy a Tailwind
 
@@ -294,3 +307,14 @@ fokusu. Vyzkoušejte první načtení, prázdný seznam, chybu i obnovení.
 
 Další postup popisují [architektura](architecture.md), [vývoj modulů](modules.md)
 a [testování](testing.md).
+
+## Kontrola skládání rozhraní
+
+Z kořene repozitáře spusťte `pnpm audit:ui`. Příkaz čte TSX hostitele, jádra a registrovaných agend v pracovním stromu. Stejná pravidla kontrolují webové testy v `tests/web/architecture`.
+
+- Nativní `input`, `textarea` a `select` patří do `packages/core-web/src/ui/forms`. Použijte odpovídající sdílený ovladač. Pro výběr souborů otevřete `FileInput` z pojmenovaného tlačítka. Předejte `accept` a `onFiles`. Prázdný výběr nic neodesílá. Ověření obsahu a zpracování chyby zůstává u příjemce.
+- Při shodném JSX podstromu alespoň pěti prvků ve dvou souborech kontrola vypíše místa a selže. Porovnává výstup tiskárny TypeScriptu bez komentářů. Menší úryvky, duplicity uvnitř souboru, dynamická volání a podobné chování v různých hookách vyžadují revizi.
+- Druhý výpis ukazuje podobné stromy podle značek, pořadí a názvů vlastností. Hodnoty výrazů mohou být odlišné. Výpis slouží k posouzení. Rozhodněte podle toho, zda se mají společně měnit i fokus, čekání, oprávnění a zotavení po chybě.
+- Paletu pro světlý a tmavý motiv propojuje s rolemi `tokens.css`. Ve stylech sdílených ovladačů používejte role podle účelu. V prohlížeči ověřuje `theme-contract.spec.ts` páry rolí a `control-geometry.spec.ts` výsledné ovladače.
+
+Při opakování uvnitř agendy začněte místní komponentou. Do jádra přeneste pouze obecné chování bez znalosti školní agendy. Závislosti mají vést od obrazovky přes rozvržení a složené ovladače ke konkrétním primitivům. Každý nový sdílený prvek popište přímo u exportu včetně situace, ve které je vhodný.

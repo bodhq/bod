@@ -2,6 +2,7 @@
 
 @import "tailwindcss" source(none);
 @import "./ui/styles/tokens.css";
+@import "./ui/styles/foundations.css";
 @import "./ui/styles/cursors.css";
 @import "react-loading-skeleton/dist/skeleton.css" layer(components);
 @import "./ui/styles/forms/question-workspace.css";
@@ -82,21 +83,25 @@
 @layer accessibility {
   :where(input, select, textarea, button, a[href], summary, [tabindex], [contenteditable="true"]) {
     scroll-margin-block: var(--focus-scroll-margin, 6rem 10rem);
+
     .app-main & {
       scroll-margin-block-start: calc(
         var(--page-scroll-start, 0px) +
         var(--control-scroll-start, var(--bod-space-3))
       );
       scroll-margin-block-end: var(--bod-space-3);
+
       @media (min-height: 34rem) {
         scroll-margin-block-end: calc(var(--save-bar-height, 0px) + var(--bod-space-3));
       }
     }
   }
+
   summary {
-    min-height: 44px;
+    min-height: var(--bod-layout-touch);
     align-content: center;
   }
+
   @media (forced-colors: none) and (prefers-contrast: no-preference) {
     :root[data-pointer-focus]:not([data-high-contrast="true"]) {
       :where(
@@ -113,12 +118,14 @@
       :where(.ui-selection:focus-visible > span, .ui-choice > input:focus-visible + span) {
         outline-style: none;
       }
+
       .ui-composer-field:has(textarea:focus-visible) {
         outline: none;
         border-color: var(--color-text-secondary);
       }
     }
   }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -132,6 +139,10 @@
       scroll-behavior: auto;
     }
   }
+
+  :root[data-reduce-motion="true"],
+  :root[data-reduce-motion="true"]::before,
+  :root[data-reduce-motion="true"]::after,
   :root[data-reduce-motion="true"] *,
   :root[data-reduce-motion="true"] *::before,
   :root[data-reduce-motion="true"] *::after,
@@ -151,6 +162,7 @@
   font-weight: 200 800;
   font-display: swap;
 }
+
 :root {
   --font-jakarta: "Plus Jakarta Sans";
 }
@@ -161,6 +173,7 @@
       display: none;
     }
   }
+
   :root[data-reduce-motion="true"] .ui-skeleton .react-loading-skeleton::after {
     display: none;
   }

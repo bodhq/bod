@@ -6,13 +6,16 @@
     gap: var(--section-gap);
     min-width: 0;
   }
+
   .ui-stack[data-spacing="label"] {
-    gap: var(--bod-space-1);
+    gap: var(--field-gap);
   }
+
   .ui-stack[data-spacing="related"] {
     gap: var(--related-gap);
   }
+
   .ui-stack[data-compact="true"] {
-    gap: calc(var(--section-gap) / 2);
+    gap: var(--group-gap);
   }
 }

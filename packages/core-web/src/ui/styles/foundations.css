@@ -1,0 +1,45 @@
+/* odvozene role sdileji stupnici s tokens.css i pri zmene pisma */
+@layer base {
+  :root {
+    --type-intro: clamp(
+      var(--bod-type-page),
+      calc(var(--bod-type-title) + 2.5cqi),
+      var(--bod-type-display)
+    );
+    --icon-inline: var(--bod-type-body);
+    --icon-navigation: var(--bod-type-section);
+    --icon-feature: calc(var(--bod-type-body) * 1.5);
+    --space-page-mobile: min(var(--content-gap), var(--bod-space-4));
+    --space-section-mobile: min(var(--section-gap), var(--content-gap) + var(--bod-space-1));
+  }
+
+  /* pouze standardni piktogramy Lucide, vlastni kresby a loga maji sve meritko */
+  :where(svg.lucide[width="16"][height="16"]) {
+    --glyph-size: var(--icon-inline);
+  }
+
+  :where(svg.lucide[width="18"][height="18"]) {
+    --glyph-size: var(--icon-control);
+  }
+
+  :where(svg.lucide[width="20"][height="20"]) {
+    --glyph-size: var(--icon-navigation);
+  }
+
+  :where(svg.lucide[width="24"][height="24"]) {
+    --glyph-size: var(--icon-feature);
+  }
+
+  :where(
+    svg.lucide:is(
+      [width="16"][height="16"],
+      [width="18"][height="18"],
+      [width="20"][height="20"],
+      [width="24"][height="24"]
+    )
+  ) {
+    width: var(--glyph-size);
+    height: var(--glyph-size);
+    flex-shrink: 0;
+  }
+}

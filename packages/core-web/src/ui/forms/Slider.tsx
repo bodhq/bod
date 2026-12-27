@@ -117,10 +117,10 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
           aria-describedby={fieldDescription(inputId, description, error, describedBy)}
         />
         <output htmlFor={inputId}>{value.toLocaleString(i18n.resolvedLanguage)}</output>
-      </div>
-      <div className="ui-slider-scale" aria-hidden="true">
-        <span>{min}</span>
-        <span>{max}</span>
+        <div className="ui-slider-scale" aria-hidden="true">
+          <span>{min}</span>
+          <span>{max}</span>
+        </div>
       </div>
     </Field>
   );

@@ -4,9 +4,11 @@
   .ui-task-outlet > :not(:last-child) {
     display: none;
   }
+
   .ui-task-outlet:not(:empty) {
     display: contents;
   }
+
   .app-page {
     display: flex;
     flex-direction: column;
@@ -17,29 +19,34 @@
     margin-inline: auto;
     padding: var(--page-padding);
   }
+
   .module-layout {
     display: flex;
     flex-direction: column;
     min-height: 100%;
   }
+
   .module-layout-content {
     flex: 1;
     min-height: 0;
     padding-top: var(--section-gap);
   }
+
   :root:not([data-content-width="focused"])
     .module-layout[data-layout="wide"]
     > .module-layout-content {
     max-width: none;
   }
+
   .ui-task-outlet > .app-page[tabindex="-1"]:focus,
   .module-layout-content[tabindex="-1"]:focus {
     outline: none;
   }
+
   @media (max-width: 767px) {
     .app-main {
-      --page-padding: var(--bod-space-3);
-      --section-gap: var(--bod-space-4);
+      --page-padding: var(--space-page-mobile);
+      --section-gap: var(--space-section-mobile);
     }
   }
 }
