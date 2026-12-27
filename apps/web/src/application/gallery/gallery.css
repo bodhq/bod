@@ -84,14 +84,6 @@
     border-radius: var(--radius-overlay);
   }
 
-  .gallery-specimens {
-    gap: var(--section-gap);
-  }
-
-  .gallery-specimens > .ui-panel + .ui-panel[data-surface="default"] {
-    padding-block-start: var(--section-gap);
-  }
-
   @media (min-width: 58rem) {
     .gallery-workspace[data-settings="true"] {
       grid-template-columns: minmax(0, 1fr) 20rem;

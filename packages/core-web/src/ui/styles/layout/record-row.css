@@ -24,16 +24,18 @@
     [popover] *
   ),
   .record-list:not(:empty) {
-    padding-inline: var(--context-inset);
     border-radius: var(--radius-group);
     background-color: var(--surface-elevated);
     box-shadow: var(--surface-raised);
 
     /* pruh vede az k okraji seznamu, obsah zustava zarovnany s hlavickou */
     > :is(.record-list-item, .ui-record-row) {
-      margin-inline: calc(-1 * var(--context-inset));
       padding-inline: var(--context-inset);
       --row-inline-inset: var(--bod-space-1);
+    }
+
+    > :where(:not(.ui-record-row, .record-list-item)) {
+      margin-inline: var(--context-inset);
     }
   }
 
@@ -55,6 +57,15 @@
     gap: var(--related-gap) var(--group-gap);
     padding-block: var(--group-gap);
     --row-inline-inset: 0px;
+  }
+
+  .ui-record-row:has(> .page-actions) {
+    container-type: inline-size;
+  }
+
+  .ui-record-row > .page-actions {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .ui-record-row[data-interactive] {
@@ -112,15 +123,10 @@
   }
 
   .ui-record-chevron {
-    width: calc(var(--bod-space-6) + var(--bod-space-1));
-    flex: none;
     pointer-events: none;
-    color: var(--color-text-secondary);
-    transition: color var(--bod-motion-fast);
   }
 
-  .ui-record-row[data-interactive]:is(:focus-within, :hover)
-    :is(.ui-record-target, .ui-record-chevron) {
+  .ui-record-row[data-interactive]:is(:focus-within, :hover) .ui-record-target {
     color: var(--color-text-primary);
   }
 
@@ -147,6 +153,7 @@
   }
 
   .ui-record-content h3 {
+    line-height: var(--leading-control);
     font-weight: var(--bod-type-semibold);
     font-size: var(--bod-type-control);
   }

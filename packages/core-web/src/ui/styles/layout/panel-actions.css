@@ -9,6 +9,9 @@
 
   .panel-header[data-action-layout="inline"]:has(> .page-actions > .ui-section-link:only-child) {
     container: section-heading / inline-size;
+    flex-wrap: nowrap;
+    column-gap: var(--group-gap);
+    align-items: center;
   }
 
   @container section-heading (width < 27rem) {
@@ -75,14 +78,17 @@
     flex-wrap: nowrap;
     gap: var(--bod-space-2);
 
-    & > .panel-header-copy {
-      flex: 1 1 0;
-      overflow-wrap: anywhere;
-    }
-
     & > .page-actions {
       flex: 0 0 auto;
       width: auto;
+    }
+  }
+
+  .panel-header:has(> .page-actions > [data-create]:only-child),
+  .panel-header[data-action-layout="inline"]:has(> .page-actions > .ui-section-link:only-child) {
+    & > .panel-header-copy {
+      flex: 1 1 0;
+      overflow-wrap: anywhere;
     }
   }
 

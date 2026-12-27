@@ -1,14 +1,17 @@
 import {
   Badge,
+  Button,
   DataTable,
   DisclosureSummary,
   Distribution,
   Inline,
+  NavigationLink,
   Panel,
   PanelHeader,
   ProgressMeter,
   Quantity,
   RecordRow,
+  RowActions,
   SectionLink,
   Stack,
   SupportingText,
@@ -92,6 +95,32 @@ export function RecordExamples({
             value: row.assigned,
           }))}
         />
+      </Panel>
+      <Panel stack>
+        <PanelHeader title={t("actions")} />
+        <ul className="ui-group-list">
+          <RecordRow
+            title={t("exampleGroup", { id: group.id })}
+            metadata={t("long")}
+            actions={
+              <>
+                <Button size="sm" variant="secondary" onClick={() => openGroup(group.id)}>
+                  {t("preview")}
+                </Button>
+                <NavigationLink href={navigationHref}>{t("navigation")}</NavigationLink>
+                <RowActions
+                  label={t("group")}
+                  actions={groups
+                    .filter((row) => row.id !== selected)
+                    .map((row) => ({
+                      label: t("exampleGroup", { id: row.id }),
+                      onClick: () => setSelected(row.id),
+                    }))}
+                />
+              </>
+            }
+          />
+        </ul>
       </Panel>
     </>
   );

@@ -3,9 +3,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-3);
-    min-height: var(--bod-layout-touch);
-    padding-block: var(--bod-space-2);
+    gap: var(--group-gap);
+    min-height: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    padding-block: var(--group-gap);
     border-radius: var(--radius-control);
     list-style: none;
     cursor: var(--cursor-link, pointer);
@@ -36,6 +36,8 @@
   }
 
   .ui-disclosure-label {
+    font-weight: var(--bod-type-semibold);
+    line-height: var(--leading-control);
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -49,6 +51,7 @@
   }
 
   .ui-disclosure-indicator,
+  .ui-record-chevron,
   .nav-link > .ui-section-indicator {
     --indicator-size: calc(var(--bod-space-6) + var(--bod-space-1));
     display: grid;
@@ -64,6 +67,7 @@
       color var(--bod-motion-fast);
   }
 
+  .ui-record-chevron,
   .nav-link > .ui-section-indicator {
     padding: var(--bod-space-1);
   }
@@ -94,6 +98,7 @@
   .ui-disclosure-summary[aria-expanded="true"] .ui-disclosure-indicator,
   details[open] > .ui-disclosure-summary .ui-disclosure-indicator,
   .ui-disclosure-summary:focus-visible .ui-disclosure-indicator,
+  .ui-record-row:has(.ui-record-target:focus-visible) .ui-record-chevron,
   .ui-section-link:focus-visible .ui-section-indicator {
     background-color: var(--surface-navigation-active);
     color: var(--color-brand-accessible);

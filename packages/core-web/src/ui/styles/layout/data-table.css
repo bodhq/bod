@@ -15,11 +15,11 @@
     font-size: var(--bod-type-control);
     line-height: var(--leading-control);
     text-align: start;
-    --table-inset: clamp(var(--bod-space-3), 2cqi, var(--section-gap));
+    --table-inset: var(--context-inset);
   }
 
   .ui-table :where(th, td) {
-    padding: var(--group-gap) var(--table-inset);
+    padding: var(--group-gap) calc(var(--table-inset) / 2);
     vertical-align: middle;
     text-align: start;
     overflow-wrap: anywhere;
@@ -134,7 +134,8 @@
     --table-inset: var(--bod-space-3);
   }
 
-  .ui-data-table[data-compact] tbody :where(th, td) {
+  .ui-data-table[data-compact] tbody :where(th, td),
+  .ui-data-table[data-compact][data-stacked] tbody tr {
     padding-block: var(--related-gap);
   }
 
@@ -211,8 +212,9 @@
     tbody tr {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--group-gap) var(--content-gap);
-      padding: var(--context-inset);
+      gap: var(--group-gap);
+      padding: var(--group-gap) var(--context-inset);
+      min-width: 0;
       background-color: var(--table-row, transparent);
     }
 
@@ -275,6 +277,25 @@
 
       > .ui-data-table-label {
         margin: 0;
+      }
+    }
+  }
+
+  /* dvojice cisel sdili radek, dlouhe texty a akce dostanou celou sirku */
+  @container data-table (17rem <= width <= 24rem) {
+    .ui-data-table[data-stacked]
+      tbody
+      tr:has(> th + td[data-numeric] + td[data-numeric]:last-child) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      & > td[data-numeric] {
+        flex-direction: column;
+        align-items: start;
+      }
+
+      & > td[data-numeric]:last-child {
+        align-items: end;
+        text-align: end;
       }
     }
   }

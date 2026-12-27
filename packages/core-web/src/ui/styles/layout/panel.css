@@ -24,10 +24,4 @@
     .ui-panel[data-surface="card"]:is([data-padded="true"], .ui-recovery-panel) {
     border-radius: calc(var(--radius-control) + var(--panel-inset) + 1px);
   }
-
-  :where(.app-page, .ui-stack)
-    > :where(.ui-panel[data-surface="default"], .ui-content-columns)
-    + :where(.ui-panel[data-surface="default"], .ui-content-columns) {
-    padding-block-start: var(--section-gap);
-  }
 }

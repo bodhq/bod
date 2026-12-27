@@ -7,6 +7,11 @@
     min-width: 0;
   }
 
+  /* hlavicka a radky uz obsahuji vlastni dotykovy prostor */
+  .ui-panel.ui-stack:has(> .panel-header + .ui-flat-list > .ui-record-row[data-interactive]) {
+    gap: var(--related-gap);
+  }
+
   .ui-stack[data-spacing="label"] {
     gap: var(--field-gap);
   }

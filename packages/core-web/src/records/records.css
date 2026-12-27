@@ -11,12 +11,16 @@
     margin-block: var(--section-gap);
   }
 
+  .record-list {
+    container: records / inline-size;
+  }
+
   .record-list-item {
     display: flex;
     align-items: start;
     justify-content: space-between;
-    gap: var(--bod-space-3);
-    padding-block: var(--bod-space-3);
+    gap: var(--group-gap);
+    padding-block: var(--group-gap);
   }
 
   .record-list-content {
@@ -63,18 +67,23 @@
     max-width: 45%;
   }
 
-  @media (max-width: 767px) {
+  @container records (width < 48rem) {
     .record-list-item {
       flex-direction: column;
     }
 
     .record-list-actions {
+      inline-size: 100%;
       max-width: 100%;
     }
 
     .record-list-facts {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(
+          auto-fit,
+          minmax(min(100%, max(8rem, (100% - var(--group-gap)) / 2)), 1fr)
+        );
+      gap: var(--related-gap) var(--group-gap);
       width: 100%;
     }
 

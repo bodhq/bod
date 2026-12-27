@@ -27,8 +27,13 @@
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
+    .page-actions:has(> .ui-row-actions[data-menu-only])
+      > :is(.ui-button, .ui-navigation-button):has(~ :is(.ui-button, .ui-navigation-button)) {
+      grid-column: 1 / -1;
+    }
+
     .page-actions > .ui-row-actions[data-menu-only] {
-      grid-area: 1 / 2;
+      grid-column: 2;
     }
   }
 }
