@@ -7,7 +7,7 @@ from uuid import UUID
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.router import domain_router
-from bod_core.domain.service import require
+from bod_core.domain.service import instant, require
 from bod_core.domain.workflows import audit, record_revision, service
 from bod_core.operations.service import execute, reject
 from bod_core.users.models import utcnow
@@ -16,15 +16,26 @@ from defusedxml.common import DefusedXmlException
 from fastapi import Query
 from sqlalchemy import select
 
+from ..collection_engine import current_confirmations
 from ..models import RegistryCollectionPreparation, RegistryExternalTestResult
 from ..report_access import ReportPermission
-from ..report_profile import PROFILE_ID, REFERENCE_DATE, ReportIssue, decrypt
+from ..report_profile import (
+    PROFILE_ID,
+    REFERENCE_DATE,
+    ReportIssue,
+    decrypt,
+    profile_revision,
+)
 from ..supplements import LAYOUTS
 from ..test_preflight import (
+    M8FileCheck,
+    M8FileCheckRead,
+    M8FileEvidence,
     PreflightInput,
     PreflightRead,
     TestResultCreate,
     TestResultRead,
+    external_result_order,
 )
 
 router = domain_router("/registry/collections", "registry external testing")
@@ -288,10 +299,117 @@ def list_test_results(
         rows = current.repo.db.execute(
             select(table)
             .where(table.c.collection_id == collection_id)
-            .order_by(table.c.tested_at.desc(), table.c.id)
+            .order_by(
+                table.c.tested_at.desc(), table.c.recorded_at.desc(), table.c.id.desc()
+            )
             .offset(offset)
             .limit(limit)
         ).mappings()
         return [TestResultRead.model_validate(dict(row)) for row in rows]
+
+    return current.transaction(actor, permission, read)
+
+
+@router.post(
+    "/{collection_id}/snapshots/{snapshot_id}/test-check",
+    response_model=M8FileCheckRead,
+)
+def check_m8_files(
+    collection_id: UUID,
+    snapshot_id: UUID,
+    payload: M8FileCheck,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    """Porovná celou sadu M8 a vypíše ručně zaznamenané výsledky bez odeslání."""
+    permission = ReportPermission.HISTORY.for_actor(actor)
+    current = service(
+        session,
+        "registry_collection_preparations",
+        RegistryCollectionPreparation,
+        permission,
+    )
+
+    def read(fresh: AccessContext) -> M8FileCheckRead:
+        current.access.require(fresh, ReportPermission.READ.for_actor(fresh))
+        repo = current.repo
+        collection = repo.one("registry_collection_preparations", id=collection_id)
+        row = repo.one(
+            "registry_collection_snapshots", id=snapshot_id, collection_id=collection_id
+        )
+        if (
+            record_revision(collection) != payload.collection_revision
+            or record_revision(row) != payload.snapshot_revision
+            or row["profile_revision"] != profile_revision()
+        ):
+            reject("stale_revision", "Sběr, snímek nebo profil se změnil.")
+        require(
+            collection["collection_code"] == "M8"
+            and collection["profile_id"] == PROFILE_ID
+            and row["encrypted_export"] is not None
+            and not any(i["severity"] == "error" for i in row["issues"]),
+            "Snímek nemá dostupný export M8.",
+            reason="registry_export_unavailable",
+        )
+        frozen = decrypt(row["encrypted_payload"])
+        decisions = current_confirmations(repo, collection["institution_id"])
+        for role in ("school", "expert"):
+            if role not in decisions or frozen["confirmations"].get(role, {}).get(
+                "id"
+            ) != str(decisions[role]["id"]):
+                reject("stale_revision", "Potvrzení profilu se změnilo.")
+        scope = decisions["school"]["supplementary_files"]
+        require(
+            bool(scope),
+            "Škola musí rozhodnout o obou přílohách.",
+            reason="registry_supplementary_scope_required",
+        )
+        required = {"SS.026"}
+        if scope["ssa_026"]["required"]:
+            required.add("SSa.026")
+        if scope["po_026"]["required"]:
+            required.update(("PO.026", "SSa.026"))
+        expected = {"SS.026": row["export_sha256"]}
+        for version, item in frozen.get("supplementary_exports", {}).items():
+            expected[version] = item["sha256"]
+        require(
+            required == set(expected) and payload.files == expected,
+            "Sada souborů nebo jejich otisky neodpovídají potvrzenému snímku.",
+            reason="registry_external_test_export_mismatch",
+        )
+
+        # A legacy result without both revisions cannot attest to this exact set.
+        results = repo.rows(
+            "registry_external_test_results",
+            collection_id=collection_id,
+            collection_revision=payload.collection_revision,
+            snapshot_revision=payload.snapshot_revision,
+        )
+        files = []
+        for kind, checksum in payload.files.items():
+            latest = max(
+                (r for r in results if r["file_sha256"] == checksum),
+                key=external_result_order,
+                default=None,
+            )
+            files.append(
+                M8FileEvidence(
+                    file_type=kind,
+                    sha256=checksum,
+                    reported_outcome=latest["reported_outcome"] if latest else None,
+                    tested_at=instant(latest["tested_at"]) if latest else None,
+                    evidence_id=latest["id"] if latest else None,
+                )
+            )
+        return M8FileCheckRead(
+            collection_id=collection_id,
+            collection_revision=payload.collection_revision,
+            snapshot_id=snapshot_id,
+            snapshot_revision=payload.snapshot_revision,
+            profile_revision=row["profile_revision"],
+            school_confirmation_id=decisions["school"]["id"],
+            expert_confirmation_id=decisions["expert"]["id"],
+            files=files,
+        )
 
     return current.transaction(actor, permission, read)

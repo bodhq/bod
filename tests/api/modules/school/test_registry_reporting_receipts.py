@@ -221,3 +221,42 @@ def test_identical_xml_requires_exact_snapshot_revision(registry, monkeypatch, e
             assert body["evidence_reference"] not in str(
                 (event.before_data, event.after_data)
             )
+
+
+def test_m8_check_is_scoped_to_single_snapshot_and_collection(registry):
+    record(registry)
+    confirm(registry)
+    saved = snapshot(registry)
+    clerk = registry["clerk"]
+    base = "/api/v1/registry/collections/"
+    collection = registry["collection"]
+    body = dict(
+        collection_revision=collection["revision"],
+        snapshot_revision=saved["revision"],
+        files={"SS.026": saved["export_sha256"]},
+    )
+    suffix = "/snapshots/" + saved["id"] + "/test-check"
+    url = base + collection["id"] + suffix
+    assert clerk.post(url, json=body).status_code == 200
+    assert clerk.post(url, json=body | {"files": {}}).status_code == 422
+    wrong = body["files"] | {"SSa.026": saved["export_sha256"]}
+    assert clerk.post(url, json=body | {"files": wrong}).status_code == 422
+    other = post(
+        clerk,
+        "registry/collections",
+        command(
+            institution_id=registry["institution"]["id"],
+            collection_code="M8",
+            reference_date="2026-09-30",
+            profile_id=registry["profile"]["id"],
+            school_part="02",
+            code_list_version_ids=[row["id"] for row in registry["codes"]],
+        ),
+    )
+    assert (
+        clerk.post(
+            base + other["id"] + suffix,
+            json=body | {"collection_revision": other["revision"]},
+        ).status_code
+        == 404
+    )

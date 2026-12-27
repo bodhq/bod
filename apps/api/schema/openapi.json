@@ -27238,6 +27238,179 @@
         "title": "LunchInterval",
         "type": "object"
       },
+      "M8FileCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "collection_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Collection Revision",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "description": "SHA-256 p\u016fvodn\u00edch bajt\u016f ka\u017ed\u00e9ho souboru podle typu v\u00fdkazu.",
+            "maxProperties": 3,
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "SS.026",
+                "SSa.026",
+                "PO.026"
+              ]
+            },
+            "title": "Files",
+            "type": "object"
+          },
+          "snapshot_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Snapshot Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection_revision",
+          "snapshot_revision",
+          "files"
+        ],
+        "title": "M8FileCheck",
+        "type": "object"
+      },
+      "M8FileCheckRead": {
+        "properties": {
+          "collection_id": {
+            "format": "uuid",
+            "title": "Collection Id",
+            "type": "string"
+          },
+          "collection_revision": {
+            "title": "Collection Revision",
+            "type": "string"
+          },
+          "expert_confirmation_id": {
+            "format": "uuid",
+            "title": "Expert Confirmation Id",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/M8FileEvidence"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "profile_revision": {
+            "title": "Profile Revision",
+            "type": "string"
+          },
+          "school_confirmation_id": {
+            "format": "uuid",
+            "title": "School Confirmation Id",
+            "type": "string"
+          },
+          "sent_to_portal": {
+            "const": false,
+            "default": false,
+            "title": "Sent To Portal",
+            "type": "boolean"
+          },
+          "snapshot_id": {
+            "format": "uuid",
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "snapshot_revision": {
+            "title": "Snapshot Revision",
+            "type": "string"
+          },
+          "system_verified_external_outcome": {
+            "const": false,
+            "default": false,
+            "title": "System Verified External Outcome",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collection_id",
+          "collection_revision",
+          "snapshot_id",
+          "snapshot_revision",
+          "profile_revision",
+          "school_confirmation_id",
+          "expert_confirmation_id",
+          "files"
+        ],
+        "title": "M8FileCheckRead",
+        "type": "object"
+      },
+      "M8FileEvidence": {
+        "properties": {
+          "evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "file_type": {
+            "enum": [
+              "SS.026",
+              "SSa.026",
+              "PO.026"
+            ],
+            "title": "File Type",
+            "type": "string"
+          },
+          "reported_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "inconclusive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported Outcome"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "tested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tested At"
+          }
+        },
+        "required": [
+          "file_type",
+          "sha256",
+          "reported_outcome",
+          "tested_at",
+          "evidence_id"
+        ],
+        "title": "M8FileEvidence",
+        "type": "object"
+      },
       "ManageVersion": {
         "additionalProperties": false,
         "properties": {
@@ -123839,6 +124012,198 @@
         "summary": "Record Receipt",
         "tags": [
           "immutable registry collections"
+        ]
+      }
+    },
+    "/api/v1/registry/collections/{collection_id}/snapshots/{snapshot_id}/test-check": {
+      "post": {
+        "description": "Porovn\u00e1 celou sadu M8 a vyp\u00ed\u0161e ru\u010dn\u011b zaznamenan\u00e9 v\u00fdsledky bez odesl\u00e1n\u00ed.",
+        "operationId": "check_m8_files_api_v1_registry_collections__collection_id__snapshots__snapshot_id__test_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/M8FileCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M8FileCheckRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Check M8 Files",
+        "tags": [
+          "registry external testing"
         ]
       }
     },

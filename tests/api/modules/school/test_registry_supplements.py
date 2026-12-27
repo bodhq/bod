@@ -280,3 +280,95 @@ def test_a_without_b_and_frozen_exports(registry):
     assert fromstring(xml).findtext("veta/KOD_ZAKA") == fromstring(changed).findtext(
         "veta/KOD_ZAKA"
     )
+
+
+@pytest.mark.parametrize(
+    "backend", ["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)]
+)
+def test_m8_check_binds_decisions_and_original_files(registry, clients, backend):
+    base, data = setup_supplements(registry)
+    clerk = registry["clerk"]
+    revision = plan(clerk, base, data)["source_revision"]
+    saved = snapshot(
+        registry, command(expected_source_revision=revision, supplements=data)
+    )
+    path = base + "/snapshots/" + saved["id"]
+    url = path + "/test-check"
+    files = {}
+    for kind in ("SS.026", "SSa.026", "PO.026"):
+        response = clerk.get(path + "/export", params={"file_type": kind})
+        assert response.status_code == 200
+        files[kind] = hashlib.sha256(response.content).hexdigest()
+    body = dict(
+        collection_revision=registry["collection"]["revision"],
+        snapshot_revision=saved["revision"],
+        files=files,
+    )
+    for right in ("read", "history"):
+        limited = clients("only_" + right, {"registry.report." + right})
+        assert limited.post(url, json=body).status_code == 403
+    result = clerk.post(url, json=body)
+    assert result.status_code == 200, result.text
+    assert all(f["evidence_id"] is None for f in result.json()["files"])
+    assert "synthetic" not in result.text
+    for field in ("collection_revision", "snapshot_revision"):
+        assert clerk.post(url, json=body | {field: "0" * 64}).status_code == 409
+    for wrong in (
+        {"SS.026": files["SS.026"]},
+        files | {"SS.026": "0" * 64},
+        files | {"PO.026": files["SSa.026"], "SSa.026": files["PO.026"]},
+    ):
+        assert clerk.post(url, json=body | {"files": wrong}).status_code == 422
+    receipt = clerk.post(
+        base + "/external-test-results",
+        json=command(
+            collection_revision=body["collection_revision"],
+            snapshot_revision=saved["revision"],
+            file_type="PO.026",
+            file_sha256=files["PO.026"],
+            reported_outcome="failed",
+            tested_at=datetime.now(UTC).isoformat(),
+            evidence_reference="private-test-reference",
+        ),
+    )
+    assert receipt.status_code == 201
+    checked = clerk.post(url, json=body)
+    assert "private-test-reference" not in checked.text
+    report = checked.json()
+    assert (
+        not report["sent_to_portal"] and not report["system_verified_external_outcome"]
+    )
+    by_type = {f["file_type"]: f for f in report["files"]}
+    assert by_type["PO.026"]["evidence_id"] == receipt.json()["id"]
+    assert by_type["PO.026"]["reported_outcome"] == "failed"
+    assert by_type["PO.026"]["tested_at"]
+    assert by_type["SSa.026"]["reported_outcome"] is None
+    # A corrected report can have the same test time. Its recording time
+    # determines the current entry in both the check and snapshot history.
+    correction = clerk.post(
+        base + "/external-test-results",
+        json=command(
+            collection_revision=body["collection_revision"],
+            snapshot_revision=saved["revision"],
+            file_type="PO.026",
+            file_sha256=files["PO.026"],
+            reported_outcome="passed",
+            tested_at=by_type["PO.026"]["tested_at"],
+            evidence_reference="private-test-correction",
+        ),
+    )
+    assert correction.status_code == 201
+    manual = clerk.post(url, json=body).json()
+    updated = next(f for f in manual["files"] if f["file_type"] == "PO.026")
+    assert updated["evidence_id"] == correction.json()["id"]
+    assert updated["reported_outcome"] == "passed"
+    assert not manual["system_verified_external_outcome"]
+    exports = clerk.get(path).json()["supplementary_exports"]
+    po = next(f for f in exports if f["version"] == "PO.026")
+    assert po["reported_external_evidence_id"] == updated["evidence_id"]
+    confirm(registry)
+    assert clerk.post(url, json=body).status_code == 409
+    assert (
+        hashlib.sha256(clerk.get(path + "/export").content).hexdigest()
+        == files["SS.026"]
+    )

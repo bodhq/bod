@@ -103,10 +103,22 @@ Zkouška na PostgreSQL vyžaduje samostatnou testovací databázi.
    nebo `file_type=PO.026`. Výchozí typ je SS.026. Soubory zůstávají
    v šifrovaném snímku. Čtení historie neposkytuje jejich obsah.
 5. Na `POST /test-preflight` předejte `file_type` a `content_base64`
-   původních bajtů. Po skutečné externí zkoušce doplňte na
+   původních bajtů každého souboru. Před předáním ověřte celou sadu
+   přes `POST /snapshots/{snapshot_id}/test-check`. Zadejte
+   `collection_revision`, `snapshot_revision` a objekt `files`. Jeho klíče
+   jsou `SS.026` a všechny přílohy požadované školou (`SSa.026`, `PO.026`).
+   Hodnotou je SHA-256 skutečného souboru v malých šestnáctkových číslicích
+   bez převodu Windows-1250. Pro každý soubor použijte výsledek předkontroly
+   nebo místní výpočet nad původními bajty.
+6. Kontrola vyžaduje čtení i historii výkazu. Při záměně či vynechání
+   souboru vrací 422. Po změně revize či potvrzení vrací 409. V tom případě
+   zkontrolujte podklady a připravte nový snímek. Starý export zůstane čitelný.
+7. Po skutečné externí zkoušce uchovejte původní protokol u školy a doplňte na
    `POST /external-test-results` typ souboru, revize sběru i snímku a
-   otisk příslušné přílohy. Místní kontrola ani ručně zaznamenaný výsledek
-   nepotvrzují přijetí na portálu.
+   otisk příslušného souboru spolu s časem, výsledkem a odkazem na doklad.
+   Zopakujte `test-check` a porovnejte vrácená ID záznamů, časy i výsledky
+   s protokolem. Chybějící záznam má hodnotu `null`. Místní kontrola ani
+   ručně zaznamenaný výsledek nepotvrzují přijetí na portálu.
 
 Kód žáka vzniká z IZO, stálého interního ID žáka a klíče instalace.
 Obnova musí zachovat tyto hodnoty. Při přechodu z jiného systému nebo

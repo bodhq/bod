@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 from uuid import UUID
 
 from bod_core.domain.schemas import DomainInput, DomainRead
@@ -86,3 +86,39 @@ class TestResultRead(DomainRead):
     recorded_at: datetime
     system_verified: Literal[False] = False
     sent_to_portal_by_system: Literal[False] = False
+
+
+class M8FileCheck(DomainInput):
+    collection_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    snapshot_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    files: dict[FileType, Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]] = Field(
+        min_length=1,
+        max_length=3,
+        description="SHA-256 původních bajtů každého souboru podle typu výkazu.",
+    )
+
+
+class M8FileEvidence(DomainRead):
+    file_type: FileType
+    sha256: str
+    reported_outcome: Literal["passed", "failed", "inconclusive"] | None
+    tested_at: datetime | None
+    evidence_id: UUID | None
+
+
+class M8FileCheckRead(DomainRead):
+    collection_id: UUID
+    collection_revision: str
+    snapshot_id: UUID
+    snapshot_revision: str
+    profile_revision: str
+    school_confirmation_id: UUID
+    expert_confirmation_id: UUID
+    files: list[M8FileEvidence]
+    sent_to_portal: Literal[False] = False
+    system_verified_external_outcome: Literal[False] = False
+
+
+def external_result_order(row: dict[str, Any]) -> tuple[datetime, datetime, str]:
+    # When test times tie, prefer the last recorded result consistently.
+    return row["tested_at"], row["recorded_at"], str(row["id"])

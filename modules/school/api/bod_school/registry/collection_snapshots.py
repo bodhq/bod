@@ -11,6 +11,7 @@ from pydantic import Field, field_validator
 
 from .report_profile import ReportIssue, decrypt
 from .supplements import SupplementInput, SupplementType
+from .test_preflight import external_result_order
 
 
 class CollectionSupport(DomainRead):
@@ -165,7 +166,7 @@ def snapshot_view(
             if item["snapshot_revision"] == revision
             or (unique_legacy_match and item["snapshot_revision"] is None)
         ),
-        key=lambda item: (item["tested_at"], str(item["id"])),
+        key=external_result_order,
         default=None,
     )
     metadata = []
@@ -177,7 +178,7 @@ def snapshot_view(
                 snapshot_revision=revision,
                 file_sha256=item["sha256"],
             ),
-            key=lambda r: (r["tested_at"], str(r["id"])),
+            key=external_result_order,
             default=None,
         )
         metadata.append(
