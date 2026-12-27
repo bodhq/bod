@@ -197,3 +197,44 @@ test("an existing toast stays anchored throughout dialog motion", async ({ page 
     await samples.dispose();
   }
 });
+
+test("action rows fill narrow panels and labelled filters align with search", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [route, selector] of [
+    ["", ".ui-panel-toolbar:has(.ui-button)"],
+    ["/navigation", ".ui-panel-toolbar:has(input[type=search])"],
+  ] as const) {
+    await page.goto(`/app/dev/ui${route}`);
+    const toolbar = page.locator(selector);
+    await toolbar.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 400, 1280]) {
+      await page.setViewportSize({ width, height: 840 });
+      for (const size of [100, 200]) {
+        await page.evaluate((size) => {
+          const root = document.documentElement;
+          root.style.fontSize = `${size}%`;
+          root.dataset.corners = "round";
+          root.classList.toggle("dark", size === 200);
+        }, size);
+        const metrics = await toolbar.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const children = Array.from(el.children, (c) => c.getBoundingClientRect());
+          const rows = new Map<number, number>();
+          for (const rect of children) rows.set(rect.top, rect.right);
+          return {
+            gap: Math.max(...Array.from(rows.values(), (right) => box.right - right)),
+            overflow: el.scrollWidth - el.clientWidth,
+            bottoms: children.map((r) => r.bottom),
+            stacked: rows.size === children.length,
+          };
+        });
+        expect(metrics.overflow).toBeLessThanOrEqual(1);
+        if (!route && width <= 400) expect(metrics.gap).toBeLessThan(1);
+        if (route && width === 1280 && size === 100)
+          expect(metrics.bottoms[0]).toBe(metrics.bottoms[1]);
+        if (width === 320 && size === 200) expect(metrics.stacked).toBe(true);
+      }
+    }
+  }
+});

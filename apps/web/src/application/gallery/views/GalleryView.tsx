@@ -188,13 +188,23 @@ export default function GalleryView() {
                   <DatePicker value={filterDay} onChange={setFilterDay} label={t("date")} />
                   <TimePicker value={filterTime} onChange={setFilterTime} label={t("time")} />
                 </FormGrid>
-                <ChoiceGroup
-                  label={t("layout")}
-                  options={choices}
-                  variant="filter"
-                  value={view}
-                  onChange={setView}
-                />
+                <PanelToolbar>
+                  <Input
+                    type="search"
+                    fieldWidth="standard"
+                    label={t("search")}
+                    placeholder={t("sampleSearch")}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                  <ChoiceGroup
+                    label={t("layout")}
+                    options={choices}
+                    variant="filter"
+                    value={view}
+                    onChange={setView}
+                  />
+                </PanelToolbar>
                 <Select
                   variant="navigation"
                   aria-label={t("layout")}

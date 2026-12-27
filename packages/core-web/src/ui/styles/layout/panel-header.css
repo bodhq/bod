@@ -19,6 +19,19 @@
     gap: var(--related-gap);
   }
 
+  /* jen skupina textovych akci muze roztahnout posledni radek */
+  .ui-panel-toolbar:has(> :nth-child(2)):not(
+    :has(> :not(:is(.ui-button, .ui-navigation-button)[data-size="default"]))
+  ) {
+    container: panel-actions / inline-size;
+  }
+
+  @container panel-actions (width < 28rem) {
+    .ui-panel-toolbar > :is(.ui-button, .ui-navigation-button)[data-size="default"] {
+      flex: 1 1 max-content;
+    }
+  }
+
   .ui-panel-toolbar > .ui-form-grid {
     flex: 1 1 24rem;
   }
@@ -51,6 +64,11 @@
 
   .ui-panel-toolbar > .ui-choice-group[data-segmented] {
     flex: 1 1 28rem;
+  }
+
+  .ui-panel-toolbar:has(> .ui-field > :is(label, legend))
+    > :is(.ui-choice-strip, .ui-choice-group[data-segmented]) {
+    align-self: end;
   }
 
   .ui-panel-toolbar[data-align="end"] {

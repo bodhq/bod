@@ -15,6 +15,10 @@
   :is(.ui-panel-toolbar, .ui-form-grid[data-layout="filters"]):has(
     > .ui-field > :is(label, legend)
   ) {
-    --surface-inset: var(--bod-space-3);
+    --surface-inset: max(var(--bod-space-3), var(--surface-inset-min));
+    /* u popisku omezime horni oblouk, spodni zustava soustredny s polem */
+    --label-corner: min(var(--radius-panel), var(--radius-control) + var(--surface-inset));
+    border-start-start-radius: var(--label-corner);
+    border-start-end-radius: var(--label-corner);
   }
 }
