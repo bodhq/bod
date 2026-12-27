@@ -11,6 +11,7 @@ import { draftKey } from "../components/Outbox";
 function distance(node: HTMLElement, stream: HTMLElement) {
   return node.getBoundingClientRect().top - stream.getBoundingClientRect().top;
 }
+
 function capture(stream: HTMLElement, atEnd: boolean): Position {
   const { top, left, width } = stream.getBoundingClientRect();
   const hit = atEnd
@@ -30,9 +31,11 @@ function capture(stream: HTMLElement, atEnd: boolean): Position {
     atEnd,
   };
 }
+
 function locate(stream: HTMLElement, id: string) {
   return stream.querySelector<HTMLElement>(`[data-message="${CSS.escape(id)}"]`);
 }
+
 function restore(stream: HTMLElement, position: Position) {
   if (position.atEnd) {
     stream.scrollTop = stream.scrollHeight;
@@ -43,6 +46,7 @@ function restore(stream: HTMLElement, position: Position) {
   // i zapis stejne pozice prerusi plynuly posun k nove reakci
   if (stream.scrollTop !== top) stream.scrollTop = top;
 }
+
 function highlight(node: HTMLElement) {
   node.dataset.highlight = "true";
   const remove = () => {
@@ -50,6 +54,7 @@ function highlight(node: HTMLElement) {
   };
   window.setTimeout(remove, 1800);
 }
+
 function firstUnread(items: MessageView[], count: number, user?: string) {
   if (!count) return;
   const incoming = items.filter((row) => row.sent_by !== user && !row.deleted_at);

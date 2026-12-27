@@ -35,6 +35,7 @@ import {
 
 type Recipient = { username?: string; person_id: string; first_name: string; last_name: string };
 export type IssueRole = string;
+
 function suggestedUsername(row: Recipient) {
   return [row.first_name, row.last_name]
     .join(".")

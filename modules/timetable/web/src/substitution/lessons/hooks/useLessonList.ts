@@ -7,6 +7,7 @@ import { lessonMatcher } from "../../../schedule/entities";
 import { needsSubstitution, substitutionLessonKey } from "../model";
 
 const pageSize = 20;
+
 export function useLessonList(
   lessons: ScheduleLesson[],
   search: string,

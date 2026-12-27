@@ -113,6 +113,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
     </Panel>
   );
 }
+
 function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
   const query = useQuery(academicQueries.sources(grade));

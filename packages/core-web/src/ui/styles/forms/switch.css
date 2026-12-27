@@ -22,9 +22,11 @@
     cursor: var(--cursor-link, pointer);
     touch-action: manipulation;
   }
+
   :root[data-corners="subtle"] .ui-switch {
     --switch-radius: var(--radius-control);
   }
+
   .ui-switch::before {
     content: "";
     position: absolute;
@@ -37,6 +39,7 @@
       background-color var(--bod-motion-control),
       border-color var(--bod-motion-fast);
   }
+
   .ui-switch > span {
     position: relative;
     width: calc(var(--switch-track) - 2 * var(--switch-inset));
@@ -50,6 +53,7 @@
       scale var(--bod-motion-control) var(--bod-easing-settle),
       background-color var(--bod-motion-fast);
   }
+
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-reduce-motion="true"]) .ui-switch:enabled:active > span {
       scale: 1.1 0.94;
@@ -57,6 +61,7 @@
         var(--bod-motion-surface), var(--bod-motion-instant), var(--bod-motion-fast);
     }
   }
+
   .ui-switch[aria-checked="true"] {
     --switch-face: var(--color-primary);
     --switch-outline: color-mix(
@@ -66,33 +71,41 @@
     );
     --switch-offset: calc(var(--switch-width) - var(--switch-track) + var(--switch-inset));
   }
+
   .ui-switch:dir(rtl) > span {
     transform: translateX(calc(-1 * var(--switch-offset)));
   }
+
   .ui-switch[aria-checked="true"] > span {
     background: var(--color-primary-foreground);
   }
+
   @media (hover: hover) {
     .ui-switch:enabled:hover {
       --switch-outline: var(--color-text-primary);
     }
   }
+
   .ui-switch:focus-visible {
     outline: none;
   }
+
   .ui-switch:focus-visible::before {
     outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: var(--focus-ring-offset);
   }
+
   @media (forced-colors: active) {
     .ui-switch > span {
       border: 1px solid ButtonText;
     }
   }
+
   .ui-switch:disabled {
     opacity: var(--opacity-disabled);
     cursor: var(--cursor-blocked, not-allowed);
   }
+
   .switch-field {
     display: flex;
     flex-wrap: wrap;
@@ -101,22 +114,27 @@
     justify-content: space-between;
     gap: var(--bod-space-1) var(--bod-space-3);
   }
+
   .switch-field > .ui-switch {
     flex-shrink: 0;
   }
+
   .switch-field > div {
     flex: 1 1 auto;
     min-width: 0;
   }
+
   .switch-field label {
     display: block;
     cursor: var(--cursor-link, pointer);
   }
+
   .switch-field:has(> .ui-switch:disabled) label,
   .ui-field:has(:is(input, select, textarea, .ui-select-control):disabled) > label,
   label:has(> input:disabled) {
     cursor: var(--cursor-blocked, not-allowed);
   }
+
   .switch-field .field-description {
     margin-top: var(--bod-space-1);
     max-width: 52ch;

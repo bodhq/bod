@@ -86,6 +86,7 @@ export const valueLabels: Record<string, string> = {
   },
 };
 export const shortId = (value: unknown) => String(value ?? "").slice(0, 8);
+
 export function rowLabel(row: Row): string {
   return String(
     row.display_name ||

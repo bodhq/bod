@@ -21,6 +21,7 @@ export interface NavItem {
   icon: LucideIcon;
   isActive?: (pathname: string) => boolean;
 }
+
 export function matchesNavigationPath(pathname: string, href: string) {
   return (
     pathname === href ||

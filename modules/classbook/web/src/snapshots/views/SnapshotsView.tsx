@@ -42,6 +42,7 @@ export function SnapshotsView() {
     <SnapshotList key={String(scope?.defaults.school_year_id ?? "")} />
   );
 }
+
 function SnapshotList() {
   const { t } = useTranslation("classbook");
   const scope = useRecordScope();
@@ -134,6 +135,7 @@ function SnapshotList() {
     </Panel>
   );
 }
+
 function SnapshotForm({
   group,
   onClose,
@@ -177,6 +179,7 @@ function SnapshotForm({
     </CommandForm>
   );
 }
+
 function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: () => void }) {
   const { t } = useTranslation("classbook");
 

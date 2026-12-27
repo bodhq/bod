@@ -20,6 +20,7 @@ import { StudentRegistryView } from "../../registry/students/views/StudentRegist
 import { SchoolYearsView } from "../../years/views/SchoolYearsView";
 import { schoolRole } from "../roles";
 import { SchoolWorkspace } from "./SchoolWorkspace";
+
 export function SchoolView() {
   useModuleTranslation("school");
   const role = useAuthStore((state) => schoolRole(state.user));

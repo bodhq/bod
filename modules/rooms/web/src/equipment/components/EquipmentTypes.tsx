@@ -17,6 +17,7 @@ import {
 import { useState } from "react";
 
 import { useEquipmentActions, useEquipmentTypes } from "../api";
+
 export function EquipmentTypes({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("rooms");
   const query = useEquipmentTypes();
@@ -57,6 +58,7 @@ export function EquipmentTypes({ onClose }: { onClose: () => void }) {
     </Dialog>
   );
 }
+
 function EquipmentTypeForm({
   type,
   onClose,

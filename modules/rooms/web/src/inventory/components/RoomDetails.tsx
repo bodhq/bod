@@ -37,6 +37,7 @@ type Model = Pick<
   | "confirm"
   | "locationFor"
 >;
+
 export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: boolean }) {
   const { t } = useTranslation("rooms");
   const [layoutOpen, setLayoutOpen] = useState(false);

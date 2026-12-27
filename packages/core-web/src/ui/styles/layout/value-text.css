@@ -3,21 +3,27 @@
     overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
   }
+
   .ui-value-text[data-emphasis] {
     font-weight: var(--bod-type-semibold);
   }
+
   .ui-value-text[data-tone="success"] {
     color: var(--status-success);
   }
+
   .ui-value-text[data-tone="warning"] {
     color: var(--status-warning);
   }
+
   .ui-value-text[data-tone="danger"] {
     color: var(--status-destructive);
   }
+
   .ui-value-text[data-tone="info"] {
     color: var(--status-info);
   }
+
   /* ikona a text sdileji stred radku bez zavislosti na metrice pisma */
   .ui-value-text[data-with-icon] {
     display: inline-flex;
@@ -27,18 +33,22 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
+
   .ui-value-icon {
     display: flex;
     flex: none;
   }
+
   .ui-value-icon > svg {
     display: block;
     width: 1em;
     height: 1em;
   }
+
   .ui-value-icon + span {
     min-inline-size: 0;
   }
+
   .ui-value-group {
     display: inline-flex;
     flex-wrap: wrap;
@@ -47,9 +57,11 @@
     min-width: 0;
     max-width: 100%;
   }
+
   .ui-value-group:empty {
     display: none;
   }
+
   :is(.ui-record-content, .ui-detail-header) > .ui-value-group {
     color: var(--color-text-secondary);
     column-gap: var(--bod-space-3);

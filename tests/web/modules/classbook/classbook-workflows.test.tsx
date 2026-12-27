@@ -50,6 +50,7 @@ function wrapper({ children }: { children: ReactNode }) {
     </QueryClientProvider>
   );
 }
+
 beforeEach(() => {
   apiClient.setConfig({ baseUrl: "http://api:8000" });
   HTMLDialogElement.prototype.showModal = function () {

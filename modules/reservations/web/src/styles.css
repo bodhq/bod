@@ -7,9 +7,11 @@
     align-items: center;
     font-size: var(--bod-type-small);
   }
+
   .booking-facts strong {
     color: var(--color-text-primary);
   }
+
   .booking-catalog {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
@@ -18,16 +20,19 @@
     padding: 0;
     margin: 0;
   }
+
   .booking-catalog > li {
     min-inline-size: 0;
     display: grid;
   }
+
   .booking-resource {
     display: flex;
     flex-direction: column;
     gap: var(--bod-space-3);
     overflow-wrap: anywhere;
   }
+
   .booking-resource .page-actions {
     margin-top: auto;
   }

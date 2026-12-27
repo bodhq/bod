@@ -36,6 +36,7 @@ export function ReplacePublishedButton({ overview }: { overview: VersionOverview
     </>
   );
 }
+
 function ReplacePublishedDialog({
   overview,
   onClose,

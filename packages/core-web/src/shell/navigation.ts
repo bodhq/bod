@@ -48,6 +48,7 @@ export function shellNavigation(
     modules: items.filter((item) => item.href !== authPaths.home),
   };
 }
+
 export type ShellNavigation = ReturnType<typeof shellNavigation>;
 
 export type BreadcrumbItem = PageBreadcrumbItem;

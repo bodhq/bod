@@ -16,6 +16,7 @@ import { useState } from "react";
 import { reservationReasonKeys } from "../model";
 
 const size = 6;
+
 export function SeriesAvailability({
   entries,
   checking,

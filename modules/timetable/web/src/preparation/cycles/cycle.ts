@@ -7,6 +7,7 @@ export interface CyclePhase {
   weekId: string;
   duration: number;
 }
+
 export function cyclePhases(rows: Row[]): CyclePhase[] {
   return [...rows]
     .sort((a, b) => Number(a.position) - Number(b.position))
@@ -16,6 +17,7 @@ export function cyclePhases(rows: Row[]): CyclePhase[] {
       duration: Number(row.duration_weeks),
     }));
 }
+
 export function cycleWeek(anchor: string, day: string, phases: CyclePhase[]): string | null {
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(anchor) ||
@@ -34,6 +36,7 @@ export function cycleWeek(anchor: string, day: string, phases: CyclePhase[]): st
   }
   return null;
 }
+
 export function cyclePreview(anchor: string, phases: CyclePhase[], count = 12) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(anchor) || !Number.isFinite(Date.parse(anchor))) return [];
   return Array.from({ length: count }, (_, i) => {

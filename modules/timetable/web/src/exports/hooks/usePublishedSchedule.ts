@@ -14,6 +14,7 @@ export type PublishedSelection = {
   initialWeek?: string;
   initialVersion?: string;
 };
+
 export function usePublishedTemplate(
   {
     from,

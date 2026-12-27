@@ -15,12 +15,14 @@
     pointer-events: none;
     z-index: -1;
   }
+
   .live-camera {
     position: absolute;
     inset: 0;
     transform-style: preserve-3d;
     transform: perspective(240cqi) rotateX(-10deg) rotateY(24deg);
   }
+
   .live-plane {
     --distance: calc(var(--depth) * var(--spread) * 1cqi);
     --shine: color-mix(in srgb, var(--tint) 62%, var(--bod-brand-white));
@@ -67,6 +69,7 @@
       transparent
     );
   }
+
   .live-stack::before {
     content: "";
     position: absolute;
@@ -79,36 +82,44 @@
     opacity: 0.21;
     mask-image: radial-gradient(closest-side, transparent 28%, black 57%, transparent);
   }
+
   .live-stage[data-scene="invite"] .live-stack {
     --zoom: 1.82;
     --spread: 5.2;
   }
+
   .live-stage[data-scene="invite"] .ui-glass-band {
     opacity: 0.58;
     transform: translateX(34%) scale(1.12);
   }
+
   .live-stage[data-scene="countdown"] .live-stack {
     --spread: 6;
     --pan: 12deg;
   }
+
   .live-stage[data-beat="2"] .live-stack {
     --spread: 3;
     --zoom: 0.87;
     --pan: 27deg;
   }
+
   .live-stage[data-beat="1"] .live-stack {
     --spread: 7;
     --zoom: 1.12;
     --pan: 46deg;
   }
+
   @container (max-width: 39rem) {
     .live-stage[data-scene="invite"] .ui-glass-band {
       transform: translateY(28%) scale(1.05);
     }
+
     .live-stage[data-scene="invite"] .live-stack {
       --zoom: 1.54;
     }
   }
+
   @keyframes live-orient {
     from {
       transform: perspective(240cqi) rotateZ(-24deg) rotateY(26deg) rotateZ(24deg);
@@ -117,14 +128,17 @@
       transform: perspective(240cqi) rotateZ(336deg) rotateY(26deg) rotateZ(-336deg);
     }
   }
+
   /* v projekci sloz prstence do jedne ploche dekorace bez rotace ve 3d */
   .live-stage:fullscreen .live-camera {
     transform-style: flat;
     transform: rotate(-15deg) scaleX(0.94);
   }
+
   .live-stage:fullscreen .live-plane {
     transform: translateX(calc(var(--depth) * 2%)) rotate(calc(var(--depth) * 14deg));
   }
+
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     :root:not([data-reduce-motion="true"]) {
       .live-stage:not(:fullscreen) .live-stack[data-ready] {
@@ -133,17 +147,21 @@
           transform 0.55s var(--live-ease),
           opacity 0.62s ease;
       }
+
       .live-stage:not(:fullscreen) .live-camera {
         animation: live-orient 16s linear infinite;
       }
+
       .live-stage:not(:fullscreen) .live-plane {
         transition: transform 0.5s var(--live-ease);
       }
     }
   }
+
   :root[data-high-contrast="true"] .live-stack {
     display: none;
   }
+
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     .live-stack {
       display: none;

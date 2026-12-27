@@ -33,6 +33,7 @@ import { PersonCode } from "./PersonCode";
 import { PersonMatches, usePersonMatches } from "./PersonMatches";
 
 type Props = { close: () => void; saved: (personId: string) => void };
+
 export function PersonDetails({
   id,
   onRoles,

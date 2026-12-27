@@ -110,6 +110,7 @@ export const schoolPlanSchema = z
 export type SchoolPlan = z.infer<typeof schoolPlanSchema>;
 export type SchoolBuilding = SchoolPlan["buildings"][number];
 export type SchoolFloor = SchoolBuilding["floors"][number];
+
 export const emptySchoolPlan = (): SchoolPlan => ({
   version: 1,
   betweenBuildings: "5",
@@ -372,6 +373,7 @@ export const schoolPlanDocumentSchema = z.object({
   baseline: schoolPlanSchema.optional(),
 });
 export type SchoolPlanDocument = z.infer<typeof schoolPlanDocumentSchema>;
+
 export const schoolPlanStorageKey = (userId: string, modelId: string) =>
   `bod:school-plan:v1:${encodeURIComponent(userId)}:${encodeURIComponent(modelId)}`;
 

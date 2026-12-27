@@ -29,6 +29,7 @@ export function EnrollmentTeachingImpact(props: EnrollmentImpactProps) {
 
 EnrollmentTeachingImpact.canAccess = (can: ReturnType<typeof usePermissions>) =>
   can("school.manage") && (can("timetable.edit") || can("timetable.substitute"));
+
 function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
   const { t } = useTranslation("timetable");
   const names = useReferenceNames(["users"]);

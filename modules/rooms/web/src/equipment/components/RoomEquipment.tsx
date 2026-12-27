@@ -19,6 +19,7 @@ import { useState } from "react";
 
 import { useEquipmentActions, useEquipmentTypes, useRoomEquipment } from "../api";
 import { EquipmentTypes } from "./EquipmentTypes";
+
 export function RoomEquipment({ roomId }: { roomId: string }) {
   const { t } = useTranslation("rooms");
   const types = useEquipmentTypes();
@@ -99,6 +100,7 @@ export function RoomEquipment({ roomId }: { roomId: string }) {
     </Panel>
   );
 }
+
 function EquipmentForm({
   roomId,
   types,

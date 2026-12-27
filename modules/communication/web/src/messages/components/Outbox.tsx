@@ -38,11 +38,13 @@ type Delivery = {
   dispatched?: boolean;
   error?: unknown;
 };
+
 type Review = { audience?: string; attachments?: string };
 
 function uncertainDelivery(item: Delivery) {
   return !!item.dispatched && isUncertainCommandError(item.error);
 }
+
 function stalePreview(error: unknown) {
   const failure = error as ApiError | undefined;
   return (
@@ -62,9 +64,12 @@ type OutboxApi = {
   retry: (item: Delivery, review?: Review) => void;
   cancel: (item: Delivery, restore: boolean) => void;
 };
+
 export const draftKey = (conversation: string, thread: string) =>
   thread ? `${conversation}:${thread}` : conversation;
+
 const Context = createContext<OutboxApi | null>(null);
+
 export function useOutbox() {
   const value = useContext(Context);
   if (!value) throw new Error("Outbox required");

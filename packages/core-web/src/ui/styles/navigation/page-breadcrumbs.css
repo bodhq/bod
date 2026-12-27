@@ -11,21 +11,26 @@
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
+
   .page-breadcrumb > svg,
   .page-breadcrumb > span,
   .page-breadcrumb > a {
     flex-shrink: 0;
     max-width: 100%;
   }
+
   .page-breadcrumb > span {
     color: var(--color-text-secondary);
   }
+
   .page-breadcrumb > span[aria-current="page"] {
     color: var(--color-text-primary);
   }
+
   .page-breadcrumb > a {
     text-decoration: none;
   }
+
   .page-breadcrumb > a:hover {
     color: var(--color-text-primary);
   }

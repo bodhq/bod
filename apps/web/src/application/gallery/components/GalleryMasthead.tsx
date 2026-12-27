@@ -2,6 +2,7 @@ import { Logo, NavigationButton, PanelHeader, PanelToolbar, useTranslation } fro
 import { Moon, Sun } from "lucide-react";
 
 import { AccentSculpture } from "./AccentSculpture";
+
 export function GalleryMasthead({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
   const { t } = useTranslation("gallery");
   const Icon = dark ? Sun : Moon;

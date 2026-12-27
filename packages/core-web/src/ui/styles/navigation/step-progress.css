@@ -3,6 +3,7 @@
     container: steps / inline-size;
     min-width: 0;
   }
+
   .step-progress-caption {
     margin-block: 0 var(--bod-space-3);
     color: var(--color-text-secondary);
@@ -10,6 +11,7 @@
     font-weight: var(--bod-type-medium);
     font-variant-numeric: tabular-nums;
   }
+
   .step-progress {
     --step-marker-size: calc(2 * var(--bod-type-small));
     display: grid;
@@ -19,10 +21,12 @@
     margin: 0;
     list-style: none;
   }
+
   .step-progress > li {
     container: step / inline-size;
     min-width: 0;
   }
+
   .step-progress > li > .step-progress-link {
     --step-inset: var(--bod-space-3);
     display: flex;
@@ -39,9 +43,11 @@
     text-align: start;
     white-space: normal;
   }
+
   :root[data-corners="round"] .step-progress-link {
     border-radius: calc(var(--step-marker-size) / 2 + var(--step-inset) + 1px);
   }
+
   .step-progress-number {
     display: inline-flex;
     flex: none;
@@ -58,10 +64,12 @@
     font-weight: var(--bod-type-semibold);
     font-variant-numeric: tabular-nums;
   }
+
   .step-progress .step-progress-number > svg {
     width: 1em;
     height: 1em;
   }
+
   /* cislo i fajfka sdileji osu prvniho radku bez ohledu na delku nazvu */
   .step-progress-title {
     margin-block-start: max(0px, (var(--step-marker-size) - 1lh) / 2);
@@ -71,31 +79,38 @@
     font-weight: var(--bod-type-semibold);
     line-height: var(--leading-copy);
   }
+
   .step-progress > [aria-current="step"] > .step-progress-link {
     border-color: var(--selection-border);
     background: var(--selection-background);
     color: var(--color-text-primary);
   }
+
   .step-progress > [aria-current="step"] .step-progress-number {
     border-color: var(--selection-border);
     background: var(--color-primary);
     color: var(--color-primary-foreground);
   }
+
   .step-progress > [data-complete="true"]:not([aria-current]) > .step-progress-link {
     color: var(--color-text-primary);
   }
+
   .step-progress:where([data-density="compact"]) > li > .step-progress-link {
     --step-inset: var(--bod-space-2);
     gap: var(--bod-space-2);
   }
+
   @container steps (max-width: 36rem) {
     .step-progress {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--bod-space-1);
     }
+
     .step-progress > li > .step-progress-link {
       --step-inset: var(--bod-space-2);
     }
+
     .step-progress[data-compact="true"]:not([data-interactive="true"])
       > li:not([aria-current="step"]) {
       position: absolute;
@@ -107,16 +122,19 @@
       white-space: nowrap;
     }
   }
+
   @container steps (15rem < width <= 36rem) {
     .step-progress[data-compact="true"][data-interactive="true"] {
       grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
     }
   }
+
   @container steps (15rem < width <= 26rem) {
     .step-progress[data-compact="true"][data-interactive="true"]:has(> li:nth-child(4)) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+
   /* o umisteni cisla rozhoduje prostor v jednom kroku */
   @container step (width < 10rem) {
     .step-progress > li > .step-progress-link {
@@ -126,10 +144,12 @@
       padding-inline: var(--bod-space-1);
       text-align: center;
     }
+
     :root[data-corners="round"] .step-progress-link {
       padding-inline: var(--step-inset);
       padding-block-end: max(var(--step-inset), var(--bod-space-3));
     }
+
     .step-progress-title {
       margin-block-start: 0;
       font-size: var(--bod-type-caption);

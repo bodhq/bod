@@ -7,6 +7,7 @@
   overflow: hidden;
   container: thread / inline-size;
 }
+
 .communication-thread-title {
   display: -webkit-box;
   overflow: hidden;
@@ -14,21 +15,25 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
 @container thread (max-width: 30rem) {
   .communication-thread-title {
     font-size: var(--bod-type-control);
     line-height: 1.25;
   }
 }
+
 .communication-heading-avatar {
   display: flex;
   align-items: center;
 }
+
 .communication-discussion-title {
   display: grid;
   min-width: 0;
   line-height: var(--leading-title);
 }
+
 .communication-discussion-title small {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -36,6 +41,7 @@
   font-size: var(--bod-type-caption);
   color: var(--color-text-secondary);
 }
+
 .communication-body {
   display: flex;
   position: relative;
@@ -43,6 +49,7 @@
   min-height: 0;
   flex: 1;
 }
+
 .communication-notice,
 .communication-thread .communication-note {
   padding: var(--bod-space-2) var(--bod-space-3);
@@ -50,6 +57,7 @@
   background: var(--theme-surface-200);
   font-size: var(--bod-type-small);
 }
+
 .communication-unread-actions {
   display: flex;
   justify-content: space-between;
@@ -57,6 +65,7 @@
   gap: var(--bod-space-1);
   padding-inline: var(--bod-space-2);
 }
+
 .communication-drop {
   display: none;
   position: absolute;
@@ -67,15 +76,18 @@
   z-index: 3;
   pointer-events: none;
 }
+
 [data-drop="true"] > .communication-drop {
   display: grid;
   place-items: center;
 }
+
 .communication-timeline {
   flex: 1;
   min-height: 0;
   position: relative;
 }
+
 .communication-stream {
   height: 100%;
   overflow-y: auto;
@@ -84,42 +96,50 @@
   scrollbar-gutter: stable;
   padding: var(--bod-space-2);
 }
+
 .communication-history {
   min-width: 0;
   min-height: 100%;
   display: flex;
   flex-direction: column;
 }
+
 .communication-skeleton-messages,
 .communication-timeline[data-context="false"]:not([data-discussion])
   .communication-history
   > :first-child {
   margin-block-start: auto;
 }
+
 .communication-timeline[data-discussion] .communication-messages > li:first-child:not(:only-child) {
   padding-block-end: var(--bod-space-2);
   margin-block-end: var(--bod-space-2);
   border-radius: 0;
 }
+
 @container thread (width >= 22rem) {
   .communication-timeline[data-context="false"]:has(> .communication-jump) .communication-stream {
     scroll-padding-block-end: calc(var(--bod-layout-touch) + var(--bod-space-2));
   }
 }
+
 .communication-older,
 .communication-newer,
 .communication-jump {
   display: flex;
   justify-content: center;
 }
+
 .communication-timeline[data-context="true"] {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
 }
+
 .communication-timeline[data-context="true"] .communication-jump {
   position: static;
   padding: var(--bod-space-1);
 }
+
 .communication-jump {
   position: absolute;
   align-items: center;
@@ -129,9 +149,11 @@
   inset-inline: var(--bod-space-2);
   pointer-events: none;
 }
+
 .communication-jump > * {
   pointer-events: auto;
 }
+
 .communication-messages {
   display: flex;
   flex-direction: column;
@@ -139,14 +161,17 @@
   padding: 0;
   list-style: none;
 }
+
 .communication-messages > li {
   min-width: 0;
   border-radius: var(--radius-control);
   transition: background-color var(--bod-motion-surface);
 }
+
 .communication-messages > li[data-highlight] {
   background: var(--selection-background);
 }
+
 .communication-day {
   display: flex;
   align-items: center;
@@ -156,9 +181,11 @@
   font-size: var(--bod-type-caption);
   font-weight: var(--bod-type-semibold);
 }
+
 .communication-unread {
   color: var(--status-info);
 }
+
 .communication-unread::before,
 .communication-unread::after {
   background: currentColor;

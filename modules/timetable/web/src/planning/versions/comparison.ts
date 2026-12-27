@@ -1,4 +1,5 @@
 import type { EntryOverview, VersionOverview } from "@bod/api-client/types.gen";
+
 export type ComparisonEntry = {
   entry: EntryOverview;
   subject: string;
@@ -13,6 +14,7 @@ export type ComparisonEntry = {
   slot: string;
   signature: string;
 };
+
 export type VersionDifference = {
   id: string;
   kind: "added" | "removed" | "changed";
@@ -52,6 +54,7 @@ function entries(overview: VersionOverview): ComparisonEntry[] {
         a.entry.id.localeCompare(b.entry.id),
     );
 }
+
 export function compareVersions(
   before: VersionOverview,
   after: VersionOverview,

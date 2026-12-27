@@ -7,6 +7,7 @@
     vertical-align: middle;
     font-size: inherit;
   }
+
   .ui-checkbox:where(:not(label *))::before {
     content: "";
     position: absolute;
@@ -15,6 +16,7 @@
     width: var(--bod-layout-touch);
     height: var(--bod-layout-touch);
   }
+
   .ui-checkbox {
     appearance: none;
     display: block;
@@ -33,6 +35,7 @@
       background-color var(--bod-motion-fast),
       border-color var(--bod-motion-fast);
   }
+
   @media (hover: hover) {
     .ui-checkbox:hover:not(:disabled, :checked, :indeterminate),
     .checkbox-field:hover .ui-checkbox:not(:disabled, :checked, :indeterminate) {
@@ -40,11 +43,13 @@
       border-color: var(--color-text-secondary);
     }
   }
+
   .ui-checkbox:checked,
   .ui-checkbox:indeterminate {
     border-color: var(--color-primary-accessible);
     background: var(--color-primary);
   }
+
   .ui-checkbox-mark {
     position: absolute;
     inset: 0;
@@ -56,15 +61,18 @@
     stroke-linejoin: round;
     pointer-events: none;
   }
+
   @media (forced-colors: none) {
     .ui-checkbox[data-variant="exclude"]:checked:not(:indeterminate) {
       border-color: var(--status-destructive);
       background: var(--status-danger-background);
     }
+
     .ui-checkbox[data-variant="exclude"]:checked:not(:indeterminate) + .ui-checkbox-mark {
       stroke: var(--status-destructive);
     }
   }
+
   .ui-checkbox-mark > path {
     opacity: 0;
     transform-box: fill-box;
@@ -74,11 +82,13 @@
       opacity var(--bod-motion-instant),
       transform var(--bod-motion-control) var(--bod-easing-settle);
   }
+
   .ui-checkbox:where(:checked:not(:indeterminate)) + .ui-checkbox-mark > .ui-checkbox-tick,
   .ui-checkbox:indeterminate + .ui-checkbox-mark > .ui-checkbox-mixed {
     opacity: 1;
     transform: scale(1);
   }
+
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     :root:not([data-reduce-motion="true"]) {
       .ui-checkbox:not([data-variant="exclude"]) + .ui-checkbox-mark > .ui-checkbox-tick {
@@ -89,6 +99,7 @@
           opacity var(--bod-motion-instant),
           stroke-dashoffset var(--bod-motion-instant) var(--bod-easing-exit);
       }
+
       .ui-checkbox:not([data-variant="exclude"]):checked:not(:indeterminate)
         + .ui-checkbox-mark
         > .ui-checkbox-tick {
@@ -98,18 +109,22 @@
       }
     }
   }
+
   .ui-checkbox:focus-visible {
     outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: var(--focus-ring-offset);
   }
+
   .ui-checkbox:disabled,
   .ui-checkbox:disabled + .ui-checkbox-mark {
     opacity: var(--opacity-disabled);
     cursor: var(--cursor-blocked, not-allowed);
   }
+
   .ui-checkbox[aria-invalid="true"] {
     border-color: var(--color-destructive);
   }
+
   .checkbox-field {
     min-width: 0;
     display: flex;
@@ -119,26 +134,32 @@
     font-size: var(--bod-type-control);
     cursor: var(--cursor-link, pointer);
   }
+
   .checkbox-field:has(.ui-checkbox:disabled) {
     cursor: var(--cursor-blocked, not-allowed);
   }
+
   .checkbox-field > span {
     min-width: 0;
     overflow-wrap: anywhere;
   }
+
   @media (max-width: 767px), (pointer: coarse) {
     .checkbox-field {
       min-height: max(44px, var(--control-height));
     }
   }
+
   .ui-picker-grid .checkbox-field {
     block-size: 100%;
     padding: var(--bod-space-1) var(--bod-space-2);
     border-radius: var(--radius-control);
   }
+
   .ui-picker-grid .checkbox-field:has(:checked) {
     background: var(--theme-surface-100);
   }
+
   @media (hover: hover) {
     .ui-picker-grid .checkbox-field:not(:has(:disabled)):hover {
       background: var(--theme-surface-hover);

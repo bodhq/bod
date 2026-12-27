@@ -6,9 +6,11 @@
     column-rule: 1px solid var(--theme-border-subtle);
     min-inline-size: 0;
   }
+
   .ui-content-columns:empty {
     display: none;
   }
+
   .ui-content-columns > * {
     inline-size: 100%;
     break-inside: avoid;
@@ -21,6 +23,7 @@
     display: inline-block;
     vertical-align: top;
   }
+
   .ui-content-columns[data-layout="paired"] {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bod-layout-column-min)), 1fr));
@@ -29,6 +32,7 @@
     columns: auto;
     column-rule: none;
   }
+
   .ui-content-columns[data-layout="paired"] > * {
     margin-block: 0;
   }

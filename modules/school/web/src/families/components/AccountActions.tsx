@@ -3,6 +3,7 @@ import type { UserRead } from "@bod/api-client/types.gen";
 import { NavigationLink, usePermissions, useTranslation } from "@bod/core";
 
 import { familyHref, personHref } from "../../workspace/school-navigation";
+
 export function AccountActions({ account }: { account: UserRead }) {
   const { t } = useTranslation("school");
   const can = usePermissions();

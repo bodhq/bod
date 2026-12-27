@@ -17,6 +17,7 @@ const factor = z.union([otp, recoveryCode]);
 
 export const validOtp = (value: string) => otp.safeParse(value).success;
 export const validSecondFactor = (value: string) => factor.safeParse(value).success;
+
 export const secondFactor = (value: string): Pick<MfaProofWritable, "otp" | "recovery_code"> =>
   !value ? {} : validOtp(value) ? { otp: value } : { recovery_code: value };
 

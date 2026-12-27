@@ -14,11 +14,13 @@ export function clockMinutes(value: string) {
     throw new Error(moduleI18n.t("timetable:copy.enterAValidTime"));
   return Number(match[1]) * 60 + Number(match[2]);
 }
+
 export function clockTime(minutes: number) {
   if (!Number.isInteger(minutes) || minutes < 0 || minutes >= 1440)
     throw new Error(moduleI18n.t("timetable:copy.teachingMustFinishWithinTheSameDay"));
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 }
+
 export function buildBellDay(
   start: string,
   count: number,

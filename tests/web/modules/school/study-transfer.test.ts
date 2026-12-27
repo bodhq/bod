@@ -16,6 +16,7 @@ const item: TransferEvent = {
   source_reference: "test",
   effective_on: "2026-03-01",
 };
+
 function parse(events: unknown[], target = student) {
   return parseTransfer(
     JSON.stringify({ version: 1, student_id: target, institution_id: institution, events }),
@@ -23,6 +24,7 @@ function parse(events: unknown[], target = student) {
     institution,
   );
 }
+
 it("binds the transfer to one student and institution", () => {
   expect(parse([item]).events).toEqual([item]);
   expect(parse([item], institution).error).toBe("transfer.wrongScope");

@@ -10,12 +10,15 @@
     background: var(--color-muted);
     color: var(--color-primary-accessible);
   }
+
   .ui-progress-meter::-webkit-progress-bar {
     background: var(--color-muted);
   }
+
   .ui-progress-meter::-webkit-progress-value {
     background: var(--color-primary-accessible);
   }
+
   .ui-progress-meter::-moz-progress-bar {
     background: var(--color-primary-accessible);
   }

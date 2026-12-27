@@ -1,15 +1,18 @@
 .communication-record-kind {
   display: none;
 }
+
 .communication-record {
   display: grid;
   min-inline-size: 0;
   max-inline-size: 26rem;
 }
+
 @container thread (width < 46rem) {
   .communication-record {
     clear: inline-end;
   }
+
   .communication-message[data-compact="true"] .communication-record-kind {
     display: flex;
     align-items: center;
@@ -18,6 +21,7 @@
     color: var(--color-text-secondary);
     font-size: var(--bod-type-caption);
   }
+
   .communication-message[data-compact="true"]
     .communication-record-kind
     + .communication-record
@@ -28,9 +32,11 @@
     display: none;
   }
 }
+
 .communication-message-text + .communication-record {
   margin-block-start: var(--bod-space-2);
 }
+
 .communication-record-heading {
   max-inline-size: 26rem;
   padding: var(--bod-space-1);
@@ -41,6 +47,7 @@
   gap: var(--bod-space-2);
   min-inline-size: 0;
 }
+
 .communication-record-heading > :where(:first-child) {
   min-inline-size: 0;
   flex: 1;
@@ -48,9 +55,11 @@
   align-items: center;
   gap: var(--bod-space-3);
 }
+
 .communication-record-heading svg {
   flex: none;
 }
+
 .communication-record-copy {
   display: grid;
   flex: 1;
@@ -60,6 +69,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
 .communication-record-copy small {
   font-size: var(--bod-type-caption);
   color: var(--color-text-secondary);
@@ -71,16 +81,19 @@
     opacity var(--bod-motion-control),
     translate var(--bod-motion-control) var(--bod-easing-enter);
 }
+
 @starting-style {
   .communication-message[data-editing="true"] form {
     opacity: 0;
     translate: 0 0.2rem;
   }
+
   .communication-thread-layout[data-thread="true"][data-split="false"]
     > .communication-context-panel {
     transform: translateX(100%);
   }
 }
+
 .communication-context-content .communication-directory-list {
   scrollbar-gutter: stable;
 }
@@ -90,6 +103,7 @@
     transition-duration: 0s;
   }
 }
+
 :root[data-reduce-motion="true"] :is(.communication-thread-layout, .communication-directory) * {
   transition-duration: 0s;
 }
@@ -100,6 +114,7 @@
   font-weight: var(--bod-type-semibold);
   color: var(--color-text-secondary);
 }
+
 .communication-share-target,
 .communication-share-access {
   display: flex;
@@ -107,10 +122,12 @@
   gap: var(--bod-space-2);
   overflow-wrap: anywhere;
 }
+
 .communication-share-target svg,
 .communication-share-access svg {
   flex-shrink: 0;
 }
+
 .communication-share-access {
   color: var(--color-text-secondary);
   font-size: var(--bod-type-small);

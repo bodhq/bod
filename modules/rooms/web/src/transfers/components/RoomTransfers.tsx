@@ -25,6 +25,7 @@ import { TransferDetails } from "./TransferDetails";
 import { TransferSetup } from "./TransferSetup";
 
 type SetupMode = "new" | "existing" | null;
+
 export function RoomTransfers({
   overview,
   setup,

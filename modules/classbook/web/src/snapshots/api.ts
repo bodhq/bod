@@ -9,6 +9,7 @@ import { apiClient, apiData, usePagedRows } from "@bod/core";
 import { useClassbookCommand } from "../workspace/hooks/useClassbookCommand";
 
 export type { Snapshot };
+
 export const useSnapshots = (group: string) =>
   usePagedRows(
     (offset) => ({
@@ -26,6 +27,7 @@ export const useSnapshots = (group: string) =>
     }),
     10,
   );
+
 export function useCreateSnapshot() {
   const command = useClassbookCommand();
   return (body: Omit<SnapshotCreate, "command_id">) =>

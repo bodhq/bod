@@ -19,6 +19,7 @@ export type LinkCandidate = {
   entry?: string;
   date?: string;
 };
+
 export async function getLinkCandidates(
   entry: ClassbookEntriesRead,
   signal?: AbortSignal,
@@ -73,6 +74,7 @@ export async function getLinkCandidates(
       })),
   ];
 }
+
 export function useLinkLesson() {
   const command = useClassbookCommand();
   return async (entry: ClassbookEntriesRead, target: LinkCandidate, reason: string) => {

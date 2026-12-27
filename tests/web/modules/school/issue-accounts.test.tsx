@@ -42,6 +42,7 @@ const recipient = {
   last_name: "Žák",
   username: "test.zak",
 };
+
 function mount(invitation = false) {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -55,6 +56,7 @@ function mount(invitation = false) {
     </QueryClientProvider>,
   );
 }
+
 const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
 const row = { person_id: "person", username: "test.zak", existing_account: true, conflicts: [] };
 it("binds recipient verification to a single review and drops a rejected revision", async () => {

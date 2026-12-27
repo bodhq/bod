@@ -23,6 +23,7 @@ type Values = {
   source: string;
   closePrevious: boolean;
 };
+
 type Draft = {
   values: Values;
   initial: Values;

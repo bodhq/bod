@@ -80,6 +80,7 @@ export const familyAccessQueries = {
       gcTime: 0,
     }),
 };
+
 export function useFamilyAccessActions() {
   const command = useDomainCommand("module-records");
   const session = useRef(useAuthStore.getState().sessionVersion).current;

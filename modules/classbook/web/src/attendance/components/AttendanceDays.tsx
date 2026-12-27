@@ -36,6 +36,7 @@ export function LessonSelection({
 }
 
 const startTime = (record: { starts_at: string | null }) => record.starts_at;
+
 export function AttendanceDays<T extends { starts_at: string | null }>({
   records,
   selected,

@@ -20,6 +20,7 @@ vi.mock("@core/routing", async (importOriginal) => ({
 vi.mock("@core/auth/api", () => ({ getMe: vi.fn() }));
 
 let queryClient: QueryClient;
+
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 );

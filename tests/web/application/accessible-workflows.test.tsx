@@ -55,10 +55,12 @@ function wrapper({ children }: { children: ReactNode }) {
     </QueryClientProvider>
   );
 }
+
 function Accounts() {
   const model = useAccessManagement();
   return <AccountsPanel model={model} />;
 }
+
 function Audit() {
   const model = useAccessManagement();
   return (
@@ -70,6 +72,7 @@ function Audit() {
     </>
   );
 }
+
 beforeEach(() => {
   apiClient.setConfig({ baseUrl: "http://api:8000" });
   useAuthStore.setState({
@@ -101,6 +104,7 @@ const account = (i: number) => ({
   roles: [],
   is_active: true,
 });
+
 it("appends accounts and searches beyond the first fifty records", async () => {
   const offsets: number[] = [];
   vi.stubGlobal(
@@ -149,6 +153,7 @@ const auditEvent = (id: string, topic = "Nové téma") => ({
   before_data: { topic: "Původní téma", password_hash: "hidden-before" },
   after_data: { topic, password_hash: "hidden-after" },
 });
+
 it("shows audit metadata and appends history without disclosing record contents or querying the directory", async () => {
   useAuthStore.setState({ user: { id: "viewer", permissions: ["audit.read"] } as User });
   const paths: string[] = [];

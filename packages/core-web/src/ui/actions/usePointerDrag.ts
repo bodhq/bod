@@ -10,6 +10,7 @@ type Drop = {
   hint?: string;
   highlight?: HTMLElement;
 };
+
 type Resolve = (element: Element) => Drop | undefined;
 
 // vodorovny posun je jen pro platna, ktera ho pri tahu potrebuji

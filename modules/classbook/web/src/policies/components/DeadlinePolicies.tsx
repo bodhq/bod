@@ -48,6 +48,7 @@ export function DeadlinePoliciesButton() {
     </>
   );
 }
+
 function DeadlinePolicies({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
@@ -116,6 +117,7 @@ function DeadlinePolicies({ onClose }: { onClose: () => void }) {
     </Dialog>
   );
 }
+
 function PolicyForm({ data, onClose }: { data: DeadlinePoliciesRead; onClose: () => void }) {
   const { t } = useTranslation("classbook");
 

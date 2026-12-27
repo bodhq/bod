@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { attendanceOptions } from "./useAttendanceData";
 import { useAttendanceScope } from "./useAttendanceScope";
+
 export function useAttendanceOverview() {
   const attendance = useAttendanceScope();
   const [grouping, setGroupingValue] = useState<AttendanceGrouping>("subjects");

@@ -15,6 +15,7 @@ import {
 } from "@bod/core";
 
 import { useRegistryAccounts } from "../hooks/useRegistryAccounts";
+
 // pro volbu postupu s uctem, odlis existujici ucet od noveho.
 export function AccountChoices({
   selected,

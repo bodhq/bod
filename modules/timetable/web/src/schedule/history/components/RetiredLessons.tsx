@@ -16,6 +16,7 @@ import { History } from "lucide-react";
 import { useState } from "react";
 
 import { useRetiredLessons } from "../api";
+
 export function RetiredLessonsButton({
   from,
   studentId = "",
@@ -39,6 +40,7 @@ export function RetiredLessonsButton({
     </>
   );
 }
+
 function RetiredLessons({
   from,
   studentId,

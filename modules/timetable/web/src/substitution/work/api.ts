@@ -4,6 +4,7 @@ import { addDays, apiClient, apiData, usePageSeries, workspaceKey } from "@bod/c
 
 const pageSize =
   zSubstitutionWorkApiV1TimetableSubstitutionWorkGetQuery.shape.limit.parse(undefined);
+
 export function useSubstitutionWork(from: string, to: string) {
   return usePageSeries(
     (offset) => ({

@@ -9,6 +9,7 @@ import { apiClient, apiData, collectPages, useCollectionSeries, useDomainCommand
 import { useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/timetable/assignment-requests";
+
 export function useAssignmentChoices(enabled = true) {
   return useQuery({
     queryKey: ["timetable", "assignment-request-choices"],
@@ -29,8 +30,10 @@ export function useAssignmentChoices(enabled = true) {
       ),
   });
 }
+
 export const useAssignmentRequests = () =>
   useCollectionSeries<AssignmentRequestRead>("timetable", path, {}, true, undefined, "always");
+
 export function useAssignmentRequestActions() {
   const command = useDomainCommand("timetable");
   return {

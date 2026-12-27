@@ -42,6 +42,7 @@ type Props = {
   item?: CorrectionRead;
   close: () => void;
 };
+
 // pro kontrolu konkretniho zaznamu, seznam oprav ponech v CorrectionQueue.
 export function VerifyRecord(props: Props) {
   const { t } = useTranslation("school");
@@ -73,6 +74,7 @@ const reasons = {
   needs_information: ["document_required", "visit_school"],
   reject: ["incorrect_proposal", "already_correct", "authority_changed"],
 } as const;
+
 function Decision({ student, item, field, record, close }: Props & { record: SchoolField }) {
   const { t } = useTranslation("school");
   const can = usePermissions();

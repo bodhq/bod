@@ -20,6 +20,7 @@ type ProfileValues = Pick<
   ProfilePatch,
   "display_name" | "first_name" | "last_name" | "email" | "phone"
 >;
+
 function profileValues(user: UserPublic | null): ProfileValues {
   return {
     display_name: user?.display_name ?? "",
@@ -29,6 +30,7 @@ function profileValues(user: UserPublic | null): ProfileValues {
     phone: user?.phone ?? "",
   };
 }
+
 export function useProfileSettings() {
   const { t } = useTranslation();
   const user = useAuthUser();

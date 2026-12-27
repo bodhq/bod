@@ -4,6 +4,7 @@
     .ui-choice-strip > .ui-choice-group
   ) {
     scroll-padding-inline: var(--scroll-edge, 0px);
+
     @media (forced-colors: none) {
       &:is([data-scroll-start], [data-scroll-end]):not(:has(:focus-visible)) {
         mask-image: linear-gradient(
@@ -14,23 +15,28 @@
           transparent
         );
       }
+
       &[data-scroll-start] {
         --fade-start: var(--scroll-edge, 0px);
       }
+
       &[data-scroll-end] {
         --fade-end: var(--scroll-edge, 0px);
       }
     }
   }
+
   .nav-list {
     display: flex;
     flex-direction: column;
     gap: var(--nav-gap);
   }
+
   .nav-list[data-orientation="horizontal"] {
     flex-direction: row;
     flex-wrap: wrap;
   }
+
   /* hlavni navigace a seznam cilu pouzivaji akcent, mistni filtr neutralni plochu */
   .nav-link:where([aria-current="page"], [aria-pressed], [aria-expanded]),
   .ui-command-item,
@@ -39,6 +45,7 @@
     --selection-text: var(--color-text-primary);
     --selection-border: var(--navigation-edge);
   }
+
   .nav-link {
     display: flex;
     align-items: center;
@@ -57,6 +64,7 @@
     outline: var(--focus-ring-width) solid transparent;
     outline-offset: var(--focus-ring-offset);
   }
+
   @media (hover: hover) {
     /* u seznamu ridi zvyrazneni klavesnice i kurzoru primo vyber */
     .nav-link:hover:where(
@@ -76,16 +84,19 @@
       color: var(--color-text-primary);
     }
   }
+
   :is(.nav-list, .ui-choice-group[data-variant="filter"]) {
     user-select: none;
     -webkit-user-select: none;
   }
+
   .nav-list .nav-link:active:not(:disabled, [aria-current="page"], [aria-pressed="true"]),
   .ui-choice-group[data-variant="filter"] input:enabled:not(:checked):active + span {
     background-color: var(--theme-surface-300);
     color: var(--color-text-primary);
     transition-duration: 0s;
   }
+
   .nav-group-toggle.ui-navigation-button[data-size] {
     width: 100%;
     font-size: var(--bod-type-small);
@@ -93,12 +104,15 @@
     font-weight: var(--bod-type-medium);
     justify-content: space-between;
   }
+
   .nav-group-toggle svg {
     transition: transform var(--bod-motion-control) var(--bod-easing-enter);
   }
+
   .nav-group-toggle[aria-expanded="false"] svg {
     transform: rotate(-90deg);
   }
+
   .nav-group-body {
     display: grid;
     grid-template-rows: 1fr;
@@ -108,10 +122,12 @@
       grid-template-rows var(--group-duration) var(--group-easing),
       opacity var(--bod-motion-control) ease-out;
   }
+
   .nav-group-body[inert] {
     grid-template-rows: 0fr;
     opacity: 0;
   }
+
   .nav-group-body > div {
     display: flex;
     flex-direction: column;
@@ -119,19 +135,24 @@
     min-height: 0;
     overflow: clip;
   }
+
   .nav-group-body > div > :first-child {
     margin-block-start: var(--nav-gap);
   }
+
   .nav-group-body:not([inert]) > div {
     overflow: visible;
     transition: overflow var(--group-duration) step-end allow-discrete;
   }
+
   .nav-group-body .nav-link {
     flex-shrink: 0;
   }
+
   .nav-list[data-orientation="horizontal"] .nav-link[aria-current="page"] > svg {
     color: var(--color-brand-accessible);
   }
+
   .nav-link[aria-current="page"],
   .nav-link[aria-expanded="true"]:not(.sidebar-toggle, .nav-group-toggle, [data-disclosure]),
   .nav-link[aria-pressed="true"],
@@ -140,15 +161,18 @@
     color: var(--selection-text);
     box-shadow: inset 0 0 0 1px var(--selection-border);
   }
+
   .nav-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .nav-list[data-icons-only="true"] .nav-label {
     display: none;
   }
+
   .nav-list[data-icons-only="true"] .nav-link {
     justify-content: center;
     min-width: max(var(--bod-layout-touch), var(--nav-height));

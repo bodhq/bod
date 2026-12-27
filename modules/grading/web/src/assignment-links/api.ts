@@ -55,6 +55,7 @@ export const attemptGradeQueries = {
       },
     }),
 };
+
 export function useAttemptLinkActions() {
   const command = useDomainCommand("grading"),
     client = useQueryClient();

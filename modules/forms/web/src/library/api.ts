@@ -93,6 +93,7 @@ export const useResponses = (id: string, enabled = true) =>
         }),
       ),
   }));
+
 export const useMyResponse = (id: string, user: string | undefined, enabled: boolean) =>
   useQuery({
     queryKey: ["forms", "my-response", id, user],
@@ -110,6 +111,7 @@ export const useMyResponse = (id: string, user: string | undefined, enabled: boo
       return rows.find((row) => row.responded_by === user && row.status === "submitted") ?? null;
     },
   });
+
 export function useFormActions() {
   const command = useDomainCommand("forms");
   function send<T extends Record<string, unknown>>(
@@ -216,6 +218,7 @@ export function useFormActions() {
       ),
   };
 }
+
 export function useFormExport() {
   return useMutation({
     retry: false,

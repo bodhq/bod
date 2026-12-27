@@ -26,6 +26,7 @@ import {
 import { gradeCategory } from "../../groups/grade-category";
 import { useBulkEnrollment } from "../hooks/useBulkEnrollment";
 import { EnrollmentReview } from "./EnrollmentReview";
+
 // pro upravu zarazeni zaka, dopady zkontroluj pred potvrzenim.
 export function EnrollmentPage({
   onClose,

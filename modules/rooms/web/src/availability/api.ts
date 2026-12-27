@@ -10,6 +10,7 @@ import {
 import { apiClient, apiData, collectPages, usePagedRows, workspaceKey } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 export type RoomSearch = RoomAvailabilityApiV1RoomsAvailabilityGetData["query"];
+
 export const useRoomAvailability = (query: RoomSearch | null, allPages = false) =>
   usePagedRows(
     (offset) => ({
@@ -30,6 +31,7 @@ export const useRoomAvailability = (query: RoomSearch | null, allPages = false) 
     }),
     allPages ? Infinity : 20,
   );
+
 export const useRoomImpact = (roomId: string, body: RoomImpactRequest | null) =>
   useQuery({
     queryKey: [...workspaceKey, "room-impact", roomId, body],

@@ -3,6 +3,7 @@ import type { AttendanceGrouping } from "../attendance-overview";
 import type { useAttendanceOverview } from "../hooks/useAttendanceOverview";
 
 import { DataTable, DateText, EmptyState, NavigationLink, Stack, useTranslation } from "@bod/core";
+
 export function AttendanceOverview({
   summary,
   grouping,

@@ -22,6 +22,7 @@ type Props = {
   draft: EventDraft;
   onApply: (event: EventRead, merged: EventDraft) => void;
 };
+
 export function EventConflict(props: Props) {
   const { t } = useTranslation("calendar");
   const [day, setDay] = useState(() => schoolDay(props.original.starts_at));
@@ -44,6 +45,7 @@ export function EventConflict(props: Props) {
     </Stack>
   );
 }
+
 function Comparison({ original, current, draft, onApply }: Props & { current: EventRead }) {
   const { t } = useTranslation("calendar");
   const [choices, setChoices] = useState<Decisions>({});

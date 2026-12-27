@@ -34,6 +34,7 @@ import { isStandardScale, standardScale } from "./GradeWeight";
 import { OutcomeEditor } from "./OutcomeEditor";
 
 type Entry = { value: string; comment: string };
+
 export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead }) {
   const { t } = useTranslation("grading");
   const can = usePermissions();

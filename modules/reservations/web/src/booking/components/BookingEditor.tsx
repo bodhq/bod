@@ -34,6 +34,7 @@ import { AvailabilitySummary } from "./AvailabilitySummary";
 import { SeriesAvailability } from "./SeriesAvailability";
 
 const durations = [45, 60, 90];
+
 function presetMinutes(interval: BookingWindow | null) {
   if (!interval) return null;
   const minutes = (Date.parse(interval.ends_at) - Date.parse(interval.starts_at)) / 60000;

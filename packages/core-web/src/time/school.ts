@@ -37,11 +37,13 @@ export function setSchoolTimeZone(timezone: string) {
 export function today(): string {
   return schoolDay(new Date().toISOString());
 }
+
 export function addDays(day: string, count: number): string {
   const value = new Date(`${day}T12:00:00Z`);
   value.setUTCDate(value.getUTCDate() + count);
   return value.toISOString().slice(0, 10);
 }
+
 export function isSchoolDate(value: string) {
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -49,10 +51,12 @@ export function isSchoolDate(value: string) {
     new Date(value).toISOString().slice(0, 10) === value
   );
 }
+
 export function monday(day: string): string {
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
   return addDays(day, -(weekday === 0 ? 6 : weekday - 1));
 }
+
 export function dateLabel(value: string, withTime = false) {
   const calendarDate = value.length === 10;
   const date = new Date(calendarDate ? `${value}T12:00:00Z` : value);
@@ -62,6 +66,7 @@ export function dateLabel(value: string, withTime = false) {
     withTime ? "dateTime" : "date",
   ).format(date);
 }
+
 export function localInstant(value: string): string {
   instantFormat ??= new Intl.DateTimeFormat("sv-SE", {
     timeZone: schoolTimeZone(),
@@ -74,6 +79,7 @@ export function localInstant(value: string): string {
   });
   return instantFormat.format(new Date(value)).replace(" ", "T");
 }
+
 export function schoolInstant(value: string): string {
   const target = Date.parse(`${value}:00Z`);
   if (!Number.isFinite(target)) throw new Error(i18n.t("core:copy.enterAValidDateAndTime"));
@@ -88,6 +94,7 @@ export function schoolInstant(value: string): string {
 }
 
 let dayFormat: Intl.DateTimeFormat | undefined;
+
 export function schoolDay(instant: string): string {
   dayFormat ??= new Intl.DateTimeFormat("sv-SE", { timeZone: schoolTimeZone() });
   return dayFormat.format(new Date(instant));

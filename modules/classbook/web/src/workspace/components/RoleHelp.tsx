@@ -1,4 +1,5 @@
 import { i18n as moduleI18n, Stack, useTranslation as useModuleTranslation } from "@bod/core";
+
 export function RoleHelp({ context, permissions }: { context: string; permissions: string[] }) {
   useModuleTranslation("classbook");
   if (!permissions.includes("attendance.excuse")) return null;

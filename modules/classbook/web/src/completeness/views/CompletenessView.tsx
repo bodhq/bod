@@ -25,6 +25,7 @@ import { completenessQuery, type Period, useCompleteness } from "../hooks/useCom
 import { ClassFindings } from "./ClassFindings";
 
 const pageSize = 6;
+
 function SchoolOverview({
   groups,
   period,

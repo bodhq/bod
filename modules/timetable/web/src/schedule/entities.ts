@@ -5,6 +5,7 @@ import { i18n, schoolDay, textMatcher, timeLabel, useQueryValue } from "@bod/cor
 import { useEffect, useMemo, useState } from "react";
 export type EntityKind = "class" | "group" | "teacher" | "room";
 export type ScheduleEntity = { id: string; kind: EntityKind; name: string; label: string };
+
 export function commonClassLabel(lessons: ScheduleLesson[]) {
   const classes = new Map(
     lessons.flatMap((lesson) => (lesson.classes ?? []).map((row) => [row.id, row.name] as const)),
@@ -22,6 +23,7 @@ export function commonClassLabel(lessons: ScheduleLesson[]) {
 export function normalize(value: string) {
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
+
 function entities(
   lessons: ScheduleLesson[],
   locale: string,
@@ -72,6 +74,7 @@ function entities(
     (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || compare.compare(a.name, b.name),
   );
 }
+
 export function belongs(lesson: BoardLesson, scope: string) {
   return (
     !scope ||
@@ -81,6 +84,7 @@ export function belongs(lesson: BoardLesson, scope: string) {
     ("classes" in lesson && !!lesson.classes?.some((row) => scope === `class:${row.id}`))
   );
 }
+
 function stored(key: string) {
   try {
     const ids: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
@@ -88,6 +92,7 @@ function stored(key: string) {
   } catch {}
   return [];
 }
+
 function useList(key: string) {
   const [items, set] = useState(() => stored(key));
   const update = (values: string[]) => {
@@ -98,6 +103,7 @@ function useList(key: string) {
   };
   return [items, update] as const;
 }
+
 export function useScheduleEntities(
   lessons: ScheduleLesson[],
   overview: boolean,
@@ -148,7 +154,9 @@ export function useScheduleEntities(
     },
   };
 }
+
 export type ScopeModel = ReturnType<typeof useScheduleEntities>;
+
 export function indexSchedule(lessons: BoardLesson[], locale: string) {
   const rows = new Map<string, BoardLesson[]>(),
     dates = new Set<string>();
@@ -165,6 +173,7 @@ export function indexSchedule(lessons: BoardLesson[], locale: string) {
     if (values.length > 1) values.sort((a, b) => compare.compare(a.group_name, b.group_name));
   return { rows, dates };
 }
+
 export function lessonChanges(lesson: ScheduleLesson) {
   return {
     teacher: lesson.teacher_id !== lesson.original_teacher_id,
@@ -174,6 +183,7 @@ export function lessonChanges(lesson: ScheduleLesson) {
       Date.parse(lesson.ends_at) !== Date.parse(lesson.original_ends_at),
   };
 }
+
 export function lessonMatcher(search: string, changes = false) {
   const matches = textMatcher(search, "words");
   return (lesson: BoardLesson) =>

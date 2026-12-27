@@ -16,6 +16,7 @@ import { type Delimiter, importFields, type RecordKind, separators } from "./mod
 
 const contract = zImportPreviewRequest.shape;
 export const genders = zRecordImportRow.shape.gender.unwrap().unwrap().options;
+
 function linkValue(field: (typeof importFields.parent_link)[number], value: string) {
   if (field === "can_read" || field === "can_request_excuse" || field === "adult_consent") {
     if (value === "true") return true;

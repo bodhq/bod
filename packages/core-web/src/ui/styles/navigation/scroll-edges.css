@@ -9,9 +9,11 @@
         black calc(100% - var(--fade-bottom, 0px)),
         transparent
       );
+
       &[data-fade-top] {
         --fade-top: var(--fade-depth);
       }
+
       &[data-fade-bottom] {
         --fade-bottom: var(--fade-depth);
       }

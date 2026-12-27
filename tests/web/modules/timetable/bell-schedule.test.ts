@@ -25,6 +25,7 @@ function bells(count: number, start = "08:00", version = "one") {
     })),
   };
 }
+
 it.each([6, 8, 10, 12])("preserves %i known periods while waiting for lessons", (count) => {
   const schedule = bells(count);
   expect(pendingPeriods([schedule])).toHaveLength(count);

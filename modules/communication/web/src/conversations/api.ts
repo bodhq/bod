@@ -33,6 +33,7 @@ export function conversationTitle(item: ConversationView, userId?: string) {
 export function useRecentConversations(enabled: boolean) {
   return useCollectionSeries<ConversationView>("communication", conversationsPath, {}, enabled);
 }
+
 export function useConversationTitles(enabled: boolean) {
   const client = useQueryClient();
   const user = useAuthUser();
@@ -72,6 +73,7 @@ export function useConversations(q = "", unreadOnly = false) {
   });
   return unreadOnly ? { ...unread, continuation: undefined } : list;
 }
+
 export function useConversationsById(ids: string[]) {
   const live = useCommunicationLive();
   return useQuery({
@@ -95,6 +97,7 @@ export function useConversationsById(ids: string[]) {
     },
   });
 }
+
 export function useConversation(id: string, enabled: boolean) {
   const live = useCommunicationLive();
   return useQuery({
@@ -115,6 +118,7 @@ export function useConversation(id: string, enabled: boolean) {
     },
   });
 }
+
 export const useMembers = (id: string, enabled = true) =>
   useCollectionSeries<MemberRead>(
     "communication",
@@ -141,6 +145,7 @@ export function useConversationDirectory(conversations: ConversationView[] | und
   });
   return new Map(unnamed.map((conversation, index) => [conversation.id, members[index]]));
 }
+
 export function useMessages(id: string, threadId = "", pinnedOnly = false, enabled = true) {
   const live = useCommunicationLive();
   return useInfiniteQuery({
@@ -162,6 +167,7 @@ export function useMessages(id: string, threadId = "", pinnedOnly = false, enabl
     refetchInterval: live ? false : 15_000,
   });
 }
+
 export function useConversationActions() {
   const command = useDomainCommand("communication");
   return {

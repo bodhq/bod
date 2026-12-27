@@ -18,6 +18,7 @@ async function loadPdf(src: string, cancelled: () => boolean) {
 
 // nahledy zpracovavame po jednom, aby dlouha konverzace nevytvorila desitky workeru
 let thumbnails = Promise.resolve();
+
 export function PdfThumbnail({ src }: { src: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);

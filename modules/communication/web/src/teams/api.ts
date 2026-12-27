@@ -26,8 +26,10 @@ import {
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/communication/teams";
+
 export const useTeamHistory = (teamId: string) =>
   useCollectionSeries<TeamEvent>("communication", `${path}/${teamId}/history`);
+
 export const useTeams = () =>
   useQuery({
     queryKey: ["communication", "teams"],
@@ -37,6 +39,7 @@ export const useTeams = () =>
         signal,
       ),
   });
+
 const channelOptions = (teamId: string) => ({
   queryKey: ["communication", "channels", teamId],
   staleTime: 60_000,
@@ -51,7 +54,9 @@ const channelOptions = (teamId: string) => ({
     ),
   enabled: !!teamId && teamId !== "new",
 });
+
 export const useChannels = (teamId: string) => useQuery(channelOptions(teamId));
+
 export function useChannelDirectory() {
   const teams = useTeams();
   const queries = useQueries({
@@ -71,6 +76,7 @@ export function useChannelDirectory() {
     },
   };
 }
+
 export const useTeamMembers = (teamId: string, enabled = true) =>
   useQuery({
     queryKey: ["communication", "team-members", teamId],
@@ -86,6 +92,7 @@ export const useTeamMembers = (teamId: string, enabled = true) =>
         { pageSize: 100 },
       ),
   });
+
 export const teamApi = {
   preview: (
     schoolYear: string,
@@ -122,6 +129,7 @@ export const teamApi = {
       signal,
     ),
 };
+
 export function useTeachingTeamPreview(course?: TeachingChoice) {
   const { t } = useTranslation("communication");
   return useQuery({

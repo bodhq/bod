@@ -26,6 +26,7 @@ import { PlacementTerms } from "./PlacementTerms";
 type Model = ReturnType<typeof useTimetableStudio>;
 
 type Props = { model: Model; onChoose: () => void; drag: ReturnType<typeof useLessonDrag> };
+
 function AssignmentChoices({ model, onChoose, drag }: Props) {
   const { t } = useTranslation("timetable");
   const { week, selected, subject, group, name } = model;

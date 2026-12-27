@@ -58,6 +58,7 @@ export function AccountRolesDialog(props: Props) {
     />
   );
 }
+
 function RoleEditor({ account, model, onClose, revision }: Props & { revision?: string }) {
   const client = useQueryClient();
   const user = useAuthUser();

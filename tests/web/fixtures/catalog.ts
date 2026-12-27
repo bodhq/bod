@@ -6,6 +6,7 @@ import { definition as timetable } from "@modules/timetable/module";
 export const modules = [school, rooms, timetable, classbook];
 export const resources = modules.flatMap((module) => module.resources);
 export const workflows = modules.flatMap((module) => module.workflows);
+
 export function getResource(id: string) {
   const resource = resources.find((item) => item.id === id);
   if (!resource) throw new Error(`Unknown fixture resource: ${id}`);

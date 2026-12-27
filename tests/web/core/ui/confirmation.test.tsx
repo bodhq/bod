@@ -14,6 +14,7 @@ beforeAll(() => {
     this.open = false;
   };
 });
+
 function Harness({ action }: { action: () => Promise<unknown> }) {
   const confirm = useConfirm();
   return (
@@ -33,6 +34,7 @@ function Harness({ action }: { action: () => Promise<unknown> }) {
     </button>
   );
 }
+
 function setup(action: () => Promise<unknown>) {
   render(
     <ConfirmProvider>
@@ -41,6 +43,7 @@ function setup(action: () => Promise<unknown>) {
   );
   fireEvent.click(screen.getByRole("button", { name: "Odstranit účet", exact: true }));
 }
+
 describe("contextual confirmations", () => {
   it("does not perform the action when cancelled", () => {
     const action = vi.fn().mockResolvedValue(undefined);

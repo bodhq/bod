@@ -18,6 +18,7 @@ export function weightValue(input: string) {
 }
 
 const formats = new Map<string, Intl.NumberFormat>();
+
 export function formatWeight(weight: string | number) {
   const locale = i18n.language;
   let format = formats.get(locale);

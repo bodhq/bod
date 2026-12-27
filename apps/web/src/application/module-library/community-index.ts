@@ -95,6 +95,7 @@ export function communityIndex(data: unknown, reserved: Iterable<string> = []): 
 
 // porovnani po cislech zachova poradi 1.10.0 pred 1.9.0
 const order = new Intl.Collator("en", { numeric: true });
+
 export function moduleReleases(index: CommunityIndex) {
   const groups = new Map<string, CommunityRelease[]>();
   for (const item of index.releases) {

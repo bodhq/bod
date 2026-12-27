@@ -21,6 +21,7 @@
       & :where(label, input, select, option, optgroup) {
         cursor: inherit;
       }
+
       &
         :where(
           label[for],
@@ -40,6 +41,7 @@
         ) {
         cursor: var(--cursor-link, pointer);
       }
+
       &
         :where(
           input:is(
@@ -52,12 +54,15 @@
         ) {
         cursor: var(--cursor-text, text);
       }
+
       & input::file-selector-button {
         cursor: inherit;
       }
+
       & input:enabled::-webkit-calendar-picker-indicator {
         cursor: var(--cursor-link, pointer);
       }
+
       & dialog::backdrop {
         cursor: var(--cursor-arrow, default);
       }
@@ -68,6 +73,7 @@
   :where(a[href], summary, button, [role="button"]) {
     cursor: var(--cursor-link, pointer);
   }
+
   :where(
     textarea,
     input:not([type]),
@@ -84,10 +90,12 @@
   ) {
     cursor: var(--cursor-text, text);
   }
+
   :where(button, input, textarea, select, option):disabled,
   :where(button, a, [role="button"])[aria-disabled="true"] {
     cursor: var(--cursor-blocked, not-allowed);
   }
+
   :where(button, [role="button"])[aria-busy="true"] {
     cursor: var(--cursor-progress, progress);
   }

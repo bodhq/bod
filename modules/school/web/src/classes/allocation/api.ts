@@ -12,6 +12,7 @@ export const previewAllocation = async (body: ClassAllocationInput) =>
   apiData(
     await classAllocationPreviewApiV1SchoolClassAllocationPreviewPost({ client: apiClient, body }),
   );
+
 export function useAllocationCommand() {
   const { send } = useCommandSender("module-records");
   const { t } = useTranslation("school");

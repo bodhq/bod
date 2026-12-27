@@ -2,9 +2,11 @@
   .ui-panel {
     min-width: 0;
   }
+
   .ui-panel:where(:not([data-surface]), [data-surface="card"]) {
     border: 1px solid var(--theme-border-subtle);
     border-radius: var(--radius-panel);
+
     &:where(:not(.ui-select-popup, .ui-popover)) {
       border-color: var(--theme-border-transparent);
       background: var(--surface-elevated);
@@ -12,14 +14,17 @@
       transition: background-color var(--bod-motion-surface) ease;
     }
   }
+
   .ui-panel[data-padded="true"] {
     --panel-inset: max(var(--section-gap), var(--surface-inset-min));
     padding: var(--panel-inset);
   }
+
   :root[data-corners="round"]
     .ui-panel[data-surface="card"]:is([data-padded="true"], .ui-recovery-panel) {
     border-radius: calc(var(--radius-control) + var(--panel-inset) + 1px);
   }
+
   :where(.app-page, .ui-stack)
     > :where(.ui-panel[data-surface="default"], .ui-content-columns)
     + :where(.ui-panel[data-surface="default"], .ui-content-columns) {

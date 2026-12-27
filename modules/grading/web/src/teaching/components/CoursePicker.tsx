@@ -6,6 +6,7 @@ export type Course = Pick<
   TeachingChoice,
   "group_id" | "group_name" | "subject_id" | "subject_name"
 > & { school_year_name?: string };
+
 export const courseKey = (course: Course) => [course.group_id, course.subject_id].join(":");
 
 // pro volbu predmetu v aktualnim rozsahu, pro popis pouzij BookCourse.

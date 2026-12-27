@@ -51,6 +51,7 @@ const sessionMutation = {
 };
 
 type Section = "accounts" | "roles" | "audit";
+
 export function useAccessManagement() {
   const { t } = useTranslation();
   const user = useAuthUser();

@@ -4,6 +4,7 @@
   .toast-portal {
     display: contents;
   }
+
   .ui-toaster {
     --toast-inset-left: max(var(--bod-space-4), var(--bod-safe-left));
     --toast-inset-right: max(var(--bod-space-4), var(--bod-safe-right));
@@ -23,11 +24,13 @@
     outline: none;
     container-type: inline-size;
   }
+
   /* prazdna oblast oznameni nema tvorit pevny pruh pod listou prohlizece */
   .ui-toaster:empty {
     position: static;
     padding: 0;
   }
+
   .ui-toast {
     --feedback-tone: var(--color-text-secondary);
     --toast-slide: 0px;
@@ -52,6 +55,7 @@
       transform var(--toast-duration) var(--bod-easing-enter),
       opacity var(--bod-motion-fast) ease;
   }
+
   .ui-toast[data-starting-style],
   .ui-toast[data-ending-style] {
     --toast-slide: var(--bod-space-3);
@@ -59,39 +63,49 @@
     opacity: 0;
     pointer-events: none;
   }
+
   .ui-toast[data-ending-style] {
     --toast-duration: var(--bod-motion-fast);
     --toast-slide: var(--bod-space-1);
   }
+
   .ui-toast[data-ending-style][data-swipe-direction="right"] {
     --toast-slide: 0px;
     --toast-slide-x: 110%;
   }
+
   .ui-toast[data-limited] {
     display: none;
   }
+
   .ui-toast[data-swiping] {
     transition: none;
     user-select: none;
   }
+
   .toast-content {
     display: flex;
     align-items: center;
     gap: var(--bod-space-3);
     padding: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2) var(--bod-space-4);
   }
+
   .ui-toast[data-type="error"] {
     --feedback-tone: var(--status-destructive);
   }
+
   .ui-toast[data-type="success"] {
     --feedback-tone: var(--status-success);
   }
+
   .ui-toast[data-type="warning"] {
     --feedback-tone: var(--status-warning);
   }
+
   .ui-toast[data-type="info"] {
     --feedback-tone: var(--status-info);
   }
+
   .toast-message {
     margin: 0;
     font-weight: var(--bod-type-regular);
@@ -101,22 +115,26 @@
     font-size: var(--bod-type-small);
     line-height: var(--leading-copy);
   }
+
   @container (max-width: 20rem) {
     .toast-content {
       gap: var(--bod-space-2);
       padding-inline: var(--bod-space-3) var(--bod-space-1);
     }
+
     .toast-content > .ui-feedback-icon {
       inline-size: 2em;
       block-size: 2em;
       padding: 0.4em;
     }
   }
+
   @media (prefers-reduced-motion: reduce) {
     .ui-toast {
       transition: none;
     }
   }
+
   :root[data-reduce-motion="true"] .ui-toast {
     transition: none;
   }

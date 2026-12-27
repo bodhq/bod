@@ -4,6 +4,7 @@
   margin: 0;
   min-inline-size: 0;
 }
+
 .generation-quality-history figcaption {
   display: flex;
   flex-wrap: wrap;
@@ -11,6 +12,7 @@
   align-items: baseline;
   gap: var(--bod-space-2);
 }
+
 .generation-quality-plot {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -19,18 +21,21 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
+
 .generation-quality-scale {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   justify-content: space-between;
 }
+
 .generation-quality-plot > svg {
   inline-size: 100%;
   block-size: 4.5rem;
   overflow: visible;
   color: var(--status-success);
 }
+
 .generation-quality-axis {
   grid-column: 2;
   display: flex;

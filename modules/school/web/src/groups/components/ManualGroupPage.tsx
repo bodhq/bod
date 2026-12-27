@@ -55,6 +55,7 @@ type Model = Pick<
   | "students"
   | "setReview"
 >;
+
 export function ManualGroupPage({ model }: { model: Model }) {
   const { t } = useTranslation("school");
   const {

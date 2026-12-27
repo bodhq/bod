@@ -16,6 +16,7 @@ import { ScheduleBar } from "./ScheduleBar";
 import { SchedulePicker } from "./SchedulePicker";
 
 type Highlight = { term: string; changes: boolean };
+
 type Props = {
   date: string;
   onDate: (day: string) => void;
@@ -35,6 +36,7 @@ type Props = {
   onMatch: (direction: 1 | -1) => void;
   total: number;
 };
+
 export function ScheduleToolbar({
   date,
   onDate,

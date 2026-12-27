@@ -5,6 +5,7 @@ import { ClassificationView } from "../../classification/views/ClassificationVie
 import { GradebookView } from "../../gradebook/views/GradebookView";
 import { PoliciesView } from "../../policies/views/PoliciesView";
 import { useGradingNavigation } from "../hooks/useGradingNavigation";
+
 export function GradingView() {
   const { selected, navigation, contentKey } = useGradingNavigation();
   return (

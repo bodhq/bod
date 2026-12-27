@@ -22,6 +22,7 @@ const conflictKeys = {
   selected_class_capacity_exceeded: "allocation.conflict.selected_class_capacity_exceeded",
   allocation_unassigned: "allocation.conflict.allocation_unassigned",
 } as const;
+
 export function AllocationReview({ m }: { m: AllocationModel }) {
   const preview = m.snapshot?.data;
   if (!preview) return null;

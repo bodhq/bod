@@ -35,19 +35,25 @@ export const mediaImageAccept = accept(
 );
 export const mediaPreview = (type: string) => byType.get(type)?.preview;
 export const isMediaSource = (type: string) => byType.get(type)?.source === true;
+
 export function mediaFormat(type: string, name = "") {
   const extension = extensionOf(name);
   return byExtension.has(extension)
     ? extension.toUpperCase()
     : byType.get(type)?.extensions[0].toUpperCase();
 }
+
 export const mediaExtensionCount = byExtension.size;
+
 export const isMediaImage = (type: string) =>
   type.startsWith("image/") && mediaPreview(type) === "inline";
+
 export const mediaPath = (id: string) => `/api/v1/media/files/${encodeURIComponent(id)}`;
 export const mediaSizeLimit = attachmentFormats[0].limit;
+
 export const validMediaFile = (file: File) =>
   file.size > 0 && file.size <= mediaSizeLimit && !!mediaType(file);
+
 export const mediaFileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`;
 
 export function selectMediaFiles(files: File[], incoming: File[], limit = 20) {

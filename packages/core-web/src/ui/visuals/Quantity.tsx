@@ -35,6 +35,7 @@ export function Quantity({
     </div>
   );
 }
+
 // pro rozlozeni hodnot mezi skupiny, pro jedinou miru pouzij Quantity.
 export function Distribution({
   items,

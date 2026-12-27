@@ -30,6 +30,7 @@ import { PersonDetails } from "../components/PersonDetails";
 
 type Role = PersonRoleRead["roles"][number];
 const roles: Role[] = ["student", "teacher", "parent", "employee", "contact"];
+
 function name(person: PersonRead | PersonChoice) {
   return (
     [person.first_name, person.last_name].filter(Boolean).join(" ") ||
@@ -37,7 +38,9 @@ function name(person: PersonRead | PersonChoice) {
     person.record_code
   );
 }
+
 const selectionLimit = 500;
+
 export function PeopleView() {
   const { t } = useTranslation("school");
   const can = usePermissions();

@@ -30,12 +30,14 @@ export interface TimetableDay {
   summary?: ReactNode;
   breakPeriod?: Pick<TimetablePeriod, "id" | "start" | "end"> & { label: string };
 }
+
 export interface TimetablePeriod {
   id: string;
   position?: number;
   start: string;
   end: string;
 }
+
 type Controls = (daily: boolean, mode: ReactNode) => ReactNode;
 
 // pro rozvrzeni vyuky, siroky obsah posouvej uvnitr platna.

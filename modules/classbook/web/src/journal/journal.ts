@@ -51,6 +51,7 @@ export function journalIdentity(page: Omit<JournalPage, "key">) {
     page.entry?.actual_teacher_id ?? page.lesson?.teacher_id,
   ].join(":");
 }
+
 export function chooseJournalPage(pages: JournalPage[], selected = "", now = Date.now()) {
   const explicit = pages.find((page) => matchesJournalSelection(page, selected));
   return (
@@ -68,6 +69,7 @@ export function chooseJournalPage(pages: JournalPage[], selected = "", now = Dat
     pages[0]
   );
 }
+
 export function nextUnfinishedLesson(
   entries: ClassbookEntriesRead[],
   lessons: ScheduleLesson[],
@@ -98,6 +100,7 @@ export function matchesJournalSelection(page: JournalPage, selected: string) {
     page.lesson?.timetable_entry_id,
   ].includes(selected);
 }
+
 export function journalHref(page: JournalPage, day: string) {
   return `/app/classbook?den=${encodeURIComponent(day)}&hodina=${encodeURIComponent(page.entry?.id ?? page.lesson?.timetable_entry_id ?? page.key)}`;
 }

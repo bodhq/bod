@@ -2,6 +2,7 @@ import type { GradeRead } from "@bod/api-client";
 
 import { useAuthUser, useReferenceNames } from "@bod/core";
 import { schoolRole, useTeachingChoices } from "@bod/school";
+
 export function useTeachingContext(onDate: string, grades: GradeRead[] = []) {
   const user = useAuthUser();
   const teacher = schoolRole(user) === "teacher";

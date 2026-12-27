@@ -30,6 +30,7 @@ interface AppearanceState extends AppearancePreferences {
   setTabsIconsOnly: (value: boolean) => void;
   setStripedRows: (value: boolean) => void;
 }
+
 export const useAppearanceStore = create<AppearanceState>()(
   persist(
     (set) => {

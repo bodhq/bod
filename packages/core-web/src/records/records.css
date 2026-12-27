@@ -2,12 +2,15 @@
   .record-header {
     padding-block-end: var(--section-gap);
   }
+
   .record-workspace > .ui-pagination {
     padding-block: var(--bod-space-4);
   }
+
   .record-workspace .ui-error {
     margin-block: var(--section-gap);
   }
+
   .record-list-item {
     display: flex;
     align-items: start;
@@ -15,16 +18,19 @@
     gap: var(--bod-space-3);
     padding-block: var(--bod-space-3);
   }
+
   .record-list-content {
     flex: 1;
     min-width: 0;
   }
+
   .record-list-heading {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: var(--bod-space-2);
   }
+
   .record-list-heading h3 {
     flex: 1;
     min-width: 0;
@@ -32,6 +38,7 @@
     font-size: var(--bod-type-body);
     overflow-wrap: anywhere;
   }
+
   .record-list-facts {
     display: flex;
     flex-wrap: wrap;
@@ -39,30 +46,38 @@
     margin-top: var(--bod-space-1);
     font-size: var(--bod-type-caption);
   }
+
   .record-list-facts > div {
     min-width: 0;
   }
+
   .record-list-facts dt {
     color: var(--color-muted-foreground);
   }
+
   .record-list-facts dd {
     overflow-wrap: anywhere;
   }
+
   .record-list-actions {
     max-width: 45%;
   }
+
   @media (max-width: 767px) {
     .record-list-item {
       flex-direction: column;
     }
+
     .record-list-actions {
       max-width: 100%;
     }
+
     .record-list-facts {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       width: 100%;
     }
+
     .record-list-content {
       width: 100%;
     }
@@ -77,6 +92,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+
   .record-reference-value {
     overflow-wrap: anywhere;
   }

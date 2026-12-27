@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { formApi } from "../../library/api";
 import { blank, readAnswers, visibleFields } from "../../responses/answers";
+
 export type FieldResults = {
   total: number;
   counts: Map<string, number>;

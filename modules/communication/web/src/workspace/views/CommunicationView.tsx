@@ -53,6 +53,7 @@ export function CommunicationView() {
     </ChatSession>
   );
 }
+
 function CommunicationWorkspace() {
   const { t } = useTranslation("communication");
   const [paneValue, setPane] = useQueryValue("pane", "chats");

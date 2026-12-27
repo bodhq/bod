@@ -24,6 +24,7 @@ import { useChannelDirectory } from "../../teams/api";
 import { usePublishNotice } from "../api";
 
 type Props = { sourceId: string; lesson: boolean; title: string };
+
 export function ChannelAnnouncement(props: Props) {
   const { t } = useTranslation("communication");
   const [show, setShow] = useState(false);
@@ -37,6 +38,7 @@ export function ChannelAnnouncement(props: Props) {
     </>
   );
 }
+
 function PublishDialog({ sourceId, title, lesson, close }: Props & { close: () => void }) {
   const { t } = useTranslation("communication");
   const directory = useChannelDirectory();

@@ -1,11 +1,13 @@
 .calendar-program {
   container: program / inline-size;
 }
+
 .calendar-range {
   flex: 1 1 20rem;
   max-width: 24rem;
   min-width: 0;
 }
+
 .calendar-time {
   display: flex;
   flex-wrap: wrap;
@@ -15,6 +17,7 @@
   color: var(--color-text-secondary);
   font-size: var(--bod-type-small);
 }
+
 .calendar-time strong {
   text-wrap: balance;
   font-weight: var(--bod-type-medium);

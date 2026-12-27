@@ -6,6 +6,7 @@ import type {
 } from "@bod/api-client/types.gen";
 
 export type PermanentScope = "group" | "teacher" | "room" | "student";
+
 export type PermanentContent = Pick<VersionOverview, "cycle_weeks" | "time_slots"> & {
   assignments: Pick<
     AssignmentOverview,
@@ -39,6 +40,7 @@ export function publishedContent(template: PublishedTemplate): PermanentContent 
     ],
   };
 }
+
 export type PermanentLesson = {
   id: string;
   subjectId: string;
@@ -50,6 +52,7 @@ export type PermanentLesson = {
   room: string | null;
   weekCodes: string[];
 };
+
 export type PermanentSheet = {
   slots: VersionOverview["time_slots"];
   days: { position: number; cells: PermanentLesson[][] }[];

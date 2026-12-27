@@ -2,18 +2,22 @@
   .panel-header[data-action-layout="inline"] {
     flex-wrap: wrap;
   }
+
   .panel-header[data-action-layout="inline"] > :first-child {
     flex-basis: 8em;
   }
+
   .panel-header[data-action-layout="inline"]:has(> .page-actions > .ui-section-link:only-child) {
     container: section-heading / inline-size;
   }
+
   @container section-heading (width < 27rem) {
     .page-actions > .ui-section-link:only-child {
       justify-content: end;
       width: var(--bod-layout-touch);
       padding-inline: 0;
     }
+
     .page-actions > .ui-section-link:only-child > span {
       position: absolute;
       clip-path: inset(50%);
@@ -22,59 +26,73 @@
       overflow: hidden;
     }
   }
+
   .panel-header[data-action-layout="inline"] > .page-actions {
     flex-basis: auto;
     flex-shrink: 0;
     width: auto;
   }
+
   .panel-header[data-variant="page"]:where(:not([data-action-layout="fixed"])) {
     gap: var(--bod-space-3);
+
     & > .panel-header-copy:where(:not(:has(.panel-description))) {
       flex-basis: max-content;
       overflow-wrap: anywhere;
     }
+
     & > .page-actions {
       flex: 0 1 max-content;
     }
+
     & > .page-actions > :is(.ui-button, .ui-navigation-button)[data-size="default"] {
       flex: 1 1 max-content;
+
       &:has(+ [data-size="icon"]) {
         flex-basis: min-content;
       }
     }
   }
+
   .panel-header[data-action-layout="fixed"] {
     flex-wrap: nowrap;
     align-items: center;
   }
+
   .panel-header[data-action-layout="fixed"] > :first-child {
     flex: 1 1 0;
     min-width: 0;
   }
+
   .panel-header[data-action-layout="fixed"] > .page-actions {
     flex: 0 0 auto;
     width: auto;
     flex-wrap: nowrap;
   }
+
   .panel-header:has(> .page-actions > [data-create]:only-child) {
     container: creation-heading / inline-size;
     flex-wrap: nowrap;
     gap: var(--bod-space-2);
+
     & > .panel-header-copy {
       flex: 1 1 0;
       overflow-wrap: anywhere;
     }
+
     & > .page-actions {
       flex: 0 0 auto;
       width: auto;
     }
   }
+
   @container creation-heading (width < 28rem) {
     .page-actions > .ui-button[data-create] {
       padding-inline: 0;
       min-width: max(var(--control-size), var(--bod-layout-touch));
       min-height: max(var(--control-size), var(--bod-layout-touch));
     }
+
     .page-actions > .ui-button[data-create] > .button-content > span {
       display: none;
     }

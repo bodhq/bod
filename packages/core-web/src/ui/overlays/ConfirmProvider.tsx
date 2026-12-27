@@ -17,7 +17,9 @@ interface Confirmation {
   onConfirm: () => unknown;
   onCancel?: () => void;
 }
+
 const ConfirmContext = createContext<((options: Confirmation) => void) | null>(null);
+
 // pro sdilene potvrzovani v koreni aplikace, nevytvarej instanci pro kazdou akci.
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -78,6 +80,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     </ConfirmContext.Provider>
   );
 }
+
 export function useConfirm() {
   const confirm = useContext(ConfirmContext);
   if (!confirm) throw new Error("useConfirm vyžaduje ConfirmProvider.");

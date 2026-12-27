@@ -32,12 +32,14 @@ const people = "/api/v1/people";
 const school = "/api/v1/school/people";
 type Filters = NonNullable<SearchPeopleApiV1SchoolPeopleGetData["query"]>;
 type Purpose = NonNullable<Filters["purpose"]>;
+
 async function listDirectory(query: Filters, signal: AbortSignal) {
   const result = await searchPeopleApiV1SchoolPeopleGet({ client: apiClient, signal, query });
   const items = apiData(result);
   const count = result.response?.headers.get("X-Total-Count");
   return { items, total: count == null ? undefined : Number(count) };
 }
+
 export const peopleQueries = {
   list: (
     q: string,
@@ -134,6 +136,7 @@ export const peopleQueries = {
         ),
     }),
 };
+
 export function usePeopleActions() {
   const command = useDomainCommand(workspaceKey[0] ?? "module-records");
   return {

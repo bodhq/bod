@@ -60,6 +60,7 @@ export function csvHeaders(content: string, delimiter: Delimiter): string[] {
 export function mappedFields(kind: ImportKind, registry: boolean): readonly ImportField[] {
   return registry && kind === "parent" ? personFields : importFields[kind];
 }
+
 export function templateFields(kind: ImportKind, registry = false): readonly ImportField[] {
   if (kind === "person" || (registry && kind === "parent")) return studentFields;
   if (kind !== "parent_link") return identityFields;

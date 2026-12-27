@@ -25,6 +25,7 @@ import { StudentDetailsButton } from "../../../students/components/StudentDetail
 import { familyHref } from "../../../workspace/school-navigation";
 import { SchoolYearScope } from "../../../years/components/SchoolYearScope";
 import { registryQueries } from "../../api";
+
 export function Memberships({
   student,
   accountId,

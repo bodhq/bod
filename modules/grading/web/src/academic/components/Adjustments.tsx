@@ -136,6 +136,7 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
     </Panel>
   );
 }
+
 function AdjustmentForm({
   grade,
   year,
@@ -200,6 +201,7 @@ function AdjustmentForm({
     </CommandForm>
   );
 }
+
 function RevokeForm({ row, onClose }: { row: AdjustmentRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
   const actions = useAcademicActions();

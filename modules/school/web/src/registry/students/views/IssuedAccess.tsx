@@ -45,6 +45,7 @@ export function IssuedAccess() {
     </Panel>
   );
 }
+
 function Invitations() {
   const { t } = useTranslation("school");
 
@@ -121,6 +122,7 @@ function Invitations() {
     </>
   );
 }
+
 function InvitationRow({
   item,
   account,
@@ -162,6 +164,7 @@ function InvitationRow({
     </RecordRow>
   );
 }
+
 function Batches() {
   const { t } = useTranslation("school");
 

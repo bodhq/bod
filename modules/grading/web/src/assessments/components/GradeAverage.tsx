@@ -41,6 +41,7 @@ export function useGradeAverage(grade: GradeRead) {
       ),
   });
 }
+
 export function GradeAverage({ grade, records }: { grade: GradeRead; records: GradeRead[] }) {
   const { t, i18n } = useTranslation("grading");
   const label = useGradeLabel();

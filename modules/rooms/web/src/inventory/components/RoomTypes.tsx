@@ -13,6 +13,7 @@ type Model = Pick<
   ReturnType<typeof useRoomStudio>,
   "types" | "rooms" | "setTypeOpen" | "confirm" | "getResource"
 >;
+
 export function RoomTypes({ model }: { model: Model }) {
   const { t } = useTranslation("rooms");
   const { types, rooms, setTypeOpen, confirm, getResource } = model;

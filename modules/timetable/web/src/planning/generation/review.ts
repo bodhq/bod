@@ -7,6 +7,7 @@ import type {
 import { isPreferenceFinding } from "../analysis/findings";
 
 type Entry = GenerationPreview["before"]["entries"][number];
+
 export type PlacementDifference = {
   kind: "changed" | "removed" | "added";
   before?: Entry;
@@ -110,6 +111,7 @@ type TransferLesson = {
   assignment: GenerationPreview["after"]["assignments"][number];
   slot: GenerationPreview["after"]["time_slots"][number];
 };
+
 type TransferPair = {
   from: TransferLesson;
   to: TransferLesson;

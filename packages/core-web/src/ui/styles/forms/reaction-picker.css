@@ -3,26 +3,32 @@
     display: flex;
     flex-wrap: wrap;
   }
+
   /* i pri mensim pismu musi zustat misto pro vsechny reakce a tlacitko dalsich voleb */
   .ui-popover[data-size="compact"]:not([data-context-open]):has(.ui-reaction-chooser) {
     padding: var(--bod-space-3);
     width: max-content;
     min-width: min(18rem, var(--popup-width, calc(100vw - var(--bod-space-6))));
   }
+
   .ui-popover.ui-reaction-popover {
     border-radius: calc(var(--radius) * 2);
   }
+
   .ui-popover.ui-reaction-popover:has(.ui-reaction-chooser[data-expanded="true"]) {
     border-radius: var(--radius-popover);
   }
+
   .ui-reaction-chooser {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
+
   .ui-reaction-popover[data-side="top"] .ui-reaction-chooser {
     flex-direction: column-reverse;
   }
+
   .ui-action-menu.ui-reaction-picker {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -31,18 +37,22 @@
     justify-content: space-between;
     gap: var(--bod-space-half);
   }
+
   /* pri sirce 320 px maji prednost cele dotykove cile pred mezerami */
   .ui-reaction-popover .ui-action-menu.ui-reaction-picker {
     gap: 0;
   }
+
   .ui-reaction-chooser[data-expanded="true"] > .ui-reaction-picker {
     margin-block-end: var(--bod-space-2);
   }
+
   .ui-reaction-popover[data-side="top"]
     .ui-reaction-chooser[data-expanded="true"]
     > .ui-reaction-picker {
     margin-block: var(--bod-space-2) 0;
   }
+
   .ui-action-menu.ui-reaction-picker > .ui-navigation-button[data-size="icon"] {
     position: sticky;
     inset-inline-end: 0;
@@ -55,9 +65,11 @@
     color: var(--color-text-secondary);
     background-color: var(--theme-surface-hover);
   }
+
   .ui-reaction-picker .ui-navigation-button[aria-expanded="true"] > svg {
     transform: rotate(45deg);
   }
+
   .ui-reaction-library {
     contain: inline-size;
     min-width: 0;
@@ -65,25 +77,31 @@
     overflow: clip;
     opacity: 1;
   }
+
   .ui-reaction-library[inert] {
     height: 0;
     opacity: 0;
   }
+
   .ui-reaction-popover .ui-reaction-library {
     --reaction-library-height: clamp(9rem, calc(var(--popup-available, 100dvh) - 5rem), 22rem);
   }
+
   .ui-reaction-library > div {
     height: var(--reaction-library-height, 100%);
   }
+
   .ui-action-menu[data-orientation="vertical"]:has(.ui-reaction-chooser[data-expanded="true"]) {
     position: relative;
     min-height: calc(var(--bod-layout-touch) + 10rem);
     align-content: start;
   }
+
   .ui-action-menu[data-orientation="vertical"] .ui-reaction-library:not([inert]) {
     position: absolute;
     inset: var(--bod-layout-touch) 0 0;
   }
+
   .ui-emoji-picker {
     display: flex;
     flex-direction: column;
@@ -93,9 +111,11 @@
     height: min(24rem, calc(100dvh - 5rem));
     padding: var(--bod-space-1);
   }
+
   .ui-reaction-library .ui-emoji-picker {
     height: 100%;
   }
+
   .ui-emoji-viewport {
     position: relative;
     font-size: 1rem;
@@ -104,6 +124,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+
   .ui-emoji-option {
     display: flex;
     align-items: center;
@@ -118,16 +139,20 @@
     line-height: 1;
     cursor: var(--cursor-link, pointer);
   }
+
   .ui-emoji-option[data-active] {
     background-color: var(--theme-surface-hover);
   }
+
   .ui-emoji-option[aria-selected="true"] {
     background-color: var(--selection-background);
   }
+
   .ui-emoji-option:focus-visible {
     outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
+
   .ui-emoji-category {
     overflow: hidden;
     padding-block: var(--bod-space-2);
@@ -138,11 +163,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .ui-emoji-state {
     display: block;
     padding: var(--bod-space-4);
     color: var(--color-text-secondary);
   }
+
   .ui-reaction-button {
     --reaction-size: var(--bod-layout-touch);
     display: inline-flex;
@@ -159,6 +186,7 @@
     touch-action: manipulation;
     border-radius: var(--radius-full);
   }
+
   .ui-reaction-face {
     display: inline-flex;
     align-items: center;
@@ -175,18 +203,22 @@
       background-color var(--bod-motion-fast),
       border-color var(--bod-motion-fast);
   }
+
   .ui-reaction-button[data-counted="true"] > .ui-reaction-face {
     scroll-margin-block: var(--bod-space-2);
   }
+
   .ui-reaction-count {
     font-variant-numeric: tabular-nums;
     font-weight: var(--bod-type-semibold);
   }
+
   .ui-reaction-emoji {
     font-size: 1.2em;
     line-height: 1.2;
     transition: transform var(--bod-motion-fast) var(--bod-easing-settle);
   }
+
   .ui-reaction-button[data-counted="false"] > .ui-reaction-face {
     min-height: var(--reaction-size);
     min-width: var(--reaction-size);
@@ -195,14 +227,17 @@
     background: transparent;
     font-size: var(--bod-type-body);
   }
+
   .ui-reaction-picker .ui-reaction-emoji {
     font-size: min(1.5rem, var(--bod-space-8));
   }
+
   .ui-reaction-button[aria-pressed="true"] > .ui-reaction-face {
     color: var(--selection-text);
     border-color: var(--selection-border);
     background: var(--selection-background);
   }
+
   @media (hover: hover) and (pointer: fine) {
     .ui-reaction-button[data-counted="true"]:hover:not(:disabled, [aria-pressed="true"])
       > .ui-reaction-face {
@@ -210,12 +245,14 @@
       border-color: var(--theme-border-hover);
     }
   }
+
   @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
     :root:not([data-reduce-motion="true"])
       .ui-reaction-button:hover:not(:disabled, [aria-disabled="true"])
       .ui-reaction-emoji {
       transform: translateY(-0.06em) scale(1.08);
     }
+
     :root:not([data-reduce-motion="true"])
       :where(.ui-reaction-picker)
       .ui-reaction-button:hover:not(:disabled, [aria-disabled="true"])
@@ -223,6 +260,7 @@
       transform: translateY(-0.1em) scale(1.23);
     }
   }
+
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-reduce-motion="true"])
       .ui-reaction-button:active:not(:disabled, [aria-disabled="true"])
@@ -231,19 +269,24 @@
       transition-duration: var(--bod-motion-instant);
     }
   }
+
   .ui-reaction-button:active:not(:disabled, [aria-disabled="true"]) > .ui-reaction-face {
     border-color: var(--selection-border);
   }
+
   .ui-reaction-button[aria-busy="true"] > .ui-reaction-face {
     cursor: var(--cursor-progress, progress);
   }
+
   .ui-reaction-button:focus-visible {
     outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: var(--focus-ring-offset);
   }
+
   .ui-reaction-picker :is(.ui-reaction-button, .ui-navigation-button):focus-visible {
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
+
   .ui-reaction-button:disabled {
     cursor: var(--cursor-arrow, default);
   }

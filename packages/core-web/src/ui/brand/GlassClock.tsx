@@ -16,6 +16,7 @@ function makeMarks() {
   }
   return paths;
 }
+
 const marks = makeMarks();
 
 // oba typy displeje sdileji kovovy okraj a smer odlesku.

@@ -6,6 +6,7 @@
     min-width: 0;
     width: 100%;
   }
+
   /* stejne jako u FormFeedback urcuje vysku nejdelsi zalomeny text */
   .ui-field-feedback {
     display: grid;
@@ -14,19 +15,24 @@
     line-height: var(--leading-control);
     overflow-wrap: anywhere;
   }
+
   .ui-field-feedback > * {
     grid-area: 1 / 1;
     align-self: start;
   }
+
   .ui-field-feedback > [aria-hidden] {
     visibility: hidden;
   }
+
   .ui-field-feedback > [aria-hidden]::before {
     content: attr(data-message);
   }
+
   .ui-field-body {
     display: contents;
   }
+
   .ui-field:has(> .ui-field-action) > .ui-field-body,
   .ui-form-grid > .ui-field > .ui-field-body {
     display: flex;
@@ -34,51 +40,62 @@
     gap: var(--field-gap);
     min-inline-size: 0;
   }
+
   /* popisky sdileji vysku radku, napoveda a chyby zustavaji pod vlastnim vstupem */
   @supports (grid-template-rows: subgrid) {
     .ui-form-grid > * {
       grid-row: span 2;
     }
+
     .ui-form-grid > .ui-field:has(> label):has(> .ui-field-body):not(:has(> .ui-field-action)) {
       display: grid;
       grid-template-rows: subgrid;
       grid-template-columns: minmax(0, 1fr);
       align-items: end;
     }
+
     .ui-form-grid > .ui-field:has(> label):not(:has(> .ui-field-action)) > .ui-field-body {
       grid-row: 2;
       align-self: start;
     }
   }
+
   .ui-field:has(> .ui-field-action) {
     display: grid;
     grid-template-columns: minmax(0, auto) minmax(0, 1fr);
     align-items: center;
     column-gap: var(--bod-space-2);
   }
+
   .ui-field:has(> .ui-field-action) > :not(label, .ui-field-action) {
     grid-column: 1 / -1;
   }
+
   .ui-field-action {
     grid-area: 1 / 2;
     justify-self: end;
     min-width: 0;
   }
+
   .ui-field-action > .ui-navigation-button[data-size] {
     --action-inset: var(--bod-space-1);
     position: relative;
     padding-inline: var(--bod-space-2);
     font-size: var(--form-copy-size, var(--bod-type-small));
   }
+
   .ui-field[data-width="standard"] {
     max-width: 22rem;
   }
+
   .ui-field[data-width="short"] {
     max-width: 12rem;
   }
+
   .ui-field:has(> label, > legend) {
     --control-scroll-start: calc(1lh + var(--field-gap) + var(--bod-space-3));
   }
+
   .ui-field > label,
   .ui-field > legend,
   .switch-field label {
@@ -89,9 +106,11 @@
     letter-spacing: var(--tracking-label);
     overflow-wrap: anywhere;
   }
+
   .ui-field > legend {
     margin-block-end: var(--field-gap);
   }
+
   @media (max-width: 767px) {
     .ui-field[data-width] {
       max-width: 100%;

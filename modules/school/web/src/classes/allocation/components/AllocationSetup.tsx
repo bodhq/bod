@@ -23,6 +23,7 @@ import {
 } from "@bod/core";
 
 import { useSchoolDirectory } from "../../../people/hooks/useSchoolDirectory";
+
 export function AllocationClasses({ m }: { m: AllocationModel }) {
   const { directory, byPerson } = useSchoolDirectory({ teachersOnly: true });
   return (
@@ -141,6 +142,7 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
     </Stack>
   );
 }
+
 export function AllocationStudents({ m }: { m: AllocationModel }) {
   const selected = new Set(m.students.map((row) => row.student_id));
   const editing = m.students.find((row) => row.student_id === m.editing);

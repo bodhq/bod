@@ -39,6 +39,7 @@ import { AssignmentVersions } from "../components/AssignmentVersions";
 import { WorkGroups } from "../components/WorkGroups";
 import { useAssignmentActions, useSubmissions } from "../hooks/useAssignments";
 import { useReviewQueue } from "../hooks/useReviewQueue";
+
 export function AssignmentDetail({
   assignment,
   onClose,

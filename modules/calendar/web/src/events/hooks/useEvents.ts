@@ -21,6 +21,7 @@ import {
   useCommandSender,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
+
 export function useMonthEvents(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
     queryKey: ["calendar", "month", date_from, date_to],
@@ -36,6 +37,7 @@ export function useMonthEvents(date_from: string, date_to: string, enabled: bool
       ),
   });
 }
+
 export const useEvents = (date_from: string, date_to: string, enabled = true) =>
   useCollectionSeries<EventRead>(
     "calendar",
@@ -46,6 +48,7 @@ export const useEvents = (date_from: string, date_to: string, enabled = true) =>
     },
     enabled,
   );
+
 export function useEventActions() {
   const { command, send } = useCommandSender("calendar");
   return {

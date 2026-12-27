@@ -10,6 +10,7 @@ export const eventLimits = {
   location: schema.location.unwrap().unwrap().maxLength ?? undefined,
   groups: schema.target_group_ids.toJSONSchema().maxItems,
 };
+
 export function eventDraft(event?: EventRead, initialDay = "") {
   return {
     title: event?.title ?? "",
@@ -27,6 +28,7 @@ export function eventDraft(event?: EventRead, initialDay = "") {
     publish: schema.publish.parse(undefined),
   };
 }
+
 export type EventDraft = ReturnType<typeof eventDraft>;
 const fields = [
   "title",
@@ -38,11 +40,13 @@ const fields = [
 ] as const;
 export type Field = (typeof fields)[number];
 export type Decisions = Partial<Record<Field, "local" | "current">>;
+
 function value(draft: EventDraft, field: Field) {
   if (field === "period") return JSON.stringify([draft.starts_at, draft.ends_at, draft.all_day]);
   if (field === "target_group_ids") return JSON.stringify([...draft.target_group_ids].sort());
   return draft[field];
 }
+
 export function compareEvent(
   original: EventRead,
   local: EventDraft,

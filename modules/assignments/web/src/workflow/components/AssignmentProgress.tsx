@@ -19,6 +19,7 @@ import {
   ValueText,
 } from "@bod/core";
 import { ArrowRight } from "lucide-react";
+
 export function AssignmentProgressView({
   queue,
   onOpen,

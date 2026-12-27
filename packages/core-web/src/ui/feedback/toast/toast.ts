@@ -1,9 +1,11 @@
 import { Toast as BaseToast, type ToastObject } from "@base-ui/react/toast";
 
 export type ToastVariant = "default" | "success" | "error" | "info" | "warning";
+
 export interface ToastData {
   variant: ToastVariant;
 }
+
 export type Toast = ToastObject<ToastData>;
 
 export const toastManager = BaseToast.createToastManager<ToastData>();

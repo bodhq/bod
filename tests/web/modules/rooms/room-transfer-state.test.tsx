@@ -98,9 +98,11 @@ afterEach(() => {
   cleanup();
   client.clear();
 });
+
 function Wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
+
 function setup() {
   return renderHook(() => useRoomTransfers(), { wrapper: Wrapper });
 }

@@ -137,6 +137,7 @@ export function useReferenceActions() {
       })) as SystemPostRead,
   };
 }
+
 export function usePublishNotice() {
   const command = useDomainCommand("communication");
   return {

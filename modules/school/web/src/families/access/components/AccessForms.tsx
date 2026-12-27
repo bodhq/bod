@@ -52,6 +52,7 @@ export function GrantEditor({
     </Dialog>
   );
 }
+
 function GrantForm({
   context,
   parentName,
@@ -230,6 +231,7 @@ function GrantForm({
     </CommandForm>
   );
 }
+
 export function RevokeGrantForm({
   grant,
   parentName,
@@ -265,6 +267,7 @@ export function RevokeGrantForm({
     </CommandForm>
   );
 }
+
 export function StudentAccessForm({
   context,
   onClose,

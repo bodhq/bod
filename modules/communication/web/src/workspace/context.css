@@ -4,6 +4,7 @@
     transition: none;
   }
 }
+
 :root[data-reduce-motion="true"] .communication-thread-layout,
 :root[data-reduce-motion="true"] .communication-thread-layout > .communication-context-panel {
   transition: none;
@@ -15,26 +16,32 @@
   height: auto;
   min-height: 0;
 }
+
 .communication-channel-row {
   display: flex;
   align-items: center;
   gap: var(--bod-space-1);
 }
+
 .communication-channel-row > .ui-selection {
   flex: 1;
   min-width: 0;
 }
+
 .communication-channel-row .communication-last {
   display: none;
 }
+
 @container master-detail (max-width: 56rem) {
   .communication-channel-row .communication-last {
     display: flex;
   }
+
   .communication-roster-list {
     max-block-size: clamp(10rem, 32dvh, 22rem);
   }
 }
+
 .communication-last:empty {
   display: none;
 }

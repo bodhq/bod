@@ -1,4 +1,5 @@
 import { GlassClock, useSchoolClock } from "@bod/core";
+
 export function GalleryClock() {
   const clock = useSchoolClock(1000);
   return (

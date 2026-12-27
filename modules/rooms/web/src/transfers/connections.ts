@@ -6,6 +6,7 @@ export type ConnectionIdentity = Pick<
   RoomConnectionsRead,
   "distance_model_id" | "from_room_id" | "to_room_id"
 >;
+
 export type ConnectionOperation = ConnectionIdentity &
   ({ kind: "create" | "update"; cost: string } | { kind: "delete" });
 
@@ -14,11 +15,13 @@ export type ConnectionEdit = Pick<ConnectionIdentity, "from_room_id" | "to_room_
   onlyIfMissing?: boolean;
   expectedCost?: string;
 };
+
 export interface ConnectionRequest {
   modelId: string;
   edits: ConnectionEdit[];
   sessionVersion?: number;
 }
+
 export const pairKey = (edge: Pick<ConnectionIdentity, "from_room_id" | "to_room_id">) =>
   `${edge.from_room_id}/${edge.to_room_id}`;
 
@@ -55,10 +58,13 @@ export function planConnectionEdits(
 }
 
 export const roomName = (room: RoomsRead) => room.name || room.code;
+
 export const roomOption = (room: RoomsRead) =>
   room.name && room.name !== room.code ? `${room.code}, ${room.name}` : room.code;
+
 const countLabel = (count: number, one: string, few: string, other: string) =>
   `${count} ${count === 1 ? one : count >= 2 && count <= 4 ? few : other}`;
+
 export const roomCount = (count: number) =>
   countLabel(
     count,
@@ -66,6 +72,7 @@ export const roomCount = (count: number) =>
     moduleI18n.t("rooms:copy.rooms2"),
     moduleI18n.t("rooms:copy.rooms3"),
   );
+
 export const directionCount = (count: number) =>
   countLabel(
     count,
@@ -73,6 +80,7 @@ export const directionCount = (count: number) =>
     moduleI18n.t("rooms:copy.directions"),
     moduleI18n.t("rooms:copy.directions2"),
   );
+
 export const connectionKey = (edge: ConnectionIdentity) =>
   `${edge.distance_model_id}/${edge.from_room_id}/${edge.to_room_id}`;
 

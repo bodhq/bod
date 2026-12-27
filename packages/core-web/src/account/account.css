@@ -9,17 +9,20 @@
     gap: var(--bod-space-3);
     margin-block: auto;
   }
+
   .account-pairing {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     gap: var(--section-gap);
     align-items: center;
   }
+
   .account-pairing-method {
     min-width: 0;
     display: grid;
     justify-items: center;
   }
+
   .account-setup-key {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 4ch));
@@ -28,6 +31,7 @@
     overflow-wrap: anywhere;
     user-select: all;
   }
+
   .account-recovery-codes {
     list-style: none;
     display: grid;
@@ -38,15 +42,18 @@
     font-size: var(--bod-type-small);
     overflow-wrap: anywhere;
   }
+
   .account-recovery-codes code {
     font-family: inherit;
     user-select: all;
   }
+
   @container (max-width: 18rem) {
     .account-recovery-codes code {
       font-size: clamp(0.75rem, 5cqi, var(--bod-type-small));
     }
   }
+
   .profile-photo {
     display: flex;
     flex-wrap: wrap;
@@ -54,6 +61,7 @@
     justify-content: space-between;
     gap: var(--bod-space-3);
   }
+
   .avatar-crop-canvas {
     position: relative;
     width: 100%;
@@ -63,6 +71,7 @@
     border-radius: var(--radius-control);
     background: var(--theme-surface-300);
   }
+
   .profile-photo .ui-profile-card {
     gap: var(--bod-space-2);
   }

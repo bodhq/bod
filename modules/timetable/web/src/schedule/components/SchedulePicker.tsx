@@ -53,6 +53,7 @@ export function SchedulePicker({
     </div>
   );
 }
+
 function EntityList({ model, close }: { model: ScopeModel; close: () => void }) {
   const { t } = useTranslation("timetable");
   const [term, set] = useState("");

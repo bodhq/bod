@@ -2,25 +2,30 @@
   .timetable-lesson-content[data-drag-source] {
     cursor: var(--cursor-grab, grab);
   }
+
   @media (any-pointer: coarse) {
     .timetable-agenda .timetable-lesson-content[data-drag-source] {
       position: relative;
       padding-inline-end: calc(var(--bod-layout-touch) + var(--bod-space-2));
     }
+
     .timetable-agenda .timetable-lesson-content > .ui-drag-handle {
       position: absolute;
       inset-inline-end: 0;
       inset-block: 0;
     }
   }
+
   .timetable-lesson[data-dragging] .timetable-lesson-content {
     opacity: 0.6;
     cursor: var(--cursor-grabbing, grabbing);
   }
+
   .timetable-board[data-compact] .timetable-grid thead th {
     padding-inline: 0;
     line-height: var(--leading-title);
   }
+
   .timetable-board[data-compact] .timetable-grid thead th > span {
     margin-block-start: 0;
     letter-spacing: var(--bod-tracking-heading);

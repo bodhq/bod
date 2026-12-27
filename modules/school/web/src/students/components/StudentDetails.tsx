@@ -89,6 +89,7 @@ export function StudentDetailsButton({
     </>
   );
 }
+
 function StudentDetails({
   student,
   onDate,
@@ -132,6 +133,7 @@ function StudentDetails({
     </Stack>
   );
 }
+
 function StudentOverview({
   student,
   day,
@@ -275,6 +277,7 @@ function StudentOverview({
     </Stack>
   );
 }
+
 function StudentHistory({ student, kind }: { student: string; kind: "classes" | "groups" }) {
   const { t } = useTranslation("school");
 

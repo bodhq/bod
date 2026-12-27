@@ -40,6 +40,7 @@ import { PlacementTime } from "./PlacementTime";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 export type PlacementDraft = { revision: string; replacements: AssignmentWeekPlacement[] };
+
 export function PlacementReview({
   model,
   initial,

@@ -8,7 +8,9 @@ export interface RecordScope {
   interval: { start: string; end: string; label: string };
   referenceFilters?: Record<string, Row>;
 }
+
 const ScopeContext = createContext<RecordScope | null>(null);
+
 // pro sdileni rozsahu zaznamu cele vetve, nevytvarej zvlast pro kazdy radek.
 export function RecordScopeProvider({
   value,
@@ -19,6 +21,7 @@ export function RecordScopeProvider({
 }) {
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }
+
 export function useRecordScope() {
   return useContext(ScopeContext);
 }
@@ -26,6 +29,7 @@ export function useRecordScope() {
 const ReferenceScopeContext = createContext<Record<string, Row>>({});
 // pro spolecny kontext odkazu na zaznamy, rozsah drz u nadrazeneho obsahu.
 export const ReferenceScopeProvider = ReferenceScopeContext.Provider;
+
 export function useReferenceScope() {
   return useContext(ReferenceScopeContext);
 }
@@ -33,6 +37,7 @@ export function useReferenceScope() {
 /** Named choices from an already authorized response, e.g. the teacher's schedule. */
 const ReferenceOptionsContext = createContext<Record<string, Record<string, string>>>({});
 export const ReferenceOptionsProvider = ReferenceOptionsContext.Provider;
+
 export function useReferenceOptions() {
   return useContext(ReferenceOptionsContext);
 }

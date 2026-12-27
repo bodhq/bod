@@ -1,6 +1,7 @@
 import type { BreadcrumbItem, ResourceDefinition } from "@bod/core";
 
 import { i18n as moduleI18n } from "@bod/core";
+
 export function classbookViews(can: (permission: string) => boolean, activeRole?: string | null) {
   const personal = ["student", "parent"].includes(activeRole ?? "");
   if (personal) {

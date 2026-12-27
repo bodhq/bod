@@ -2,24 +2,30 @@
   .account-directory {
     container: accounts / inline-size;
   }
+
   .account-directory .ui-identity-row {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   }
+
   .account-directory .ui-identity-row > .ui-badge-group {
     padding-inline-start: calc(var(--bod-space-8) + var(--bod-space-2));
   }
+
   .account-directory .ui-identity-row > .ui-navigation-button[data-size] {
     padding-inline: 0;
   }
+
   /* na uzkem displeji patri role a akce vedle sebe pod jmeno */
   @container accounts (width < 21rem) {
     .account-directory .ui-record-content:has(> .ui-identity-row),
     .account-directory .ui-identity-row {
       display: contents;
     }
+
     .account-directory .ui-identity-row > .ui-navigation-button {
       flex-basis: 100%;
     }
+
     .account-directory .ui-identity-row > .ui-badge-group {
       padding-inline: 0;
     }

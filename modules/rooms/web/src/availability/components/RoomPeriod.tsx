@@ -13,6 +13,7 @@ export type Period = { starts: string; ends: string };
 function WithoutBooking({ children }: RoomBookingProps) {
   return children();
 }
+
 export function useRoomBooking() {
   return useExtension("rooms.booking") ?? WithoutBooking;
 }

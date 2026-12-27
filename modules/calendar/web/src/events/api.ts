@@ -60,6 +60,7 @@ export function currentEventQuery(original: EventRead, day: string) {
     },
   });
 }
+
 export const audienceQuery = (event: string, body: AudiencePreviewRequest | null, review = 0) =>
   queryOptions({
     queryKey: ["calendar", "event-audience", event, body, review],

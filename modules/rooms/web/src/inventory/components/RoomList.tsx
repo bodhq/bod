@@ -23,6 +23,7 @@ type Model = Pick<ReturnType<typeof useRoomStudio>, "typeName" | "setSelectedId"
   results?: Map<string, RoomAvailabilityRead>;
   reserve?: (id: string) => ReactNode;
 };
+
 type Floor = Model["directory"][number]["floors"][number];
 
 function footprint(room: Row, floor: Floor) {

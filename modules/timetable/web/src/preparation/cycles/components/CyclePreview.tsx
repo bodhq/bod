@@ -15,6 +15,7 @@ type Model = Pick<
   ReturnType<typeof useCycleSequence>,
   "dirty" | "valid" | "anchor" | "phases" | "tone" | "code"
 >;
+
 export function CyclePreview({ model }: { model: Model }) {
   useModuleTranslation("timetable");
   const { dirty, valid, anchor, phases, tone, code } = model;

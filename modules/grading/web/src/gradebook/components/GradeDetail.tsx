@@ -42,6 +42,7 @@ import { PolicyReview } from "../../policies/components/PolicyReview";
 import { Retakes } from "../../retakes/components/Retakes";
 import { useGradeActions, useGradeHistory } from "../api";
 import { GradeChangeForm } from "./GradeForms";
+
 // pro detail jednoho hodnoceni, pro souhrn pouzij GradeSummary.
 export function GradeDetail({
   grade,

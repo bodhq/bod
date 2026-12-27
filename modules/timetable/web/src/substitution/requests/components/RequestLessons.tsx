@@ -17,6 +17,7 @@ import { LessonTime } from "../../lessons/components/LessonTime";
 import { substitutionLessonKey } from "../../lessons/model";
 
 const startTime = (lesson: ScheduleLesson) => lesson.starts_at;
+
 export function RequestLessons({
   lessons,
   active,

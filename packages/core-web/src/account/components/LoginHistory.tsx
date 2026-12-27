@@ -13,6 +13,7 @@ import { ValueText } from "../../ui/layout/ValueText";
 import { MoreRows } from "../../ui/navigation/LoadMore";
 
 const pageSize = 5;
+
 export function LoginHistory({ deviceName }: { deviceName: (agent: string | null) => string }) {
   const { t } = useTranslation();
   const [offset, setOffset] = useState(0);

@@ -46,6 +46,7 @@ function wrapper({ children }: { children: ReactNode }) {
     </QueryClientProvider>
   );
 }
+
 let rows: AttendanceView[];
 let posts: unknown[];
 let failure: number | null;

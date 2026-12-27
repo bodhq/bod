@@ -2,32 +2,39 @@
   .timetable-grid .timetable-cell-stack {
     container: lesson / inline-size;
   }
+
   .timetable-grid .timetable-lesson-content {
     padding: var(--bod-space-2) var(--bod-space-1);
     gap: var(--bod-space-1);
     align-items: center;
     text-align: center;
   }
+
   .timetable-grid .timetable-lesson-context {
     justify-content: center;
     font-size: var(--bod-type-caption);
     line-height: var(--leading-compact);
     gap: var(--bod-space-1) var(--bod-space-2);
   }
+
   .timetable-grid .timetable-lesson-context > * {
     font-variant-numeric: tabular-nums;
     line-height: var(--leading-compact);
   }
+
   .timetable-grid .timetable-context-room {
     font-weight: var(--bod-type-semibold);
     letter-spacing: var(--bod-tracking-heading);
   }
+
   .timetable-grid .timetable-lesson[data-status]:not([data-warning]) {
     background: color-mix(in oklch, var(--status-info) 6%, transparent);
   }
+
   .timetable-grid .timetable-lesson[data-cancelled] .timetable-lesson-subject {
     color: var(--color-text-secondary);
   }
+
   .timetable-grid .timetable-more[data-size] {
     align-self: center;
     font-size: var(--bod-type-caption);

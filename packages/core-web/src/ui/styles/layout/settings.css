@@ -2,62 +2,75 @@
   .ui-settings-browser {
     container: settings-browser / inline-size;
   }
+
   .ui-settings-navigation {
     align-content: start;
     display: grid;
     min-width: 0;
     gap: var(--related-gap);
   }
+
   .ui-settings-navigation > .ui-choice-group[data-layout="list"] {
     --choice-surface: transparent;
     --selection-background: var(--surface-navigation-active);
     --selection-border: var(--surface-navigation-edge);
     gap: var(--nav-gap);
   }
+
   .ui-settings-split {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--section-gap);
     align-items: start;
   }
+
   @container settings-browser (width < 44rem) {
     .ui-settings-heading,
     .ui-settings-navigation > .ui-choice-group {
       display: none;
     }
   }
+
   @container settings-browser (width >= 44rem) {
     .ui-settings-split {
       grid-template-columns: minmax(13rem, 0.7fr) minmax(0, 1.8fr);
     }
+
     .ui-settings-navigation > .ui-field:has(.ui-select-control) {
       display: none;
     }
+
     .ui-settings-split > .ui-stack {
       align-self: stretch;
       min-width: 0;
     }
   }
+
   .ui-setting-list {
     container: settings / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
   }
+
   .ui-setting-list > * {
     min-width: 0;
     padding-block: var(--bod-space-3);
   }
+
   .ui-setting-list
     > :where(.switch-field:not(:has(.field-description)), :has(> .switch-field:only-child)) {
     padding-block: var(--bod-space-1);
   }
+
   .ui-setting-list > :first-child {
     padding-block-start: 0;
   }
+
   .ui-setting-list > :last-child {
     padding-block-end: 0;
   }
+
   .ui-setting-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -65,45 +78,54 @@
     align-items: center;
     overflow-wrap: anywhere;
   }
+
   @container settings (width < 30rem) {
     .ui-setting-row .ui-choice-group[data-layout="grid"] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+
   @container settings (width < 15rem) {
     .ui-setting-row .ui-choice-group[data-layout="grid"] {
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
   @container settings (width < 24rem) {
     .ui-setting-row .ui-cursor-sample {
       display: none;
     }
   }
+
   .ui-setting-row > :first-child > p:first-child {
     font-size: var(--bod-type-navigation);
     font-weight: var(--bod-type-semibold);
   }
+
   .ui-setting-row .field-description {
     margin-block-start: var(--bod-space-1);
   }
+
   @container settings (min-width: 38rem) {
     .ui-setting-row {
       grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.8fr);
       gap: var(--section-gap);
     }
   }
+
   .ui-setting-list .switch-field {
     min-block-size: var(--bod-layout-touch);
     gap: var(--bod-space-3);
     overflow-wrap: anywhere;
   }
+
   .ui-setting-list .switch-field > div {
     align-self: stretch;
     display: flex;
     flex-direction: column;
     justify-content: center;
   }
+
   .ui-setting-list .switch-field label:only-child {
     display: flex;
     align-items: center;

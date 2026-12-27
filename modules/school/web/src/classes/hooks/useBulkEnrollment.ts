@@ -30,6 +30,7 @@ export interface EnrollmentContext {
   date?: string;
   target?: string;
 }
+
 export function useBulkEnrollment(context: EnrollmentContext = {}) {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
@@ -215,4 +216,5 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
     pending: preview.isPending || assign.isPending,
   };
 }
+
 export type EnrollmentModel = ReturnType<typeof useBulkEnrollment>;

@@ -29,6 +29,7 @@ export function AssignmentBoardPlaceholder() {
     </Panel>
   );
 }
+
 export function AssignmentsLoadingView() {
   const { t } = useTranslation("assignments");
   const [selected] = useQueryValue("assignment");

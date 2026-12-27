@@ -17,6 +17,7 @@ const user = {
   first_name: "Eliáš",
   permissions: [],
 } as unknown as User;
+
 function setup() {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -24,6 +25,7 @@ function setup() {
   );
   return renderHook(() => useProfileSettings(), { wrapper });
 }
+
 beforeEach(() => useAuthStore.getState().setSessionUser(user));
 afterEach(cleanup);
 it("does not replace an unsaved field when the same account refreshes in the background", () => {

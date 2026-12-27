@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useClassbookCommand } from "../workspace/hooks/useClassbookCommand";
 
 const path = "/api/v1/classbook/teacher-delegations";
+
 export function useDelegationChoices(enabled: boolean) {
   return useQuery({
     queryKey: ["classbook", "delegation-choices"],
@@ -34,6 +35,7 @@ export function useDelegationChoices(enabled: boolean) {
     },
   });
 }
+
 export const useDelegations = () =>
   usePagedRows(
     (offset) => ({
@@ -49,6 +51,7 @@ export const useDelegations = () =>
     }),
     20,
   );
+
 export function useDelegationActions() {
   const command = useClassbookCommand();
   return {

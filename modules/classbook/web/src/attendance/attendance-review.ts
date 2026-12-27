@@ -37,6 +37,7 @@ export const deadlineFilters = [
   "reminder_due",
   "escalation_due",
 ] as const;
+
 export function serverReviewFilter(filter: string): AttendanceReviewFilter {
   if (filter === "unresolved") return "awaiting_submission";
   if (deadlineFilters.some((value) => value === filter)) return filter as AttendanceReviewFilter;

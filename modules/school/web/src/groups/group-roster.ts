@@ -30,6 +30,7 @@ export interface StudentRosterRow extends GroupStudent {
   groupIds: string[];
   enrollments: { classId: string; specializationId: string }[];
 }
+
 export interface StudentRosterFilters {
   search: string;
   classId: string;
@@ -39,6 +40,7 @@ export interface StudentRosterFilters {
   status: string;
   selectedOnly: boolean;
 }
+
 export function buildStudentRoster(
   students: (GroupStudent | StudentAccount)[],
   context: GroupContext,
@@ -79,6 +81,7 @@ export function buildStudentRoster(
     };
   });
 }
+
 export function filterStudentRoster(
   rows: StudentRosterRow[],
   filters: StudentRosterFilters,
@@ -108,6 +111,7 @@ export function filterStudentRoster(
       (!filters.selectedOnly || selected.includes(row.id)),
   );
 }
+
 export function alphabeticalGroupCounts(studentCount: number, groupCount: number) {
   return Array.from(
     { length: groupCount },

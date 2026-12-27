@@ -4,6 +4,7 @@ type Event = Pick<
   StudyEventRead,
   "id" | "event_type" | "effective_on" | "superseded" | "student_id" | "institution_id"
 >;
+
 type Link = {
   start?: string;
   months?: { full: number; touched: number; total?: number; overLimit: boolean };

@@ -8,17 +8,21 @@
     border-radius: var(--radius-panel);
     background: var(--color-surface-100);
   }
+
   .visual-phase[data-tone="1"] {
     background: var(--color-surface-200);
   }
+
   .visual-phase[data-tone="2"] {
     background: var(--color-surface-300);
   }
+
   .visual-ribbon {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: var(--bod-space-2);
   }
+
   .visual-cycle-track {
     display: flex;
     align-items: stretch;
@@ -26,11 +30,13 @@
     overflow-x: auto;
     padding: var(--bod-space-1) 0 var(--bod-space-3);
   }
+
   .visual-cycle-step {
     min-width: 190px;
     flex: 1;
     position: relative;
   }
+
   .visual-cycle-step + .visual-cycle-step::before {
     content: "→";
     position: absolute;
@@ -38,9 +44,11 @@
     top: 35%;
     color: var(--color-muted-foreground);
   }
+
   .bell-day {
     container: bell-day / inline-size;
   }
+
   .bell-period {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr) auto;
@@ -50,24 +58,29 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
+
   .bell-period > span:nth-child(n + 3) {
     font-size: var(--bod-type-small);
     color: var(--color-text-secondary);
   }
+
   @container bell-day (max-width: 46rem) {
     .bell-period {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
     }
+
     .bell-period > :nth-child(5) {
       grid-column: 1 / -1;
     }
   }
+
   .visual-calendar {
     container: month / inline-size;
     display: grid;
     gap: var(--bod-space-2);
     min-inline-size: 0;
   }
+
   .visual-calendar-row {
     display: grid;
     grid-template-columns: minmax(8rem, 1.5fr) repeat(7, minmax(0, 1fr));
@@ -75,6 +88,7 @@
     text-align: center;
     font-size: var(--bod-type-small);
   }
+
   .visual-calendar-labels,
   .visual-calendar-week > span,
   .visual-calendar-weekday,
@@ -82,6 +96,7 @@
     font-size: var(--bod-type-caption);
     color: var(--color-text-secondary);
   }
+
   .visual-calendar-week {
     display: flex;
     flex-direction: column;
@@ -90,9 +105,11 @@
     overflow-wrap: anywhere;
     min-inline-size: 0;
   }
+
   .visual-calendar-weekday {
     display: none;
   }
+
   .visual-calendar-day {
     display: flex;
     flex-direction: column;
@@ -107,58 +124,71 @@
     border: 1px solid var(--theme-border-subtle);
     border-radius: var(--radius-control);
   }
+
   .visual-calendar-day[data-outside="true"] {
     color: var(--color-text-secondary);
     border-color: transparent;
   }
+
   .visual-calendar-day[data-off="true"] {
     background: var(--color-surface-200);
   }
+
   .visual-calendar-day[data-exception] {
     outline: 1px solid var(--color-muted-foreground);
     outline-offset: -1px;
   }
+
   .visual-calendar-day[aria-current="date"] strong {
     color: var(--color-primary-accessible);
     text-decoration: underline;
     text-underline-offset: 0.25em;
   }
+
   @container month (max-width: 41rem) {
     .visual-calendar-row {
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: var(--bod-space-1);
     }
+
     .visual-calendar-week {
       grid-column: 1 / -1;
       flex-direction: row;
       justify-content: space-between;
       gap: var(--bod-space-2);
     }
+
     .visual-calendar-labels > :first-child {
       display: none;
     }
+
     .visual-calendar-day {
       padding: var(--bod-space-1);
       min-height: var(--bod-layout-touch);
     }
   }
+
   @container month (max-width: 25rem) {
     .visual-calendar-row {
       gap: 0;
     }
   }
+
   @container month (max-width: 19.5rem) {
     .visual-calendar-labels {
       display: none;
     }
+
     .visual-calendar-row {
       gap: var(--bod-space-1);
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+
     .visual-calendar-weekday {
       display: block;
     }
   }
+
   .visual-calendar-month {
     display: grid;
     align-items: center;
@@ -166,9 +196,11 @@
     max-inline-size: 100%;
     gap: var(--bod-space-1);
   }
+
   .visual-cycle-preview {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   }
+
   .visual-cycle-preview .visual-phase {
     flex-direction: row-reverse;
     align-items: center;

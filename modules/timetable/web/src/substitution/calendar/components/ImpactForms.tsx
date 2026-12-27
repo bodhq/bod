@@ -16,6 +16,7 @@ import { useState } from "react";
 import { impactLimits, impactReason, useEventImpactActions, useSelectionPreview } from "../api";
 
 export type ImpactSelection = Omit<ApplyTeachingImpact, "command_id" | "reason">;
+
 export interface SelectedImpactSummary {
   key: string;
   title: string;

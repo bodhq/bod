@@ -56,6 +56,7 @@ import { WeekChanges } from "./WeekChanges";
 const empty: ScheduleLesson[] = [];
 const noExtras: ExtraPublicRead[] = [];
 type Model = ReturnType<typeof useScheduleWorkspace>;
+
 export function ScheduleBoard({ model }: { model: Model }) {
   const { t, i18n } = useTranslation("timetable");
   const {

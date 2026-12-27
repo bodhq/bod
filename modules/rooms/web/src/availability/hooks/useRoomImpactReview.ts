@@ -10,6 +10,7 @@ export type ImpactConfirmation = Pick<
   RoomImpactPreview,
   "starts_at" | "ends_at" | "preview_revision"
 >;
+
 type Period = Pick<RoomImpactRequest, "starts_at" | "ends_at">;
 
 function validPeriod(start: unknown, end: unknown): Period | null {

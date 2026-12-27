@@ -2,6 +2,7 @@ import { usePagedRows } from "@bod/core";
 import { useEffect, useState } from "react";
 
 import { registryQueries } from "../../api";
+
 export function useRegistryAccounts() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");

@@ -18,6 +18,7 @@ afterEach(() => {
 const events = [
   { event_type: "started" as const, source_reference: "test", effective_on: "2026-09-01" },
 ];
+
 function mount() {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -36,6 +37,7 @@ function mount() {
   expect(preview).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Ověřit na serveru školy"));
 }
+
 it("sends only the confirmed preview revision and requires another check after rejection", async () => {
   preview.mockResolvedValue({
     confirmation_available: true,

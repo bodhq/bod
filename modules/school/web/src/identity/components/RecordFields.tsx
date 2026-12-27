@@ -8,11 +8,13 @@ import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 export function emptyValue(field: Field): IdentityValueWritable {
   return { kind: field === "legal_name" ? "legal_name" : "assigned", value: "" };
 }
+
 export function complete(value: IdentityValueWritable) {
   if (value.kind === "unassigned") return true;
   const input = value.value?.trim() ?? "";
   return value.kind === "legal_name" ? /^[^\d\p{Cc}]{1,300}$/u.test(input) : validPersonalId(input);
 }
+
 // pro upravu jednoho udaje podle typu, pro citlive hodnoty respektuj opravneni.
 export function ValueEditor({
   field,
@@ -95,6 +97,7 @@ export function RecordSummary({ record }: { record: FieldRead }) {
     </Stack>
   );
 }
+
 // pro shrnuti zadosti, hodnoty puvodniho zaznamu zobraz oddelene.
 export function RequestSummary({ item }: { item: CorrectionRead }) {
   const { t } = useTranslation("school");
@@ -117,9 +120,11 @@ export function RequestSummary({ item }: { item: CorrectionRead }) {
     </>
   );
 }
+
 export function isOpen(item: CorrectionRead) {
   return item.status === "submitted" || item.status === "needs_information";
 }
+
 // pri selhani prikazu, zachovej rozepsana data k oprave.
 export function CommandError({ error }: { error: unknown }) {
   const { t } = useTranslation("school");

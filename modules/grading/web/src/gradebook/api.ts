@@ -8,6 +8,7 @@ import type {
 } from "@bod/api-client";
 
 import { useCollectionSeries, useDomainCommand } from "@bod/core";
+
 export const useGradeHistory = (id: string, enabled = true) =>
   useCollectionSeries<GradeHistoryRead>(
     "grading",
@@ -15,6 +16,7 @@ export const useGradeHistory = (id: string, enabled = true) =>
     {},
     enabled,
   );
+
 export function useGradeActions() {
   const command = useDomainCommand("grading");
   return {

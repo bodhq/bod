@@ -7,6 +7,7 @@ import { useRef } from "react";
 
 type Studio = ReturnType<typeof useTimetableStudio>;
 type Source = { kind: "entry" | "assignment"; id: unknown; revision: string; week: unknown };
+
 export function useLessonDrag(
   studio: Studio,
   enabled: boolean,

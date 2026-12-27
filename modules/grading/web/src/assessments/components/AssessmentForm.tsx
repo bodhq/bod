@@ -33,6 +33,7 @@ import {
 } from "./GradeWeight";
 
 const kinds = ["written", "oral", "practical", "project", "other"] as const;
+
 export function useAssessmentKind() {
   const { t } = useTranslation("grading");
   return (value: string) => {

@@ -5,14 +5,17 @@
     overflow-wrap: anywhere;
     padding-block: var(--bod-space-2);
   }
+
   .ui-loading {
     min-width: 0;
     width: 100%;
   }
+
   .ui-loading-placeholder {
     display: grid;
     min-width: 0;
   }
+
   .ui-loading[data-layout="inline"] {
     display: inline-block;
     width: 6rem;

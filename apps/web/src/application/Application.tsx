@@ -39,6 +39,7 @@ function Protected() {
     </ModuleProvider>
   );
 }
+
 function AgendaRoutes({ onEnrollment }: { onEnrollment: (codes: string[]) => void }) {
   const { t } = useTranslation("application");
   const modules = useModules();

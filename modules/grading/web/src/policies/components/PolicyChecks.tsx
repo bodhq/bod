@@ -82,6 +82,7 @@ export function PolicyChecks({ policy }: { policy: PolicyDraftRead }) {
     </DetailSection>
   );
 }
+
 function ConstraintForm({ policy, onClose }: { policy: PolicyDraftRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
   const command = useDomainCommand("grading");

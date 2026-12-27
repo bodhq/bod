@@ -38,6 +38,7 @@ const actionKeys = {
   reject: "assignmentRequests.reject",
   withdraw: "assignmentRequests.withdraw",
 } as const;
+
 // pro vstup do zadosti o vyuku, zachovej navrat do planu.
 export function AssignmentRequestsButton() {
   const { t } = useTranslation("timetable");
@@ -60,6 +61,7 @@ export function AssignmentRequestsButton() {
     </>
   );
 }
+
 // pro zadosti k vyuce v planu, odlis je od suplovani.
 export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation("timetable");
@@ -224,6 +226,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
     </Panel>
   );
 }
+
 function DecideRequest({
   value,
   onClose,

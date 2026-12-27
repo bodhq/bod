@@ -29,6 +29,7 @@ import { useState } from "react";
 
 import { useAssignmentActions, useSubmissionHistory } from "../../workflow/hooks/useAssignments";
 import { SubmissionAttempts } from "../components/SubmissionAttempts";
+
 export function SubmissionDetail({
   submission,
   assignmentTitle,
@@ -195,6 +196,7 @@ export function SubmissionDetail({
     </Stack>
   );
 }
+
 function FeedbackForm({
   submission,
   returnable,

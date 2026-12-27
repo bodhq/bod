@@ -15,6 +15,7 @@ import { apiClient, apiData, i18n, request } from "@bod/core";
 import { queryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 const base = "/api/v1/communication";
+
 export function usePendingNotices(enabled: boolean) {
   return useInfiniteQuery({
     enabled,
@@ -28,6 +29,7 @@ export function usePendingNotices(enabled: boolean) {
     getNextPageParam: (page) => page.next_before_sequence ?? undefined,
   });
 }
+
 export function useAcknowledge(id: string) {
   const client = useQueryClient();
   return useMutation({
@@ -36,6 +38,7 @@ export function useAcknowledge(id: string) {
     onSuccess: () => client.invalidateQueries({ queryKey: ["communication"] }),
   });
 }
+
 export const acknowledgements = (id: string) =>
   queryOptions({
     queryKey: ["communication", "acknowledgements", id],
@@ -45,12 +48,14 @@ export const acknowledgements = (id: string) =>
         signal,
       }),
   });
+
 export const channelWork = (id: string) =>
   queryOptions({
     queryKey: ["communication", "channel-work", id],
     queryFn: ({ signal }) =>
       request<ChannelWork[]>("GET", `${base}/channels/${id}/work`, { signal }),
   });
+
 export function useSharedItems(id: string, kind: SharedItem["kind"] | "", q: string) {
   return useInfiniteQuery({
     queryKey: ["communication", "shared", id, kind, q],
@@ -64,6 +69,7 @@ export function useSharedItems(id: string, kind: SharedItem["kind"] | "", q: str
     getNextPageParam: (page) => page.next_offset ?? undefined,
   });
 }
+
 export async function previewMessageAttachments(
   conversation: string,
   body: AttachmentRequest,

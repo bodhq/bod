@@ -35,6 +35,7 @@ export function AssignmentsView() {
     </FormNavigation>
   );
 }
+
 function AssignmentWorkspace() {
   const navigate = useFormNavigation();
   const { t } = useTranslation("assignments");

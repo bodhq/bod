@@ -2,11 +2,13 @@
   body:has(.ui-drag-preview) .ui-tooltip-positioner {
     visibility: hidden;
   }
+
   [data-drag-source] {
     user-select: none;
     -webkit-user-select: none;
     cursor: var(--cursor-grab, grab);
   }
+
   .ui-drag-handle {
     display: inline-flex;
     position: relative;
@@ -19,9 +21,11 @@
     color: var(--color-muted-foreground);
     cursor: var(--cursor-grab, grab);
   }
+
   .ui-drag-handle[data-touch-only] {
     display: none;
   }
+
   @media (any-pointer: coarse) {
     .ui-drag-handle,
     .ui-drag-handle[data-touch-only] {
@@ -30,6 +34,7 @@
       min-block-size: var(--bod-layout-touch);
     }
   }
+
   .ui-drag-preview {
     position: fixed;
     inset: 0 auto auto 0;
@@ -47,15 +52,18 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+
   .ui-drop-target {
     border-radius: var(--radius-control);
     padding: var(--bod-space-3);
     background: var(--theme-surface-100);
   }
+
   body:has(.ui-drag-preview) .ui-drop-target {
     outline: 1px dashed var(--color-primary-accessible);
     outline-offset: -1px;
   }
+
   body:has(.ui-drag-preview) .ui-drop-target[data-drop="ready"] {
     background: var(--selection-background);
     outline: 2px solid var(--color-primary-accessible);

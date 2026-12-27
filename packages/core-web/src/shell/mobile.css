@@ -3,12 +3,15 @@
     .app-shell {
       grid-template-columns: minmax(0, 1fr);
     }
+
     .app-shell-content {
       container: mobile-shell / inline-size;
     }
+
     .app-shell > .app-sidebar {
       display: none;
     }
+
     .mobile-shell-header {
       display: flex;
       flex-shrink: 0;
@@ -21,14 +24,17 @@
         max(var(--mobile-header-inset), var(--bod-safe-left));
       background: var(--surface-toolbar);
     }
+
     .mobile-shell-navigation:empty,
     .module-topbar:has(> .responsive-navigation[data-in-header]:only-child) {
       display: none;
     }
+
     .mobile-shell-navigation:not(:empty) {
       min-width: 0;
       flex: 1;
     }
+
     .mobile-shell-navigation .responsive-navigation-toggle {
       display: flex;
       max-width: 100%;
@@ -43,6 +49,7 @@
       min-width: 0;
       text-align: start;
     }
+
     .mobile-shell-navigation .responsive-navigation-toggle .nav-label {
       white-space: nowrap;
       overflow: hidden;
@@ -50,6 +57,7 @@
       text-align: start;
       line-height: var(--leading-compact);
     }
+
     .mobile-shell-title {
       flex: 1;
       padding-inline: var(--bod-space-1);
@@ -62,9 +70,11 @@
       letter-spacing: var(--bod-tracking-heading);
       font-weight: var(--bod-type-semibold);
     }
+
     .mobile-shell-header:has(.mobile-shell-navigation:not(:empty)) .mobile-shell-title {
       display: none;
     }
+
     .mobile-shell-account.nav-link {
       flex-shrink: 0;
       justify-content: center;
@@ -72,30 +82,37 @@
       min-height: var(--bod-layout-touch);
       padding: 0;
     }
+
     .module-topbar {
       --bar-gutter: var(--bod-space-3);
     }
   }
+
   @container mobile-shell (18rem <= width < 23rem) {
     .mobile-shell-header {
       gap: var(--bod-space-1);
       --mobile-header-inset: var(--bod-space-1);
     }
+
     .mobile-shell-navigation .responsive-navigation-toggle {
       font-size: var(--bod-type-small);
     }
   }
+
   @container mobile-shell (width < 18rem) {
     .mobile-shell-header {
       flex-wrap: wrap;
     }
+
     .mobile-shell-navigation .responsive-navigation-toggle {
       width: 100%;
       justify-content: space-between;
     }
+
     .mobile-shell-header > :first-child {
       margin-inline-end: auto;
     }
+
     .mobile-shell-navigation:not(:empty),
     .mobile-shell-title {
       order: 1;
@@ -104,6 +121,7 @@
       padding-block-end: var(--bod-space-2);
     }
   }
+
   .mobile-shell-header .sidebar-notifications {
     min-width: var(--bod-layout-touch);
     padding: 0;

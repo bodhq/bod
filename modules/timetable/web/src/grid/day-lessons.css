@@ -3,9 +3,11 @@
     position: relative;
     min-width: 0;
   }
+
   .timetable-agenda-time-range time:first-child {
     font-weight: var(--bod-type-medium);
   }
+
   .timetable-grid td[data-current-cell] > .timetable-cell-content,
   .timetable-board[data-workspace] .timetable-agenda li[data-current-cell] .timetable-agenda-cell {
     position: relative;
@@ -13,12 +15,14 @@
     box-shadow: inset 0 0 0 1px var(--selection-border);
     border-radius: var(--radius-group);
   }
+
   .timetable-agenda .timetable-lesson-content {
     padding-inline: var(--bod-space-4);
     gap: var(--bod-space-1);
     align-items: stretch;
     overflow-wrap: anywhere;
   }
+
   .timetable-agenda .timetable-lesson-name,
   .timetable-agenda .timetable-shared-subject,
   .timetable-agenda .timetable-lesson-subject strong {
@@ -27,44 +31,55 @@
     line-height: var(--leading-compact);
     letter-spacing: normal;
   }
+
   .timetable-agenda .timetable-lesson-subject:has(.timetable-lesson-name) strong {
     display: none;
   }
+
   .timetable-agenda .timetable-shared-subject {
     padding: var(--bod-space-3) var(--bod-space-4) var(--bod-space-1);
     text-align: start;
   }
+
   .timetable-agenda .timetable-context-room {
     order: 1;
     margin-inline-start: auto;
   }
+
   .timetable-agenda .timetable-context-group {
     font-weight: var(--bod-type-semibold);
     color: var(--color-text-primary);
   }
+
   .timetable-agenda .timetable-lesson-status {
     order: 2;
   }
+
   .timetable-agenda [data-shared] .timetable-lesson-content {
     padding-block: var(--bod-space-1);
   }
+
   .timetable-agenda .timetable-context-label,
   .timetable-agenda .timetable-teacher-name {
     white-space: normal;
     overflow-wrap: anywhere;
   }
+
   .timetable-agenda [data-split] .timetable-lesson-context {
     display: grid;
     grid-template-columns: minmax(0, 1fr) fit-content(45%);
     gap: 0 var(--bod-space-2);
     line-height: var(--leading-compact);
   }
+
   .timetable-agenda [data-split] .timetable-lesson-context > * {
     grid-column: 1;
   }
+
   .timetable-agenda [data-split] .timetable-lesson-context .timetable-context-room {
     grid-area: 1 / 2 / span 2;
   }
+
   @container agenda (min-width: 32rem) {
     .timetable-agenda [data-split] .timetable-cell-lessons {
       display: grid;
@@ -72,23 +87,28 @@
       gap: var(--bod-space-2);
       overflow: clip;
     }
+
     .timetable-agenda [data-shared] .timetable-cell-lessons {
       padding-block-end: var(--bod-space-2);
     }
   }
+
   @container agenda (min-width: 36rem) {
     .timetable-agenda-time strong {
       font-size: var(--bod-type-body);
     }
+
     .timetable-agenda-time-range {
       font-size: var(--bod-type-small);
       white-space: nowrap;
     }
+
     .timetable-agenda
       :is(.timetable-lesson-name, .timetable-shared-subject, .timetable-lesson-subject strong) {
       font-size: var(--bod-type-emphasis);
     }
   }
+
   @container agenda (min-width: 44rem) {
     .timetable-agenda .timetable-cell-stack[data-shared],
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-content {
@@ -98,81 +118,101 @@
       gap: 0;
       padding: 0;
     }
+
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-subject,
     .timetable-agenda .timetable-shared-subject {
       padding: var(--bod-space-4);
     }
+
     .timetable-agenda [data-shared] .timetable-cell-lessons {
       padding-block: 0;
       align-self: stretch;
     }
+
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-context {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr);
       padding: var(--bod-space-4);
       column-gap: var(--bod-space-4);
     }
+
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-context-group {
       grid-area: 1 / 1;
     }
+
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-teacher {
       grid-area: 1 / 2;
     }
+
     .timetable-agenda:not(:has(.timetable-lesson-teacher))
       .timetable-cell-stack:not([data-split])
       .timetable-context-group {
       grid-column: 1 / 3;
     }
+
     .timetable-agenda:not(:has(.timetable-context-group))
       .timetable-cell-stack:not([data-split])
       .timetable-lesson-teacher {
       grid-column: 1 / 3;
     }
+
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-context-room {
       grid-area: 1 / 3;
     }
+
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-status {
       grid-column: 1 / -1;
     }
+
     .timetable-agenda .timetable-empty {
       padding-inline: var(--bod-space-4);
     }
+
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-context,
     .timetable-agenda [data-split] .timetable-lesson-context {
       font-size: var(--bod-type-body);
     }
   }
+
   @container agenda (max-width: 32rem) {
     .timetable-agenda {
       padding-inline-end: var(--bod-space-2);
     }
+
     .timetable-agenda .timetable-lesson-content,
     .timetable-agenda .timetable-shared-subject {
       padding-inline: var(--bod-space-3);
     }
+
     .timetable-agenda [data-shared] .timetable-cell-lessons {
       padding-block-end: var(--bod-space-1);
     }
   }
+
   .timetable-agenda > li[data-current-cell] .timetable-agenda-time strong {
     color: var(--selection-text);
   }
+
   @container agenda (max-width: 32rem) {
     .timetable-board[data-workspace] .timetable-agenda > li {
       grid-template-columns: 5rem minmax(0, 1fr);
     }
+
     .timetable-agenda-time-range time {
       display: block;
     }
+
     .timetable-agenda-time-range span {
       display: none;
     }
   }
+
   @container agenda (max-width: 17rem) {
     .timetable-agenda > li,
     .timetable-board[data-workspace] .timetable-agenda > li {
       grid-template-columns: minmax(0, 1fr);
     }
+
     .timetable-agenda-time {
       flex-direction: row;
       justify-content: space-between;
@@ -180,6 +220,7 @@
       gap: var(--bod-space-1);
       padding-inline: var(--bod-space-3);
     }
+
     .timetable-agenda-time-range time,
     .timetable-agenda-time-range span {
       display: inline;

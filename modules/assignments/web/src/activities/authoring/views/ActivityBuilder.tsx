@@ -30,6 +30,7 @@ const questionBounds = zCreateActivity.shape.questions.toJSONSchema();
 const optionText = zQuestion.shape.correct_option.unwrap().unwrap();
 const attemptBounds = zCreateActivity.shape.max_attempts.unwrap().unwrap();
 type QuestionDraft = { id: string; prompt: string; options: string[]; correct: number };
+
 const newQuestion = (source?: QuestionDraft): QuestionDraft => ({
   prompt: "",
   options: Array.from({ length: optionBounds.minItems ?? 0 }, () => ""),
@@ -37,6 +38,7 @@ const newQuestion = (source?: QuestionDraft): QuestionDraft => ({
   ...source,
   id: `q_${crypto.randomUUID().replaceAll("-", "")}`,
 });
+
 const optionsOf = (values: string[]) => values.map((value) => value.trim());
 
 // pro tvorbu aktivity, spusteni ponech v samostatnem kroku.

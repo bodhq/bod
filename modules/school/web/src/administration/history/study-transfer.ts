@@ -67,6 +67,7 @@ export function parseTransfer(text: string, student: string, institution: string
 function slot(row: Pick<TransferEvent, "effective_on" | "event_type">) {
   return `${row.effective_on}|${row.event_type}`;
 }
+
 function sameValues(a: TransferEvent, b: StudyEventRead) {
   return (
     a.source_reference === b.source_reference?.trim() &&

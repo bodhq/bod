@@ -18,6 +18,7 @@ vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi
 function Accounts() {
   return <AccountsPanel model={useAccessManagement()} />;
 }
+
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider
@@ -31,6 +32,7 @@ function wrapper({ children }: { children: ReactNode }) {
     </QueryClientProvider>
   );
 }
+
 beforeEach(() => {
   apiClient.setConfig({ baseUrl: "http://api:8000" });
   useAuthStore.setState({

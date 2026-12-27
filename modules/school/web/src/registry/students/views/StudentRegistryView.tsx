@@ -49,6 +49,7 @@ import {
   studentAccountLabel,
   unconfirmedAccount,
 } from "../identity";
+
 export function StudentRegistryView() {
   const { t } = useTranslation("school");
   const can = usePermissions();

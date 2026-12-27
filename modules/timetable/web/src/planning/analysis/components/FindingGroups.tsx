@@ -10,6 +10,7 @@ type FindingGroup<T> = {
   status?: ReactNode;
   action?: ReactNode;
 };
+
 const pageSize = 10;
 
 // pro seskupene nalezy kontroly, zachovej cestu k dotcenym hodinam.

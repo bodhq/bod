@@ -18,10 +18,12 @@
       opacity var(--bod-motion-control),
       transform var(--bod-motion-control) var(--bod-easing-settle);
   }
+
   .ui-count-indicator[data-muted="true"] {
     color: var(--color-text-secondary);
     background: var(--theme-surface-hover);
   }
+
   @starting-style {
     .ui-count-indicator {
       opacity: 0;
@@ -36,9 +38,11 @@
     gap: 0.375em;
     min-width: 0;
   }
+
   .ui-badge-group:empty {
     display: none;
   }
+
   .ui-badge {
     --badge-ink: var(--color-text-secondary);
     --badge-tint: 8%;
@@ -61,37 +65,46 @@
     white-space: nowrap;
     vertical-align: middle;
   }
+
   :root[data-high-contrast="true"] .ui-badge[data-variant="soft"] {
     border-color: currentColor;
   }
+
   .ui-badge-label {
     min-width: 0;
     overflow-wrap: anywhere;
     white-space: normal;
   }
+
   .ui-badge[data-variant="plain"] {
     padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
   }
+
   .ui-badge-icon {
     display: inline-flex;
     flex: 0 0 auto;
   }
+
   .ui-badge-icon svg {
     width: 1em;
     height: 1em;
   }
+
   .ui-badge[data-tone="success"] {
     --badge-ink: var(--status-success);
   }
+
   .ui-badge[data-tone="warning"] {
     --badge-ink: var(--status-warning);
   }
+
   .ui-badge[data-tone="danger"] {
     --badge-ink: var(--status-destructive);
   }
+
   .ui-badge[data-tone="info"] {
     --badge-ink: var(--status-info);
   }

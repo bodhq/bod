@@ -39,6 +39,7 @@ import {
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 
 const scope = "school-administration";
+
 const list = <T>(path: string, query: Record<string, string>, signal: AbortSignal) =>
   collectPages(
     (offset, limit) =>

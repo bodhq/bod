@@ -16,11 +16,13 @@ import { collectPages, request, useCommandSender } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
 
 const path = "/api/v1/grading";
+
 const pages = <T>(url: string, query: Record<string, string>, signal: AbortSignal) =>
   collectPages(
     (offset, limit) => request<T[]>("GET", url, { signal, query: { ...query, offset, limit } }),
     signal,
   );
+
 export const academicQueries = {
   course: (
     grade: Pick<GradeRead, "group_id" | "subject_id" | "period_from" | "period_to" | "graded_on">,
@@ -163,6 +165,7 @@ export const academicQueries = {
         ),
     }),
 };
+
 export function useAcademicActions() {
   const { send } = useCommandSender("grading", path);
   return {

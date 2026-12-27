@@ -3,6 +3,7 @@ import type { ExcuseDetail } from "@bod/api-client";
 import { Button, ErrorState, Stack, useConfirm, usePermissions, useTranslation } from "@bod/core";
 
 import { useNoticeActions } from "../api";
+
 export function CloseNotice({
   request,
   onClosed,

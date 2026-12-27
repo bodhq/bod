@@ -5,19 +5,23 @@
       inset: auto;
       grid-template-rows: minmax(0, 1fr);
     }
+
     .mobile-shell-header {
       position: sticky;
       top: 0;
       z-index: var(--layer-sticky);
     }
+
     /* pod listu safari muze zajet obsah dokumentu, vnitrni posuv konci u jejiho okraje */
     .mobile-navigation.app-dialog {
       background-color: var(--surface-navigation);
     }
+
     @media (display-mode: browser) {
       :root:has(.app-shell):has(dialog:modal) {
         overflow: hidden;
       }
+
       .app-shell:not(:has(.ui-master-detail[data-fill="true"])) {
         height: auto;
         min-height: 100dvh;
@@ -25,12 +29,14 @@
         overflow: visible;
         overflow-x: clip;
       }
+
       .app-shell:where(:not(:has(.ui-master-detail[data-fill="true"]))) > .app-sidebar {
         position: sticky;
         top: var(--rail-inset);
         align-self: start;
         height: calc(100dvh - 2 * var(--rail-inset));
       }
+
       .app-shell:not(:has(.ui-master-detail[data-fill="true"])) .app-main {
         --shell-top: max(var(--bod-safe-top), var(--mobile-bar-height, 0px));
         --page-scroll-start: var(--module-topbar-height);
@@ -38,6 +44,7 @@
         overflow: visible;
         scrollbar-gutter: auto;
       }
+
       /* na telefonu je nabidka jedinou plochou dokumentu, bez modalni vrstvy nad listou safari */
       @media (width < 768px) {
         :root:has(.mobile-navigation[open]),
@@ -45,23 +52,27 @@
         .app-shell:has(> .mobile-navigation[open]) {
           background: var(--surface-navigation);
         }
+
         .app-shell:has(> .mobile-navigation[open]) {
           height: auto;
           min-height: 100dvh;
           grid-template-rows: auto;
           overflow: clip;
         }
+
         .app-shell:has(> .mobile-navigation[open]) > .app-shell-content {
           position: absolute;
           inset: 0;
           pointer-events: none;
           overflow: clip;
         }
+
         .mobile-navigation.app-dialog {
           --drawer-layout: page;
           width: 100%;
           box-shadow: none;
         }
+
         .mobile-navigation.app-dialog[open] {
           position: relative;
           z-index: var(--layer-popup);
@@ -71,6 +82,7 @@
           max-height: none;
           overflow: visible;
         }
+
         .mobile-navigation[open] .app-sidebar {
           flex: 1 0 auto;
           overflow: visible;

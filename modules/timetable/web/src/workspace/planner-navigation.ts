@@ -42,6 +42,7 @@ export const phases = [
     ids: ["review"],
   },
 ] as const;
+
 export function reviewWorkspace(step: string, workspace?: string | null) {
   return step === "versions" && (workspace === "analysis" || workspace === "compare")
     ? workspace

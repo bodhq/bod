@@ -11,6 +11,7 @@ export const previewEnrollments = (body: EnrollmentTransferPreviewRequest) =>
   request<EnrollmentTransferPreview>("POST", "/api/v1/school/class-enrollments/bulk-preview", {
     body,
   });
+
 export function useEnrollmentCommand() {
   const command = useDomainCommand("module-records");
   return {

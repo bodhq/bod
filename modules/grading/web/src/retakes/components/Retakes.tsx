@@ -31,6 +31,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 const path = "/api/v1/grading/retake-plans";
+
 export function Retakes({ grade }: { grade: GradeRead }) {
   const { t } = useTranslation("grading");
   const list = useQuery({
@@ -119,6 +120,7 @@ export function Retakes({ grade }: { grade: GradeRead }) {
     </DetailSection>
   );
 }
+
 function RetakeForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
   const candidates = useCollectionSeries<GradeRead>("grading", "/api/v1/grading/grades", {
@@ -209,6 +211,7 @@ function RetakeForm({ grade, onClose }: { grade: GradeRead; onClose: () => void 
     </CommandForm>
   );
 }
+
 function RetakeDecision({ plan, onClose }: { plan: RetakePlanRead; onClose: () => void }) {
   const { t, i18n } = useTranslation("grading");
   const average = (value: number | string | null | undefined) =>

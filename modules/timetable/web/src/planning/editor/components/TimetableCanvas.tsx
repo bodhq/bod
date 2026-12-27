@@ -39,6 +39,7 @@ type Model = Omit<
   >,
   "assignments"
 > & { assignments: Row[] };
+
 // pro interaktivni rozvrh, posun omez na platno a zachovej pristup k nastrojum.
 export function TimetableCanvas({
   model,

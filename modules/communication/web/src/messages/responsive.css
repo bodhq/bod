@@ -3,72 +3,87 @@
   .communication-heading-avatar {
     display: none;
   }
+
   .communication-composer {
     padding-inline: var(--bod-space-2);
   }
+
   .communication-stream {
     padding-inline: var(--bod-space-1);
     scrollbar-gutter: auto;
   }
+
   .communication-message {
     padding-inline: var(--bod-space-1);
     gap: var(--bod-space-1);
   }
 }
+
 @container thread (width < 22rem) {
   .communication-jump-label {
     display: none;
   }
+
   .communication-timeline {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
   }
+
   .communication-jump {
     position: static;
     padding-inline: var(--bod-space-2);
     justify-content: flex-end;
   }
 }
+
 @container thread (width < 18rem) {
   .communication-message[data-chat="true"] {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .communication-message[data-chat="true"] .communication-message-avatar:not(:empty) {
     position: absolute;
     inset-inline-start: var(--bod-space-1);
     inset-block-start: var(--bod-space-2);
     z-index: 1;
   }
+
   .communication-message[data-chat="true"]:has(.communication-message-avatar:not(:empty))
     .communication-message-content
     > header {
     padding-inline-start: calc(max(2rem, var(--bod-layout-touch)) + var(--bod-space-2));
     min-block-size: max(2rem, var(--bod-layout-touch));
   }
+
   .communication-compose-line {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
     align-items: center;
   }
+
   .communication-compose-form {
     display: flex;
     grid-area: 1 / 1 / 2 / -1;
     min-inline-size: 0;
   }
+
   .communication-compose-line .communication-limit {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+
   .communication-compose-line > :last-child {
     grid-column: 3;
     justify-self: end;
   }
 }
+
 @container thread (width < 26rem) {
   .communication-quick-action {
     display: none;
   }
 }
+
 @media (hover: hover) and (pointer: fine) {
   @container thread (width >= 26rem) {
     .ui-popover:not([data-context-open]) .communication-touch-action {
@@ -76,6 +91,7 @@
     }
   }
 }
+
 @media (hover: none), (pointer: coarse) {
   .communication-quick-action {
     display: none;

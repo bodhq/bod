@@ -15,6 +15,7 @@ import { toast } from "../../ui/feedback/toast";
 export type MethodAction =
   | { kind: "add" | "link" | "unlink" | "approve" | "confirmLink" }
   | { kind: "remove"; key: KeySummary };
+
 export function useLinkedMethods(mfa: boolean) {
   const { t } = useTranslation();
   const client = useQueryClient();

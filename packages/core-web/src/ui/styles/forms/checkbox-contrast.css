@@ -8,19 +8,23 @@
       border-color: ButtonText;
       background: Canvas;
     }
+
     .ui-checkbox:checked,
     .ui-checkbox:indeterminate,
     .checkbox-field:hover .ui-checkbox:is(:checked, :indeterminate):not(:disabled) {
       border-color: Highlight;
       background: Highlight;
     }
+
     .ui-checkbox-mark {
       forced-color-adjust: none;
       stroke: HighlightText;
     }
+
     .ui-checkbox:focus-visible {
       outline-color: Highlight;
     }
+
     .ui-checkbox:disabled {
       border-color: GrayText;
     }

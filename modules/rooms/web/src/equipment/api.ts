@@ -17,6 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/rooms/equipment";
+
 export const useEquipmentTypes = () =>
   useQuery({
     queryKey: [...workspaceKey, "room-equipment-types"],
@@ -30,8 +31,10 @@ export const useEquipmentTypes = () =>
         signal,
       ),
   });
+
 export const useRoomEquipment = (roomId: string) =>
   useCollectionSeries<EquipmentRead>("module-records", `${path}/fixed`, { room_id: roomId });
+
 export function useEquipmentActions() {
   const command = useDomainCommand("module-records");
   return {

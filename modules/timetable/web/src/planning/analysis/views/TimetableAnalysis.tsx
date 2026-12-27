@@ -44,6 +44,7 @@ import { metricIdentity, useAnalysisReturn } from "../hooks/useAnalysisReturn";
 import { useTimetableAnalysis } from "../hooks/useTimetableAnalysis";
 
 type Model = ReturnType<typeof useTimetableAnalysis>;
+
 type AnalysisLabel = {
   [K in keyof typeof analysisCs]: (typeof analysisCs)[K] extends `${string}{{${string}` ? never : K;
 }[keyof typeof analysisCs];

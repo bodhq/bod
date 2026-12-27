@@ -29,6 +29,7 @@ function play(ctx: AudioContext | null, key: keyof typeof notes) {
     oscillator.stop(start + 0.36);
   });
 }
+
 export function useGameSound(cue: keyof typeof notes | "lobby", seconds: number) {
   const audio = useRef<AudioContext | null>(null);
   const [enabled, setEnabled] = useState(false);

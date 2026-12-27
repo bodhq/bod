@@ -176,6 +176,7 @@ const reasons = {
   calendar_occurrence_cancelled: "eventImpact.cancelled",
   calendar_event_not_active: "eventImpact.unavailable",
 } as const;
+
 export const impactReason = (code?: string) =>
   code && Object.hasOwn(reasons, code) ? reasons[code as keyof typeof reasons] : undefined;
 

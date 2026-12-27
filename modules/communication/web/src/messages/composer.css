@@ -8,6 +8,7 @@
   gap: var(--bod-space-1);
   max-height: max(64%, calc(var(--bod-layout-touch) + 2rem));
 }
+
 .communication-compose-extras {
   min-height: 0;
   overflow: auto;
@@ -17,13 +18,16 @@
   gap: var(--bod-space-1);
   scrollbar-width: thin;
 }
+
 .communication-compose-extras:empty {
   display: none;
 }
+
 .communication-compose-line {
   position: relative;
   flex: none;
 }
+
 .communication-limit {
   font-size: var(--bod-type-caption);
   color: var(--color-text-secondary);
@@ -35,14 +39,17 @@
   flex-basis: 100%;
   padding-inline: var(--bod-space-2);
 }
+
 .communication-compose-line:has(.communication-limit) {
   flex-wrap: wrap;
 }
+
 .communication-reply-draft > :first-child:not(svg) {
   flex: 1;
   min-inline-size: 0;
   justify-content: flex-start;
 }
+
 .communication-suggestions {
   margin: 0;
   min-width: 0;
@@ -58,6 +65,7 @@
   overscroll-behavior: contain;
   max-height: min(28dvh, 12rem);
 }
+
 .communication-compose-form {
   display: contents;
 }
@@ -72,10 +80,12 @@
   color: var(--color-text-secondary);
   font-size: var(--bod-type-small);
 }
+
 .communication-reply-context > span,
 .communication-reply-draft > span {
   flex: 1;
 }
+
 .communication-reply-draft {
   min-block-size: var(--bod-layout-touch);
   background: var(--theme-surface-200);
@@ -84,6 +94,7 @@
     opacity var(--bod-motion-control),
     translate var(--bod-motion-control) var(--bod-easing-enter);
 }
+
 @starting-style {
   .communication-reply-draft {
     opacity: 0;
@@ -99,6 +110,7 @@
     calc(var(--bod-layout-touch) + var(--bod-space-4));
   overflow-wrap: anywhere;
 }
+
 .communication-delivery {
   align-items: center;
 }

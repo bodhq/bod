@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { modules, resources } from "../fixtures/catalog";
 
 const all = () => true;
+
 const trail = (path: string, query: string, can = all, role = "admin") =>
   workspaceBreadcrumbs(path, new URLSearchParams(query), resources, can, role, modules);
 

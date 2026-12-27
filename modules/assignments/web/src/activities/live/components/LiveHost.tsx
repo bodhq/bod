@@ -247,6 +247,7 @@ function HostControls({
     </>
   );
 }
+
 function HostParticipants({ id, completed }: { id: string; completed: boolean }) {
   const { t } = useTranslation("assignments");
 

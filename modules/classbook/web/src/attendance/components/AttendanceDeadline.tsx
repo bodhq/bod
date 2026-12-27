@@ -56,6 +56,7 @@ export function AttendanceDeadline({
     </Stack>
   );
 }
+
 // pro upozorneni k terminum, zachovej textovy vyznam vedle barvy.
 export function DeadlineSignals({ record }: { record: DeadlineRecord }) {
   const { t } = useTranslation("classbook");

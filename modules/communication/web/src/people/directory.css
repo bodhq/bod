@@ -6,14 +6,17 @@
   margin-inline: calc(-1 * var(--bod-space-1));
   overscroll-behavior: contain;
 }
+
 .communication-start {
   container: start-chat / inline-size;
 }
+
 .communication-start .communication-recent {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
   gap: var(--bod-space-1);
 }
+
 .communication-recent-contact {
   display: grid;
   justify-items: center;
@@ -21,42 +24,50 @@
   gap: var(--bod-space-1);
   padding-block: var(--bod-space-2);
 }
+
 .communication-recent-contact .ui-avatar {
   width: var(--bod-layout-touch);
   height: var(--bod-layout-touch);
   margin-block-end: var(--bod-space-1);
 }
+
 .communication-recent-contact :is(strong, small) {
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 .communication-recent-contact strong {
   color: var(--color-text-primary);
   font-weight: var(--bod-type-semibold);
 }
+
 @container master-detail (max-width: 22rem) {
   .communication-create-group-label {
     display: none;
   }
 }
+
 .communication-start .communication-people-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: var(--bod-space-2);
 }
+
 .communication-start-group {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--bod-space-2);
 }
+
 @container start-chat (max-width: 32rem) {
   .communication-start-group {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
 .communication-person-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

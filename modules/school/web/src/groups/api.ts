@@ -54,6 +54,7 @@ export function membershipPreview(
     { body: selection, signal },
   );
 }
+
 export function useMembershipChange() {
   const command = useDomainCommand("module-records");
   return (id: string, selection: MembershipSelection, revision: string) => {

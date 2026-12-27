@@ -100,6 +100,7 @@ export function AttemptGradeLinks(props: AttemptGradingProps) {
     </Panel>
   );
 }
+
 function LinkedGrade({
   grade,
   onRemove,
@@ -140,6 +141,7 @@ function LinkedGrade({
     </RecordRow>
   );
 }
+
 function LinkForm({ context, onClose }: { context: AttemptGradingProps; onClose: () => void }) {
   const { t, i18n } = useTranslation("grading"),
     query = useQuery(attemptGradeQueries.grades(context));
@@ -214,6 +216,7 @@ function LinkForm({ context, onClose }: { context: AttemptGradingProps; onClose:
     </CommandForm>
   );
 }
+
 function UnlinkForm({
   grade,
   attempt,

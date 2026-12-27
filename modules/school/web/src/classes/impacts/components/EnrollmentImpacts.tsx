@@ -13,6 +13,7 @@ export interface EnrollmentImpactProps {
 export type ImpactView = ComponentType<EnrollmentImpactProps> & {
   canAccess: (can: ReturnType<typeof usePermissions>) => boolean;
 };
+
 export function EnrollmentImpacts({
   children,
   ...props

@@ -6,6 +6,7 @@ const escapeCalendar = (value: string) =>
     .replace(/\r\n|\r|\n/g, "\\n")
     .replaceAll(";", "\\;")
     .replaceAll(",", "\\,");
+
 const calendarTime = (value: string) => new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, "");
 
 // skladani radku respektuje 75 oktetu a nedeli vicebajtove znaky UTF-8
@@ -26,6 +27,7 @@ function fold(line: string) {
   }
   return result + current;
 }
+
 export function scheduleCalendar<T extends BoardLesson>(
   lessons: T[],
   description: (lesson: T) => string,

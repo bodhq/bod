@@ -23,6 +23,7 @@ import { PermanentTimetableSheet } from "./PermanentTimetableSheet";
 import { PublishedControls } from "./PublishedControls";
 
 type Props = PublishedSelection & { name: string; className?: string };
+
 export function ReadPermanentExport({ disabled, ...props }: Props & { disabled?: boolean }) {
   const { t } = useTranslation("timetable");
   const [open, setOpen] = useState(false);
@@ -41,6 +42,7 @@ export function ReadPermanentExport({ disabled, ...props }: Props & { disabled?:
     </>
   );
 }
+
 function ReadDialog({ name, className, onClose, ...selection }: Props & { onClose: () => void }) {
   const { t } = useTranslation("timetable");
   const user = useAuthUser();

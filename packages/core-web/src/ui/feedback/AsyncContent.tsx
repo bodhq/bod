@@ -7,6 +7,7 @@ import { SelectionList } from "../layout/SelectionList";
 import { ErrorState } from "./ErrorState";
 
 export type ContentValue<T> = { status: "loading" } | { status: "ready"; data: T };
+
 export type ContentState<T> =
   | { status: "loading" }
   | { status: "error"; error: unknown }

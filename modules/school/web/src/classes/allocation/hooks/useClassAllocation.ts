@@ -20,6 +20,7 @@ const newClass = (): PlannedClass => ({
   grade_level: 1,
   class_teacher_id: null,
 });
+
 export function useClassAllocation() {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
@@ -153,4 +154,5 @@ export function useClassAllocation() {
     pending: prepare.isPending || confirm.isPending,
   };
 }
+
 export type AllocationModel = ReturnType<typeof useClassAllocation>;

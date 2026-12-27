@@ -28,6 +28,7 @@ import { useState } from "react";
 import { Approval, ApprovedPolicies } from "../components/Approval";
 import { PolicyChecks } from "../components/PolicyChecks";
 import { PolicyForm } from "../components/PolicyForm";
+
 export function PoliciesView() {
   const { t } = useTranslation("grading");
   const can = usePermissions();

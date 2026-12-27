@@ -13,6 +13,7 @@ type Model = Pick<
   ReturnType<typeof useCycleSequence>,
   "phases" | "tone" | "locked" | "save" | "change" | "weeks"
 >;
+
 export function CyclePhaseTrack({ model }: { model: Model }) {
   useModuleTranslation("timetable");
   const { phases, tone, locked, save, change, weeks } = model;

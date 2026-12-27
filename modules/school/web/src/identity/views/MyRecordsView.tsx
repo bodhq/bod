@@ -69,6 +69,7 @@ export function MyRecordsView() {
     </ModuleLayout>
   );
 }
+
 function PersonalRecord({ student }: { student: MyRecord }) {
   const { t } = useTranslation("school");
   const fields = useQuery(records.fields(student.id));
@@ -148,6 +149,7 @@ function PersonalRecord({ student }: { student: MyRecord }) {
     </>
   );
 }
+
 function ReportForm({
   student,
   record,

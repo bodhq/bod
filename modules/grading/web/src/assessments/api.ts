@@ -25,6 +25,7 @@ import { useQuery } from "@tanstack/react-query";
 
 export const assessmentPath = "/api/v1/grading/assessments";
 export const useAssessments = () => useCollectionSeries<AssessmentRead>("grading", assessmentPath);
+
 export const useOutcomes = (id: string, staff: boolean) =>
   useQuery({
     queryKey: ["grading", "assessment-outcomes", id],
@@ -39,6 +40,7 @@ export const useOutcomes = (id: string, staff: boolean) =>
         signal,
       ),
   });
+
 export const usePublishedOutcomes = (id: string, enabled: boolean) =>
   useQuery({
     queryKey: ["grading", "published-outcomes", id],
@@ -48,6 +50,7 @@ export const usePublishedOutcomes = (id: string, enabled: boolean) =>
         signal,
       }),
   });
+
 export function useAssessmentRoster(assessment: AssessmentRead, enabled: boolean) {
   return usePageSeries(
     (offset) => ({
@@ -101,6 +104,7 @@ export function useAssessmentRoster(assessment: AssessmentRead, enabled: boolean
     },
   );
 }
+
 export function useAssessmentActions() {
   const command = useDomainCommand("grading");
   return {
@@ -127,22 +131,26 @@ export function useAssessmentActions() {
       }),
   };
 }
+
 export type BatchRequest =
   | { kind: "grades"; entries: BatchGradeEntry[] }
   | { kind: "outcomes"; entries: BatchOutcomeEntry[]; reason: string }
   | { kind: "publish-grades"; gradeIds: string[] }
   | { kind: "publish-outcomes"; outcomeIds: string[] };
+
 export const batchPaths = {
   grades: ["batch-preview", "batch-drafts"],
   outcomes: ["batch-outcomes-preview", "batch-outcomes"],
   "publish-grades": ["batch-publish-preview", "batch-publish"],
   "publish-outcomes": ["batch-outcomes-publish-preview", "batch-outcomes-publish"],
 } as const;
+
 export type BatchPreview =
   | BatchGradePreview
   | BatchOutcomePreview
   | BatchPublishPreview
   | OutcomePublicationPreview;
+
 export const batchBody = (batch: BatchRequest) =>
   batch.kind === "grades" || batch.kind === "outcomes"
     ? { entries: batch.entries }

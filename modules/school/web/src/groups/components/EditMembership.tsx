@@ -28,6 +28,7 @@ type Props = {
   context: GroupContext;
   students: ReturnType<typeof useGroupStudents>;
 };
+
 export function EditMembership(props: Props) {
   const { t } = useTranslation("school");
   const [show, toggle] = useState(false);
@@ -40,6 +41,7 @@ export function EditMembership(props: Props) {
     </>
   );
 }
+
 function Editor({ group, name, context, students, close }: Props & { close: () => void }) {
   const { t } = useTranslation("school");
   const day = today();

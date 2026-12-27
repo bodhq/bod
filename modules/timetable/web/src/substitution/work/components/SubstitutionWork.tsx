@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import { ExtraDetail } from "../../extra/components/ExtraDetail";
 import { useSubstitutionWork } from "../api";
+
 export function SubstitutionWork({ from, to }: { from: string; to: string }) {
   const { t } = useTranslation("timetable");
 

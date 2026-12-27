@@ -44,6 +44,7 @@ export function EventDetails(props: Parameters<typeof EventWorkspace>[0]) {
     </FormNavigation>
   );
 }
+
 function EventWorkspace({
   event,
   onClose,

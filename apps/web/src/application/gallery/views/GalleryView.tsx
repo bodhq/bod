@@ -38,6 +38,7 @@ import "../gallery.css";
 import { usePreviewAppearance } from "../hooks/usePreviewAppearance";
 
 const base = "/app/dev/ui";
+
 export default function GalleryView() {
   const { t } = useTranslation("gallery");
   const section = useMatch(`${base}/:section`)?.params.section;

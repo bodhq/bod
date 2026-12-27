@@ -6,6 +6,7 @@ import { apiData, apiVoid } from "../api/result";
 import { i18n as moduleI18n } from "../i18n/runtime";
 
 export const workspaceKey = ["module-records"];
+
 export async function request<T>(
   method: "GET" | "POST" | "PATCH" | "PUT",
   url: string,
@@ -29,6 +30,7 @@ export function resourcePath(resource: ResourceDefinition, row: Row): string {
     return encodeURIComponent(String(value));
   });
 }
+
 export function listRows(
   resource: ResourceDefinition,
   offset = 0,
@@ -40,9 +42,11 @@ export function listRows(
     signal,
   });
 }
+
 export async function removeRow(resource: ResourceDefinition, row: Row) {
   apiVoid(await apiClient.delete({ url: resourcePath(resource, row) }));
 }
+
 export function patchRow(resource: ResourceDefinition, row: Row, values: Row) {
   if (!resource.parsePatch) throw new Error(moduleI18n.t("core:copy.resourceReadOnly"));
   return request<Row>("PATCH", resourcePath(resource, row), {

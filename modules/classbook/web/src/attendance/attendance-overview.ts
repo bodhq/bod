@@ -3,6 +3,7 @@ import type { AttendanceView } from "./attendance";
 import { formatLocale, i18n as moduleI18n, schoolDay } from "@bod/core";
 
 export type AttendanceGrouping = "subjects" | "days";
+
 /** Percentages measure time, including partial absence, across all recorded attendance. */
 export function summarizeAttendance(records: AttendanceView[]) {
   let lessonMinutes = 0;

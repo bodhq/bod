@@ -4,16 +4,19 @@ import type { ButtonProps } from "../ui/actions/Button";
 export type ReferenceLabels = Record<string, Record<string, string>>;
 export type Row = Record<string, unknown>;
 export type RecordValueFormatter = (field: FieldDefinition, value: unknown, row?: Row) => string;
+
 export interface RecordValue {
   label: string;
   description?: string;
   tone?: ButtonProps["tone"] | "neutral";
 }
+
 export interface RecordControlProps {
   label: string;
   value: unknown;
   onChange?: (value: unknown) => void;
 }
+
 export interface FieldDefinition {
   control?: ComponentType<RecordControlProps>;
   name: string;
@@ -34,6 +37,7 @@ export interface FieldDefinition {
   min?: number;
   max?: number;
 }
+
 export interface ResourceDefinition {
   icon?: typeof List;
   id: string;
@@ -63,6 +67,7 @@ export interface ResourceDefinition {
   parsePatch?: (value: Row) => Row;
   preparePatch?: (value: Row, previous: Row) => Row;
 }
+
 export type RecordActionTone = ButtonProps["tone"] | ((values: Row) => ButtonProps["tone"]);
 
 export interface WorkflowDefinition {

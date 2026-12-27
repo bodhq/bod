@@ -322,6 +322,7 @@ export function MessageTools({
     </>
   );
 }
+
 function MessageHistory({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation("communication");
   const query = useMessageHistory(id, true);

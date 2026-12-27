@@ -10,6 +10,7 @@ import {
 const directory = resolve(import.meta.dirname, "../src/application/module-library");
 const destination = resolve(directory, "community.json");
 const modules = await readdir(resolve(import.meta.dirname, "../../../modules"));
+
 async function read(path: string) {
   const info = await lstat(path);
   if (!info.isFile() || info.size > 8 * 1024 * 1024)

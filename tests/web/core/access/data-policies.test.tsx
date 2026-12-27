@@ -28,6 +28,7 @@ const original = {
 };
 const latest = { ...original, source: "remote", retention_days: 120, revision: "new" };
 const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: "Uložit" });
+
 async function mount() {
   const client = new QueryClient();
   load.mockResolvedValueOnce([original]);
@@ -42,6 +43,7 @@ async function mount() {
   fireEvent.change(screen.getByLabelText(/Účel zpracování/), { target: { value: "local" } });
   return client;
 }
+
 it("keeps the policy draft on refetch failure and adopts independent changes without saving", async () => {
   const client = await mount();
   load.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([latest]);

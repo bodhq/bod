@@ -24,6 +24,7 @@ import {
   useCommandSender,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
+
 export function useMonthReservations(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
     queryKey: ["reservations", "month", date_from, date_to],
@@ -39,8 +40,10 @@ export function useMonthReservations(date_from: string, date_to: string, enabled
       ),
   });
 }
+
 export const useReservations = (enabled = true) =>
   useCollectionSeries<ReservationRead>("reservations", "/api/v1/reservations", {}, enabled);
+
 export const useReservationSeries = (enabled: boolean) =>
   useCollectionSeries<ReservationSeriesRead>(
     "reservations",
@@ -48,6 +51,7 @@ export const useReservationSeries = (enabled: boolean) =>
     {},
     enabled,
   );
+
 export function useSeriesDetail(id: string) {
   return useQuery({
     queryKey: ["reservations", "series", id],
@@ -62,6 +66,7 @@ export function useSeriesDetail(id: string) {
       ),
   });
 }
+
 export function useSeriesPreview(id: string) {
   return useMutation({
     mutationFn: async (body: SeriesChangeInput) =>
@@ -74,6 +79,7 @@ export function useSeriesPreview(id: string) {
       ),
   });
 }
+
 export function useReservationActions() {
   const { command, send } = useCommandSender("reservations");
   return {

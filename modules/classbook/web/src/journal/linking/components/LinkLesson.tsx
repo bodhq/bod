@@ -46,6 +46,7 @@ export function LinkLessonButton({
     </>
   );
 }
+
 function LinkLessonForm({
   entry,
   onClose,

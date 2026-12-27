@@ -14,6 +14,7 @@ import {
 import { ArrowRight } from "lucide-react";
 
 type Model = ReturnType<typeof useTimetableAnalysis>;
+
 export function AnalysisSummary({
   model,
   metrics,

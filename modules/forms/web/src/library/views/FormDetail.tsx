@@ -44,6 +44,7 @@ import { FormProgress, ResponseHistory } from "../../results/components/FormProg
 import { FormResults } from "../../results/views/FormResults";
 import { useFormActions, useFormExport, useMyResponse, useResponses } from "../api";
 import { FormLifecycle } from "../components/FormLifecycle";
+
 export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: () => void }) {
   const { t } = useTranslation("forms");
   const can = usePermissions();

@@ -3,12 +3,14 @@ import { type Locale, locales } from "./languages";
 export type MessageShape<T> = { [K in keyof T]: string };
 
 type Dictionary = Record<string, string>;
+
 export type Catalog<T> = {
   cs: T;
   en: MessageShape<T>;
 } & Partial<Record<Locale, Partial<MessageShape<T>>>>;
 
 type Part = Catalog<Dictionary>;
+
 type Combined<T extends readonly Part[]> = T extends readonly [
   infer First extends Part,
   ...infer Rest extends Part[],

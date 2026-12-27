@@ -26,6 +26,7 @@ import { useAssessment, useAssessments } from "../api";
 import { AssessmentDetail } from "../components/AssessmentDetail";
 import { AssessmentForm, useAssessmentKind } from "../components/AssessmentForm";
 import { GradeWeightValue } from "../components/GradeWeight";
+
 export function AssessmentsView() {
   const { t } = useTranslation("grading");
   const can = usePermissions();

@@ -21,6 +21,7 @@ import { referenceQueries } from "../api";
 import { recordIcons } from "../record-icons";
 
 type SourceType = ReferencePreviewInput["source_type"];
+
 interface SourceChoice {
   type: SourceType;
   label: string;

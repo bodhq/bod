@@ -249,6 +249,7 @@ export function ReferenceOrigin({ id, onClose }: { id: string; onClose: () => vo
     </Dialog>
   );
 }
+
 function AttachedRecord({ item }: { item: NonNullable<MessageView["attachments"]>[number] }) {
   const { t } = useTranslation("communication");
   const user = useAuthUser();

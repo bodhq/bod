@@ -44,10 +44,13 @@ import {
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 
 const path = "/api/v1/registry";
+
 export const previewStudentAccounts = (body: AccountIssuePreviewRequest) =>
   request<AccountIssuePreview>("POST", "/api/v1/accounts/issue-preview", { body });
+
 export const invitationHandoff = (id: string) =>
   request<InvitationHandoff>("GET", `/api/v1/accounts/invitations/${id}/handoff`);
+
 export const previewRepair = async (student_id: string, body: RepairRequest) =>
   apiData(
     await previewRepairApiV1RegistryStudentsStudentIdAccountRepairPreviewPost({
@@ -56,6 +59,7 @@ export const previewRepair = async (student_id: string, body: RepairRequest) =>
       body,
     }),
   );
+
 export const linkStates = ["missing", "unconfirmed", "confirmed", "conflict"] as const;
 export const registryQueries = {
   links: (q: string, filter: string, page: number) =>
@@ -181,12 +185,15 @@ export const registryQueries = {
         ),
     }),
 };
+
 export const previewRegistry = (account_ids: string[]) =>
   request<Preview>("POST", `${path}/reconciliation/preview`, { body: { account_ids } });
+
 export const registrySchoolContext = (account_ids: string[]) =>
   request<SchoolContext>("POST", `${path}/reconciliation/school-context`, {
     body: { account_ids },
   });
+
 export function useRegistryActions() {
   const command = useDomainCommand("module-records");
   const cache = useQueryClient();

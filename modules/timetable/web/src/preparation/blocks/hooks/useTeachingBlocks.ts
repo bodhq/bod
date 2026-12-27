@@ -31,6 +31,7 @@ export type TeachingBlockDraft = {
   revision: string;
   initial: string;
 };
+
 const fingerprint = (name: string, members: string[]) =>
   JSON.stringify([name, [...members].sort()]);
 

@@ -8,6 +8,7 @@ import { resetPasswordLimits, secondFactor } from "../validations";
 import { useStepFocus } from "./useStepFocus";
 
 type ResetStep = "request" | "sent" | "code" | "done";
+
 type ResetFields = {
   email: string;
   token: string;

@@ -6,11 +6,14 @@ import { expect, it } from "vitest";
 function event(id: string, event_type: StudyEventRead["event_type"], effective_on: string) {
   return { id, event_type, effective_on, student_id: "student", institution_id: "school" };
 }
+
 const start = event("start", "interrupted", "2026-02-01");
 const end = event("end", "ended", "2026-06-30");
 const resume = event("resume", "resumed", "2026-03-01");
+
 const links = (rows: Parameters<typeof studyLinks>[0]) =>
   studyLinks(rows, "student", "school", true);
+
 it("reports a departure during an interruption, excluding obsolete or unrelated events", () => {
   expect(
     links([

@@ -26,6 +26,7 @@ function setup() {
   );
   return { client, ...renderHook(() => useSwitchRole(), { wrapper }) };
 }
+
 beforeEach(() => {
   vi.clearAllMocks();
   useAuthStore.getState().setSessionUser(user);

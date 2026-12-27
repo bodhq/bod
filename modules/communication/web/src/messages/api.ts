@@ -25,6 +25,7 @@ import { useEffect } from "react";
 
 type ContextCursor = { before_sequence: number } | { after_sequence: number };
 type ContextPage = Pick<MessageContextRead, "messages" | "has_more_before" | "has_more_after">;
+
 export function messageConversation(key: QueryKey) {
   if (key[0] !== "communication") return undefined;
   if (key[1] === "messages") return String(key[2]);
@@ -91,6 +92,7 @@ export const messageApi = {
       },
     }),
 };
+
 export function useMessageContext(id: string, focusId: string) {
   const { t } = useTranslation("communication");
   return useInfiniteQuery({
@@ -134,6 +136,7 @@ export function useSavedMessages(visible: number, searching: boolean) {
   }, [loadMore, isFetching, isError, fetchNextPage]);
   return { ...source, data, loadMore };
 }
+
 export const useMessageHistory = (id: string, enabled: boolean) =>
   useCollectionSeries<MessageHistoryRead>(
     "communication",
@@ -141,6 +144,7 @@ export const useMessageHistory = (id: string, enabled: boolean) =>
     {},
     enabled,
   );
+
 export function useMessageActions() {
   const command = useDomainCommand("communication");
   return {

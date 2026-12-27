@@ -40,4 +40,5 @@ async function attendanceRoster(page, fixture) {
       .filter({ has: page.getByRole("checkbox", { name: label, exact: true }) }),
   };
 }
+
 module.exports = { signIn, openPage, attendanceRoster, wcagTags };

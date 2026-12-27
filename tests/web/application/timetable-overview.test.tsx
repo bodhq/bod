@@ -52,6 +52,7 @@ const entry = {
   room_id: id(8),
   is_locked: false,
 };
+
 function overview(editable = true): VersionOverview {
   return {
     version: { ...version, status: editable ? "draft" : "published" },
@@ -95,6 +96,7 @@ function overview(editable = true): VersionOverview {
     ],
   } as VersionOverview;
 }
+
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider
@@ -110,6 +112,7 @@ function wrapper({ children }: { children: ReactNode }) {
     </QueryClientProvider>
   );
 }
+
 beforeEach(() => {
   apiClient.setConfig({ baseUrl: "http://api:8000" });
   useAuthStore.setState({

@@ -13,6 +13,7 @@ export interface LessonDetailProps {
 }
 
 const LessonDetail = createContext<ComponentType<LessonDetailProps> | null>(null);
+
 export function LessonDetailProvider({
   lessonDetail,
   children,
@@ -27,6 +28,7 @@ export function LessonDetailProvider({
     </LessonDetail.Provider>
   );
 }
+
 export function useClassbookLessonDetail() {
   return useContext(LessonDetail);
 }

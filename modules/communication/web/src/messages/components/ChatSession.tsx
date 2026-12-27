@@ -14,7 +14,9 @@ export type Mention = { start: number; end: number } & (
   | { id: string; group?: never }
   | { group: GroupMention; id?: never }
 );
+
 export type DraftRecord = { item: ReferenceItem; title: string };
+
 export type Draft = {
   records?: DraftRecord[];
   body: string;
@@ -26,7 +28,9 @@ export type Draft = {
   mentions: Mention[];
   mentionAll?: boolean;
 };
+
 export type Position = { id: string; offset: number; top: number; atEnd: boolean };
+
 export type SearchResultOrigin = {
   saved?: false;
   path: string;
@@ -37,6 +41,7 @@ export type SearchResultOrigin = {
   expanded: boolean;
   offset: number;
 };
+
 type Preferences = { pinned: boolean; muted: boolean };
 export const emptyDraft: Draft = { body: "", files: [], mentions: [] };
 const defaults: Preferences = { pinned: false, muted: false };
@@ -126,7 +131,9 @@ function createSession(user: string, composeFor: string) {
     },
   };
 }
+
 const Context = createContext<ReturnType<typeof createSession> | null>(null);
+
 export function ChatSession({ children }: { children: ReactNode }) {
   const user = useAuthUser();
   const [conversation] = useQueryValue("conversation");
@@ -142,17 +149,20 @@ export function ChatSession({ children }: { children: ReactNode }) {
   });
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }
+
 export function useChatSession() {
   const session = useContext(Context);
   if (!session) throw new Error("ChatSession required");
   return session;
 }
+
 export function useChatDraft(key: string) {
   const session = useChatSession();
   const draft = useSyncExternalStore(session.subscribe, () => session.draft(key));
   const deferred = useSyncExternalStore(session.subscribe, () => session.deferred(key));
   return { draft, deferred, update: (value: Draft) => session.setDraft(key, value) };
 }
+
 export function useChatPreferences(id: string) {
   const session = useChatSession();
   return useSyncExternalStore(session.subscribe, () => session.preferences(id));
