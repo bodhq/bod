@@ -111,13 +111,17 @@ export function useModuleLibrary() {
     schoolModules:
       section === "community" && user && local.isSuccess
         ? local.data
-            .filter((item) => matches(item.title, item.id, item.version))
+            .filter((item) => matches(item.title, item.id, item.version, item.publisher ?? ""))
             .map((item) => ({
               key: item.id,
               label: item.title,
               value: item.version,
               session,
               formPlan: item.form_plan,
+              summary: item.record_summary,
+              access: item.summary_access,
+              publisher: item.publisher,
+              official: item.official,
             }))
         : [],
     revision: index.revision,

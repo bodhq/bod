@@ -16,6 +16,24 @@ export const cs = {
   installedHint: "Webové agendy z katalogu této školy. Verze jádra je {{version}}.",
   schoolPackages: "Balíčky převzaté školou",
   schoolPackagesHint: "Spustit lze jen úlohy povolené pro váš účet a aktuální roli.",
+  officialRelease: "{{version}} – oficiální rozšíření BOD ({{publisher}})",
+  verifiedRelease: "{{version}} – podepsal {{publisher}}",
+  allowSummary: "Povolit na {{minutes}} min",
+  revokeSummary: "Odvolat přístup",
+  summaryWindow: "Povoleno v této relaci do {{time}}.",
+  summaryConsent: "Povolení platí jen v této relaci. Souhrn se předá až při spuštění kontroly.",
+  summaryTitle: "{{title}} – kontrola zařazení žáků",
+  summaryScope: "IZO {{izo}}, profil {{profile}}, {{period}}",
+  summaryPrivacy:
+    "Modul dostane tři počty za vybrané období. Kolik žáků má výkazovou větu, kolikrát jsou zařazeni do částí školy a kolik vět škola eviduje.",
+  summaryCheck: "Zkontrolovat souhrn",
+  summaryEmpty:
+    "Pro toto období a profil nejsou k dispozici žádné věty. Ověřte podklady v matrice.",
+  summaryOverlap:
+    "Někteří žáci jsou ve více částech školy. Součet počtů za části by je započítal vícekrát.",
+  summaryDisjoint:
+    "Každý vykázaný žák je pouze v jedné části školy. Úplnost matriky tím není ověřena.",
+  summaryFailed: "Kontrolu se nepodařilo dokončit. Obnovte knihovnu a ověřte oprávnění i období.",
   openForm: "Otevřít úlohu {{title}}",
   loadingForm: "Načítám zadání…",
   runForm: "Spustit úlohu",
@@ -90,6 +108,25 @@ export const en = {
   installedHint: "Web modules in this school's catalogue. Core version {{version}}.",
   schoolPackages: "Packages accepted by your school",
   schoolPackagesHint: "Only tasks approved for your account and active role are available.",
+  officialRelease: "{{version}} – official BOD extension ({{publisher}})",
+  verifiedRelease: "{{version}} – signed by {{publisher}}",
+  allowSummary: "Allow for {{minutes}} min",
+  revokeSummary: "Revoke access",
+  summaryWindow: "Allowed in this session until {{time}}.",
+  summaryConsent:
+    "Access is limited to this session. The summary is only shared when you run the check.",
+  summaryTitle: "{{title}} – student placement check",
+  summaryScope: "IZO {{izo}}, profile {{profile}}, {{period}}",
+  summaryPrivacy:
+    "The module receives three counts for this period. Students with records, placements across school sections and reporting records.",
+  summaryCheck: "Check summary",
+  summaryEmpty: "No records for this period and profile. Check the registry.",
+  summaryOverlap:
+    "Some students belong to multiple sections. Adding section totals would count them more than once.",
+  summaryDisjoint:
+    "Each reported student belongs to a single section. This does not verify registry completeness.",
+  summaryFailed:
+    "The check could not finish. Refresh the library and verify permissions and dates.",
   openForm: "Open {{title}} task",
   loadingForm: "Loading form…",
   runForm: "Run task",

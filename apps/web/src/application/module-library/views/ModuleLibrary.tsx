@@ -16,6 +16,7 @@ import {
 } from "@bod/core";
 import { Suspense } from "react";
 
+import { RecordSummaryCheck } from "../components/RecordSummaryCheck";
 import { SchoolForm } from "../components/SchoolForm";
 import { useModuleLibrary } from "../hooks/useModuleLibrary";
 
@@ -88,14 +89,52 @@ export default function ModuleLibrary() {
       {schoolModules.length > 0 && (
         <Panel stack>
           <PanelHeader title={t("schoolPackages")} description={t("schoolPackagesHint")} />
-          <DetailList items={schoolModules} />
+          <DetailList
+            items={schoolModules.map((item) => ({
+              key: item.key,
+              label: item.label,
+              value: item.publisher
+                ? t(item.official ? "officialRelease" : "verifiedRelease", {
+                    version: item.value,
+                    publisher: item.publisher,
+                  })
+                : item.value,
+            }))}
+          />
+          {schoolModules.map(
+            (item) =>
+              item.summary && (
+                <RecordSummaryCheck
+                  key={JSON.stringify([
+                    item.session,
+                    item.key,
+                    item.summary.approval,
+                    item.access?.id,
+                  ])}
+                  title={item.label}
+                  target={{
+                    module: item.key,
+                    version: item.value,
+                    plan: item.summary.plan,
+                    approval: item.summary.approval,
+                  }}
+                  scope={item.summary}
+                  session={item.session}
+                  access={item.access}
+                />
+              ),
+          )}
           {schoolModules.map(
             (item) =>
               item.formPlan && (
                 <SchoolForm
                   key={JSON.stringify([item.session, item.key, item.formPlan])}
                   title={item.label}
-                  target={{ module: item.key, version: item.value, plan: item.formPlan }}
+                  target={{
+                    module: item.key,
+                    version: item.value,
+                    plan: item.formPlan,
+                  }}
                 />
               ),
           )}

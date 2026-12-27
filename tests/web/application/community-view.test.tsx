@@ -5,7 +5,15 @@ import { useTranslation } from "@core/i18n/runtime";
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-const data = vi.hoisted(() => ({ rows: [] as { key: string; label: string; value: string }[] }));
+const data = vi.hoisted(() => ({
+  rows: [] as {
+    key: string;
+    label: string;
+    value: string;
+    publisher?: string;
+    official?: boolean;
+  }[],
+}));
 
 vi.mock("@application/module-library/hooks/useModuleLibrary", () => ({
   useModuleLibrary() {
@@ -39,4 +47,16 @@ it("renders publisher text without mounting a remote and removes revoked rows", 
   data.rows = [];
   view.rerender(<ModuleLibrary />);
   expect(screen.queryByText(label)).toBeNull();
+});
+
+it("only labels a school release as official after origin verification", () => {
+  const item = { key: "sample", label: "BOD", publisher: "bodhq", value: "1.0.0" };
+  data.rows = [item];
+  const view = render(<ModuleLibrary />);
+  expect(screen.getByText(/podepsal bodhq|signed by bodhq/)).toBeTruthy();
+  expect(screen.queryByText(/oficiální rozšíření BOD|official BOD extension/)).toBeNull();
+  data.rows = [{ ...item, official: true }];
+  view.rerender(<ModuleLibrary />);
+  expect(screen.getByText(/oficiální rozšíření BOD|official BOD extension/)).toBeTruthy();
+  data.rows = [];
 });
