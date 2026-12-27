@@ -82,12 +82,6 @@
       "formatter": { "enabled": false }
     },
     {
-      "includes": ["modules/school/api/bod_school/registry/data/ss_026_code_lists.json"],
-      "formatter": {
-        "enabled": false
-      }
-    },
-    {
       "includes": [
         "apps/web/src/**/*.{ts,tsx}",
         "packages/core-web/src/**/*.{ts,tsx}",

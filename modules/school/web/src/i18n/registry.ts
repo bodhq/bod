@@ -23,8 +23,9 @@ export const cs = {
   "repair.source": "Původní záznam",
   "repair.target": "Nový záznam",
   "repair.review": "Dopady opravy",
+  "repair.reportingRecords": "Počet uložených výkazových vět u tohoto záznamu: {{count}}.",
   "repair.history":
-    "Zařazení do tříd {{enrollments}}, členství ve skupinách {{memberships}}, studijní události {{study_events}}, výkazy {{reports}}, rodinné vazby {{family_links}}.",
+    "Zařazení do tříd {{enrollments}}, členství ve skupinách {{memberships}}, studijní události {{study_events}}, rodinné vazby {{family_links}}.",
   "repair.warning":
     "Účet přesuňte jen mezi záznamy téhož žáka. Školní historie zůstane u každého záznamu zvlášť. Zprávy a soubory zůstanou u účtu. Původní heslo přestane platit a žák bude muset účet znovu aktivovat.",
   "repair.restoreHint":
@@ -178,8 +179,9 @@ export const en = {
   "repair.source": "Original record",
   "repair.target": "Destination record",
   "repair.review": "Review effects",
+  "repair.reportingRecords": "Reporting records linked to this student: {{count}}.",
   "repair.history":
-    "Class enrolments {{enrollments}}, group memberships {{memberships}}, study events {{study_events}}, reports {{reports}}, family links {{family_links}}.",
+    "Class enrolments {{enrollments}}, group memberships {{memberships}}, study events {{study_events}}, family links {{family_links}}.",
   "repair.warning":
     "Only move an account between records for the same student. Each record keeps its own school history. Messages and files stay with the account. The old password will stop working and the student will need to reactivate the account.",
   "repair.restoreHint":

@@ -27,9 +27,10 @@ description: Import osob, matrika, třídy, kontakty a převod do nového školn
 Samotný název role ani správa školy přístup k matrice nezaručují. Přidáním
 oprávnění do společné role by ho získali všichni její držitelé.
 
-## Výkazy pro ministerstvo
-
-Výkazy jsou oddělené od matriky. Aktualizace zachová dříve uložené podklady. V základní instalaci je nelze upravovat ani stahovat. Před aktualizací dokončete rozpracované sběry a zajistěte potřebné exporty.
+> **Při přechodu ze starší verze** dokončete před aktualizací rozpracované
+> sběry a uložte si potřebné exporty. Příprava výkazů patří do samostatného
+> modulu. Aktualizace zachová dříve uložené podklady, ale základní instalace
+> neumožňuje jejich úpravu ani stažení.
 
 ## Jak dohledat změnu
 

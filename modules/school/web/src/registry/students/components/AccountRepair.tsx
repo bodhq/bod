@@ -116,6 +116,16 @@ const blockedReasons = {
   student_role_missing: "repair.student",
 } as const;
 
+function RepairHistory({ entry }: { entry: RepairPlan["source"] }) {
+  const { t } = useTranslation("school");
+  return (
+    <>
+      <p>{t("repair.history", { ...entry })}</p>
+      {entry.reports > 0 && <p>{t("repair.reportingRecords", { count: entry.reports })}</p>}
+    </>
+  );
+}
+
 function RepairSummary({
   plan,
   row,
@@ -140,12 +150,12 @@ function RepairSummary({
     <>
       <DetailSection title={t(target ? "repair.source" : "repair.record")}>
         <strong>{identity(row)}</strong>
-        <p>{t("repair.history", { ...plan.source })}</p>
+        <RepairHistory entry={plan.source} />
       </DetailSection>
       {target && (
         <DetailSection title={t("repair.target")}>
           <strong>{identity(target)}</strong>
-          <p>{t("repair.history", { ...plan.target })}</p>
+          <RepairHistory entry={plan.target} />
         </DetailSection>
       )}
       {plan.account_history && (
