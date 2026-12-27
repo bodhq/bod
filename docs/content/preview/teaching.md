@@ -215,11 +215,11 @@ hodnocení, pokud mají přístup k úkolu i známce.
 
 ## Co umožňuje správa bez oprávnění k zápisu
 
-| Oblast | Co správce může | Co vyžaduje další oprávnění |
-| --- | --- | --- |
-| Kalendář | S `calendar.manage` spravuje jednotlivé termíny, série a přihlašování. | Vytvoření a úprava hlavní události, náhled příjemců a zveřejnění vyžadují `calendar.write`. |
-| Známky | S `grading.manage` spravuje společná zadání. | K zápisu, opravě, zveřejnění nebo stažení jednotlivé známky potřebuje také `grading.write`. Samotné právo zápisu platí jen pro vlastní výuku. |
-| Třídnice | S `classbook.manage` může upravit koncept zápisu. | V deníku podepisuje vlastní hodinu vyučující s `classbook.write`. U podpisu se zaznamená účet podepisujícího. Pro opravu podepsaného zápisu je potřeba také `classbook.correct`. |
+| Oblast   | Co správce může                                                        | Co vyžaduje další oprávnění                                                                                                                                                      |
+| -------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kalendář | S `calendar.manage` spravuje jednotlivé termíny, série a přihlašování. | Vytvoření a úprava hlavní události, náhled příjemců a zveřejnění vyžadují `calendar.write`.                                                                                      |
+| Známky   | S `grading.manage` spravuje společná zadání.                           | K zápisu, opravě, zveřejnění nebo stažení jednotlivé známky potřebuje také `grading.write`. Samotné právo zápisu platí jen pro vlastní výuku.                                    |
+| Třídnice | S `classbook.manage` může upravit koncept zápisu.                      | V deníku podepisuje vlastní hodinu vyučující s `classbook.write`. U podpisu se zaznamená účet podepisujícího. Pro opravu podepsaného zápisu je potřeba také `classbook.correct`. |
 
 Při nastavování vlastní role ověřte, které úkony má daný člověk vykonávat.
 Oprávnění k zápisu přidejte jen tam, kde je pro ně potřebuje.

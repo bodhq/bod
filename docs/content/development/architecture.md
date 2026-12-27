@@ -17,22 +17,22 @@ rozvrhu. Podrobný postup, hranice kontrol a mapa implementace jsou v
 
 ## Vlastnictví
 
-| Cesta | Odpovědnost |
-| --- | --- |
-| `apps/api/server` | Host FastAPI, registrace routerů a spuštění |
-| `apps/api/server/compat` | Zmrazený převod databáze starších verzí |
-| `apps/docs` | Host dokumentace v Astro, obsah stránek je v `docs/content` |
-| `apps/web/src/application` | Host webu, runtime registr, navigace a společný přehled |
-| `packages/core-api/bod_core` | Identity, relace, přístupy, audit a databázová infrastruktura |
-| `packages/core-web/src` | Veřejné SDK `@bod/core`, sdílené UI, účty a evidence |
-| `packages/module-kit` | Metadata modulů, ověření vlastnictví a závislostí |
-| `packages/api-client` | Generovaný kontrakt HTTP API |
-| `modules/<agenda>/api` | Standardní Python balíček agendy |
-| `modules/<agenda>/web` | Samostatně sestavovaný frontend agendy |
-| `modules/<agenda>/module.json` | Identita, závislosti, oprávnění a vlastnictví tabulek |
-| `deploy` | Compose, Caddy, instalátor a OCI transport |
-| `scripts` | Sestavení, CI a vydávání |
-| `tests` | Stávající kontroly API, webu, prohlížeče a provozu |
+| Cesta                          | Odpovědnost                                                   |
+| ------------------------------ | ------------------------------------------------------------- |
+| `apps/api/server`              | Host FastAPI, registrace routerů a spuštění                   |
+| `apps/api/server/compat`       | Zmrazený převod databáze starších verzí                       |
+| `apps/docs`                    | Host dokumentace v Astro, obsah stránek je v `docs/content`   |
+| `apps/web/src/application`     | Host webu, runtime registr, navigace a společný přehled       |
+| `packages/core-api/bod_core`   | Identity, relace, přístupy, audit a databázová infrastruktura |
+| `packages/core-web/src`        | Veřejné SDK `@bod/core`, sdílené UI, účty a evidence          |
+| `packages/module-kit`          | Metadata modulů, ověření vlastnictví a závislostí             |
+| `packages/api-client`          | Generovaný kontrakt HTTP API                                  |
+| `modules/<agenda>/api`         | Standardní Python balíček agendy                              |
+| `modules/<agenda>/web`         | Samostatně sestavovaný frontend agendy                        |
+| `modules/<agenda>/module.json` | Identita, závislosti, oprávnění a vlastnictví tabulek         |
+| `deploy`                       | Compose, Caddy, instalátor a OCI transport                    |
+| `scripts`                      | Sestavení, CI a vydávání                                      |
+| `tests`                        | Stávající kontroly API, webu, prohlížeče a provozu            |
 
 Jádro funguje bez školních modulů. Přihlášení, účet, oprávnění ani obecné
 ovládací prvky nejsou doinstalovatelné agendy. `application` skládá moduly;
@@ -218,22 +218,21 @@ oprávnění a načítací obrazovku a importuje `./i18n`. `entry.tsx` propojí
 definici se stránkami, rozšířeními a styly z `styles.css`. Ostatní agendy smějí
 používat pouze rozhraní z `public.ts`. Vstupní obrazovky jsou ve `workspace/views`.
 
-| Co hledáte | Kde hledat v příslušné oblasti |
-| --- | --- |
-| Obrazovku nebo krok průvodce | `views/` |
-| Část obrazovky, kterou vlastní oblast | `components/` |
-| Stav a chování obrazovky | `hooks/useName.ts` |
-| Volání API a související datové hooky | `api.ts`, u větších oblastí také `<topic>-api.ts` |
-| Sdílené dotazy a klíče pro TanStack Query | `queries.ts` |
-| Výpočty a modely | Pojmenované soubory vedle `api.ts`, například `status.ts` |
-| Texty rozhraní | `i18n/<area>.ts` nebo `i18n/<area>/<topic>.ts` od kořene balíčku |
+| Co hledáte                                | Kde hledat v příslušné oblasti                                   |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| Obrazovku nebo krok průvodce              | `views/`                                                         |
+| Část obrazovky, kterou vlastní oblast     | `components/`                                                    |
+| Stav a chování obrazovky                  | `hooks/useName.ts`                                               |
+| Volání API a související datové hooky     | `api.ts`, u větších oblastí také `<topic>-api.ts`                |
+| Sdílené dotazy a klíče pro TanStack Query | `queries.ts`                                                     |
+| Výpočty a modely                          | Pojmenované soubory vedle `api.ts`, například `status.ts`        |
+| Texty rozhraní                            | `i18n/<area>.ts` nebo `i18n/<area>/<topic>.ts` od kořene balíčku |
 
 Názvy v kódu pište anglicky. Pro soubory komponent používejte `PascalCase.tsx`,
 pro hooky `useName.ts`, pro ostatní soubory a složky `kebab-case`.
 Vytvářejte pouze složky s obsahem. Obecné ovládací prvky patří do
 `packages/core-web/src/ui`. Doménové vykreslení, například mřížka rozvrhu,
 zůstává v příslušné agendě. Backend může svou oblast členit jinak.
-
 
 ## Jak najít kód backendu
 
@@ -242,18 +241,18 @@ agend. V jádře hledejte oblast v `packages/core-api/bod_core/<oblast>/`. Škol
 agendu najdete v `modules/<agenda>/api/bod_<agenda>/`. Stejné členění platí
 i uvnitř větších oblastí, například v `bod_school/registry/`.
 
-| Co hledáte | Kde začít |
-| --- | --- |
-| Hlavní HTTP operace oblasti | `router.py` |
-| Vstupy, výstupy a validaci hlavních operací | `schemas.py` |
-| Sdílené postupy a pravidla oblasti | `service.py` |
-| Konkrétní doplňkovou funkci | `routes/<téma>.py` pro HTTP, `<téma>.py` pro související typy a postupy |
-| Tabulky, vazby a omezení | `models.py` |
-| Dodatečná databázová omezení při inicializaci | `database_schema.py` |
-| Sdílené dotazy a zápis do databáze | `repository.py`, pokud má oblast vlastní datovou vrstvu |
-| Změny databáze | `migrations.py` a pořadí v `UPGRADES` |
-| Registraci cest, vazby mezi agendami a oprávnění | `module.json` v kořeni agendy |
-| Oznámení agendy | `notifications.py`, pokud je agenda poskytuje |
+| Co hledáte                                       | Kde začít                                                               |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| Hlavní HTTP operace oblasti                      | `router.py`                                                             |
+| Vstupy, výstupy a validaci hlavních operací      | `schemas.py`                                                            |
+| Sdílené postupy a pravidla oblasti               | `service.py`                                                            |
+| Konkrétní doplňkovou funkci                      | `routes/<téma>.py` pro HTTP, `<téma>.py` pro související typy a postupy |
+| Tabulky, vazby a omezení                         | `models.py`                                                             |
+| Dodatečná databázová omezení při inicializaci    | `database_schema.py`                                                    |
+| Sdílené dotazy a zápis do databáze               | `repository.py`, pokud má oblast vlastní datovou vrstvu                 |
+| Změny databáze                                   | `migrations.py` a pořadí v `UPGRADES`                                   |
+| Registraci cest, vazby mezi agendami a oprávnění | `module.json` v kořeni agendy                                           |
+| Oznámení agendy                                  | `notifications.py`, pokud je agenda poskytuje                           |
 
 Příklad pro členství v týmu začíná v `bod_communication/routes/teams.py`.
 Pravidla členství jsou v `bod_communication/teams.py` a tabulky v
@@ -531,15 +530,15 @@ Podrobný postup: [vývoj](setup.md), [nasazení](../operations/deployment.md),
 
 ## Názvy a hranice balíčků
 
-| Oblast | Konvence |
-| --- | --- |
-| Python importy a soubory | `snake_case`, například `bod_timetable`, `serve_modules.py` |
-| Distribuce Pythonu a složky balíčků | Pomlčky, například `bod-api`, `bod-core`, `packages/core-api` |
-| React komponenty a jejich soubory | `PascalCase`, například `ModuleProvider.tsx` |
-| React hooks | `useCamelCase`, například `usePersonalDay.ts` |
-| Ostatní TypeScript soubory | `kebab-case`, například `installed-modules.ts` |
-| npm balíčky | Scope `@bod`, například `@bod/core`, `@bod/timetable` |
-| Identifikátory agend | Malá písmena a případně podtržítka; shodné s manifestem a entry pointem |
+| Oblast                              | Konvence                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| Python importy a soubory            | `snake_case`, například `bod_timetable`, `serve_modules.py`             |
+| Distribuce Pythonu a složky balíčků | Pomlčky, například `bod-api`, `bod-core`, `packages/core-api`           |
+| React komponenty a jejich soubory   | `PascalCase`, například `ModuleProvider.tsx`                            |
+| React hooks                         | `useCamelCase`, například `usePersonalDay.ts`                           |
+| Ostatní TypeScript soubory          | `kebab-case`, například `installed-modules.ts`                          |
+| npm balíčky                         | Scope `@bod`, například `@bod/core`, `@bod/timetable`                   |
+| Identifikátory agend                | Malá písmena a případně podtržítka; shodné s manifestem a entry pointem |
 
 Konvence se liší podle ekosystému; název distribuce není Python import.
 Názvy SQL tabulek a veřejné HTTP kontrakty se při úklidu souborů nemění.

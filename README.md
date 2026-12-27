@@ -44,6 +44,11 @@ pnpm db:dev
 pnpm dev
 ```
 
+Pro přehled spusťte `pnpm run help`. Prostředí zkontrolujete přes `pnpm dev doctor`.
+Samostatně můžete spustit třeba `pnpm dev web`, `pnpm test api` nebo `pnpm test web`.
+[Propojení s bodx](docs/content/development/setup.md#komunitní-modul-vedle-is)
+umožní vedle IS vyvíjet i vlastní modul.
+
 Příkaz `pnpm dev:setup` nastaví kontroly Gitu, připraví prostředí Pythonu
 a vygeneruje klienta API. Přístupové údaje ponechte v lokálním souboru
 `.env`. [Vzorová konfigurace](.env.example) počítá s PostgreSQL na portu 5433
@@ -63,15 +68,15 @@ správce nezmění. Další postupy najdete v [návodu pro vývoj](docs/content/
 
 ## Kde hledat v kódu
 
-| Adresář | Co obsahuje |
-| --- | --- |
-| [apps/web](apps/web/README.md) | Web v Reactu a TypeScriptu, sestavení přes Vite, Tailwind CSS a Module Federation |
-| [apps/api](apps/api/README.md) | Server FastAPI, validaci přes Pydantic, práci s daty pomocí SQLModel a spuštění migrací |
-| [packages](packages/) | Společné části webu a API, nástroje pro moduly a konfiguraci generovaného klienta |
-| [modules](modules/README.md) | Instalovatelné agendy s vlastními manifesty, serverovou částí a webovým rozhraním |
-| [tests](tests/) | Testy API, webu, instalace a vývojových nástrojů |
-| [scripts](scripts/) a [deploy](deploy/) | Kontroly, sestavení balíčků, instalaci a správu serveru |
-| [apps/docs](apps/docs/) a [docs/content](docs/content/) | Web dokumentace v Astro a zdrojové články |
+| Adresář                                                 | Co obsahuje                                                                             |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [apps/web](apps/web/README.md)                          | Web v Reactu a TypeScriptu, sestavení přes Vite, Tailwind CSS a Module Federation       |
+| [apps/api](apps/api/README.md)                          | Server FastAPI, validaci přes Pydantic, práci s daty pomocí SQLModel a spuštění migrací |
+| [packages](packages/)                                   | Společné části webu a API, nástroje pro moduly a konfiguraci generovaného klienta       |
+| [modules](modules/README.md)                            | Instalovatelné agendy s vlastními manifesty, serverovou částí a webovým rozhraním       |
+| [tests](tests/)                                         | Testy API, webu, instalace a vývojových nástrojů                                        |
+| [scripts](scripts/) a [deploy](deploy/)                 | Kontroly, sestavení balíčků, instalaci a správu serveru                                 |
+| [apps/docs](apps/docs/) a [docs/content](docs/content/) | Web dokumentace v Astro a zdrojové články                                               |
 
 Jádro zajišťuje společné služby včetně přihlášení a oprávnění.
 [Architektura aplikace](docs/content/development/architecture.md) popisuje,
@@ -80,18 +85,18 @@ zahrnuje všechny agendy. Školní server zpřístupňuje jen operace nainstalov
 
 ## Příkazy pro vývoj
 
-| Příkaz | Účel |
-| --- | --- |
-| `pnpm lint` a `pnpm format` | Zkontrolovat kód a upravit formátování |
-| `pnpm typecheck` | Ověřit typy v Pythonu a TypeScriptu |
-| `pnpm test` | Spustit testy API, instalace, nástrojů a webu |
-| `pnpm test:e2e` | Ověřit uživatelské postupy v Chromiu |
-| `pnpm test:load` | Změřit odezvu izolované instalace při souběžné práci více uživatelů |
-| `pnpm check:api` | Porovnat server s verzovaným schématem bez přepsání souboru |
-| `pnpm gen:api` | Po změně rozhraní aktualizovat schéma i klienta |
-| `pnpm build` | Ověřit schéma a sestavit web i jednotlivé agendy |
-| `pnpm check` | Ověřit schéma, kvalitu kódu, typy, testy a sestavení webu |
-| `pnpm docs:dev` | Otevřít místní náhled dokumentace |
+| Příkaz                      | Účel                                                                |
+| --------------------------- | ------------------------------------------------------------------- |
+| `pnpm lint` a `pnpm format` | Zkontrolovat kód a upravit formátování                              |
+| `pnpm typecheck`            | Ověřit typy v Pythonu a TypeScriptu                                 |
+| `pnpm test`                 | Spustit testy API, instalace, nástrojů a webu                       |
+| `pnpm test:e2e`             | Ověřit uživatelské postupy v Chromiu                                |
+| `pnpm test:load`            | Změřit odezvu izolované instalace při souběžné práci více uživatelů |
+| `pnpm check:api`            | Porovnat server s verzovaným schématem bez přepsání souboru         |
+| `pnpm gen:api`              | Po změně rozhraní aktualizovat schéma i klienta                     |
+| `pnpm build`                | Ověřit schéma a sestavit web i jednotlivé agendy                    |
+| `pnpm check`                | Ověřit schéma, kvalitu kódu, typy, testy a sestavení webu           |
+| `pnpm docs:dev`             | Otevřít místní náhled dokumentace                                   |
 
 [Návod k testování](docs/content/development/testing.md) popisuje instalaci
 prohlížeče i přípravu samostatných testovacích databází. Před změnou

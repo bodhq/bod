@@ -155,19 +155,19 @@ samostatné operace.
 
 ## Mapa implementace
 
-| Cesta v API rozvrhu | Odpovědnost |
-| --- | --- |
-| `generation/router.py`, `schemas.py`, `service.py` | Kontrakt a životní cyklus běhu |
-| `generation/process.py` | Samostatný proces výpočtu |
-| `generation/solver.py` | Řízení hledání a ověřování kandidátů |
-| `generation/construction.py` | Konstruktivní první rozmístění |
-| `generation/refinement.py` | Výměny bloků a hodin mezi dny |
-| `generation/room_matching.py` | Společné přidělování učeben pro souběžnou výuku |
-| `generation/model.py`, `objective.py`, `resource_slots.py` | Model a preferenční cíl CP-SAT |
-| `generation/bounds.py` | Dolní mez penalizace pravidelné výuky |
-| `generation/search.py`, `effort.py` | Řízení hledání a objemu práce |
-| `analysis/router.py`, `schemas.py`, `service.py` | Analytické přehledy a metriky |
-| `room_selection.py` | Společný výběr učeben podle typu a kapacity |
+| Cesta v API rozvrhu                                        | Odpovědnost                                     |
+| ---------------------------------------------------------- | ----------------------------------------------- |
+| `generation/router.py`, `schemas.py`, `service.py`         | Kontrakt a životní cyklus běhu                  |
+| `generation/process.py`                                    | Samostatný proces výpočtu                       |
+| `generation/solver.py`                                     | Řízení hledání a ověřování kandidátů            |
+| `generation/construction.py`                               | Konstruktivní první rozmístění                  |
+| `generation/refinement.py`                                 | Výměny bloků a hodin mezi dny                   |
+| `generation/room_matching.py`                              | Společné přidělování učeben pro souběžnou výuku |
+| `generation/model.py`, `objective.py`, `resource_slots.py` | Model a preferenční cíl CP-SAT                  |
+| `generation/bounds.py`                                     | Dolní mez penalizace pravidelné výuky           |
+| `generation/search.py`, `effort.py`                        | Řízení hledání a objemu práce                   |
+| `analysis/router.py`, `schemas.py`, `service.py`           | Analytické přehledy a metriky                   |
+| `room_selection.py`                                        | Společný výběr učeben podle typu a kapacity     |
 
 Čas výpočtu závisí na konkrétním zadání. Splnění povinných podmínek
 umožňuje posoudit návrh, ale samo o sobě nedokazuje optimální výsledek.

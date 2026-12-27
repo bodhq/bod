@@ -72,7 +72,6 @@ Chyby mají strukturovaný kód a vysvětlení. Společný klient překládá zn
 chyby, konkrétní doménové vysvětlení zachovává. Nové doménové kontrakty
 dokumentujte u jejich vlastníka společně s příklady.
 
-
 ## Oprávnění pro suplování
 
 `GET /api/v1/timetable/schedule` poskytuje držiteli `timetable.substitute`
@@ -96,7 +95,6 @@ měněných hodin. `can_apply` zůstává autoritativní: nová chyba nebo přet
 chyba měněné výuky brání uložení. Nezměněná chyba jiné hodiny nebrání postupnému
 vyřešení více absencí. Server při příkazu výsledek znovu spočítá; frontend
 nesmí odvodit povolení k zápisu jen z prázdné sekce nových nálezů.
-
 
 ## Analýza rozvrhu
 

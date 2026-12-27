@@ -2,11 +2,11 @@ name: Documentation
 on:
   pull_request:
     paths:
-      - 'docs/project/thesis/**'
-      - 'docs/project/assignments/*.pdf'
-      - 'scripts/docs'
-      - 'scripts/latex'
-      - '.github/workflows/documentation.yml'
+      - "docs/project/thesis/**"
+      - "docs/project/assignments/*.pdf"
+      - "scripts/docs"
+      - "scripts/latex"
+      - ".github/workflows/documentation.yml"
   workflow_dispatch:
 permissions:
   contents: read

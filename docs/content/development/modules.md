@@ -131,11 +131,11 @@ Původ modulu a jeho účel jsou samostatné údaje.
 
 V knihovně školy rozlišujte tři různé informace.
 
-| Zdroj | Co z něj zjistíte |
-| --- | --- |
-| [Plány](../../../apps/web/src/application/module-library/plans.json) | Zamýšlený rozsah integrace a podmínky, které zbývá ověřit |
+| Zdroj                                                                             | Co z něj zjistíte                                            |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [Plány](../../../apps/web/src/application/module-library/plans.json)              | Zamýšlený rozsah integrace a podmínky, které zbývá ověřit    |
 | [Přehled vydání](../../../apps/web/src/application/module-library/community.json) | Zveřejněné verze, požadované jádro a případné stažení vydání |
-| API školy | Agendy dostupné v konkrétní instalaci |
+| API školy                                                                         | Agendy dostupné v konkrétní instalaci                        |
 
 Přehled vydání je součástí sestavení webu. K jeho zobrazení škola
 nepotřebuje připojení k externímu katalogu. Záznam v přehledu nespouští
@@ -207,7 +207,7 @@ balíček, oprávnění ani nový zdroj dat pro školu.
    slovníku přidejte `scope.<id>` pro rozsah a `limit.<id>` pro konkrétní
    podmínku, kterou zbývá ověřit. Nová skupina potřebuje také
    `category.<skupina>`. Pro kontrolu spusťte `pnpm --filter @bod/web typecheck`.
-Lokální plány jsou dostupné i při prázdném přehledu vydání.
+   Lokální plány jsou dostupné i při prázdném přehledu vydání.
 
 ## Vestavěný import osob
 

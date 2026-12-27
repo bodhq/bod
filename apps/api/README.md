@@ -13,13 +13,13 @@ na [localhost:8000/docs](http://localhost:8000/docs).
 
 ## Kde hledat
 
-| Potřebuji | Soubor nebo adresář |
-| --- | --- |
-| Sestavit aplikaci a připojit agendy | [server/main.py](server/main.py), [server/api/router.py](server/api/router.py) |
-| Najít účty, oprávnění a společné služby | [packages/core-api](../../packages/core-api/bod_core/) |
-| Upravit konkrétní školní agendu | [Přehled agend](../../modules/README.md), [hranice modulů](../../docs/content/development/architecture.md) |
-| Ověřit tělo požadavku, odpověď nebo oprávnění | [OpenAPI](schema/openapi.json), [příručka HTTP API](../../docs/content/development/api.md) |
-| Dohledat původní schéma databáze | [server/database.py](server/database.py), [server/compat](server/compat/) |
+| Potřebuji                                     | Soubor nebo adresář                                                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Sestavit aplikaci a připojit agendy           | [server/main.py](server/main.py), [server/api/router.py](server/api/router.py)                             |
+| Najít účty, oprávnění a společné služby       | [packages/core-api](../../packages/core-api/bod_core/)                                                     |
+| Upravit konkrétní školní agendu               | [Přehled agend](../../modules/README.md), [hranice modulů](../../docs/content/development/architecture.md) |
+| Ověřit tělo požadavku, odpověď nebo oprávnění | [OpenAPI](schema/openapi.json), [příručka HTTP API](../../docs/content/development/api.md)                 |
+| Dohledat původní schéma databáze              | [server/database.py](server/database.py), [server/compat](server/compat/)                                  |
 
 ## Změna kontraktu
 

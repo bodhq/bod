@@ -555,7 +555,6 @@ gh attestation verify ./bod-linux-amd64 --repo bodhq/bod \
 GitHub CLI není nutný pro běžnou instalaci. Podpisy vznikají při skutečném
 release běhu v GitHub Actions; lokální sestavení je nevytváří.
 
-
 ## Ověření identity a doručování e-mailů
 
 Při použití správce `bod` nastavte poštu, OIDC, webová oznámení a požadavek
@@ -581,14 +580,14 @@ Bez vlastního nastavení platí výchozí hodnoty serveru. Volitelné položky
 v `config.env` zadejte jako kladná celá čísla a použijte `bod restart`.
 Při aktualizaci zkontrolujte i dříve nevyužité položky s těmito názvy.
 
-| Položka | Výchozí hodnota | Význam |
-| --- | ---: | --- |
-| `SESSION_IDLE_DAYS` | 7 | Platnost od vydání nebo obnovení relace ve dnech |
-| `SESSION_REFRESH_THRESHOLD_DAYS` | 2 | Zbývající dny, kdy může požadavek obnovit relaci |
-| `SESSION_ACTIVITY_INTERVAL_SECONDS` | 300 | Interval zápisu aktivity v sekundách |
-| `LOGIN_MAX_FAILURES` | 5 | Neúspěšné pokusy pro jedno jméno a adresu IP |
-| `LOGIN_IP_MAX_FAILURES` | 100 | Neúspěšné pokusy napříč účty na jedné adrese IP |
-| `LOGIN_LOCK_MINUTES` | 15 | Doba blokace v minutách |
+| Položka                             | Výchozí hodnota | Význam                                           |
+| ----------------------------------- | --------------: | ------------------------------------------------ |
+| `SESSION_IDLE_DAYS`                 |               7 | Platnost od vydání nebo obnovení relace ve dnech |
+| `SESSION_REFRESH_THRESHOLD_DAYS`    |               2 | Zbývající dny, kdy může požadavek obnovit relaci |
+| `SESSION_ACTIVITY_INTERVAL_SECONDS` |             300 | Interval zápisu aktivity v sekundách             |
+| `LOGIN_MAX_FAILURES`                |               5 | Neúspěšné pokusy pro jedno jméno a adresu IP     |
+| `LOGIN_IP_MAX_FAILURES`             |             100 | Neúspěšné pokusy napříč účty na jedné adrese IP  |
+| `LOGIN_LOCK_MINUTES`                |              15 | Doba blokace v minutách                          |
 
 Při návratu k výchozím hodnotám příslušné řádky odstraňte. Nenechávejte
 prázdné hodnoty. U školy se společnou adresou IP počítejte se souběhem
