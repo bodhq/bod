@@ -131,3 +131,64 @@ test("searchable filter recovers from no matches without moving the trigger", as
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveText("B");
 });
+
+test("search and filter track share a centre with the card corners", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce", contrast: "no-preference" });
+  await page.goto("/app/dev/ui/navigation");
+  const toolbar = page.locator(".ui-panel-toolbar:has(input[type=search])");
+  await toolbar.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await toolbar.locator(".ui-field > label").evaluate((label) => label.remove());
+  for (const width of [320, 400, 720, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const corners of ["subtle", "soft", "round"]) {
+      for (const dark of [true, false]) {
+        const errors = await toolbar.evaluate(
+          (card, { dark, corners }) => {
+            document.documentElement.dataset.corners = corners;
+            document.documentElement.classList.toggle("dark", dark);
+            const input = card.querySelector("input[type=search]");
+            const track = card.querySelector(".ui-choice-strip");
+            const option = track?.querySelector(".ui-choice > span");
+            if (!input || !track || !option) throw new Error("Missing controls");
+            const box = card.getBoundingClientRect();
+            const field = input.getBoundingClientRect();
+            const row = track.getBoundingClientRect();
+            const inset = field.left - box.left;
+            const radius = (el: Element) => parseFloat(getComputedStyle(el).borderTopLeftRadius);
+            const failures = [];
+            const same = (a: number, b: number, name: string) => {
+              if (Math.abs(a - b) > 0.5) failures.push(name);
+            };
+            same(field.top - box.top, inset, "top");
+            same(box.right - row.right, inset, "right");
+            same(box.bottom - row.bottom, inset, "bottom");
+            if (field.right < row.left) same(field.height, row.height, "height");
+            same(radius(card), radius(track) + inset, "card");
+            same(radius(track), radius(input), "field");
+            same(
+              radius(track),
+              radius(option) + option.getBoundingClientRect().top - row.top,
+              "option",
+            );
+            if (getComputedStyle(input).backgroundColor !== getComputedStyle(track).backgroundColor)
+              failures.push("surface");
+            if (getComputedStyle(input).borderTopColor !== "rgba(0, 0, 0, 0)")
+              failures.push("resting border");
+            return failures;
+          },
+          { dark, corners },
+        );
+        expect(errors, JSON.stringify({ dark, corners, width })).toEqual([]);
+      }
+    }
+  }
+  const input = toolbar.locator("input[type=search]");
+  await input.focus();
+  await expect(input).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await input.blur();
+  await page.evaluate(() => {
+    document.documentElement.dataset.highContrast = "true";
+  });
+  await expect(input).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+});

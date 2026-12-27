@@ -65,6 +65,18 @@
   .ui-panel-toolbar:has(> .ui-field input[type="search"]):has(> .ui-choice-strip) {
     container: search-filters / inline-size;
     gap: var(--surface-inset);
+
+    /* hledani sdili vnejsi rozmery drahy vcetne jejiho vnitrniho odsazeni */
+    & > .ui-field .ui-search-control > input {
+      --color-input-face: var(--theme-surface-200);
+      min-block-size: calc(var(--control-size) + 2 * var(--bod-space-1));
+      border-radius: var(--radius-track);
+    }
+
+    & > .ui-choice-strip {
+      border-radius: var(--radius-track);
+      background-color: var(--theme-surface-200);
+    }
   }
 
   /* pod hledanim sdili volby jeho hrany, delsi nazvy si ponechaji posuv */

@@ -6,10 +6,25 @@
   .ui-form-grid[data-layout="filters"],
   .ui-panel-toolbar:has(> .ui-field .ui-select-control, > .ui-field input[type="search"]) {
     --surface-inset: var(--bod-space-1);
+    --surface-child-radius: var(--radius-control);
     padding: var(--surface-inset);
     background-color: var(--surface-elevated);
     box-shadow: var(--surface-outline);
-    border-radius: calc(var(--radius-control) + var(--surface-inset));
+    border-radius: calc(var(--surface-child-radius) + var(--surface-inset));
+  }
+
+  .ui-panel-toolbar:has(> .ui-field input[type="search"]):has(> .ui-choice-strip) {
+    --surface-child-radius: var(--radius-track);
+  }
+
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-high-contrast="true"])
+      .ui-panel-toolbar
+      > .ui-field
+      .ui-search-control
+      > input[type="search"]:not(:focus, :user-invalid, [aria-invalid="true"]) {
+      border-color: transparent;
+    }
   }
 
   :is(.ui-panel-toolbar, .ui-form-grid[data-layout="filters"]):has(
