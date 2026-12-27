@@ -6,6 +6,7 @@ export function useLoginMethods(enabled = true) {
   const { data, isPending, isPaused } = useQuery({
     enabled,
     queryKey: ["auth", "methods"],
+    meta: { publicEndpoint: true },
     queryFn: ({ signal }) => methodsApi.methods(signal),
     retry: false,
   });

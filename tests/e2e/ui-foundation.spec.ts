@@ -34,6 +34,24 @@ test("the public entry waits for the session without showing school navigation",
   expect(checks).toBe(1);
 });
 
+test("a rejected public methods request keeps password login usable without retrying", async ({
+  page,
+}) => {
+  let checks = 0;
+  await page.route("**/api/v1/auth/methods", (route) => {
+    checks++;
+    return route.fulfill({ status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } });
+  });
+  await page.goto("/login");
+  await expect.poll(() => checks).toBe(1);
+  const username = page.locator('input[name="username"]');
+  await username.fill("synthetic");
+  await page.keyboard.press("Tab");
+  await expect(page.locator('input[name="password"]')).toBeEnabled();
+  await expect(username).toHaveValue("synthetic");
+  expect(checks).toBe(1);
+});
+
 test("login and activation fit the phone without an extra scroll range", async ({ page }) => {
   await page.route("**/api/v1/auth/methods", (route) =>
     route.fulfill({

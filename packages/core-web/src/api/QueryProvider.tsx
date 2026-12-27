@@ -16,7 +16,10 @@ function makeQueryClient() {
   const mutationVersions = new WeakMap<object, number>();
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
-      onError: (error) => handleAuthError(error, queryClient),
+      onError: (error, query) => {
+        // Vymazání aktivního veřejného dotazu by při 401 spustilo další načtení.
+        if (query.meta?.publicEndpoint !== true) handleAuthError(error, queryClient);
+      },
     }),
     mutationCache: new MutationCache({
       onMutate: (_variables, mutation) => {
