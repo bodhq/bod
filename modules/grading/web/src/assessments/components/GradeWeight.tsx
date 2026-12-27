@@ -1,5 +1,5 @@
 import { Input, i18n, useTranslation, ValueText } from "@bod/core";
-import { Weight } from "lucide-react";
+import { CircleOff, Weight } from "lucide-react";
 
 export const standardScale = ["1", "2", "3", "4", "5"];
 export const standardValues = Object.fromEntries(standardScale.map((mark) => [mark, Number(mark)]));
@@ -41,7 +41,8 @@ export function useGradeLabel() {
 
 // jako doprovod vahy, presnou hodnotu uved pres GradeWeightValue.
 export function GradeWeightIcon({ unmapped }: { unmapped?: boolean }) {
-  return <Weight aria-hidden="true">{unmapped && <path d="M2 2l20 20" />}</Weight>;
+  const Icon = unmapped ? CircleOff : Weight;
+  return <Icon aria-hidden="true" />;
 }
 
 // pro vypis vahy v textu, samotna ikona hodnotu nenahradi.

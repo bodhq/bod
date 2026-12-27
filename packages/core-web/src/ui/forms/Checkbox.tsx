@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
 
+import { Check, Minus, X } from "lucide-react";
 import { forwardRef, useId } from "react";
 
 import { cn } from "../../utils";
@@ -29,20 +30,14 @@ export const Checkbox = forwardRef<
           className={cn("ui-checkbox", className)}
         />
       </Tooltip>
-      <svg
-        className="ui-checkbox-mark"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          className="ui-checkbox-tick"
-          pathLength={1}
-          d={variant === "exclude" ? "M6 6l12 12M18 6 6 18" : "m6 12 4 4 8-8"}
-        />
-        <path className="ui-checkbox-mixed" d="M6 12h12" />
-      </svg>
+      <span className="ui-checkbox-mark" aria-hidden="true">
+        {variant === "exclude" ? (
+          <X className="ui-checkbox-tick" />
+        ) : (
+          <Check className="ui-checkbox-tick" />
+        )}
+        <Minus className="ui-checkbox-mixed" />
+      </span>
     </span>
   );
   return label ? (

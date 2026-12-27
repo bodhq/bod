@@ -55,10 +55,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    stroke: var(--color-primary-foreground);
-    stroke-width: 2.5;
-    stroke-linecap: butt;
-    stroke-linejoin: round;
+    color: var(--color-primary-foreground);
     pointer-events: none;
   }
 
@@ -69,11 +66,15 @@
     }
 
     .ui-checkbox[data-variant="exclude"]:checked:not(:indeterminate) + .ui-checkbox-mark {
-      stroke: var(--status-destructive);
+      color: var(--status-destructive);
     }
   }
 
-  .ui-checkbox-mark > path {
+  .ui-checkbox-mark > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     opacity: 0;
     transform-box: fill-box;
     transform-origin: center;
@@ -87,27 +88,6 @@
   .ui-checkbox:indeterminate + .ui-checkbox-mark > .ui-checkbox-mixed {
     opacity: 1;
     transform: scale(1);
-  }
-
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    :root:not([data-reduce-motion="true"]) {
-      .ui-checkbox:not([data-variant="exclude"]) + .ui-checkbox-mark > .ui-checkbox-tick {
-        stroke-dasharray: 1;
-        stroke-dashoffset: 1;
-        transform: none;
-        transition:
-          opacity var(--bod-motion-instant),
-          stroke-dashoffset var(--bod-motion-instant) var(--bod-easing-exit);
-      }
-
-      .ui-checkbox:not([data-variant="exclude"]):checked:not(:indeterminate)
-        + .ui-checkbox-mark
-        > .ui-checkbox-tick {
-        stroke-dashoffset: 0;
-        transition-duration: var(--bod-motion-instant), var(--bod-motion-control);
-        transition-timing-function: ease, var(--bod-easing-glide);
-      }
-    }
   }
 
   .ui-checkbox:focus-visible {
