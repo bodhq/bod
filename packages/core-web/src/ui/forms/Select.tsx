@@ -205,12 +205,12 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                         ]}
                       />
                     )}
-                    {!continuation?.hasMore && (
-                      <Combobox.Empty className="ui-select-empty">
-                        {t("select.empty")}
-                      </Combobox.Empty>
-                    )}
                     <div ref={observeScrollEdges} className="ui-select-list">
+                      {!continuation?.hasMore && (
+                        <Combobox.Empty className="ui-select-empty">
+                          {t("select.empty")}
+                        </Combobox.Empty>
+                      )}
                       <Combobox.List className="ui-selection-list">
                         {!grouped ? renderOption : active ? renderGroupedOption : renderCategory}
                       </Combobox.List>

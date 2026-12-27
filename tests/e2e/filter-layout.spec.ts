@@ -1,0 +1,133 @@
+import { expect, test } from "@playwright/test";
+
+test("filter rows keep their edges with wrapped labels and changing density", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui/navigation");
+  const grid = page.locator('.ui-form-grid[data-layout="filters"]');
+  await grid.waitFor();
+  const settings = page.locator('button[aria-controls="gallery-settings"]');
+  if ((await settings.getAttribute("aria-expanded")) === "true") await settings.click();
+  await page.evaluate(() => document.fonts.ready);
+  await grid
+    .locator("label")
+    .first()
+    .evaluate((label) => {
+      label.textContent = Array(3).fill(label.textContent).join(" ");
+    });
+  for (const width of [320, 400, 720, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const scale of [100, 200]) {
+      for (const density of ["compact", "standard", "relaxed"]) {
+        const result = await grid.evaluate(
+          (el, { scale, density }) => {
+            const root = document.documentElement;
+            root.style.fontSize = `${scale}%`;
+            root.dataset.corners = "round";
+            root.dataset.density = density;
+            root.classList.toggle("dark", scale === 200);
+            const controls = Array.from(el.querySelectorAll(".ui-control"), (n) =>
+              n.getBoundingClientRect(),
+            );
+            const rows = new Map<number, DOMRect>();
+            for (const rect of controls) rows.set(Math.round(rect.top), rect);
+            const right =
+              el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight);
+            const toolbar = document.querySelector(".ui-panel-toolbar:has(input[type=search])");
+            const search = toolbar?.querySelector("input");
+            const strip = toolbar?.querySelector(".ui-choice-group");
+            if (!toolbar || !search || !strip) throw new Error("Missing search toolbar");
+            return {
+              rows: rows.size,
+              clipped: [...strip.querySelectorAll(".ui-choice > span > span")].some(
+                (label) => label.scrollWidth > label.clientWidth + 1,
+              ),
+              gap: Math.max(...Array.from(rows.values(), (r) => Math.abs(right - r.right))),
+              overflow: Math.max(
+                el.scrollWidth - el.clientWidth,
+                toolbar.scrollWidth - toolbar.clientWidth,
+              ),
+              stripGap: Math.abs(
+                search.getBoundingClientRect().right - strip.getBoundingClientRect().right,
+              ),
+            };
+          },
+          { scale, density },
+        );
+        expect(result.clipped).toBe(false);
+        expect(result.overflow).toBeLessThanOrEqual(1);
+        expect(result.gap).toBeLessThan(1);
+        if (width <= 400) expect(result.stripGap).toBeLessThan(1);
+        if (scale === 100) expect(result.rows).toBe(width <= 400 ? 3 : width === 720 ? 2 : 1);
+      }
+    }
+  }
+});
+
+test("unlabelled search and long options share the panel inset at large type", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui/navigation");
+  const toolbar = page.locator(".ui-panel-toolbar:has(input[type=search])");
+  await toolbar.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const dimensions = await toolbar.evaluate((el) => {
+    document.documentElement.style.fontSize = "200%";
+    el.querySelector(".ui-field > label")?.remove();
+    const label = el.querySelector(".ui-choice > span > span");
+    const search = el.querySelector("input[type=search]");
+    const strip = el.querySelector(".ui-choice-group");
+    if (!label || !search || !strip) throw new Error("Missing filter");
+    label.textContent = Array(4).fill(label.textContent).join(" ");
+    const rect = strip.getBoundingClientRect();
+    return {
+      inset: parseFloat(getComputedStyle(el).paddingTop),
+      gap: rect.top - search.getBoundingClientRect().bottom,
+      overflow: Math.max(
+        label.scrollWidth - label.clientWidth,
+        label.scrollHeight - label.clientHeight,
+        strip.scrollWidth - strip.clientWidth,
+      ),
+    };
+  });
+  expect(dimensions.gap).toBeCloseTo(dimensions.inset);
+  expect(dimensions.overflow).toBeLessThanOrEqual(1);
+});
+
+test("searchable filter recovers from no matches without moving the trigger", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui/navigation");
+  const trigger = page.locator('.ui-form-grid[data-layout="filters"] .ui-control').first();
+  await trigger.press("Enter");
+  const popup = page.locator(".ui-select-popup");
+  const search = popup.locator("input");
+  await expect(search).toBeFocused();
+  const before = await trigger.boundingBox();
+  await search.fill("xyz");
+  const empty = popup.getByRole("status");
+  await expect(empty).toBeVisible();
+  expect(
+    await empty.evaluate((n) => {
+      const box = n.getBoundingClientRect();
+      const menu = n.closest(".ui-select-popup");
+      if (!menu) throw new Error("Missing menu");
+      return Math.abs(
+        menu.getBoundingClientRect().bottom -
+          box.bottom -
+          parseFloat(getComputedStyle(menu).paddingBottom) -
+          menu.clientTop,
+      );
+    }),
+  ).toBeLessThan(1);
+  await search.fill("B");
+  await search.press("ArrowDown");
+  await search.press("Enter");
+  await expect(trigger).toHaveText("B");
+  await expect(trigger).toBeFocused();
+  expect(await trigger.boundingBox()).toEqual(before);
+  await trigger.press("Enter");
+  await search.fill("xyz");
+  await search.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveText("B");
+});

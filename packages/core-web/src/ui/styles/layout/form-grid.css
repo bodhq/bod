@@ -13,6 +13,20 @@
     gap: var(--group-gap);
   }
 
+  /* u trojice odecteme obe mezery, aby prechod na tri sloupce nezavisel na hustote */
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + .ui-field + .ui-field:last-child
+  ) {
+    container: filter-trio / inline-size;
+    --field-basis: calc((50rem - 2 * var(--group-gap)) / 3);
+  }
+
+  @container filter-trio (width < 50rem) {
+    .ui-form-grid[data-layout="filters"] > .ui-field:nth-child(3):last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
   .ui-form-grid[data-layout="filters"]:has(> .ui-field > .ui-choice-group[data-segmented])
     > .ui-field:not(:has(> label, > legend)) {
     justify-content: center;
