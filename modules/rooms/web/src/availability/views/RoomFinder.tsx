@@ -139,7 +139,7 @@ export function RoomFinder({
                     <RoomPeriod value={v} onChange={(period) => set({ ...v, ...period })} />
                   </Stack>
                   <Stack>
-                    <FormGrid>
+                    <FormGrid layout="filters">
                       <Input
                         label={t("finder.search")}
                         value={v.q}

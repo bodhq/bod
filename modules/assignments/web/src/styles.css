@@ -46,23 +46,6 @@
     list-style: none;
   }
 
-  .assignment-students {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--bod-space-3);
-  }
-
-  .assignment-students > :last-child {
-    flex: 1 1 13rem;
-    max-width: 22rem;
-  }
-
-  .assignment-students > * {
-    min-width: 0;
-  }
-
   .assignment-lane {
     container-type: inline-size;
     gap: var(--bod-space-3);

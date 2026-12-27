@@ -5,6 +5,7 @@ import {
   ChoiceGroup,
   Input,
   NavigationButton,
+  PanelToolbar,
   Popover,
   SelectionButton,
   textMatcher,
@@ -98,26 +99,28 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
         else items[next < 0 ? items.length - 1 : next % items.length]?.focus();
       }}
     >
-      <div className="schedule-lookup ui-stack" data-spacing="label">
-        <Input
-          type="search"
-          aria-label={t("board.search")}
-          placeholder={t("board.any")}
-          value={term}
-          onChange={(event) => set(event.target.value)}
-        />
-        {kinds.length > 1 && (
-          <ChoiceGroup<EntityKind | "all">
-            variant="categories"
-            label={t("board.scope")}
-            value={kind}
-            onChange={setCategory}
-            options={[
-              { value: "all", label: t("board.allScopes") },
-              ...kinds.map((value) => ({ value, label: t(`board.${value}`) })),
-            ]}
+      <div className="schedule-lookup">
+        <PanelToolbar>
+          <Input
+            type="search"
+            aria-label={t("board.search")}
+            placeholder={t("board.any")}
+            value={term}
+            onChange={(event) => set(event.target.value)}
           />
-        )}
+          {kinds.length > 1 && (
+            <ChoiceGroup<EntityKind | "all">
+              variant="categories"
+              label={t("board.scope")}
+              value={kind}
+              onChange={setCategory}
+              options={[
+                { value: "all", label: t("board.allScopes") },
+                ...kinds.map((value) => ({ value, label: t(`board.${value}`) })),
+              ]}
+            />
+          )}
+        </PanelToolbar>
       </div>
       <div className="schedule-results ui-stack" data-spacing="label" key={kind}>
         {!visible.length && <p role="status">{t("board.missing")}</p>}

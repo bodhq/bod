@@ -3,8 +3,8 @@ import type { useAssignmentBoard } from "../hooks/useAssignmentBoard";
 
 import {
   ChoiceGroup,
+  FormGrid,
   Input,
-  PanelToolbar,
   Select,
   usePermissions,
   useQueryValue,
@@ -26,12 +26,11 @@ export function AssignmentBoardFilters({
   const [search] = useQueryValue("search");
   const [filter] = useQueryValue("filter", "all");
   return (
-    <PanelToolbar>
+    <FormGrid layout="filters">
       <Input
         disabled={!model}
         ref={searchRef}
         type="search"
-        fieldWidth="standard"
         aria-label={t("findRecord")}
         placeholder={t("findRecord")}
         value={model?.search ?? search}
@@ -39,7 +38,6 @@ export function AssignmentBoardFilters({
       />
       {model && teacher && (model.teachingGroups.length > 1 || model.groupId) && (
         <Select
-          fieldWidth="standard"
           aria-label={t("group")}
           searchable
           value={model.groupId}
@@ -54,12 +52,7 @@ export function AssignmentBoardFilters({
         </Select>
       )}
       {model && (model.subjects.length > 1 || model.subject) && (
-        <Select
-          fieldWidth="standard"
-          aria-label={t("subject")}
-          value={model.subject}
-          onValueChange={model.setSubject}
-        >
+        <Select aria-label={t("subject")} value={model.subject} onValueChange={model.setSubject}>
           <option value="">{t("board.allSubjects")}</option>
           {model.subjects.map(([id, name]) => (
             <option key={id} value={id}>
@@ -70,7 +63,7 @@ export function AssignmentBoardFilters({
       )}
       <ChoiceGroup
         disabled={!model}
-        layout="wrap"
+        layout="scroll"
         variant="filter"
         stretch={false}
         label={t("filterLabel")}
@@ -89,6 +82,6 @@ export function AssignmentBoardFilters({
               ]),
         ]}
       />
-    </PanelToolbar>
+    </FormGrid>
   );
 }

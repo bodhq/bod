@@ -192,3 +192,42 @@ test("search and filter track share a centre with the card corners", async ({ pa
   });
   await expect(input).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 });
+
+test("filter selects, date and time share the search geometry and retain focus cues", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce", contrast: "no-preference" });
+  await page.goto("/app/dev/ui/navigation");
+  const grid = page.locator('.ui-form-grid[data-layout="filters"]');
+  await grid.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 400, 720, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const density of ["compact", "standard", "relaxed"]) {
+      const samples = await grid.evaluate((form, density) => {
+        document.documentElement.dataset.density = density;
+        document.documentElement.dataset.corners = "round";
+        const search = document.querySelector(".ui-panel-toolbar input[type=search]");
+        if (!search) throw new Error("Missing search");
+        return [search, ...form.querySelectorAll(".ui-control")].map((el) => {
+          const style = getComputedStyle(el);
+          return [
+            style.backgroundColor,
+            style.borderTopColor,
+            style.borderRadius,
+            style.minBlockSize,
+          ];
+        });
+      }, density);
+      expect(samples).toHaveLength(4);
+      for (const sample of samples.slice(1)) expect(sample).toEqual(samples[0]);
+    }
+  }
+  for (const control of await grid.locator(".ui-control").all()) {
+    await control.press("Enter");
+    await expect(control).toHaveAttribute("aria-expanded", "true");
+    await expect(control).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await page.keyboard.press("Escape");
+    await expect(control).toBeFocused();
+  }
+});

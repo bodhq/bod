@@ -98,7 +98,6 @@
   grid-auto-flow: column;
   grid-auto-columns: auto;
   align-items: center;
-  gap: var(--bod-space-2);
 }
 
 .communication-chat-group {

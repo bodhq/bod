@@ -11,6 +11,7 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   NavigationButton,
@@ -148,7 +149,7 @@ export function TeacherBook({
           </>
         }
       />
-      <div className="grading-scope" data-teacher={teacher}>
+      <FormGrid layout="filters">
         <BookCourse model={model} busy={busy} />
         <DatePicker
           disabled={busy}
@@ -168,12 +169,9 @@ export function TeacherBook({
           value={model.search}
           onChange={(e) => model.setSearch(e.target.value)}
         />
-      </div>
-      <div className="grading-toolbar">
         <ChoiceGroup
           variant="filter"
           layout="grid"
-          className="grading-filters"
           label={t("status")}
           disabled={busy}
           value={view}
@@ -185,14 +183,14 @@ export function TeacherBook({
             { value: "withdrawn", label: t("withdrawnGrades") },
           ]}
         />
-        {model.student ? (
-          <ClearFiltersButton disabled={busy} onClick={model.clearStudent}>
-            {t("resetStudents")}
-          </ClearFiltersButton>
-        ) : (
-          enabled && <span className="grading-caption">{t("quickKeys")}</span>
-        )}
-      </div>
+      </FormGrid>
+      {model.student ? (
+        <ClearFiltersButton disabled={busy} onClick={model.clearStudent}>
+          {t("resetStudents")}
+        </ClearFiltersButton>
+      ) : (
+        enabled && <span className="grading-caption">{t("quickKeys")}</span>
+      )}
       {teacher && model.choices.isError ? (
         <ErrorState error={model.choices.error} onRetry={model.choices.refetch} />
       ) : model.loading ? (

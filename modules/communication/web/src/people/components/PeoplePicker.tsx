@@ -2,6 +2,7 @@ import {
   Checkbox,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   LoadMore,
@@ -118,7 +119,7 @@ export function PeoplePicker({
     : t("teamCountLabel", { label: t("teamOnlySelection"), count: value.length });
   return (
     <div className="ui-stack communication-roster" data-compact="true">
-      <div className="communication-roster-search">
+      <FormGrid layout="filters">
         <Input
           type="search"
           autoFocus={autoFocus}
@@ -167,7 +168,7 @@ export function PeoplePicker({
             ))}
           </Select>
         )}
-      </div>
+      </FormGrid>
       {group && !waiting && !roster?.error && eligible < (summary?.total ?? group.members.size) && (
         <small role="status" className="communication-note">
           {t("teamRosterEligible", {

@@ -81,7 +81,7 @@ export function AttendanceReviewView() {
             { value: "all", label: t("review.all") },
           ]}
         />
-        <div className="review-filters">
+        <div className="review-filters ui-filter-surface">
           <DateRangePicker
             disabled={locked}
             label={t("review.period")}

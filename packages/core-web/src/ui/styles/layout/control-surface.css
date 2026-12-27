@@ -3,38 +3,61 @@
   .ui-control-surface,
   .module-topbar .responsive-navigation-links:has(> .nav-list[data-orientation="horizontal"]),
   .ui-settings-navigation:not(:empty),
+  .ui-filter-surface,
   .ui-form-grid[data-layout="filters"],
-  .ui-panel-toolbar:has(> .ui-field .ui-select-control, > .ui-field input[type="search"]) {
+  .ui-panel-toolbar:has(
+    > .ui-field .ui-select-control,
+    > .ui-field input[type="search"],
+    > .ui-choice-strip
+  ) {
     --surface-inset: var(--bod-space-1);
-    --surface-child-radius: var(--radius-control);
     padding: var(--surface-inset);
     background-color: var(--surface-elevated);
     box-shadow: var(--surface-outline);
-    border-radius: calc(var(--surface-child-radius) + var(--surface-inset));
+    border-radius: calc(var(--radius-control) + var(--surface-inset));
   }
 
-  .ui-panel-toolbar:has(> .ui-field input[type="search"]):has(> .ui-choice-strip) {
-    --surface-child-radius: var(--radius-track);
-  }
-
-  @media (forced-colors: none) and (prefers-contrast: no-preference) {
-    :root:not([data-high-contrast="true"])
-      .ui-panel-toolbar
-      > .ui-field
-      .ui-search-control
-      > input[type="search"]:not(:focus, :user-invalid, [aria-invalid="true"]) {
-      border-color: transparent;
-    }
-  }
-
-  :is(.ui-panel-toolbar, .ui-form-grid[data-layout="filters"]):has(
-    > .ui-field > :is(label, legend)
+  /* stejnou geometrii sdileji hledani, hodnoty, datum i draha voleb */
+  .ui-filter-surface,
+  .ui-form-grid[data-layout="filters"],
+  .ui-panel-toolbar:has(
+    > .ui-field .ui-select-control,
+    > .ui-field input[type="search"],
+    > .ui-choice-strip
   ) {
-    --surface-inset: var(--group-gap);
+    --filter-size: calc(var(--control-size) + 2 * var(--bod-space-1));
     gap: var(--surface-inset);
-    /* u popisku omezime horni oblouk, spodni zustava soustredny s polem */
-    --label-corner: min(var(--radius-panel), var(--radius-control) + var(--surface-inset));
-    border-start-start-radius: var(--label-corner);
-    border-start-end-radius: var(--label-corner);
+    border-radius: calc(var(--radius-track) + var(--surface-inset));
+
+    &:has(.ui-field > :is(label, legend)) {
+      --surface-inset: var(--group-gap);
+      --label-corner: min(var(--radius-panel), var(--radius-track) + var(--surface-inset));
+      border-start-start-radius: var(--label-corner);
+      border-start-end-radius: var(--label-corner);
+    }
+
+    & > .ui-choice-strip {
+      border-radius: var(--radius-track);
+      background-color: var(--theme-surface-200);
+    }
+
+    & .ui-field-body > .ui-control,
+    & .ui-field-body > .ui-search-control > input {
+      --color-input-face: var(--theme-surface-200);
+      min-block-size: var(--filter-size);
+      border-radius: var(--radius-track);
+
+      @media (forced-colors: none) and (prefers-contrast: no-preference) {
+        &:not(
+            :focus,
+            :user-invalid,
+            [aria-invalid="true"],
+            [aria-expanded="true"],
+            [data-high-contrast="true"] *
+          ) {
+          border-color: transparent;
+        }
+      }
+    }
   }
 }

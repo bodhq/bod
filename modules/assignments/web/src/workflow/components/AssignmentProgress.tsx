@@ -11,6 +11,7 @@ import {
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProgressMeter,
   RecordRow,
   Stack,
@@ -55,7 +56,17 @@ export function AssignmentProgressView({
         }
       />
       <ProgressMeter label={t("workflow.progress")} value={submitted} max={total} />
-      <div className="assignment-students">
+      <PanelToolbar>
+        <Input
+          type="search"
+          fieldWidth="standard"
+          aria-label={t("workflow.findStudent")}
+          placeholder={t("workflow.findStudent")}
+          value={queue.search}
+          onChange={(event) =>
+            queue.setSearch(event.target.value, { progressPage: "" }, { replace: true })
+          }
+        />
         <ChoiceGroup
           variant="filter"
           stretch={false}
@@ -70,16 +81,8 @@ export function AssignmentProgressView({
             }),
           }))}
         />
-        <Input
-          type="search"
-          aria-label={t("workflow.findStudent")}
-          placeholder={t("workflow.findStudent")}
-          value={queue.search}
-          onChange={(event) =>
-            queue.setSearch(event.target.value, { progressPage: "" }, { replace: true })
-          }
-        />
-      </div>
+      </PanelToolbar>
+
       {!students.length ? (
         <EmptyState
           title={t("workflow.noStudents")}

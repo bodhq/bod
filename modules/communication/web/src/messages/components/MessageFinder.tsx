@@ -140,7 +140,7 @@ export function MessageFinder({
       )}
       <div className="communication-directory-body">
         <form
-          className="communication-search-form"
+          className="communication-search-form ui-filter-surface"
           onSubmit={(event) => {
             event.preventDefault();
             runSearch();

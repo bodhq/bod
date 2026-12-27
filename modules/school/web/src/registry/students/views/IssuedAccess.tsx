@@ -11,6 +11,7 @@ import {
   LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   recordQueries,
   usePagedRows,
@@ -72,30 +73,34 @@ function Invitations() {
   );
   return (
     <>
-      <Input
-        type="search"
-        maxLength={150}
-        label={t("people.query")}
-        value={q}
-        onChange={(event) => {
-          setQ(event.target.value);
+      <PanelToolbar>
+        <Input
+          type="search"
+          fieldWidth="standard"
+          maxLength={150}
+          label={t("people.query")}
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value);
 
-          open("");
-        }}
-      />
-      <ChoiceGroup
-        label={t("people.status")}
-        value={status}
-        onChange={(value) => {
-          choose(value);
+            open("");
+          }}
+        />
+        <ChoiceGroup
+          variant="filter"
+          label={t("people.status")}
+          value={status}
+          onChange={(value) => {
+            choose(value);
 
-          open("");
-        }}
-        options={(["pending", "used", "expired", "revoked"] as const).map((value) => ({
-          value,
-          label: t(`people.${value}` as const),
-        }))}
-      />
+            open("");
+          }}
+          options={(["pending", "used", "expired", "revoked"] as const).map((value) => ({
+            value,
+            label: t(`people.${value}` as const),
+          }))}
+        />
+      </PanelToolbar>
       {namesAllowed && !!list.data?.length && directory.error && (
         <ErrorState error={directory.error} onRetry={directory.refetch} />
       )}

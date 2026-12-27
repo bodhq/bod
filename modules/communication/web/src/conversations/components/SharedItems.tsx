@@ -9,6 +9,7 @@ import {
   Link,
   LoadingState,
   LoadMore,
+  PanelToolbar,
   SelectionButton,
   SelectionList,
   Stack,
@@ -40,27 +41,30 @@ export function SharedItems({
   const icons = { image: Image, file: File, reference: NotebookTabs, link: Link2 };
   return (
     <div className="communication-directory-body">
-      <Input
-        type="search"
-        maxLength={200}
-        aria-label={t("shared.search")}
-        placeholder={t("shared.search")}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <ChoiceGroup<SharedItem["kind"] | "">
-        variant="filter"
-        label={t("chat.sharedFiles")}
-        value={kind}
-        onChange={choose}
-        options={[
-          { value: "", label: t("chat.all") },
-          ...(["image", "file", "link", "reference"] as const).map((value) => ({
-            value,
-            label: t(`shared.${value}` as const),
-          })),
-        ]}
-      />
+      <PanelToolbar>
+        <Input
+          type="search"
+          fieldWidth="standard"
+          maxLength={200}
+          aria-label={t("shared.search")}
+          placeholder={t("shared.search")}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <ChoiceGroup<SharedItem["kind"] | "">
+          variant="filter"
+          label={t("chat.sharedFiles")}
+          value={kind}
+          onChange={choose}
+          options={[
+            { value: "", label: t("chat.all") },
+            ...(["image", "file", "link", "reference"] as const).map((value) => ({
+              value,
+              label: t(`shared.${value}` as const),
+            })),
+          ]}
+        />
+      </PanelToolbar>
       {items.isError && !items.isFetchNextPageError ? (
         <ErrorState error={items.error} onRetry={items.refetch} />
       ) : items.isPending ? (

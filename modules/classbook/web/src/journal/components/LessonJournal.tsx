@@ -80,7 +80,7 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             toolsOpen={toolsOpen}
             onTools={hasTools ? () => setToolsOpen(!toolsOpen) : undefined}
           />
-          <div className="journal-filters" data-open={toolsOpen || showFilters}>
+          <div className="journal-filters ui-filter-surface" data-open={toolsOpen || showFilters}>
             {can("classbook.manage") && (hasOwnLessons || !schoolScope) && (
               <ChoiceGroup
                 variant="filter"

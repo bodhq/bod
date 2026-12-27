@@ -78,7 +78,7 @@ export function TeamSidebar({
             onSearch(query.trim());
           }}
         >
-          <div className="communication-search-form">
+          <div className="communication-search-form ui-filter-surface">
             <Input
               data-pane-trigger=""
               enterKeyHint="search"

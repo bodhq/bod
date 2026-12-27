@@ -30,10 +30,10 @@
   .journal-tools {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--bod-space-3);
   }
 
   .journal-tools {
+    gap: var(--bod-space-3);
     padding-block-start: var(--bod-space-4);
   }
 
@@ -380,7 +380,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     align-items: end;
-    gap: var(--bod-space-3);
   }
 }
 

@@ -9,6 +9,7 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   MasterDetail,
   PaneItem,
@@ -211,29 +212,31 @@ export function FamilyGrades({
   const navigation = (
     <Panel>
       <PanelHeader variant="page" title={parent ? t("pageTitle") : t("myGrades")} />
-      {parent && (
-        <ChildPicker
-          value={activeStudent ?? student}
-          onChange={(id) => setStudent(id, reset)}
-          query={children}
+      <FormGrid layout="filters">
+        {parent && (
+          <ChildPicker
+            value={activeStudent ?? student}
+            onChange={(id) => setStudent(id, reset)}
+            query={children}
+          />
+        )}
+        <DateRangePicker
+          label={t("dateFilter")}
+          value={{ from, to }}
+          onChange={(range) => setFrom(range.from, { to: range.to, ...reset })}
         />
-      )}
-      <ChoiceGroup
-        label={t("status")}
-        value={status}
-        variant="filter"
-        layout="wrap"
-        onChange={(next) => setView(next, reset)}
-        options={[
-          { value: "published", label: t("currentGrades") },
-          { value: "withdrawn", label: t("withdrawnGrades") },
-        ]}
-      />
-      <DateRangePicker
-        label={t("dateFilter")}
-        value={{ from, to }}
-        onChange={(range) => setFrom(range.from, { to: range.to, ...reset })}
-      />
+        <ChoiceGroup
+          label={t("status")}
+          value={status}
+          variant="filter"
+          layout="wrap"
+          onChange={(next) => setView(next, reset)}
+          options={[
+            { value: "published", label: t("currentGrades") },
+            { value: "withdrawn", label: t("withdrawnGrades") },
+          ]}
+        />
+      </FormGrid>
       {(from || to) && (
         <Button size="sm" variant="secondary" onClick={() => setFrom("", { to: "", ...reset })}>
           {t("clearPeriod")}

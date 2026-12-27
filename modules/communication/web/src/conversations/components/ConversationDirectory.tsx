@@ -132,7 +132,7 @@ export function ConversationDirectory({
             if (!drafts) onSearch(input.trim());
           }}
         >
-          <div className="communication-search-form">
+          <div className="communication-search-form ui-filter-surface">
             <Input
               data-pane-trigger=""
               aria-label={t(drafts ? "findDraft" : "chat.findChat")}

@@ -67,7 +67,7 @@ export function ResourceCatalogHeader({
             value={kind}
             onChange={setKind}
             variant="filter"
-            layout="wrap"
+            layout="scroll"
             stretch={false}
             options={["all", "room", "equipment"].map((item) => ({
               value: item,

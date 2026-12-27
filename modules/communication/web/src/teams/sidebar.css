@@ -85,13 +85,6 @@
   }
 }
 
-.communication-roster-search {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--bod-space-2);
-  align-items: end;
-}
-
 .communication-roster-heading {
   min-block-size: var(--bod-layout-touch);
   display: flex;

@@ -11,6 +11,7 @@ import {
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   RowActions,
   Select,
@@ -178,26 +179,29 @@ export function CommonTeachingBlocks({
               }
               disabled={m.save.isPending}
             />
-            <Input
-              label={t("studio.search")}
-              type="search"
-              value={m.search}
-              onChange={(event) => m.filterSearch(event.target.value)}
-            />
-            <ChoiceGroup
-              variant="filter"
-              layout="wrap"
-              label={t("blocks.assignments")}
-              value={m.selectedOnly ? "selected" : "all"}
-              onChange={(value) => m.filterSelection(value === "selected")}
-              options={[
-                { value: "all", label: t("blocks.assignments") },
-                {
-                  value: "selected",
-                  label: t("blocks.selected", { count: m.editor.members.length }),
-                },
-              ]}
-            />
+            <PanelToolbar>
+              <Input
+                label={t("studio.search")}
+                type="search"
+                fieldWidth="standard"
+                value={m.search}
+                onChange={(event) => m.filterSearch(event.target.value)}
+              />
+              <ChoiceGroup
+                variant="filter"
+                layout="scroll"
+                label={t("blocks.assignments")}
+                value={m.selectedOnly ? "selected" : "all"}
+                onChange={(value) => m.filterSelection(value === "selected")}
+                options={[
+                  { value: "all", label: t("blocks.assignments") },
+                  {
+                    value: "selected",
+                    label: t("blocks.selected", { count: m.editor.members.length }),
+                  },
+                ]}
+              />
+            </PanelToolbar>
             <Stack spacing="related">
               {!m.visibleAssignments.length && <EmptyState title={t("loads.noMatches")} />}
               {m.visibleAssignments.map((assignment) => (

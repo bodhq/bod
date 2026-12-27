@@ -13,16 +13,48 @@
     gap: var(--group-gap);
   }
 
-  /* u trojice odecteme obe mezery, aby prechod na tri sloupce nezavisel na hustote */
+  /* prepinac na samostatnem radku nesmi drzet prazdne sloupce nad sebou */
   .ui-form-grid[data-layout="filters"]:has(
-    > .ui-field:first-child + .ui-field + .ui-field:last-child
+    > .ui-field:first-child + :is(.ui-choice-strip, .ui-choice-group):last-child
+  ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + .ui-field + :is(.ui-choice-strip, .ui-choice-group):last-child
+  ) {
+    --field-basis: max(16rem, (100% - var(--group-gap)) / 2);
+  }
+
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + .ui-field + .ui-field:nth-last-child(1 of .ui-field)
   ) {
     container: filter-trio / inline-size;
-    --field-basis: calc((50rem - 2 * var(--group-gap)) / 3);
+    --field-basis: max((50rem - 2 * var(--group-gap)) / 3, (100% - 2 * var(--group-gap)) / 3);
   }
 
   @container filter-trio (width < 50rem) {
-    .ui-form-grid[data-layout="filters"] > .ui-field:nth-child(3):last-child {
+    .ui-form-grid[data-layout="filters"] > .ui-field:nth-child(3) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* ctyri filtry se deli na dve dvojice, nikdy na trojici a sirotka */
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + .ui-field + .ui-field + .ui-field:nth-last-child(1 of .ui-field)
+  ) {
+    container: filter-quartet / inline-size;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @container filter-quartet (34rem <= width < 68rem) {
+    .ui-form-grid[data-layout="filters"] > .ui-field {
+      grid-column: span 2;
+    }
+  }
+
+  @container filter-quartet (width < 34rem) {
+    .ui-form-grid[data-layout="filters"] > .ui-field {
       grid-column: 1 / -1;
     }
   }

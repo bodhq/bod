@@ -7,6 +7,7 @@ import {
   DateText,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   NavigationButton,
@@ -54,7 +55,7 @@ export function ClassificationView() {
           title={t("classification")}
           description={t("classificationHint")}
         />
-        <div className="grading-scope" data-teacher={model.teacher}>
+        <FormGrid layout="filters">
           <BookCourse
             busy={locked}
             model={{
@@ -71,7 +72,7 @@ export function ClassificationView() {
             value={period}
             onChange={(dates) => setPeriod({ from: dates.from, to: dates.to })}
           />
-        </div>
+        </FormGrid>
         {query.error && <ErrorState error={query.error} onRetry={query.refetch} />}
       </Panel>
       {model.loading || query.isLoading ? (

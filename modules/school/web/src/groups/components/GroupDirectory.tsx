@@ -8,6 +8,7 @@ import {
   MoreRows,
   PAGE_SIZE,
   PaneItem,
+  PanelToolbar,
   SelectionList,
   textMatcher,
   useTranslation,
@@ -38,33 +39,36 @@ export function GroupDirectory({
   );
   return (
     <>
-      <Input
-        type="search"
-        data-pane-focus
-        aria-label={t("groups.find")}
-        placeholder={t("groups.find")}
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value);
-          setOffset(0);
-        }}
-      />
-      <ChoiceGroup
-        variant="filter"
-        stretch
-        layout="wrap"
-        label={t("groups.kind")}
-        value={kind}
-        onChange={(value) => {
-          setKind(value);
-          setOffset(0);
-        }}
-        options={[
-          { value: "all", label: t("groups.any") },
-          { value: "class", label: t("groups.classes") },
-          { value: "custom", label: t("groups.custom") },
-        ]}
-      />
+      <PanelToolbar>
+        <Input
+          type="search"
+          fieldWidth="standard"
+          data-pane-focus
+          aria-label={t("groups.find")}
+          placeholder={t("groups.find")}
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setOffset(0);
+          }}
+        />
+        <ChoiceGroup
+          variant="filter"
+          stretch
+          layout="scroll"
+          label={t("groups.kind")}
+          value={kind}
+          onChange={(value) => {
+            setKind(value);
+            setOffset(0);
+          }}
+          options={[
+            { value: "all", label: t("groups.any") },
+            { value: "class", label: t("groups.classes") },
+            { value: "custom", label: t("groups.custom") },
+          ]}
+        />
+      </PanelToolbar>
       {visible.length ? (
         <>
           <SelectionList ref={list} aria-label={t("groups.all")}>
