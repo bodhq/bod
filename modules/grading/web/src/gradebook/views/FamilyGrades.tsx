@@ -17,6 +17,7 @@ import {
   personIdFor,
   SelectionButton,
   SelectionList,
+  Skeleton,
   Tooltip,
   useAuthUser,
   useQueryValue,
@@ -162,7 +163,13 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
   );
 }
 
-export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
+export function FamilyGrades({
+  grades,
+  pending = false,
+}: {
+  grades: GradeRead[];
+  pending?: boolean;
+}) {
   const { t } = useTranslation("grading");
   const user = useAuthUser();
   const { parent, children, available } = useChildren();
@@ -252,7 +259,8 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
           </PaneItem>
         ))}
       </SelectionList>
-      {!report && activeStudent && (
+      {pending && <LoadingState layout="list" />}
+      {!pending && !report && activeStudent && (
         <EmptyState
           title={t("empty")}
           description={
@@ -262,7 +270,16 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
       )}
     </Panel>
   );
-  if (!report) return navigation;
+  if (pending || !report)
+    return (
+      <MasterDetail active={pending && !!subject} navigation={navigation}>
+        {pending ? (
+          <div aria-hidden="true">
+            <Skeleton grouped variant="block" />
+          </div>
+        ) : null}
+      </MasterDetail>
+    );
   return (
     <MasterDetail active={!!active} detailKey={report.id} navigation={navigation}>
       <SubjectResults report={report} back={() => setSubject("", { term: "" })} />

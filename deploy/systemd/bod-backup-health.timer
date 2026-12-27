@@ -1,0 +1,9 @@
+[Unit]
+Description=BOD – nezávislá kontrola stáří zálohy
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

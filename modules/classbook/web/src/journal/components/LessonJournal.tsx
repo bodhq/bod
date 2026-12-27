@@ -1,14 +1,12 @@
 import {
   Button,
   ChoiceGroup,
-  DayNavigator,
   dateLabel,
   EmptyState,
   ErrorState,
   LoadingState,
   NavigationButton,
   Panel,
-  PanelHeader,
   personIdFor,
   RecordDialog,
   ReferenceOptionsProvider,
@@ -16,13 +14,14 @@ import {
   schoolDay,
   useTranslation as useModuleTranslation,
 } from "@bod/core";
-import { ArrowRight, Plus, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { createLesson } from "../api";
 import { useLessonJournal } from "../hooks/useLessonJournal";
 import { journalIdentity } from "../journal";
 import { LessonPage } from "../views/LessonPage";
+import { JournalHeader } from "./JournalHeader";
 import { JournalLessons } from "./JournalLessons";
 
 export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
@@ -70,31 +69,17 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     <section className="lesson-journal" aria-label={t("copy.dayAndLesson")}>
       <div className="ui-split journal-workbench">
         <Panel as="div" className="journal-context ui-context-pane" data-sticky>
-          <div className="journal-desktop">
-            <PanelHeader
-              variant="page"
-              title={t("journal.lessons")}
-              description={
-                ready && pages.length
-                  ? t("journal.progress", { completed, total: pages.length })
-                  : undefined
-              }
-            />
-          </div>
-          <div className="journal-quick-select">
-            <DayNavigator value={day} onChange={(value) => navigate(() => setDay(value))} />
-            {hasTools && (
-              <NavigationButton
-                className="journal-mobile"
-                aria-label={t("journal.tools")}
-                title={t("journal.tools")}
-                aria-expanded={toolsOpen}
-                onClick={() => setToolsOpen(!toolsOpen)}
-              >
-                <SlidersHorizontal size={18} aria-hidden="true" />
-              </NavigationButton>
-            )}
-          </div>
+          <JournalHeader
+            day={day}
+            onChange={(value) => navigate(() => setDay(value))}
+            progress={
+              ready && pages.length
+                ? t("journal.progress", { completed, total: pages.length })
+                : undefined
+            }
+            toolsOpen={toolsOpen}
+            onTools={hasTools ? () => setToolsOpen(!toolsOpen) : undefined}
+          />
           <div className="journal-filters" data-open={toolsOpen || showFilters}>
             {can("classbook.manage") && (hasOwnLessons || !schoolScope) && (
               <ChoiceGroup
@@ -191,7 +176,9 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
           </div>
         </Panel>
         <div className="journal-current-lesson">
-          {loading && !failed && <LoadingState>{t("copy.openingTheClassRegister")}</LoadingState>}
+          {loading && !failed && (
+            <LoadingState layout="detail">{t("copy.openingTheClassRegister")}</LoadingState>
+          )}
           {failed && (
             <ErrorState
               title={t(

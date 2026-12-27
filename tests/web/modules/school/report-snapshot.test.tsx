@@ -12,7 +12,10 @@ const { preview, snapshot } = vi.hoisted(() => ({ preview: vi.fn(), snapshot: vi
 vi.mock("@modules/school/administration/collections/api", async () => {
   const { useMutation } = await import("@tanstack/react-query");
   return {
-    reporting: { preview, snapshots: () => ({ queryKey: ["versions"], queryFn: async () => [] }) },
+    reporting: {
+      preview,
+      snapshots: () => ({ queryKey: ["versions"], queryFn: async () => [] }),
+    },
     useReportingActions: () => {
       const command = useMutation({ mutationFn: (args: unknown[]) => snapshot(...args) });
       return { ...command, snapshot: (...args: unknown[]) => command.mutateAsync(args) };
@@ -27,13 +30,11 @@ function View() {
   const review = useCollectionReview("collection");
   return <CollectionSnapshots id="collection" review={review} />;
 }
-function mount() {
+function mount({ write = false, history = true } = {}) {
   const client = new QueryClient();
   const tree = (approve: boolean) => (
     <QueryClientProvider client={client}>
-      <ReportAccessContext.Provider
-        value={{ approve, read: true, write: false, history: true, export: false }}
-      >
+      <ReportAccessContext.Provider value={{ approve, read: true, write, history, export: false }}>
         <View />
       </ReportAccessContext.Provider>
     </QueryClientProvider>
@@ -75,5 +76,38 @@ it("discards the preview when approval is withdrawn", async () => {
   expect(screen.queryByText("Zkontrolovat data")).toBeNull();
   setApproval(true);
   expect(screen.queryByText("Uložit verzi")).toBeNull();
+  expect(snapshot).not.toHaveBeenCalled();
+});
+it("binds the snapshot to the same supplements as the preview", async () => {
+  preview.mockResolvedValueOnce(plan);
+  snapshot.mockResolvedValueOnce({ id: "saved" });
+  mount({ write: true, history: false });
+  const supplements = {
+    po_026: [{ record_id: "40d76abe-96aa-4ca0-bbb8-3d4bdfaaed17", attributes: {} }],
+  };
+  const text = JSON.stringify(supplements);
+  const file = Object.assign(new File([text], "sample.json"), { text: async () => text });
+  fireEvent.change(screen.getByLabelText(/Přílohy výkazu/), { target: { files: [file] } });
+  await click("Zkontrolovat data");
+  await click("Uložit verzi");
+  expect(preview).toHaveBeenCalledWith("collection", supplements);
+  await screen.findByText("Zkontrolovat data");
+  expect(snapshot).toHaveBeenCalledWith("collection", {
+    expected_source_revision: "old",
+    supplements,
+  });
+});
+it("removes the previous plan before reading a replacement with an unknown attachment", async () => {
+  mount({ write: true, history: false });
+  preview.mockResolvedValueOnce(plan);
+  await click("Zkontrolovat data");
+  await screen.findByText("Uložit verzi");
+  const text = JSON.stringify({ unknown: [] });
+  const file = Object.assign(new File([text], "invalid.json"), { text: async () => text });
+  fireEvent.change(screen.getByLabelText(/Přílohy výkazu/), { target: { files: [file] } });
+  expect(screen.queryByText("Uložit verzi")).toBeNull();
+  await click("Zkontrolovat data");
+  await screen.findByText(/Zkontrolujte formát příloh/);
+  expect(preview).toHaveBeenCalledOnce();
   expect(snapshot).not.toHaveBeenCalled();
 });

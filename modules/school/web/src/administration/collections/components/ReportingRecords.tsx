@@ -408,6 +408,7 @@ function RecordEditor({
                 {visibleFields.map((field) => {
                   const key = String(field.name);
                   const hint = hints.get(key);
+                  const evidence = hint?.study_evidence;
                   const warnings =
                     hint && "study_warnings" in hint && Array.isArray(hint.study_warnings)
                       ? [
@@ -454,6 +455,18 @@ function RecordEditor({
                           onChange={(e) => change(e.target.value)}
                         />
                       )}
+                      {evidence &&
+                        typeof evidence.full_months === "number" &&
+                        typeof evidence.touched_months === "number" &&
+                        typeof evidence.completed_touched_months === "number" && (
+                          <small>
+                            {t("report.months", {
+                              full: evidence.full_months,
+                              touched: evidence.touched_months,
+                              completed: evidence.completed_touched_months,
+                            })}
+                          </small>
+                        )}
                       {hint?.condition && <small>{hint.condition}</small>}
                       {!!hint?.issues.length && (
                         <small>

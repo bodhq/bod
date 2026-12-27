@@ -1,3 +1,5 @@
+import type { ScheduleBellSchedule } from "../../schedule/api";
+
 import {
   isSchoolDate,
   LoadingState,
@@ -12,11 +14,13 @@ import {
   ViewSwitcher,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
+import { useQueryClient } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 
 import { TimetableGrid } from "../../grid/components/TimetableGrid";
 import { TimetableLesson } from "../../grid/components/TimetableLesson";
-import { loadingPeriods, scheduleDays } from "../../grid/schedule-periods";
+import { pendingPeriods, scheduleDays } from "../../grid/schedule-periods";
+import { bellKey } from "../../schedule/bell-key";
 import { ScheduleBar } from "../../schedule/components/ScheduleBar";
 import { WeekChanges } from "../../schedule/components/WeekChanges";
 import "../../schedule/workspace.css";
@@ -29,6 +33,7 @@ export function TimetableLoadingView() {
   const [view, setView] = useQueryValue("scheduleView");
   const [variant] = useQueryValue("scheduleVariant");
   const navigation = useTimetableNavigation();
+  const cache = useQueryClient();
   const parent = schoolRole(useAuthUser()) === "parent";
   const { selected: mode, manage, can } = navigation;
   const tabs = manage ? (
@@ -60,7 +65,11 @@ export function TimetableLoadingView() {
           selectedDay={day}
           days={scheduleDays(start, i18n.resolvedLanguage ?? "cs", variant === "regular")}
           weekdaysOnly
-          periods={loadingPeriods}
+          periods={
+            parent || !can("timetable.read") || variant === "regular"
+              ? []
+              : pendingPeriods(cache.getQueryData<ScheduleBellSchedule[]>(bellKey(start)))
+          }
           controls={(daily, mode) => (
             <ScheduleBar
               date={day}

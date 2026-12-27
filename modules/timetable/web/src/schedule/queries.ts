@@ -3,6 +3,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { extraApi } from "../substitution/extra/api";
 import { getLunchIntervals, getSchedule, getScheduleBellSchedule } from "./api";
+import { bellKey } from "./bell-key";
 
 export const scheduleQueries = {
   extras: (from: string, to: string, student = "") =>
@@ -22,7 +23,7 @@ export const scheduleQueries = {
     }),
   bells: (start: string, end = addDays(start, 7)) =>
     queryOptions({
-      queryKey: [...workspaceKey, "schedule-bell-schedule", start, end],
+      queryKey: bellKey(start, end),
       queryFn: ({ signal }) => getScheduleBellSchedule(start, end, signal),
       staleTime: 60000,
     }),

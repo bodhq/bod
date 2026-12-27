@@ -86,11 +86,11 @@ export function WeekViewport({
             {periods.map((period, index) => (
               <Tooltip key={period.id} label={gap(index)}>
                 <th scope="col">
-                  {(pending || period.position != null) && (
-                    <strong>{pending ? <Skeleton grouped /> : `${period.position}.`}</strong>
+                  {(!period.start || period.position != null) && (
+                    <strong>{!period.start ? <Skeleton grouped /> : `${period.position}.`}</strong>
                   )}
                   <span>
-                    {pending ? (
+                    {!period.start ? (
                       <Skeleton grouped />
                     ) : (
                       <>

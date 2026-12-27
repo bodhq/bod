@@ -4,9 +4,11 @@ import base64
 import io
 import json
 import os
+import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -15,7 +17,8 @@ from unittest.mock import patch
 
 from deploy.manager import installation as bod
 from deploy.manager.images import SERVICE_IMAGES
-from deploy.manager.operations import lifecycle
+from deploy.manager.operations import lifecycle, maintain
+from deploy.manager.scheduled_backup import Archive
 
 
 class Operations(unittest.TestCase):
@@ -84,6 +87,55 @@ class Operations(unittest.TestCase):
             )
         )
         return folder
+
+    def test_archive_maintenance_lock(self):
+        with self.school.lock(), self.assertRaisesRegex(ValueError, "údržba"):
+            maintain(self.school, SimpleNamespace(command="archive", keep=2))
+
+    @unittest.skipUnless(shutil.which("restic"), "vyzaduje restic")
+    def test_archive_restore_rotation_and_failure(self):
+        folder = self.backup()
+        key = self.root / "key"
+        key.write_text("test-only")
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                {
+                    "RESTIC_REPOSITORY": str(self.root / "isolated"),
+                    "RESTIC_PASSWORD_FILE": str(key),
+                },
+                clear=False,
+            )
+        )
+        archive = Archive(self.school)
+        archive.run("init")
+
+        def copy(destination):
+            shutil.copytree(folder, destination)
+            bod.Backup(destination).seal(int(time.time()))
+
+        with patch.object(self.school, "backup", side_effect=copy):
+            for _ in range(3):
+                archive.capture(2)
+            archive.health(1)
+            self.assertEqual(len(json.loads(archive.run("snapshots"))), 2)
+            with (
+                patch("time.time", return_value=time.time() + 3700),
+                self.assertRaises(ValueError),
+            ):
+                archive.health(1)
+            latest = archive.read()["verified"][0]
+            key.unlink()
+            with self.assertRaises(ValueError):
+                archive.capture(2)
+            self.assertEqual(archive.read()["status"], "failed")
+            self.assertEqual(archive.read()["verified"][0], latest)
+            key.write_text("test-only")
+            with self.assertRaises(ValueError):
+                archive.verify_copy(latest, self.root / "mismatch", b"bad")
+            self.assertEqual(
+                (self.root / "mismatch/database.dump").read_bytes(), b"PGDMP"
+            )
 
     def test_environment_does_not_override_school_configuration(self):
         with (

@@ -14,9 +14,12 @@ export const cs = {
   noMatch: "Zkuste jiný název nebo zrušte hledání.",
   clear: "Zrušit hledání",
   installedHint: "Webové agendy z katalogu této školy. Verze jádra je {{version}}.",
-  communityHint: "Zde najdete plánované komunitní moduly. Zatím je nelze instalovat.",
+  schoolPackages: "Balíčky převzaté školou",
+  schoolPackagesHint:
+    "Schválené verze Pythonu. Web modulu a přístup ke školním datům zůstávají vypnuté.",
+  communityHint: "Plánované komunitní moduly. Převzetí balíčků spravuje škola mimo web.",
   registryHint:
-    "Přehled vydání a plánovaných modulů. Revize registru {{revision}}. Instalace zatím není k dispozici.",
+    "Přehled vydání a plánovaných modulů. Revize registru {{revision}}. Balíčky spravuje škola mimo web.",
   listed: "V registru",
   withdrawn: "Staženo z nabídky",
   publisherName: "Vydavatel {{publisher}}",
@@ -77,9 +80,12 @@ export const en = {
   noMatch: "Try a different name or clear the search.",
   clear: "Clear search",
   installedHint: "Web modules in this school's catalogue. Core version {{version}}.",
-  communityHint: "These community modules are planned. Installation is not available yet.",
+  schoolPackages: "Packages accepted by your school",
+  schoolPackagesHint:
+    "Approved Python versions. Module web interfaces and school data access remain disabled.",
+  communityHint: "Planned community modules. Your school manages packages outside the web app.",
   registryHint:
-    "Releases and planned modules. Registry revision {{revision}}. Installation is not available yet.",
+    "Releases and planned modules. Registry revision {{revision}}. Your school manages packages outside the web app.",
   listed: "Listed",
   withdrawn: "Withdrawn",
   publisherName: "Publisher {{publisher}}",

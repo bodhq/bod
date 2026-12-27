@@ -4,12 +4,11 @@ import type { TimetablePeriod } from "./components/TimetableGrid";
 
 import { addDays, timeLabel, today } from "@bod/core";
 
-export const loadingPeriods = Array.from({ length: 8 }, (_, index) => ({
-  id: `pending:${index}`,
-  start: "",
-  end: "",
-  position: index + 1,
-}));
+// bez jednoznacneho zvoneni nezobrazujeme smyslenou osu ani delku dne
+export function pendingPeriods(schedules: ScheduleBellSchedule[] | undefined) {
+  if (!schedules || new Set(schedules.map((row) => row.timetable_version_id)).size !== 1) return [];
+  return schedulePeriods([], schedules);
+}
 
 export function scheduleDays(start: string, locale: string, regular: boolean) {
   const full = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
