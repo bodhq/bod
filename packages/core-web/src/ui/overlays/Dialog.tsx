@@ -24,6 +24,8 @@ import { registerDialog } from "./useOverlayContainer";
 import { useOverlayPresence } from "./useOverlayPresence";
 
 const InsideDialog = createContext(false);
+// oznameni sdili horni vrstvu, ale neprebira zavirani nabidky
+const dismissiblePopover = ":popover-open:not(.ui-toaster)";
 
 function outside(dialog: HTMLDialogElement, x: number, y: number) {
   const box = dialog.getBoundingClientRect();
@@ -206,7 +208,7 @@ export function Dialog({
           event.isPrimary &&
           event.button === 0 &&
           event.target === dialog &&
-          !dialog.querySelector(":popover-open, .ui-select-popup") &&
+          !dialog.querySelector(`${dismissiblePopover}, .ui-select-popup`) &&
           outside(dialog, event.clientX, event.clientY);
       }}
       onPointerCancel={() => {
@@ -270,7 +272,7 @@ export function Dialog({
         }
         if (event.key === "Escape") {
           event.preventDefault();
-          const popover = event.currentTarget.querySelector<HTMLElement>(":popover-open");
+          const popover = event.currentTarget.querySelector<HTMLElement>(dismissiblePopover);
           if (popover) {
             popover.hidePopover();
             return;

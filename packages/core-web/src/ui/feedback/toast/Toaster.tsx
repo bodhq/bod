@@ -16,11 +16,22 @@ const icons = {
   warning: TriangleAlert,
 };
 
-function ToastList() {
+function ToastList({ layered }: { layered: boolean }) {
   const { t } = useTranslation();
   const { toasts } = BaseToast.useToastManager<ToastData>();
   const viewport = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(null);
+  // transformace dialogu by jinak po dobu animace ukotvila oznameni k jeho okraji
+  const visible = toasts.length > 0;
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!layered || !visible || !node?.isConnected || !node.showPopover) return;
+    if (!node.matches(":popover-open")) node.showPopover();
+    return () => {
+      if (node.isConnected && node.matches(":popover-open")) node.hidePopover();
+    };
+  }, [layered, visible]);
+
   // pri primem vstupu na krizek bez F6 nema knihovna ulozeny puvodni fokus
   const hasOpenToast = toasts.some((toast) => toast.transitionStatus !== "ending");
   useLayoutEffect(() => {
@@ -33,6 +44,7 @@ function ToastList() {
   return (
     <BaseToast.Viewport
       ref={viewport}
+      popover={layered ? "manual" : undefined}
       onFocusCapture={({ currentTarget, relatedTarget }) => {
         if (!currentTarget.contains(relatedTarget))
           origin.current = relatedTarget instanceof HTMLElement ? relatedTarget : null;
@@ -77,7 +89,7 @@ export function Toaster() {
   return (
     <BaseToast.Provider toastManager={toastManager} limit={3}>
       <BaseToast.Portal container={container} className="toast-portal">
-        <ToastList />
+        <ToastList layered={!!container} />
       </BaseToast.Portal>
     </BaseToast.Provider>
   );

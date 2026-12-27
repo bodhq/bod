@@ -153,3 +153,47 @@ test("clock keeps two-digit choices legible at double type size", async ({ page 
   await page.locator(".ui-date-range-footer .ui-button").click();
   await expect(trigger).toContainText("23:55");
 });
+
+test("an existing toast stays anchored throughout dialog motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto("/app/dev/ui");
+    await page.getByRole("button", { name: "Zobrazit oznámení" }).click();
+    const toast = page.locator(".ui-toast");
+    await expect(toast).toHaveCSS("opacity", "1");
+    await toast.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished));
+    });
+    const samples = await toast.evaluateHandle((element) => {
+      const first = element.getBoundingClientRect();
+      let drift = 0;
+      let frame = 0;
+      const measure = () => {
+        const rect = document.querySelector(".ui-toast")?.getBoundingClientRect();
+        drift = rect
+          ? Math.max(
+              drift,
+              Math.abs(rect.right - first.right),
+              Math.abs(rect.bottom - first.bottom),
+            )
+          : Infinity;
+        frame = requestAnimationFrame(measure);
+      };
+      measure();
+      return () => {
+        cancelAnimationFrame(frame);
+        return drift;
+      };
+    });
+    await page.getByRole("button", { name: "Otevřít náhled" }).click();
+    const dialog = page.locator("dialog[open]");
+    await expect(dialog).toHaveCSS("transform", "none");
+    await expect(toast.getByRole("button")).toBeVisible();
+    if (width === 320) await page.keyboard.press("Escape");
+    else await page.mouse.click(10, 10);
+    await expect(page.locator("dialog[data-exiting],dialog[open]")).toHaveCount(0);
+    expect(await samples.evaluate((stop) => stop())).toBeLessThan(1);
+    await samples.dispose();
+  }
+});

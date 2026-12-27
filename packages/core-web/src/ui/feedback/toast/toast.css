@@ -9,8 +9,10 @@
     --toast-inset-left: max(var(--popup-inset), var(--bod-safe-left));
     --toast-inset-right: max(var(--popup-inset), var(--bod-safe-right));
     position: fixed;
-    right: 0;
-    bottom: 0;
+    inset: auto 0 0 auto;
+    margin: 0;
+    border: 0;
+    background: transparent;
     z-index: var(--layer-feedback);
     display: flex;
     flex-direction: column-reverse;
