@@ -11,6 +11,7 @@
       )
     );
     padding: var(--menu-inset);
+    --calendar-gutter: max(var(--bod-space-3), var(--surface-inset-min));
     overflow: clip;
   }
 
@@ -100,25 +101,35 @@
     flex-wrap: nowrap;
     flex-shrink: 0;
     justify-content: space-between;
-    padding-top: 0;
-    padding-inline-start: max(var(--bod-space-4), var(--surface-inset-min));
+    overflow-wrap: anywhere;
+    padding-inline-start: var(--calendar-gutter);
     font-weight: var(--bod-type-semibold);
   }
 
   .ui-date-range-hint {
-    padding: var(--bod-space-1) max(var(--bod-space-3), var(--surface-inset-min)) var(--bod-space-2);
+    padding: var(--bod-space-1) var(--calendar-gutter) var(--bod-space-2);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
     line-height: var(--leading-copy);
   }
 
   .ui-date-range-presets {
-    padding-bottom: var(--bod-space-2);
+    padding-inline: var(--bod-space-1);
   }
 
   .ui-date-range-presets .ui-navigation-button[data-size="default"] {
-    padding-inline: var(--bod-space-3);
+    padding-inline: var(--bod-space-2);
+    font-size: var(--bod-type-small);
     min-block-size: var(--bod-layout-touch);
+    font-weight: var(--bod-type-medium);
+    flex: 1 1 max-content;
+    background: var(--theme-surface-200);
+  }
+
+  @media (hover: hover) {
+    .ui-date-range-presets .ui-navigation-button:enabled:hover {
+      background: var(--theme-surface-hover);
+    }
   }
 
   .ui-date-range-footer {
@@ -212,6 +223,18 @@
   .ui-clock .ui-choice-group[data-layout="grid"] {
     --choice-padding: var(--bod-space-1);
     grid-template-columns: repeat(6, minmax(0, 1fr));
+
+    @container date-picker (width < 19rem) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    @container date-picker (width < 13rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .ui-clock .ui-choice {
+    white-space: nowrap;
   }
 
   .ui-date-range-popup .ui-calendar {
@@ -243,7 +266,17 @@
     }
   }
 
-  @container date-picker (width < 20rem) {
+  @container date-picker (17rem <= width < 20rem) {
+    .ui-calendar-navigation {
+      grid-template-columns: auto minmax(0, 1fr) 5rem auto;
+    }
+
+    .ui-calendar-navigation .ui-select-control {
+      padding-inline: var(--bod-space-2);
+    }
+  }
+
+  @container date-picker (width < 17rem) {
     .ui-calendar-navigation {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     }
@@ -259,17 +292,26 @@
     }
   }
 
-  @container date-picker (width < 15rem) {
-    .ui-calendar-navigation .ui-select-value {
-      white-space: normal;
-      overflow-wrap: anywhere;
+  /* pri zvetsenem pismu ma cely rok prednost pred jednim radkem */
+  @container date-picker (width < 13rem) {
+    .ui-calendar-navigation {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ui-calendar-navigation > .ui-field {
+      grid-column: 1 / -1;
+    }
+
+    .ui-calendar-navigation > button {
+      grid-row: 3;
     }
   }
 
   .ui-calendar-table {
     width: 100%;
     table-layout: fixed;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-variant-numeric: tabular-nums;
   }
 
@@ -295,6 +337,8 @@
     border: calc(var(--bod-space-1) / 2) solid transparent;
     background-clip: padding-box;
     font-size: var(--bod-type-control);
+    font-weight: var(--bod-type-medium);
+    outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
   @container date-picker (width < 15rem) {
@@ -328,11 +372,6 @@
     background-color: transparent;
   }
 
-  .ui-calendar[data-select-week] .ui-calendar-table {
-    border-collapse: separate;
-    border-spacing: 0;
-  }
-
   .ui-calendar[data-select-week]
     tr:has(.ui-calendar-day:focus-visible)
     .ui-calendar-cell:not(.ui-calendar-range-middle) {
@@ -348,11 +387,6 @@
   }
 
   /* pas mezi obema kraji pokracuje az ke stredu krajniho dne */
-  .ui-calendar:not([data-select-week]) .ui-calendar-table {
-    border-collapse: separate;
-    border-spacing: 0;
-  }
-
   .ui-calendar-range-middle {
     background: var(--selection-background);
   }
@@ -382,11 +416,11 @@
   }
 
   .ui-calendar-selected .ui-calendar-day {
-    background-color: var(--selection-background);
+    font-weight: var(--bod-type-semibold);
     color: var(--selection-text);
   }
 
-  :is(.ui-calendar-range-start, .ui-calendar-range-end) .ui-calendar-day {
+  .ui-calendar-cell.ui-calendar-selected:not(.ui-calendar-range-middle) .ui-calendar-day {
     background-color: var(--color-primary);
     color: var(--color-primary-foreground);
   }

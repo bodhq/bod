@@ -4,6 +4,7 @@
     --switch-outline: transparent;
     --switch-width: max(var(--bod-layout-touch), 3.25em);
     --switch-track: 1.875em;
+    --switch-thumb: calc(var(--switch-track) - 2 * var(--switch-inset));
     --switch-inset: min(0.25em, var(--bod-space-1));
     --switch-offset: var(--switch-inset);
     --switch-radius: calc(var(--switch-track) / 2);
@@ -42,12 +43,13 @@
 
   .ui-switch > span {
     position: relative;
-    width: calc(var(--switch-track) - 2 * var(--switch-inset));
+    width: var(--switch-thumb);
     aspect-ratio: 1;
     border-radius: max(0px, var(--switch-radius) - var(--switch-inset));
     background: var(--theme-surface-100);
     box-shadow: 0 1px 3px var(--theme-shadow);
     transform: translateX(var(--switch-offset));
+    transform-origin: center;
     transition:
       transform var(--bod-motion-surface) var(--bod-easing-press),
       scale var(--bod-motion-control) var(--bod-easing-settle),
@@ -56,7 +58,7 @@
 
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-reduce-motion="true"]) .ui-switch:enabled:active > span {
-      scale: 1.1 0.94;
+      scale: 1.08 0.96;
       transition-duration:
         var(--bod-motion-surface), var(--bod-motion-instant), var(--bod-motion-fast);
     }
@@ -64,11 +66,7 @@
 
   .ui-switch[aria-checked="true"] {
     --switch-face: var(--color-primary);
-    --switch-outline: color-mix(
-      in oklch,
-      var(--color-primary) 80%,
-      var(--color-primary-foreground)
-    );
+    --switch-outline: var(--control-focus);
     --switch-offset: calc(var(--switch-width) - var(--switch-track) + var(--switch-inset));
   }
 
@@ -108,19 +106,15 @@
 
   .switch-field {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     overflow-wrap: anywhere;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-1) var(--bod-space-3);
-  }
-
-  .switch-field > .ui-switch {
-    flex-shrink: 0;
+    gap: var(--bod-space-3);
   }
 
   .switch-field > div {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
   }
 

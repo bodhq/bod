@@ -119,7 +119,7 @@
     border-radius: var(--radius-control);
     color: var(--color-text-secondary);
     background: var(--choice-surface, var(--theme-surface-100));
-    font-size: var(--bod-type-small);
+    font-size: var(--choice-type, var(--bod-type-small));
     line-height: var(--leading-copy);
     text-align: var(--choice-text-align, center);
     font-weight: var(--bod-type-semibold);

@@ -34,8 +34,10 @@ function moveSelection(
     surface.style.setProperty("--selection-left", `${left}px`);
     surface.style.setProperty("--selection-right", `${right}px`);
   }
-  const animation = sameRow ? "bod-selection" : "bod-selection-fade";
-  surface.setAttribute("data-moving-selection", sameRow ? "slide" : "fade");
+  // u stejne sirky staci posunout podklad bez prepocitavani obou okraju
+  const mode = !sameRow ? "fade" : Math.abs(left + right) < 0.5 ? "translate" : "slide";
+  const animation = mode === "slide" ? "bod-selection" : `bod-selection-${mode}`;
+  surface.setAttribute("data-moving-selection", mode);
   const reset = () => {
     surface.removeEventListener("animationend", finish);
     surface.removeEventListener("animationcancel", finish);
@@ -51,8 +53,12 @@ function moveSelection(
   return () => {
     if (!surface.hasAttribute("data-moving-selection")) return;
     const current = getComputedStyle(surface, "::before");
-    const left = Number.parseFloat(current.left);
-    const right = Number.parseFloat(current.right);
+    const shift =
+      mode === "translate"
+        ? new DOMMatrixReadOnly(current.transform === "none" ? undefined : current.transform).m41
+        : 0;
+    const left = Number.parseFloat(current.left) + shift;
+    const right = Number.parseFloat(current.right) - shift;
     reset();
     return Number.isFinite(left) && Number.isFinite(right) ? { left, right } : undefined;
   };

@@ -18,6 +18,15 @@
     }
   }
 
+  @keyframes bod-selection-translate {
+    from {
+      transform: translateX(var(--selection-left));
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+
   @keyframes bod-selection-fade {
     from {
       opacity: 0;
@@ -109,6 +118,10 @@
             )
           );
           animation: bod-selection var(--bod-motion-surface) linear both;
+        }
+
+        &[data-moving-selection="translate"]::before {
+          animation: bod-selection-translate var(--bod-motion-surface) var(--bod-easing-glide) both;
         }
 
         &[data-moving-selection="fade"]::before {

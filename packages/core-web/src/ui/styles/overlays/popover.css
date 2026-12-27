@@ -24,7 +24,10 @@
     margin: 0;
     width: min(22rem, calc(100vw - 2 * var(--popup-inset)));
     max-width: var(--popup-width, calc(100vw - 2 * var(--popup-inset)));
-    max-height: min(calc(100dvh - var(--bod-space-6)), var(--popup-available, 100dvh));
+    max-height: min(
+      calc(100dvh - var(--bod-safe-top) - var(--bod-safe-bottom) - 2 * var(--popup-inset)),
+      var(--popup-available, 100dvh)
+    );
     overflow: auto;
     overscroll-behavior: contain;
     scroll-padding-block: var(--bod-space-3);

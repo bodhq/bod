@@ -1,0 +1,155 @@
+import { expect, test } from "@playwright/test";
+
+test("range picker keeps whole dates and a reachable action across type sizes", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui");
+  const trigger = page.locator(".ui-date-range-control").last();
+  await trigger.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 400, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const size of ["100%", "200%"]) {
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size;
+        document.documentElement.dataset.corners = size === "100%" ? "soft" : "round";
+      }, size);
+      await trigger.click();
+      const popup = page.locator(".ui-date-range-popup");
+      await expect(popup).toBeVisible();
+      const results = await popup.evaluate((el) => {
+        const values = [
+          ...el.querySelectorAll<HTMLElement>(".ui-calendar-navigation .ui-select-value"),
+        ];
+        const rows = (sel: string) =>
+          new Set(
+            [...el.querySelectorAll<HTMLElement>(sel)].map(
+              (node) => node.getBoundingClientRect().top,
+            ),
+          ).size;
+        return {
+          labels: values.map((node) => node.scrollWidth <= node.clientWidth + 1),
+          navigation: rows(".ui-calendar-navigation button"),
+          presets: rows(".ui-date-range-presets button"),
+          overflow: [
+            el,
+            ...el.querySelectorAll(
+              ".ui-date-range-content,.ui-calendar-navigation,.ui-date-range-footer",
+            ),
+          ].some((node) => node.scrollWidth > node.clientWidth + 1),
+        };
+      });
+      expect(results.labels).toEqual([true, true]);
+      expect(results.overflow).toBe(false);
+      if (size === "100%") {
+        expect(results.navigation).toBe(1);
+        expect(results.presets).toBe(1);
+      }
+      const days = popup.locator(".ui-calendar-day:enabled");
+      await days.nth(7).click();
+      await days.nth(17).click();
+      await expect(popup.locator(".ui-calendar-range-middle")).toHaveCount(9);
+      await expect(popup.locator(".ui-date-range-footer .ui-button")).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await expect(popup).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  }
+});
+
+test("segmented filters and views share a track and recover from rapid changes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/app/dev/ui/navigation");
+  const groups = page.locator(".ui-choice-group[data-segmented]");
+  await expect(groups).toHaveCount(2);
+  const surfaces = await groups.evaluateAll((nodes) =>
+    nodes.map((el) => {
+      const css = getComputedStyle(el);
+      return [css.backgroundColor, css.borderRadius, css.padding, css.boxShadow];
+    }),
+  );
+  expect(surfaces[0]).toEqual(surfaces[1]);
+  const group = groups.last();
+  const radios = group.getByRole("radio");
+  await radios.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await expect(radios.last()).toBeChecked();
+  await expect(group.locator("[data-moving-selection]")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.keyboard.press("ArrowLeft");
+  await expect(radios.first()).toBeChecked();
+  await expect(group.locator("[data-moving-selection]")).toHaveCount(0);
+});
+
+test("switch, checkbox, layered dialog and toast remain usable on a narrow phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui");
+  const toggle = page.getByRole("switch", { name: "Ukázat stavy" });
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  const check = page.locator(".checkbox-field input").first();
+  await check.press("Space");
+  await expect(check).toBeChecked();
+  const open = page.getByRole("button", { name: "Otevřít náhled" });
+  await open.press("Enter");
+  const dialog = page.locator("dialog[open]");
+  const select = dialog.locator(".ui-select-control");
+  await select.click();
+  await expect(dialog.locator(".ui-select-popup input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(select).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  await page.getByRole("button", { name: "Zobrazit oznámení" }).click();
+  const toast = page.locator(".ui-toast");
+  await expect(toast).toBeVisible();
+  expect(await toast.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await toast.getByRole("button").click();
+  await expect(toast).toBeHidden();
+});
+
+test("clock keeps two-digit choices legible at double type size", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/app/dev/ui/navigation");
+  const trigger = page.locator(".ui-date-range-control").last();
+  await trigger.waitFor();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+    document.documentElement.dataset.corners = "round";
+  });
+  await trigger.click();
+  const clock = page.locator(".ui-clock");
+  const choices = clock.getByRole("radio");
+  await expect(choices).toHaveCount(36);
+  const clipped = await clock
+    .locator(".ui-choice > span")
+    .evaluateAll((nodes) =>
+      nodes
+        .filter(
+          (el) =>
+            el.scrollWidth > el.clientWidth + 1 ||
+            el.lastElementChild?.getClientRects().length !== 1,
+        )
+        .map((el) => el.textContent),
+    );
+  expect(clipped).toEqual([]);
+  expect(await clock.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await clock.getByRole("radio", { name: "23", exact: true }).click();
+  await expect(clock.getByRole("radio", { name: "23", exact: true })).toBeChecked();
+  await clock.getByRole("radio", { name: "55", exact: true }).click();
+  await page.locator(".ui-date-range-footer .ui-button").click();
+  await expect(trigger).toContainText("23:55");
+});

@@ -17,21 +17,4 @@
   ) {
     --surface-inset: var(--bod-space-3);
   }
-
-  .ui-choice-group[data-segmented][data-variant="filter"]:not(.ui-option-categories) {
-    background-color: var(--surface-elevated);
-    box-shadow: var(--surface-raised);
-    --selection-background: var(--surface-navigation-active);
-    --selection-border: var(--surface-navigation-edge);
-  }
-
-  :is(.ui-panel-toolbar, .ui-form-grid[data-layout="filters"]):has(
-      > .ui-field .ui-select-control,
-      > .ui-field input[type="search"]
-    )
-    .ui-choice-group[data-segmented][data-variant="filter"] {
-    background-color: transparent;
-    padding: 0;
-    box-shadow: none;
-  }
 }

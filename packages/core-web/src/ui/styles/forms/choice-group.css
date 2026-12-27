@@ -15,6 +15,7 @@
     padding: var(--bod-space-1);
     border-radius: var(--radius-track);
     background-color: var(--theme-surface-200);
+    --choice-type: var(--bod-type-navigation);
     --choice-surface: transparent;
     --selection-background: var(--theme-surface-100);
     --selection-border: var(--theme-border-subtle);
@@ -160,10 +161,6 @@
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
-  }
-
-  .ui-choice-group[data-segmented] > .ui-choice > span {
-    min-height: max(var(--bod-layout-touch), var(--control-size));
   }
 
   .ui-choice-group[data-segmented] > .ui-choice > input:focus + span {

@@ -5,7 +5,14 @@
   }
 
   .app-dialog {
-    width: min(680px, calc(100vw - 32px));
+    --dialog-available: calc(
+      100dvw -
+      var(--bod-safe-left) -
+      var(--bod-safe-right) -
+      2 *
+      var(--popup-inset)
+    );
+    width: min(680px, var(--dialog-available));
     max-width: 100%;
     max-height: min(90dvh, 960px);
     margin: auto;
@@ -40,17 +47,24 @@
   }
 
   .app-dialog[data-size="compact"] {
-    width: min(480px, calc(100vw - 32px));
+    width: min(480px, var(--dialog-available));
   }
 
   .app-dialog[data-size="wide"] {
-    width: min(1040px, calc(100vw - 32px));
+    width: min(1040px, var(--dialog-available));
   }
 
   .app-dialog[data-size="workspace"] {
-    width: min(var(--bod-layout-content), calc(100vw - 32px));
-    height: calc(100dvh - 32px);
-    max-height: calc(100dvh - 32px);
+    width: min(var(--bod-layout-content), var(--dialog-available));
+    --workspace-height: calc(
+      100dvh -
+      var(--bod-safe-top) -
+      var(--bod-safe-bottom) -
+      2 *
+      var(--popup-inset)
+    );
+    height: var(--workspace-height);
+    max-height: var(--workspace-height);
   }
 
   .ui-detail-section-actions {
@@ -112,7 +126,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-4);
+    gap: var(--bod-space-3);
     min-width: 0;
   }
 
@@ -140,7 +154,7 @@
   }
 
   .app-dialog[data-presentation="dialog"] > .dialog-header + .dialog-content {
-    padding-block-start: var(--bod-space-2);
+    padding-block-start: var(--bod-space-1);
   }
 
   .dialog-content:focus-visible {
@@ -197,6 +211,9 @@
   }
 
   .dialog-title {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
     font-size: var(--bod-type-section);
     flex: 1;
     outline: none;

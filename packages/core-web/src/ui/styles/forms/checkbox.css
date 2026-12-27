@@ -26,8 +26,8 @@
     margin: 0;
     padding: 0;
     border: 1.5px solid var(--theme-border-strong);
-    border-radius: min(var(--radius-control), 0.25em);
-    background: var(--theme-surface-100);
+    border-radius: min(var(--radius-control), var(--bod-space-1-5));
+    background: var(--color-input-face);
     color: var(--color-primary-foreground);
     font-size: inherit;
     cursor: var(--cursor-link, pointer);
@@ -109,8 +109,8 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 0.625em;
-    min-height: max(44px, var(--control-height));
+    gap: var(--control-gap);
+    min-height: var(--control-size);
     font-size: var(--bod-type-control);
     cursor: var(--cursor-link, pointer);
   }
@@ -122,12 +122,6 @@
   .checkbox-field > span {
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-
-  @media (max-width: 767px), (pointer: coarse) {
-    .checkbox-field {
-      min-height: max(44px, var(--control-height));
-    }
   }
 
   .ui-picker-grid .checkbox-field {

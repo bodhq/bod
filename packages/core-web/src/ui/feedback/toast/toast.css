@@ -6,8 +6,8 @@
   }
 
   .ui-toaster {
-    --toast-inset-left: max(var(--bod-space-4), var(--bod-safe-left));
-    --toast-inset-right: max(var(--bod-space-4), var(--bod-safe-right));
+    --toast-inset-left: max(var(--popup-inset), var(--bod-safe-left));
+    --toast-inset-right: max(var(--popup-inset), var(--bod-safe-right));
     position: fixed;
     right: 0;
     bottom: 0;
@@ -87,7 +87,8 @@
     display: flex;
     align-items: center;
     gap: var(--bod-space-3);
-    padding: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2) var(--bod-space-4);
+    padding: var(--bod-space-2);
+    padding-inline-start: var(--bod-space-4);
   }
 
   .ui-toast[data-type="error"] {
@@ -108,11 +109,11 @@
 
   .toast-message {
     margin: 0;
-    font-weight: var(--bod-type-regular);
+    font-weight: var(--bod-type-medium);
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
-    font-size: var(--bod-type-small);
+    font-size: var(--bod-type-navigation);
     line-height: var(--leading-copy);
   }
 

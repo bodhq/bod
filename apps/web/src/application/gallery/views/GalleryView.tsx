@@ -15,6 +15,8 @@ import {
   SubNavigation,
   SupportingText,
   SwitchField,
+  TimePicker,
+  toast,
   useTranslation,
 } from "@bod/core";
 import {
@@ -47,6 +49,7 @@ export default function GalleryView() {
     () => window.matchMedia("(min-width: 58rem)").matches,
   );
   const [open, setOpen] = useState(false);
+  const [filterTime, setFilterTime] = useState("");
   const [filterDay, setFilterDay] = useState("");
   const [view, setView] = useState("week");
   const [group, setGroup] = useState("A");
@@ -183,6 +186,7 @@ export default function GalleryView() {
                 <FormGrid layout="filters">
                   {selection}
                   <DatePicker value={filterDay} onChange={setFilterDay} label={t("date")} />
+                  <TimePicker value={filterTime} onChange={setFilterTime} label={t("time")} />
                 </FormGrid>
                 <ChoiceGroup
                   label={t("layout")}
@@ -276,6 +280,9 @@ export default function GalleryView() {
                   >
                     {t("clear")}
                   </Button>
+                  <NavigationButton size="default" onClick={() => toast.info(t("groupHint"))}>
+                    {t("showNotice")}
+                  </NavigationButton>
                   {states && <Button disabled>{t("disabled")}</Button>}
                   {states && <Button isLoading>{t("pending")}</Button>}
                 </PanelToolbar>
@@ -294,7 +301,9 @@ export default function GalleryView() {
       >
         <Stack>
           {selection}
-          <Button onClick={() => setOpen(false)}>{t("back")}</Button>
+          <NavigationButton size="default" onClick={() => setOpen(false)}>
+            {t("back")}
+          </NavigationButton>
         </Stack>
       </Dialog>
     </main>
