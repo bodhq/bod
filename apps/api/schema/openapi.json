@@ -12397,7 +12397,6 @@
           "title": {
             "maxLength": 160,
             "minLength": 1,
-            "pattern": "^[^\\p{C}]+$",
             "title": "Title",
             "type": "string"
           },

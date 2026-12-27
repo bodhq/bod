@@ -1,6 +1,7 @@
 """cteni oddeleneho prehledu skoly bez importu komunitnich balicku."""
 
 import time
+import unicodedata
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,7 +10,7 @@ from bod_core.auth.dependencies import CurrentContextDep
 from bod_core.config import settings
 from bod_core.modules import core_version
 from fastapi import APIRouter, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 router = APIRouter(prefix="/system", tags=["system"])
 Fingerprint = Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
@@ -20,7 +21,15 @@ class CommunitySummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: Identifier
     version: str = Field(pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$", max_length=40)
-    title: str = Field(min_length=1, max_length=160, pattern=r"^[^\p{C}]+$")
+    title: str = Field(min_length=1, max_length=160)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        # kategorie unicode nejsou prenositelne mezi validatory schematu OpenAPI
+        if any(unicodedata.category(char).startswith("C") for char in value):
+            raise ValueError("Název modulu obsahuje nepovolený znak.")
+        return value
 
 
 class BoundDocument(BaseModel):
