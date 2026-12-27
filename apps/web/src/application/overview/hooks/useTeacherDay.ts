@@ -11,6 +11,7 @@ import {
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useOverviewApis } from "../api";
 import { bySchoolDay, teachingDay, teachingDayTitle } from "../day";
 import { dayContent, useDaySchedule } from "./useDaySchedule";
@@ -21,6 +22,7 @@ type TeacherPage = ReturnType<typeof import("@bod/classbook").buildJournalDay>["
 };
 
 export function useTeacherDay(showDay: boolean) {
+  const link = useModuleLink();
   const { classbook, timetable } = useOverviewApis();
   const user = useAuthUser();
   const can = usePermissions();
@@ -81,11 +83,13 @@ export function useTeacherDay(showDay: boolean) {
     now,
     can,
     timetableEnabled,
-    timetableHref:
-      `/app/timetable?den=${scheduleDay}` +
-      (teacher && (can("timetable.edit") || can("timetable.substitute"))
-        ? `&scheduleFor=${encodeURIComponent(`teacher:${teacher}`)}`
-        : ""),
+    timetableHref: link(
+      "timetable",
+      `den=${scheduleDay}` +
+        (teacher && (can("timetable.edit") || can("timetable.substitute"))
+          ? `&scheduleFor=${encodeURIComponent(`teacher:${teacher}`)}`
+          : ""),
+    ),
     schedule: planned,
     journalEnabled,
     lessons,

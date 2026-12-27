@@ -1,4 +1,5 @@
 import {
+  accountPaths,
   DateText,
   NavigationLink,
   queryContent,
@@ -32,7 +33,7 @@ export function Deadlines({
   return (
     <TaskPanel
       title={t(parent ? "work.account" : "work.title")}
-      href="/app/notifications?tab=work"
+      href={`${accountPaths.notifications}?tab=work`}
       linkLabel={t("work.all")}
       state={queryContent(query, () => items)}
       retry={query.refetch}

@@ -1,9 +1,5 @@
-import {
-  authPaths,
-  type FrontendModule,
-  type ModuleDefinition,
-  type PluginCatalog,
-} from "@bod/core";
+import type { FrontendModule, ModuleDefinition, PluginCatalog } from "@bod/core";
+
 import {
   loadRemote,
   preloadRemote,
@@ -15,6 +11,7 @@ import { version } from "../../package.json";
 import { validDefinition, validPlugin } from "./module-contract";
 import { warnModule } from "./module-diagnostics";
 import { collectModuleExtensions } from "./module-extensions";
+import { pendingModulePath } from "./module-links";
 
 // jazyk uctu muze dorazit az po chybe katalogu, proto prekladame az pri vykresleni
 export class ModuleLoadError extends Error {
@@ -122,7 +119,7 @@ export async function loadModules(
       id: item.id,
       stage,
       dependencyId,
-      href: definition?.navigation.href ?? `${authPaths.home}/${item.id}`,
+      href: definition?.navigation.href ?? pendingModulePath(item.id),
       title: item.title,
     });
     publicApis.delete(item.id);

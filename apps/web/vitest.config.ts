@@ -4,14 +4,24 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-import { moduleNames, webPackage } from "./config/modules.ts";
+import { extensionRegistry } from "./config/extension-owners.ts";
+import { moduleNames, webPackage, workspace } from "./config/modules.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  root: workspace,
+  plugins: [react(), extensionRegistry()],
   cacheDir: path.join(process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"), "vitest"),
   test: {
     coverage: {
-      allowExternal: true,
+      excludeAfterRemap: true,
+      include: [
+        "apps/web/src/**/*.{ts,tsx}",
+        "packages/core-web/src/**/*.{ts,tsx}",
+        "modules/*/web/src/**/*.{ts,tsx}",
+      ],
+      exclude: ["**/*.d.ts"],
+      thresholds: { lines: 19, statements: 18.5, functions: 15.5, branches: 14.5 },
+      reporter: ["text-summary", "json-summary"],
       reportsDirectory: path.join(
         process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
         "coverage/web",
@@ -20,8 +30,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     maxWorkers: 2,
-    setupFiles: ["./vitest.setup.ts"],
-    include: ["../../tests/web/**/*.test.{ts,tsx}"],
+    setupFiles: ["./apps/web/vitest.setup.ts"],
+    include: ["tests/web/**/*.test.{ts,tsx}"],
   },
   resolve: {
     alias: {

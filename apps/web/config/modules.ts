@@ -22,7 +22,8 @@ export function webPackage(id?: string) {
     devDependencies?: Record<string, string>;
   };
   const entry = pkg.exports?.["."];
-  if (id && !entry) throw new Error(`Missing public entry for module: ${id}`);
-  const source = entry ? dirname(resolve(root, entry)) : resolve(root, "src");
-  return { root, source, pkg };
+  const publicEntry = entry ? resolve(root, entry) : undefined;
+  if (id && !publicEntry) throw new Error(`Missing public entry for module: ${id}`);
+  const source = publicEntry ? dirname(publicEntry) : resolve(root, "src");
+  return { root, source, pkg, publicEntry, pluginEntry: resolve(source, "entry.tsx") };
 }

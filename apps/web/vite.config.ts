@@ -11,15 +11,16 @@ import { defineConfig } from "vite";
 import { appShell } from "./config/app-shell.ts";
 import { chunkBudget } from "./config/chunk-budget.ts";
 import { emojiData } from "./config/emoji-data.ts";
+import { extensionRegistry } from "./config/extension-owners.ts";
 import { moduleNames, webPackage, workspace } from "./config/modules.ts";
 import { projectLicense } from "./config/project-license.ts";
 import { refreshWorkspace } from "./config/refresh-workspace.ts";
 import { schemaBuild } from "./config/schema-build.ts";
 
 // spolecne sestaveni hostitele i samostatne distribuovanych agend
-export default defineConfig(({ mode }): import("vite").UserConfig => {
+export default defineConfig(({ command, mode }): import("vite").UserConfig => {
   const id = process.env.BOD_MODULE;
-  const { root, source, pkg } = webPackage(id);
+  const { root, source, pkg, pluginEntry, publicEntry } = webPackage(id);
   const shared: Record<string, object> = {};
   for (const name of [
     "react",
@@ -45,7 +46,7 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
   )) {
     shared[`@bod/${name}`] = {
       singleton: true,
-      import: name === id ? resolve(source, "public.ts") : false,
+      import: name === id ? publicEntry : false,
       requiredVersion: false,
       ...(name === id ? { version: pkg.version } : {}),
     };
@@ -66,11 +67,12 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
     publicDir: id ? false : "public",
     plugins: [
       react(),
+      !id && extensionRegistry(),
       schemaBuild(),
       projectLicense(),
       mode === "production" && chunkBudget(id),
       !id && emojiData(),
-      !id && refreshWorkspace(),
+      command === "serve" && !id && refreshWorkspace(),
       !id && appShell(root),
       process.env.BOD_SBOM === "1" &&
         sbom({
@@ -98,13 +100,14 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
         hostInitInjectLocation: id ? "html" : "entry",
         manifest: true,
         dts: false,
-        exposes: id
-          ? {
-              "./plugin": resolve(source, "entry.tsx"),
-              "./definition": resolve(source, "module.ts"),
-              "./public": resolve(source, "public.ts"),
-            }
-          : {},
+        exposes:
+          id && publicEntry
+            ? {
+                "./plugin": pluginEntry,
+                "./definition": resolve(source, "module.ts"),
+                "./public": publicEntry,
+              }
+            : {},
         shared,
       }),
     ],
@@ -119,7 +122,7 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
       // otevrene vyvojove stranky musi docist i chunky predchoziho sestaveni
       emptyOutDir: !id || mode !== "development",
       rolldownOptions: id
-        ? { input: resolve(source, "entry.tsx") }
+        ? { input: pluginEntry }
         : {
             output: {
               codeSplitting: {

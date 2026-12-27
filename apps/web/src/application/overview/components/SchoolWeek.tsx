@@ -19,6 +19,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useOverviewApis } from "../api";
 import { bySchoolDay } from "../day";
 import { useExtraLessons } from "../hooks/useDaySchedule";
@@ -39,6 +40,7 @@ function activeLesson(lesson: SchoolLesson) {
 export function SchoolWeek() {
   const { timetable } = useOverviewApis();
   const { day } = useSchoolDay();
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const can = usePermissions();
   const enabled =
@@ -73,7 +75,7 @@ export function SchoolWeek() {
         description={t("week.range", { start: dateLabel(day), end: dateLabel(addDays(day, 6)) })}
         actionLayout="inline"
         actions={
-          <SectionLink href={`/app/timetable?den=${week.selected}`}>
+          <SectionLink href={link("timetable", `den=${week.selected}`)}>
             {t("day.timetable")}
           </SectionLink>
         }
@@ -113,6 +115,7 @@ export function SchoolWeekContent({
   week: OverviewWeek;
   substitute: boolean;
 }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const active = selected.filter(activeLesson);
   const unresolved = active.filter((lesson) => !!lesson.unresolved_reasons?.length);
@@ -121,7 +124,7 @@ export function SchoolWeekContent({
   ).length;
   const extra = active.filter(isExtraLesson).length;
   const cancelled = selected.length - active.length;
-  const changes = `/app/timetable?view=changes&changesTab=lessons&changesFrom=${week.selected}`;
+  const changes = link("timetable", `view=changes&changesTab=lessons&changesFrom=${week.selected}`);
   return (
     <>
       <WeekChart week={week} chart />
@@ -161,7 +164,10 @@ export function SchoolWeekContent({
                 label={t(isExtraLesson(lesson) ? "day.timetable" : "week.resolve")}
                 href={
                   isExtraLesson(lesson)
-                    ? `/app/timetable?den=${week.selected}&scheduleFor=${encodeURIComponent(`group:${lesson.group_id}`)}`
+                    ? link(
+                        "timetable",
+                        `den=${week.selected}&scheduleFor=${encodeURIComponent(`group:${lesson.group_id}`)}`,
+                      )
                     : `${changes}&focusLesson=${encodeURIComponent(key)}`
                 }
               />

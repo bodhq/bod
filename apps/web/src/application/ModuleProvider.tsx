@@ -99,9 +99,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const extensions = useMemo(
     () => ({
       ...loaded?.extensions,
-      "notifications.presentation": notificationPresentation(
-        new Set(accessible.map((module) => module.id)),
-      ),
+      "notifications.presentation": notificationPresentation(accessible),
       "access.permission-groups": Object.fromEntries(
         installed.flatMap((module) => {
           const title = navigationTitle(module.navigation) || t("nav.title");

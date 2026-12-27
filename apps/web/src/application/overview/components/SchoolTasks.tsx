@@ -2,12 +2,14 @@ import type { OverviewModel } from "../hooks/useOverview";
 
 import { DateText, queryContent, rowLabel, useTranslation } from "@bod/core";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useSchoolTasks } from "../hooks/useSchoolTasks";
 import { JournalPanel } from "./JournalPanel";
 import { OverviewLink } from "./OverviewList";
 import { TaskPanel } from "./TaskPanel";
 
 export function SchoolTasks({ display }: { display: OverviewModel }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const { lessonsEnabled, draftsEnabled, lessons, drafts, openVersions } = useSchoolTasks(display);
   return (
@@ -16,7 +18,7 @@ export function SchoolTasks({ display }: { display: OverviewModel }) {
       {draftsEnabled && (
         <TaskPanel
           title={t("tasks.drafts")}
-          href="/app/timetable?view=manage"
+          href={link("timetable", "view=manage")}
           linkLabel={t("tasks.manage")}
           state={queryContent(drafts, () => openVersions)}
           retry={drafts.refetch}
@@ -32,7 +34,10 @@ export function SchoolTasks({ display }: { display: OverviewModel }) {
                 )
               }
               label={t("tasks.openDraft")}
-              href={`/app/timetable?view=manage&step=versions&plan=${encodeURIComponent(String(version.teaching_plan_id))}&version=${encodeURIComponent(String(version.id))}`}
+              href={link(
+                "timetable",
+                `view=manage&step=versions&plan=${encodeURIComponent(String(version.teaching_plan_id))}&version=${encodeURIComponent(String(version.id))}`,
+              )}
             />
           )}
         </TaskPanel>

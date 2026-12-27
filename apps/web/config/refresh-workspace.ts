@@ -1,16 +1,27 @@
-import { type Stats, unwatchFile, watchFile } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, type Stats, unwatchFile, watchFile } from "node:fs";
 import { resolve } from "node:path";
 
 import { normalizePath, type Plugin } from "vite";
 
 import { moduleNames, workspace } from "./modules.ts";
 
+// Vite zahrnuje názvy pluginů do klíče optimalizace. Změny mezi dvěma
+// spuštěními serveru jinak nechávají v cache staré exporty sdíleného jádra.
+function coreRevision(root: string) {
+  const hash = createHash("sha256");
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }).sort()) {
+    if (/\.tsx?$/.test(file)) hash.update(file).update(readFileSync(resolve(root, file)));
+  }
+  return hash.digest("hex").slice(0, 12);
+}
+
 export function refreshWorkspace(): Plugin {
+  const coreSource = `${normalizePath(resolve(workspace, "packages/core-web/src"))}/`;
   return {
-    name: "refresh-workspace-core",
+    name: `refresh-workspace-core-${coreRevision(coreSource)}`,
     apply: "serve",
     configureServer(server) {
-      const coreSource = `${normalizePath(resolve(workspace, "packages/core-web/src"))}/`;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let moduleTimer: ReturnType<typeof setTimeout> | undefined;
       const moduleManifests = moduleNames.map((name) =>

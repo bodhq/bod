@@ -2,9 +2,11 @@ import type { usePersonalDay } from "../hooks/usePersonalDay";
 
 import { ErrorState, Panel, PanelHeader, SectionLink, Skeleton, useTranslation } from "@bod/core";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { OverviewList, OverviewRow } from "./OverviewList";
 
 export function PersonalAttendance({ model }: { model: ReturnType<typeof usePersonalDay> }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const { attendance, requests, pending, requestEnabled, studentQuery } = model;
   const records = attendance.data ?? [];
@@ -19,7 +21,7 @@ export function PersonalAttendance({ model }: { model: ReturnType<typeof usePers
         description={t("attendance.month")}
         actionLayout="inline"
         actions={
-          <SectionLink href={`/app/classbook?view=overview&${studentQuery}`}>
+          <SectionLink href={link("classbook", `view=overview&${studentQuery}`)}>
             {t("attendance.details")}
           </SectionLink>
         }
@@ -33,7 +35,7 @@ export function PersonalAttendance({ model }: { model: ReturnType<typeof usePers
           <OverviewRow
             title={t("attendance.submitted", { count: pending })}
             action={
-              <SectionLink href={`/app/classbook?view=excuses&${studentQuery}`}>
+              <SectionLink href={link("classbook", `view=excuses&${studentQuery}`)}>
                 {t("attendance.requests")}
               </SectionLink>
             }

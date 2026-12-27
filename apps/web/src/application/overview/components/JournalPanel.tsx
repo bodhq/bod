@@ -2,6 +2,7 @@ import type { useSchoolTasks } from "../hooks/useSchoolTasks";
 
 import { DateText, queryContent, schoolDay, useTranslation } from "@bod/core";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useOverviewApis } from "../api";
 import { OverviewLink } from "./OverviewList";
 import { SignedProgress } from "./SignedProgress";
@@ -17,6 +18,7 @@ export function JournalPanel({
   lessons: Lessons;
   records?: Lessons["data"];
 }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const { classbook } = useOverviewApis();
   if (!classbook) return null;
@@ -39,7 +41,7 @@ export function JournalPanel({
           />
         )
       }
-      href="/app/classbook?view=lessons"
+      href={link("classbook", "view=lessons")}
       linkLabel={t("tasks.journal")}
       state={queryContent(lessons, () => drafts)}
       retry={lessons.refetch}

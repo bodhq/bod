@@ -28,7 +28,7 @@ export function useModuleLibrary() {
   const catalog = useQuery(pluginCatalogQuery);
   const profiles = useExtension("system.import-profiles");
   const owner = extensionOwner("system.import-profiles");
-  const Profiles = can("people.manage") && can("school.manage") ? profiles : undefined;
+  const Profiles = owner && can("people.manage") && can("school.manage") ? profiles : undefined;
   const [requested, setSection] = useQueryValue("library");
   const [selection, select] = useQueryValue("moduleId");
   const [query, search] = useState("");
@@ -136,14 +136,14 @@ export function useModuleLibrary() {
     catalog,
     Profiles: requested === "profiles" ? Profiles : undefined,
     openImport:
-      Profiles && current?.status === "ready" && current.value === owner
+      owner && Profiles && current?.status === "ready" && current.value === owner
         ? () => setSection("profiles", { moduleId: owner })
         : undefined,
     closeImport: () => {
       search("");
-      setSection("installed", { moduleId: owner });
+      setSection("installed", { moduleId: owner ?? "" });
     },
-    ownerName: name(owner),
+    ownerName: owner ? name(owner) : undefined,
     activeModules: [...active.keys()],
     sections,
     section,

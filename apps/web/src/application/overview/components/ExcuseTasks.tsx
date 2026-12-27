@@ -1,5 +1,6 @@
 import { DateText, NavigationLink, useTranslation } from "@bod/core";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useExcuseTasks } from "../hooks/useExcuseTasks";
 import { OverviewRow } from "./OverviewList";
 import { TaskPanel } from "./TaskPanel";
@@ -20,6 +21,7 @@ export function ExcusePanel({
   retry: () => unknown;
   collapsible: boolean;
 }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const count = state.status === "ready" ? state.data.length : undefined;
   return (
@@ -29,7 +31,7 @@ export function ExcusePanel({
         collapsible && count !== undefined ? t("attendance.pending", { count }) : t("excuses.title")
       }
       description={!collapsible && count ? t("excuses.count", { count }) : undefined}
-      href="/app/classbook?view=decide"
+      href={link("classbook", "view=decide")}
       linkLabel={t("excuses.all")}
       state={state}
       retry={retry}
@@ -52,7 +54,7 @@ export function ExcusePanel({
           action={
             <NavigationLink
               aria-label={t("excuses.review", { name: item.student_name })}
-              href={`/app/classbook?view=decide&request=${encodeURIComponent(item.id)}`}
+              href={link("classbook", `view=decide&request=${encodeURIComponent(item.id)}`)}
             >
               {t("excuses.open")}
             </NavigationLink>

@@ -1,4 +1,5 @@
 import {
+  accountPaths,
   addDays,
   personIdFor,
   recordQueries,
@@ -7,6 +8,8 @@ import {
   useSchoolDay,
 } from "@bod/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
+
+import { useModuleLink } from "../../hooks/useModuleLink";
 
 type SetupStep = {
   id: "year" | "teachers" | "students" | "classes" | "subjects" | "groups" | "rooms" | "timetable";
@@ -27,6 +30,7 @@ const collections = [
 ];
 
 export function useSchoolSetup(enabled: boolean) {
+  const link = useModuleLink();
   const { resources } = useRecordCatalog();
   const can = usePermissions();
   const allowed = resources.filter(
@@ -88,21 +92,21 @@ export function useSchoolSetup(enabled: boolean) {
         id: "year",
         permission: "school.manage",
         done: !!year,
-        href: "/app/school?evidence=school_years",
+        href: link("school", "evidence=school_years"),
       },
       {
         id: "teachers",
         permission: "users.manage",
         done: teachers.length > 0,
-        href: "/app/settings/access?section=accounts&role=teacher",
+        href: `${accountPaths.access}?section=accounts&role=teacher`,
       },
       {
         id: "students",
         permission: "users.manage",
         done: students.length > 0,
         href: can("school.manage")
-          ? "/app/school?evidence=classes"
-          : "/app/settings/access?section=accounts&role=student",
+          ? link("school", "evidence=classes")
+          : `${accountPaths.access}?section=accounts&role=student`,
       },
       {
         id: "classes",
@@ -111,31 +115,31 @@ export function useSchoolSetup(enabled: boolean) {
           classes.length > 0 &&
           noTeacher === 0 &&
           (!canCheckAssignments || (unassigned === 0 && students.length > 0)),
-        href: "/app/school?evidence=classes",
+        href: link("school", "evidence=classes"),
       },
       {
         id: "subjects",
         permission: "school.manage",
         done: rows("subjects").length > 0,
-        href: "/app/school?evidence=subjects",
+        href: link("school", "evidence=subjects"),
       },
       {
         id: "groups",
         permission: "school.manage",
         done: rows("teaching_groups").some((group) => group.school_year_id === year?.id),
-        href: "/app/school?evidence=teaching_groups",
+        href: link("school", "evidence=teaching_groups"),
       },
       {
         id: "rooms",
         permission: "rooms.manage",
         done: rows("rooms").some((row) => row.is_active),
-        href: "/app/rooms",
+        href: link("rooms"),
       },
       {
         id: "timetable",
         permission: "timetable.edit",
         done: published,
-        href: "/app/timetable?view=manage",
+        href: link("timetable", "view=manage"),
       },
     ] satisfies SetupStep[]
   ).filter(

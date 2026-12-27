@@ -1,6 +1,7 @@
 import type { useSchoolSetup } from "../hooks/useSchoolSetup";
 
 import {
+  accountPaths,
   ButtonLink,
   DisclosureSummary,
   dateLabel,
@@ -56,7 +57,7 @@ export function SchoolSetup({ model }: { model: Model }) {
         title={t("setup.accessTitle")}
         description={t("setup.accessDescription")}
         actions={
-          <ButtonLink variant="primary" href="/app/settings/access?section=roles">
+          <ButtonLink variant="primary" href={`${accountPaths.access}?section=roles`}>
             {t("setup.accessAction")}
           </ButtonLink>
         }

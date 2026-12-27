@@ -1,5 +1,7 @@
 import { i18n, isSchoolDate, type NotificationPresentation } from "@bod/core";
 
+import { type ModuleTarget, moduleLink } from "./module-links";
+
 const eventKeys = {
   "school.correction_updated": "correctionUpdated",
   "timetable.lesson_changed": "lessonChanged",
@@ -30,7 +32,9 @@ const eventKeys = {
   "calendar.occurrence_changed": "eventOccurrenceChanged",
 } as const;
 
-export function notificationPresentation(available: Set<string>): NotificationPresentation {
+export function notificationPresentation(
+  available: readonly ModuleTarget[],
+): NotificationPresentation {
   return {
     group: (eventType) => {
       const area = eventType.split(".")[0];
@@ -49,41 +53,38 @@ export function notificationPresentation(available: Set<string>): NotificationPr
       return key ? i18n.t(`application:notification.${key}`) : i18n.t("core:notifications.generic");
     },
     href: (type, id, parameters = {}, eventType) => {
+      const link = (module: string, query?: string) => moduleLink(available, module, query);
       const identity = encodeURIComponent(id);
-      if (type === "school_identity_requests" && available.has("school")) return "/app/school";
-      if (type === "communication_teams" && available.has("communication"))
-        return `/app/communication?pane=teams&team=${identity}`;
-      if (type === "activity_versions" && available.has("assignments"))
-        return `/app/assignments?assignmentArea=quizzes&activity=${identity}`;
-      if (type === "absence_excuse_requests" && available.has("classbook")) {
+      if (type === "school_identity_requests") return link("school");
+      if (type === "communication_teams")
+        return link("communication", `pane=teams&team=${identity}`);
+      if (type === "activity_versions")
+        return link("assignments", `assignmentArea=quizzes&activity=${identity}`);
+      if (type === "absence_excuse_requests") {
         const view = eventType === "classbook.excuse_decided" ? "excuses" : "decide";
-        return `/app/classbook?view=${view}&request=${identity}`;
+        return link("classbook", `view=${view}&request=${identity}`);
       }
-      if (type === "attendance_records" && available.has("classbook"))
-        return "/app/classbook?view=attendance";
+      if (type === "attendance_records") return link("classbook", "view=attendance");
       if (
         type === "lesson_occurrences" &&
-        available.has("timetable") &&
         typeof parameters.scheduled_date === "string" &&
         isSchoolDate(parameters.scheduled_date)
       )
-        return `/app/timetable?scheduleView=day&den=${parameters.scheduled_date}`;
-      if ((type === "form_versions" || type === "form_version") && available.has("forms"))
-        return `/app/forms?form=${identity}`;
-      if ((type === "school_assignments" || type === "assignment") && available.has("assignments"))
-        return `/app/assignments?assignment=${identity}`;
+        return link("timetable", `scheduleView=day&den=${parameters.scheduled_date}`);
+      if (type === "form_versions" || type === "form_version")
+        return link("forms", `form=${identity}`);
+      if (type === "school_assignments" || type === "assignment")
+        return link("assignments", `assignment=${identity}`);
       if (
         (type === "assignment_submissions" || type === "assignment_attempts") &&
-        typeof parameters.assignment_id === "string" &&
-        available.has("assignments")
+        typeof parameters.assignment_id === "string"
       )
-        return `/app/assignments?assignment=${encodeURIComponent(parameters.assignment_id)}`;
-      if (
-        type === "messages" &&
-        typeof parameters.conversation_id === "string" &&
-        available.has("communication")
-      )
-        return `/app/communication?conversation=${encodeURIComponent(parameters.conversation_id)}&message=${identity}`;
+        return link("assignments", `assignment=${encodeURIComponent(parameters.assignment_id)}`);
+      if (type === "messages" && typeof parameters.conversation_id === "string")
+        return link(
+          "communication",
+          `conversation=${encodeURIComponent(parameters.conversation_id)}&message=${identity}`,
+        );
       return undefined;
     },
   };

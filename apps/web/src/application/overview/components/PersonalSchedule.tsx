@@ -2,10 +2,12 @@ import type { usePersonalDay } from "../hooks/usePersonalDay";
 
 import { SectionLink, useTranslation } from "@bod/core";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useOverviewApis } from "../api";
 import { DaySchedule } from "./DaySchedule";
 
 export function PersonalSchedule({ model }: { model: ReturnType<typeof usePersonalDay> }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const { timetable } = useOverviewApis();
   const { now, schedule, scheduleDay, scheduleTitle, content, studentQuery } = model;
@@ -48,7 +50,7 @@ export function PersonalSchedule({ model }: { model: ReturnType<typeof usePerson
       actions={
         <SectionLink
           prepareOnTouch={content.status === "ready" && !model.issue}
-          href={`/app/timetable?den=${scheduleDay}&${studentQuery}`}
+          href={link("timetable", `den=${scheduleDay}&${studentQuery}`)}
         >
           {t("day.timetable")}
         </SectionLink>

@@ -3,6 +3,7 @@ import type { OverviewModel } from "../hooks/useOverview";
 
 import { ButtonLink, NavigationLink, SectionLink, useTranslation } from "@bod/core";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useOverviewApis } from "../api";
 import { lessonPhase } from "../day";
 import { useTeacherDay } from "../hooks/useTeacherDay";
@@ -18,6 +19,7 @@ export function TeacherDay({
   side?: ReactNode;
   display: Pick<OverviewModel, "day" | "records">;
 }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
   const { classbook, timetable } = useOverviewApis();
   const {
@@ -132,7 +134,9 @@ export function TeacherDay({
                   {t("day.timetable")}
                 </SectionLink>
               ) : (
-                <SectionLink href="/app/classbook?view=lessons">{t("tasks.journal")}</SectionLink>
+                <SectionLink href={link("classbook", "view=lessons")}>
+                  {t("tasks.journal")}
+                </SectionLink>
               )
             }
           />

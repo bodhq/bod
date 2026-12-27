@@ -2,48 +2,27 @@ import type { FrontendModule, MessageReference, ModuleExtensions, PluginCatalog 
 
 import { warnModule } from "./module-diagnostics";
 
-// kazdy jednohodnotovy vstup ma v aktualni distribuci jednoho poskytovatele
-const owners = {
-  "access.account-actions": "school",
-  "access.correction-events": "classbook",
-  "access.role-help": "classbook",
-  "account.direct-message": "communication",
-  "assignments.attempt-grading": "grading",
-  "calendar.reservation-impact": "reservations",
-  "calendar.teaching-impact": "timetable",
-  "classbook.excuse-placeholder": "classbook",
-  "records.channel-choice": "communication",
-  "records.channel-link": "communication",
-  "records.lesson-choice": "timetable",
-  "records.link.absence_excuse_requests": "classbook",
-  "records.link.activity_versions": "assignments",
-  "records.link.form_versions": "forms",
-  "records.link.school_assignments": "assignments",
-  "records.link.student_grades": "grading",
-  "records.preview.student_grades": "grading",
-  "records.share": "communication",
-  "records.source-choice.absence_excuse_requests": "classbook",
-  "records.source-choice.activity_versions": "assignments",
-  "records.source-choice.form_versions": "forms",
-  "records.source-choice.school_assignments": "assignments",
-  "records.source-choice.student_grades": "grading",
-  "rooms.booking": "reservations",
-  "rooms.equipment-requirements": "rooms",
-  "rooms.transfer-link": "rooms",
-  "school.enrollment-impact.assignments": "assignments",
-  "school.enrollment-impact.calendar": "calendar",
-  "school.enrollment-impact.forms": "forms",
-  "school.enrollment-impact.timetable": "timetable",
-  "system.import-profiles": "school",
-  "timetable.lesson-detail": "classbook",
-} satisfies Record<Exclude<keyof ModuleExtensions, "access.audit-titles">, string>;
+import owners from "virtual:bod-extension-owners";
 
-export function extensionOwner(key: keyof typeof owners) {
-  return owners[key];
+export function extensionOwner(key: Exclude<keyof ModuleExtensions, "access.audit-titles">) {
+  return Object.hasOwn(owners, key) ? owners[key] : undefined;
 }
 
 function validContribution(id: string, key: string, value: unknown) {
   if (!Object.hasOwn(owners, key) || owners[key as keyof typeof owners] !== id) return false;
+  if (key === "access.correction-events") {
+    return (
+      !!value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Object.entries(value).every(
+        ([entity, events]) =>
+          /^[a-z][a-z0-9_]*$/.test(entity) &&
+          Array.isArray(events) &&
+          events.every((event) => typeof event === "string" && event.startsWith(`${id}.`)),
+      )
+    );
+  }
   if (typeof value !== "function") return false;
   return (
     !key.startsWith("school.enrollment-impact.") ||

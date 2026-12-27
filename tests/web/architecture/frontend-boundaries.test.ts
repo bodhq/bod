@@ -8,12 +8,14 @@ const workspace = fileURLToPath(new NodeURL("../../../", import.meta.url));
 const coreRoot = path.join(workspace, "packages/core-web/src");
 const moduleRoot = path.join(workspace, "modules");
 const source = fileURLToPath(new NodeURL("../../../apps/web/src/", import.meta.url));
+
 function files(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const target = path.join(directory, entry.name);
     return entry.isDirectory() ? files(target) : /\.tsx?$/.test(entry.name) ? [target] : [];
   });
 }
+
 function imports(file: string): string[] {
   return [
     ...readFileSync(file, "utf8").matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["']([^"']+)["']/g),
@@ -32,6 +34,7 @@ function imports(file: string): string[] {
       return path.resolve(path.dirname(file), specifier ?? "");
     });
 }
+
 it("keeps application infrastructure independent of feature modules", () => {
   const violations = files(coreRoot).flatMap((file) =>
     imports(file)
@@ -104,9 +107,22 @@ it("uses semantic colors and shared spacing for screen layouts", () => {
       )
         continue;
       const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-      if (/:\s*#[\da-f]{3,8}\b|\bgap:\s*[1-9]\d*px\b/i.test(css))
+      const bypassesPalette =
+        file.startsWith(path.join(coreRoot, "ui", "styles") + path.sep) &&
+        /--bod-(?:accents|brand|light|dark)-[\w-]+/.test(css);
+      if (bypassesPalette || /:\s*#[\da-f]{3,8}\b|\bgap:\s*[1-9]\d*px\b/i.test(css))
         violations.push(path.relative(workspace, file));
     }
   }
   expect(violations).toEqual([]);
+});
+
+it("resolves overview and notification links from navigation contracts", () => {
+  const application = path.join(source, "application");
+  const targets = [
+    ...files(path.join(application, "overview")),
+    path.join(application, "notification-presentation.ts"),
+  ];
+  const hardcoded = targets.filter((file) => /["'`]\/app\//.test(readFileSync(file, "utf8")));
+  expect(hardcoded.map((file) => path.relative(workspace, file))).toEqual([]);
 });
