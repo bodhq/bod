@@ -217,7 +217,8 @@
     --button-edge-mix: var(--action-disabled-edge-mix);
     --button-edge: color-mix(in oklch, var(--button-rest-face) var(--button-edge-mix), black);
     --button-ink: var(--color-text-secondary);
-    --button-travel: calc(var(--button-depth) / 2);
+    --button-depth: 0px;
+    --button-travel: 0px;
     cursor: var(--cursor-blocked, not-allowed);
   }
 

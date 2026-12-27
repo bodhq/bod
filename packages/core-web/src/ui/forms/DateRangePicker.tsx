@@ -151,25 +151,6 @@ export function DateRangePicker({
                 })
               : t("date.chooseStart")}
       </p>
-      {presets && !fixedStart && (
-        <div className="ui-date-range-presets">
-          {shortcuts.map((range) => (
-            <NavigationButton
-              key={range.label}
-              size="default"
-              aria-label={range.label}
-              disabled={(!!min && range.to < min) || (!!max && range.from > max)}
-              onClick={() => {
-                const from = calendarDate(min && range.from < min ? min : range.from);
-                stage({ from, to: calendarDate(max && range.to > max ? max : range.to) });
-                if (from) setMonth(new Date(from.getFullYear(), from.getMonth(), 1));
-              }}
-            >
-              {range.label}
-            </NavigationButton>
-          ))}
-        </div>
-      )}
       <Calendar
         mode="range"
         required
@@ -189,6 +170,25 @@ export function DateRangePicker({
           ...(firstDay && lastDay && !draft?.to ? [{ before: firstDay }, { after: lastDay }] : []),
         ]}
       />
+      {presets && !fixedStart && (
+        <div className="ui-date-range-presets">
+          {shortcuts.map((range) => (
+            <NavigationButton
+              key={range.label}
+              size="default"
+              aria-label={range.label}
+              disabled={(!!min && range.to < min) || (!!max && range.from > max)}
+              onClick={() => {
+                const from = calendarDate(min && range.from < min ? min : range.from);
+                stage({ from, to: calendarDate(max && range.to > max ? max : range.to) });
+                if (from) setMonth(new Date(from.getFullYear(), from.getMonth(), 1));
+              }}
+            >
+              {range.label}
+            </NavigationButton>
+          ))}
+        </div>
+      )}
       {(allowOpenEnd || allowOpenStart) && (
         <div className="ui-date-range-presets">
           {allowOpenStart && (

@@ -126,15 +126,6 @@ function ClockRangePicker({
             {dateSummary || t(singleDay ? "date.chooseDay" : "date.chooseDayOrRange")}
             {presets && from && to && ` ${time(from)} – ${time(to)}`}
           </p>
-          {presets && (
-            <div className="ui-date-range-presets">
-              {presets.map(({ label, resolve }) => (
-                <NavigationButton key={label} size="default" onClick={() => stage(resolve())}>
-                  {label}
-                </NavigationButton>
-              ))}
-            </div>
-          )}
           {singleDay ? (
             <Calendar
               mode="single"
@@ -160,6 +151,15 @@ function ClockRangePicker({
                 setDays(range);
               }}
             />
+          )}
+          {presets && (
+            <div className="ui-date-range-presets">
+              {presets.map(({ label, resolve }) => (
+                <NavigationButton key={label} size="default" onClick={() => stage(resolve())}>
+                  {label}
+                </NavigationButton>
+              ))}
+            </div>
           )}
         </>
       )}

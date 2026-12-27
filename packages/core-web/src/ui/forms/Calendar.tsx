@@ -64,6 +64,7 @@ export function Calendar({
           <ChevronLeft size={16} aria-hidden="true" />
         </NavigationButton>
         <Select
+          variant="navigation"
           aria-label={t("date.month")}
           value={String(month.getMonth())}
           onValueChange={(value) => onMonthChange(new Date(month.getFullYear(), Number(value), 1))}
@@ -82,6 +83,7 @@ export function Calendar({
           ))}
         </Select>
         <Select
+          variant="navigation"
           aria-label={t("date.year")}
           value={String(month.getFullYear())}
           onValueChange={(value) => {

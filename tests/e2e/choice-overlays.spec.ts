@@ -296,6 +296,33 @@ test("date, range and clock actions share both edges with the footer", async ({ 
       const footer = await popup
         .locator(".ui-date-range-footer .ui-button")
         .evaluate((el) => el.getBoundingClientRect().toJSON());
+      if (!route) {
+        const presets = popup.locator(".ui-date-range-presets").first();
+        const calendar = popup.locator(".ui-calendar");
+        const bounds = await presets.evaluate((el) => el.getBoundingClientRect().top);
+        const bottom = await calendar.evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(bounds - bottom).toBeCloseTo(spacing.inset);
+        const face = await popup.locator(".ui-date-range-footer .ui-button").evaluate((el) => {
+          const style = getComputedStyle(el, "::before");
+          const rect = el.getBoundingClientRect();
+          const container = el.closest(".ui-date-range-popup");
+          if (!container) throw new Error("Missing picker");
+          const parent = getComputedStyle(container);
+          const edge = container.getBoundingClientRect().bottom;
+          return {
+            bottom:
+              edge - parseFloat(parent.borderBottomWidth) - rect.bottom + parseFloat(style.bottom),
+            shift: style.transform === "none" ? 0 : new DOMMatrixReadOnly(style.transform).m42,
+          };
+        });
+        expect(face.bottom).toBeCloseTo(spacing.inset);
+        expect(face.shift).toBe(0);
+        const apply = popup.locator(".ui-date-range-footer .ui-button");
+        await expect(apply).toBeDisabled();
+        await presets.getByRole("button", { name: "Dnes", exact: true }).click();
+        await expect(apply).toBeEnabled();
+        expect(await apply.evaluate((el) => el.getBoundingClientRect().height)).toBe(footer.height);
+      }
       const rows = await popup.locator(selector).evaluateAll((elements) => {
         const bounds = new Map<number, { left: number; right: number }>();
         for (const el of elements) {

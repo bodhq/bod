@@ -243,7 +243,10 @@
 
   .ui-calendar-navigation {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.8fr) auto;
+    grid-template-columns:
+      minmax(var(--bod-layout-touch), 1fr) minmax(0, max-content)
+      minmax(0, max-content) minmax(var(--bod-layout-touch), 1fr);
+    justify-items: center;
     align-items: center;
     gap: var(--menu-inset);
     padding-block-end: var(--menu-inset);
@@ -254,26 +257,20 @@
   }
 
   /* mesic a rok sdileji radek. u kratkeho radku uvolni misto sipky */
-  @container date-picker (width < 23rem) {
-    .ui-calendar-navigation {
-      grid-template-columns: auto minmax(0, 1fr) 5.75rem auto;
+  @container date-picker (width >= 17rem) {
+    .ui-calendar-navigation > button:first-child {
+      justify-self: start;
     }
 
-    .ui-calendar-navigation .ui-select-control {
-      padding-inline: var(--bod-space-3);
-      gap: var(--bod-space-1);
-      font-size: var(--bod-type-small);
+    .ui-calendar-navigation > button:last-child {
+      justify-self: end;
     }
   }
 
-  @container date-picker (17rem <= width < 20rem) {
-    .ui-calendar-navigation {
-      grid-template-columns: auto minmax(0, 1fr) 5rem auto;
-    }
-
-    .ui-calendar-navigation .ui-select-control {
-      padding-inline: var(--bod-space-2);
-    }
+  .ui-calendar-navigation .ui-select-control {
+    padding-inline: var(--bod-space-2);
+    gap: var(--bod-space-1);
+    color: var(--color-text-primary);
   }
 
   @container date-picker (width < 17rem) {

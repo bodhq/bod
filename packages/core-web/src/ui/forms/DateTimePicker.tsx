@@ -90,9 +90,36 @@ function ClockPicker({
         setStep(timeOnly ? "clock" : "calendar");
       }}
       onClear={!required && value ? () => onChange("") : undefined}
+      hideFooter={step === "calendar" && !day && (required || !value)}
       actions={
-        step === "calendar" ? (
-          <>
+        step === "calendar"
+          ? day && (
+              <NavigationButton
+                size="default"
+                aria-label={t("date.editTime", { time: formatted })}
+                onClick={() => setStep("clock")}
+              >
+                <Clock3 size={16} aria-hidden="true" />
+                {formatted || t("date.chooseTime")}
+                <ChevronRight size={16} aria-hidden="true" />
+              </NavigationButton>
+            )
+          : undefined
+      }
+      applyLabel={t(timeOnly ? "date.applyTime" : "date.applyDateTime")}
+      onApply={candidate && !error ? () => onChange(candidate) : undefined}
+    >
+      {step === "calendar" ? (
+        <>
+          <Calendar
+            mode="single"
+            required
+            selected={day}
+            month={month}
+            onMonthChange={setMonth}
+            onSelect={chooseDay}
+          />
+          <div className="ui-date-range-presets">
             <NavigationButton
               size="default"
               aria-label={t("time.today")}
@@ -103,32 +130,8 @@ function ClockPicker({
             >
               {t("time.today")}
             </NavigationButton>
-            {day && (
-              <NavigationButton
-                size="default"
-                aria-label={t("date.editTime", { time: formatted })}
-                onClick={() => setStep("clock")}
-              >
-                <Clock3 size={16} aria-hidden="true" />
-                {formatted || t("date.chooseTime")}
-                <ChevronRight size={16} aria-hidden="true" />
-              </NavigationButton>
-            )}
-          </>
-        ) : undefined
-      }
-      applyLabel={t(timeOnly ? "date.applyTime" : "date.applyDateTime")}
-      onApply={candidate && !error ? () => onChange(candidate) : undefined}
-    >
-      {step === "calendar" ? (
-        <Calendar
-          mode="single"
-          required
-          selected={day}
-          month={month}
-          onMonthChange={setMonth}
-          onSelect={chooseDay}
-        />
+          </div>
+        </>
       ) : (
         <>
           <div className="ui-clock-context">
