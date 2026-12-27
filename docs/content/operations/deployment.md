@@ -746,3 +746,49 @@ obnovu přístupu podle stávajících postupů; nikdy nesdílej hesla v auditu.
 
 Protokol a registrace vycházejí z [PushSubscription](https://developer.mozilla.org/en-US/docs/Web/API/PushSubscription)
 a použitého [pywebpush](https://github.com/web-push-libs/pywebpush).
+
+## Místní přehled převzatých komunitních balíčků
+
+Funkce je ve výchozím stavu vypnutá. Správce může na kartě **Komunita**
+zobrazit názvy a verze vybraných balíčků převzatých školou.
+Přehled nespouští jejich JavaScript ani Python. Nezařazujte komunitní
+balíčky do prostředí API, zdrojů webu ani seznamu vestavěných modulů.
+
+1. Připravte aktuální soubor `current.json` školním nástrojem. Do prostředí
+   API připojte jen adresář přehledu pro čtení. Soubor se nahrazuje atomicky.
+   Připojením jediného souboru můžete přijít o následující změny.
+2. V odděleném adresáři se zápisem pouze pro správce vytvořte pravidla
+   viditelnosti. Nastavte v prostředí API `COMMUNITY_VIEW_FILE` na absolutní
+   cestu k přehledu a `COMMUNITY_VISIBILITY_FILE` na cestu k pravidlům.
+   Zajistěte, že API může oba soubory číst. Každá škola používá vlastní
+   klíč, instanci a úložiště. Ani jeden soubor nesmí upravovat moduly.
+3. Po nezávislé kontrole použijte z přehledu hodnoty `school` a `plan`.
+   Doplňte UUID účtu a platný kód role. Příklad obsahuje zástupné hodnoty.
+
+```json
+{
+  "format": 1,
+  "school": "<otisk klíče školy>",
+  "plan": "<otisk přijatého plánu>",
+  "grants": [
+    {
+      "user": "<UUID účtu>",
+      "role": "school_manager",
+      "permission": "school.manage",
+      "module": "library"
+    }
+  ]
+}
+```
+
+API při každém požadavku kontroluje relaci, povinnou změnu hesla,
+požadavek na nastavení MFA, oprávnění `school.manage`, účet, aktivní roli
+a oprávnění z pravidla. Pravidlo dovoluje pouze zobrazit položku v knihovně.
+Po změně plánu rozhodněte o viditelnosti znovu. Pro okamžité odebrání
+při příštím dotazu odstraňte odpovídající pravidlo. Otevřená karta
+se při běžném připojení dotazuje po 30 sekundách.
+
+Přehled starý 24 hodin, neplatná konfigurace, nesoulad sestavy, školy
+nebo verze jádra vedou k prázdnému seznamu. Obnovujte přehled pouze
+z důvěryhodné aktuální revize. Čas přehledu určuje poslední místní kontrolu.
+Aplikace sama nezjišťuje nová stažení vydání z registru.

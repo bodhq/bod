@@ -11,5 +11,8 @@
   "scope.msmt": "Příprava a kontrola výstupů pro konkrétní sběr MŠMT.",
   "limit.msmt": "Verzi formátu, přílohy a přijetí výstupu pro daný sběr.",
   "scope.dipsy": "Převod přihlášek a výsledků pro konkrétní kolo DiPSy.",
-  "limit.dipsy": "Spárování uchazeče, oboru a kola i způsob předávání dat."
+  "limit.dipsy": "Spárování uchazeče, oboru a kola i způsob předávání dat.",
+  "category.assistant": "Školní agent",
+  "scope.mcp": "Připojení vlastního školního agenta přes MCP.",
+  "limit.mcp": "Pověření uživatele, rozsah údajů, příjemce a možnost přístup odvolat."
 }

@@ -2,6 +2,7 @@ import {
   navigationTitle,
   pluginCatalogQuery,
   textMatcher,
+  useAuthStore,
   useAuthUser,
   useExtension,
   usePermissions,
@@ -14,6 +15,7 @@ import { useState } from "react";
 import { useModuleFailures, useModules } from "../../catalog";
 import { extensionOwner } from "../../module-extensions";
 import { index } from "../community";
+import { schoolCommunityQuery } from "../queries";
 import { useCommunityModules } from "./useCommunityModules";
 
 export function useModuleLibrary() {
@@ -35,6 +37,11 @@ export function useModuleLibrary() {
     { value: "community", label: t("communityTab") },
   ];
   const section = requested === "community" ? "community" : "installed";
+  const session = useAuthStore((state) => state.sessionVersion);
+  const local = useQuery({
+    ...schoolCommunityQuery(session),
+    enabled: section === "community" && !!user,
+  });
   const active = new Map(modules.map((module) => [module.id, module]));
   const name = (id: string) => {
     const item = active.get(id);
@@ -58,9 +65,14 @@ export function useModuleLibrary() {
             label: name(id),
             status: module ? ("ready" as const) : ("failed" as const),
             description: failure
-              ? t(`failure.${failure.stage}`, { module: dependencyId && name(dependencyId) })
+              ? t(`failure.${failure.stage}`, {
+                  module: dependencyId && name(dependencyId),
+                })
               : undefined,
-            dependency: dependency && { id: dependency.id, label: name(dependency.id) },
+            dependency: dependency && {
+              id: dependency.id,
+              label: name(dependency.id),
+            },
             details: [
               { key: "version", label: t("version"), value: version },
               {
@@ -96,6 +108,16 @@ export function useModuleLibrary() {
   const current = visible.find((item) => item.value === selection) ?? visible[0];
   return {
     t,
+    schoolModules:
+      section === "community" && user && local.isSuccess
+        ? local.data
+            .filter((item) => matches(item.title, item.id, item.version))
+            .map((item) => ({
+              key: item.id,
+              label: item.title,
+              value: item.version,
+            }))
+        : [],
     revision: index.revision,
     release:
       current && "versions" in current
