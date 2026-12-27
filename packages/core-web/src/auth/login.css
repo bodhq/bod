@@ -131,24 +131,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* obnova hesla sdili radek se zpravou, oba stavy maji stejnou vysku */
-  .login-credentials .ui-field:has(> .ui-field-action) {
-    grid-template-columns: minmax(0, 1fr) fit-content(56%);
-  }
-
-  .login-credentials .ui-field:has(> .ui-field-action) > .ui-field-body {
-    display: contents;
-  }
-
-  .login-credentials .ui-field > label,
-  .login-credentials .ui-field-body > :not(.ui-field-feedback) {
-    grid-column: 1 / -1;
-  }
-
-  .login-credentials .ui-field-feedback {
-    align-self: start;
-  }
-
   /* pri aktivaci se napoveda a chyba stridaji ve stejne rezerve */
   .login-credentials .ui-field:has(.field-description + .ui-field-feedback) {
     display: grid;
@@ -158,20 +140,6 @@
   .login-credentials .ui-field-body > .field-description:has(+ .ui-field-feedback),
   .login-credentials .ui-field-body > .field-description + .ui-field-feedback {
     grid-area: 3 / 1;
-  }
-
-  .login-credentials .ui-field-action {
-    grid-area: 3 / 2;
-  }
-
-  @container (width < 14rem) {
-    .login-credentials .ui-field:has(> .ui-field-action) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .login-credentials .ui-field-action {
-      grid-area: auto;
-    }
   }
 
   .login-fields:has(.login-credentials) {

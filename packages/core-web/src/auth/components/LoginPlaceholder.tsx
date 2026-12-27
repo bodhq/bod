@@ -71,7 +71,7 @@ export function LoginPlaceholder({ methods }: { methods: ReturnType<typeof useLo
                   id={`${id}-password`}
                   label={t("auth.password")}
                   labelAction={
-                    <NavigationButton size="default" className="invisible" disabled>
+                    <NavigationButton size="inline" className="invisible" disabled>
                       {t("identity.forgot")}
                     </NavigationButton>
                   }

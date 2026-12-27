@@ -35,40 +35,34 @@
   }
 
   /* u pole odsazujeme jen podklad a fokus, dotykovy cil zustava cely */
-  :is(.ui-field-action, .ui-password-control) > .ui-navigation-button[data-size] {
+  .ui-password-control > .ui-navigation-button[data-size] {
     isolation: isolate;
     background: transparent;
     outline: none;
   }
 
-  :is(.ui-field-action, .ui-password-control) > .ui-navigation-button::before {
+  .ui-password-control > .ui-navigation-button::before {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: var(--action-inset) 0;
+    inset: var(--action-inset);
     border-radius: max(0px, var(--radius-control) - var(--action-inset));
     pointer-events: none;
     transition: background-color var(--bod-motion-fast);
   }
 
-  :is(.ui-field-action, .ui-password-control) > .ui-navigation-button:focus-visible::before {
+  .ui-password-control > .ui-navigation-button:focus-visible::before {
     outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
-  .ui-password-control > .ui-navigation-button::before {
-    inset-inline: var(--action-inset);
-  }
-
   @media (hover: hover) {
-    :is(.ui-field-action, .ui-password-control)
-      > .ui-navigation-button:not(:disabled):hover::before {
+    .ui-password-control > .ui-navigation-button:not(:disabled):hover::before {
       background-color: var(--theme-surface-hover);
     }
   }
 
-  :is(.ui-field-action, .ui-password-control)
-    > .ui-navigation-button:not(:disabled):active::before {
+  .ui-password-control > .ui-navigation-button:not(:disabled):active::before {
     background-color: var(--theme-surface-300);
   }
 

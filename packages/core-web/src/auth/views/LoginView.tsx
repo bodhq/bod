@@ -6,6 +6,7 @@ import { useSearchParams } from "../../routing";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { Input } from "../../ui/forms/Input";
 import { Stack } from "../../ui/layout/Flow";
+import { Link } from "../../ui/navigation/Link";
 import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { AlternativeLogin, PasskeyButton } from "../components/AlternativeLogin";
 import { AuthForm } from "../components/AuthForm";
@@ -69,11 +70,7 @@ function LoginForm({ methods }: { methods: ReturnType<typeof useLoginMethods> })
 
   if (alternative.step !== "password")
     return <AlternativeLogin model={alternative} methods={methods} />;
-  const reset = (
-    <NavigationLink href={authPaths.reset} state={state}>
-      {t("identity.forgot")}
-    </NavigationLink>
-  );
+  const reset = { href: authPaths.reset, state, children: t("identity.forgot") };
   return (
     <AuthForm
       stackAlternatives
@@ -120,7 +117,7 @@ function LoginForm({ methods }: { methods: ReturnType<typeof useLoginMethods> })
           <NavigationLink href={authPaths.activate} state={state}>
             {t("identity.activate")}
           </NavigationLink>
-          {showFactor && reset}
+          {showFactor && <NavigationLink {...reset} />}
         </>
       }
     >
@@ -148,7 +145,7 @@ function LoginForm({ methods }: { methods: ReturnType<typeof useLoginMethods> })
           />
           <Input
             label={t("auth.password")}
-            labelAction={reset}
+            labelAction={<Link className="ui-link" {...reset} />}
             type="password"
             required
             reserveErrors={passwordErrors}
