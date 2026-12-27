@@ -126,16 +126,21 @@
 
   .ui-picker-grid .checkbox-field {
     block-size: 100%;
-    padding: var(--bod-space-1) var(--bod-space-2);
+  }
+
+  .ui-picker-options > .checkbox-field,
+  .ui-picker-grid .checkbox-field {
+    padding: var(--bod-space-1) var(--control-padding-x);
     border-radius: var(--radius-control);
   }
 
   .ui-picker-grid .checkbox-field:has(:checked) {
-    background: var(--theme-surface-100);
+    background: var(--selection-background);
   }
 
   @media (hover: hover) {
-    .ui-picker-grid .checkbox-field:not(:has(:disabled)):hover {
+    .ui-picker-options > .checkbox-field:not(:has(:disabled)):hover,
+    .ui-picker-grid .checkbox-field:not(:has(:disabled, :checked)):hover {
       background: var(--theme-surface-hover);
     }
   }

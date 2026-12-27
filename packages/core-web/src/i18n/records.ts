@@ -4,6 +4,7 @@ export const cs = {
   "records.pickerUnknown": "Nedostupná položka",
   "records.pickerUnavailable":
     "{{label}}: výběr pro vaši roli zatím není dostupný. Kontaktujte správce školy.",
+  "records.viewSelection": "Ukázat výběr",
   "records.reviewSelection": "Zobrazit výběr ({{count}})",
   "records.showOptions": "Zpět k výběru",
   "records.filterOptions": "Třída nebo skupina",
@@ -41,6 +42,7 @@ export const en = {
   "records.pickerUnknown": "Unavailable item",
   "records.pickerUnavailable":
     "{{label}}: selection is not yet available for your role. Contact your school administrator.",
+  "records.viewSelection": "View selection",
   "records.reviewSelection": "Review selection ({{count}})",
   "records.showOptions": "Back to options",
   "records.filterOptions": "Class or group",

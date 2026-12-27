@@ -14,7 +14,7 @@
         auto-fit,
         minmax(min(100%, var(--picker-option-min, 14rem)), 1fr)
       );
-    gap: var(--bod-space-1) var(--bod-space-3);
+    gap: var(--bod-space-1);
   }
 
   .ui-selection-list {

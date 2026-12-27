@@ -11,6 +11,7 @@ import {
   PanelHeader,
   PanelToolbar,
   Select,
+  SelectionPicker,
   Stack,
   SubNavigation,
   SupportingText,
@@ -53,6 +54,7 @@ export default function GalleryView() {
   const [filterDay, setFilterDay] = useState("");
   const [view, setView] = useState("week");
   const [group, setGroup] = useState("A");
+  const [groups, setGroups] = useState<string[]>([]);
   const [states, setStates] = useState(false);
   const [query, setQuery] = useState("");
   const [groupName, setGroupName] = useState("");
@@ -285,6 +287,7 @@ export default function GalleryView() {
                       setGroupName("");
                       setQuery("");
                       setGroup("A");
+                      setGroups([]);
                       setView("week");
                     }}
                   >
@@ -298,6 +301,19 @@ export default function GalleryView() {
                 </PanelToolbar>
               </Panel>
               <FieldExamples />
+              <Panel>
+                <SelectionPicker
+                  label={t("groups")}
+                  options={["A", "B", "C", "D"].map((value) => ({
+                    value,
+                    label: t("groupOption", { value }),
+                  }))}
+                  value={groups}
+                  onChange={setGroups}
+                  limit={4}
+                  bulk
+                />
+              </Panel>
             </>
           )}
         </Stack>
