@@ -31,7 +31,7 @@ export function AccentChoice({
             className="ui-swatch"
             style={{ backgroundColor: `var(--swatch-${value})` }}
           >
-            <Check size={16} strokeWidth={2.5} />
+            <Check size={16} />
           </span>
         ),
       }))}

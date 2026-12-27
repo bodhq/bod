@@ -253,7 +253,7 @@ export const en = {
   "appearance.contrast": "Higher contrast",
   "appearance.contrastDescription": "Increases the contrast of text and control boundaries.",
   "appearance.lime": "Lime",
-  "appearance.cyan": "Cyan",
+  "appearance.cyan": "Azure",
   "appearance.purple": "Purple",
   "appearance.pink": "Pink",
   "appearance.orange": "Orange",
