@@ -30,6 +30,7 @@
 @import "./ui/styles/forms/select.css";
 @import "./ui/styles/forms/select-options.css";
 @import "./ui/styles/forms/input-controls.css";
+@import "./ui/styles/forms/slider.css";
 @import "./ui/styles/forms/switch.css";
 @import "./ui/styles/navigation/nav-list.css";
 @import "./ui/styles/navigation/scroll-edges.css";
@@ -37,6 +38,7 @@
 @import "./ui/styles/navigation/nav-link.css";
 @import "./ui/styles/navigation/navigation-button.css";
 @import "./ui/styles/feedback/empty-state.css";
+@import "./ui/styles/feedback/inline-notice.css";
 @import "./ui/styles/overlays/dialog.css";
 @import "./ui/styles/layout/stack.css";
 @import "./ui/styles/layout/value-text.css";
@@ -56,6 +58,7 @@
 @import "./ui/styles/forms/reaction-picker.css";
 @import "./ui/styles/layout/message-bubble.css";
 @import "./ui/styles/layout/detail.css";
+@import "./ui/styles/layout/timeline-marker.css";
 @import "./ui/styles/actions/row-actions.css";
 @import "./ui/styles/layout/panel-actions.css";
 @import "./ui/styles/layout/master-detail.css";
@@ -127,6 +130,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    :root {
+      --bod-motion-override: 0ms;
+    }
+
     *,
     *::before,
     *::after,
@@ -138,6 +145,10 @@
       transition-duration: 0s;
       scroll-behavior: auto;
     }
+  }
+
+  :root[data-reduce-motion="true"] {
+    --bod-motion-override: 0ms;
   }
 
   :root[data-reduce-motion="true"],
