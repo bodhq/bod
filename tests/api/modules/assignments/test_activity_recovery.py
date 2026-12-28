@@ -1,9 +1,16 @@
 from datetime import UTC, date, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from bod_assignments.activities import router as activity_router
+from bod_assignments.activities.models import (
+    ActivityAttempt,
+    ActivityVersion,
+    LiveAnswer,
+    LiveParticipant,
+)
 from bod_core.domain.services import instant
+from sqlmodel import Session, select
 
 from tests.api.factories.timetable import setup_plan
 from tests.api.support.http import post
@@ -265,3 +272,91 @@ def test_existing_attempt_and_live_answers_share_exact_option_contract():
                 evaluate_answers(version, invalid)
         with pytest.raises(AccessError):
             evaluate_answer(kind, question, "a")
+
+
+@pytest.mark.parametrize("kind", ["quiz", "poll"])
+class TestStoredAnswers:
+    @pytest.fixture
+    def student(self, clients):
+        return clients("student", {"activities.read", "activities.respond"})
+
+    def publish(self, setup, kind, mode):
+        author, _, payload = setup
+        if kind == "poll":
+            payload["questions"][0]["correct_option"] = None
+        draft = post(
+            author,
+            "activities/versions",
+            payload | dict(kind=kind, delivery_mode=mode),
+        )
+        path = "/api/v1/activities/versions/" + draft["id"]
+        response = author.post(path + "/publish", json=command(draft))
+        assert response.status_code == 200, response.text
+        return draft["id"]
+
+    def test_submit_saved_attempt(self, activity_setup, student, engine, kind):
+        # New self-paced polls belong to Forms. Reconstruct the stored version
+        # and attempt directly so the legacy read path stays testable.
+        version = self.publish(
+            activity_setup, kind, "live" if kind == "poll" else "self"
+        )
+        path = "activities/versions/" + version + "/attempts"
+        with Session(engine) as db:
+            row = db.get(ActivityVersion, UUID(version))
+            row.delivery_mode = "self"
+            db.add(
+                ActivityAttempt(
+                    version_id=row.id,
+                    student_id=UUID(row.recipient_ids[0]),
+                    number=1,
+                    answers={"first": "2"},
+                )
+            )
+            db.commit()
+        (saved,) = student.get("/api/v1/" + path).json()
+        submit = "/api/v1/activities/attempts/" + saved["id"] + "/submit"
+        request = command(saved)
+        result = student.post(submit, json=request)
+        assert result.status_code == 200, result.text
+        assert result.json()["answers"] == {"first": "2"}
+        assert result.json()["points"] == (1 if kind == "quiz" else None)
+        assert student.post(submit, json=request).json() == result.json()
+
+    def test_reveal_saved_live_answer(self, activity_setup, student, engine, kind):
+        version = self.publish(activity_setup, kind, "live")
+        author, _, _ = activity_setup
+        live = post(
+            author, "activities/live", dict(command_id=str(uuid4()), version_id=version)
+        )
+        path = "/api/v1/activities/live/" + live["id"]
+        join = student.post(path + "/join", json=dict(command_id=str(uuid4())))
+        assert join.status_code == 200, join.text
+
+        def control(state, action, **extra):
+            response = author.post(
+                path + "/control", json=command(state) | dict(action=action, **extra)
+            )
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        opened = control(live, "open", duration_seconds=300)
+        with Session(engine) as db:
+            participant = db.exec(select(LiveParticipant)).one()
+            db.add(
+                LiveAnswer(
+                    session_id=participant.session_id,
+                    student_id=participant.student_id,
+                    question_index=opened["question_index"],
+                    answer="2",
+                    correct=True if kind == "quiz" else None,
+                    game_points=100 if kind == "quiz" else 0,
+                )
+            )
+            db.commit()
+        hidden = student.get(path).json()
+        assert hidden["own_answer"] == "2" and hidden["own_correct"] is None
+        control(control(opened, "close"), "reveal")
+        revealed = student.get(path).json()
+        assert revealed["own_answer"] == "2"
+        assert revealed["own_correct"] is (True if kind == "quiz" else None)
+        assert revealed["own_game_points"] == (100 if kind == "quiz" else None)
