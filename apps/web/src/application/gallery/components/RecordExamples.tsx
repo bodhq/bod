@@ -4,7 +4,6 @@ import {
   DataTable,
   DisclosureSummary,
   Distribution,
-  Inline,
   NavigationLink,
   Panel,
   PanelHeader,
@@ -39,27 +38,23 @@ export function RecordExamples({
   return (
     <>
       <Panel stack>
-        <PanelHeader
-          title={t("links")}
-          actions={<SectionLink href={navigationHref}>{t("navigation")}</SectionLink>}
-          actionLayout="inline"
-        />
-        <ul className="ui-flat-list">
-          {groups.slice(0, 2).map((row) => (
-            <RecordRow
-              key={row.id}
-              title={t("exampleGroup", { id: row.id })}
-              open={{ onClick: () => openGroup(row.id), label: t("preview") }}
+        <Stack spacing="related">
+          <div role="status">
+            <PanelHeader
+              title={
+                group.assigned === group.capacity
+                  ? t("full")
+                  : t("available", { count: group.capacity - group.assigned })
+              }
+              description={t("occupancy", {
+                id: group.id,
+                assigned: group.assigned,
+                capacity: group.capacity,
+              })}
             />
-          ))}
-        </ul>
-        <details>
-          <DisclosureSummary>{t("groupDetails")}</DisclosureSummary>
-          <SupportingText>{t("groupHint")}</SupportingText>
-        </details>
-      </Panel>
-      <Panel stack>
-        <PanelHeader title={t("table")} />
+          </div>
+          <ProgressMeter value={group.assigned} max={group.capacity} label={t("assigned")} />
+        </Stack>
         <DataTable
           label={t("table")}
           rows={groups}
@@ -75,18 +70,30 @@ export function RecordExamples({
             label: (row) => t("exampleGroup", { id: row.id }),
           }}
         />
-        <Stack spacing="related">
-          <Inline spread>
-            <strong>{t("exampleGroup", { id: group.id })}</strong>
-            {group.assigned === group.capacity ? (
-              <Badge tone="warning">{t("full")}</Badge>
-            ) : (
-              <Badge tone="success">{t("available")}</Badge>
-            )}
-          </Inline>
-          <ProgressMeter value={group.assigned} max={group.capacity} label={t("assigned")} />
-        </Stack>
-        <Quantity label={t("capacity")} value={group.capacity} />
+      </Panel>
+      <Panel stack>
+        <PanelHeader
+          title={t("links")}
+          actions={<SectionLink href={navigationHref}>{t("navigation")}</SectionLink>}
+          actionLayout="inline"
+        />
+        <ul className="ui-flat-list">
+          {groups.map((row) => (
+            <RecordRow
+              key={row.id}
+              title={t("exampleGroup", { id: row.id })}
+              open={{ onClick: () => openGroup(row.id), label: t("previewGroup", { id: row.id }) }}
+            />
+          ))}
+        </ul>
+        <details>
+          <DisclosureSummary>{t("groupDetails")}</DisclosureSummary>
+          <SupportingText>{t("groupHint")}</SupportingText>
+        </details>
+      </Panel>
+      <Panel stack>
+        <PanelHeader title={t("table")} />
+        <Quantity label={t("groupCapacity", { id: group.id })} value={group.capacity} />
         <Distribution
           label={t("assigned")}
           items={groups.map((row) => ({
@@ -95,12 +102,28 @@ export function RecordExamples({
             value: row.assigned,
           }))}
         />
+        <ul className="ui-plain-list" aria-label={t("assigned")}>
+          {groups.map((row) => (
+            <RecordRow
+              key={row.id}
+              title={t("exampleGroup", { id: row.id })}
+              open={{ onClick: () => openGroup(row.id), label: t("previewGroup", { id: row.id }) }}
+            >
+              {row.assigned < row.capacity && (
+                <SupportingText>
+                  {t("available", { count: row.capacity - row.assigned })}
+                </SupportingText>
+              )}
+            </RecordRow>
+          ))}
+        </ul>
       </Panel>
       <Panel stack>
         <PanelHeader title={t("actions")} />
         <ul className="ui-group-list">
           <RecordRow
             title={t("exampleGroup", { id: group.id })}
+            badge={group.assigned === group.capacity && <Badge kind="status">{t("full")}</Badge>}
             metadata={t("long")}
             actions={
               <>

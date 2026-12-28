@@ -43,6 +43,12 @@ Po přihlášení drží `ModuleProvider` katalog nainstalovaných agend, jejich
 rozšíření a jeden `AppShell`. Pro navigaci filtruje agendy přes `canAccess`
 a aktivní roli. Stejná sada cílů je dostupná v rychlé navigaci.
 
+Volitelná funkce `navigation.sections(can, role)` vrací dostupné cíle agendy.
+Každý cíl má přeložený `title`, parametry `query` a případně skupinu `group`
+a ikonu `icon`. Cestu skládá jádro z `navigation.href` a parametrů. Sdílej
+výběr sekcí s navigací obrazovky. Při otevření palety nenačítej záznamy školy.
+Akce závislé na stavu otevřené stránky registruj přes `usePageCommands`.
+
 V souboru `entry.tsx` předej funkci `modulePage` definici agendy a dynamický
 import její obrazovky. Cesta se čte z `navigation.href`. Katalog, rozšíření
 a veřejné rozhraní jsou dostupné už při registraci. Při prvním otevření

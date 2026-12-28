@@ -103,9 +103,15 @@ akci v úzkém formuláři. Pro zúžení seznamu použijte `ChoiceGroup` s
 `stretch` zapněte pouze u rovnocenných voleb, které mají vyplnit vlastní řádek.
 Pro přechod na jinou obrazovku použijte odkaz.
 
-- `Button` provádí akci, `ButtonLink` otevírá hlavní úlohu, `NavigationLink` vede na související stránku a `NavigationButton` mění místní pohled.
+- `Button` je hlavní pracovní akce. V jedné úloze ji použijte nejvýše jednou. Pro vedlejší pracovní krok, export nebo otevření editoru vedle hlavní volby použijte šedé 3D tlačítko `Button variant="secondary"`. V opakovaných řádcích upřednostněte vedlejší akce. Pokud má pracovní krok vlastní adresu, zachovejte odkaz přes `ButtonLink` a zvolte jeho variantu podle stejné hierarchie.
+- `NavigationLink` vede na související stránku. Plochý `NavigationButton size="default"` slouží pro místní navigaci, zobrazení historie a změnu pohledu. Pro rozbalení předejte `aria-expanded`. Pro výběr použijte `SelectionButton`, pro návrat `BackButton`, pro zrušení formuláře `CancelButton`. Při zahození změn předejte `dirty` a ponechte potvrzení podle následků akce.
+- Příklad ve zprávě o uzamčení spojuje vedlejší akci „Přejít k rozvrhu“ a hlavní „Vytvořit upravitelnou kopii“. Při nedostupnosti kopírování první tlačítko zůstane vedlejší. Tón `danger` vyhraďte rizikové operaci. Pro odesílání použijte `isLoading`.
 - Pro velké plochy s přímou akcí použijte `Button` s `size="tile"`. Volitelný `accent` nastaví barvu jen pro tuto volbu. Význam vyjádřete také textem nebo ikonou.
+- Krátký stav jednoho záznamu zobrazte přes `<Badge kind="status">` v `RecordRow.badge`, v `DetailHeader.status` nebo v poli pro stav. Význam určujte z dat domény. Použijte `neutral` pro běžnou fázi, `info` pro změnu, `success` pro splnění, `warning` pro pozornost a `danger` pro chybu či blokaci. V hustém sloupci zvolte `variant="plain"`. Každý štítek automaticky vykreslí před textem jednu ikonu podle druhu a stavu. Vložte pouze lokalizovaný text srozumitelný i bez barvy a ikony. Atribut `title` přidávejte jen pro doplňující vysvětlení.
+- Nezávislé štítky seskupte pomocí `BadgeGroup`. Pro roli použijte `kind="role"`, pro zámek `kind="locked"`. Datum, počet i jméno patří do metadat mimo štítek. Štítkem nenahrazujte tlačítko ani filtr.
+- Pro trvalý stav určující další postup použijte `InlineNotice` z `@bod/core` jednou před dotčeným obsahem. Pole `title` a `description` vysvětlí důsledek a další krok. Do `actions` vložte dostupné akce. Varianta `locked` značí omezení úprav, `ready` připravenost a výchozí `info` informaci. Chybu načtení obsluhuje `ErrorState`.
 - Po úspěšném odeslání výchozí akcí „Uložit“ zobrazí `CommandForm` potvrzení sám. Při vlastní akci se `submitLabel` zobrazuje výsledek příslušná obrazovka. Pro krátká oznámení použijte `toast` z `@bod/core`. Společný `Toaster` je zobrazí i v dialogu a na celé obrazovce.
+- Nad více volbami používejte `GroupCheckbox`. Hodnoty `checked` a `some` odvoďte ze stejné množiny dostupných výsledků. Při změně zachovejte vybrané položky mimo filtr. Pro dávkové akce použijte `SelectionBar` s počtem vybraných, názvem akce pro zrušení a hlavní akcí. V seznamu vložte `Checkbox` s popiskem do `RecordRow.title` a nezávislé akce do `actions`.
 - Pro pole použijte `Input`, `Select`, `Checkbox` nebo `ChoiceGroup`. Chybu spojte s příslušným polem. Při selhání uložení zachovejte rozepsaná data.
 - Pro přechod na jiný den nebo týden použijte `DatePicker` s volbou `navigation`. Výběr se projeví ihned. Pokud v okolí chybí název dne, zapněte `showWeekday`. Ve formulářích ponechte výchozí potvrzení. Procházení měsíců nesmí měnit uloženou hodnotu.
 - Začátek a konec jednoho období vybírejte společně. Pro dny použijte `DateRangePicker`, pro termín s časem `DateTimeRangePicker` a pro čas bez data `TimeRangePicker`. Po potvrzení aktualizujte obě hodnoty `{ from, to }` najednou. Samostatný termín ponechte v jednom poli.
@@ -266,16 +272,20 @@ Pro náhled detailu vedle seznamu použijte `Dialog` s `placement="end"`
 a `showCancel`. Potvrzení a krátké úpravy patří do běžného dialogu.
 Nevkládejte další dialog do otevřeného dialogu.
 
-Pro vytvoření záznamu, import a vícekrokovou práci použijte `TaskPage`.
+Pro import, hromadné plánování a průvodce s vlastní navigací použijte `TaskPage`.
 Původní obrazovka zůstává připojená a zachovává filtry. Návrat na stránku
 přes `onClose` chraňte pomocí `useDiscardChanges`, odchod z agendy pomocí
 `useUnsavedChanges`. Pro návrat o krok použijte `FormActions.onBack`.
 Při změně kroku změňte `contentKey`, aby se fokus přesunul na začátek
 obsahu. Při psaní klíč neměňte.
 
-`RecordDialog` otevírá tvorbu záznamu a formuláře s více než šesti poli
-na stránce. Pro krátký příkaz nad existujícím záznamem slouží
-`operation="action"`. Pro úpravu záznamu předejte `editing`.
+Pro vytvoření i úpravu jednoho záznamu použijte `RecordDialog`.
+Počet polí určuje šířku dialogu. Při úpravě předejte `editing`.
+Vlastní formulář pro jeden záznam používá `CommandForm` s `presentation="dialog"`.
+Ponechte seznam, jeho filtry i spouštěč připojené. Načítání a chybu
+s možností opakování zobrazte uvnitř dialogu pomocí `placeholder`.
+Po zrušení vraťte fokus na spouštěč. Pokud uložení otevírá detail,
+pojmenujte tento další krok v hlavní akci.
 
 ## Formulář v dialogu
 
@@ -325,6 +335,36 @@ Spusťte `pnpm lint:css` pro stručný výsledek nebo `pnpm audit:css` pro všec
 
 - Stylelint zastaví kontrolu při opakovaném selektoru ve stejném kontextu, duplicitním importu nebo nadbytečných hodnotách zkratky. Ve stylech aplikace a agend kontroluje také přímé číselné odsazení a mezery v pixelech a vybrané zápisy barev mimo paletu. Výčet vlastností a formátů určuje `stylelint.config.mjs`.
 - PostCSS porovnává bloky alespoň čtyř deklarací ve stejném kontextu vrstev, podmínek a zanoření. Přesná kopie zachovává pořadí a důležitost deklarací. Podobný blok sdílí nejméně pět různých deklarací a alespoň 80 % délky většího bloku. Klíčové snímky se neporovnávají.
-- K ruční revizi patří i pevné poloměry, úpravy vzhledu sdílených ovladačů v agendách a samostatné třídy bez nalezené textové reference. Třídy mohou vznikat dynamicky nebo pocházet ze šablony. Před odstraněním ověřte vykreslený obsah a všechny stavy.
+- K ruční revizi patří pevné poloměry mimo rozsah pravidel Stylelintu, úpravy vzhledu sdílených ovladačů v agendách a samostatné třídy bez nalezené textové reference. Třídy mohou vznikat dynamicky nebo pocházet ze šablony. Před odstraněním ověřte vykreslený obsah a všechny stavy.
 
 Před sloučením pravidel zkontrolujte pořadí v kaskádě, motivy a zobrazení na úzké obrazovce. Automatické sjednocení podobných bloků se neprovádí. Pravidla ověříte příkazem `node --test tests/tooling/css.test.mjs`.
+
+## Jak zabránit návratu vizuální chyby
+
+- Pevné hodnoty poloměrů v px, rem a em hlídá Stylelint ve stylech aplikace, jádra a agend. Poloměr odvoďte z proměnných v `tokens.css`. Nulování, dědění a kruhy v procentech zůstávají dostupné.
+- Vztahy mezi prvky měřte po vykreslení. V `tests/e2e/visual-rules.spec.ts` porovnáváme střed každého vnějšího rohu seznamu se zvýrazněním krajního řádku, shodu plochy odkazu se zvýrazněním a výšku sousedů s popiskem i bez něj. U kroků kontrolujeme polohu značky vedle názvu i při složení nad název.
+- Při doplnění pravidla připravte fiktivní příklad se skutečnými komponentami. Chybějící příklad musí test zastavit. Ověřte i porušenou variantu v izolaci. Pokud chybu nelze vyjádřit jednoznačnou podmínkou, přiložte k revizi ukázku před změnou a po ní se stejnými daty.
+
+Pro rychlé ověření spusťte `pnpm lint:css` a `pnpm --filter @bod/e2e exec playwright test visual-rules.spec.ts`. Webové CI spouští Chromium a sedm sad také ve WebKitu. Při změně rozložení vždy ověřte také srozumitelnost a pořadí akcí na cílové obrazovce.
+
+### Kontrola základních hodnot
+
+Stylelint v CSS komponent zachytí nenulové hodnoty v px u mezer, odsazení, polohy, velikosti písma, výšky řádku a prostrkání. U přechodů kontroluje pevné časy a použití `all`. Velká písmena určujte v překladu, `text-transform: capitalize` kontrolou neprojde. Pravidla se nevztahují na všechny jednotky ani na styl zadaný přímo v JSX.
+
+`visual-tokens.spec.ts` porovnává vypočtené hodnoty s nezávislou stupnicí. Při šířkách 320, 400 a 1280 px střídá hustotu a zaoblení. Měří také skutečný vstup. Zvlášť ověřuje časování a vypnutí přechodů tlačítka včetně jeho vrstev podle systému i nastavení aplikace. Při selhání zkontrolujte nejprve zdroj odchylky. Referenční hodnoty měňte jen při vědomé změně pravidla.
+
+Sady `visual-school` a `visual-workspace` načítají přes Playwright izolované stavy komponent ve vývojové galerii s fiktivními daty. U nového scénáře popište výchozí stav, uživatelský krok a měřitelný výsledek. Před měřením klidové polohy počkejte na konkrétní rozložení nebo dokončení vstupní animace. Při kontrole skoků během pohybu měřte i průběh přechodu.
+
+Pro zopakování části CI ve WebKitu použijte `pnpm --filter @bod/e2e exec playwright install webkit` a potom `BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test --project=webkit-ui --reporter=line`. Výpis uvádí i očekávané a skutečné hodnoty.
+
+### Porovnání snímků
+
+`visual-pixels.spec.ts` snímá celou galerii ovladačů, ploch, záznamů a navigace ve třech šířkách. Při pevném čase a omezeném pohybu musí každý motiv po návratu vykreslit stejné pixely. Test při rozdílu vypíše počet pixelů a souřadnice obdélníku nebo změnu rozměrů. Obrázky porovnává v paměti. Trvalou změnu společnou všem přepnutím taková kontrola sama neodhalí.
+
+Pro porovnání dvou revizí spusťte druhý místní web s ověřenou verzí na jiném portu. Například `BOD_UI_REFERENCE=http://localhost:3001 BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test visual-pixels --reporter=line` porovná oba weby ve stejném prohlížeči a se stejnými písmy. Používejte pouze syntetické příklady. Záměrnou změnu posuďte na obou verzích před přijetím nové předlohy.
+
+Při porovnání revizí se vedle celé stránky měří také výřez příkladu se stejným textem. Když se text změní, test oznámí změnu obsahu. U shodného textu porovná rozměry a pixely. Změna šířky rodiče může změnit i výřez. Před schválením proto zkontrolujte také okolí prvku. Odchylky se sbírají pro všechny šířky a motivy v jednom běhu.
+
+Pro soukromou místní diagnostiku přidejte `BOD_E2E_DIAGNOSTICS=1` a vynechte `--reporter=line`. V HTML výsledcích Playwrightu pak najdete dvojice snímků vedle sebe. V CI se obrázky nepřikládají. Nepřenášejte diagnostický adresář do repozitáře.
+
+V `visual-school.spec.ts` porovnáváme pracovní plochu rozvrhu po návratu z denního a týdenního pohledu v obou motivech. Syntetický rozvrh se dvěma hodinovými úseky má stálé datum a čas. Test vyžaduje stejný výsledek po návratu v každém prohlížeči samostatně.

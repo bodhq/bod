@@ -2,6 +2,7 @@ import {
   AccentChoice,
   Button,
   ChoiceGroup,
+  ContentColumns,
   DatePicker,
   Dialog,
   FormGrid,
@@ -165,7 +166,7 @@ export default function GalleryView() {
               }}
             />
           ) : section === "surfaces" ? (
-            <>
+            <ContentColumns layout="paired">
               <Panel surface="card" stack>
                 <PanelHeader title={t("long")} description={t("groupHint")} actions={show} />
                 <GalleryClock />
@@ -179,7 +180,7 @@ export default function GalleryView() {
                   </Button>
                 </PanelToolbar>
               </Panel>
-            </>
+            </ContentColumns>
           ) : section === "navigation" ? (
             <>
               <StepExamples />
@@ -223,6 +224,9 @@ export default function GalleryView() {
               <Panel stack>
                 <PanelHeader title={t("layout")} />
                 <ChoiceGroup
+                  variant="filter"
+                  layout="grid"
+                  stretch
                   label={t("layout")}
                   options={choices}
                   value={view}
@@ -300,7 +304,7 @@ export default function GalleryView() {
                   {states && <Button isLoading>{t("pending")}</Button>}
                 </PanelToolbar>
               </Panel>
-              <FieldExamples />
+              <FieldExamples states={states} />
               <Panel>
                 <SelectionPicker
                   label={t("groups")}
