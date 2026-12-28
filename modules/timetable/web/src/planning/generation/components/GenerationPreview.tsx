@@ -1,9 +1,11 @@
 import type { GenerationResult, GenerationPreview as PreviewData } from "@bod/api-client/types.gen";
+import type { Row } from "@bod/core";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 import type { GenerationFindingFilter } from "../review";
 
 import {
   BackButton,
+  Badge,
   Button,
   ChoiceGroup,
   DetailList,
@@ -17,6 +19,8 @@ import {
   PanelHeader,
   RecordRow,
   Select,
+  Stack,
+  SupportingText,
   useQueryValue,
   useTranslation,
   ViewSwitcher,
@@ -24,10 +28,12 @@ import {
 import { CalendarRange, ClipboardCheck, GitCompareArrows, ListChecks } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { LessonFacts } from "../../../grid/components/LessonFacts";
 import { weekdays } from "../../../grid/names";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { findingTitleKey, isPreferenceFinding } from "../../analysis/findings";
 import { CycleWeekChoice } from "../../editor/components/CycleWeekChoice";
+import { PlacementTerms } from "../../editor/components/PlacementTerms";
 import { TimetableCanvas } from "../../editor/components/TimetableCanvas";
 import { useGenerationPreview } from "../hooks/useGenerationPreview";
 import { transferPairs } from "../review";
@@ -84,6 +90,7 @@ export function GenerationPreview({
     setView("timetable");
   };
   const changeView = (value: string) => {
+    if (value === view) return;
     setView(value);
     setOrigin(undefined);
     if (value === origin?.view) {
@@ -99,12 +106,33 @@ export function GenerationPreview({
   };
   const [, setRule] = useQueryValue("rule");
   if (m.query.isPending)
-    return <LoadingState layout="inline">{t("generator.previewLoading")}</LoadingState>;
+    return <LoadingState layout="detail">{t("generator.previewLoading")}</LoadingState>;
   if (m.query.isError) return <ErrorState error={m.query.error} onRetry={m.query.refetch} />;
   const data = m.query.data;
   const outdated = resultRevision !== data.result_revision;
   const assignment = m.assignments.find((row) => row.id === m.selected?.teaching_assignment_id);
-  const slot = m.overview?.time_slots.find((row) => row.id === m.selected?.time_slot_id);
+  const lessonDetail = (entry: Row, teaching?: Row) => (
+    <Stack spacing="related">
+      <PlacementTerms
+        model={m.calendar}
+        rows={[entry]}
+        includeRoom={false}
+        weeks={m.overview && m.overview.cycle_weeks.length > 1 ? m.overview.cycle_weeks : undefined}
+      />
+      {entry.is_locked === true && <Badge kind="locked">{t("studio.locked")}</Badge>}
+      <LessonFacts
+        group={teaching ? m.calendar.group(teaching) : "—"}
+        room={
+          entry.room_id
+            ? m.calendar.name(entry.room_id, "rooms", t("studio.room"))
+            : t("detail.noRoom")
+        }
+        teacher={
+          teaching ? m.calendar.name(teaching.teacher_id, "users", t("studio.teacher")) : "—"
+        }
+      />
+    </Stack>
+  );
   const showFindings = (code?: GenerationFindingFilter) => {
     setFindingCode(code);
     setOffset(0);
@@ -176,6 +204,7 @@ export function GenerationPreview({
         <TimetableCanvas
           model={m.calendar}
           validateLocally={false}
+          renderDetail={lessonDetail}
           toolbar={
             <>
               {origin && <BackButton label={backLabel} onClick={() => changeView(origin.view)} />}
@@ -281,7 +310,7 @@ export function GenerationPreview({
         <>
           {m.changes.length ? (
             <>
-              <p>{t("generator.identityHint")}</p>
+              <SupportingText>{t("generator.identityHint")}</SupportingText>
               <Input
                 type="search"
                 label={t("generator.findChange")}
@@ -376,38 +405,12 @@ export function GenerationPreview({
       {m.selected && (
         <Dialog
           open
+          size="compact"
           title={assignment ? m.calendar.subject(assignment) : t("studio.teaching")}
           onClose={() => m.setSelectedId("")}
           showCancel
         >
-          <DetailList
-            items={[
-              {
-                key: "group",
-                label: t("studio.group"),
-                value: assignment ? m.calendar.group(assignment) : "",
-              },
-              {
-                key: "teacher",
-                label: t("studio.teacher"),
-                value: assignment
-                  ? m.calendar.name(assignment.teacher_id, "users", t("studio.teacher"))
-                  : "",
-              },
-              {
-                key: "time",
-                label: t("generator.lessonTime"),
-                value: `${slot?.start_time.slice(0, 5) ?? ""}–${slot?.end_time.slice(0, 5) ?? ""}`,
-              },
-              {
-                key: "room",
-                label: t("studio.room"),
-                value: m.selected.room_id
-                  ? m.calendar.name(m.selected.room_id, "rooms", t("studio.room"))
-                  : t("studio.noRoom"),
-              },
-            ]}
-          />
+          {lessonDetail(m.selected, assignment)}
         </Dialog>
       )}
     </section>

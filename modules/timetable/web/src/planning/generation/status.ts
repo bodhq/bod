@@ -18,6 +18,8 @@ export function generationStatus(
     return `generator.phase.${run.search_progress?.phase ?? "unknown"}` as const;
   }
   if (stale) return "generator.stale";
+  if (run.status === "timed_out" && run.termination_reason === "node_limit" && !result?.can_accept)
+    return "generator.nodeLimit";
   if (result?.complete && result.can_accept) return "generator.succeeded";
   // seznam potvrzuje jen ulozeny vysledek, jeho pouzitelnost overi az detail
   if (!result && run.has_result && run.status !== "failed" && run.status !== "infeasible")
@@ -31,11 +33,20 @@ export function generationDescription(
   stale: boolean,
   differences?: number,
 ) {
-  if (!run || stale || run.accepted_at || run.cancel_requested) return;
+  if (!run || stale || run.accepted_at || (run.cancel_requested && generationActive(run))) return;
   if (run.status === "queued") return "generator.queuedHint";
-  if (!generationActive(run))
-    return result?.complete && result.can_accept ? "generator.readyHint" : undefined;
+  if (!generationActive(run)) {
+    if (!result?.complete || !result.can_accept) return;
+    if (run.status === "cancelled") return "generator.savedAfterStop";
+    if (run.status === "interrupted") return "generator.savedAfterInterruption";
+    if (run.termination_reason === "time_limit") return "generator.savedAfterTime";
+    if (run.termination_reason === "node_limit") return "generator.savedAfterLimit";
+    if (run.termination_reason === "improvement_budget") return "generator.savedAfterBudget";
+    return "generator.readyHint";
+  }
   if (!result?.complete) return "generator.runningHint";
+  if (result.soft_penalty === 0 && result.quality_history?.at(-1)?.missing_rooms === 0)
+    return "generator.noPenalty";
   if (run.search_progress?.phase === "local_search" && (run.search_progress.cycle ?? 0) > 1)
     return "generator.strategyChange";
   return differences === 0 ? "generator.existingBaseline" : "generator.improvingHint";

@@ -6,6 +6,8 @@ import {
   MoreRows,
   NavigationButton,
   RecordRow,
+  SupportingText,
+  standaloneLabel,
   useExtension,
   useTranslation,
 } from "@bod/core";
@@ -46,7 +48,7 @@ export function TransferPairs({
       <ul className="ui-plain-list">
         {page.map(({ from, to, students, teachers }) => {
           const weekday = days[from.entry.day_of_week - 1] ?? "";
-          const day = weekday.slice(0, 1).toLocaleUpperCase() + weekday.slice(1);
+          const day = standaloneLabel(weekday, i18n.language);
           const week = weeks.find((w) => w.id === from.entry.cycle_week_id);
           const route = from.entry.id + to.entry.id;
           const gap = clockSeconds(to.slot.start_time) - clockSeconds(from.slot.end_time);
@@ -100,7 +102,7 @@ export function TransferPairs({
                     >
                       <span className="ui-stack flex-1 text-start" data-spacing="label">
                         <span>{subject}</span>
-                        <span className="text-sm font-normal">{details}</span>
+                        <SupportingText as="span">{details}</SupportingText>
                       </span>
                       <ChevronRight aria-hidden="true" />
                     </NavigationButton>

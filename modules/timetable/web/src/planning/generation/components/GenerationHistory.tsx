@@ -1,14 +1,17 @@
 import type { useGeneration } from "../hooks/useGeneration";
 
 import {
+  Badge,
+  Button,
   DataTable,
   DateText,
   ErrorState,
   LoadingState,
   LoadMore,
-  NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
+  SupportingText,
   useTranslation,
 } from "@bod/core";
 
@@ -36,7 +39,7 @@ export function GenerationHistory({
       <Panel stack>
         <PanelHeader title={t("generator.historyTitle")} description={t("generator.historyHint")} />
         {m.runs.isPending ? (
-          <LoadingState>{t("generator.loadingRun")}</LoadingState>
+          <LoadingState layout="list">{t("generator.loadingRun")}</LoadingState>
         ) : m.runs.isError ? (
           <ErrorState error={m.runs.error} onRetry={m.runs.refetch} />
         ) : (
@@ -49,7 +52,17 @@ export function GenerationHistory({
                 {
                   key: "date",
                   label: t("generator.historyTime"),
-                  render: (row) => <DateText value={row.created_at} includeTime />,
+                  render: (row) => (
+                    <Stack spacing="label">
+                      <DateText value={row.created_at} includeTime />
+                      {typeof row.request.time_limit_seconds === "number" && (
+                        <SupportingText as="span">
+                          {t("generator.budget")}{" "}
+                          {t("generator.elapsedSeconds", { count: row.request.time_limit_seconds })}
+                        </SupportingText>
+                      )}
+                    </Stack>
+                  ),
                 },
                 {
                   key: "mode",
@@ -64,25 +77,42 @@ export function GenerationHistory({
                 {
                   key: "state",
                   label: t("generator.historyState"),
-                  render: (row) =>
-                    t(
-                      row.id === run?.id
-                        ? generationStatus(run, m.result.data?.result, stale)
-                        : generationStatus(row, null, !!m.revision && row.revision !== m.revision),
-                    ),
+                  render: (row) => (
+                    <Badge
+                      kind="status"
+                      variant="plain"
+                      tone={
+                        row.accepted_at
+                          ? "success"
+                          : row.status === "failed" || row.status === "infeasible"
+                            ? "danger"
+                            : "neutral"
+                      }
+                    >
+                      {t(
+                        row.id === run?.id
+                          ? generationStatus(run, m.result.data?.result, stale)
+                          : generationStatus(
+                              row,
+                              null,
+                              !!m.revision && row.revision !== m.revision,
+                            ),
+                      )}
+                    </Badge>
+                  ),
                 },
               ]}
               actions={(row) =>
                 !editing && row.id === m.runId ? (
                   <span aria-current="true">{t("generator.currentRun")}</span>
                 ) : (
-                  <NavigationButton
-                    size="default"
+                  <Button
+                    variant="secondary"
                     disabled={pending || active}
                     onClick={() => onOpen(row.id)}
                   >
                     {t("generator.openRun")}
-                  </NavigationButton>
+                  </Button>
                 )
               }
             />

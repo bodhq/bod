@@ -1,6 +1,26 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "generator.inspectRule": "Ukázat hodiny pro pravidlo {{rule}}",
+  "generator.budget": "Čas na jeden pokus",
+  "generator.automaticBudget": "Automaticky",
+  "generator.minutes": "{{minutes}} min",
+  "generator.budgetHint":
+    "Po uplynutí času zůstane nejlepší ověřený návrh. V hledání můžete pokračovat se stejným limitem.",
+  "generator.automaticHint":
+    "Rozsah hledání se přizpůsobí velikosti rozvrhu. Hledání můžete kdykoli zastavit.",
+  "generator.costDrivers": "Co nejvíc ovlivňuje výsledek",
+  "generator.costHint":
+    "Podíl na celkové penalizaci podle nastavených vah. Vyberte pravidlo a zkontrolujte konkrétní hodiny.",
+  "generator.costShare": "{{percent}} z penalizace",
+  "generator.bestScore": "Nejnižší penalizace",
+  "generator.budgetUsed": "Z limitu {{limit}}",
+  "generator.readOnly": "Varianta pouze ke čtení",
+  "generator.readOnlyHint":
+    "Můžete prohlížet pravidla a dřívější návrhy. Nové sestavení vyžaduje upravitelnou variantu.",
+  "generator.backToSetup": "Zpět k nastavení sestavení",
+  "generator.checkPreview": "Před převzetím počkejte na načtení aktuálního náhledu.",
+
   "generator.inputsChanged":
     "Podklady se změnily. Obnovte je, zkontrolujte rozsah výuky a potom spusťte sestavení znovu.",
   "generator.previousAttempt": "Poslední zlepšení v minulém pokusu",
@@ -66,7 +86,10 @@ export const cs = {
   "generator.stale": "Podklady se změnily",
   "generator.savedProposal": "Uložený návrh ke kontrole",
   "generator.allPlaced": "Ve vybraném rozsahu už jsou všechny hodiny umístěné.",
-  "generator.hardRules": "Kolize, kapacity a další kontroly",
+  "generator.condition.collisions": "Kolize",
+  "generator.condition.coverage": "Rozsah a návaznost výuky",
+  "generator.condition.availability": "Dostupnost a kapacita",
+  "generator.condition.transfers": "Čas na přesun",
   "generator.peopleComparison": "{{after}} místo {{before}}",
   "generator.peopleScope":
     "Počty lidí podle zapnutých pravidel za celé období. Pozdní konec znamená výuku po preferovaném čase.",
@@ -118,6 +141,18 @@ export const cs = {
     "Uložíte celý návrh do pracovní varianty „{{version}}“. Upravená rozmístění: {{changed}}. Doplněné hodiny: {{added}}. Odebrané hodiny: {{removed}}.",
   "generator.acceptPreferencesHint":
     "Některá přání zůstávají nesplněná. Zveřejnění rozvrhu je samostatný krok.",
+  "generator.optimizing": "Vylepšování rozvrhu",
+  "generator.waitTime": "Čekání na spuštění",
+  "generator.branches": "Prozkoumané větve",
+  "generator.refreshFailed": "Průběh se nepodařilo obnovit. Vidíte poslední načtené údaje.",
+  "generator.retryRefresh": "Obnovit průběh",
+  "generator.penaltyTrend": "Vývoj penalizace",
+  "generator.firstPoint": "První návrh",
+  "generator.latestPoint": "Nejnovější návrh",
+  "generator.pointPosition": "Návrh {{index}} z {{count}}",
+  "generator.noPenalty":
+    "Všechny hodiny mají učebnu a penalizace je nulová. Můžete ukončit hledání a zkontrolovat návrh.",
+  "generator.lowerBetter": "Nižší penalizace znamená lepší splnění preferencí.",
   "generator.phase.queued": "Čeká na spuštění",
   "generator.phase.unknown": "Sestavování rozvrhu",
   "generator.phase.preparing": "Kontrola podkladů",
@@ -189,7 +224,6 @@ export const cs = {
   "generator.change.removed": "Odebraná hodina",
   "generator.change.changed": "Změněná hodina",
   "generator.continueReview": "Pokračovat ke kontrole a zveřejnění",
-  "generator.lessonTime": "Čas výuky",
   "generator.reviewResult": "Kontrola návrhu",
   "generator.placedLabel": "Rozmístěné hodiny",
   "generator.placedValue": "{{placed}} z {{required}}",
@@ -207,7 +241,7 @@ export const cs = {
   "generator.rulesTitle": "Pravidla sestavení",
   "generator.editRules": "Upravit pravidla",
   "generator.improvingHint":
-    "Všechny hodiny jsou umístěné. Hledání můžete ukončit, nejlepší návrh zůstane uložený.",
+    "Všechny hodiny jsou umístěné. Další hledání může snížit penalizaci. Když ho ukončíte, nejlepší návrh zůstane uložený.",
   "generator.error.workload":
     "Některým úvazkům chybí počet hodin v týdnu. Doplňte jejich dotace v podkladech.",
   "generator.error.block":
@@ -226,11 +260,15 @@ export const cs = {
   "generator.error.assignment":
     "Výběr obsahuje úvazek mimo tento plán. Otevřete sestavení znovu a vyberte aktuální výuku.",
   "generator.loadingLimits": "Načítám možnosti sestavení…",
+  "generator.limitsUnavailable": "Chybí údaje o možnostech automatického sestavení.",
+  "generator.weekLimit":
+    "Cyklus má {{count}} týdnů. Automatické sestavení podporuje nejvýše {{max}}.",
+  "generator.chooseMode": "Vyberte některý z dostupných způsobů sestavení.",
   "generator.invalidLimits": "Zkontrolujte podklady a rozsah sestavení.",
   "generator.selectionLimit":
     "Výběr obsahuje {{count}} úvazků včetně souběhů. Limit je {{max}}; vyberte menší část výuky.",
   "generator.nodeLimitHint":
-    "Sestavování dosáhlo limitu prohledaných možností. Můžete upravit podklady nebo zvýšit limit v pokročilém nastavení.",
+    "Hledání dosáhlo limitu prohledaných možností. Rozvrh přesto může mít řešení.",
   "generator.confirmWarnings": "Převzetí vyžaduje potvrzení těchto upozornění:",
   "generator.blockedChanged":
     "Podklady se od sestavení změnily. Spusťte nové sestavení nad aktuálním návrhem.",
@@ -281,6 +319,17 @@ export const cs = {
   "generator.checkingInputs": "Kontrolujeme podklady…",
   "generator.readinessBlocked":
     "Analýza našla překážku, kvůli které nelze vybranou výuku sestavit. Nejdřív opravte tyto podklady.",
+  "generator.nodeLimit": "Dosažen limit prohledaných možností",
+  "generator.savedAfterStop": "Hledání se zastavilo. Nejlepší uložený návrh můžete zkontrolovat.",
+  "generator.savedAfterInterruption":
+    "Hledání se přerušilo. Můžete zkontrolovat uložený návrh nebo pokračovat v hledání.",
+  "generator.savedAfterTime": "Vypršel čas na hledání. Zkontrolujte nejlepší uložený návrh.",
+  "generator.savedAfterLimit":
+    "Hledání dosáhlo limitu prohledaných možností. Zkontrolujte nejlepší uložený návrh.",
+  "generator.savedAfterBudget":
+    "Toto kolo hledání skončilo. Můžete návrh zkontrolovat nebo ho dál vylepšovat.",
+  "generator.changedRecords":
+    "Upravené hodiny {{changed}}, přidané {{added}}, odebrané {{removed}}",
   "generator.readyHint": "Zkontrolujte změny. Převzetím upravíte pracovní variantu.",
   "generator.previewLessons": "Zobrazit návrh",
   "generator.finished": "Zpět k rozvrhu",
@@ -290,7 +339,7 @@ export const cs = {
   "generator.improveHint": "Upraví současný rozvrh podle preferencí.",
   "generator.fullHint": "Rozmístí znovu všechny nezamčené hodiny.",
   "generator.infeasibleHint":
-    "V prověřeném rozsahu se nepodařilo najít řešení. Zkontrolujte podklady a příliš omezující pravidla.",
+    "Vybranou výuku nelze rozmístit při splnění všech podmínek modelu. Zkontrolujte podklady a zamčené hodiny.",
   "generator.timedOutHint":
     "Sestavování dosáhlo časového limitu. Není tím prokázáno, že rozvrh nemá řešení.",
   "generator.cancelledHint": "Sestavování bylo zastaveno. Rozvrh se nezměnil.",
@@ -318,7 +367,7 @@ export const cs = {
   "generator.queued": "Čeká na zpracování",
   "generator.running": "Probíhá sestavení",
   "generator.succeeded": "Návrh je připravený",
-  "generator.infeasible": "Řešení se nepodařilo najít",
+  "generator.infeasible": "Výběr nemá přípustné řešení",
   "generator.timed_out": "Dosažen časový limit",
   "generator.cancelled": "Zastaveno",
   "generator.failed": "Běh skončil chybou",
@@ -333,6 +382,26 @@ export const cs = {
 } as const;
 
 export const en = {
+  "generator.inspectRule": "Show lessons for {{rule}}",
+  "generator.budget": "Time per attempt",
+  "generator.automaticBudget": "Automatic",
+  "generator.minutes": "{{minutes}} min",
+  "generator.budgetHint":
+    "When time runs out, the best verified proposal is kept. Continue searching with the same limit.",
+  "generator.automaticHint": "The search adapts to timetable size. Stop it at any time.",
+  "generator.costDrivers": "What affects the result most",
+  "generator.costHint":
+    "Share of the total penalty based on rule weights. Select a rule to inspect the lessons.",
+  "generator.costShare": "{{percent}} of the penalty",
+  "generator.bestScore": "Lowest penalty",
+  "generator.budgetUsed": "Of a {{limit}} limit",
+
+  "generator.readOnly": "Read-only version",
+  "generator.readOnlyHint":
+    "You can inspect rules and previous proposals. Starting a new run requires an editable version.",
+  "generator.backToSetup": "Back to generation setup",
+  "generator.checkPreview": "Wait for the current preview to load before applying the proposal.",
+
   "generator.inputsChanged":
     "The inputs have changed. Reload them, review the scope and start generation again.",
   "generator.previousAttempt": "Last gain in a previous attempt",
@@ -396,7 +465,10 @@ export const en = {
   "generator.stale": "Inputs have changed",
   "generator.savedProposal": "Saved proposal for review",
   "generator.allPlaced": "All lessons in this selection have already been placed.",
-  "generator.hardRules": "Conflicts, capacity and other checks",
+  "generator.condition.collisions": "Conflicts",
+  "generator.condition.coverage": "Workload and lesson blocks",
+  "generator.condition.availability": "Availability and capacity",
+  "generator.condition.transfers": "Travel time",
   "generator.peopleComparison": "{{after}} instead of {{before}}",
   "generator.peopleScope":
     "Each person is counted once per enabled check across the whole period. A late finish is a lesson ending after the preferred time.",
@@ -448,6 +520,18 @@ export const en = {
     "Save the entire candidate to draft “{{version}}”. Changed placements: {{changed}}. Added lessons: {{added}}. Removed lessons: {{removed}}.",
   "generator.acceptPreferencesHint":
     "Some preferences remain unmet. Publishing is a separate step.",
+  "generator.optimizing": "Improving the timetable",
+  "generator.waitTime": "Time in queue",
+  "generator.branches": "Branches explored",
+  "generator.refreshFailed": "Could not refresh progress. Showing the last known values.",
+  "generator.retryRefresh": "Refresh progress",
+  "generator.penaltyTrend": "Penalty trend",
+  "generator.firstPoint": "First proposal",
+  "generator.latestPoint": "Latest proposal",
+  "generator.pointPosition": "Proposal {{index}} of {{count}}",
+  "generator.noPenalty":
+    "All lessons have rooms and the penalty is zero. You can finish the search and review the proposal.",
+  "generator.lowerBetter": "Lower penalties mean a better fit to weighted preferences.",
   "generator.phase.queued": "Waiting to start",
   "generator.phase.unknown": "Building the timetable",
   "generator.phase.preparing": "Checking inputs",
@@ -520,7 +604,6 @@ export const en = {
   "generator.change.removed": "Removed lesson",
   "generator.change.changed": "Changed lesson",
   "generator.continueReview": "Continue to validation and publication",
-  "generator.lessonTime": "Lesson time",
   "generator.reviewResult": "Review proposal",
   "generator.placedLabel": "Placed periods",
   "generator.placedValue": "{{placed}} of {{required}}",
@@ -538,7 +621,7 @@ export const en = {
   "generator.rulesTitle": "Generation rules",
   "generator.editRules": "Edit rules",
   "generator.improvingHint":
-    "A valid proposal has been found and saved. Improving its quality. You can stop the run and accept the proposal.",
+    "All lessons are placed. Searching longer may reduce the penalty. Finishing now keeps the best proposal for review.",
   "generator.error.workload":
     "Some assignments have no weekly lesson count. Complete their workloads in the inputs.",
   "generator.error.block":
@@ -557,11 +640,15 @@ export const en = {
   "generator.error.assignment":
     "The selection contains an assignment outside this plan. Reopen generation and select current teaching.",
   "generator.loadingLimits": "Loading generation capabilities…",
+  "generator.limitsUnavailable": "Generation capabilities are incomplete.",
+  "generator.weekLimit":
+    "This cycle has {{count}} weeks. Automatic scheduling supports up to {{max}}.",
+  "generator.chooseMode": "Choose one of the available generation methods.",
   "generator.invalidLimits": "Check the inputs and generation scope.",
   "generator.selectionLimit":
     "The selection includes {{count}} assignments with linked blocks. The limit is {{max}}; select a smaller part of the timetable.",
   "generator.nodeLimitHint":
-    "Generation reached the search node limit. Update the inputs or increase the limit in advanced settings.",
+    "The search branch limit was reached. This does not rule out a feasible timetable.",
   "generator.confirmWarnings": "Accepting the result requires confirmation of these warnings:",
   "generator.blockedChanged":
     "The inputs have changed since generation. Start a new run using the current draft.",
@@ -613,6 +700,16 @@ export const en = {
   "generator.checkingInputs": "Checking inputs…",
   "generator.readinessBlocked":
     "Analysis found a constraint that makes the selected teaching impossible to schedule. Correct these inputs first.",
+  "generator.nodeLimit": "Search branch limit reached",
+  "generator.savedAfterStop": "Search stopped. The best saved proposal is available for review.",
+  "generator.savedAfterInterruption":
+    "Search was interrupted. Review the saved proposal or resume the search.",
+  "generator.savedAfterTime": "The time limit was reached. Review the best saved proposal.",
+  "generator.savedAfterLimit":
+    "The search branch limit was reached. Review the best saved proposal.",
+  "generator.savedAfterBudget":
+    "This search round ended. Review the proposal or keep improving it.",
+  "generator.changedRecords": "Changed lessons {{changed}}, added {{added}}, removed {{removed}}",
   "generator.readyHint": "Review the changes. Applying them updates the draft.",
   "generator.previewLessons": "Review lesson placements",
   "generator.finished": "Back to timetable",
@@ -622,7 +719,7 @@ export const en = {
   "generator.improveHint": "Adjust the current timetable to match preferences.",
   "generator.fullHint": "Reschedule all unlocked lessons.",
   "generator.infeasibleHint":
-    "No solution was found within the searched scope. Check inputs and overly restrictive rules.",
+    "The selected lessons cannot meet all the modeled constraints. Check the inputs and locked lessons.",
   "generator.timedOutHint":
     "Generation reached the time limit. This does not prove that no solution exists.",
   "generator.cancelledHint": "Generation was stopped. The timetable was not changed.",
@@ -650,7 +747,7 @@ export const en = {
   "generator.queued": "Queued",
   "generator.running": "Generating",
   "generator.succeeded": "Proposal ready",
-  "generator.infeasible": "No solution found",
+  "generator.infeasible": "No feasible timetable for this selection",
   "generator.timed_out": "Time limit reached",
   "generator.cancelled": "Stopped",
   "generator.failed": "Run failed",

@@ -5,6 +5,7 @@ import type {
 } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   Button,
   ContentColumns,
   DetailList,
@@ -16,6 +17,7 @@ import {
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import {
+  comparisonIssue,
   type GenerationFindingFilter,
   generationImpact,
   generationReviewState,
@@ -40,7 +42,8 @@ export function GenerationReadiness({
   active: boolean;
   onFindings: (code?: GenerationFindingFilter) => void;
 }) {
-  const { t } = useTranslation("timetable");
+  const { t, i18n } = useTranslation("timetable");
+  const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 });
   const { risks, stale, outdated, blocked, unknown } = generationReviewState(
     preview,
     result,
@@ -78,7 +81,7 @@ export function GenerationReadiness({
         >
           {!stale && !outdated && (
             <p>
-              <ValueText tone={attention ? "danger" : unknown ? "warning" : "success"}>
+              <Badge kind="status" tone={attention ? "danger" : unknown ? "warning" : "success"}>
                 {t(
                   attention
                     ? "generator.notReady"
@@ -86,7 +89,7 @@ export function GenerationReadiness({
                       ? "generator.reviewNeeded"
                       : "generator.requiredChecksPassed",
                 )}
-              </ValueText>
+              </Badge>
             </p>
           )}
           {!!risks.errors.length && (
@@ -150,6 +153,29 @@ export function GenerationReadiness({
               { key: "teachers", label: t("generator.impactTeachers"), value: impact.teachers },
             ]}
           />
+          {!comparisonIssue(preview) && (
+            <DetailList
+              layout="summary"
+              items={(["soft_penalty", "gap_penalty", "late_end_penalty"] as const).map((key) => {
+                const before = preview.before_quality[key];
+                const after = preview.after_quality[key];
+                return {
+                  key,
+                  label: t(`generator.quality.${key}`),
+                  value: (
+                    <ValueText
+                      tone={after === before ? "neutral" : after < before ? "success" : "warning"}
+                    >
+                      {t("generator.beforeAfter", {
+                        before: number.format(before),
+                        after: number.format(after),
+                      })}
+                    </ValueText>
+                  ),
+                };
+              })}
+            />
+          )}
           {!!impact.groups.length && (
             <p>
               {t(

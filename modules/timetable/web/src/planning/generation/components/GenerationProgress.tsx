@@ -1,23 +1,27 @@
 import type {
+  GenerationPlacementChanges,
   GenerationPreview,
   GenerationResult,
   GenerationRunRead,
 } from "@bod/api-client/types.gen";
 
 import {
-  ContentColumns,
   DataTable,
   DateText,
   DetailList,
   DetailSection,
+  Panel,
+  ProgressMeter,
   Stack,
+  SupportingText,
   useSchoolClock,
   useTranslation,
 } from "@bod/core";
+import { Activity } from "lucide-react";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import { comparisonIssue } from "../review";
-import { generationActive } from "../status";
+import { generationActive, generationStatus } from "../status";
 import "./progress.css";
 import { QualityHistory } from "./QualityHistory";
 
@@ -137,7 +141,7 @@ export function GenerationDiagnostics({
 
       {!!rows.length && (
         <DetailSection title={t("generator.scoreBreakdown")}>
-          <p>{t("generator.scoreBreakdownHint")}</p>
+          <SupportingText>{t("generator.scoreBreakdownHint")}</SupportingText>
           <DataTable
             label={t("generator.scoreBreakdown")}
             rows={rows}
@@ -172,30 +176,57 @@ export function GenerationDiagnostics({
   );
 }
 
-export function GenerationProgress({ run, result }: ProgressProps) {
+export function GenerationProgress({
+  run,
+  result,
+  changes,
+}: ProgressProps & { changes?: GenerationPlacementChanges | null }) {
+  const { t } = useTranslation("timetable");
   const active = generationActive(run);
-  const end = run.finished_at ? Date.parse(run.finished_at) : null;
-  const metrics = active ? (
-    <LiveProgress run={run} result={result} />
-  ) : (
-    <ProgressDetails run={run} result={result} now={end} />
-  );
   const history = result?.quality_history ?? [];
   const latest = history.at(-1);
-  if (!result?.complete || !latest?.complete) return metrics;
-  // zmena pokryti uceben nebo dotace zacina nove srovnatelne obdobi
-  const points = history.filter(
-    (point) =>
-      point.complete &&
-      point.missing_rooms === latest.missing_rooms &&
-      point.required_periods === latest.required_periods &&
-      point.placed_periods === latest.placed_periods,
-  );
+  // srovnatelne jsou jen navrhy se stejnou dotaci a pokrytim uceben
+  const points =
+    result?.complete && latest?.complete
+      ? history.filter(
+          (point) =>
+            point.complete &&
+            point.missing_rooms === latest.missing_rooms &&
+            point.required_periods === latest.required_periods &&
+            point.placed_periods === latest.placed_periods,
+        )
+      : [];
+  if (!run.started_at && !result && (!active || (run.status === "queued" && run.attempt > 0)))
+    return null;
   return (
-    <ContentColumns layout="paired">
-      {metrics}
-      <QualityHistory points={points} active={active} now={end ?? Date.parse(latest.recorded_at)} />
-    </ContentColumns>
+    <Panel surface="card" className="generation-progress">
+      <div className="generation-overview">
+        {active ? (
+          <LiveProgress run={run} result={result} />
+        ) : (
+          <ProgressDetails
+            run={run}
+            result={result}
+            now={run.finished_at ? Date.parse(run.finished_at) : null}
+          />
+        )}
+        {points.length > 0 && <QualityHistory points={points} active={active} />}
+      </div>
+      {active && result?.complete && (changes || !result.verification_complete) && (
+        <div className="generation-proposal">
+          {changes && (
+            <strong>
+              {changes.changed || changes.added || changes.removed
+                ? t("generator.changedRecords", { ...changes })
+                : t("generator.noPlacementChanges")}
+            </strong>
+          )}
+          {!result.verification_complete && (
+            <SupportingText tone="warning">{t("generator.reviewNeeded")}</SupportingText>
+          )}
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -207,12 +238,12 @@ function LiveProgress(props: ProgressProps) {
 }
 
 function ProgressDetails({ run, result, now }: ProgressProps & { now: number | null }) {
-  const { t } = useTranslation("timetable");
-  const duration = (start: string) => {
-    const seconds = Math.max(
-      0,
-      Math.floor(((now ?? Date.parse(start)) - Date.parse(start)) / 1000),
+  const { t, i18n } = useTranslation("timetable");
+  const duration = (start: string) =>
+    formatDuration(
+      Math.max(0, Math.floor(((now ?? Date.parse(start)) - Date.parse(start)) / 1000)),
     );
+  const formatDuration = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
     return seconds < 60
       ? t("generator.elapsedSeconds", { count: seconds })
@@ -220,79 +251,112 @@ function ProgressDetails({ run, result, now }: ProgressProps & { now: number | n
         ? t("generator.elapsedMinutes", { minutes, seconds: seconds % 60 })
         : t("generator.elapsedValue", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
   };
-  const latest = result?.quality_history?.at(-1);
-  const active = generationActive(run);
   const lastChange = result?.last_improvement_at;
-  const previousAttempt =
+  const previous =
     lastChange && run.started_at && Date.parse(lastChange) < Date.parse(run.started_at);
-  const hasCoverage =
-    result?.placed_periods != null &&
-    result.required_periods != null &&
-    result.required_periods > 0;
-  if (!result && !run.started_at) return null;
-  const metrics = [
-    ...(run.started_at && now
-      ? [
-          {
-            key: "duration",
-            label: t(run.attempt > 1 ? "generator.thisAttempt" : "generator.elapsed"),
-            value: duration(run.started_at),
-          },
-        ]
-      : []),
-    ...(active && !result?.complete && now && run.search_progress?.changed_at
-      ? [
-          {
-            key: "phaseTime",
-            label: t("generator.phaseDuration"),
-            value: duration(run.search_progress.changed_at),
-          },
-        ]
-      : []),
-    ...(hasCoverage
-      ? [
-          {
-            key: "placed",
-            label: t("generator.placedLabel"),
-            value: t("generator.placedValue", {
-              placed: result.placed_periods ?? 0,
-              required: result.required_periods ?? 0,
-            }),
-          },
-        ]
-      : []),
-    ...(latest?.missing_rooms
-      ? [{ key: "rooms", label: t("generator.missingRooms"), value: latest.missing_rooms }]
-      : []),
-    ...(result?.progress_tracking_started_at
-      ? [
-          {
-            key: "improvements",
-            label: t("generator.improvements"),
-            value: result.improvement_count ?? 0,
-          },
-        ]
-      : []),
-    ...((!active || previousAttempt) && result?.last_improvement_at
-      ? [
-          {
-            key: "lastImproved",
-            label: t(
-              previousAttempt && active ? "generator.previousAttempt" : "generator.lastImproved",
-            ),
-            value: <DateText value={result.last_improvement_at} includeTime />,
-          },
-        ]
-      : []),
-    ...(now && latest && lastChange && !previousAttempt && active
-      ? [
-          {
-            key: "latest",
-            label: t("generator.sinceImprovement"),
-            value: duration(lastChange),
-          },
-        ]
-      : []),
-  ];
-  return <DetailList layout="columns" items={metrics} />;
+  const active = generationActive(run);
+  const queued = run.status === "queued";
+  const phase = run.search_progress;
+  const placed = result?.placed_periods;
+  const required = result?.required_periods;
+  const missing = result?.quality_history?.at(-1)?.missing_rooms;
+  const started = queued
+    ? (phase?.changed_at ?? (run.attempt === 0 ? run.created_at : null))
+    : run.started_at;
+  return (
+    <div className="generation-stats">
+      {active && !queued && !run.cancel_requested && (
+        <div className="generation-phase">
+          <Activity size={18} aria-hidden="true" />
+          <strong role="status">{t(generationStatus(run, result))}</strong>
+          {phase && now && (
+            <span>
+              <span className="sr-only">{t("generator.phaseDuration")} </span>
+              {duration(phase.changed_at)}
+            </span>
+          )}
+        </div>
+      )}
+      <dl className="generation-metrics">
+        {started && now && (
+          <div>
+            <dt>
+              {t(
+                queued
+                  ? "generator.waitTime"
+                  : run.attempt > 1
+                    ? "generator.thisAttempt"
+                    : "generator.elapsed",
+              )}
+            </dt>
+            <dd>
+              {duration(started)}
+              {!queued && typeof run.request.time_limit_seconds === "number" && (
+                <SupportingText as="span">
+                  {t("generator.budgetUsed", {
+                    limit: formatDuration(run.request.time_limit_seconds),
+                  })}
+                </SupportingText>
+              )}
+            </dd>
+          </div>
+        )}
+        {placed != null && required != null && required > 0 && (
+          <div>
+            <dt>{t("generator.placedLabel")}</dt>
+            <dd>
+              {t("generator.placedValue", { placed, required })}
+              {placed < required && (
+                <ProgressMeter label={t("generator.placedLabel")} value={placed} max={required} />
+              )}
+            </dd>
+          </div>
+        )}
+        {active && !queued && !result?.complete && run.evaluated_nodes > 0 && (
+          <div>
+            <dt>{t("generator.branches")}</dt>
+            <dd>{run.evaluated_nodes.toLocaleString(i18n.resolvedLanguage)}</dd>
+          </div>
+        )}
+        {result?.complete && (result.quality_history?.length ?? 0) > 1 && (
+          <div>
+            <dt>{t("generator.bestScore")}</dt>
+            <dd>{result.soft_penalty.toLocaleString(i18n.resolvedLanguage)}</dd>
+          </div>
+        )}
+        {result?.progress_tracking_started_at && (
+          <div>
+            <dt>{t("generator.improvements")}</dt>
+            <dd>{result.improvement_count ?? 0}</dd>
+          </div>
+        )}
+        {lastChange && (
+          <div>
+            <dt>
+              {t(
+                active && previous
+                  ? "generator.previousAttempt"
+                  : active && now
+                    ? "generator.sinceImprovement"
+                    : "generator.lastImproved",
+              )}
+            </dt>
+            <dd>
+              {active && now && !previous ? (
+                duration(lastChange)
+              ) : (
+                <DateText value={lastChange} includeTime />
+              )}
+            </dd>
+          </div>
+        )}
+        {!!missing && (
+          <div>
+            <dt>{t("generator.missingRooms")}</dt>
+            <dd>{missing}</dd>
+          </div>
+        )}
+      </dl>
+    </div>
+  );
 }

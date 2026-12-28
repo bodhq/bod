@@ -51,6 +51,7 @@ export function TimetableCanvas({
   actions,
   description,
   validateLocally = true,
+  renderDetail,
 }: {
   model: Model;
   drag?: ReturnType<typeof useLessonDrag>;
@@ -61,6 +62,7 @@ export function TimetableCanvas({
   actions?: ReactNode;
   description?: string;
   validateLocally?: boolean;
+  renderDetail?: (entry: Row, assignment?: Row) => ReactNode;
 }) {
   const {
     days,
@@ -189,14 +191,17 @@ export function TimetableCanvas({
         inspectedId === entry.id || moving?.id === entry.id || swap?.source?.id === entry.id,
       locked: !!entry.is_locked,
       warning: warnings[0],
-      onSelect: () => {
-        if (swapping) return swap.choose(entry, proposed);
-        if (selected && writable) {
-          onPlace();
-          return;
-        }
-        inspect();
-      },
+      detail: renderDetail?.(entry, assignment),
+      onSelect: renderDetail
+        ? undefined
+        : () => {
+            if (swapping) return swap.choose(entry, proposed);
+            if (selected && writable) {
+              onPlace();
+              return;
+            }
+            inspect();
+          },
     };
   };
   const inspected = inspectedId && visibleEntries.find((entry) => entry.id === inspectedId);
