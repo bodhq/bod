@@ -8,6 +8,7 @@ import {
   DetailSection,
   DisclosureSummary,
   ErrorState,
+  ItemTitle,
   LoadingState,
   NavigationButton,
   NavigationLink,
@@ -287,6 +288,7 @@ export function LessonPage({
         </form>
       ) : (
         <div className="ui-stack ui-data-group" data-compact="true">
+          <ItemTitle>{t("copy.lessonTopic")}</ItemTitle>
           <p className="whitespace-pre-wrap leading-7">
             {current?.topic ||
               (!current && !own
@@ -294,7 +296,9 @@ export function LessonPage({
                 : t("copy.noLessonTopicHasBeenRecordedYet"))}
           </p>
           {current?.note && (
-            <SupportingText className="whitespace-pre-wrap">{current.note}</SupportingText>
+            <DetailSection title={t("copy.lessonNote")}>
+              <SupportingText className="whitespace-pre-wrap">{current.note}</SupportingText>
+            </DetailSection>
           )}
           {current &&
             !writable &&

@@ -65,7 +65,7 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
   const manage = !readOnly && can("classbook.manage");
   const content = (
     <Stack>
-      <p>{t("delegations.hint")}</p>
+      {readOnly && <p className="panel-description">{t("delegations.hint")}</p>}
       <AsyncList
         state={queryContent(query)}
         onRetry={() => query.refetch()}
@@ -89,6 +89,7 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
               }
             >
               <DetailList
+                layout="summary"
                 items={[
                   {
                     key: "class",
@@ -150,9 +151,10 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
   return readOnly ? (
     content
   ) : (
-    <Panel>
+    <Panel stack>
       <PanelHeader
         variant="page"
+        description={t("delegations.hint")}
         title={t("delegations.title")}
         actions={
           manage ? (
@@ -225,6 +227,7 @@ function DelegationForm({ existing, onClose }: { existing?: DelegationRead; onCl
         <>
           <p>{t("delegations.revokeHint")}</p>
           <DetailList
+            layout="summary"
             items={[
               {
                 key: "person",

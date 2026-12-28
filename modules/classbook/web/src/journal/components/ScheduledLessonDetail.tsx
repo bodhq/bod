@@ -54,7 +54,7 @@ function StudentAttendance({
     <li className="lesson-attendance-item">
       {showName && <h4 className="font-semibold">{person.name}</h4>}
       <DetailList
-        layout="rows"
+        layout="summary"
         items={[
           {
             key: "attendance",
@@ -267,6 +267,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
             )}
             {recorded?.note && (
               <DetailList
+                layout="summary"
                 items={[
                   {
                     key: "note",

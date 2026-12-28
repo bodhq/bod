@@ -3,7 +3,9 @@ import type { LessonStudent, MarkAttendance } from "@bod/api-client/types.gen";
 import {
   ActionDropdown,
   Checkbox,
+  ChoiceGroup,
   ContentColumns,
+  EmptyState,
   FormGrid,
   Input,
   ItemTitle,
@@ -267,6 +269,7 @@ function StudentAttendance({
 export function AttendanceRoster({ participants, records, ...props }: RosterProps) {
   const { t } = useTranslation("classbook");
   const [query, setQuery] = useState("");
+  const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const byId = new Map(records.map((record) => [record.student_id, record]));
   const count = { present: 0, absent: 0, late: 0, released_early: 0, unrecorded: 0 };
   const prefilled =
@@ -281,7 +284,8 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
       const id = person.student_id;
       const value = byId.get(id);
       if (!value) return null;
-      count[props.readOnly && !person.attendance ? "unrecorded" : value.status]++;
+      const status = props.readOnly && !person.attendance ? "unrecorded" : value.status;
+      count[status]++;
       // neplatne minuty musi zustat dostupne i pri hledani nebo sbaleni
       const field = minuteField(value.status);
       const minutes = field && value[field];
@@ -291,7 +295,12 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
         !person.attendance?.is_excused &&
         !person.attendance?.unexcused_at &&
         (!minutes || !Number.isInteger(minutes) || minutes < 1 || minutes > props.maxMinutes);
-      if (filter && !invalid && !searchText(person.name).includes(filter)) return null;
+      if (
+        !invalid &&
+        ((filter && !searchText(person.name).includes(filter)) ||
+          (exceptionsOnly && status === "present"))
+      )
+        return null;
       return (
         <StudentAttendance
           key={id}
@@ -325,7 +334,7 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
           )}
         </ValueGroup>
       </div>
-      {(participants.length > 8 || query) && (
+      {(participants.length > 8 || query || exceptionsOnly) && (
         <FormGrid layout="filters">
           <Input
             type="search"
@@ -337,13 +346,37 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
               if (event.key === "Enter") event.preventDefault();
             }}
           />
+          <ChoiceGroup
+            variant="filter"
+            layout="grid"
+            label={t("copy.lessonAttendance")}
+            value={exceptionsOnly ? "exceptions" : "all"}
+            onChange={(value) => setExceptionsOnly(value === "exceptions")}
+            options={[
+              { value: "all", label: t("desk.all") },
+              { value: "exceptions", label: t("desk.exceptions") },
+            ]}
+          />
         </FormGrid>
       )}
 
       {prefilled && <p className="attendance-hint">{t("journal.prefilledAttendance")}</p>}
       {!props.readOnly && <p className="attendance-hint">{t("journal.markHint")}</p>}
       {!rows.length ? (
-        <p role="status">{t("journal.noMatch")}</p>
+        <EmptyState
+          title={t(filter ? "journal.noMatch" : "desk.allPresent")}
+          action={
+            <NavigationButton
+              size="default"
+              onClick={() => {
+                setQuery("");
+                setExceptionsOnly(false);
+              }}
+            >
+              {t("desk.students")}
+            </NavigationButton>
+          }
+        />
       ) : singleColumn || rows.length === 1 ? (
         <ol>{rows}</ol>
       ) : (

@@ -68,20 +68,20 @@ export function LessonPicker({
   const { t } = useTranslation("classbook");
   const options = lessons.map(({ key, subject, group, period, status, teacher, signed }) => ({
     value: key,
-    compact: [subject, period, group, teacher, status].filter(Boolean).join(" · "),
+    compact: [period.split("–")[0], subject, group, teacher].filter(Boolean).join(", "),
     label: [t("journal.lessonOption", { period, subject, group, status }), teacher]
       .filter(Boolean)
       .join(", "),
     content: (
       <span className="journal-lesson-label">
-        <span className="journal-lesson-title">{[subject, group].filter(Boolean).join(", ")}</span>
-        {teacher && <ValueText>{teacher}</ValueText>}
         <span className="journal-lesson-metadata">
           <ValueText>{period}</ValueText>
           <Badge kind="status" tone={signed ? "success" : "neutral"}>
             {status}
           </Badge>
         </span>
+        <span className="journal-lesson-title">{[subject, group].filter(Boolean).join(", ")}</span>
+        {teacher && <ValueText kind="person">{teacher}</ValueText>}
       </span>
     ),
   }));

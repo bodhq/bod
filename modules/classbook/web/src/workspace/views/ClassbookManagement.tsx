@@ -30,11 +30,14 @@ export function ClassbookManagement() {
   return (
     <Stack>
       <SubNavigation
+        showTitle={false}
         label={t("administration.title")}
         items={items.map((item) => {
           const query = new URLSearchParams(params);
           query.set("evidence", item.id);
           query.delete("record");
+          query.delete("section");
+          query.delete("request");
           return {
             title: item.title,
             icon: item.icon,

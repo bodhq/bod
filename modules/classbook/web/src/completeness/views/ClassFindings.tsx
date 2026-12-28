@@ -2,10 +2,11 @@ import type { CompletenessIssue } from "@bod/api-client";
 
 import {
   addDays,
-  Button,
+  BackButton,
   ChoiceGroup,
   DataTable,
   DateText,
+  DetailList,
   EmptyState,
   ErrorState,
   FormGrid,
@@ -95,27 +96,32 @@ export function ClassFindings({
   const morePages = query.continuation.hasMore;
   return (
     <>
-      <ValueGroup>
-        <Button variant="secondary" size="sm" onClick={onBack}>
-          {t("completeness.school")}
-        </Button>
-        {data && (
-          <>
-            <ValueText>
-              {t("completeness.regular", { count: data.checked_scheduled_lessons })}
-            </ValueText>
-            {!!data.checked_extra_lessons && (
-              <ValueText>
-                {t("completeness.extra", { count: data.checked_extra_lessons })}
-              </ValueText>
-            )}
-            <ValueText>{t("completeness.entries", { count: data.checked_entries })}</ValueText>
-            <ValueText>
-              {t("completeness.participants", { count: data.checked_participants })}
-            </ValueText>
-          </>
-        )}
-      </ValueGroup>
+      <div className="classbook-back">
+        <BackButton label={t("desk.classes")} onClick={onBack} />
+      </div>
+      {data && (
+        <DetailList
+          layout="metrics"
+          items={[
+            {
+              key: "lessons",
+              label: t("desk.checked"),
+              value: data.checked_scheduled_lessons + data.checked_extra_lessons,
+            },
+            { key: "records", label: t("desk.scope"), value: data.checked_entries },
+            { key: "people", label: t("desk.people"), value: data.checked_participants },
+            { key: "issues", label: t("desk.check"), value: data.total_issues },
+          ]}
+        />
+      )}
+      {data && data.checked_extra_lessons > 0 && (
+        <ValueGroup>
+          <ValueText>
+            {t("completeness.regular", { count: data.checked_scheduled_lessons })}
+          </ValueText>
+          <ValueText>{t("completeness.extra", { count: data.checked_extra_lessons })}</ValueText>
+        </ValueGroup>
+      )}
       {query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : !data ? (

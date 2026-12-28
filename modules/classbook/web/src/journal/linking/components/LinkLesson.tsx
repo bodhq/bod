@@ -11,6 +11,7 @@ import {
   Textarea,
   usePermissions,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -81,7 +82,7 @@ function LinkLessonForm({
         target ? link(entry, target, v.reason) : Promise.reject(new Error(t("linking.empty")))
       }
     >
-      <p>{t("linking.hint")}</p>
+      <p className="panel-description">{t("linking.hint")}</p>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -98,26 +99,31 @@ function LinkLessonForm({
             value: row.id,
             label: t(row.kind === "extra" ? "linking.extra" : "linking.scheduled"),
             content: (
-              <span>
-                <strong>{row.subject}</strong>
-                <br />
-                {row.group}, {row.teacher}
-                <br />
-                <DateText value={row.starts} includeTime />
-                {row.room ? `, ${row.room}` : ""}
+              <span className="journal-lesson-label">
+                <strong>
+                  {row.subject}, {row.group}
+                </strong>
+                <ValueText kind="person">{row.teacher}</ValueText>
+                <span>
+                  {t(row.kind === "extra" ? "linking.extra" : "linking.scheduled")}{" "}
+                  <DateText value={row.starts} includeTime />
+                  {row.room ? `, ${row.room}` : ""}
+                </span>
               </span>
             ),
           }))}
         />
       )}
-      <Textarea
-        required
-        label={t("linking.reason")}
-        description={t("copy.reasonAudit")}
-        value={v.reason}
-        maxLength={10000}
-        onChange={(event) => set({ ...v, reason: event.target.value })}
-      />
+      {!!query.data?.length && (
+        <Textarea
+          required
+          label={t("linking.reason")}
+          description={t("copy.reasonAudit")}
+          value={v.reason}
+          maxLength={10000}
+          onChange={(event) => set({ ...v, reason: event.target.value })}
+        />
+      )}
     </CommandForm>
   );
 }

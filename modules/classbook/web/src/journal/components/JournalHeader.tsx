@@ -1,4 +1,11 @@
-import { ChoiceGroup, DayNavigator, PanelHeader, Select, useTranslation } from "@bod/core";
+import {
+  ChoiceGroup,
+  DayNavigator,
+  PanelHeader,
+  ProgressMeter,
+  Select,
+  useTranslation,
+} from "@bod/core";
 
 type Filters = {
   schoolScope: boolean;
@@ -32,6 +39,13 @@ export function JournalHeader({
             : undefined
         }
       />
+      {filters && filters.total > 0 && (
+        <ProgressMeter
+          value={filters.completed}
+          max={filters.total}
+          label={t("journal.progress", { completed: filters.completed, total: filters.total })}
+        />
+      )}
       <div className="ui-pane-filters">
         <DayNavigator value={day} onChange={onChange} />
         {filters?.onScope && (

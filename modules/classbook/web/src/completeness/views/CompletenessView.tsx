@@ -1,6 +1,7 @@
 import type { ClassbookCompleteness } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   DateRangePicker,
   EmptyState,
@@ -57,7 +58,7 @@ function SchoolOverview({
   }
   return (
     <>
-      <ul className="ui-plain-list" aria-label={t("completeness.school")}>
+      <ul className="ui-plain-list classbook-checks" aria-label={t("completeness.school")}>
         {rows.map(({ id, name, result }) => {
           if (!result || result.isPending)
             return (
@@ -88,12 +89,19 @@ function SchoolOverview({
             <RecordRow
               key={id}
               title={name}
+              badge={
+                checked && data.total_issues > 0 ? (
+                  <Badge kind="status" tone="warning">
+                    {t("desk.check")} {data.total_issues}
+                  </Badge>
+                ) : undefined
+              }
               open={{ label: t("completeness.inspect"), onClick: () => onSelect(id) }}
             >
               {problems.length ? (
-                <ValueGroup>
+                <ValueGroup className="classbook-problems">
                   {problems.map((issue) => (
-                    <ValueText key={issue.label} tone="warning">
+                    <ValueText key={issue.label}>
                       {issue.label} <strong>{issue.count}</strong>
                     </ValueText>
                   ))}
@@ -108,12 +116,12 @@ function SchoolOverview({
                 </ValueText>
               )}
               {checked && (
-                <small>
+                <span className="attendance-hint">
                   {t("completeness.checked", {
                     lessons: data.checked_scheduled_lessons + data.checked_extra_lessons,
                     entries: data.checked_entries,
                   })}
-                </small>
+                </span>
               )}
             </RecordRow>
           );

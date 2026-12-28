@@ -14,7 +14,6 @@ import {
   FormGrid,
   LoadMore,
   MoreRows,
-  NavigationButton,
   Panel,
   PanelHeader,
   queryContent,
@@ -27,6 +26,7 @@ import {
   useRecordScope,
   useReferenceNames,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -97,27 +97,20 @@ function SnapshotList() {
                     from: dateLabel(item.data.date_from),
                     to: dateLabel(addDays(item.data.date_to, -1)),
                   })}
-                  actions={
-                    <NavigationButton size="default" onClick={() => setSelected(item.data)}>
-                      {t("snapshots.open")}
-                    </NavigationButton>
+                  open={{ label: t("snapshots.open"), onClick: () => setSelected(item.data) }}
+                  metadata={
+                    <>
+                      <DateText
+                        value={item.data.created_at}
+                        includeTime
+                        label={t("snapshots.created")}
+                      />
+                      <ValueText>
+                        {t("snapshots.entries")} {item.data.entries.length}
+                      </ValueText>
+                    </>
                   }
-                >
-                  <DetailList
-                    items={[
-                      {
-                        key: "created",
-                        label: t("snapshots.created"),
-                        value: <DateText value={item.data.created_at} includeTime />,
-                      },
-                      {
-                        key: "count",
-                        label: t("snapshots.entries"),
-                        value: String(item.data.entries.length),
-                      },
-                    ]}
-                  />
-                </RecordRow>
+                />
               )
             }
           </AsyncList>
@@ -194,6 +187,7 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
       <Stack>
         <p>{t("snapshots.hint")}</p>
         <DetailList
+          layout="summary"
           items={[
             {
               key: "group",

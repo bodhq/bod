@@ -45,11 +45,21 @@ export function ClassbookLoadingView() {
         navigation={navigation}
       >
         <Panel stack>
-          <PanelHeader variant="page" title={current?.title} />
+          <PanelHeader
+            variant="page"
+            title={
+              view === "attendance" &&
+              personal &&
+              can("attendance.request") &&
+              can("classbook.read")
+                ? t("excuses.newTitle")
+                : current?.title
+            }
+          />
           <AsyncList
             state={{ status: "loading" }}
             onRetry={() => {}}
-            label={t("navigation.personal")}
+            label={t(personal ? "navigation.personal" : "navigation.title")}
             empty={null}
             getKey={() => ""}
           >
