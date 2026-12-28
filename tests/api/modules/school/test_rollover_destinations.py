@@ -433,3 +433,82 @@ def test_rollover_uses_final_class_and_keeps_later_correction_in_target_year(
         ("2027-09-01", "2027-10-01", classes["2.B"]),
         ("2027-10-01", "2028-07-01", classes["2.A"]),
     ]
+
+
+def test_rollover_preserves_complete_parallel_block_and_memberships(
+    api, teacher, student, clients
+):
+    from tests.api.factories.timetable import BASE, parallel_plan, publish
+
+    data = parallel_plan(api, teacher, student, clients)
+    publish(api, data)
+    schedule = BASE + "/schedule?date_from=2026-09-01&date_to=2026-09-02"
+    before = api.get(schedule).json()
+    assert len(before) == 6
+    target = next_year(api)
+    classes = api.get("/api/v1/school/classes").json()
+    request = request_for(
+        data,
+        target,
+        classes=[
+            dict(source_class_id=row["id"], target_name=row["name"].replace("1.", "2."))
+            for row in classes
+        ],
+    )
+    ids = {row["id"] for row in data["assignments"]}
+    url = "/api/v1/school/year-rollovers/previews"
+    incomplete = api.post(
+        url, json=request | dict(teaching_assignment_ids=sorted(ids)[:2])
+    )
+    assert incomplete.status_code == 409, incomplete.text
+    assert incomplete.json()["error"]["reason"] == "rollover_block_incomplete"
+    assert len(api.get(BASE + "/teaching-plans").json()) == 1
+    preview = post(api, "school/year-rollovers/previews", request)
+    assert preview["can_confirm"], preview["blocking_issues"]
+    assert set(preview["copied_assignment_ids"]) == ids
+    assert confirm(api, preview)["student_count"] == 6
+    plans = api.get(BASE + "/teaching-plans").json()
+    (copied,) = [plan for plan in plans if plan["school_year_id"] == target["id"]]
+    groups = {
+        row["id"]: row["name"]
+        for row in api.get("/api/v1/school/teaching-groups").json()
+    }
+    pupils = api.get("/api/v1/school/teaching-group-memberships").json()
+    assignments = api.get(BASE + "/teaching-assignments").json()
+    workloads = api.get(BASE + "/teaching-assignment-weeks").json()
+    weeks = api.get(BASE + "/teaching-cycle-weeks").json()
+    blocks = api.get(BASE + "/teaching-blocks").json()
+    members = api.get(BASE + "/teaching-block-members").json()
+
+    def plan_details(plan_id):
+        cycle = {w["id"]: w["code"] for w in weeks if w["teaching_plan_id"] == plan_id}
+        (block,) = [b for b in blocks if b["cycle_week_id"] in cycle]
+        linked = {
+            m["teaching_assignment_id"] for m in members if m["block_id"] == block["id"]
+        }
+        rows = [a for a in assignments if a["teaching_plan_id"] == plan_id]
+        assert len(rows) == 3 and linked == {a["id"] for a in rows}
+        details = {}
+        for row in rows:
+            group = row["group_id"]
+            students = {p["student_id"] for p in pupils if p["group_id"] == group}
+            assert len(students) == 2
+            periods = {
+                cycle[w["cycle_week_id"]]: w["periods"]
+                for w in workloads
+                if w["teaching_assignment_id"] == row["id"]
+            }
+            assert len(periods) == 2
+            details[groups[group]] = (
+                students,
+                row["teacher_id"],
+                row["subject_id"],
+                periods,
+            )
+        return block["name"], cycle[block["cycle_week_id"]], details
+
+    assert plan_details(data["plan"]["id"]) == plan_details(copied["id"])
+    assert api.get(schedule).json() == before
+    assert (
+        api.get(BASE + "/schedule?date_from=2027-09-07&date_to=2027-09-08").json() == []
+    )
