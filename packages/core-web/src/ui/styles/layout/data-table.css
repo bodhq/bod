@@ -300,6 +300,44 @@
     }
   }
 
+  /* srovnatelne zaznamy maji vysku nejvyssiho radku. detail ma vlastni vysku. */
+  .ui-uniform-rows > .ui-data-table {
+    > .ui-table > tbody {
+      display: grid;
+      grid-auto-rows: 1fr;
+    }
+
+    &[data-stacked] > .ui-table > tbody > tr {
+      align-content: center;
+    }
+
+    &:not([data-stacked]) > .ui-table {
+      display: block;
+
+      > thead {
+        display: block;
+      }
+
+      > :is(thead, tbody) > tr {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-template-columns: var(--table-columns, none);
+
+        > :is(th, td) {
+          display: grid;
+          align-content: center;
+          min-inline-size: 0;
+          width: auto;
+        }
+      }
+    }
+
+    > .ui-table > tbody:has(> [data-detail]) {
+      grid-auto-rows: auto;
+    }
+  }
+
   .ui-data-table-prose {
     display: -webkit-box;
     -webkit-box-orient: vertical;
