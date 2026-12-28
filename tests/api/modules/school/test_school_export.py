@@ -170,3 +170,74 @@ def test_attachment_content_is_verified_and_published_atomically(
     with Session(engine) as db, pytest.raises(OSError):
         export_school(db, failed, include_attachments=True)
     assert not failed.exists()
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_export_preserves_active_and_reverted_calendar_provenance(
+    engine, api, teacher, student, tmp_path
+):
+    data = setup_plan(api, teacher, student)
+    plan = data["plan"]["id"]
+    url = f"/api/v1/timetable/teaching-plans/{plan}/calendar-batches"
+    version = api.get(url + "/proposals").json()["version"]
+    selection = dict(
+        proposals=dict(ids=["spring"], region="Praha 1", version=version),
+        selected_days=["2027-02-22"],
+    )
+
+    def apply():
+        preview = api.post(url + "/preview", json=selection).json()
+        response = api.post(
+            url, json=selection | command(expected_revision=preview["revision"])
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["batch_id"]
+
+    first = apply()
+    undo = f"{url}/{first}/undo"
+    check = api.post(undo + "-preview").json()
+    assert (
+        api.post(
+            undo,
+            json=command(teaching_plan_id=plan, expected_revision=check["revision"]),
+        ).status_code
+        == 200
+    )
+    second = apply()
+    target = tmp_path / "calendar.sqlite3"
+    with Session(engine) as db:
+        export_school(db, target)
+    with closing(sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)) as copy:
+        manifest = json.loads(
+            copy.execute("SELECT document FROM manifest").fetchone()[0]
+        )
+        assert "timetable_commands" in manifest["excluded_tables"]
+        history = manifest["tables"]["calendar_batch_history"]
+        assert history["rows"] == 3
+        assert not {"request_hash", "command_id", "response"} & set(history["fields"])
+        assert set(
+            copy.execute("SELECT batch_id, operation FROM calendar_batch_history")
+        ) == {
+            (first, "applied"),
+            (first, "reverted"),
+            (second, "applied"),
+        }
+        assert copy.execute(
+            "SELECT h.batch_id, h.actor_id, h.kind, h.region, "
+            "h.proposal_id, h.version, h.from_catalog "
+            "FROM teaching_plan_calendar_days d JOIN calendar_batch_history h "
+            "ON h.batch_id=d.calendar_batch_id "
+            "AND h.teaching_plan_id=d.teaching_plan_id "
+            "AND h.calendar_date=d.calendar_date"
+        ).fetchall() == [
+            (
+                second,
+                str(api.actor_id),
+                "vacation",
+                "Praha 1",
+                "spring",
+                version,
+                "true",
+            )
+        ]

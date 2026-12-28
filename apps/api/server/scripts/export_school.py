@@ -148,6 +148,68 @@ def copy_table(db: Session, target: Connection, name: str) -> dict[str, Any]:
     }
 
 
+def copy_calendar_history(db: Session, target: Connection) -> dict[str, Any]:
+    """Project day provenance without exporting unrelated command payloads."""
+    commands = SQLModel.metadata.tables["timetable_commands"].c
+    operations = ["calendar.days_off", "calendar.days_off_undo"]
+    query = (
+        select(commands.actor_id, commands.response)
+        .where(commands.operation.in_(operations))
+        .order_by(commands.created_at, commands.actor_id, commands.command_id)
+    )
+    keys = ["batch_id", "operation", "calendar_date"]
+    period_fields = [
+        "kind",
+        "source",
+        "version",
+        "proposal_id",
+        "region",
+        "reason",
+        "starts_on",
+        "ends_on",
+    ]
+    fields = [
+        *keys,
+        "teaching_plan_id",
+        "actor_id",
+        "recorded_at",
+        "from_catalog",
+        *period_fields,
+    ]
+    history = Table(
+        "calendar_batch_history",
+        MetaData(),
+        *(Column(field, Text, primary_key=field in keys) for field in fields),
+    )
+    history.create(target)
+    count = 0
+    for actor, batch in db.execute(query.execution_options(yield_per=100)):
+        rows = [
+            {
+                "batch_id": batch["batch_id"],
+                "operation": batch["operation"],
+                "teaching_plan_id": batch["teaching_plan_id"],
+                "actor_id": str(actor),
+                "recorded_at": batch["recorded_at"],
+                "calendar_date": day["calendar_date"],
+                "from_catalog": value(day.get("from_catalog", False)),
+                **{field: day["period"].get(field) for field in period_fields},
+            }
+            for day in batch["days"]
+        ]
+        if rows:
+            target.execute(history.insert(), rows)
+            count += len(rows)
+    return {
+        "rows": count,
+        "primary_key": keys,
+        "fields": fields,
+        "references": {"actor_id": "users.id", "teaching_plan_id": "teaching_plans.id"},
+        "source_table": "timetable_commands",
+        "source_operations": operations,
+    }
+
+
 def copy_attachments(db: Session, target: Connection) -> dict[str, Any]:
     """Only materialize linked files, once each, from the same offline snapshot."""
     files = SQLModel.metadata.tables["media_files"].c
@@ -221,6 +283,8 @@ def export_school(
                 tables = {
                     name: copy_table(db, target, name) for name in sorted(included)
                 }
+                if "teaching_plan_calendar_days" in included:
+                    tables["calendar_batch_history"] = copy_calendar_history(db, target)
                 if include_attachments:
                     tables["attachment_contents"] = copy_attachments(db, target)
                 manifest = {
