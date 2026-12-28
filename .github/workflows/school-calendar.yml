@@ -1,0 +1,57 @@
+name: Czech school calendar
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/school-calendar.yml"
+      - "scripts/check_school_calendar.py"
+      - "scripts/school_calendar_pdf.py"
+      - "scripts/requirements-calendar.txt"
+      - "scripts/school-calendar-sources.json"
+      - "modules/timetable/web/src/preparation/calendar/czech-terms.*"
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: school-calendar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/check_school_calendar.py
+            /scripts/school_calendar_pdf.py
+            /scripts/requirements-calendar.txt
+            /scripts/school-calendar-sources.json
+            /modules/timetable/web/src/preparation/calendar/czech-terms.json
+      - name: Compare bundled dates and districts with reviewed data
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_school_calendar.py --offline
+      - name: Install pinned PDF reader
+        if: github.event_name != 'pull_request'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/calendar"
+          "$RUNNER_TEMP/calendar/bin/pip" install --only-binary=:all: --require-hashes -r scripts/requirements-calendar.txt
+      - name: Compare official schedules and public holidays
+        if: github.event_name != 'pull_request'
+        run: |
+          "$RUNNER_TEMP/calendar/bin/python" scripts/check_school_calendar.py --candidate "$RUNNER_TEMP/school-calendar-sources.json"
+      - name: Keep source fingerprints for review
+        if: failure() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: school-calendar-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/school-calendar-sources.json
+          retention-days: 14
+          if-no-files-found: ignore
