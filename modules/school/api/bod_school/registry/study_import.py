@@ -14,7 +14,7 @@ from bod_core.operations.service import digest, reject
 from pydantic import Field, field_validator
 
 from .models import RegistryStudyEvent
-from .study_codes import ADMISSIONS, CHANGES, DEPARTURES, bundle_revision, code_indexes
+from .study_codes import bundle_revision, check_codes
 from .study_events import EventType
 
 
@@ -102,30 +102,13 @@ def prepare(current: DomainService, payload: StudyImport | StudyTransfer) -> Imp
         by_reference[(event["source_reference"] or "").strip()].append(event)
         by_slot[event["event_type"], event["effective_on"]].append(event)
     rows = []
-    indexes = code_indexes()
     for item in payload.events:
         kind = item.event_type
-        required = {}
-        if kind in ADMISSIONS or kind == "form_changed" or item.form_code:
-            required["form_code"] = "RAFS"
-        if kind in ADMISSIONS or kind == "field_changed" or item.field_code:
-            required["field_code"] = "RASO"
-        if kind in DEPARTURES:
-            required["reason_code"] = "RAUV"
-        elif kind in ADMISSIONS:
-            required["reason_code"] = "RAZV"
-        elif item.reason_code:
-            required["reason_code"] = "RAKZ" if kind in CHANGES else "unspecified"
-        row = ImportRow(source_id=item.source_id, status="new", codes={})
-        for key, catalog in required.items():
-            value = getattr(item, key)
-            row.codes[key] = (
-                "missing"
-                if not value
-                else "valid"
-                if value in indexes.get(catalog, [])
-                else "unknown"
-            )
+        row = ImportRow(
+            source_id=item.source_id,
+            status="new",
+            codes=check_codes(item, importing=True),
+        )
         ref = reference(payload, item)
         slot = (kind, item.effective_on)
         prior = by_reference.get(ref, [])

@@ -11,6 +11,7 @@ from fastapi import Depends, Query, Request
 from sqlalchemy import select
 
 from ..models import RegistryStudyEvent
+from ..study_codes import check_codes
 from ..study_events import StudyEventCreate, StudyEventRead, checked_source, view
 from ..study_import import (
     ConfirmImport,
@@ -69,8 +70,16 @@ def create_event(
                 student_id=payload.student_id,
                 institution_id=payload.institution_id,
             )
+            source = checked_source(payload, history)
+            codes = check_codes(payload, importing=False)
+            require(
+                all(status == "valid" for status in codes.values()),
+                "Chybějící nebo neznámý kód studijní události.",
+                reason="registry_study_code_invalid",
+                context={"codes": codes},
+            )
             entity = RegistryStudyEvent(
-                source_reference=checked_source(payload, history),
+                source_reference=source,
                 **payload.model_dump(
                     exclude={
                         "command_id",

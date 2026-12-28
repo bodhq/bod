@@ -437,3 +437,77 @@ def test_correction_inherits_source_across_legacy_gap():
     )
     assert checked_source(correction, history) == "legacy"
     assert history[1]["source_reference"] is None
+
+
+def study_scope(registry):
+    return dict(
+        student_id=registry["student"]["id"],
+        institution_id=registry["institution"]["id"],
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "codes", "valid"),
+    [
+        ("field_changed", {}, False),
+        ("field_changed", {"form_code": "22"}, False),
+        ("field_changed", {"field_code": "22"}, False),
+        ("field_changed", {"field_code": "7941K81"}, True),
+        ("form_changed", {}, False),
+        ("form_changed", {"field_code": "7941K81"}, False),
+        ("form_changed", {"form_code": " "}, False),
+        ("form_changed", {"form_code": "20"}, False),
+        ("form_changed", {"form_code": "22"}, True),
+    ],
+)
+def test_change_codes_match_for_preview_confirmation_and_manual_write(
+    registry, kind, codes, valid
+):
+    client = registry["clerk"]
+    scope = study_scope(registry)
+    event = dict(event_type=kind, effective_on="2026-09-10", **codes)
+    batch = dict(
+        version=1, **scope, source="fixture", events=[dict(source_id="1", **event)]
+    )
+    before = client.get(BASE, params=scope).json()
+    preview = client.post(BASE + "/import-preview", json=batch).json()
+    assert preview["confirmation_available"] is valid
+    if not valid:
+        request = batch | command(expected_revision=preview["revision"])
+        assert client.post(BASE + "/import", json=request).status_code == 409
+    manual = command(**scope, **event, source_reference="manual")
+    response = client.post(BASE, json=manual)
+    assert response.status_code == (201 if valid else 422), response.text
+    after = client.get(BASE, params=scope).json()
+    if valid:
+        assert after[:-1] == before
+        assert after[-1]["id"] == response.json()["id"]
+    else:
+        assert after == before
+
+
+def test_correction_requires_matching_code_and_preserves_history(registry):
+    client = registry["clerk"]
+    scope = study_scope(registry)
+    event = dict(event_type="field_changed", effective_on="2026-09-10")
+    original = client.post(
+        BASE,
+        json=command(**scope, **event, field_code="7941K401", source_reference="card"),
+    ).json()
+    correction = dict(
+        **scope,
+        **event,
+        corrects_event_id=original["id"],
+        expected_corrected_revision=original["revision"],
+        correction_reason="Překlep",
+    )
+    for codes in ({}, {"form_code": "22"}, {"field_code": "7941K8X"}):
+        assert client.post(BASE, json=command(**correction, **codes)).status_code == 422
+    assert client.get(BASE, params=scope).json()[-1]["id"] == original["id"]
+    result = client.post(BASE, json=command(**correction, field_code="7941K81"))
+    assert result.status_code == 201
+    assert result.json()["source_reference"] == "card"
+    assert result.json()["corrects_event_id"] == original["id"]
+    assert [row["id"] for row in client.get(BASE, params=scope).json()[1:]] == [
+        result.json()["id"]
+    ]
