@@ -5,6 +5,7 @@ import {
   Badge,
   DateText,
   DetailSection,
+  dateLabel,
   NavigationButton,
   NavigationLink,
   PanelHeader,
@@ -36,9 +37,14 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
     .filter((row) => canResolve(row) && needsExcuse(row))
     .map((row) => row.id);
   const pending = records.some((row) => row.can_decide && row.excuse_state === "pending");
+  const firstState = records[0]?.excuse_state;
+  const common =
+    firstState && records.every((row) => row.excuse_state === firstState)
+      ? reviewStatus[firstState]
+      : null;
   const name = active?.name ?? records[0]?.student_name ?? t("review.student");
   return (
-    <section className="ui-stack" data-compact="true">
+    <section className="ui-stack student-hours" data-compact="true">
       <div className="ui-master-detail-compact">
         <BackButton
           label={t("review.back")}
@@ -50,7 +56,16 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
       <PanelHeader
         level="h3"
         title={name}
-        description={active?.groups}
+        description={
+          <ValueGroup>
+            {active?.groups}
+            {common && (
+              <Badge kind="status" tone={common.tone}>
+                {t(common.key)}
+              </Badge>
+            )}
+          </ValueGroup>
+        }
         actions={
           active?.request ? (
             <NavigationLink href={`/app/classbook?view=decide&request=${active.request}`}>
@@ -88,9 +103,11 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
             <>
               <div className="attendance-hour-info">
                 <ValueGroup>
-                  <Badge kind="status" tone={state.tone}>
-                    {t(state.key)}
-                  </Badge>
+                  {!common && (
+                    <Badge kind="status" tone={state.tone}>
+                      {t(state.key)}
+                    </Badge>
+                  )}
                   {active?.groups !== row.group_name && <ValueText>{row.group_name}</ValueText>}
                   {row.late_minutes == null && row.missed_minutes == null && (
                     <Badge kind="status">{valueLabels[row.status]}</Badge>
@@ -110,13 +127,19 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
                 )}
                 {canRemind && (
                   <NavigationButton
-                    size="default"
+                    title={t("deadline.remind")}
+                    aria-label={[
+                      t("deadline.remind"),
+                      row.subject_name,
+                      row.starts_at && dateLabel(row.starts_at, true),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                     disabled={locked}
-                    aria-expanded={reminder === row.id}
-                    onClick={() => setReminder(reminder === row.id ? undefined : row.id)}
+                    aria-haspopup="dialog"
+                    onClick={() => setReminder(row.id)}
                   >
                     <Bell size={16} aria-hidden="true" />
-                    {t("deadline.remind")}
                   </NavigationButton>
                 )}
               </div>
@@ -129,7 +152,12 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
                 </DetailSection>
               )}
               {reminder === row.id && canRemind && (
-                <AttendanceReminders record={row} student={name} locked={locked} />
+                <AttendanceReminders
+                  onClose={() => setReminder(undefined)}
+                  record={row}
+                  student={name}
+                  locked={locked}
+                />
               )}
             </>
           );

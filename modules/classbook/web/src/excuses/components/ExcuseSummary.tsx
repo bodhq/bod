@@ -2,11 +2,13 @@ import type { ExcuseDetail } from "@bod/api-client/types.gen";
 import type { ReactNode } from "react";
 
 import {
+  AttachmentButton,
   DateText,
   DetailHeader,
   DetailList,
   DetailSection,
   dateLabel,
+  PanelToolbar,
   RecordAttachments,
   RecordShareButton,
   Stack,
@@ -33,6 +35,7 @@ export function ExcuseSummary({
   const owner =
     user?.id === request.requested_by && ["student", "parent"].includes(schoolRole(user) ?? "");
   const manager = can("classbook.manage");
+  const editable = manager || (owner && can("attendance.request") && request.status === "open");
   const first = request.items[0];
   const last = request.items.at(-1);
   return (
@@ -43,7 +46,7 @@ export function ExcuseSummary({
         metadata={children}
       />
       <DetailList
-        layout="rows"
+        layout="summary"
         items={[
           ...((first && last) || !request.announced_to
             ? [
@@ -99,16 +102,28 @@ export function ExcuseSummary({
             sourceType="absence_excuse_requests"
             sourceId={request.id}
             sourceLabel={request.student_name}
-            editable={manager || (owner && can("attendance.request") && request.status === "open")}
+            embedded
           />
-          <RecordShareButton
-            sourceType="absence_excuse_requests"
-            sourceId={request.id}
-            title={[request.student_name, dateLabel(request.created_at, true)]
-              .filter(Boolean)
-              .join(", ")}
-            status={request.status}
-          />
+          <PanelToolbar compact>
+            {editable && (
+              <AttachmentButton
+                sourceType="absence_excuse_requests"
+                sourceId={request.id}
+                sourceLabel={request.student_name}
+                label={t("desk.attachments")}
+                variant="inline"
+                editable
+              />
+            )}
+            <RecordShareButton
+              sourceType="absence_excuse_requests"
+              sourceId={request.id}
+              title={[request.student_name, dateLabel(request.created_at, true)]
+                .filter(Boolean)
+                .join(", ")}
+              status={request.status}
+            />
+          </PanelToolbar>
         </>
       )}
     </Stack>

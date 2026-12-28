@@ -282,7 +282,7 @@ it("shows the student's name and individual approved and rejected decisions from
   );
   render(<OwnExcuses />, { wrapper });
   expect(await screen.findByText("Anna Nováková")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Detail žádosti" }));
+  fireEvent.click(screen.getByRole("button", { name: "Detail žádosti Nemoc" }));
   const dialog = screen.getByRole("dialog", { name: "Omluvenka a rozhodnutí" });
   expect(await within(dialog).findByText("Matematika")).toBeVisible();
   expect(within(dialog).getByText("Český jazyk")).toBeVisible();

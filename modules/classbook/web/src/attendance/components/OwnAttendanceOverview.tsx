@@ -19,7 +19,11 @@ export function OwnAttendanceOverview() {
   return (
     <section className="ui-stack">
       <Panel as="div" className="personal-attendance-filters">
-        <PanelHeader title={t("overview.title")} description={t("overview.description")} />
+        <PanelHeader
+          variant="page"
+          title={t("overview.title")}
+          description={t("overview.description")}
+        />
         <AttendancePeriodFields attendance={attendance}>
           <ChoiceGroup
             variant="filter"

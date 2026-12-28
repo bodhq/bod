@@ -3,11 +3,11 @@ import type { AttendanceReviewRead, ReminderRead } from "@bod/api-client";
 import {
   Button,
   DateText,
-  DetailSection,
+  Dialog,
   dateLabel,
   ErrorState,
   LoadingState,
-  Stack,
+  RecordRow,
   useAccountIdentity,
   useConfirm,
   useTranslation,
@@ -20,10 +20,12 @@ export function AttendanceReminders({
   record,
   student,
   locked,
+  onClose,
 }: {
   record: AttendanceReviewRead;
   student: string;
   locked: boolean;
+  onClose: () => void;
 }) {
   const { t } = useTranslation("classbook");
   const { recipients, pending, error, send } = useAttendanceReminders(record.id);
@@ -32,7 +34,17 @@ export function AttendanceReminders({
     date: dateLabel(record.starts_at, true),
   });
   return (
-    <DetailSection title={title}>
+    <Dialog
+      open
+      title={t("deadline.remind")}
+      description={[student, record.subject_name, dateLabel(record.starts_at, true)].join(", ")}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      busy={pending}
+      initialFocus="title"
+      showCancel
+    >
       {recipients.error ? (
         <ErrorState error={recipients.error} onRetry={recipients.refetch} />
       ) : !recipients.data ? (
@@ -40,19 +52,21 @@ export function AttendanceReminders({
       ) : !recipients.data.length ? (
         <p>{t("deadline.noRecipients")}</p>
       ) : (
-        recipients.data.map((row) => (
-          <Recipient
-            key={row.recipient_id}
-            row={row}
-            lesson={title}
-            student={student}
-            disabled={locked || pending || recipients.isFetching}
-            send={send}
-          />
-        ))
+        <ul className="ui-plain-list">
+          {recipients.data.map((row) => (
+            <Recipient
+              key={row.recipient_id}
+              row={row}
+              lesson={title}
+              student={student}
+              disabled={locked || pending || recipients.isFetching}
+              send={send}
+            />
+          ))}
+        </ul>
       )}
       {error && <ErrorState error={error} />}
-    </DetailSection>
+    </Dialog>
   );
 }
 
@@ -77,19 +91,23 @@ function Recipient({
     : t("deadline.account", { id: row.recipient_id.slice(-8) });
   const label = t(row.sent_at ? "deadline.resend" : "deadline.send");
   return (
-    <Stack spacing="compact">
-      <ValueGroup>
-        <strong>{name}</strong>
-        {row.sent_at ? (
-          <DateText value={row.sent_at} includeTime label={t("deadline.sent")} />
-        ) : (
-          t("deadline.unsent")
-        )}
-        {row.read_at && <DateText value={row.read_at} includeTime label={t("deadline.read")} />}
-      </ValueGroup>
-      <div>
+    <RecordRow
+      title={account?.name ?? name}
+      metadata={
+        <ValueGroup>
+          {account && <span>{account.username}</span>}
+          {row.sent_at ? (
+            <DateText value={row.sent_at} includeTime label={t("deadline.sent")} />
+          ) : (
+            t("deadline.unsent")
+          )}
+          {row.read_at && <DateText value={row.read_at} includeTime label={t("deadline.read")} />}
+        </ValueGroup>
+      }
+      actions={
         <Button
           type="button"
+          aria-label={[label, name].join(", ")}
           variant="secondary"
           disabled={disabled}
           onClick={() =>
@@ -103,7 +121,7 @@ function Recipient({
         >
           {label}
         </Button>
-      </div>
-    </Stack>
+      }
+    />
   );
 }

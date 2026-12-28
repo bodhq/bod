@@ -2,7 +2,15 @@ import type { AbsenceSummary } from "@bod/api-client";
 import type { AttendanceGrouping } from "../attendance-overview";
 import type { useAttendanceOverview } from "../hooks/useAttendanceOverview";
 
-import { DataTable, DateText, EmptyState, NavigationLink, Stack, useTranslation } from "@bod/core";
+import {
+  DataTable,
+  DateText,
+  DetailList,
+  EmptyState,
+  NavigationLink,
+  Stack,
+  useTranslation,
+} from "@bod/core";
 
 export function AttendanceOverview({
   summary,
@@ -21,6 +29,20 @@ export function AttendanceOverview({
     count === undefined ? t("overview.incomplete") : t("summary.minutes", { count });
   return (
     <Stack>
+      {summary && summary.checked_lessons > 0 && (
+        <DetailList
+          layout="metrics"
+          items={[
+            { key: "checked", label: t("summary.lessons"), value: summary.checked_lessons },
+            {
+              key: "recorded",
+              label: t("desk.recorded"),
+              value: summary.recorded_attendance_count,
+            },
+            { key: "missing", label: t("desk.missing"), value: summary.missing_attendance_count },
+          ]}
+        />
+      )}
       {summary && !summary.recorded_scope_complete && (
         <p role="status">{t("summary.missing", { count: summary.missing_attendance_count })}</p>
       )}

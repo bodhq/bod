@@ -23,7 +23,7 @@ export function AbsenceNoticeForm({
       disabled={m.disabled}
       onSubmit={m.submit}
     >
-      <p>{m.t("notice.hint")}</p>
+      <p className="panel-description">{m.t("notice.hint")}</p>
       {!m.allowed && <p role="alert">{m.t("notice.notAllowed")}</p>}
       <fieldset disabled={m.uncertain} className="ui-stack">
         {m.parent && (
@@ -40,12 +40,14 @@ export function AbsenceNoticeForm({
           </>
         )}
         <DateTimeRangePicker
+          label={m.t("notice.period")}
           required
           value={{ from: m.values.starts, to: m.values.ends }}
           onChange={({ from: starts, to: ends }) => m.setValues({ ...m.values, starts, ends })}
         />
         {m.issue && !m.uncertain && <p role="alert">{m.t(m.issue)}</p>}
         <Textarea
+          rows={3}
           label={m.t("excuses.requestReason")}
           value={m.values.reason}
           required

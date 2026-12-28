@@ -33,7 +33,7 @@ export function AttendanceDeadline({
     <Stack>
       {!record.deadline_at && <p>{t("deadline.noRule")}</p>}
       <DetailList
-        layout="columns"
+        layout="summary"
         items={values.map((row) => ({
           ...row,
           value: <DateText value={row.value ?? ""} includeTime />,

@@ -2,6 +2,7 @@ import type { DeadlinePoliciesRead } from "@bod/api-client";
 
 import {
   addDays,
+  Badge,
   Button,
   CommandForm,
   DatePicker,
@@ -20,7 +21,6 @@ import {
   today,
   usePermissions,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { Timer } from "lucide-react";
 import { useState } from "react";
@@ -89,10 +89,12 @@ function DeadlinePolicies({ onClose }: { onClose: () => void }) {
                         {t("policy.from")} <DateText value={row.effective_from} />
                       </>
                     }
+                    badge={
+                      <Badge kind="status" tone={row.enabled ? "success" : "neutral"}>
+                        {t(row.enabled ? "policy.enabledValue" : "policy.disabledValue")}
+                      </Badge>
+                    }
                   >
-                    <ValueText>
-                      {t(row.enabled ? "policy.enabledValue" : "policy.disabledValue")}
-                    </ValueText>
                     {row.effective_from > today() && <p>{t("policy.future")}</p>}
                     {row.enabled && (
                       <>

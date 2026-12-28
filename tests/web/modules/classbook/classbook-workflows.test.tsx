@@ -346,16 +346,15 @@ it.each([
     }),
   );
   render(<ExcuseInbox />, { wrapper });
-  const open = await screen.findByRole("button", { name: "Vyřídit žádost: Anna Nováková" });
+  const openName = "Vyřídit žádost Anna Nováková";
+  await screen.findByRole("button", { name: openName });
   expect(detailLoads).toBe(0);
   fireEvent.change(screen.getByLabelText("Hledat omluvenku"), {
     target: { value: "Nenalezený žák" },
   });
   expect(screen.getByText("Žádná omluvenka neodpovídá hledání")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Zrušit hledání" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: open.getAttribute("aria-label") ?? "" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: openName }));
   await screen.findByRole("checkbox", { name: /^Vybrat Matematika/ });
   fireEvent.change(screen.getByLabelText("Poznámka (nepovinná)"), {
     target: { value: "Potvrzeno rodičem" },

@@ -140,36 +140,34 @@ export function OwnExcuses() {
                 studentName={name(item.student_id)}
                 reasonAsTitle
                 showStudent={parent}
+                open={{
+                  label: moduleI18n.t("classbook:copy.requestDetails"),
+                  onClick: () => setDetail(item.id),
+                }}
                 actions={
-                  <RowActions
-                    label={item.reason ?? moduleI18n.t("classbook:copy.requestDetails")}
-                    primary={{
-                      label: moduleI18n.t("classbook:copy.requestDetails"),
-                      onClick: () => setDetail(item.id),
-                    }}
-                    actions={
-                      canWithdraw(item)
-                        ? [
-                            {
-                              label: moduleI18n.t("classbook:copy.withdrawRequest"),
-                              tone: "danger",
-                              disabled: withdraw.isPending,
-                              isLoading: withdraw.isPending && withdraw.variables === item.id,
-                              onClick: () =>
-                                confirm({
-                                  title: moduleI18n.t("classbook:copy.withdrawRequest2"),
-                                  description: moduleI18n.t(
-                                    "classbook:copy.theRequestClosesWithoutAFurtherDecision",
-                                  ),
-                                  confirmLabel: moduleI18n.t("classbook:copy.withdrawRequest"),
-                                  destructive: true,
-                                  onConfirm: () => withdraw.mutateAsync(item.id),
-                                }),
-                            },
-                          ]
-                        : []
-                    }
-                  />
+                  canWithdraw(item) && (
+                    <RowActions
+                      label={item.reason ?? moduleI18n.t("classbook:copy.requestDetails")}
+                      actions={[
+                        {
+                          label: moduleI18n.t("classbook:copy.withdrawRequest"),
+                          tone: "danger",
+                          disabled: withdraw.isPending,
+                          isLoading: withdraw.isPending && withdraw.variables === item.id,
+                          onClick: () =>
+                            confirm({
+                              title: moduleI18n.t("classbook:copy.withdrawRequest2"),
+                              description: moduleI18n.t(
+                                "classbook:copy.theRequestClosesWithoutAFurtherDecision",
+                              ),
+                              confirmLabel: moduleI18n.t("classbook:copy.withdrawRequest"),
+                              destructive: true,
+                              onConfirm: () => withdraw.mutateAsync(item.id),
+                            }),
+                        },
+                      ]}
+                    />
+                  )
                 }
               />
             ))}

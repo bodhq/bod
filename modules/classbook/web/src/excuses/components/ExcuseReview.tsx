@@ -2,7 +2,6 @@ import {
   Button,
   CancelButton,
   ChoiceGroup,
-  ContentColumns,
   DetailSection,
   Dialog,
   DialogActions,
@@ -58,7 +57,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
             model.submit();
           }}
         >
-          <ContentColumns layout="paired">
+          <div className="review-grid">
             <Stack spacing="compact">
               <ExcuseSummary request={query.data} />
               {query.data.announced_to && (
@@ -71,6 +70,9 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                   }}
                 />
               )}
+            </Stack>
+            <div className="review-hours">
+              {" "}
               <DetailSection title={t("excuses.hours")}>
                 {!model.uncertain &&
                   !!available.length &&
@@ -116,7 +118,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                   disabled={model.locked || query.isFetching}
                 />
               </DetailSection>
-            </Stack>
+            </div>
             <Stack spacing="compact">
               {!!available.length && (
                 <DetailSection title={t("review.resolution")}>
@@ -167,23 +169,21 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                 />
               )}
               {available.length ? (
-                <DetailSection title={t("excuses.schoolNote")}>
-                  <Textarea
-                    ref={noteRef}
-                    label={t(
-                      model.decision === "rejected"
-                        ? "excuses.rejectionReason"
-                        : "excuses.optionalNote",
-                    )}
-                    description={t("excuses.visibleNote")}
-                    rows={3}
-                    value={model.note}
-                    onChange={(event) => model.setNote(event.target.value)}
-                    maxLength={10000}
-                    required={model.decision === "rejected"}
-                    disabled={model.locked}
-                  />
-                </DetailSection>
+                <Textarea
+                  ref={noteRef}
+                  label={t(
+                    model.decision === "rejected"
+                      ? "excuses.rejectionReason"
+                      : "excuses.optionalNote",
+                  )}
+                  description={t("excuses.visibleNote")}
+                  rows={2}
+                  value={model.note}
+                  onChange={(event) => model.setNote(event.target.value)}
+                  maxLength={10000}
+                  required={model.decision === "rejected"}
+                  disabled={model.locked}
+                />
               ) : (
                 <p role="status">
                   {t(
@@ -196,7 +196,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                 </p>
               )}
             </Stack>
-          </ContentColumns>
+          </div>
         </form>
       )}
       {model.uncertain && <p role="alert">{t("excuseCommand.uncertainDecision")}</p>}

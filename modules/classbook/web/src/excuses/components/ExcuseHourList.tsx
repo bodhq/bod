@@ -40,8 +40,13 @@ export function ExcuseHourList({
       {(detail) => (
         <>
           <ValueGroup>
-            <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
-            <Badge kind="status">{valueLabels[detail.attendance.status]}</Badge>
+            {(!onSelectionChange || detail.item.decision !== "pending") && (
+              <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
+            )}
+            {(detail.attendance.missed_minutes == null ||
+              detail.attendance.status !== "absent") && (
+              <Badge kind="status">{valueLabels[detail.attendance.status]}</Badge>
+            )}
             <AttendanceDuration
               late={detail.attendance.late_minutes}
               missed={detail.attendance.missed_minutes}
@@ -53,6 +58,7 @@ export function ExcuseHourList({
             )}
           </ValueGroup>
           <DetailList
+            layout="summary"
             items={[
               ...(detail.item.decided_at
                 ? [

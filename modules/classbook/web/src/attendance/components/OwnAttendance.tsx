@@ -55,8 +55,12 @@ export function OwnAttendance({
   } = attendance;
   const canRequest = can("attendance.request");
   return (
-    <Panel stack>
-      <PanelHeader title={t("excuses.newTitle")} description={t("excuses.newDescription")} />
+    <Panel stack className="classbook-request">
+      <PanelHeader
+        variant="page"
+        title={t("excuses.newTitle")}
+        description={t("excuses.newDescription")}
+      />
       <form
         aria-label={t("excuses.newTitle")}
         className="ui-stack"

@@ -56,7 +56,7 @@ export function AttendanceHours<T extends Lesson>({
               </span>
             );
             return (
-              <li key={id} className="excuse-hour-row">
+              <li key={id} className="excuse-hour-row" data-selected={checked || undefined}>
                 {onChange && canSelect(row) ? (
                   <Checkbox
                     label={title}

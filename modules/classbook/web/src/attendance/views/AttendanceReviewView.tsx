@@ -1,4 +1,5 @@
 import {
+  Badge,
   ChoiceGroup,
   DateRangePicker,
   dateLabel,
@@ -59,13 +60,13 @@ export function AttendanceReviewView() {
               ? t("review.resultCount", { students: students.length, lessons: visible.length })
               : undefined
           }
-          actionLayout="inline"
+          actionLayout="fixed"
           actions={<DeadlinePoliciesButton />}
         />
         <FormGrid layout="filters">
           <DateRangePicker
             disabled={locked}
-            label={t("review.period")}
+            aria-label={t("review.period")}
             value={period}
             onChange={setPeriod}
             error={rangeError || undefined}
@@ -75,14 +76,15 @@ export function AttendanceReviewView() {
           <Input
             type="search"
             disabled={locked}
-            label={t("review.search")}
+            aria-label={t("review.search")}
+            placeholder={t("review.search")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
           <Select
             searchable
             disabled={locked || query.isPending || (!groups.length && !group)}
-            label={t("review.group")}
+            aria-label={t("review.group")}
             value={group}
             onValueChange={setGroup}
           >
@@ -95,7 +97,7 @@ export function AttendanceReviewView() {
           </Select>
           <Select
             disabled={locked}
-            label={t("review.deadlineFilter")}
+            aria-label={t("review.deadlineFilter")}
             value={deadline}
             onValueChange={setDeadline}
           >
@@ -147,23 +149,19 @@ export function AttendanceReviewView() {
                     <PaneItem
                       key={row.id}
                       title={row.name}
+                      trailing={
+                        <ValueText>
+                          <span className="sr-only">{t("desk.count")} </span>
+                          {row.records.length}
+                        </ValueText>
+                      }
                       selected={row.id === active?.id}
                       onSelect={() => openStudent(row.id)}
                       disabled={locked}
                     >
-                      <span className="attendance-hint">{row.groups}</span>
-                      <ValueGroup>
-                        {reviewStates.map((state) => {
-                          const count = row.records.filter(
-                            (record) => record.excuse_state === state,
-                          ).length;
-                          return count ? (
-                            <ValueText key={state} tone={reviewStatus[state].tone}>
-                              {t(reviewStatus[state].key)}: {count}
-                            </ValueText>
-                          ) : null;
-                        })}
-                        <span className="attendance-hint">
+                      <span className="student-context">
+                        <span>{row.groups}</span>
+                        <span>
                           {t(
                             filter === "unresolved"
                               ? "review.oldest"
@@ -171,7 +169,21 @@ export function AttendanceReviewView() {
                           )}{" "}
                           {dateLabel(first.starts_at)}
                         </span>
-                      </ValueGroup>
+                      </span>
+                      {filter === "all" && (
+                        <ValueGroup>
+                          {reviewStates.map((state) => {
+                            const count = row.records.filter(
+                              (record) => record.excuse_state === state,
+                            ).length;
+                            return count ? (
+                              <Badge key={state} kind="status" tone={reviewStatus[state].tone}>
+                                {t(reviewStatus[state].key)}: {count}
+                              </Badge>
+                            ) : null;
+                          })}
+                        </ValueGroup>
+                      )}
                     </PaneItem>
                   );
                 })}

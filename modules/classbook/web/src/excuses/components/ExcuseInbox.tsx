@@ -1,5 +1,4 @@
 import {
-  Button,
   EmptyState,
   ErrorState,
   FormGrid,
@@ -11,7 +10,6 @@ import {
   Panel,
   PanelHeader,
   useTranslation,
-  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { useRef } from "react";
@@ -43,7 +41,11 @@ export function ExcuseInbox() {
         <PanelHeader
           variant="page"
           title={moduleI18n.t("classbook:copy.excuseRequestsToProcess")}
-          description={t("excuses.inboxDescription")}
+          description={
+            query.isSuccess
+              ? t("excuses.pendingRequests", { count: query.data.length })
+              : t("excuses.inboxDescription")
+          }
           actions={
             <>
               <MyDelegationsButton />
@@ -51,13 +53,7 @@ export function ExcuseInbox() {
             </>
           }
         />
-        {query.isSuccess && (
-          <ValueGroup>
-            <ValueText tone={query.data.length ? "warning" : "neutral"}>
-              {t("excuses.pendingRequests", { count: query.data.length })}
-            </ValueText>
-          </ValueGroup>
-        )}
+
         <FormGrid layout="filters">
           <Input
             ref={searchRef}
@@ -112,17 +108,11 @@ export function ExcuseInbox() {
                       ? { from: request.starts_at, to: request.ends_at }
                       : undefined
                   }
-                  actions={
-                    <Button
-                      variant="secondary"
-                      aria-label={moduleI18n.t("classbook:copy.processRequest", {
-                        value0: request.student_name,
-                      })}
-                      onClick={() => setSelected(request.id)}
-                    >
-                      {moduleI18n.t("classbook:copy.processRequest2")}
-                    </Button>
-                  }
+                  actions={null}
+                  open={{
+                    label: moduleI18n.t("classbook:copy.processRequest2"),
+                    onClick: () => setSelected(request.id),
+                  }}
                 />
               ))}
             </ul>

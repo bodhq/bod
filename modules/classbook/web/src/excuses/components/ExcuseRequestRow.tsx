@@ -23,6 +23,7 @@ export function ExcuseRequestRow({
   pendingHours,
   period,
   actions,
+  open,
   reasonAsTitle = false,
   showStudent = false,
 }: {
@@ -31,6 +32,7 @@ export function ExcuseRequestRow({
   pendingHours?: number;
   period?: { from: string; to: string };
   actions: ReactNode;
+  open?: { label: string; onClick: () => void };
   reasonAsTitle?: boolean;
   showStudent?: boolean;
 }) {
@@ -47,10 +49,12 @@ export function ExcuseRequestRow({
           ? request.reason || t(request.announced_to ? "notice.label" : "excuses.detailsTitle")
           : studentName
       }
+      open={open}
+      badge={<ExcuseRequestStatus status={request.status} />}
       metadata={
         <>
           <DateText value={request.created_at} label={moduleI18n.t("classbook:copy.submitted")} />
-          <ExcuseRequestStatus status={request.status} />
+
           {showStudent && <ValueText kind="person">{studentName}</ValueText>}
         </>
       }
@@ -82,19 +86,37 @@ export function ExcuseRequestRow({
 
 function ExcuseRequestFrame({
   heading,
+  open,
+  badge,
   metadata,
   reason,
   details,
   actions,
 }: {
   heading: ReactNode;
+  open?: { label: string; onClick: () => void };
+  badge?: ReactNode;
   metadata: ReactNode;
   reason?: ReactNode;
   details?: ReactNode;
   actions: ReactNode;
 }) {
+  if (open && typeof heading === "string")
+    return (
+      <RecordRow
+        open={open}
+        title={heading}
+        badge={badge}
+        metadata={metadata}
+        menu={actions || undefined}
+      >
+        {details}
+        {reason && <p className="excuse-request-reason">{reason}</p>}
+      </RecordRow>
+    );
   return (
     <RecordRow
+      badge={badge}
       title={<span className="excuse-request-title">{heading}</span>}
       metadata={metadata}
       actions={<PanelToolbar compact>{actions}</PanelToolbar>}
