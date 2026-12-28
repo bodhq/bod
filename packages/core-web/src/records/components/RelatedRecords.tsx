@@ -12,7 +12,7 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { SupportingText } from "../../ui/layout/Flow";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
-import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { BackButton } from "../../ui/navigation/BackButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { patchRow } from "../api";
 import { useRecordCatalog } from "../catalog";
@@ -38,14 +38,20 @@ export function RelatedRecords({
   sections,
   bound = {},
   readOnly = false,
+  searchMode = "always",
   createLabel,
+  headerVariant = "section",
   renderSection,
+  renderList,
 }: {
   resourceId: string;
   sections: RelatedSection[];
   bound?: Row;
   readOnly?: boolean;
+  searchMode?: "always" | "multiple";
   createLabel?: string;
+  headerVariant?: "page" | "section";
+  renderList?: (rows: Row[], menu: (row: Row) => ReactNode, open: (row: Row) => void) => ReactNode;
   renderSection?: (section: RelatedSection, parent: Row, readOnly: boolean) => ReactNode;
 }) {
   useModuleTranslation("core");
@@ -67,34 +73,30 @@ export function RelatedRecords({
     readOnly ||
     !!selected?.frozen_at ||
     (selected ? (resource.isLocked?.(selected) ?? false) : false);
+  const open = (row: Row) => {
+    setSelected(row);
+    setTab("");
+  };
   if (!selection || !accessible)
     return (
       <ResourceManager
-        headerVariant="section"
+        headerVariant={headerVariant}
         resource={resource}
+        searchMode={searchMode}
         bound={bound}
         readOnly={readOnly}
-        onOpen={
-          available.length
-            ? (row) => {
-                setSelected(row);
-                setTab("");
-              }
-            : undefined
+        onOpen={accessible ? open : undefined}
+        renderList={
+          accessible && renderList ? (rows, menu) => renderList(rows, menu, open) : undefined
         }
         createLabel={createLabel}
       />
     );
-  const back = (
-    <NavigationButton size="default" onClick={() => setSelected(null)}>
-      {moduleI18n.t("core:copy.backTo")}
-      {resource.title.toLocaleLowerCase(moduleI18n.language)}
-    </NavigationButton>
-  );
+  const back = <BackButton label={resource.title} onClick={() => setSelected(null)} />;
   if (!selected || current.isError)
     return (
       <Panel stack>
-        <PanelHeader title={resource.title} actions={back} />
+        <PanelHeader variant={headerVariant} title={resource.title} actions={back} />
         {current.isError ? (
           <ErrorState error={current.error} onRetry={() => current.refetch()} />
         ) : (
@@ -116,6 +118,7 @@ export function RelatedRecords({
     <section className="ui-stack">
       <Panel stack>
         <PanelHeader
+          variant={headerVariant}
           title={rowLabel(selected)}
           eyebrow={resource.title}
           actions={

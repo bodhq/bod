@@ -32,7 +32,10 @@ export function ResourceManager({
   headerVariant = "page",
   bound = {},
   readOnly = false,
+  searchMode = "always",
   onOpen,
+  onCreate,
+  renderList,
   detailContent,
   detailSelection,
   showDetailAfterSave = false,
@@ -43,8 +46,12 @@ export function ResourceManager({
   headerVariant?: "page" | "section";
   bound?: Row;
   readOnly?: boolean;
+  searchMode?: "always" | "multiple" | "none";
   onOpen?: (row: Row) => void;
+  onCreate?: () => void;
   detailSelection?: DetailSelection;
+  // vlastni seznam zachova detail i povolene akce prostrednictvim nabidky radku
+  renderList?: (rows: Row[], menu: (row: Row) => ReactNode) => ReactNode;
   detailContent?: (row: Row) => ReactNode;
   showDetailAfterSave?: boolean;
   filters?: ReactNode;
@@ -145,7 +152,7 @@ export function ResourceManager({
         (!editor?.row && field.required && field.defaultValue === undefined)) &&
       (!editing || (resource.canEditField?.(editing, field) ?? true)),
   );
-  const renderActions = (row: Row) => {
+  const renderActions = (row: Row, menuOnly = false) => {
     const label = recordLabel(resource, row, format) || resource.title;
     const actions: RowAction[] = [];
     if (resource.parsePatch && !onOpen && !locked(row))
@@ -174,15 +181,14 @@ export function ResourceManager({
             },
           }),
       });
-    return (
-      <RowActions
-        label={label}
-        primary={{
-          label: onOpen ? moduleI18n.t("core:copy.open") : t("copy.detail"),
-          onClick: () => (onOpen ? onOpen(row) : setDetail(row)),
-        }}
-        actions={actions}
-      />
+    const primary = {
+      label: onOpen ? moduleI18n.t("core:copy.open") : t("copy.detail"),
+      onClick: () => (onOpen ? onOpen(row) : setDetail(row)),
+    };
+    return menuOnly ? (
+      <RowActions label={label} actions={[primary, ...actions]} />
+    ) : (
+      <RowActions label={label} primary={primary} actions={actions} />
     );
   };
   return (
@@ -197,7 +203,14 @@ export function ResourceManager({
             (onOpen ? moduleI18n.t("core:copy.openAnItemToManageItsContents") : undefined)
           }
           canCreate={!readOnly}
-          onCreate={() => setEditor({})}
+          onCreate={onCreate ?? (() => setEditor({}))}
+          showSearch={
+            searchMode !== "none" &&
+            (searchMode === "always" ||
+              !!search ||
+              !!query.continuation.hasMore ||
+              (query.data?.length ?? 0) > 1)
+          }
           search={search}
           onSearch={setSearch}
           filters={filters}
@@ -221,13 +234,19 @@ export function ResourceManager({
                         value0: createLabel,
                       })}
               </EmptyState>
+            ) : renderList ? (
+              value.status === "loading" ? (
+                <LoadingState layout="list" />
+              ) : (
+                renderList(rows, (row) => renderActions(row, true))
+              )
             ) : (
               <ResourceCanvas
                 resource={resource}
                 rows={rows}
                 columns={columns}
                 format={format}
-                actions={renderActions}
+                actions={(row) => renderActions(row)}
                 pending={value.status === "loading"}
               />
             )

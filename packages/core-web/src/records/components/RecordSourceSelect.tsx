@@ -13,6 +13,7 @@ import { SelectionButton } from "../../ui/forms/SelectionButton";
 import { Stack } from "../../ui/layout/Flow";
 import { SelectionList } from "../../ui/layout/SelectionList";
 import { LoadMore } from "../../ui/navigation/LoadMore";
+import { useScrollEdges } from "../../ui/navigation/scroll-edges";
 import { searchText } from "../../ui/search";
 
 const chunk = 40;
@@ -44,6 +45,7 @@ function SourceOptionsList<T extends RecordSourceOption>({
   const { t } = useTranslation();
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const listEdges = useScrollEdges(list);
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(chunk);
   const allowed = new Set(sourceIds);
@@ -88,7 +90,7 @@ function SourceOptionsList<T extends RecordSourceOption>({
         />
       )}
       {matches.length ? (
-        <SelectionList ref={list} className="ui-record-options" aria-label={label}>
+        <SelectionList ref={listEdges} className="ui-record-options" aria-label={label}>
           {matches.slice(0, limit).map((row) => {
             const selected = row.sourceId === value;
             return (

@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { FileInput } from "../../ui/forms/FileInput";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { observeScrollEdges } from "../../ui/navigation/scroll-edges";
 import {
   mediaAccept,
   mediaExtensionCount,
@@ -51,7 +52,7 @@ export function AttachmentQueue({
   const { t } = useTranslation();
   if (!files.length) return null;
   return (
-    <ul className="media-queue" aria-label={t("media.attachments")}>
+    <ul ref={observeScrollEdges} className="media-queue" aria-label={t("media.attachments")}>
       {files.map((file) => (
         <li key={mediaFileKey(file)}>
           <LocalAttachment file={file} />
@@ -115,7 +116,6 @@ export function AttachmentPicker({
       <NavigationButton
         size="default"
         className="media-drop"
-        aria-label={label}
         aria-describedby={id}
         title={t("media.accepted", { formats: mediaExtensionCount, limitMiB })}
         onPaste={(event) => {
@@ -151,10 +151,10 @@ export function AttachmentPicker({
           {t(multiple ? "media.dropFiles" : "media.dropFile")}
         </span>
         <span className="media-meta">{t("media.maxSize", { limitMiB })}</span>
-        <span id={id} className="sr-only">
-          {t("media.accepted", { formats: mediaExtensionCount, limitMiB })}
-        </span>
       </NavigationButton>
+      <span id={id} className="sr-only">
+        {t("media.accepted", { formats: mediaExtensionCount, limitMiB })}
+      </span>
       {error && (
         <p className="media-error" role="alert">
           {error}

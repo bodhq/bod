@@ -38,11 +38,14 @@ export function WeekChanges({
           {...props}
           disabled={!lessons?.length || !onChoose}
           size="default"
-          aria-label={label}
+          aria-description={label}
           title={label}
         >
           <CalendarSync size={18} />
-          <span className="schedule-changes-label">{t("board.changes")}</span>
+          <span className="sr-only">{t("board.changes")}</span>
+          <span aria-hidden="true" className="schedule-changes-label">
+            {t("board.changes")}
+          </span>
           <span className="schedule-changes-count">{lessons?.length}</span>
         </NavigationButton>
       )}

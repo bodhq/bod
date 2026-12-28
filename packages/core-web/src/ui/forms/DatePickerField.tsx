@@ -121,12 +121,20 @@ export function DatePickerField({
           className="ui-control ui-select-control ui-date-range-control"
           data-range={compactSummary ? true : undefined}
           disabled={disabled}
-          aria-label={t("copy.labelValue", { label: title, value: summary })}
+          aria-labelledby={compactSummary ? `${id}-title ${id}-summary` : undefined}
+          aria-label={
+            compactSummary ? undefined : t("copy.labelValue", { label: title, value: summary })
+          }
           aria-invalid={Boolean(error)}
           aria-describedby={fieldDescription(id, description, error)}
         >
           <Icon size={18} aria-hidden="true" />
-          <span className="ui-select-value">
+          {compactSummary && (
+            <span hidden id={`${id}-title`}>
+              {t("copy.labelValue", { label: title, value: "" }).trimEnd()}
+            </span>
+          )}
+          <span className="ui-select-value" id={`${id}-summary`}>
             {compactSummary ? (
               <>
                 <span>{summary}</span>

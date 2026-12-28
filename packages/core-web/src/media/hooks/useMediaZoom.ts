@@ -67,6 +67,7 @@ export function useMediaZoom(ready: boolean) {
         ? playMotion(media, [{ transform: start }, { transform: media.style.transform }], "fast")
         : undefined;
       area.classList.toggle("media-zoomed", scale > 1);
+      area.toggleAttribute("data-viewer-space", scale === 1);
       setPercent(Math.round(scale * 100));
     };
 
@@ -111,6 +112,7 @@ export function useMediaZoom(ready: boolean) {
     };
 
     const down = (event: PointerEvent) => {
+      if (event.target === area && scale === 1 && pointers.size === 0) return;
       if (event.button !== 0 || pointers.size >= 2) return;
       // lupa na zakladnim meritku nepotrebuje drzet mys mimo nahled
       if (scale > 1 || event.pointerType !== "mouse") {
@@ -212,6 +214,7 @@ export function useMediaZoom(ready: boolean) {
       motion?.cancel();
       media.style.transform = "";
       area.classList.remove("media-zoomed");
+      area.toggleAttribute("data-viewer-space", true);
       change.current = () => {};
     };
   }, [ready]);

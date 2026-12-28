@@ -13,6 +13,7 @@ import { DataTable } from "../../ui/layout/DataTable";
 import { Stack } from "../../ui/layout/Flow";
 import { Link } from "../../ui/navigation/Link";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { observeScrollEdges } from "../../ui/navigation/scroll-edges";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 import { previewTable } from "../delimited";
@@ -111,7 +112,7 @@ export function AttachmentPreview({
         <div className="media-archive ui-stack">
           <strong>{t("media.archiveContents")}</strong>
           {file.entries.length ? (
-            <ul className="ui-stack">
+            <ul ref={observeScrollEdges} className="ui-stack">
               {file.entries.map((entry) => (
                 <li key={entry.name}>
                   <bdi>{entry.name}</bdi>
@@ -194,8 +195,7 @@ function PreviewDialog({
   return (
     <Dialog
       open
-      size="wide"
-      className="ui-viewer media-dialog"
+      size="viewer"
       title={
         details ? (
           t("media.details")
@@ -238,7 +238,12 @@ function PreviewDialog({
         </>
       }
     >
-      <div className="media-viewer" ref={root} data-gallery={!!gallery || undefined}>
+      <div
+        className="media-viewer"
+        data-viewer-space
+        ref={root}
+        data-gallery={!!gallery || undefined}
+      >
         <div id={detailsId} className="media-details" hidden={!details}>
           <strong dir="auto">{name}</strong>
           {sourceLabel && <p>{sourceLabel}</p>}
@@ -300,7 +305,7 @@ function TextPreview({
         </div>
       )}
       {table && !plain ? (
-        <div className="media-table">
+        <div ref={observeScrollEdges} className="media-table">
           <DataTable<(typeof table.rows)[number]>
             compact
             label={t("media.preview")}
@@ -314,7 +319,11 @@ function TextPreview({
           />
         </div>
       ) : (
-        <pre className="media-text" dir={isMediaSource(type) ? "ltr" : "auto"}>
+        <pre
+          ref={observeScrollEdges}
+          className="media-text"
+          dir={isMediaSource(type) ? "ltr" : "auto"}
+        >
           {text}
         </pre>
       )}

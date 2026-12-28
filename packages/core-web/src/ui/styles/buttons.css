@@ -108,7 +108,9 @@
 
   @supports (transition-behavior: allow-discrete) {
     .ui-button > .ui-button-pending {
-      transition: var(--button-content-motion), display var(--bod-motion-instant) allow-discrete;
+      transition:
+        var(--button-content-motion),
+        display var(--bod-motion-instant) allow-discrete;
     }
   }
 

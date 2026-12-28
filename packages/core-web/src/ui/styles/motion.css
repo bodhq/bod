@@ -195,7 +195,8 @@
     transform: none;
     transition-property: opacity, transform, overlay, display;
     transition-duration:
-      var(--bod-motion-fast), var(--overlay-duration), var(--overlay-duration), var(--overlay-duration);
+      var(--bod-motion-fast), var(--overlay-duration), var(--overlay-duration),
+      var(--overlay-duration);
     transition-timing-function: var(--overlay-easing);
     transition-behavior: allow-discrete;
   }

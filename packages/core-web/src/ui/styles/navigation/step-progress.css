@@ -135,7 +135,9 @@
   .step-progress[data-density="compact"] > li > .step-progress-link {
     --step-inset: max(
       var(--bod-space-1),
-      (var(--field-size) - var(--step-marker-size)) / 2 - var(--step-edge)
+      (var(--field-size) - var(--step-marker-size)) /
+      2 -
+      var(--step-edge)
     );
     gap: var(--bod-space-2);
   }

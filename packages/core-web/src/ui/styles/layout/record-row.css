@@ -1,6 +1,9 @@
 @layer components {
   :is(.ui-group-list, .ui-plain-list, .record-list, .ui-selection-bar) {
-    --record-selection-inset: max(var(--context-inset), calc(var(--control-padding-x) + var(--bod-space-1)));
+    --record-selection-inset: max(
+      var(--context-inset),
+      calc(var(--control-padding-x) + var(--bod-space-1))
+    );
   }
 
   .ui-group-list:empty {
@@ -96,7 +99,8 @@
     flex-wrap: nowrap;
     min-height: calc(
       var(--row-target-size, var(--bod-layout-touch)) +
-      2 * var(--row-highlight-inset, var(--bod-space-1))
+      2 *
+      var(--row-highlight-inset, var(--bod-space-1))
     );
     padding-block: var(--group-gap);
   }
@@ -293,7 +297,9 @@
     }
 
     @media (hover: hover) {
-      &:hover:has(> .ui-record-content > h3 > .checkbox-field .ui-checkbox:not(:checked, :disabled)) {
+      &:hover:has(
+          > .ui-record-content > h3 > .checkbox-field .ui-checkbox:not(:checked, :disabled)
+        ) {
         background-color: var(--surface-row-hover);
       }
     }

@@ -41,6 +41,14 @@ export function ResourceCanvas({
           render: (row) =>
             row[field.name] == null && !resource.getValue?.(field, row) ? (
               <span className="ui-data-table-empty">{t("common.notAvailable")}</span>
+            ) : field.name === "status" ? (
+              <RecordValueContent
+                resource={resource}
+                field={field}
+                row={row}
+                format={format}
+                variant="statusColumn"
+              />
             ) : index === 0 ? (
               format(field, row[field.name], row)
             ) : isTextField(field.name) ? (

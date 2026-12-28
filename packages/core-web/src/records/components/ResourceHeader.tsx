@@ -4,6 +4,7 @@ import type { ResourceDefinition } from "../types";
 import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { CreateButton } from "../../ui/actions/CreateButton";
 import { Input } from "../../ui/forms/Input";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
 import { usePageCommands } from "../../ui/navigation/commands";
 
@@ -15,6 +16,7 @@ export function ResourceHeader({
   description = resource.description,
   canCreate = true,
   onCreate,
+  showSearch = true,
   search = "",
   onSearch,
   filters,
@@ -25,6 +27,7 @@ export function ResourceHeader({
   description?: string;
   canCreate?: boolean;
   onCreate?: () => void;
+  showSearch?: boolean;
   search?: string;
   onSearch?: (value: string) => void;
   filters?: ReactNode;
@@ -45,10 +48,10 @@ export function ResourceHeader({
         ]
       : undefined,
   );
-  const searchField = (
+  const searchField = showSearch && (
     <Input
       type="search"
-      fieldWidth="standard"
+      fieldWidth={filters ? "standard" : undefined}
       label={
         filters ? moduleI18n.t("core:copy.searchResource", { title: resource.title }) : undefined
       }
@@ -79,7 +82,7 @@ export function ResourceHeader({
           {searchField}
         </PanelToolbar>
       ) : (
-        searchField
+        searchField && <FormGrid layout="filters">{searchField}</FormGrid>
       )}
     </div>
   );

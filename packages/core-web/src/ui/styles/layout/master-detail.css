@@ -48,7 +48,8 @@
       position: static;
       max-block-size: none;
       overflow: visible;
-      &:not(:has(.ui-pane-filters)), &[data-docked] {
+      &:not(:has(.ui-pane-filters)),
+      &[data-docked] {
         border: 0;
         padding: 0;
         background: transparent;

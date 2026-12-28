@@ -34,7 +34,12 @@
     > .ui-field:first-child + .ui-field + .ui-field:nth-last-child(1 of .ui-field)
   ) {
     container: filter-trio / inline-size;
-    --field-basis: max((50rem - 2 * var(--surface-inset)) / 3, (100% - 2 * var(--surface-inset)) / 3);
+    --field-basis: max(
+      (50rem - 2 * var(--surface-inset)) /
+      3,
+      (100% - 2 * var(--surface-inset)) /
+      3
+    );
   }
 
   @container filter-trio (width < 50rem) {

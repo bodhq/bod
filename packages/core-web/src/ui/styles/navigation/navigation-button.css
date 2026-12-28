@@ -21,18 +21,18 @@
 
   /* krajni ikona sdili rozmer pole, ze ktereho se pocita i roh obalu */
   :where(
-    .page-actions,
-    .ui-panel-toolbar,
-    .form-actions,
-    .ui-field-actions,
-    .ui-control-surface,
-    .ui-filter-surface,
-    .ui-form-grid,
-    .dialog-heading,
-    .ui-viewer-stepper,
-    .toast-content,
-    .ui-date-range-heading
-  )
+      .page-actions,
+      .ui-panel-toolbar,
+      .form-actions,
+      .ui-field-actions,
+      .ui-control-surface,
+      .ui-filter-surface,
+      .ui-form-grid,
+      .dialog-heading,
+      .ui-viewer-stepper,
+      .toast-content,
+      .ui-date-range-heading
+    )
     > .ui-navigation-button[data-size="icon"] {
     flex-basis: var(--field-size);
     inline-size: var(--field-size);

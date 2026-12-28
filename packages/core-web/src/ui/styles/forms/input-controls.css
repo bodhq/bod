@@ -96,8 +96,10 @@
 
   .ui-password-control > .ui-navigation-button {
     --action-inset: min(
-      var(--bod-space-1) + var(--field-edge),
-      var(--field-radius) - var(--field-edge)
+      var(--bod-space-1) +
+      var(--field-edge),
+      var(--field-radius) -
+      var(--field-edge)
     );
     width: var(--field-action-size);
     height: 100%;

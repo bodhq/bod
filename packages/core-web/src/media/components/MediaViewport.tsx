@@ -90,7 +90,7 @@ export function MediaViewport({
   }, [onZoomSettled, ready, percent, level]);
   return (
     <>
-      <div ref={stage} className="media-stage" data-ready={ready || undefined}>
+      <div ref={stage} data-viewer-space className="media-stage" data-ready={ready || undefined}>
         {children}
       </div>
       <div className="ui-viewer-controls">

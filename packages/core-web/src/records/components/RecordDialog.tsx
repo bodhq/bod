@@ -1,7 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 
 import { useDiscardChanges } from "../../hooks/useDiscardChanges";
-import { TaskPage } from "../../ui/layout/TaskPage";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { RecordForm } from "./RecordForm";
 
@@ -15,8 +14,8 @@ type Props = Omit<ComponentProps<typeof RecordForm>, "onCancel"> & {
   operation?: "record" | "action";
 };
 
-// novy zaznam a rozsahly formular otevri na strance. kratka uprava nebo
-// jednorazova akce nad existujicim zaznamem zustava v dialogu.
+// pro jeden zaznam zustava seznam pod dialogem. pocet poli meni jen sirku.
+// samostatnou plochu vyhrad pruvodcum a hromadne praci.
 export function RecordDialog({
   title,
   description,
@@ -25,7 +24,7 @@ export function RecordDialog({
   children,
   busy = false,
   placeholder,
-  operation = "record",
+  operation: _operation,
   ...props
 }: Props) {
   const [dirty, setDirty] = useState(false);
@@ -50,16 +49,14 @@ export function RecordDialog({
     </>
   );
   const frame = { title, description, onClose: close, busy: pending || busy };
-  if ((!props.editing && operation === "record") || props.fields.length > 6) {
-    return <TaskPage {...frame}>{content}</TaskPage>;
-  }
   return (
     <Dialog
       open
       {...frame}
       dismissOnBackdrop
       showCancel={!!placeholder}
-      size={props.fields.length <= 3 ? "compact" : "standard"}
+      contentKey={placeholder ? "placeholder" : "form"}
+      size={props.fields.length <= 3 ? "compact" : props.fields.length <= 6 ? "standard" : "wide"}
     >
       {content}
     </Dialog>
