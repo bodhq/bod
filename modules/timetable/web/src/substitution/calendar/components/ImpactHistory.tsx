@@ -32,17 +32,20 @@ export function ImpactHistory({
   const query = useQuery(eventImpactQueries.decisions(event, true));
   const [selected, select] = useState<TeachingImpactDecision | null>(null);
   const [offset, setOffset] = useState(0);
-  if (selected)
-    return <RevertImpactForm event={event} decision={selected} onClose={() => select(null)} />;
   const rows = (query.data ?? []).filter(
     (row) => (row.occurrence_id ?? null) === (occurrence ?? null),
   );
   const start = clampPageOffset(offset, rows.length, impactLimits.history);
   return (
     <Panel stack>
-      <PanelHeader title={t("eventImpact.history")} description={t("eventImpact.historyHint")} />
+      <PanelHeader
+        title={t("eventImpact.history")}
+        description={
+          rows.some((row) => row.status === "applied") ? t("eventImpact.historyHint") : undefined
+        }
+      />
       {query.isPending ? (
-        <LoadingState />
+        <LoadingState layout="list" />
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : !rows.length ? (
@@ -87,6 +90,9 @@ export function ImpactHistory({
         total={rows.length}
         onChange={setOffset}
       />
+      {selected && (
+        <RevertImpactForm event={event} decision={selected} onClose={() => select(null)} />
+      )}
     </Panel>
   );
 }

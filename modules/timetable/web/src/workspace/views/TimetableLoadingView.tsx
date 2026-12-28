@@ -25,6 +25,7 @@ import { ScheduleBar } from "../../schedule/components/ScheduleBar";
 import { WeekChanges } from "../../schedule/components/WeekChanges";
 import "../../schedule/workspace.css";
 import { useTimetableNavigation } from "../hooks/useTimetableNavigation";
+import "../visuals.css";
 import { PlannerLoadingView } from "./PlannerLoadingView";
 
 export function TimetableLoadingView() {
@@ -49,7 +50,11 @@ export function TimetableLoadingView() {
   if (mode !== "schedule") {
     return (
       <ModuleLayout title={t("navigation.title")} navigation={tabs} variant="wide">
-        {mode === "manage" && can("timetable.edit") ? <PlannerLoadingView /> : <LoadingState />}
+        {mode === "manage" && can("timetable.edit") ? (
+          <PlannerLoadingView />
+        ) : (
+          <LoadingState layout="list" />
+        )}
       </ModuleLayout>
     );
   }

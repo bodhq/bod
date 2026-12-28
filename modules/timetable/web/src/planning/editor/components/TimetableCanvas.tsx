@@ -227,6 +227,13 @@ export function TimetableCanvas({
       }
       description={description}
       {...canvasGrid(days, slots, i18n.resolvedLanguage)}
+      blockKey={(day, period) => {
+        const cell = cells.get([day.id, period.id].join(":"));
+        const entry = cell?.length === 1 ? cell[0] : undefined;
+        return entry?.teaching_assignment_id
+          ? JSON.stringify([entry.teaching_assignment_id, entry.room_id])
+          : undefined;
+      }}
       renderCell={(day, period) => {
         const index = Number(day.id) - 1;
         const slot = { id: period.id, position: period.position };

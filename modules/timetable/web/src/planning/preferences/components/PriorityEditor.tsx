@@ -6,8 +6,8 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
+  DetailSection,
   Dialog,
-  DisclosureSummary,
   ErrorState,
   FormActions,
   FormGrid,
@@ -16,6 +16,7 @@ import {
   SettingRow,
   SettingsList,
   Stack,
+  SupportingText,
   SwitchField,
   TimePicker,
   useConfirm,
@@ -27,10 +28,12 @@ import { useId, useState } from "react";
 import { dayName } from "../daily-ends";
 import { usePriorityEditor } from "../hooks/usePriorityEditor";
 import { DailyEndEditor } from "./DailyEndEditor";
+import { RuleVisual } from "./RuleVisual";
 
 export function PriorityEditor({
   code,
   current,
+  slots,
   definition,
   version,
   teachers,
@@ -41,6 +44,7 @@ export function PriorityEditor({
 }: {
   code: PreferenceCode;
   current?: Row;
+  slots: Row[];
   definition: PreferenceDefault;
   version: Row;
   teachers: Record<string, string>;
@@ -311,13 +315,12 @@ export function PriorityEditor({
             <>
               {number("max_gaps", 0, 30)}
               {"student_weight" in definition.parameters && parameters.scope !== "teacher" && (
-                <details>
-                  <DisclosureSummary>{t("priority.studentGapImportance")}</DisclosureSummary>
+                <DetailSection title={t("priority.studentGapImportance")}>
                   <Stack>
-                    <p>{t("priority.studentGapHint")}</p>
+                    <SupportingText>{t("priority.studentGapHint")}</SupportingText>
                     {number("student_weight", 1, 1000)}
                   </Stack>
-                </details>
+                </DetailSection>
               )}
             </>
           )}
@@ -414,6 +417,24 @@ export function PriorityEditor({
             </>
           )}
         </SettingsList>
+        {Number(model.weight) > 0 &&
+          !invalidWindow &&
+          !missing &&
+          [
+            "lunch_break",
+            "avoid_late_ends",
+            "teaching_time",
+            "teacher_time",
+            "spread_subjects",
+            "minimize_gaps",
+          ].includes(code) && (
+            <RuleVisual
+              code={code}
+              parameters={parameters}
+              slots={slots}
+              roomName={(id) => rooms[id] ?? t("priority.selectedRoom")}
+            />
+          )}
         {invalidWindow && (
           <ErrorState
             message={t(
@@ -422,9 +443,9 @@ export function PriorityEditor({
           />
         )}
         {save.isError && <ErrorState error={save.error} />}
-        <FormActions
-          status={
-            version.status === "draft" && (
+        {version.status === "draft" && (
+          <FormActions
+            status={
               <Button
                 type="button"
                 size="sm"
@@ -434,17 +455,15 @@ export function PriorityEditor({
               >
                 {t("priority.restoreDefaults")}
               </Button>
-            )
-          }
-          form={formId}
-          onCancel={close}
-          pending={save.isPending}
-          dirty={dirty}
-          disabled={
-            (!dirty && !!current) || !!missing || invalidWindow || version.status !== "draft"
-          }
-          submitLabel={t(code === "lunch_break" ? "priority.saveRule" : "priority.save")}
-        />
+            }
+            form={formId}
+            onCancel={close}
+            pending={save.isPending}
+            dirty={dirty}
+            disabled={(!dirty && !!current) || !!missing || invalidWindow}
+            submitLabel={t(code === "lunch_break" ? "priority.saveRule" : "priority.save")}
+          />
+        )}
       </form>
     </Dialog>
   );

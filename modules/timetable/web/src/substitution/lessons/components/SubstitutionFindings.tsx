@@ -1,6 +1,13 @@
 import type { SubstitutionPreview } from "@bod/api-client/types.gen";
 
-import { DisclosureSummary, dateLabel, ItemTitle, Stack, useTranslation } from "@bod/core";
+import {
+  DisclosureSummary,
+  dateLabel,
+  ItemTitle,
+  Stack,
+  SupportingText,
+  useTranslation,
+} from "@bod/core";
 
 import { PlanningIssues } from "../../../planning/analysis/components/PlanningIssues";
 
@@ -38,7 +45,7 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
       {!!existingErrors.length && (
         <Stack>
           <ItemTitle>{t("substitute.existingErrors")}</ItemTitle>
-          <p>{t("substitute.existingErrorsHint")}</p>
+          <SupportingText>{t("substitute.existingErrorsHint")}</SupportingText>
           <PlanningIssues issues={existingErrors} />
         </Stack>
       )}
@@ -48,7 +55,7 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
             {t("substitute.existingFindings", { count: existingWarnings.length })}
           </DisclosureSummary>
           <Stack>
-            <p>{t("substitute.existingFindingsHint")}</p>
+            <SupportingText>{t("substitute.existingFindingsHint")}</SupportingText>
             <PlanningIssues issues={existingWarnings} />
           </Stack>
         </details>

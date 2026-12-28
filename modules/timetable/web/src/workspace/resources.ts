@@ -441,12 +441,12 @@ export const resources: ResourceDefinition[] = [
     permission: "timetable.edit",
     keys: ["id"],
     fields: [
-      field("description", { namespace: "timetable", key: "copy.description" }, "string", {
-        nullable: true,
-      }),
       field("name", { namespace: "timetable", key: "copy.name" }, "string", {
         required: true,
         maxLength: 100,
+      }),
+      field("description", { namespace: "timetable", key: "copy.description" }, "string", {
+        nullable: true,
       }),
     ],
     readFields: [

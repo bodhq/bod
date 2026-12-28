@@ -5,6 +5,7 @@ import {
   addDays,
   Button,
   ChoiceGroup,
+  ClearFiltersButton,
   DataTable,
   DateRangePicker,
   DateText,
@@ -12,6 +13,7 @@ import {
   EmptyState,
   ErrorState,
   FormGrid,
+  InfoButton,
   LoadingState,
   LoadMore,
   MoreRows,
@@ -21,6 +23,7 @@ import {
   RecordRow,
   Select,
   Stack,
+  SupportingText,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -42,6 +45,13 @@ import { PlanningIssues } from "../components/PlanningIssues";
 import { PlanningRules } from "../components/PlanningRules";
 import { metricIdentity, useAnalysisReturn } from "../hooks/useAnalysisReturn";
 import { useTimetableAnalysis } from "../hooks/useTimetableAnalysis";
+
+const readinessStatuses = [
+  "proven_shortage",
+  "incomplete",
+  "not_proven",
+  "verified_bound",
+] as const;
 
 type Model = ReturnType<typeof useTimetableAnalysis>;
 
@@ -105,48 +115,32 @@ export function TimetableAnalysis({
   };
   const content = (
     <Stack>
-      <ViewSwitcher
-        label={t("analysis.view")}
-        value={m.view}
-        onChange={m.setView}
-        items={[
-          { id: "metrics", title: t("analysis.metrics"), icon: ChartNoAxesCombined },
-          { id: "readiness", title: t("analysis.readiness"), icon: ClipboardCheck },
-        ]}
-      />
+      <div className="timetable-navigation">
+        <ViewSwitcher
+          label={t("analysis.view")}
+          value={m.view}
+          onChange={m.setView}
+          items={[
+            { id: "metrics", title: t("analysis.metrics"), icon: ChartNoAxesCombined },
+            { id: "readiness", title: t("analysis.readiness"), icon: ClipboardCheck },
+          ]}
+        />
+      </div>
       {m.view === "metrics" ? (
         <>
-          <ViewSwitcher
-            label={t("analysis.metricView")}
-            value={m.metricView}
-            onChange={m.setMetricView}
-            items={[
-              { id: "summary", title: t("analysis.summary") },
-              ...(m.entity !== "room"
-                ? [
-                    { id: "gaps", title: t("analysis.gaps") },
-                    { id: "day_span", title: t("analysis.daySpanView") },
-                  ]
-                : []),
-              { id: "cycle_workload_coverage", title: t("analysis.coverageView") },
-              { id: "room_utilization", title: t("analysis.room_utilization") },
-              { id: "all", title: t("analysis.allMetrics") },
-            ]}
-          />
-          {m.dailyMetric && m.entity === "school" && (
-            <ChoiceGroup
-              variant="filter"
-              label={t("analysis.audience")}
-              value={m.metricEntity}
-              onChange={m.setAudience}
-              options={[
-                { value: "teacher", label: t("analysis.teachers") },
-                { value: "student", label: t("analysis.students") },
-              ]}
-            />
-          )}
-          {m.dailyMetric && <p>{t("analysis.dailyHint")}</p>}
           <FormGrid layout="filters">
+            <Select
+              label={t("analysis.metricView")}
+              value={m.metricView}
+              onValueChange={m.setMetricView}
+            >
+              <option value="summary">{t("analysis.summary")}</option>
+              {m.entity !== "room" && <option value="gaps">{t("analysis.gaps")}</option>}
+              {m.entity !== "room" && <option value="day_span">{t("analysis.daySpanView")}</option>}
+              <option value="cycle_workload_coverage">{t("analysis.coverageView")}</option>
+              <option value="room_utilization">{t("analysis.room_utilization")}</option>
+              <option value="all">{t("analysis.allMetrics")}</option>
+            </Select>
             <DateRangePicker
               label={t("analysis.period")}
               value={m.period}
@@ -189,6 +183,19 @@ export function TimetableAnalysis({
               </Select>
             )}
           </FormGrid>
+          {m.dailyMetric && m.entity === "school" && (
+            <ChoiceGroup
+              variant="filter"
+              label={t("analysis.audience")}
+              value={m.metricEntity}
+              onChange={m.setAudience}
+              options={[
+                { value: "teacher", label: t("analysis.teachers") },
+                { value: "student", label: t("analysis.students") },
+              ]}
+            />
+          )}
+          {m.dailyMetric && <SupportingText>{t("analysis.dailyHint")}</SupportingText>}
           {m.overview.error ? (
             <ErrorState error={m.overview.error} onRetry={m.overview.retry} />
           ) : m.planning.errors.length ? (
@@ -196,25 +203,33 @@ export function TimetableAnalysis({
           ) : m.entity !== "school" && !m.entityId ? (
             <EmptyState title={t("analysis.scopeHint")} />
           ) : !m.valid ? null : m.analysis.isPending ? (
-            <LoadingState>{t("analysis.loading")}</LoadingState>
+            <LoadingState layout="list">{t("analysis.loading")}</LoadingState>
           ) : m.analysis.isError ? (
             <ErrorState error={m.analysis.error} onRetry={m.analysis.refetch} />
           ) : (
             m.analysis.data && (
               <>
-                <div className="page-actions">
-                  <ValueText tone={m.analysis.data.complete ? "neutral" : "warning"}>
-                    {t(m.analysis.data.complete ? "analysis.complete" : "analysis.incomplete")}
-                  </ValueText>
-                  <Button variant="secondary" onClick={() => setDetails("info")}>
-                    {t("analysis.explain")}
-                  </Button>
-                  {!!m.analysis.data.total_issues && (
-                    <NavigationButton size="default" onClick={() => setDetails("issues")}>
-                      {t("analysis.openFindingList", { count: m.analysis.data.total_issues })}
-                    </NavigationButton>
-                  )}
-                </div>
+                <PanelHeader
+                  level="h3"
+                  title={
+                    <ValueText tone={m.analysis.data.complete ? "neutral" : "warning"}>
+                      {t(m.analysis.data.complete ? "analysis.complete" : "analysis.incomplete")}
+                    </ValueText>
+                  }
+                  actions={
+                    <>
+                      <InfoButton
+                        label={t("analysis.explainShort")}
+                        onClick={() => setDetails("info")}
+                      />
+                      {!!m.analysis.data.total_issues && (
+                        <NavigationButton size="default" onClick={() => setDetails("issues")}>
+                          {t("analysis.openFindingList", { count: m.analysis.data.total_issues })}
+                        </NavigationButton>
+                      )}
+                    </>
+                  }
+                />
                 {origin.source && origin.missing && !origin.metric && (
                   <p role="status">{t("analysis.sourceChanged")}</p>
                 )}
@@ -293,23 +308,26 @@ export function TimetableAnalysis({
         </>
       ) : (
         <>
-          <p>{t("analysis.readinessHint")}</p>
-          <ChoiceGroup
-            variant="filter"
+          <SupportingText>{t("analysis.readinessHint")}</SupportingText>
+          <Select
             label={t("analysis.findingStatus")}
             value={m.readinessFilters.status ?? ""}
-            onChange={(value) =>
-              m.setReadinessFilters({ ...m.readinessFilters, status: value || undefined })
+            onValueChange={(value) =>
+              m.setReadinessFilters({
+                ...m.readinessFilters,
+                status: readinessStatuses.find((status) => status === value),
+              })
             }
-            options={[
-              { value: "", label: t("analysis.allFindings") },
-              ...(["proven_shortage", "incomplete", "not_proven", "verified_bound"] as const).map(
-                (value) => ({ value, label: t(`analysis.${value}`) }),
-              ),
-            ]}
-          />
+          >
+            <option value="">{t("analysis.allFindings")}</option>
+            {readinessStatuses.map((value) => (
+              <option key={value} value={value}>
+                {t(`analysis.${value}`)}
+              </option>
+            ))}
+          </Select>
           {m.readiness.isPending ? (
-            <LoadingState>{t("analysis.loading")}</LoadingState>
+            <LoadingState layout="list">{t("analysis.loading")}</LoadingState>
           ) : m.readiness.isError ? (
             <ErrorState error={m.readiness.error} onRetry={m.readiness.refetch} />
           ) : (
@@ -327,7 +345,20 @@ export function TimetableAnalysis({
                   </ValueText>
                 </ValueGroup>
                 {!m.readiness.data.findings.length ? (
-                  <EmptyState title={t("analysis.readinessEmpty")} />
+                  <EmptyState
+                    title={t("analysis.readinessEmpty")}
+                    action={
+                      m.readinessFilters.status && (
+                        <ClearFiltersButton
+                          onClick={() =>
+                            m.setReadinessFilters({ ...m.readinessFilters, status: undefined })
+                          }
+                        >
+                          {t("analysis.allFindings")}
+                        </ClearFiltersButton>
+                      )
+                    }
+                  />
                 ) : (
                   <ul className="ui-plain-list">
                     {m.readiness.data.findings.map((finding) => (
@@ -441,13 +472,13 @@ export function TimetableAnalysis({
             setDetails(null);
           }}
           showCancel
-          size="wide"
+          size={details === "info" ? "standard" : "wide"}
         >
           <Stack>
             {details === "info" ? (
               <>
                 <p>{t("analysis.penalty", { value: number(m.analysis.data.soft_penalty) })}</p>
-                <p>{t("analysis.scoreHint")}</p>
+                <SupportingText>{t("analysis.scoreHint")}</SupportingText>
                 <PlanningRules
                   checked={m.analysis.data.scope.rules}
                   unsupported={m.analysis.data.scope.unsupported_rules}
@@ -518,7 +549,7 @@ export function TimetableAnalysis({
   );
   return embedded ? (
     <Panel stack>
-      <PanelHeader title={t("analysis.open")} />
+      <PanelHeader variant="page" title={t("analysis.open")} />
       {content}
     </Panel>
   ) : (

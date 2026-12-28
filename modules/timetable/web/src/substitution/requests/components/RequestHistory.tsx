@@ -2,6 +2,7 @@ import type { useTeacherRequests } from "../hooks/useTeacherRequests";
 
 import {
   BackButton,
+  Badge,
   Button,
   DateText,
   EmptyState,
@@ -13,7 +14,6 @@ import {
   RecordRow,
   useConfirm,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 
 import { RequestChangeSummary } from "./RequestChangeSummary";
@@ -32,7 +32,7 @@ export function RequestHistory({
       <div className="ui-master-detail-compact">
         <BackButton label={t("requests.new")} data-pane-focus onClick={onBack} />
       </div>
-      <PanelHeader title={t("requests.sent")} description={t("requests.historyHint")} />
+      <PanelHeader level="h3" title={t("requests.sent")} description={t("requests.historyHint")} />
       {m.requests.isPending ? (
         <LoadingState>{t("review.loading")}</LoadingState>
       ) : m.requests.isError ? (
@@ -49,8 +49,8 @@ export function RequestHistory({
                 metadata={
                   <>
                     <DateText value={request.created_at} />
-                    <ValueText
-                      emphasis
+                    <Badge
+                      kind="status"
                       tone={
                         request.status === "proposed"
                           ? "warning"
@@ -60,7 +60,7 @@ export function RequestHistory({
                       }
                     >
                       {t(`substitute.${request.status}`)}
-                    </ValueText>
+                    </Badge>
                   </>
                 }
                 actions={

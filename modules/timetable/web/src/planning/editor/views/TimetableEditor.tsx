@@ -18,6 +18,7 @@ import {
   rowLabel,
   Skeleton,
   Stack,
+  SupportingText,
   useQueryValue,
   useTranslation,
   ValueText,
@@ -26,7 +27,6 @@ import {
 } from "@bod/core";
 import {
   ArrowLeftRight,
-  ClipboardCheck,
   Ellipsis,
   Maximize2,
   Minimize2,
@@ -64,14 +64,25 @@ import { useLessonDrag } from "../hooks/useLessonDrag";
 import { useLessonSwap } from "../hooks/useLessonSwap";
 import { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-function EditorWorkbench({ pane, children }: { pane: "calendar" | "work"; children: ReactNode }) {
+function EditorWorkbench({
+  pane,
+  children,
+  scope,
+}: {
+  pane: "calendar" | "work";
+  children: ReactNode;
+  scope: ReactNode;
+}) {
   const { containerRef, fitsSidebar } = useTimetableLayout();
   return (
-    <div ref={containerRef} className="planner-assembly">
-      <div className="planner-workbench" data-pane={fitsSidebar ? undefined : pane}>
-        {children}
+    <>
+      {scope}
+      <div ref={containerRef} className="planner-assembly">
+        <div className="planner-workbench" data-pane={fitsSidebar ? undefined : pane}>
+          {children}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -167,14 +178,27 @@ export function TimetableEditor({
   } = studio;
   if (data.loading) {
     if (mode !== "edit" || workspace !== "manual")
-      return <LoadingState>{t("studio.loading")}</LoadingState>;
+      return <LoadingState layout="detail">{t("studio.loading")}</LoadingState>;
     const grid = canvasGrid(studio.days, slots, moduleI18n.resolvedLanguage);
     return (
       <LoadingState
         placeholder={
           <div className="planner-editor" data-workspace="manual">
-            <EditorWorkbench pane={pane}>
+            <EditorWorkbench
+              pane={pane}
+              scope={
+                <div className="planner-scope ui-filter-surface" data-cycle>
+                  <Skeleton variant="control" />
+                  <Skeleton variant="control" />
+                  <Skeleton variant="control" />
+                  <div className="planner-scope-actions">
+                    <Skeleton variant="control" />
+                  </div>
+                </div>
+              }
+            >
               <Panel
+                scrollable
                 className="planner-side ui-context-pane ui-stack"
                 data-compact="true"
                 data-sticky
@@ -191,6 +215,11 @@ export function TimetableEditor({
                 <TimetableGrid
                   compact
                   pending
+                  actions={
+                    <div className="planner-canvas-actions">
+                      <Skeleton variant="control" />
+                    </div>
+                  }
                   label={t("studio.canvas")}
                   days={grid.days}
                   periods={slots.length ? grid.periods : []}
@@ -309,17 +338,18 @@ export function TimetableEditor({
       )}
       {!planning.loading && !planning.membershipAvailable && (
         <Panel as="div">
-          <p className="text-xs text-(--color-warning)">
+          <SupportingText tone="warning">
             {moduleI18n.t("timetable:copy.studentOverlapsBetweenGroups")}{" "}
             {planning.loading
               ? moduleI18n.t("timetable:copy.areLoading")
               : moduleI18n.t("timetable:copy.areUnverifiedBecauseGroupMembershipIsUnavailable")}
             {moduleI18n.t("timetable:copy.teachersIdenticalGroupsAndOccupiedRoomsAre")}
-          </p>
+          </SupportingText>
         </Panel>
       )}
       {(mode === "review" || showChecks) && (
         <PublicationChecks
+          key={String(version.id)}
           onPrepare={onPrepare}
           model={studio}
           onEdit={onEdit}
@@ -337,9 +367,8 @@ export function TimetableEditor({
         >
           {moduleI18n.t("timetable:copy.addTheWeekCycleAndBellSchedule")}
           {onPrepare && (
-            <Button variant="secondary" onClick={() => onPrepare(!week ? "cycle" : "setup")}>
-              {moduleI18n.t("timetable:copy.complete")}
-              {!week ? t("studio.week") : t("copy.bellSchedule")}
+            <Button onClick={() => onPrepare(!week ? "cycle" : "setup")}>
+              {t(!week ? "planner.complete.cycle" : "planner.complete.setup")}
             </Button>
           )}
         </EmptyState>
@@ -355,6 +384,7 @@ export function TimetableEditor({
         />
       ) : (
         <EditorWorkbench
+          scope={<EditorScope model={studio} />}
           pane={
             screen.active && !screen.panel
               ? "calendar"
@@ -364,17 +394,18 @@ export function TimetableEditor({
           }
         >
           <Panel
+            scrollable
             className="planner-side ui-context-pane ui-stack"
             data-compact="true"
             data-sticky
             padded={false}
             inert={screen.active && !screen.panel}
           >
-            <EditorScope model={studio} />
             {(studio.visibleAssignments.length > 0 || swap.active) && (
               <div className="planner-pane-switch" ref={paneSwitch}>
                 <ChoiceGroup
                   variant="filter"
+                  stretch
                   label={t("studio.canvas")}
                   value={pane}
                   onChange={setPane}
@@ -408,7 +439,7 @@ export function TimetableEditor({
                   <Stack spacing="related">
                     <strong>{t("commands.swap")}</strong>
 
-                    <p>{t("commands.swapHint")}</p>
+                    <SupportingText>{t("commands.swapHint")}</SupportingText>
                     {swap.source && context.membershipAvailable && (groupId || teacherId) && (
                       <p>{t("swap.warning")}</p>
                     )}
@@ -423,7 +454,6 @@ export function TimetableEditor({
                 ) : (
                   <TeachingBacklog drag={drag} model={studio} onChoose={showCalendar} />
                 ))}
-              <TimetableGuide />
             </div>
           </Panel>
           <div className="planner-canvas-pane" ref={calendar}>
@@ -495,6 +525,7 @@ export function TimetableEditor({
                         </div>
                       )}
                       <div className="planner-edit-actions">
+                        <TimetableGuide compact />
                         <PlanningLunch
                           model={studio}
                           onRules={onPrepare ? () => onPrepare("preferences") : undefined}
@@ -532,11 +563,6 @@ export function TimetableEditor({
                             </span>
                           </NavigationButton>
                         )}
-                        {!writable && canClone && cloneAction && (
-                          <Button onClick={() => setWorkflowId("clone")}>
-                            {cloneAction.title}
-                          </Button>
-                        )}
                         {versionActions.length > 0 && (
                           <ActionDropdown
                             label={t("studio.versionActions")}
@@ -570,18 +596,33 @@ export function TimetableEditor({
                             )}
                           </ActionDropdown>
                         )}
-                        {onReview && (
-                          <Button
-                            onClick={onReview}
-                            aria-label={t("studio.review")}
-                            title={t("studio.review")}
-                          >
-                            <span className="planner-tool-icon">
-                              <ClipboardCheck size={18} />
-                            </span>
-                            <span className="planner-tool-label">{t("studio.review")}</span>
-                            <span className="planner-tool-short">{t("studio.shortReview")}</span>
-                          </Button>
+                        {((!writable && canClone) || onReview) && (
+                          <div className="planner-edit-steps">
+                            {!writable && canClone && cloneAction && (
+                              <Button
+                                title={cloneAction.title}
+                                onClick={() => setWorkflowId("clone")}
+                              >
+                                <span className="planner-clone-label">{cloneAction.title}</span>
+                                <span className="planner-clone-short">
+                                  {t("studio.shortClone")}
+                                </span>
+                              </Button>
+                            )}
+                            {onReview && (
+                              <Button
+                                variant={!writable && canClone ? "secondary" : "primary"}
+                                onClick={onReview}
+                                aria-label={t("studio.review")}
+                                title={t("studio.review")}
+                              >
+                                <span className="planner-tool-label">{t("studio.review")}</span>
+                                <span className="planner-tool-short">
+                                  {t("studio.shortReview")}
+                                </span>
+                              </Button>
+                            )}
+                          </div>
                         )}
                       </div>
                     </>
@@ -704,10 +745,7 @@ export function TimetableEditor({
       )}
       {generating && (
         <TimetableGeneration
-          onCopy={() => {
-            setWorkspace("manual");
-            setWorkflowId("clone");
-          }}
+          onCopy={canClone ? () => setWorkflowId("clone") : undefined}
           model={studio}
           onClose={() => setWorkspace("manual")}
           onReview={onReview}

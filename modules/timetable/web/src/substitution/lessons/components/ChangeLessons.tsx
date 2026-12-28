@@ -3,7 +3,7 @@ import {
   ChoiceGroup,
   CommandForm,
   DatePicker,
-  DisclosureSummary,
+  DetailSection,
   dateLabel,
   ErrorState,
   FormGrid,
@@ -124,16 +124,13 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
         </Stack>
       )}
       {!props.original && lessons.length > 1 && (
-        <details open={lessons.length <= 3}>
-          <DisclosureSummary>
-            {t("substitute.batchScope", { count: lessons.length })}
-          </DisclosureSummary>
+        <DetailSection title={t("substitute.batchScope", { count: lessons.length })}>
           <ul className="ui-stack" data-compact="true">
             {lessons.map((lesson) => (
               <li key={substitutionLessonKey(lesson)}>{lessonLabel(lesson)}</li>
             ))}
           </ul>
-        </details>
+        </DetailSection>
       )}
       {!props.original && first && lessons.length === 1 && (
         <>

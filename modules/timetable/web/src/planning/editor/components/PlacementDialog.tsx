@@ -2,8 +2,8 @@ import type { Row } from "@bod/core";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
+  DetailSection,
   Dialog,
-  DisclosureSummary,
   ErrorState,
   FormActions,
   Select,
@@ -219,10 +219,7 @@ export function PlacementDialog({
           onChange={setRoomId}
         />
         {!!peers.length && (
-          <details>
-            <DisclosureSummary>
-              {t("placement.otherRooms", { count: peers.length })}
-            </DisclosureSummary>
+          <DetailSection title={t("placement.otherRooms", { count: peers.length })}>
             <Stack>
               {peers.map((peer) => (
                 <PlacementRoomSelect
@@ -247,7 +244,7 @@ export function PlacementDialog({
                 />
               ))}
             </Stack>
-          </details>
+          </DetailSection>
         )}
         {!context.membershipAvailable && (
           <div className="ui-stack" role="status">
@@ -263,7 +260,7 @@ export function PlacementDialog({
               {t("placement.conflicts")}
             </ValueText>
             <PlacementIssues issues={issues} />
-            <p className="mt-2 text-xs">{t("placement.conflictHint")}</p>
+            <SupportingText>{t("placement.conflictHint")}</SupportingText>
           </div>
         )}
         {advice.map((item) => (

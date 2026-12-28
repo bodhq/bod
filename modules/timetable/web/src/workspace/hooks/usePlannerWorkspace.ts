@@ -16,7 +16,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { preparationGroup, sections } from "../planner-navigation";
+import { preparationGroup, sections, usesPlannerVersion } from "../planner-navigation";
 import { usePlannerStep } from "./usePlannerStep";
 
 export function usePlannerWorkspace({
@@ -70,7 +70,7 @@ export function usePlannerWorkspace({
   const versions = useQuery({
     ...recordQueries.all(getResource("timetable_versions")),
     enabled:
-      ["versions", "preferences", "review"].includes(step) ||
+      usesPlannerVersion(step) ||
       (step === "prepare" && !!plan?.frozen_at && can("timetable.edit")),
   });
   const availableVersions = (versions.data ?? []).filter(
@@ -151,6 +151,11 @@ export function usePlannerWorkspace({
         plan: activePlanId,
         version: String(created.id),
         tab: "timetable_entries",
+        workspace: "manual",
+        placement: "",
+        generationRun: "",
+        canvasFocus: "",
+        rule: "",
       });
       setCreatingVersion(false);
     },

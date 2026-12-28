@@ -1,6 +1,6 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { Button, DateText, Stack, timeLabel, useTranslation } from "@bod/core";
+import { Button, DateText, Stack, SupportingText, timeLabel, useTranslation } from "@bod/core";
 
 import { lessonChangeLimit } from "../../api";
 import { substitutionLessonKey } from "../model";
@@ -21,7 +21,7 @@ export function BlockCorrection({
   const { t } = useTranslation("timetable");
   return (
     <Stack spacing="compact">
-      {!consecutive && <p>{t("substitute.blockHint")}</p>}
+      {!consecutive && <SupportingText>{t("substitute.blockHint")}</SupportingText>}
       {missing.length > 0 && (
         <>
           <strong>{t("substitute.outsideSelection")}</strong>

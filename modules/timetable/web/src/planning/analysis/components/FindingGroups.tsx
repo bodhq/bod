@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 
-import { Button, clampPageOffset, MoreRows, PanelHeader, useTranslation } from "@bod/core";
+import {
+  clampPageOffset,
+  MoreRows,
+  NavigationButton,
+  PanelHeader,
+  useTranslation,
+} from "@bod/core";
 import { useId, useState } from "react";
 
 type FindingGroup<T> = {
@@ -45,8 +51,8 @@ export function FindingGroups<T>({
                 <>
                   {status}
                   {action}
-                  <Button
-                    variant="secondary"
+                  <NavigationButton
+                    size="default"
                     aria-expanded={open}
                     aria-controls={contentId}
                     onClick={() => {
@@ -55,7 +61,7 @@ export function FindingGroups<T>({
                     }}
                   >
                     {t(open ? "analysis.hideFindings" : "analysis.showFindings")}
-                  </Button>
+                  </NavigationButton>
                 </>
               }
             />

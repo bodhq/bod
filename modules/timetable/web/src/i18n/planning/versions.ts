@@ -36,7 +36,10 @@ export const cs = {
   "snapshots.needSecond": "Pro porovnání uložte ještě druhý stav nebo vyberte jinou variantu.",
   "snapshots.before": "Původní snímek",
   "snapshots.after": "Nový snímek",
-  "snapshots.empty": "Nejdřív uložte snímek vybrané varianty.",
+  "snapshots.readOnly":
+    "Pro porovnání potřebujete dva uložené snímky. O jejich vytvoření požádejte rozvrháře.",
+  "snapshots.empty":
+    "Uložte výchozí stav. Po úpravě rozvrhu sem přijďte uložit druhý snímek a uvidíte, koho se změny týkají.",
   "snapshots.limited":
     "Snímky nemají úplné vazby nebo srovnatelné skórování. Rozdíly nepředstavují úplné hodnocení kvality.",
   "snapshots.metrics": "Rozdíly ukazatelů",
@@ -212,7 +215,10 @@ export const en = {
   "snapshots.needSecond": "Save a second snapshot or choose another version to compare.",
   "snapshots.before": "Before snapshot",
   "snapshots.after": "After snapshot",
-  "snapshots.empty": "Capture a snapshot of the selected version first.",
+  "snapshots.readOnly":
+    "Comparison requires two saved snapshots. Ask a timetable editor to capture them.",
+  "snapshots.empty":
+    "Capture the starting point. After editing the timetable, return here to capture a second snapshot and see who is affected.",
   "snapshots.limited":
     "These snapshots lack complete lineage or comparable scoring. The differences are not a complete quality assessment.",
   "snapshots.metrics": "Metric differences",

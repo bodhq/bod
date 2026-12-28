@@ -31,14 +31,9 @@ export function useLessonList(
       needs: all.filter(needsSubstitution),
     };
   }, [lessons, search]);
-  const [filter, setMode] = useState<keyof typeof lists | "selected">(() =>
-    lessons.some(needsSubstitution) ? "needs" : "all",
-  );
-  const mode = focus
-    ? ("focus" as const)
-    : filter === "selected" && !chosen.length
-      ? ("all" as const)
-      : filter;
+  const [requested, setMode] = useState<keyof typeof lists | "selected">();
+  const filter = requested ?? (lessons.some(needsSubstitution) ? "needs" : "all");
+  const mode = focus ? ("focus" as const) : filter;
   const [page, setPage] = useState({ scope: "", offset: 0 });
   const matching =
     mode === "focus"

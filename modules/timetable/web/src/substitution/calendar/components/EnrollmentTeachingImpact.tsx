@@ -12,6 +12,7 @@ import {
   LoadMore,
   RecordRow,
   Stack,
+  SupportingText,
   usePageSeries,
   usePermissions,
   useReferenceNames,
@@ -66,7 +67,7 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
   return (
     <DetailSection title={t("eventImpact.enrollmentTitle")}>
       <Stack>
-        <p>{t("eventImpact.enrollmentHint")}</p>
+        <SupportingText>{t("eventImpact.enrollmentHint")}</SupportingText>
         {disabled ? (
           <p role="status">{t("eventImpact.refreshEnrollment")}</p>
         ) : (

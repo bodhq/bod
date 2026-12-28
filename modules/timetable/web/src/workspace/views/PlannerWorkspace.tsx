@@ -2,12 +2,11 @@ import type { Row } from "@bod/core";
 import type { ReactNode } from "react";
 
 import {
-  ActionDropdown,
+  Badge,
   Button,
   EmptyState,
   ErrorState,
   LoadingState,
-  MenuAction,
   NavigationButton,
   NavigationLink,
   Panel,
@@ -17,7 +16,8 @@ import {
   ResourceManager,
   rowLabel,
   Select,
-  SupportingText,
+  Skeleton,
+  standaloneLabel,
   usePermissions,
   useQueryValue,
   useRecordScope,
@@ -26,7 +26,7 @@ import {
   ValueText,
 } from "@bod/core";
 import { PlanningGroups } from "@bod/school";
-import { FolderOpen, Settings2 } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 
 import { ReadGrantsButton } from "../../access/views/ReadGrants";
@@ -34,16 +34,20 @@ import "../../planning/editor/styles.css";
 import { TimetableEditor } from "../../planning/editor/views/TimetableEditor";
 import { PlanningPreferences } from "../../planning/preferences/views/PlanningPreferences";
 import { TimetableVersionDialog } from "../../planning/versions/components/TimetableVersionDialog";
+import { BellSchedules } from "../../preparation/bells/components/BellSchedules";
 import { BellSchedule } from "../../preparation/bells/views/BellSchedule";
 import { CommonTeachingBlocks } from "../../preparation/blocks/views/CommonTeachingBlocks";
 import { AcademicCalendar } from "../../preparation/calendar/views/AcademicCalendar";
+import { LockedPlanNotice } from "../../preparation/components/LockedPlanNotice";
+import { PreparationOverview } from "../../preparation/components/PreparationOverview";
 import { CycleDesigner } from "../../preparation/cycles/views/CycleDesigner";
 import { useTeachingLoadDrafts } from "../../preparation/teaching-loads/hooks/useTeachingLoadDrafts";
 import { TeachingLoads } from "../../preparation/teaching-loads/views/TeachingLoads";
 import { StartTimetable } from "../../preparation/views/StartTimetable";
+import { TeachingPlans } from "../../preparation/views/TeachingPlans";
 import { PlannerNavigation } from "../components/PlannerNavigation";
 import { usePlannerWorkspace } from "../hooks/usePlannerWorkspace";
-import { phases, plannerPhase, reviewWorkspace } from "../planner-navigation";
+import { phases, plannerPhase, reviewWorkspace, usesPlannerVersion } from "../planner-navigation";
 
 export function PlannerWorkspace({
   yearSelector,
@@ -52,7 +56,7 @@ export function PlannerWorkspace({
   yearSelector?: ReactNode;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const { t } = useTranslation("timetable");
+  const { t, i18n } = useTranslation("timetable");
   const can = usePermissions();
   const scope = useRecordScope();
   const [workspace] = useQueryValue("workspace", "manual");
@@ -125,12 +129,19 @@ export function PlannerWorkspace({
   };
   const phaseIndex = plannerPhase(step, workspace);
   const phase = phases[phaseIndex] ?? phases[0];
-  const isDraftArea = ["versions", "preferences", "review"].includes(step);
+  const isDraftArea = usesPlannerVersion(step);
+  const versionTitle =
+    version && (version.status === "published" || version.status === "archived")
+      ? t("planner.namedState", {
+          name: rowLabel(version),
+          state: t(version.status === "published" ? "review.publishedStep" : "review.archivedStep"),
+        })
+      : version && rowLabel(version);
   const versionControls = version ? (
     availableVersions.length > 1 ? (
       <Select
         searchable
-        label={t("planner.draft")}
+        aria-label={t("planner.draft")}
         fieldWidth="standard"
         value={String(version?.id ?? "")}
         onValueChange={(id) => setVersionId(id, { generationRun: "", placement: "" })}
@@ -144,42 +155,53 @@ export function PlannerWorkspace({
                 : "planner.closedStatus",
           );
           return (
-            <option key={String(row.id)} value={String(row.id)} data-category={state}>
+            <option
+              key={String(row.id)}
+              value={String(row.id)}
+              data-category={standaloneLabel(state, i18n.language)}
+            >
               {t("planner.namedState", { name: rowLabel(row), state })}
             </option>
           );
         })}
       </Select>
-    ) : undefined
+    ) : (
+      <ValueGroup className="planner-current-plan">
+        <ValueText emphasis title={versionTitle}>
+          {versionTitle}
+        </ValueText>
+      </ValueGroup>
+    )
   ) : undefined;
+  const selectPlan = (value: string, open = false) =>
+    navigate(() =>
+      setPlanId(value, {
+        ...(open ? { step: "prepare", workspace: "", record: "", section: "" } : {}),
+        version: "",
+        group: "",
+        teacher: "",
+        lessonSearch: "",
+        room: "",
+        cycleWeek: "",
+        tab: "",
+        generationRun: "",
+        placement: "",
+        loadGroup: "",
+        planningGroup: "",
+        groupClass: "",
+        loadAssignment: "",
+      }),
+    );
   const contextSelectors = (
     <>
       {yearSelector}
       {availablePlans.length > 1 ? (
         <Select
           searchable
-          label={t("planner.plan")}
+          aria-label={t("planner.plan")}
           fieldWidth="standard"
           value={activePlanId}
-          onValueChange={(value) =>
-            navigate(() =>
-              setPlanId(value, {
-                version: "",
-                group: "",
-                teacher: "",
-                lessonSearch: "",
-                room: "",
-                cycleWeek: "",
-                tab: "",
-                generationRun: "",
-                placement: "",
-                loadGroup: "",
-                planningGroup: "",
-                groupClass: "",
-                loadAssignment: "",
-              }),
-            )
-          }
+          onValueChange={(value) => selectPlan(value)}
         >
           {availablePlans.map((row) => (
             <option
@@ -188,21 +210,18 @@ export function PlannerWorkspace({
               value={String(row.id)}
             >
               {rowLabel(row)}
-              {row.frozen_at ? `, ${t("planner.locked")}` : ""}
+              {row.frozen_at ? `, ${t("planner.lockedInline")}` : ""}
             </option>
           ))}
         </Select>
       ) : plan ? (
         <ValueGroup className="planner-current-plan">
-          <ValueText>{rowLabel(plan)}</ValueText>
-          {!!plan.frozen_at && (
-            <ValueText kind="locked" emphasis>
-              {t("planner.locked")}
-            </ValueText>
-          )}
+          <ValueText title={rowLabel(plan)}>{rowLabel(plan)}</ValueText>
+          {!!plan.frozen_at && <Badge kind="locked">{t("planner.locked")}</Badge>}
         </ValueGroup>
       ) : null}
-      {isDraftArea && versionControls}
+      {isDraftArea &&
+        (versions.isPending && plan ? <Skeleton variant="control" /> : versionControls)}
     </>
   );
   const editingLoads =
@@ -238,6 +257,7 @@ export function PlannerWorkspace({
           <PlannerNavigation step={step} activePlanId={activePlanId} version={version} go={go}>
             <NavigationButton
               className="planner-context-switch"
+              menuChevron
               size="default"
               title={t("studio.planNavigation")}
               aria-controls="planner-context-selectors"
@@ -245,61 +265,25 @@ export function PlannerWorkspace({
               onClick={() => setContextOpen((value) => !value)}
             >
               <FolderOpen aria-hidden="true" size={18} />
-              {[
-                scope?.interval.label,
-                plan && rowLabel(plan),
-                isDraftArea && version && rowLabel(version),
-              ]
-                .filter(Boolean)
-                .join(", ") || t("studio.planNavigation")}
+              <span>
+                {[
+                  scope?.interval.label,
+                  plan && rowLabel(plan),
+                  isDraftArea && version && rowLabel(version),
+                ]
+                  .filter(Boolean)
+                  .join(", ") || t("studio.planNavigation")}
+              </span>
             </NavigationButton>
-            <div className="planner-context-selectors" id="planner-context-selectors">
+            <div
+              className="planner-context-selectors ui-filter-surface"
+              id="planner-context-selectors"
+            >
               {contextSelectors}
-              {availablePlans.length > 0 && (
-                <div className="planner-plan-actions">
-                  <ActionDropdown
-                    label={t("workspace.planActions")}
-                    trigger={(props) => (
-                      <NavigationButton
-                        {...props}
-                        size="default"
-                        aria-label={t("workspace.planActions")}
-                        title={t("workspace.planActions")}
-                      >
-                        <Settings2 size={18} aria-hidden="true" />
-                      </NavigationButton>
-                    )}
-                  >
-                    {(close) => (
-                      <>
-                        <MenuAction
-                          aria-label={t("planner.createPlan")}
-                          disabled={!hasSchoolYear}
-                          onClick={() => {
-                            close();
-                            setCreatingPlan(true);
-                          }}
-                        >
-                          {t("planner.createPlan")}
-                        </MenuAction>
-                        <MenuAction
-                          aria-label={t("planner.managePlans")}
-                          onClick={() => {
-                            close();
-                            go("plans");
-                          }}
-                        >
-                          {t("planner.managePlans")}
-                        </MenuAction>
-                      </>
-                    )}
-                  </ActionDropdown>
-                </div>
-              )}
             </div>
           </PlannerNavigation>
           {plans.isError && <ErrorState error={plans.error} onRetry={plans.refetch} />}
-          {isDraftArea && versions.isError && (
+          {(isDraftArea || (step === "prepare" && !!plan?.frozen_at)) && versions.isError && (
             <ErrorState error={versions.error} onRetry={versions.refetch} />
           )}
         </Panel>
@@ -331,16 +315,24 @@ export function PlannerWorkspace({
               : undefined
           }
         />
-      ) : needsPlan && plans.isPending ? (
-        <LoadingState>{t("planner.loading")}</LoadingState>
-      ) : needsPlan && !plan ? (
+      ) : step === "prepare" && plans.isPending ? (
+        <PreparationOverview />
+      ) : (needsPlan && plans.isPending) || (isDraftArea && plan && versions.isPending) ? (
+        <LoadingState layout={step === "versions" ? "canvas" : "list"}>
+          {t("planner.loading")}
+        </LoadingState>
+      ) : needsPlan && plans.isError && !plan ? null : needsPlan && !plan ? (
         <EmptyState
           title={t("planner.needPlan")}
           description={t("planner.needPlanHint")}
-          action={<Button onClick={() => setCreatingPlan(true)}>{t("planner.createPlan")}</Button>}
+          action={<Button onClick={() => go("plans")}>{t("planner.managePlans")}</Button>}
         />
       ) : (
         <>
+          {!!plan?.frozen_at &&
+            ["blocks", "cycle", "calendar", "teaching", "preferences"].includes(step) && (
+              <LockedPlanNotice onPrepare={go} />
+            )}
           {isDraftArea &&
             plan &&
             !versions.isPending &&
@@ -355,6 +347,7 @@ export function PlannerWorkspace({
             ) : (
               <StartTimetable
                 planId={activePlanId}
+                locked={!!plan.frozen_at}
                 onCreate={() => setCreatingVersion(true)}
                 onPrepare={go}
               />
@@ -392,7 +385,15 @@ export function PlannerWorkspace({
                   ...(version ? { time_slots: { time_grid_id: version.time_grid_id } } : {}),
                 }}
               >
-                {resourceId === "timetable_entries" && version ? (
+                {step === "plans" ? (
+                  <TeachingPlans
+                    resource={resource}
+                    yearId={String(scope?.defaults.school_year_id ?? "")}
+                    selected={activePlanId}
+                    onOpen={(id) => selectPlan(id, true)}
+                    onCreate={() => setCreatingPlan(true)}
+                  />
+                ) : resourceId === "timetable_entries" && version ? (
                   <TimetableEditor
                     key={String(version.id)}
                     planId={activePlanId}
@@ -435,7 +436,12 @@ export function PlannerWorkspace({
                   />
                 ) : resourceId === "time_grids" ? (
                   <RelatedRecords
+                    searchMode="multiple"
+                    headerVariant="page"
                     resourceId={resourceId}
+                    renderList={(rows, menu, open) => (
+                      <BellSchedules rows={rows} menu={menu} open={open} />
+                    )}
                     renderSection={(_section, grid, locked) => (
                       <BellSchedule key={String(grid.id)} grid={grid} readOnly={locked} />
                     )}
@@ -461,23 +467,15 @@ export function PlannerWorkspace({
                 )}
               </ReferenceScopeProvider>
             )}
-          {needsPlan &&
-            step !== "prepare" &&
-            !!plan?.frozen_at &&
-            !["timetable_entries", "teaching_assignments"].includes(resourceId) && (
-              <Panel>
-                <SupportingText>{t("planner.lockedHint")}</SupportingText>
-              </Panel>
-            )}
         </>
       )}
-      {creatingPlan && (
+      {step === "plans" && creatingPlan && (
         <RecordDialog
           title={t("planner.createPlan")}
-          description={t("planner.needPlanHint")}
+          description={t("planner.newPlanHint", { year: scope?.interval.label ?? "" })}
           fields={planFields}
           initial={planInitial}
-          label={t("planner.createPlan")}
+          label={t("planner.confirmPlan")}
           onClose={() => setCreatingPlan(false)}
           onSave={createPlan}
         />

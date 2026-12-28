@@ -28,7 +28,7 @@ export function usePlacementRooms(
   const excluded = requested && query.isSuccess && !!selectedId && !eligible.has(selectedId);
   const rooms: Row[] = context.versionId ? [...(query.data ?? [])] : context.rooms;
   if (selectedId && !rooms.some((room) => room.id === selectedId))
-    rooms.push(selected ?? { id: selectedId, name: selectedId });
+    rooms.push(selected ?? { id: selectedId, name: t("studio.room") });
   const options = placementRoomOptions(entry, entries, assignments, { ...context, rooms });
   const collator = new Intl.Collator(i18n.resolvedLanguage, { numeric: true });
   const sorted = options
@@ -50,7 +50,9 @@ export function usePlacementRooms(
             ? t("placement.currentRoomNotSuitable", { name })
             : issues[0]
               ? t("placement.roomWithIssue", { name, reason: issueSummary(issues[0]) })
-              : t("placement.roomCapacity", { name, capacity: String(room.capacity) }),
+              : room.capacity == null
+                ? name
+                : t("placement.roomCapacity", { name, capacity: String(room.capacity) }),
       };
     })
     .sort((a, b) => Number(a.blocked) - Number(b.blocked) || collator.compare(a.name, b.name));

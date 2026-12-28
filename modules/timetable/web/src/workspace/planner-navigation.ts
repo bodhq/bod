@@ -21,7 +21,7 @@ export const phases = [
     },
     titleKey: "planner.phase.prepare",
     icon: ClipboardList,
-    ids: ["prepare", "plans", "cycle", "calendar", "setup", "groups", "teaching", "blocks"],
+    ids: ["plans", "prepare", "cycle", "setup", "groups", "teaching", "calendar", "blocks"],
   },
   {
     id: "versions",
@@ -42,6 +42,10 @@ export const phases = [
     ids: ["review"],
   },
 ] as const;
+
+export function usesPlannerVersion(step: string) {
+  return ["versions", "preferences", "review"].includes(step);
+}
 
 export function reviewWorkspace(step: string, workspace?: string | null) {
   return step === "versions" && (workspace === "analysis" || workspace === "compare")

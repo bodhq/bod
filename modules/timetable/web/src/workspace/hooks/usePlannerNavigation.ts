@@ -83,7 +83,7 @@ export function usePlannerNavigation(step: string, activePlanId?: string, versio
     phase.id === "prepare"
       ? phase.ids.flatMap((id) => {
           const item = steps.find((entry) => entry.id === id);
-          if (!item || id === "plans" || (id === "groups" && !canManageGroups)) return [];
+          if (!item || (id === "groups" && !canManageGroups)) return [];
           return [
             {
               title: t(item.categoryKey),
@@ -107,8 +107,6 @@ export function usePlannerNavigation(step: string, activePlanId?: string, versio
             editorTab("history", t("commands.history"), History),
           ]
         : [
-            editorTab("analysis", t("analysis.open"), ChartNoAxesCombined),
-            editorTab("compare", t("compare.open"), GitCompareArrows),
             {
               id: "timetable-review",
               title: t(
@@ -118,6 +116,8 @@ export function usePlannerNavigation(step: string, activePlanId?: string, versio
               href: stepHref("review"),
               isActive: () => step === "review",
             },
+            editorTab("analysis", t("analysis.open"), ChartNoAxesCombined),
+            editorTab("compare", t("compare.open"), GitCompareArrows),
           ];
   return { phaseIndex, navigation };
 }

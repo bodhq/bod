@@ -5,6 +5,7 @@ declare module "@bod/core" {
   interface ModuleExtensions {
     "calendar.teaching-impact": ComponentType<{
       event: EventRead;
+      onClose?: () => void;
       onDirtyChange?: (dirty: boolean) => void;
     }>;
     "calendar.reservation-impact": ComponentType<{

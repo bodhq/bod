@@ -2,7 +2,6 @@ import type { useLessonDrag } from "../hooks/useLessonDrag";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
-  Checkbox,
   ChoiceGroup,
   clampPageOffset,
   DragHandle,
@@ -34,16 +33,6 @@ function AssignmentChoices({ model, onChoose, drag }: Props) {
   const pageSize = 8;
   const pageOffset = clampPageOffset(offset, model.backlog.length, pageSize);
   if (!week) return null;
-  const remainingFilter = (
-    <Checkbox
-      label={t("studio.remainingOnly")}
-      checked={model.remainingOnly}
-      onChange={(event) => {
-        model.setRemainingOnly(event.target.checked);
-        setOffset(0);
-      }}
-    />
-  );
   if (model.noPendingPeriods) {
     return (
       <Stack spacing="related">
@@ -68,19 +57,35 @@ function AssignmentChoices({ model, onChoose, drag }: Props) {
   }
   return (
     <Stack spacing="compact">
-      {(model.search || model.visibleAssignments.length > pageSize) && (
-        <Input
-          aria-label={t("studio.search")}
-          type="search"
-          placeholder={t("studio.searchHint")}
-          value={model.search}
-          onChange={(event) => {
-            model.setSearch(event.target.value);
+      <div className="ui-pane-filters">
+        {(model.search || model.visibleAssignments.length > pageSize) && (
+          <Input
+            aria-label={t("studio.search")}
+            type="search"
+            placeholder={t("studio.searchHint")}
+            value={model.search}
+            onChange={(event) => {
+              model.setSearch(event.target.value);
+              setOffset(0);
+            }}
+          />
+        )}
+        <ChoiceGroup
+          variant="filter"
+          layout="grid"
+          stretch
+          label={t("studio.assignmentPane")}
+          value={model.remainingOnly ? "pending" : "all"}
+          options={[
+            { value: "pending", label: t("studio.pendingAssignments", { count: model.remaining }) },
+            { value: "all", label: t("studio.allAssignments") },
+          ]}
+          onChange={(value) => {
+            model.setRemainingOnly(value === "pending");
             setOffset(0);
           }}
         />
-      )}
-      {remainingFilter}
+      </div>
       <ChoiceGroup
         label={t("studio.backlogTitle")}
         layout="list"
@@ -177,39 +182,32 @@ export function TeachingBacklog({ model, onChoose, drag }: Props) {
   if (!model.week) return null;
   return (
     <div className="ui-stack planner-backlog" data-compact="true">
-      <PanelHeader
-        actionLayout="fixed"
-        title={t(
-          model.moving
-            ? "studio.movingTitle"
-            : model.selected
-              ? "placement.title"
-              : model.noPendingPeriods || !model.remainingOnly
-                ? "studio.weekOverview"
-                : "studio.backlogTitle",
-        )}
-        actions={
-          model.selected &&
-          !model.moving && (
-            <NavigationButton
-              title={t("studio.clearSelection")}
-              aria-label={t("studio.clearSelection")}
-              onClick={model.clearSelection}
-            >
-              <X size={16} aria-hidden="true" />
-            </NavigationButton>
-          )
-        }
-        description={
-          model.selected
-            ? t("studio.assignmentLabel", {
-                subject: model.subject(model.selected),
-                group: model.group(model.selected),
-                teacher: model.name(model.selected.teacher_id, "users", t("studio.teacher")),
-              })
-            : undefined
-        }
-      />
+      {(model.selected || model.moving) && (
+        <PanelHeader
+          actionLayout="fixed"
+          title={t(model.moving ? "studio.movingTitle" : "placement.title")}
+          actions={
+            !model.moving && (
+              <NavigationButton
+                title={t("studio.clearSelection")}
+                aria-label={t("studio.clearSelection")}
+                onClick={model.clearSelection}
+              >
+                <X size={16} aria-hidden="true" />
+              </NavigationButton>
+            )
+          }
+          description={
+            model.selected
+              ? t("studio.assignmentLabel", {
+                  subject: model.subject(model.selected),
+                  group: model.group(model.selected),
+                  teacher: model.name(model.selected.teacher_id, "users", t("studio.teacher")),
+                })
+              : undefined
+          }
+        />
+      )}
       {model.moving ? (
         <Stack>
           <PlacementTerms model={model} rows={[model.moving]} />

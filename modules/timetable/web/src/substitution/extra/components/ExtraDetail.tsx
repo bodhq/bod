@@ -1,7 +1,7 @@
 import type { ExtraDecision } from "@bod/api-client";
 
 import {
-  Button,
+  Badge,
   ChoiceGroup,
   DateText,
   DetailList,
@@ -10,10 +10,13 @@ import {
   DialogActions,
   ErrorState,
   FormActions,
+  Inline,
   LoadingState,
+  NavigationButton,
   personIdFor,
   rowLabel,
   Stack,
+  SupportingText,
   Textarea,
   useAuthUser,
   useDiscardChanges,
@@ -105,6 +108,7 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                 items={[
                   {
                     key: "subject",
+                    kind: "subject" as const,
                     label: t("extra.subject"),
                     value:
                       names.subjects?.[row.subject_id] ||
@@ -113,6 +117,7 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                   },
                   {
                     key: "group",
+                    kind: "group" as const,
                     label: t("extra.group"),
                     value:
                       names.teaching_groups?.[row.group_id] ||
@@ -121,6 +126,7 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                   },
                   {
                     key: "teacher",
+                    kind: "person" as const,
                     label: t("extra.teacher"),
                     value:
                       user && personIdFor(user) === row.teacher_id
@@ -129,6 +135,7 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                   },
                   {
                     key: "room",
+                    kind: "room" as const,
                     label: t("extra.room"),
                     value: row.room_id
                       ? names.rooms?.[row.room_id] ||
@@ -138,24 +145,33 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                   },
                   {
                     key: "status",
+                    kind: "label" as const,
                     label: t("extra.status"),
-                    value: t(`extra.status.${row.status}`),
+                    value: <Badge kind="status">{t(`extra.status.${row.status}`)}</Badge>,
                   },
                   {
                     key: "starts",
+                    kind: "time" as const,
                     label: t("extra.starts"),
                     value: <DateText value={row.starts_at} includeTime />,
                   },
                   {
                     key: "ends",
+                    kind: "time" as const,
                     label: t("extra.ends"),
                     value: <DateText value={row.ends_at} includeTime />,
                   },
-                  { key: "note", label: t("extra.note"), value: row.note || t("extra.noNote") },
+                  {
+                    key: "note",
+                    fullWidth: true,
+                    label: t("extra.note"),
+                    value: row.note || t("extra.noNote"),
+                  },
                   ...(row.decision_note
                     ? [
                         {
                           key: "decision",
+                          fullWidth: true,
                           label: t("extra.decisionNote"),
                           value: row.decision_note,
                         },
@@ -173,8 +189,15 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                   <ul className="ui-plain-list">
                     {context.data.history?.map((item) => (
                       <li key={item.id}>
-                        <strong>{t(`extra.decision.${item.decision}`)}</strong>{" "}
-                        <DateText value={item.created_at} includeTime />
+                        <Inline>
+                          <Badge
+                            kind="status"
+                            tone={item.decision === "publish" ? "success" : "neutral"}
+                          >
+                            {t(`extra.history.${item.decision}`)}
+                          </Badge>
+                          <DateText value={item.created_at} includeTime />
+                        </Inline>
                         {item.note && <p>{item.note}</p>}
                       </li>
                     ))}
@@ -205,7 +228,9 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                     />
                   )}
                   {decision && allowed.length > 1 && (
-                    <p>{t("extra.confirmHint", { action: t(`extra.decision.${decision}`) })}</p>
+                    <SupportingText>
+                      {t("extra.confirmHint", { action: t(`extra.decision.${decision}`) })}
+                    </SupportingText>
                   )}
                 </>
               )}
@@ -242,9 +267,9 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
           />
         ) : (
           <DialogActions>
-            <Button variant="secondary" onClick={close}>
+            <NavigationButton size="default" onClick={close}>
               {coreT("common.close")}
-            </Button>
+            </NavigationButton>
           </DialogActions>
         )}
       </Stack>

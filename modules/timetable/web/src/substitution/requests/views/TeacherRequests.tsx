@@ -9,6 +9,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
   useDiscardGuard,
   useQueryValue,
   useTranslation,
@@ -56,63 +57,68 @@ export function TeacherRequests({
   };
   const key = selected ? substitutionLessonKey(selected) : undefined;
   return (
-    <MasterDetail
-      detailKey={key}
-      active={!!selected || history}
-      navigation={
-        <Panel stack="compact">
-          <div className="ui-master-detail-compact">
-            <NavigationButton
-              size="default"
-              onClick={() => setHistory(true)}
-              data-pane-focus={!selected || undefined}
-            >
-              <History aria-hidden="true" size={16} />
-              {t("requests.sent")}
-            </NavigationButton>
-          </div>
-          <PanelHeader
-            variant="page"
-            title={t("requests.new")}
-            description={t("requests.approvalHint")}
-          />
-          <DateRangePicker
-            label={t("substitute.period")}
-            value={period}
-            disabled={pending}
-            onChange={(value) =>
-              guard(() => {
-                close();
-                onPeriodChange(value);
-              })
-            }
-            error={m.valid ? undefined : t("daily.invalidPeriod")}
-          />
-          {!m.valid ? null : m.schedule.isLoading ? (
-            <LoadingState>{t("review.loading")}</LoadingState>
-          ) : m.schedule.isError ? (
-            <ErrorState error={m.schedule.error} onRetry={m.schedule.refetch} />
-          ) : !m.lessons.length ? (
-            <EmptyState title={t("requests.noLessons")} />
-          ) : (
-            <RequestLessons
-              key={`${period.from}:${period.to}`}
-              lessons={m.lessons}
-              active={key}
-              disabled={pending}
-              onSelect={(lesson) => {
-                if (substitutionLessonKey(lesson) !== key)
-                  guard(() => {
-                    setDraft({ dirty: false, pending: false });
-                    setSelected(lesson);
-                  });
-              }}
+    <Stack>
+      <PanelHeader variant="page" title={t("substitute.proposals")} />
+      <MasterDetail
+        active={history}
+        navigation={
+          <Panel stack>
+            <PanelHeader
+              level="h3"
+              title={t("requests.new")}
+              description={t("requests.approvalHint")}
             />
-          )}
-        </Panel>
-      }
-    >
-      {selected ? (
+            <div className="ui-master-detail-compact">
+              <NavigationButton
+                size="default"
+                onClick={() => setHistory(true)}
+                data-pane-focus={!selected || undefined}
+              >
+                <History aria-hidden="true" size={16} />
+                {t("requests.sent")}
+              </NavigationButton>
+            </div>
+            <div className="ui-pane-filters">
+              <DateRangePicker
+                label={t("substitute.period")}
+                value={period}
+                disabled={pending}
+                onChange={(value) =>
+                  guard(() => {
+                    close();
+                    onPeriodChange(value);
+                  })
+                }
+                error={m.valid ? undefined : t("daily.invalidPeriod")}
+              />
+            </div>
+            {!m.valid ? null : m.schedule.isLoading ? (
+              <LoadingState>{t("review.loading")}</LoadingState>
+            ) : m.schedule.isError ? (
+              <ErrorState error={m.schedule.error} onRetry={m.schedule.refetch} />
+            ) : !m.lessons.length ? (
+              <EmptyState title={t("requests.noLessons")} />
+            ) : (
+              <RequestLessons
+                key={`${period.from}:${period.to}`}
+                lessons={m.lessons}
+                active={key}
+                disabled={pending}
+                onSelect={(lesson) => {
+                  if (substitutionLessonKey(lesson) !== key)
+                    guard(() => {
+                      setDraft({ dirty: false, pending: false });
+                      setSelected(lesson);
+                    });
+                }}
+              />
+            )}
+          </Panel>
+        }
+      >
+        <RequestHistory model={m} onBack={close} />
+      </MasterDetail>
+      {selected && (
         <TeacherRequestForm
           key={key}
           lesson={selected}
@@ -123,9 +129,7 @@ export function TeacherRequests({
             setHistory(true);
           }}
         />
-      ) : (
-        <RequestHistory model={m} onBack={close} />
       )}
-    </MasterDetail>
+    </Stack>
   );
 }

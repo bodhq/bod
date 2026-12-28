@@ -7,6 +7,7 @@ import {
   NavigationButton,
   ProgressMeter,
   Stack,
+  SupportingText,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -115,7 +116,7 @@ export function AnalysisSummary({
                     )
             }
           />
-          <p className="text-sm">{t("analysis.summaryHint")}</p>
+          <SupportingText>{t("analysis.summaryHint")}</SupportingText>
         </>
       )}
       {totals.length > 0 && <DetailList items={totals} />}

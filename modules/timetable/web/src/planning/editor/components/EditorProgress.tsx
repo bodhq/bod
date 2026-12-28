@@ -6,6 +6,7 @@ import {
   NavigationButton,
   ProgressMeter,
   Stack,
+  SupportingText,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -39,7 +40,7 @@ export function EditorProgress({
   const lessons = (title: string, rows: Row[], hint?: string) => (
     <details>
       <DisclosureSummary>{title}</DisclosureSummary>
-      {hint && <p>{hint}</p>}
+      {hint && <SupportingText>{hint}</SupportingText>}
       <ul className="ui-plain-list">
         {rows.map((entry) => {
           const assignment = model.assignments.find(
@@ -61,12 +62,14 @@ export function EditorProgress({
   );
   return (
     <Stack spacing="compact">
-      {!writable && <ValueText>{t("studio.readOnly")}</ValueText>}
-      {!unset && required > 0 && (
-        <>
+      <div className="planner-progress-heading">
+        <strong>{t(writable ? "studio.assignmentPane" : "studio.readOnly")}</strong>
+        {!unset && required > 0 && (
           <ValueText tone={excess ? "warning" : "neutral"}>{count}</ValueText>
-          {!excess && <ProgressMeter value={placed} max={required} label={count} />}
-        </>
+        )}
+      </div>
+      {!unset && !excess && required > 0 && (
+        <ProgressMeter value={placed} max={required} label={count} />
       )}
       {(!!unset || !!excess) && remaining > 0 && (
         <ValueText>{t("studio.remaining", { count: remaining })}</ValueText>

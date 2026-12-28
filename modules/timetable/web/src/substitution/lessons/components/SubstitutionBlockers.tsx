@@ -1,6 +1,6 @@
 import type { SubstitutionPreview } from "@bod/api-client/types.gen";
 
-import { useTranslation } from "@bod/core";
+import { SupportingText, useTranslation } from "@bod/core";
 
 import { blockerDetails } from "../../reasons";
 
@@ -27,7 +27,9 @@ export function SubstitutionBlockers({
               {labels.length
                 ? t("substitute.blockingResource", { reason: t(title), names: labels.join(", ") })
                 : t(title)}
-              {code === "consecutive_substitution" && <p>{t("substitute.consecutiveHint")}</p>}
+              {code === "consecutive_substitution" && (
+                <SupportingText>{t("substitute.consecutiveHint")}</SupportingText>
+              )}
             </li>
           ))}
         </ul>

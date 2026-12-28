@@ -1,5 +1,6 @@
 import {
-  Button,
+  Badge,
+  CreateButton,
   DateText,
   EmptyState,
   ErrorState,
@@ -14,7 +15,6 @@ import {
   usePermissions,
   useReferenceNames,
   useTranslation,
-  ValueText,
   workspaceKey,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
@@ -40,7 +40,6 @@ export function ExtraWorkspace() {
     }),
     extraLimits.page,
   );
-  if (creating) return <ExtraForm onClose={() => setCreating(false)} />;
   return (
     <Panel stack>
       <PanelHeader
@@ -49,7 +48,7 @@ export function ExtraWorkspace() {
         description={t("extra.approvalHint")}
         actions={
           can("timetable.extra.request") ? (
-            <Button onClick={() => setCreating(true)}>{t("extra.create")}</Button>
+            <CreateButton onClick={() => setCreating(true)}>{t("extra.create")}</CreateButton>
           ) : undefined
         }
       />
@@ -70,6 +69,7 @@ export function ExtraWorkspace() {
                   teaching.subjects[row.subject_id] ??
                   t("extra.title")
                 }
+                badge={<Badge kind="status">{t(`extra.status.${row.status}`)}</Badge>}
                 actions={
                   <NavigationButton size="default" onClick={() => setSelected(row.id)}>
                     {t("extra.open")}
@@ -84,7 +84,7 @@ export function ExtraWorkspace() {
                   {" – "}
                   <DateText value={row.ends_at} includeTime />
                 </p>
-                <ValueText emphasis>{t(`extra.status.${row.status}`)}</ValueText>
+
                 {row.note && <p>{row.note}</p>}
               </RecordRow>
             ))}
@@ -92,6 +92,7 @@ export function ExtraWorkspace() {
           <LoadMore {...list.continuation} />
         </>
       )}
+      {creating && <ExtraForm onClose={() => setCreating(false)} />}
       {selected && <ExtraDetail id={selected} onClose={() => setSelected("")} />}
     </Panel>
   );

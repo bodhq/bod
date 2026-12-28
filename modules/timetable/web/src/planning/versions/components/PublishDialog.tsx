@@ -11,6 +11,7 @@ import {
   FormActions,
   NavigationButton,
   Stack,
+  SupportingText,
   useAuthStore,
   useTranslation,
   useWorkspaceRefresh,
@@ -93,11 +94,13 @@ export function PublishDialog({
     >
       <Stack>
         <DetailList
+          layout="pairs"
           items={[
             { key: "plan", label: t("publication.plan"), value: snapshot.overview.plan.name },
             { key: "version", label: t("version.name"), value: version.name },
             {
               key: "from",
+              kind: "date",
               label: t("version.from"),
               value: snapshot.from ? (
                 <DateText value={snapshot.from} />
@@ -107,6 +110,7 @@ export function PublishDialog({
             },
             {
               key: "to",
+              kind: "date",
               label: t("version.to"),
               value: snapshot.to ? (
                 <DateText value={addDays(snapshot.to, -1)} />
@@ -128,7 +132,7 @@ export function PublishDialog({
         />
         <DetailSection title={t("publication.effectsTitle")}>
           <p>{t("publication.effects")}</p>
-          <p>{t("publication.substitutionHint")}</p>
+          <SupportingText>{t("publication.substitutionHint")}</SupportingText>
         </DetailSection>
         {!!snapshot.warnings.length && (
           <DetailSection title={t("publication.reviewNotes")}>

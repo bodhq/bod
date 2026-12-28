@@ -1,8 +1,11 @@
 import { LoadingState, NavigationButton, Panel, Skeleton, useTranslation } from "@bod/core";
+import { FolderOpen } from "lucide-react";
 
 import "../../planning/editor/styles.css";
+import { PreparationOverview } from "../../preparation/components/PreparationOverview";
 import { PlannerNavigation } from "../components/PlannerNavigation";
 import { usePlannerStep } from "../hooks/usePlannerStep";
+import { usesPlannerVersion } from "../planner-navigation";
 
 // pro cekani na modul i skolni rok pouzij stejne zahlavi jako v planovaci.
 export function PlannerLoadingView() {
@@ -15,19 +18,30 @@ export function PlannerLoadingView() {
           <PlannerNavigation step={step}>
             <NavigationButton
               className="planner-context-switch"
+              menuChevron
               size="default"
               aria-expanded={false}
             >
-              {t("studio.planNavigation")}
+              <FolderOpen aria-hidden="true" size={18} />
+              <span>{t("studio.planNavigation")}</span>
             </NavigationButton>
-            <div className="planner-context-selectors">
-              <Skeleton variant="control" />
-              <Skeleton variant="title" />
+            <div className="planner-context-selectors ui-filter-surface">
+              <div className="ui-field">
+                <Skeleton variant="control" />
+              </div>
+              <div className="ui-field">
+                <Skeleton variant="control" />
+              </div>
+              {usesPlannerVersion(step) && <Skeleton variant="control" />}
             </div>
           </PlannerNavigation>
         </div>
       </Panel>
-      <LoadingState />
+      {step === "prepare" ? (
+        <PreparationOverview />
+      ) : (
+        <LoadingState layout={step === "versions" ? "canvas" : "list"} />
+      )}
     </div>
   );
 }

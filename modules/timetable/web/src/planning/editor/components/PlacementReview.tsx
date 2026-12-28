@@ -2,9 +2,11 @@ import type { AssignmentWeekPlacement } from "@bod/api-client/types.gen";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
+  Badge,
   DateText,
   DetailHeader,
   DetailList,
+  DetailSection,
   Dialog,
   DisclosureSummary,
   ErrorState,
@@ -12,6 +14,7 @@ import {
   LoadingState,
   RecordRow,
   Stack,
+  SupportingText,
   useTranslation,
   useWorkspaceRefresh,
   ValueText,
@@ -135,7 +138,7 @@ export function PlacementReview({
     ) ?? [],
   );
   const preferences = preview.data?.issues.filter(isPreferenceFinding) ?? [];
-  const [showPreferences, setShowPreferences] = useState(false);
+
   const penaltyDelta = preview.data
     ? preview.data.soft_penalty_after - preview.data.soft_penalty_before
     : 0;
@@ -163,7 +166,7 @@ export function PlacementReview({
     >
       <Stack>
         {checking ? (
-          <LoadingState>{t("review.checking")}</LoadingState>
+          <LoadingState layout="list">{t("review.checking")}</LoadingState>
         ) : preview.isError ? (
           <ErrorState error={preview.error} />
         ) : preview.data ? (
@@ -205,14 +208,15 @@ export function PlacementReview({
               )}
             </div>
             {!!blocking.length && (
-              <details>
-                <DisclosureSummary>
-                  {affectedStudents
+              <DetailSection
+                title={
+                  affectedStudents
                     ? t("review.affectedStudents", { count: affectedStudents })
-                    : t("review.conflictDetails")}
-                </DisclosureSummary>
+                    : t("review.conflictDetails")
+                }
+              >
                 <PlanningIssues issues={blocking} context={issueContext} />
-              </details>
+              </DetailSection>
             )}
             <ul className="ui-plain-list" aria-label={t("review.changes")}>
               {changes.map((change) => {
@@ -227,9 +231,12 @@ export function PlacementReview({
                     metadata={
                       <>
                         {change.kind !== "changed" && (
-                          <ValueText emphasis tone={change.kind === "removed" ? "warning" : "info"}>
+                          <Badge
+                            kind="status"
+                            tone={change.kind === "removed" ? "warning" : "info"}
+                          >
                             {t(`review.change.${change.kind}`)}
-                          </ValueText>
+                          </Badge>
                         )}
                         {assignment && (
                           <ValueText>
@@ -273,23 +280,15 @@ export function PlacementReview({
               })}
             </ul>
             {!!warnings.length && (
-              <details>
-                <DisclosureSummary>
-                  {t("review.warningCount", { count: warnings.length })}
-                </DisclosureSummary>
+              <DetailSection title={t("review.warningCount", { count: warnings.length })}>
                 <PlanningIssues issues={warnings} context={issueContext} />
-              </details>
+              </DetailSection>
             )}
             {!!preferences.length && (
-              <details onToggle={(event) => setShowPreferences(event.currentTarget.open)}>
-                <DisclosureSummary>{t("review.preferenceScope")}</DisclosureSummary>
-                {showPreferences && (
-                  <>
-                    <p>{t("review.preferenceScopeHint")}</p>
-                    <PlanningIssues issues={preferences} context={issueContext} />
-                  </>
-                )}
-              </details>
+              <DetailSection title={t("review.preferenceScope")}>
+                <SupportingText>{t("review.preferenceScopeHint")}</SupportingText>
+                <PlanningIssues issues={preferences} context={issueContext} />
+              </DetailSection>
             )}
             {!!preview.data.unsupported_rules.length && (
               <PlanningRules unsupported={preview.data.unsupported_rules} />
@@ -372,8 +371,7 @@ export function PlacementReview({
           </>
         ) : null}
         {(!onBack || !!swapCount) && (
-          <details>
-            <DisclosureSummary>{t("studio.editLesson")}</DisclosureSummary>
+          <DetailSection title={t("studio.editLesson")}>
             <fieldset disabled={busy} className="ui-stack">
               {draft.map((scope, index) => {
                 const assignment = model.assignments.find(
@@ -436,7 +434,7 @@ export function PlacementReview({
                 );
               })}
             </fieldset>
-          </details>
+          </DetailSection>
         )}
         {apply.isError && <ErrorState error={apply.error} />}
         <FormActions

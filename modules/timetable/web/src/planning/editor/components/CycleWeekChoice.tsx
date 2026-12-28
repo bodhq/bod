@@ -4,10 +4,12 @@ import { ChoiceGroup, Select, useTranslation } from "@bod/core";
 
 // pro volbu tydne cyklu, nezamenuj s kalendarnim tydnem.
 export function CycleWeekChoice({
+  compact = false,
   weeks,
   value,
   onChange,
 }: {
+  compact?: boolean;
   weeks: VersionOverview["cycle_weeks"];
   value: string;
   onChange: (value: string) => void;
@@ -18,7 +20,8 @@ export function CycleWeekChoice({
     (weeks.length <= 3 ? (
       <ChoiceGroup
         variant="filter"
-        showLabel
+        stretch
+        showLabel={!compact}
         label={t("studio.week")}
         value={value}
         options={weeks.map((row) => ({
@@ -29,7 +32,11 @@ export function CycleWeekChoice({
         onChange={onChange}
       />
     ) : (
-      <Select label={t("studio.week")} value={value} onValueChange={onChange}>
+      <Select
+        {...(compact ? { "aria-label": t("studio.week") } : { label: t("studio.week") })}
+        value={value}
+        onValueChange={onChange}
+      >
         {weeks.map((row) => (
           <option key={row.id} value={row.id}>
             {row.code}

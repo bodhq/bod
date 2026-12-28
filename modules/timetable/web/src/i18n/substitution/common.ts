@@ -1,6 +1,7 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "substitute.more": "Možnosti náhrady",
   "absence.noYear": "Pro výběr vyučujících nejprve založte školní rok.",
   "absence.noTeachers": "Škola nemá žádné aktivní vyučující.",
   "absence.lessons": "Dotčené hodiny",
@@ -77,10 +78,14 @@ export const cs = {
   "substitute.filter.changed": "Upravené ({{count}})",
   "substitute.search": "Předmět, třída, učitel nebo učebna",
   "substitute.clearSelection": "Zrušit výběr",
-  "substitute.selection": "Vybrané ({{count}})",
+  "substitute.selectMatches": "Vybrat vše ({{count}})",
+  "substitute.selectedCount": "Vybráno {{count}}/{{limit}}",
+  "substitute.noSelection": "Zatím nemáte vybrané žádné hodiny.",
+  "substitute.editBatch": "Upravit hodiny",
+  "substitute.batchLimit":
+    "Najednou lze upravit nejvýše {{limit}} hodin. Zužte filtr nebo vyberte jednotlivé hodiny.",
+  "substitute.selection": "Vybrané",
   "substitute.showHidden": "Zobrazit celý výběr (skryto {{count}})",
-  "substitute.selectionLimit":
-    "V jedné dávce lze změnit nejvýše {{limit}} hodin. Odeberte část výběru.",
   "substitute.noAttention": "Žádná hodina nevyžaduje náhradu.",
   "substitute.noMatching": "Výběru neodpovídají žádné hodiny.",
   "substitute.candidateHint":
@@ -117,6 +122,7 @@ export const cs = {
 } as const;
 
 export const en = {
+  "substitute.more": "Replacement options",
   "absence.noYear": "Create a school year before selecting teachers.",
   "absence.noTeachers": "The school has no active teachers.",
   "absence.lessons": "Affected lessons",
@@ -192,10 +198,14 @@ export const en = {
   "substitute.filter.changed": "Changed ({{count}})",
   "substitute.search": "Subject, class, teacher or room",
   "substitute.clearSelection": "Clear selection",
-  "substitute.selection": "Selected ({{count}})",
+  "substitute.selectMatches": "Select all ({{count}})",
+  "substitute.selectedCount": "Selected {{count}}/{{limit}}",
+  "substitute.noSelection": "No lessons selected yet.",
+  "substitute.editBatch": "Edit lessons",
+  "substitute.batchLimit":
+    "You can edit up to {{limit}} lessons at a time. Narrow the filter or select individual lessons.",
+  "substitute.selection": "Selected",
   "substitute.showHidden": "Show full selection ({{count}} hidden)",
-  "substitute.selectionLimit":
-    "You can change up to {{limit}} lessons at once. Remove some lessons from the selection.",
   "substitute.noAttention": "No lessons require a substitute.",
   "substitute.noMatching": "No lessons match your filters.",
   "substitute.candidateHint":

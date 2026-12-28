@@ -1,27 +1,27 @@
 import type { ChangeRequestRead } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   DateRangePicker,
   DateText,
   EmptyState,
   ErrorState,
-  FormGrid,
   Input,
   LoadingState,
   LoadMore,
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Stack,
-  SubNavigation,
   useTranslation,
   useUnsavedChanges,
-  ValueText,
 } from "@bod/core";
 import { useEffect, useState } from "react";
 
 import { AssignmentRequests } from "../../preparation/assignment-requests/views/AssignmentRequests";
+import { WorkspaceNavigation } from "../../workspace/components/WorkspaceNavigation";
 import {
   availableTimetableItem,
   dailySections,
@@ -31,7 +31,7 @@ import { useAbsenceNavigation } from "../absences/hooks/useAbsenceNavigation";
 import { TeacherAbsences } from "../absences/views/TeacherAbsences";
 import { CalendarImpacts } from "../calendar/views/CalendarImpacts";
 import { ExtraWorkspace } from "../extra/views/ExtraWorkspace";
-import { useSubstitution } from "../hooks/useSubstitution";
+import { useSubstitution, useSubstitutionRoute } from "../hooks/useSubstitution";
 import { ChangeLessons } from "../lessons/components/ChangeLessons";
 import { SubstitutionCandidates } from "../lessons/components/SubstitutionCandidates";
 import { SubstitutionLessons } from "../lessons/components/SubstitutionLessons";
@@ -41,18 +41,43 @@ import { TeacherRequests } from "../requests/views/TeacherRequests";
 import { SubstitutionWork } from "../work/components/SubstitutionWork";
 import { SubstitutionReview } from "./SubstitutionReview";
 
-export function SubstitutionWorkspace({
-  onDirtyChange,
-}: {
+type WorkspaceProps = {
   onDirtyChange?: (dirty: boolean) => void;
-} = {}) {
-  const { t } = useTranslation("timetable"),
-    m = useSubstitution();
+};
+
+export function SubstitutionWorkspace({ onDirtyChange }: WorkspaceProps) {
+  const { t } = useTranslation("timetable");
+  const route = useSubstitutionRoute();
+  const personal = personalRequests(route.can, route.ownRequests);
+  return (
+    <div className="ui-stack substitution-workspace">
+      <WorkspaceNavigation
+        label={t(personal ? "requests.title" : "navigation.changes")}
+        items={dailySections
+          .filter((item) => availableTimetableItem(item, route.can, route.ownRequests))
+          .map((item) => ({
+            title: t(item.titleKey),
+            icon: item.icon,
+            href: `/app/timetable?view=changes&changesTab=${item.id}&changesFrom=${encodeURIComponent(route.period.from)}&changesTo=${encodeURIComponent(route.period.to)}`,
+            isActive: () => item.id === route.section,
+          }))}
+      />
+      {/* vyber a koncept zahodime az po skutecne zmene zalozky */}
+      <SubstitutionSection key={route.section} route={route} onDirtyChange={onDirtyChange} />
+    </div>
+  );
+}
+
+function SubstitutionSection({
+  route,
+  onDirtyChange,
+}: WorkspaceProps & { route: ReturnType<typeof useSubstitutionRoute> }) {
+  const { t } = useTranslation("timetable");
+  const m = useSubstitution(route);
   const [request, setRequest] = useState<ChangeRequestRead | null>(null);
   const [impactDirty, setImpactDirty] = useState(false);
   const [search, setSearch] = useState("");
   const { returnToAbsence } = useAbsenceNavigation();
-  const personal = personalRequests(m.can, m.ownRequests);
   const dirty = !!m.editing || !!m.draft || !!m.selected.length || !!request || impactDirty;
   useUnsavedChanges(dirty);
   useEffect(() => {
@@ -62,20 +87,7 @@ export function SubstitutionWorkspace({
   const lessons = m.hydrated,
     selected = lessons.filter((row) => m.selected.includes(substitutionLessonKey(row)));
   return (
-    <Stack spacing="compact">
-      <Panel>
-        <SubNavigation
-          label={t(personal ? "requests.title" : "navigation.changes")}
-          items={dailySections
-            .filter((item) => availableTimetableItem(item, m.can, m.ownRequests))
-            .map((item) => ({
-              title: t(item.titleKey),
-              icon: item.icon,
-              href: `/app/timetable?view=changes&changesTab=${item.id}&changesFrom=${encodeURIComponent(m.period.from)}&changesTo=${encodeURIComponent(m.period.to)}`,
-              isActive: () => item.id === m.section,
-            }))}
-        />
-      </Panel>
+    <>
       {m.section === "extra" && <ExtraWorkspace />}
       {m.section === "nextYear" && <AssignmentRequests />}
       {m.section === "calendar" && <CalendarImpacts onDirtyChange={setImpactDirty} />}
@@ -91,7 +103,8 @@ export function SubstitutionWorkspace({
           </Panel>
         ))}
       {m.section === "lessons" && m.can("timetable.substitute") && (
-        <Stack spacing="compact">
+        <Stack>
+          <PanelHeader variant="page" title={t("daily.lessons")} />
           {returnToAbsence && m.can("timetable.read") && (
             <div className="page-actions">
               <NavigationButton size="default" onClick={returnToAbsence}>
@@ -99,46 +112,59 @@ export function SubstitutionWorkspace({
               </NavigationButton>
             </div>
           )}
-          <FormGrid layout="filters">
-            <DateRangePicker
-              label={t("substitute.period")}
-              value={m.period}
-              onChange={m.setPeriod}
-              error={!m.validPeriod ? t("daily.invalidPeriod") : undefined}
-            />
-            {m.can("timetable.read") && (
-              <Input
-                type="search"
-                label={t("substitute.search")}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
+          <SubstitutionLessons
+            key={m.scopeKey}
+            toolbar={(switcher) => (
+              <>
+                <PanelToolbar>
+                  <DateRangePicker
+                    fieldWidth="standard"
+                    aria-label={t("substitute.period")}
+                    value={m.period}
+                    onChange={m.setPeriod}
+                    error={!m.validPeriod ? t("daily.invalidPeriod") : undefined}
+                  />
+                  {m.can("timetable.read") && (
+                    <Input
+                      type="search"
+                      fieldWidth="standard"
+                      aria-label={t("substitute.search")}
+                      placeholder={t("substitute.search")}
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                    />
+                  )}
+                  {switcher}
+                </PanelToolbar>
+                {m.validPeriod && m.can("timetable.read") && (
+                  <SubstitutionWork
+                    key={`work:${m.scopeKey}`}
+                    from={m.period.from}
+                    to={m.period.to}
+                  />
+                )}
+              </>
             )}
-          </FormGrid>
-          {m.validPeriod && m.can("timetable.read") && (
-            <SubstitutionWork key={`work:${m.scopeKey}`} from={m.period.from} to={m.period.to} />
-          )}
-          {!m.can("timetable.read") ? (
-            <EmptyState title={t("daily.readRequired")} description={t("daily.readHint")} />
-          ) : !m.validPeriod ? null : m.schedule.isPending ? (
-            <LoadingState>{t("review.loading")}</LoadingState>
-          ) : m.schedule.isError ? (
-            <ErrorState error={m.schedule.error} onRetry={m.schedule.refetch} />
-          ) : !lessons.length ? (
-            <EmptyState title={t("substitute.noLessons")} />
-          ) : (
-            <SubstitutionLessons
-              key={m.scopeKey}
-              lessons={lessons}
-              search={search}
-              clearSearch={() => setSearch("")}
-              selected={m.selected}
-              onSelect={m.setSelected}
-              onEdit={() => m.setEditing({ lessons: selected })}
-              onRecommend={m.recommend}
-              pending={m.recommendations.isPending}
-            />
-          )}
+            fallback={
+              !m.can("timetable.read") ? (
+                <EmptyState title={t("daily.readRequired")} description={t("daily.readHint")} />
+              ) : !m.validPeriod ? null : m.schedule.isPending ? (
+                <LoadingState layout="list">{t("review.loading")}</LoadingState>
+              ) : m.schedule.isError ? (
+                <ErrorState error={m.schedule.error} onRetry={m.schedule.refetch} />
+              ) : !lessons.length ? (
+                <EmptyState title={t("substitute.noLessons")} />
+              ) : undefined
+            }
+            lessons={lessons}
+            search={search}
+            clearSearch={() => setSearch("")}
+            selected={m.selected}
+            onSelect={m.setSelected}
+            onEdit={() => m.setEditing({ lessons: selected })}
+            onRecommend={m.recommend}
+            pending={m.recommendations.isPending}
+          />
         </Stack>
       )}
       <SubstitutionCandidates model={m} onEdit={(lesson) => m.setEditing({ lessons: [lesson] })} />
@@ -151,7 +177,7 @@ export function SubstitutionWorkspace({
       )}
       {m.section === "requests" && m.can("timetable.substitute") && (
         <Panel stack>
-          <PanelHeader title={t("substitute.proposals")} />
+          <PanelHeader variant="page" title={t("substitute.proposals")} />
           {m.proposals.isPending ? (
             <LoadingState>{t("review.loading")}</LoadingState>
           ) : m.proposals.isError ? (
@@ -167,8 +193,8 @@ export function SubstitutionWorkspace({
                     title={row.reason}
                     metadata={
                       <>
-                        <ValueText
-                          emphasis
+                        <Badge
+                          kind="status"
                           tone={
                             row.status === "proposed"
                               ? "warning"
@@ -178,7 +204,7 @@ export function SubstitutionWorkspace({
                           }
                         >
                           {t(`substitute.${row.status}`)}
-                        </ValueText>
+                        </Badge>
                         <DateText value={row.created_at} />
                       </>
                     }
@@ -230,6 +256,6 @@ export function SubstitutionWorkspace({
           }}
         />
       )}
-    </Stack>
+    </>
   );
 }

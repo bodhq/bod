@@ -5,6 +5,7 @@ import type {
 } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   Button,
   DateText,
   Dialog,
@@ -17,7 +18,6 @@ import {
   useDiscardChanges,
   useTranslation,
   useWorkspaceRefresh,
-  ValueText,
   workspaceKey,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -202,8 +202,8 @@ export function SubstitutionReview({
         {request && (
           <Stack>
             <div className="page-actions">
-              <ValueText
-                emphasis
+              <Badge
+                kind="status"
                 tone={
                   request.status === "proposed"
                     ? "warning"
@@ -213,7 +213,7 @@ export function SubstitutionReview({
                 }
               >
                 {t(`substitute.${request.status}`)}
-              </ValueText>
+              </Badge>
               <DateText value={request.created_at} />
             </div>
             {request.decision_note && <p>{request.decision_note}</p>}

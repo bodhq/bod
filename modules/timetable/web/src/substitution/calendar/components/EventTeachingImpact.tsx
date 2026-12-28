@@ -7,12 +7,14 @@ import type {
 } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
-  DateText,
+  DetailSection,
   EmptyState,
   ErrorState,
+  IntervalText,
   ItemTitle,
   LoadingState,
   LoadMore,
@@ -20,7 +22,9 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  SelectionBar,
   Stack,
+  SupportingText,
   useDiscardChanges,
   usePageSeries,
   usePermissions,
@@ -29,7 +33,7 @@ import {
 } from "@bod/core";
 import { useEffect, useState } from "react";
 
-import { eventImpactQueries, impactLimits, impactReason } from "../api";
+import { eventImpactQueries, exceedsImpactWindow, impactLimits, impactReason } from "../api";
 import { ApplyImpactForm, type ImpactSelection, type SelectedImpactSummary } from "./ImpactForms";
 import { ImpactHistory } from "./ImpactHistory";
 
@@ -49,9 +53,14 @@ export function EventTeachingImpact({
   const can = usePermissions();
   const { t } = useTranslation("timetable");
   const allowed = can("timetable.edit") || can("timetable.substitute");
-  if (allowed && Date.parse(event.ends_at) - Date.parse(event.starts_at) > 31 * 86400000)
+  if (allowed && exceedsImpactWindow(event))
     return (
-      <Panel>
+      <Panel stack>
+        {onClose && (
+          <NavigationButton size="default" onClick={onClose}>
+            {t("eventImpact.back")}
+          </NavigationButton>
+        )}
         <p>{t("eventImpact.intervalLimit")}</p>
       </Panel>
     );
@@ -120,20 +129,6 @@ function ImpactPreview({
     select(new Map());
     setRevision(null);
   };
-  if (confirmation)
-    return (
-      <ApplyImpactForm
-        event={event}
-        selection={confirmation.command}
-        items={confirmation.items}
-        onClose={() => confirm(null)}
-        onSaved={(result) => {
-          setReceipt(result);
-          confirm(null);
-          clear();
-        }}
-      />
-    );
   const caption = (row: CalendarEventLessonImpact | CalendarEventExtraLessonImpact) =>
     [
       row.group_name,
@@ -154,8 +149,10 @@ function ImpactPreview({
       <p key={code}>{t(impactReason(code) ?? "eventImpact.unavailable")}</p>
     ));
   };
+  const visibleKind = preview?.total === 0 ? "extra" : preview?.extra_total === 0 ? "lesson" : kind;
+  const editable = can("timetable.substitute") && event.status === "active";
   const enabled =
-    can("timetable.substitute") &&
+    editable &&
     preview?.eligibility_available === true &&
     (preview.occurrence_id ?? null) === (event.occurrence_id ?? null) &&
     !stale &&
@@ -167,8 +164,15 @@ function ImpactPreview({
     <Stack>
       <Panel stack>
         <PanelHeader
+          variant={onClose ? "page" : "section"}
           title={onClose ? event.title : t("eventImpact.previewTitle")}
-          description={t("eventImpact.hint")}
+          description={
+            <IntervalText
+              start={event.starts_at}
+              end={event.ends_at}
+              allDayLabel={event.all_day ? t("eventImpact.allDay") : undefined}
+            />
+          }
           actions={
             onClose && (
               <NavigationButton size="default" onClick={close}>
@@ -177,38 +181,42 @@ function ImpactPreview({
             )
           }
         />
-        {event.occurrence_id && (
-          <p>
-            {t("eventImpact.onlyDate")} <DateText value={event.starts_at} includeTime />
-          </p>
-        )}
+        {event.occurrence_id && <p>{t("eventImpact.onlyDate")}</p>}
         {event.status !== "active" && (
-          <p>{t(event.status === "draft" ? "eventImpact.draft" : "eventImpact.cancelled")}</p>
+          <Badge kind="status">
+            {t(event.status === "draft" ? "eventImpact.draft" : "eventImpact.cancelled")}
+          </Badge>
         )}
         {receipt && (
           <p role="status">{t("eventImpact.saved", { count: receipt.changes.length })}</p>
         )}
         {query.isPending ? (
-          <LoadingState />
+          <LoadingState layout="list" />
         ) : query.error ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
         ) : (
           preview && (
             <>
-              <p>
-                {t(
-                  preview.attendance_included
-                    ? "eventImpact.attendanceIncluded"
-                    : "eventImpact.attendanceUnchecked",
-                )}
-              </p>
-              <p>
-                {t(
-                  preview.reservations_included
-                    ? "eventImpact.reservationsIncluded"
-                    : "eventImpact.reservationsUnchecked",
-                )}
-              </p>
+              <DetailSection title={t("eventImpact.coverage")}>
+                <p>
+                  {t(
+                    preview.attendance_included
+                      ? "eventImpact.attendanceIncluded"
+                      : "eventImpact.attendanceUnchecked",
+                  )}
+                </p>
+                <p>
+                  {t(
+                    preview.reservations_included
+                      ? "eventImpact.reservationsIncluded"
+                      : "eventImpact.reservationsUnchecked",
+                  )}
+                </p>
+                <SupportingText>
+                  {t("eventImpact.selectionHint", { limit: impactLimits.selection })}
+                </SupportingText>
+              </DetailSection>
+              {!can("timetable.substitute") && <p>{t("eventImpact.readOnly")}</p>}
               {(preview.attendance?.some((row) => row.restricted) ||
                 preview.reservations?.some((row) => row.restricted)) && (
                 <p>{t("eventImpact.restricted")}</p>
@@ -219,172 +227,138 @@ function ImpactPreview({
                 </p>
               )}
               {stale && <p role="alert">{t("eventImpact.stale")}</p>}
-              <p>{t("eventImpact.selection", { count: selection.size })}</p>
-              <p>{t("eventImpact.selectionHint", { limit: impactLimits.selection })}</p>
-              <ChoiceGroup
-                variant="filter"
-                label={t("eventImpact.teachingKind")}
-                value={kind}
-                onChange={(value) => {
-                  setKind(value);
-                }}
-                options={[
-                  { value: "lesson", label: t("eventImpact.regularKind") },
-                  { value: "extra", label: t("eventImpact.extraKind") },
-                ]}
-              />
-              {kind === "lesson" && (
-                <>
-                  <ItemTitle>{t("eventImpact.lessons", { count: preview.total })}</ItemTitle>
-                  {!preview.lessons.length ? (
-                    <EmptyState title={t("eventImpact.noLessons")} />
-                  ) : (
-                    <ul className="ui-plain-list">
-                      {preview.lessons.map((row) => {
-                        const key = `lesson:${row.timetable_entry_id}:${row.scheduled_date}`;
-                        const blocked = blockers(row);
-                        return (
-                          <RecordRow
-                            key={key}
-                            title={
-                              <>
-                                <DateText value={row.starts_at} includeTime />
-                                {" – "}
-                                <DateText value={row.ends_at} includeTime />
-                              </>
-                            }
-                          >
-                            <p>{caption(row)}</p>
-                            <p>{t("eventImpact.students", { count: row.student_ids.length })}</p>
-                            {blocked}
-                            <Checkbox
-                              label={t("eventImpact.selectLesson")}
-                              checked={selection.has(key)}
-                              disabled={
-                                !enabled ||
-                                !!blocked.length ||
-                                (!selection.has(key) && selection.size >= impactLimits.selection)
-                              }
-                              onChange={(e) =>
-                                choose(
-                                  key,
-                                  {
-                                    lesson: {
-                                      timetable_entry_id: row.timetable_entry_id,
-                                      scheduled_date: row.scheduled_date,
-                                    },
-                                    summary: {
-                                      key,
-                                      title: caption(row),
-                                      startsAt: row.starts_at,
-                                      endsAt: row.ends_at,
-                                    },
-                                  },
-                                  e.target.checked,
-                                )
-                              }
-                            />
-                          </RecordRow>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </>
+              {preview.total > 0 && preview.extra_total > 0 ? (
+                <ChoiceGroup
+                  variant="filter"
+                  layout="scroll"
+                  label={t("eventImpact.teachingKind")}
+                  value={visibleKind}
+                  onChange={setKind}
+                  options={[
+                    { value: "lesson", label: t("eventImpact.lessons", { count: preview.total }) },
+                    {
+                      value: "extra",
+                      label: t("eventImpact.extras", { count: preview.extra_total }),
+                    },
+                  ]}
+                />
+              ) : preview.total || preview.extra_total ? (
+                <ItemTitle>
+                  {t(preview.total ? "eventImpact.lessons" : "eventImpact.extras", {
+                    count: preview.total || preview.extra_total,
+                  })}
+                </ItemTitle>
+              ) : (
+                <EmptyState title={t("eventImpact.empty")} />
               )}
-              {kind === "extra" && (
-                <>
-                  <ItemTitle>{t("eventImpact.extras", { count: preview.extra_total })}</ItemTitle>
-                  {!preview.extra_lessons.length ? (
-                    <EmptyState title={t("eventImpact.noExtras")} />
-                  ) : (
-                    <ul className="ui-plain-list">
-                      {preview.extra_lessons.map((row) => {
-                        const key = `extra:${row.extra_lesson_id}`;
-                        const blocked = blockers(row);
-                        return (
-                          <RecordRow
-                            key={key}
-                            title={
-                              <>
-                                <DateText value={row.starts_at} includeTime />
-                                {" – "}
-                                <DateText value={row.ends_at} includeTime />
-                              </>
-                            }
-                          >
-                            <p>{caption(row)}</p>
-                            <p>{t("eventImpact.students", { count: row.student_ids.length })}</p>
-                            {blocked}
+              {(preview.total > 0 || preview.extra_total > 0) && (
+                <ul className="ui-plain-list">
+                  {(visibleKind === "lesson" ? preview.lessons : preview.extra_lessons).map(
+                    (row) => {
+                      const key =
+                        "extra_lesson_id" in row
+                          ? `extra:${row.extra_lesson_id}`
+                          : `lesson:${row.timetable_entry_id}:${row.scheduled_date}`;
+                      const blocked = blockers(row);
+                      const summary = {
+                        key,
+                        title: caption(row),
+                        startsAt: row.starts_at,
+                        endsAt: row.ends_at,
+                      };
+                      const selected: Selected =
+                        "extra_lesson_id" in row
+                          ? { extra: row.extra_lesson_id, summary }
+                          : {
+                              lesson: {
+                                timetable_entry_id: row.timetable_entry_id,
+                                scheduled_date: row.scheduled_date,
+                              },
+                              summary,
+                            };
+                      return (
+                        <RecordRow
+                          key={key}
+                          title={summary.title}
+                          metadata={<IntervalText start={row.starts_at} end={row.ends_at} />}
+                        >
+                          <p>{t("eventImpact.students", { count: row.student_ids.length })}</p>
+                          {blocked}
+                          {editable && (
                             <Checkbox
-                              label={t("eventImpact.selectExtra")}
+                              label={t(
+                                "extra_lesson_id" in row
+                                  ? "eventImpact.selectExtra"
+                                  : "eventImpact.selectLesson",
+                              )}
                               checked={selection.has(key)}
                               disabled={
                                 !enabled ||
                                 !!blocked.length ||
                                 (!selection.has(key) && selection.size >= impactLimits.selection)
                               }
-                              onChange={(e) =>
-                                choose(
-                                  key,
-                                  {
-                                    extra: row.extra_lesson_id,
-                                    summary: {
-                                      key,
-                                      title: caption(row),
-                                      startsAt: row.starts_at,
-                                      endsAt: row.ends_at,
-                                    },
-                                  },
-                                  e.target.checked,
-                                )
-                              }
+                              onChange={(e) => choose(key, selected, e.target.checked)}
                             />
-                          </RecordRow>
-                        );
-                      })}
-                    </ul>
+                          )}
+                        </RecordRow>
+                      );
+                    },
                   )}
-                </>
+                </ul>
               )}
               {(query.continuation.failed ||
-                (kind === "lesson"
+                (visibleKind === "lesson"
                   ? preview.lessons.length < preview.total
                   : preview.extra_lessons.length < preview.extra_total)) && (
                 <LoadMore {...query.continuation} />
               )}
-              <div className="page-actions">
-                <Button
-                  disabled={!enabled || !selection.size}
-                  onClick={() => {
-                    if (!revision) return;
-                    const values = [...selection.values()];
-                    confirm({
-                      command: {
-                        expected_impact_revision: revision,
-                        occurrence_id: event.occurrence_id ?? null,
-                        lessons: values.flatMap((row) => ("lesson" in row ? [row.lesson] : [])),
-                        extra_lesson_ids: values.flatMap((row) =>
-                          "extra" in row ? [row.extra] : [],
-                        ),
-                      },
-                      items: values.map((row) => row.summary),
-                    });
-                  }}
+              {selection.size > 0 && (
+                <SelectionBar
+                  summary={t("eventImpact.selection", { count: selection.size })}
+                  clearLabel={t("eventImpact.clearSelection")}
+                  onClear={clear}
                 >
-                  {t("eventImpact.review")}
-                </Button>
-                {!!selection.size && (
-                  <Button variant="secondary" onClick={clear}>
-                    {t("eventImpact.clearSelection")}
+                  <Button
+                    disabled={!enabled}
+                    onClick={() => {
+                      if (!revision) return;
+                      const values = [...selection.values()];
+                      confirm({
+                        command: {
+                          expected_impact_revision: revision,
+                          occurrence_id: event.occurrence_id ?? null,
+                          lessons: values.flatMap((row) => ("lesson" in row ? [row.lesson] : [])),
+                          extra_lesson_ids: values.flatMap((row) =>
+                            "extra" in row ? [row.extra] : [],
+                          ),
+                        },
+                        items: values.map((row) => row.summary),
+                      });
+                    }}
+                  >
+                    {t("eventImpact.review")}
                   </Button>
-                )}
-              </div>
+                </SelectionBar>
+              )}
             </>
           )
         )}
       </Panel>
       {can("timetable.substitute") && (
         <ImpactHistory event={event.id} occurrence={event.occurrence_id} />
+      )}
+      {confirmation && (
+        <ApplyImpactForm
+          event={event}
+          selection={confirmation.command}
+          items={confirmation.items}
+          onClose={() => confirm(null)}
+          onSaved={(result) => {
+            setReceipt(result);
+            confirm(null);
+            clear();
+          }}
+        />
       )}
     </Stack>
   );

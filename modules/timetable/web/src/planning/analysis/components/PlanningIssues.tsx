@@ -3,12 +3,14 @@ import type { Ref } from "react";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
+  Badge,
   DateText,
   DetailList,
   dateLabel,
   NavigationButton,
   RecordRow,
   type Row,
+  SupportingText,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -64,8 +66,8 @@ export function PlanningIssues({
       timeZone: zone ?? "UTC",
     }).format(new Date(value));
   const status = (issue: TimetableIssue) => (
-    <ValueText
-      emphasis
+    <Badge
+      kind="status"
       tone={
         resolved
           ? "success"
@@ -85,7 +87,7 @@ export function PlanningIssues({
               ? "analysis.preferenceFinding"
               : "review.warning",
       )}
-    </ValueText>
+    </Badge>
   );
   const title = (issue: TimetableIssue) => t(findingTitleKey(issue));
   const groups = new Map<string, TimetableIssue[]>();
@@ -198,7 +200,7 @@ export function PlanningIssues({
                 </p>
               )}
             {explain && index === 0 && isPreferenceFinding(issue) && (
-              <p>{t("analysis.preferenceHint")}</p>
+              <SupportingText>{t("analysis.preferenceHint")}</SupportingText>
             )}
             {!isPreferenceFinding(issue) && !!issue.recommendation && <p>{issue.recommendation}</p>}
             <DetailList

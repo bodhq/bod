@@ -6,6 +6,7 @@ import {
   LoadingState,
   rowLabel,
   Select,
+  SupportingText,
   Textarea,
   useTranslation,
 } from "@bod/core";
@@ -15,11 +16,12 @@ import { useExtraForm } from "../hooks/useExtraForm";
 
 export function ExtraForm({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("timetable");
-  const m = useExtraForm(onClose);
+  const m = useExtraForm();
   const change = (key: keyof typeof m.values, value: string) =>
     m.setValues((current) => ({ ...current, [key]: value }));
   return (
     <CommandForm
+      presentation="dialog"
       title={t("extra.create")}
       values={m.values}
       onClose={onClose}
@@ -27,7 +29,7 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
       disabled={!m.valid}
       submitLabel={t("extra.submit")}
     >
-      <p>{t("extra.approvalHint")}</p>
+      <SupportingText>{t("extra.approvalHint")}</SupportingText>
       {!m.teacher && (m.years.isLoading || m.resources.isLoading) && <LoadingState />}
       {!m.teacher && (m.years.error != null || m.resources.error != null) && (
         <ErrorState

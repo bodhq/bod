@@ -10,6 +10,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
@@ -36,6 +37,7 @@ export function PlacementHistory({
   const content = (
     <Stack>
       <ChoiceGroup
+        layout="scroll"
         variant="filter"
         label={t("commands.author")}
         value={scope}
@@ -56,11 +58,26 @@ export function PlacementHistory({
         />
       )}
       {query.isPending ? (
-        <LoadingState>{t("review.loading")}</LoadingState>
+        <LoadingState layout="list">{t("review.loading")}</LoadingState>
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : !rows.length ? (
-        <EmptyState title={t(scope === "own" ? "commands.historyEmpty" : "commands.noEdits")} />
+        <EmptyState
+          title={t(scope === "own" ? "commands.historyEmpty" : "commands.noEdits")}
+          action={
+            scope === "own" ? (
+              <NavigationButton size="default" onClick={() => setScope("variant")}>
+                {t("commands.allAuthors")}
+              </NavigationButton>
+            ) : (
+              embedded && (
+                <NavigationButton size="default" onClick={onClose}>
+                  {t("studio.manual")}
+                </NavigationButton>
+              )
+            )
+          }
+        />
       ) : (
         <>
           <ul className="ui-plain-list">
@@ -77,8 +94,8 @@ export function PlacementHistory({
                 metadata={
                   <>
                     <DateText value={date} includeTime />
-                    <ValueText>{row.actor_name}</ValueText>
-                    {cycle && <ValueText>{cycle}</ValueText>}
+                    <ValueText kind="person">{row.actor_name}</ValueText>
+                    {cycle && <ValueText kind="week">{cycle}</ValueText>}
                   </>
                 }
                 actions={
@@ -116,7 +133,7 @@ export function PlacementHistory({
   );
   return embedded ? (
     <Panel stack>
-      <PanelHeader title={title} description={description} />
+      <PanelHeader variant="page" title={title} description={description} />
       {content}
     </Panel>
   ) : (

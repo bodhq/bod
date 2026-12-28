@@ -1,13 +1,6 @@
 import type { AgendaImpact, LessonChangesCreate, ScheduleLesson } from "@bod/api-client";
 
-import {
-  DateText,
-  RecordRow,
-  timeLabel,
-  useRecordCatalog,
-  useTranslation,
-  ValueText,
-} from "@bod/core";
+import { Badge, DateText, RecordRow, timeLabel, useRecordCatalog, useTranslation } from "@bod/core";
 
 import { periodTime } from "../../../grid/periods";
 import { usePlanningData } from "../../../workspace/hooks/usePlanningData";
@@ -66,13 +59,13 @@ export function DirectChangeSummary({
             key={change.lesson_occurrence_id}
             title={group ? t("analysis.source", { subject, group }) : subject}
             metadata={
-              <ValueText emphasis tone={change.change_type === "cancelled" ? "warning" : "info"}>
+              <Badge kind="status" tone={change.change_type === "cancelled" ? "warning" : "info"}>
                 {t(
                   change.change_type === "cancelled"
                     ? "substitute.proposedCancellation"
                     : "substitute.proposedChange",
                 )}
-              </ValueText>
+              </Badge>
             }
           >
             {lesson && (

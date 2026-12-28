@@ -16,6 +16,7 @@ import {
   MoreRows,
   Select,
   Stack,
+  SupportingText,
   useDiscardChanges,
   useTranslation,
   useUnsavedChanges,
@@ -81,9 +82,12 @@ function ReplacePublishedDialog({
     >
       <Stack>
         {m.plans.isLoading || m.versions.isLoading ? (
-          <LoadingState />
+          <LoadingState layout="detail" />
         ) : m.plans.error || m.versions.error ? (
-          <ErrorState error={m.plans.error ?? m.versions.error} />
+          <ErrorState
+            error={m.plans.error ?? m.versions.error}
+            onRetry={() => Promise.all([m.plans.refetch(), m.versions.refetch()])}
+          />
         ) : !m.choices.length ? (
           <EmptyState title={t("replacement.empty")} />
         ) : (
@@ -103,23 +107,26 @@ function ReplacePublishedDialog({
               </Select>
             )}
             {m.preview.isPending ? (
-              <LoadingState />
+              <LoadingState layout="detail" />
             ) : m.preview.isError ? (
               <ErrorState error={m.preview.error} onRetry={m.preview.refetch} />
             ) : (
               p && (
                 <>
                   <DetailList
+                    layout="pairs"
                     items={[
                       { key: "old", label: t("replacement.original"), value: p.original.name },
                       { key: "new", label: t("replacement.new"), value: p.replacement.name },
                       {
                         key: "from",
+                        kind: "date",
                         label: t("version.from"),
                         value: <DateText value={p.affected_from} />,
                       },
                       {
                         key: "to",
+                        kind: "date",
                         label: t("version.to"),
                         value: <DateText value={addDays(p.affected_to, -1)} />,
                       },
@@ -137,7 +144,7 @@ function ReplacePublishedDialog({
                   />
                   {!!m.total && (
                     <DetailSection title={t("replacement.mapping")}>
-                      <p>{t("replacement.mappingHint")}</p>
+                      <SupportingText>{t("replacement.mappingHint")}</SupportingText>
                       {m.page.map(({ id, before, options, value, automatic }) => (
                         <Select
                           key={id}

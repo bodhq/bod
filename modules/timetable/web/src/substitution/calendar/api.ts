@@ -240,3 +240,7 @@ export function useEventImpactActions() {
       ),
   };
 }
+
+export function exceedsImpactWindow(event: { starts_at: string; ends_at: string }) {
+  return Date.parse(event.ends_at) - Date.parse(event.starts_at) > 31 * 86400000;
+}

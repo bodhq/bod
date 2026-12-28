@@ -11,6 +11,7 @@ import {
   LoadingState,
   NavigationButton,
   Stack,
+  standaloneLabel,
   useQueryValue,
   useTranslation,
   ValueText,
@@ -89,12 +90,18 @@ function LunchDialog({
       showCancel
     >
       <Stack>
-        <DatePicker selection="week" required value={m.start} onChange={m.setChosen} />
+        <DatePicker
+          label={t("studio.week")}
+          selection="week"
+          required
+          value={m.start}
+          onChange={m.setChosen}
+        />
         <p>{t("lunch.actualDates")}</p>
         {!m.scoped || !m.start ? (
           <EmptyState title={t(m.scoped ? "lunch.invalidScope" : "lunch.chooseScope")} />
         ) : m.query.isPending ? (
-          <LoadingState>{t("lunch.loading")}</LoadingState>
+          <LoadingState layout="list">{t("lunch.loading")}</LoadingState>
         ) : m.query.isError ? (
           <ErrorState error={m.query.error} onRetry={m.query.refetch} />
         ) : stale ? (
@@ -117,12 +124,15 @@ function LunchDialog({
                     label: (
                       <Stack spacing="label">
                         <time dateTime={row.day}>
-                          {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                            weekday: "short",
-                            day: "numeric",
-                            month: "numeric",
-                            timeZone: "UTC",
-                          }).format(new Date(`${row.day}T12:00:00Z`))}
+                          {standaloneLabel(
+                            new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+                              weekday: "short",
+                              day: "numeric",
+                              month: "numeric",
+                              timeZone: "UTC",
+                            }).format(new Date(`${row.day}T12:00:00Z`)),
+                            i18n.language,
+                          )}
                         </time>
                         <span>
                           {row.entity_type === "teacher"

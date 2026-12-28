@@ -2,18 +2,21 @@ import type { EventRead } from "@bod/api-client";
 
 import {
   addDays,
+  Badge,
   clampPageOffset,
   DateRangePicker,
-  DateText,
   EmptyState,
   ErrorState,
+  FormGrid,
+  Input,
+  IntervalText,
   isSchoolDate,
   LoadingState,
   MoreRows,
-  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
+  searchText,
   today,
   useAuthUser,
   usePermissions,
@@ -22,8 +25,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { eventImpactQueries, impactLimits } from "../api";
+import { eventImpactQueries, exceedsImpactWindow, impactLimits } from "../api";
 import { EventTeachingImpact } from "../components/EventTeachingImpact";
+
+const maxPeriodDays = 93;
 
 export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const { t } = useTranslation("timetable");
@@ -35,9 +40,10 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
     isSchoolDate(period.from) &&
     isSchoolDate(period.to) &&
     period.to >= period.from &&
-    period.to <= addDays(period.from, 92);
+    period.to <= addDays(period.from, maxPeriodDays - 1);
   const query = useQuery(eventImpactQueries.events(period.from, period.to, allowed && valid));
   const [event, select] = useState<EventRead | null>(null);
+  const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   if (!allowed)
     return (
@@ -54,9 +60,13 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
         onDirtyChange={onDirtyChange}
       />
     );
-  const rows = (query.data ?? []).filter(
-    (row) => can("calendar.manage") || row.organizer_id === user?.id,
-  );
+  const terms = searchText(search).split(/\s+/).filter(Boolean);
+  const rows = (query.data ?? [])
+    .filter((row) => can("calendar.manage") || row.organizer_id === user?.id)
+    .filter((row) => {
+      const text = searchText([row.title, row.location].filter(Boolean).join(" "));
+      return terms.every((term) => text.includes(term));
+    });
   const start = clampPageOffset(offset, rows.length, impactLimits.events);
   return (
     <Panel stack>
@@ -65,50 +75,65 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
         title={t("eventImpact.title")}
         description={t("eventImpact.hint")}
       />
-      <DateRangePicker
-        label={t("eventImpact.period")}
-        value={period}
-        onChange={(value) => {
-          setPeriod(value);
-          setOffset(0);
-        }}
-        error={valid ? undefined : t("eventImpact.invalidPeriod")}
-      />
+      <FormGrid layout="filters">
+        <Input
+          type="search"
+          aria-label={t("eventImpact.search")}
+          placeholder={t("eventImpact.search")}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setOffset(0);
+          }}
+        />
+        <DateRangePicker
+          aria-label={t("eventImpact.period")}
+          maxDays={maxPeriodDays}
+          value={period}
+          onChange={(value) => {
+            setPeriod(value);
+            setOffset(0);
+          }}
+          error={valid ? undefined : t("eventImpact.invalidPeriod")}
+        />
+      </FormGrid>
       {!valid ? null : query.isPending ? (
-        <LoadingState />
+        <LoadingState layout="list" />
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : !rows.length ? (
-        <EmptyState title={t("eventImpact.noEvents")} />
+        <EmptyState title={t(terms.length ? "eventImpact.noMatches" : "eventImpact.noEvents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(0, start + impactLimits.events).map((row) => (
-            <RecordRow
-              key={row.occurrence_id ?? row.id}
-              title={row.title}
-              actions={
-                <NavigationButton
-                  size="default"
-                  disabled={Date.parse(row.ends_at) - Date.parse(row.starts_at) > 31 * 86400000}
-                  onClick={() => select(row)}
-                >
-                  {t("eventImpact.open")}
-                </NavigationButton>
-              }
-            >
-              <p>
-                <DateText value={row.starts_at} includeTime />
-                {" – "}
-                <DateText value={row.ends_at} includeTime />
-              </p>
-              {Date.parse(row.ends_at) - Date.parse(row.starts_at) > 31 * 86400000 && (
-                <p>{t("eventImpact.intervalLimit")}</p>
-              )}
-              {row.status !== "active" && (
-                <p>{t(row.status === "draft" ? "eventImpact.draft" : "eventImpact.cancelled")}</p>
-              )}
-            </RecordRow>
-          ))}
+          {rows.slice(0, start + impactLimits.events).map((row) => {
+            const tooLong = exceedsImpactWindow(row);
+            return (
+              <RecordRow
+                key={row.occurrence_id ?? row.id}
+                title={row.title}
+                open={
+                  tooLong ? undefined : { label: t("eventImpact.open"), onClick: () => select(row) }
+                }
+                metadata={
+                  <>
+                    <IntervalText
+                      start={row.starts_at}
+                      end={row.ends_at}
+                      allDayLabel={row.all_day ? t("eventImpact.allDay") : undefined}
+                    />
+                    {row.location && <span>{row.location}</span>}
+                  </>
+                }
+              >
+                {tooLong && <p>{t("eventImpact.intervalLimit")}</p>}
+                {row.status !== "active" && (
+                  <Badge kind="status">
+                    {t(row.status === "draft" ? "eventImpact.draft" : "eventImpact.cancelled")}
+                  </Badge>
+                )}
+              </RecordRow>
+            );
+          })}
         </ul>
       )}
       <MoreRows

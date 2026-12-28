@@ -20,7 +20,7 @@ import { useTeachingResources } from "../../hooks/useTeachingResources";
 import { requestApi } from "../../requests/api";
 import { extraApi } from "../api";
 
-export function useExtraForm(onSaved: () => void) {
+export function useExtraForm() {
   const { t } = useTranslation("timetable");
   const user = useAuthUser();
   const teacher = schoolRole(user) === "teacher";
@@ -97,7 +97,6 @@ export function useExtraForm(onSaved: () => void) {
     },
     onSuccess: async () => {
       await refresh();
-      onSaved();
     },
   });
   return {

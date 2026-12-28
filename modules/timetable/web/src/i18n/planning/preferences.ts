@@ -18,9 +18,9 @@ export const cs = {
   "priority.noEndPreference": "Bez časové preference",
   "priority.inheritedEnd": "Společný čas: {{time}}",
   "priority.overrideDay": "Výjimka: {{day}}",
-  "priority.visual.overview": "Přehled",
-  "priority.visual.description":
-    "Povinné podmínky určují přípustný výsledek. Preference zlepšují rozmístění hodin.",
+  "priority.defaultsTitle": "Výchozí pravidla",
+  "priority.visual.overview": "Vše",
+  "priority.visual.searchShort": "Hledat pravidlo",
   "priority.visual.search": "Najít pravidlo, učitele nebo výuku",
   "priority.visual.activeCount": "Zapnutá pravidla: {{count}}",
   "priority.visual.minutes": "min",
@@ -32,11 +32,11 @@ export const cs = {
   "priority.visual.disabledHint": "Pravidlo se při sestavování nepoužívá.",
   "priority.visual.enabled": "Zapnuto",
   "priority.visual.open": "Zobrazit",
+  "priority.visual.noOptions": "Pro tuto variantu nejsou k dispozici žádná nastavitelná pravidla.",
   "priority.visual.noResults": "Žádné pravidlo neodpovídá hledání.",
-  "priority.visual.requiredHint":
-    "Zapnuté povinné podmínky musí návrh splnit. Není možné je vyvážit lepšími preferencemi.",
+  "priority.visual.requiredHint": "Návrh musí splnit všechny zapnuté podmínky.",
   "priority.visual.preferenceHint":
-    "Preference jsou cíle, nikoli zákazy. Vyšší váha znamená větší důležitost; všech cílů nemusí jít dosáhnout současně.",
+    "Čím vyšší je váha, tím větší přednost má pravidlo při sestavování.",
   "priority.visual.fixedHint":
     "Platí vždy. Jejich podklady upravíte u výuky, dostupnosti a učeben.",
   "priority.visual.reviewHint":
@@ -91,7 +91,7 @@ export const cs = {
   "priority.summary.gaps": "cílový počet oken: {{count}}",
   "priority.summary.finish": "preferovaný konec do {{time}}",
   "priority.summary.lunch": "{{duration}} min souvisle mezi {{start}} a {{end}}",
-  "priority.summary.spread": "cílový počet hodin denně: {{count}}, odstup ve dnech: {{days}}",
+  "priority.summary.spread": "Cílový počet hodin denně: {{count}}, odstup ve dnech: {{days}}",
   "priority.lunchAudience": "Komu zajistit oběd",
   "priority.allTeachers": "Všichni učitelé",
   "priority.restoreDefaults": "Obnovit výchozí hodnoty",
@@ -209,9 +209,9 @@ export const en = {
   "priority.noEndPreference": "No preferred finish time",
   "priority.inheritedEnd": "Shared time: {{time}}",
   "priority.overrideDay": "Override: {{day}}",
-  "priority.visual.overview": "Overview",
-  "priority.visual.description":
-    "Required conditions define a valid result. Preferences improve lesson placement.",
+  "priority.defaultsTitle": "Default rules",
+  "priority.visual.overview": "All",
+  "priority.visual.searchShort": "Search rules",
   "priority.visual.search": "Find a rule, teacher or teaching assignment",
   "priority.visual.activeCount": "Active rules: {{count}}",
   "priority.visual.minutes": "min",
@@ -223,11 +223,10 @@ export const en = {
   "priority.visual.disabledHint": "This rule is not used when building the timetable.",
   "priority.visual.enabled": "Enabled",
   "priority.visual.open": "View",
+  "priority.visual.noOptions": "No configurable rules are available for this version.",
   "priority.visual.noResults": "No rules match your search.",
-  "priority.visual.requiredHint":
-    "The proposal must meet all enabled required conditions. Better preferences cannot compensate for them.",
-  "priority.visual.preferenceHint":
-    "Preferences are goals, not prohibitions. Higher weight means higher priority; meeting every goal may be impossible.",
+  "priority.visual.requiredHint": "The timetable must meet every enabled condition.",
+  "priority.visual.preferenceHint": "A higher weight gives the rule more priority when scheduling.",
   "priority.visual.fixedHint":
     "Always enforced. Edit their inputs in teaching assignments, availability and rooms.",
   "priority.visual.reviewHint":
@@ -286,7 +285,7 @@ export const en = {
   "priority.summary.gaps": "target free periods: {{count}}",
   "priority.summary.finish": "preferred finish by {{time}}",
   "priority.summary.lunch": "{{duration}} continuous minutes between {{start}} and {{end}}",
-  "priority.summary.spread": "target periods per day: {{count}}, at least {{days}} days apart",
+  "priority.summary.spread": "Target periods per day: {{count}}, at least {{days}} days apart",
   "priority.lunchAudience": "Who needs a lunch break",
   "priority.allTeachers": "All teachers",
   "priority.restoreDefaults": "Restore default values",

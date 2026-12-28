@@ -1,6 +1,7 @@
 import type { EntityDifference } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   Button,
   DetailList,
   Dialog,
@@ -154,7 +155,7 @@ export function VersionComparison({
         m.after &&
         m.before !== m.after &&
         (m.comparison.isPending ? (
-          <LoadingState>{t("compare.loading")}</LoadingState>
+          <LoadingState layout="list">{t("compare.loading")}</LoadingState>
         ) : m.comparison.isError ? (
           <ErrorState error={m.comparison.error} onRetry={m.comparison.refetch} />
         ) : (
@@ -171,10 +172,6 @@ export function VersionComparison({
               )}
               <PanelHeader
                 title={t("snapshots.people")}
-                description={t("snapshots.peopleCount", {
-                  teachers: result.affected_teacher_count,
-                  students: result.affected_student_count,
-                })}
                 actions={
                   <Button
                     variant="secondary"
@@ -217,17 +214,35 @@ export function VersionComparison({
                   </Button>
                 }
               />
+              <DetailList
+                layout="metrics"
+                items={[
+                  { key: "changes", label: t("review.changes"), value: result.total },
+                  {
+                    key: "teachers",
+                    label: t("analysis.teachers"),
+                    value: result.affected_teacher_count,
+                  },
+                  {
+                    key: "students",
+                    label: t("analysis.students"),
+                    value: result.affected_student_count,
+                  },
+                ]}
+              />
               {!result.total ? (
                 <EmptyState title={t("compare.noChanges")} />
               ) : (
                 <Stack>
-                  <p>
-                    {t("compare.pageRange", {
-                      first: 1,
-                      last: result.differences.length,
-                      total: result.total,
-                    })}
-                  </p>
+                  {result.differences.length < result.total && (
+                    <p>
+                      {t("compare.pageRange", {
+                        first: 1,
+                        last: result.differences.length,
+                        total: result.total,
+                      })}
+                    </p>
+                  )}
                   {result.differences.some((row) => row.entity_type === "timetable_entries") && (
                     <ValueText>{t("snapshots.reference")}</ValueText>
                   )}
@@ -247,8 +262,8 @@ export function VersionComparison({
                               key={`${row.entity_type}:${row.root_id ?? row.before_id ?? row.after_id ?? index}:${JSON.stringify(row.fields)}`}
                               title={entryTime(row, row.before ? "before" : "after") || title(row)}
                               metadata={
-                                <ValueText
-                                  emphasis
+                                <Badge
+                                  kind="status"
                                   tone={
                                     row.kind === "added"
                                       ? "success"
@@ -258,7 +273,7 @@ export function VersionComparison({
                                   }
                                 >
                                   {t(`compare.${row.kind}`)}
-                                </ValueText>
+                                </Badge>
                               }
                             >
                               <DetailList
@@ -322,7 +337,7 @@ export function VersionComparison({
   );
   return embedded ? (
     <Panel stack>
-      <PanelHeader title={t("compare.title")} description={t("snapshots.hint")} />
+      <PanelHeader variant="page" title={t("compare.title")} description={t("snapshots.hint")} />
       {content}
     </Panel>
   ) : (

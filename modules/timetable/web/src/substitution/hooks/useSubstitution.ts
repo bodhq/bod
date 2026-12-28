@@ -27,11 +27,9 @@ import {
 } from "../lessons/model";
 import { requestApi, requestLimits } from "../requests/api";
 
-export function useSubstitution() {
-  const { t } = useTranslation("timetable");
-  const user = useAuthUser(),
-    can = usePermissions(),
-    command = usePlanningCommand();
+export function useSubstitutionRoute() {
+  const user = useAuthUser();
+  const can = usePermissions();
   const [requestedSection] = useQueryValue("changesTab");
   const ownRequests = schoolRole(user) === "teacher" && can("timetable.read");
   const [legacyResource] = useQueryValue("evidence");
@@ -44,7 +42,14 @@ export function useSubstitution() {
   const from = start || today();
   const upcoming = !start && section === "requests" && ownRequests && !can("timetable.substitute");
   const [to] = useQueryValue("changesTo", upcoming ? addDays(from, 6) : from);
-  const period = { from, to };
+  return { user, can, ownRequests, section, period: { from, to }, setFrom };
+}
+
+export function useSubstitution(route: ReturnType<typeof useSubstitutionRoute>) {
+  const { t } = useTranslation("timetable");
+  const command = usePlanningCommand();
+  const { user, can, ownRequests, section, period, setFrom } = route;
+  const { from, to } = period;
   const validPeriod =
     isSchoolDate(from) && isSchoolDate(to) && from <= to && to <= addDays(from, 92);
   const scopeKey = `${from}:${to}`;

@@ -27,6 +27,7 @@ export const cs = {
   "lunch.unverified": "Chybí složení třídy. Společnou pauzu nelze potvrdit.",
   "lunch.invalidScope":
     "Vyberte jeden týden a třídu, skupinu nebo vyučujícího ze stejného školního roku.",
+  "analysis.explainShort": "Jak se počítá",
   "analysis.explain": "O výpočtu a úplnosti podkladů",
   "analysis.noGaps": "Pro tento výběr nejsou k zobrazení žádná okna",
   "analysis.openFindingList": "Zobrazit nálezy ({{count}})",
@@ -271,6 +272,7 @@ export const en = {
   "lunch.missing": "There is no continuous free interval for the required break.",
   "lunch.unverified": "Class membership is missing. A shared break cannot be confirmed.",
   "lunch.invalidScope": "Select one week and a class, group or teacher from the same school year.",
+  "analysis.explainShort": "How it works",
   "analysis.explain": "Calculation and input completeness",
   "analysis.noGaps": "There are no gaps to display for this selection",
   "analysis.openFindingList": "View findings ({{count}})",

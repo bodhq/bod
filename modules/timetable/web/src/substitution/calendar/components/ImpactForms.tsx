@@ -5,8 +5,10 @@ import {
   CommandForm,
   DateText,
   ErrorState,
+  IntervalText,
   MoreRows,
   RecordRow,
+  SupportingText,
   Textarea,
   useTranslation,
   ValueText,
@@ -53,6 +55,7 @@ export function ApplyImpactForm({
       : null;
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("eventImpact.confirm")}
       values={reason}
@@ -76,7 +79,13 @@ export function ApplyImpactForm({
       }}
     >
       <p>
-        {event.title}, <DateText value={event.starts_at} includeTime />
+        {event.title}
+        {", "}
+        <IntervalText
+          start={event.starts_at}
+          end={event.ends_at}
+          allDayLabel={event.all_day ? t("eventImpact.allDay") : undefined}
+        />
       </p>
       <p>
         {t("eventImpact.confirmHint", {
@@ -88,9 +97,7 @@ export function ApplyImpactForm({
         {items.slice(0, offset + impactLimits.preview).map((row) => (
           <RecordRow key={row.key} title={row.title}>
             <p>
-              <DateText value={row.startsAt} includeTime />
-              {" – "}
-              <DateText value={row.endsAt} includeTime />
+              <IntervalText start={row.startsAt} end={row.endsAt} />
             </p>
           </RecordRow>
         ))}
@@ -151,6 +158,7 @@ export function RevertImpactForm({
   const [reason, setReason] = useState("");
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("eventImpact.revert")}
       values={reason}
@@ -162,7 +170,7 @@ export function RevertImpactForm({
         <DateText value={decision.created_at} includeTime />
       </p>
       <p>{decision.reason}</p>
-      <p>{t("eventImpact.revertHint")}</p>
+      <SupportingText>{t("eventImpact.revertHint")}</SupportingText>
       <Textarea
         required
         maxLength={impactLimits.revert}

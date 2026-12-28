@@ -1,29 +1,56 @@
-.planner-rule-card,
-.planner-rule-card > .ui-plain-list {
-  display: flex;
-  flex-direction: column;
+.planner-rule-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.planner-rule-card > .ui-plain-list {
-  flex: 1;
+.planner-rule-filters[data-compact] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.planner-rules {
+  container: rules / inline-size;
+  gap: var(--section-gap);
+}
+
+.planner-rule-card,
+.planner-rule-instance {
+  display: grid;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--content-gap);
+  overflow-wrap: anywhere;
+}
+
+.planner-rule-card {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--section-gap);
+}
+
+.planner-rule-card > .ui-stack:first-child {
+  place-items: start;
+  align-self: start;
 }
 
 .planner-rule-instance {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--bod-space-4);
-  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .planner-rule-instance + .planner-rule-instance {
-  margin-block-start: var(--bod-space-5);
-  padding-block-start: var(--bod-space-5);
+  margin-block-start: var(--content-gap);
 }
 
-.planner-rule-instance h4 {
-  font-weight: var(--bod-type-medium);
-  color: var(--color-text-secondary);
+@container rules (width < 44rem) {
+  .planner-rule-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--content-gap);
+  }
+}
+
+@container rules (width < 28rem) {
+  .planner-rule-instance {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
 }
 
 .planner-rule-visual {
@@ -38,14 +65,19 @@
 }
 
 .planner-rule-metric strong {
-  font-size: var(--bod-type-page);
-  font-weight: var(--bod-type-semibold);
-  line-height: 1.2;
+  font-size: var(--bod-type-title);
+  font-weight: var(--bod-type-bold);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .planner-rule-metric small {
   margin-inline-start: var(--bod-space-2);
   font-size: var(--bod-type-body);
+  font-weight: var(--bod-type-medium);
+  letter-spacing: normal;
 }
 
 .planner-rule-metric > span,
@@ -76,18 +108,13 @@
   background: var(--color-primary-accessible);
 }
 
-.planner-rule-time-labels,
-.planner-rule-footer {
+.planner-rule-time-labels {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--bod-space-3);
   min-inline-size: 0;
-}
-
-.planner-rule-footer {
-  margin-block-start: auto;
 }
 
 .planner-rule-days {
