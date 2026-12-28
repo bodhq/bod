@@ -37,7 +37,9 @@ Pro Nastavení vyberte osobu z `GET /api/v1/people` nebo ji výslovně založte 
 
 Náhled kontroluje vybrané osoby, přihlašovací jména, jejich účty a pozvánky, oprávnění a nastavení rolí. Vydání nezávislé dávky zachová platnost náhledu. Kolize jména nebo novější pozvánka ke stejnému účtu vyžaduje nový náhled. Před nasazením dokončete otevřené náhledy nebo je po změně zopakujte.
 
-Při osobním převzetí server znovu ověří vazbu na osobu a možnost přidělit nynější role. Čtení stavu pozvánky nezaručuje přístup ke kódu. Změna rolí nebo e-mailu čekajícího účtu zneplatní předchozí pozvánku. Pro nové vydání zopakujte náhled s aktuálními údaji.
+Při osobním převzetí server znovu ověří vazbu na osobu a možnost přidělit nynější role. Čtení stavu pozvánky nezaručuje přístup ke kódu. Vazbu na aktivní osobu server zkontroluje i před odesláním e-mailu a při aktivaci.
+
+Změna e-mailu čekajícího účtu, jeho rolí, oprávnění uvnitř role nebo její vazby na školní roli zneplatní předchozí pozvánku. Pouhé přejmenování role ji zachová. Po pěti chybných pokusech má pozvánka stav `revoked`. Pro nové vydání zopakujte náhled s aktuálními údaji.
 
 ## Kontrola importu bez účtů
 
@@ -130,7 +132,7 @@ Použité obrazy měly otisky `sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3d
 - Na SQLite prošlo šest testů importu včetně dávky 600 osob a vydání 500 účtů. Na PostgreSQL prošla oprava jména a náhled s pěti chybnými řádky, který vrátil 409 při potvrzení. Po úpravě počítání osob se ověřil i smíšený vstup s neplatným polem a platnou novou osobou. Prošel přestup do jiné třídy, převod roku, nástup prváka a změna zařazení v cílovém roce.
 - Ruff zkontroloval změněný Python a mypy 517 zdrojových souborů. Z aktualizovaného schématu OpenAPI se v oddělené kopii přes `pnpm gen:client` vygeneroval klient včetně `CzechProposals`. Po doplnění proběhly cílené testy. Čísla kompletních sad výše patří k předchozí revizi.
 
-## Závěrečná kontrola změn do revize `632dfe33`
+## Kontrola změn do revize `632dfe33`
 
 | Zkouška                                                          | Výsledek                     | Co ověřuje                                                                                                                                                                              |
 | ---------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -140,3 +142,11 @@ Použité obrazy měly otisky `sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3d
 | Převod souběžného bloku a dvě nezávislé dávky pozvánek           | 2 úspěšné na SQLite          | Šest zveřejněných hodin zdrojového roku zůstalo beze změny. Nový rok neměl zveřejněné hodiny. Nesouvisející pozvánka nenarušila potvrzení. Kolize jména a novější pozvánka vrátily 409. |
 
 Sady se překrývají. Testy API upozorňují na budoucí změnu podpory httpx v TestClientu. Ruff zkontroloval 28 změněných souborů Pythonu a mypy 517 zdrojových souborů. Tyto doplňky nemění schéma API ani nevyžadují další databázovou migraci. Výsledky platí pro místní fiktivní data. Školní přejímka a obnova po ztrátě hostitele zůstávají otevřené.
+
+## Pozvánky a dávky volna po změně oprávnění
+
+- **AUD-005 a AUD-112** (`21aae1a8`, `281b93da`). Na SQLite a PostgreSQL se při změně oprávnění role odvolaly čekající pozvánky obou dotčených účtů. Třetí účet si svou pozvánku ponechal. Při chybě auditu se vrátila změna role i odvolání. Po vyčerpání pokusů nešel kód předat ani použít. Ze tří zpráv pro neaktivní osobu, vyčerpanou a platnou pozvánku prošla simulovaným doručením jen poslední. Následná aktivace vrátila 204. Eliáš ověří zobrazení stavu a nové vydání na webu, správce zajistí zkoušku doručení do testovací schránky.
+- **AUD-116** (`bc2cae0b`). Na PostgreSQL dvě současná potvrzení stejného příkazu vrátila stejnou dávku se čtyřmi dny. Při dvou různých žádostech o vrácení uspěla jedna, druhá vrátila 409. Na SQLite i PostgreSQL smazání a ruční obnova dne se stejnými hodnotami zastavily vrácení všech čtyř dnů. Ve dvou oddělených databázích SQLite druhá škola odmítla cizí relaci stavem 401. Jiný plán téže školy odmítl příkaz stavem 409. Žák viděl stejnou zveřejněnou hodinu před přidáním volna do kopie, po něm i po vrácení. Filip s Eliášem navážou ověřením výuky po zveřejnění a dalších pohledů.
+- **Starší odpovědi v aktivitách** (`dcbd0ad7`, návaznost na `2e7abf87`). Na PostgreSQL prošlo všech 15 testů obnovy aktivit a výsledků. Čtyři nové případy prošly také na SQLite. Testy používají fiktivní záznamy ve starším formátu vložené přímo do databáze. Opakované odevzdání uloženého pokusu zachovalo odpověď, jeden bod u kvízu a prázdné hodnocení u ankety. V živém režimu se správnost a 100 bodů kvízu ukázaly až po odhalení výsledku. Anketa zůstala bez hodnocení. Samostatnou anketu dnes zakládají Formuláře. Filip zopakuje kontrolu před rozšířením typů otázek.
+
+V závěrečném běhu do revize `dcbd0ad7` prošlo 90 z 90 případů bez přeskočení. Devět souborů ze zadání mělo dohromady 77 případů, dalších 13 je v `test_calendar_batches.py`. Samostatná sada 51 testů účtů, přihlašování a oprávnění prošla také bez přeskočení. Sady se překrývají. TestClient upozornil na budoucí změnu podpory httpx. Ruff ověřil všech 31 změněných souborů Pythonu a mypy 517 zdrojových souborů. Od revize `632dfe33` se nezměnilo schéma API ani migrace. Celé sady integration a deploy se po posledních úpravách neopakovaly.
