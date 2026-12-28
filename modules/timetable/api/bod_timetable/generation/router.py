@@ -5,9 +5,9 @@ from fastapi import Query
 
 from ..planning import service
 from ..planning_schemas import PlacementResult, PlanningCommand
-from ..repository import PlanningSnapshot
+from ..repository import PlanningSnapshot, generation_runs
 from ..routes._shared import planning_router
-from .progress import placement_result_revision
+from .progress import placement_changes, placement_result_revision
 from .schemas import (
     GenerationAccept,
     GenerationCapabilities,
@@ -61,11 +61,13 @@ def run_status(
         )
         total = len(result.replacements) if result else 0
         differences = len(result.differences) if result else 0
+        changes = placement_changes(result) if result else None
         if result:
             assess_acceptance(current, PlanningSnapshot(current.repo), run, result)
             result.replacements = result.replacements[offset : offset + limit]
             result.differences = result.differences[offset : offset + limit]
         return GenerationResultPage(
+            placement_changes=changes,
             result_revision=placement_result_revision(run["result"])
             if run["result"]
             else None,
@@ -97,14 +99,7 @@ def list_runs(
     return current.transaction(
         actor,
         "timetable.edit",
-        lambda _fresh: [
-            r | {"has_result": r["result"] is not None}
-            for r in sorted(
-                current.repo.rows("timetable_runs", timetable_version_id=version_id),
-                key=lambda r: (r["created_at"], str(r["id"])),
-                reverse=True,
-            )[offset : offset + limit]
-        ],
+        lambda _fresh: generation_runs(current.repo, version_id, offset, limit),
     )
 
 

@@ -1,8 +1,14 @@
+from collections import Counter
 from datetime import datetime
 from typing import Any
 
 from ..repository import content_hash
-from .schemas import MAX_QUALITY_POINTS, GenerationQualityPoint, GenerationResult
+from .schemas import (
+    MAX_QUALITY_POINTS,
+    GenerationPlacementChanges,
+    GenerationQualityPoint,
+    GenerationResult,
+)
 
 
 def placement_result_revision(result: dict[str, Any]) -> str:
@@ -62,3 +68,30 @@ def record_quality_progress(
         # zmensime starsi prubeh, prvni i posledni skutecny bod zustavaji
         history = [history[0], *history[1:-1:2], history[-1]]
     candidate.quality_history = history
+
+
+def placement_changes(result: GenerationResult) -> GenerationPlacementChanges:
+    # pri novem sestaveni se meni id i u hodin se stejnym umistenim
+    def terms(side: str) -> Counter[tuple[Any, ...]]:
+        return Counter(
+            (
+                row["teaching_assignment_id"],
+                row["cycle_week_id"],
+                row["day_of_week"],
+                row["time_slot_id"],
+                row.get("room_id"),
+            )
+            for difference in result.differences
+            if (row := difference.get(side))
+        )
+
+    def scopes(entries: Counter[tuple[Any, ...]]) -> Counter[tuple[Any, ...]]:
+        return Counter(key[:2] for key in entries.elements())
+
+    before, after = terms("before"), terms("after")
+    original, proposed = scopes(before - after), scopes(after - before)
+    return GenerationPlacementChanges(
+        changed=(original & proposed).total(),
+        added=(proposed - original).total(),
+        removed=(original - proposed).total(),
+    )

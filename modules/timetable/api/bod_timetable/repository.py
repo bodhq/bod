@@ -18,6 +18,25 @@ from .calendar_history import PreviousTerm
 SCHOOL_ZONE = ZoneInfo("Europe/Prague")
 
 
+def generation_runs(
+    repo: DomainRepository, version_id: UUID, offset: int, limit: int
+) -> list[dict[str, Any]]:
+    # historie nepotrebuje nacitat skolni snimky ani cele navrhy
+    table = repo.table("timetable_runs")
+    fields = [c for c in table.c if c.name not in {"inputs", "result", "worker_id"}]
+    statement = (
+        select(
+            *fields,
+            table.c.result["complete"].as_boolean().is_not(None).label("has_result"),
+        )
+        .where(table.c.timetable_version_id == version_id)
+        .order_by(table.c.created_at.desc(), table.c.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    return [dict(row) for row in repo.db.execute(statement).mappings()]
+
+
 def room_label(room: dict[str, Any] | None) -> str | None:
     return (room.get("name") or room.get("code")) if room else None
 

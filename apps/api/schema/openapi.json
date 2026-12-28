@@ -19920,20 +19920,15 @@
             "type": "string"
           },
           "result_revision": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Result Revision"
+            "minLength": 1,
+            "title": "Result Revision",
+            "type": "string"
           }
         },
         "required": [
           "command_id",
-          "expected_revision"
+          "expected_revision",
+          "result_revision"
         ],
         "title": "GenerationAccept",
         "type": "object"
@@ -20033,6 +20028,29 @@
           }
         },
         "title": "GenerationCapabilities",
+        "type": "object"
+      },
+      "GenerationPlacementChanges": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed",
+          "added",
+          "removed"
+        ],
+        "title": "GenerationPlacementChanges",
         "type": "object"
       },
       "GenerationPreview": {
@@ -20517,6 +20535,16 @@
           "offset": {
             "title": "Offset",
             "type": "integer"
+          },
+          "placement_changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationPlacementChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "result": {
             "anyOf": [
