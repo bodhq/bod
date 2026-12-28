@@ -1,13 +1,16 @@
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
 from bod_core.access.models import RolePermission
 from bod_core.access.repository import AccessError
 from bod_timetable.service import TimetableService
+from fastapi.testclient import TestClient
+from server.main import app
 from sqlmodel import Session
 
 from tests.api.factories.timetable import BASE, publish, setup_plan
-from tests.api.support.http import post
+from tests.api.support.http import HEADERS, post
 
 DAYS = BASE + "/teaching-plan-calendar-days"
 PERIOD = dict(
@@ -126,6 +129,41 @@ def test_days_off_atomic_preview_replay_and_undo(api, plan_id, monkeypatch):
     assert api.get(url).json() == [reverted.json(), result]
 
 
+@pytest.mark.parametrize("engine", ["sqlite"], indirect=True)
+def test_batch_cannot_cross_school_or_plan(api, plan_id, sqlite_copy, monkeypatch):
+    from bod_core import database
+    from sqlmodel import create_engine
+
+    url = batches(plan_id)
+    preview = api.post(url + "/preview", json=SELECTION).json()
+    request = SELECTION | confirm(preview)
+
+    # Each school authenticates sessions against its own database.
+    second = create_engine(f"sqlite:///{sqlite_copy('other-school.sqlite3')}")
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(database, "engine", second)
+            assert api.post(url, json=request).status_code == 401
+            assert api.get(url).status_code == 401
+    finally:
+        second.dispose()
+
+    year = api.get(BASE + "/teaching-plans/" + plan_id).json()["school_year_id"]
+    other = post(
+        api,
+        "timetable/teaching-plans",
+        dict(name="Druhý plán", school_year_id=year, cycle_anchor_monday="2026-08-31"),
+    )
+    target = batches(other["id"])
+    assert api.post(target, json=request).status_code == 409
+    saved = api.post(url, json=request).json()
+    assert api.post(target, json=request).status_code == 409
+    revert = target + "/" + saved["batch_id"] + "/undo"
+    assert api.post(revert + "-preview").status_code == 404
+    assert api.get(target).json() == []
+    assert api.get(url).json() == [saved]
+
+
 def test_batch_revision_and_undo_protect_manual_edits(api, plan_id, clients):
     other = clients("second_editor", {"timetable.edit"})
     url = batches(plan_id)
@@ -159,6 +197,61 @@ def test_batch_revision_and_undo_protect_manual_edits(api, plan_id, clients):
     assert len(api.get(DAYS).json()) == 4
 
 
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_recreated_manual_day_blocks_entire_undo(api, plan_id):
+    url = batches(plan_id)
+    preview = api.post(url + "/preview", json=SELECTION).json()
+    saved = api.post(url, json=SELECTION | confirm(preview)).json()
+    revert = url + "/" + saved["batch_id"] + "/undo"
+    before = api.post(revert + "-preview").json()
+    assert before["counts"] == {"remove": 4}
+
+    path = DAYS + "/" + plan_id + "/2026-09-01"
+    original = api.get(path).json()
+    assert api.delete(path).status_code == 204
+    recreated = api.post(DAYS, json=original)
+    assert recreated.status_code == 201 and recreated.json() == original
+    after = api.post(revert + "-preview").json()
+    assert after["counts"] == {"remove": 3, "conflict": 1}
+    for check in (before, after):
+        body = dict(teaching_plan_id=plan_id, **confirm(check))
+        assert api.post(revert, json=body).status_code == 409
+    assert api.get(path).json() == original
+    assert len(api.get(DAYS).json()) == 4
+    assert api.get(url).json() == [saved]
+
+
+@pytest.mark.postgres
+def test_concurrent_replay_and_competing_undo(api, plan_id):
+    url = batches(plan_id)
+    preview = api.post(url + "/preview", json=SELECTION).json()
+    body = SELECTION | confirm(preview)
+
+    def submit(path, payload):
+        with TestClient(app, headers=HEADERS) as client:
+            client.cookies.update(api.cookies)
+            return client.post(path, json=payload)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, replay = pool.map(submit, [url, url], [body, body])
+        assert first.status_code == replay.status_code == 200
+        assert first.json() == replay.json()
+        assert api.get(url).json() == [first.json()]
+        assert len(api.get(DAYS).json()) == 4
+
+        revert = url + "/" + first.json()["batch_id"] + "/undo"
+        check = api.post(revert + "-preview").json()
+        commands = [dict(teaching_plan_id=plan_id, **confirm(check)) for _ in range(2)]
+        results = pool.map(submit, [revert, revert], commands)
+        assert sorted(response.status_code for response in results) == [200, 409]
+    assert api.get(DAYS).json() == []
+    assert [row["operation"] for row in api.get(url).json()] == ["reverted", "applied"]
+
+
 def test_batch_permission_revoked_before_confirmation(api, clients, plan_id, engine):
     editor = clients("calendar_editor", {"timetable.edit"})
     url = batches(plan_id)
@@ -189,7 +282,13 @@ def test_frozen_plan_and_draft_copy_leave_published_lessons_untouched(
     )
     draft = batches(copy["teaching_plan_id"])
     check = api.post(draft + "/preview", json=SELECTION).json()
-    assert api.post(draft, json=SELECTION | confirm(check)).status_code == 200
+    saved = api.post(draft, json=SELECTION | confirm(check))
+    assert saved.status_code == 200
+    assert student.get(schedule).json() == before and api.get(url).json() == []
+    revert = draft + "/" + saved.json()["batch_id"] + "/undo"
+    undo = api.post(revert + "-preview").json()
+    body = dict(teaching_plan_id=copy["teaching_plan_id"], **confirm(undo))
+    assert api.post(revert, json=body).status_code == 200
     assert student.get(schedule).json() == before and api.get(url).json() == []
 
 
