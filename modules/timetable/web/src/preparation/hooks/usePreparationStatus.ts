@@ -11,7 +11,7 @@ import { useQueries } from "@tanstack/react-query";
 
 import { usePlanningData } from "../../workspace/hooks/usePlanningData";
 
-export function usePreparationStatus(planId: string, plansLoading: boolean) {
+export function usePreparationStatus(planId: string) {
   const { getResource } = useRecordCatalog();
   const can = usePermissions();
   const { t } = useTranslation("timetable");
@@ -60,7 +60,6 @@ export function usePreparationStatus(planId: string, plansLoading: boolean) {
       ).length
     : 0;
   const ready: Record<string, boolean | undefined> = {
-    plans: !!planId,
     cycle: known(["teaching_cycle_weeks", "teaching_cycle_steps"])
       ? !!weeks.length &&
         rows("teaching_cycle_steps").some((row) => row.teaching_plan_id === planId)
@@ -81,7 +80,7 @@ export function usePreparationStatus(planId: string, plansLoading: boolean) {
     ready,
     details,
     canOpenGroups: can(getResource("teaching_groups").permission),
-    loading: plansLoading || planning.loading || queries.some((query) => query.isLoading),
+    loading: planning.loading || queries.some((query) => query.isLoading),
     error:
       queries.find((query) => query.isError)?.error ??
       (planning.errors.length ? new Error(t("setup.recordsError")) : undefined),

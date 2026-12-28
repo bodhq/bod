@@ -42,10 +42,21 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
     [longPause, setLongPause] = useState(bellDayDefaults.longPause),
     [longAfter, setLongAfter] = useState(bellDayDefaults.longAfter);
   const [editor, setEditor] = useState<{ row?: Row; initial: Row } | null>(null);
+  // prestavka ma smysl jen mezi dvema hodinami. pri docasnem zkraceni dne zachovej puvodni volbu.
+  const breakAfter = longAfter < count ? longAfter : 0;
+  const build = () =>
+    buildBellDay(
+      start,
+      count,
+      duration,
+      count === 1 ? 0 : pause,
+      breakAfter ? longPause : 0,
+      breakAfter,
+    );
   let preview: ReturnType<typeof buildBellDay> = [],
     previewError = "";
   try {
-    preview = buildBellDay(start, count, duration, pause, longPause, longAfter);
+    preview = build();
   } catch (error) {
     previewError = (error as Error).message;
   }
@@ -53,7 +64,7 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
     mutationFn: async () => {
       if (readOnly)
         throw new Error(moduleI18n.t("timetable:copy.aPublishedBellScheduleCannotBeChanged"));
-      const planned = buildBellDay(start, count, duration, pause, longPause, longAfter);
+      const planned = build();
       setStarted(true);
       try {
         for (const row of planned) {
@@ -131,7 +142,7 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
     setPause,
     longPause,
     setLongPause,
-    longAfter,
+    longAfter: breakAfter,
     setLongAfter,
     editor,
     setEditor,

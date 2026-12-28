@@ -15,6 +15,7 @@ import {
   RecordRow,
   SelectionPicker,
   Stack,
+  SupportingText,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -283,7 +284,7 @@ export function WorkloadBatch({
                         ? title(byId.get(ids[0] ?? "") ?? {})
                         : t("workload.selected", { count: ids.length })}
                     </strong>
-                    <p>{t("workload.hint")}</p>
+                    <SupportingText>{t("workload.hint")}</SupportingText>
                     <FormGrid>
                       {weeks.map((week) => {
                         const id = String(week.id);

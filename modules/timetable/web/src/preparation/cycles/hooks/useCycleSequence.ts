@@ -134,9 +134,10 @@ export function useCycleSequence({
     await refresh();
     return result;
   };
+  const patternCodes = pattern === "alternating" ? ["A", "B"] : ["A"];
   const prepare = useMutation({
     mutationFn: async () => {
-      const codes = pattern === "alternating" ? ["A", "B"] : ["A"];
+      const codes = patternCodes;
       return write(
         codes.map((code) => ({ code, name: t("loads.week", { code }) })),
         codes.map((code) => ({ week_code: code, duration_weeks: 1 })),
@@ -211,6 +212,7 @@ export function useCycleSequence({
     getResource,
     quickStart,
     pattern,
+    patternCodes,
     preset,
     choosePreset,
     resetSequence: () => {
@@ -245,12 +247,5 @@ export function useCycleSequence({
     },
     save,
     code: (id: string) => String(weeks.find((week) => week.id === id)?.code ?? "?"),
-    tone: (id: string) =>
-      String(
-        Math.max(
-          0,
-          weeks.findIndex((week) => week.id === id),
-        ) % 3,
-      ),
   };
 }

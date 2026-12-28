@@ -9,6 +9,7 @@ import {
   request,
   resourcePath,
   rowLabel,
+  searchText,
   useRecordCatalog,
   useRecordData,
   useTranslation,
@@ -31,6 +32,8 @@ export type TeachingBlockDraft = {
   revision: string;
   initial: string;
 };
+
+const memberLimit = 200;
 
 const fingerprint = (name: string, members: string[]) =>
   JSON.stringify([name, [...members].sort()]);
@@ -55,22 +58,24 @@ export function useTeachingBlocks(planId: string) {
     const row = planning.rows(collection).find((row) => row.id === id);
     return row ? rowLabel(row) : t("analysis.unknown");
   };
+  const assignmentFacts = (assignment: Row) => ({
+    subject: label(assignment.subject_id, "subjects"),
+    group: label(assignment.group_id, "teaching_groups"),
+    teacher: label(assignment.teacher_id, "users"),
+  });
   const assignmentLabel = (assignment: Row) =>
-    t("studio.assignmentLabel", {
-      subject: label(assignment.subject_id, "subjects"),
-      group: label(assignment.group_id, "teaching_groups"),
-      teacher: label(assignment.teacher_id, "users"),
-    });
+    t("studio.assignmentLabel", assignmentFacts(assignment));
   const [search, setSearch] = useState("");
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [offset, setOffset] = useState(0);
-  const term = search.trim().toLocaleLowerCase();
+  const terms = searchText(search).split(/\s+/).filter(Boolean);
   const matches = editor
-    ? plan.assignments.filter(
-        (assignment) =>
-          (!selectedOnly || editor.members.includes(String(assignment.id))) &&
-          (!term || assignmentLabel(assignment).toLocaleLowerCase().includes(term)),
-      )
+    ? plan.assignments.filter((assignment) => {
+        if (selectedOnly && !editor.members.includes(String(assignment.id))) return false;
+        if (!terms.length) return true;
+        const text = searchText(assignmentLabel(assignment));
+        return terms.every((term) => text.includes(term));
+      })
     : [];
   const pageOffset = clampPageOffset(offset, matches.length, PAGE_SIZE);
   const open = useMutation({
@@ -107,9 +112,11 @@ export function useTeachingBlocks(planId: string) {
       setEditor(draft);
     },
   });
+  const valid =
+    !!editor?.name.trim() && editor.members.length >= 2 && editor.members.length <= memberLimit;
   const save = useMutation({
     mutationFn: async () => {
-      if (!editor?.name.trim() || editor.members.length < 2) throw new Error(t("blocks.invalid"));
+      if (!editor || !valid) throw new Error(t("blocks.invalid"));
       return command(
         `block:${editor.id}`,
         editor.revision,
@@ -144,6 +151,9 @@ export function useTeachingBlocks(planId: string) {
     planning,
     records,
     assignmentLabel,
+    assignmentFacts,
+    memberLimit,
+    valid,
     search,
     filterSearch: (value: string) => {
       setOffset(0);

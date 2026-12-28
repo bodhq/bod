@@ -1,6 +1,10 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "blocks.noneSelected": "Zatím není vybraná žádná výuka",
+  "blocks.oneMore": "Vyberte ještě alespoň jednu výuku.",
+  "blocks.needName": "Doplňte název souběhu.",
+  "blocks.limit": "V jednom souběhu může být nejvýše {{count}} úvazků.",
   "blocks.hint": "Pro týden {{code}} vyberte alespoň dvě výuky, které musí začínat současně.",
   "blocks.invalid": "Zadejte název a vyberte alespoň dvě výuky.",
   "blocks.example": "Například jedna skupina má angličtinu a druhá ve stejnou dobu němčinu.",
@@ -18,6 +22,10 @@ export const cs = {
 } as const;
 
 export const en = {
+  "blocks.noneSelected": "No assignments selected yet",
+  "blocks.oneMore": "Select at least one more assignment.",
+  "blocks.needName": "Enter a name for the block.",
+  "blocks.limit": "A block can contain up to {{count}} assignments.",
   "blocks.hint": "Select at least two lessons that must start together in week {{code}}.",
   "blocks.invalid": "Enter a name and select at least two assignments.",
   "blocks.example": "For example, one group studies English while another studies German.",

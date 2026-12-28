@@ -37,6 +37,7 @@ export function useAcademicCalendar({ plan }: { plan: Row }) {
   const month = requestedMonth || (inYear ? current : start).slice(0, 7);
   const [editing, setEditing] = useState<{ kind: "day" | "week"; date: string } | null>(null);
   const locked = !!plan.frozen_at;
+  const [addingDaysOff, setAddingDaysOff] = useState<"auto" | "manual" | null>(null);
   const [generating, setGenerating] = useState(false);
   const calendarAction = workflows.find((workflow) => workflow.id === "calendar");
   return {
@@ -53,6 +54,8 @@ export function useAcademicCalendar({ plan }: { plan: Row }) {
     editing,
     setEditing,
     locked,
+    addingDaysOff,
+    setAddingDaysOff,
     generating,
     setGenerating,
     calendarAction,

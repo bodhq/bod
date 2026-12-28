@@ -2,6 +2,8 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
+  ClearFiltersButton,
+  CreateButton,
   Dialog,
   EmptyState,
   ErrorState,
@@ -21,6 +23,8 @@ import {
   useDiscardChanges,
   useTranslation,
   useUnsavedChanges,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
 
 import { useTeachingBlocks } from "../hooks/useTeachingBlocks";
@@ -39,18 +43,26 @@ export function CommonTeachingBlocks({
   const m = useTeachingBlocks(planId);
   const close = useDiscardChanges(m.dirty, m.save.isPending, () => m.setEditor(null));
   useUnsavedChanges(m.dirty);
-  if (m.loading) return <LoadingState>{t("planner.loading")}</LoadingState>;
+  if (m.loading) return <LoadingState layout="list">{t("planner.loading")}</LoadingState>;
   if (m.error) return <ErrorState error={m.error} onRetry={m.retry} />;
-  if (!m.week || !m.plan.assignments.length)
+  if (!m.week || (m.plan.assignments.length < 2 && !m.blocks.length))
     return (
-      <EmptyState
-        title={t(!m.week ? "planner.beforeTeaching" : "planner.beforeBlocks")}
-        action={
-          <Button onClick={() => onPrepare(!m.week ? "cycle" : "teaching")}>
-            {t(!m.week ? "planner.openCycle" : "planner.step.teaching")}
-          </Button>
-        }
-      />
+      <Panel stack>
+        <PanelHeader
+          variant="page"
+          title={t("planner.step.blocks")}
+          description={t("blocks.optional")}
+        />
+        <EmptyState
+          title={t(!m.week ? "planner.beforeTeaching" : "planner.beforeBlocks")}
+          description={t(!m.week ? "planner.beforeTeachingHint" : "planner.twoLoads")}
+          action={
+            <Button onClick={() => onPrepare(!m.week ? "cycle" : "teaching")}>
+              {t(!m.week ? "planner.openCycle" : "planner.step.teaching")}
+            </Button>
+          }
+        />
+      </Panel>
     );
   return (
     <>
@@ -60,15 +72,16 @@ export function CommonTeachingBlocks({
           title={t("planner.step.blocks")}
           description={t("blocks.optional")}
           actions={
-            !readOnly && (
-              <Button
+            !readOnly &&
+            m.plan.assignments.length >= 2 && (
+              <CreateButton
                 isLoading={m.open.isPending}
                 onClick={() => {
                   m.open.mutate(undefined);
                 }}
               >
                 {t("planner.newBlock")}
-              </Button>
+              </CreateButton>
             )
           }
         />
@@ -77,7 +90,7 @@ export function CommonTeachingBlocks({
             <ChoiceGroup
               label={t("planner.blocksWeek")}
               variant="filter"
-              layout="wrap"
+              layout="scroll"
               value={String(m.week.id)}
               onChange={m.setWeekId}
               disabled={m.open.isPending}
@@ -165,12 +178,12 @@ export function CommonTeachingBlocks({
           open
           title={t(m.open.variables ? "blocks.edit" : "planner.newBlock")}
           description={t("blocks.hint", { code: String(m.week.code) })}
-          size="wide"
           onClose={close}
           busy={m.save.isPending}
         >
           <Stack>
             <Input
+              required
               label={t("blocks.name")}
               value={m.editor.name}
               maxLength={100}
@@ -181,7 +194,8 @@ export function CommonTeachingBlocks({
             />
             <PanelToolbar>
               <Input
-                label={t("studio.search")}
+                aria-label={t("studio.search")}
+                placeholder={t("studio.search")}
                 type="search"
                 fieldWidth="standard"
                 value={m.search}
@@ -202,36 +216,77 @@ export function CommonTeachingBlocks({
                 ]}
               />
             </PanelToolbar>
+            {(m.editor.members.length === 1 ||
+              m.editor.members.length >= m.memberLimit ||
+              (m.editor.members.length >= 2 && !m.editor.name.trim())) && (
+              <SupportingText
+                role="status"
+                tone={m.editor.members.length >= m.memberLimit ? "warning" : undefined}
+              >
+                {m.editor.members.length >= m.memberLimit
+                  ? t("blocks.limit", { count: m.memberLimit })
+                  : m.editor.members.length === 1
+                    ? t("blocks.oneMore")
+                    : t("blocks.needName")}
+              </SupportingText>
+            )}
             <Stack spacing="related">
-              {!m.visibleAssignments.length && <EmptyState title={t("loads.noMatches")} />}
-              {m.visibleAssignments.map((assignment) => (
-                <Checkbox
-                  key={String(assignment.id)}
-                  label={
-                    <span>
-                      {m.assignmentLabel(assignment)}
-                      {m.occupied.has(String(assignment.id)) && (
-                        <SupportingText as="span" className="block">
-                          {t("blocks.occupied")}
-                        </SupportingText>
-                      )}
-                    </span>
-                  }
-                  checked={m.editor?.members.includes(String(assignment.id)) ?? false}
-                  disabled={m.save.isPending || m.occupied.has(String(assignment.id))}
-                  onChange={(event) =>
-                    m.setEditor(
-                      (draft) =>
-                        draft && {
-                          ...draft,
-                          members: event.target.checked
-                            ? [...draft.members, String(assignment.id)]
-                            : draft.members.filter((id) => id !== assignment.id),
-                        },
-                    )
+              {!m.visibleAssignments.length && (
+                <EmptyState
+                  title={t(
+                    m.selectedOnly && !m.editor.members.length
+                      ? "blocks.noneSelected"
+                      : "loads.noMatches",
+                  )}
+                  action={
+                    <ClearFiltersButton onClick={() => m.filterSelection(false)}>
+                      {t("studio.resetFilters")}
+                    </ClearFiltersButton>
                   }
                 />
-              ))}
+              )}
+              {m.visibleAssignments.map((assignment) => {
+                const id = String(assignment.id);
+                const facts = m.assignmentFacts(assignment);
+                const selected = m.editor?.members.includes(id) ?? false;
+                const occupied = m.occupied.has(id);
+                return (
+                  <Checkbox
+                    key={id}
+                    label={
+                      <span className="ui-stack" data-spacing="label">
+                        <strong>{facts.subject}</strong>
+                        <ValueGroup>
+                          <ValueText kind="group">{facts.group}</ValueText>
+                          <ValueText kind="person">{facts.teacher}</ValueText>
+                        </ValueGroup>
+                        {occupied && (
+                          <SupportingText as="span" className="block">
+                            {t("blocks.occupied")}
+                          </SupportingText>
+                        )}
+                      </span>
+                    }
+                    checked={selected}
+                    disabled={
+                      m.save.isPending ||
+                      occupied ||
+                      (!selected && (m.editor?.members.length ?? 0) >= m.memberLimit)
+                    }
+                    onChange={(event) =>
+                      m.setEditor(
+                        (draft) =>
+                          draft && {
+                            ...draft,
+                            members: event.target.checked
+                              ? [...draft.members, String(assignment.id)]
+                              : draft.members.filter((id) => id !== assignment.id),
+                          },
+                      )
+                    }
+                  />
+                );
+              })}
             </Stack>
             {m.continuation.total > m.continuation.pageSize && <MoreRows {...m.continuation} />}
             {m.save.isError && <ErrorState error={m.save.error} />}
@@ -239,12 +294,7 @@ export function CommonTeachingBlocks({
               onCancel={close}
               dirty={m.dirty}
               pending={m.save.isPending}
-              disabled={
-                !m.dirty ||
-                !m.editor.name.trim() ||
-                m.editor.members.length < 2 ||
-                m.editor.members.length > 200
-              }
+              disabled={!m.dirty || !m.valid}
               submitLabel={t("blocks.save")}
               onSubmit={() => m.save.mutate()}
             />

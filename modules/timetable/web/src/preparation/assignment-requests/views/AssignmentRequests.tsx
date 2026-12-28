@@ -2,8 +2,10 @@ import type { AssignmentRequestDecision, AssignmentRequestRead } from "@bod/api-
 
 import {
   addDays,
+  Badge,
   Button,
   CommandForm,
+  CreateButton,
   DateText,
   Dialog,
   EmptyState,
@@ -16,13 +18,13 @@ import {
   personIdFor,
   RecordRow,
   Stack,
+  SupportingText,
   Textarea,
   today,
   useAuthUser,
   usePermissions,
   useReferenceNames,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
 import { BookUser, RefreshCw } from "lucide-react";
@@ -111,30 +113,25 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
       {row.note && <p className="ui-text-content">{row.note}</p>}
     </>
   );
-  if (create && canRequest)
-    return <AssignmentRequestForm choices={choices} onClose={() => setCreate(false)} />;
-  if (decision)
-    return (
-      <DecideRequest value={decision} onClose={() => setDecision(null)}>
-        <strong>{label("subjects", decision.row.subject_id)}</strong>
-        {summary(decision.row)}
-      </DecideRequest>
-    );
+  const actions = (
+    <>
+      <NavigationButton
+        aria-label={t("assignmentRequests.refresh")}
+        title={t("assignmentRequests.refresh")}
+        disabled={query.isFetching}
+        onClick={() => void query.refetch()}
+      >
+        <RefreshCw size={18} aria-hidden="true" />
+      </NavigationButton>
+      {canRequest && (
+        <CreateButton onClick={() => setCreate(true)}>
+          {t("assignmentRequests.create")}
+        </CreateButton>
+      )}
+    </>
+  );
   const content = (
     <Stack>
-      <div className="page-actions">
-        <NavigationButton
-          aria-label={t("assignmentRequests.refresh")}
-          title={t("assignmentRequests.refresh")}
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw size={18} aria-hidden="true" />
-        </NavigationButton>
-        {canRequest && (
-          <Button onClick={() => setCreate(true)}>{t("assignmentRequests.create")}</Button>
-        )}
-      </div>
       {query.isPending ? (
         <LoadingState />
       ) : query.isError ? (
@@ -147,12 +144,29 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
             <RecordRow
               key={row.id}
               title={label("subjects", row.subject_id)}
+              badge={
+                <Badge
+                  kind="status"
+                  tone={
+                    row.status === "approved"
+                      ? "success"
+                      : row.status === "rejected"
+                        ? "danger"
+                        : undefined
+                  }
+                >
+                  {t(`assignmentRequests.${row.status}`)}
+                </Badge>
+              }
               actions={
                 row.status === "proposed" && (
                   <>
                     {can("timetable.assignment.review") && (
                       <>
-                        <Button onClick={() => setDecision({ row, action: "approve" })}>
+                        <Button
+                          variant="secondary"
+                          onClick={() => setDecision({ row, action: "approve" })}
+                        >
                           {t("assignmentRequests.approve")}
                         </Button>
                         <Button
@@ -179,18 +193,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
               }
             >
               {summary(row)}
-              <ValueText
-                emphasis
-                tone={
-                  row.status === "approved"
-                    ? "success"
-                    : row.status === "rejected"
-                      ? "danger"
-                      : undefined
-                }
-              >
-                {t(`assignmentRequests.${row.status}`)}
-              </ValueText>
+
               {row.decision_note && (
                 <p className="ui-text-content">
                   {t("assignmentRequests.decisionNote")}: {row.decision_note}
@@ -209,6 +212,15 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
         </ul>
       )}
       <LoadMore {...query.continuation} />
+      {create && canRequest && (
+        <AssignmentRequestForm choices={choices} onClose={() => setCreate(false)} />
+      )}
+      {decision && (
+        <DecideRequest value={decision} onClose={() => setDecision(null)}>
+          <strong>{label("subjects", decision.row.subject_id)}</strong>
+          {summary(decision.row)}
+        </DecideRequest>
+      )}
     </Stack>
   );
   const heading = {
@@ -217,11 +229,14 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
   };
   return onClose ? (
     <Dialog open size="wide" {...heading} onClose={onClose} showCancel>
-      {content}
+      <Stack>
+        <div className="page-actions">{actions}</div>
+        {content}
+      </Stack>
     </Dialog>
   ) : (
     <Panel stack>
-      <PanelHeader {...heading} />
+      <PanelHeader variant="page" {...heading} actions={actions} />
       {content}
     </Panel>
   );
@@ -250,7 +265,7 @@ function DecideRequest({
       onSubmit={() => command.decide(value.row, value.action, note)}
     >
       {children}
-      <p>{t("assignmentRequests.hint")}</p>
+      <SupportingText>{t("assignmentRequests.hint")}</SupportingText>
       <Textarea
         label={t("assignmentRequests.decisionNote")}
         maxLength={10000}
