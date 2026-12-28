@@ -10,9 +10,11 @@ from fastapi import Query, Response
 
 from . import schemas as schemas
 from .resources import RESOURCES
+from .routes.calendar_batches import router as calendar_batches
 from .service import TimetableService
 
 router = domain_router("/timetable", "timetable")
+router.include_router(calendar_batches)
 
 
 def teacher_unavailability_service(

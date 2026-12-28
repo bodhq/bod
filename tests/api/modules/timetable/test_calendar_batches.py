@@ -1,0 +1,193 @@
+from uuid import uuid4
+
+import pytest
+from bod_core.access.models import RolePermission
+from bod_core.access.repository import AccessError
+from bod_timetable.service import TimetableService
+from sqlmodel import Session
+
+from tests.api.factories.timetable import BASE, publish, setup_plan
+from tests.api.support.http import post
+
+DAYS = BASE + "/teaching-plan-calendar-days"
+PERIOD = dict(
+    starts_on="2026-08-31",
+    ends_on="2026-09-07",
+    kind="vacation",
+    source="fixture",
+    version="2026/27",
+    proposal_id="region-1",
+    region="Praha 1",
+    reason="Prázdniny",
+)
+SELECTION = dict(
+    periods=[
+        PERIOD,
+        PERIOD
+        | dict(
+            starts_on="2026-09-02",
+            ends_on="2026-09-03",
+            kind="holiday",
+            reason="Svátek",
+            proposal_id="holiday-1",
+        ),
+        PERIOD | dict(starts_on="2027-07-01", ends_on="2027-07-02"),
+    ]
+)
+
+
+def batches(plan_id):
+    return BASE + "/teaching-plans/" + plan_id + "/calendar-batches"
+
+
+def confirm(preview):
+    return dict(command_id=str(uuid4()), expected_revision=preview["revision"])
+
+
+@pytest.fixture
+def plan_id(api):
+    year = post(
+        api,
+        "school/school-years",
+        dict(name="2026/2027", starts_on="2026-09-01", ends_on="2027-07-01"),
+    )
+    return post(
+        api,
+        "timetable/teaching-plans",
+        dict(name="Návrh", school_year_id=year["id"], cycle_anchor_monday="2026-08-31"),
+    )["id"]
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_days_off_atomic_preview_replay_and_undo(api, plan_id, monkeypatch):
+    url = batches(plan_id)
+    for day, teaching in (
+        ("2026-09-05", True),
+        ("2026-09-03", False),
+        ("2026-09-04", True),
+    ):
+        post(
+            api,
+            "timetable/teaching-plan-calendar-days",
+            dict(
+                teaching_plan_id=plan_id,
+                calendar_date=day,
+                is_teaching_day=teaching,
+                reason="Ručně",
+            ),
+        )
+    before = api.get(DAYS).json()
+    response = api.post(url + "/preview", json=SELECTION)
+    assert response.status_code == 200, response.text
+    full = response.json()
+    assert full["counts"] == {"skip": 4, "add": 2, "match": 1, "conflict": 1}
+    assert not full["confirmation_available"]
+    assert api.post(url, json=SELECTION | confirm(full)).status_code == 409
+    body = SELECTION | dict(selected_days=["2026-09-01", "2026-09-02", "2026-09-03"])
+    plan = api.post(url + "/preview", json=body).json()
+    assert plan["confirmation_available"]
+    assert api.get(DAYS).json() == before and api.get(url).json() == []
+    request = body | confirm(plan)
+    original = TimetableService.apply_create
+    calls = 0
+
+    def fail_second(self, actor, payload):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise AccessError("conflict", "Test rollback")
+        return original(self, actor, payload)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(TimetableService, "apply_create", fail_second)
+        assert api.post(url, json=request).status_code == 409
+    assert calls == 2 and api.get(DAYS).json() == before and api.get(url).json() == []
+    saved = api.post(url, json=request)
+    assert saved.status_code == 200, saved.text
+    result = saved.json()
+    assert api.post(url, json=request).json() == result
+    assert api.get(url).json() == [result]
+    assert [row["period"]["kind"] for row in result["days"]] == ["vacation", "holiday"]
+    assert result["days"][0]["period"]["region"] == "Praha 1"
+    assert result["actor_id"] == str(api.actor_id)
+    assert len(api.get(DAYS).json()) == len(before) + 2
+    revert = url + "/" + result["batch_id"] + "/undo"
+    check = api.post(revert + "-preview").json()
+    assert check["counts"] == {"remove": 2}
+    undo = dict(teaching_plan_id=plan_id, **confirm(check))
+    reverted = api.post(revert, json=undo)
+    assert reverted.status_code == 200, reverted.text
+    assert api.post(revert, json=undo).json() == reverted.json()
+    assert api.get(DAYS).json() == before
+    assert api.get(url).json() == [reverted.json(), result]
+
+
+def test_batch_revision_and_undo_protect_manual_edits(api, plan_id, clients):
+    other = clients("second_editor", {"timetable.edit"})
+    url = batches(plan_id)
+    plan = api.post(url + "/preview", json=SELECTION).json()
+    request = SELECTION | confirm(plan)
+    assert other.post(url, json=request).status_code == 409
+    assert (
+        api.post(url, json=request | dict(selected_days=["2026-09-01"])).status_code
+        == 409
+    )
+    assert api.post(batches(str(uuid4())), json=request).status_code == 404
+    saved = api.post(url, json=request).json()
+    revert = url + "/" + saved["batch_id"] + "/undo"
+    check = api.post(revert + "-preview").json()
+    for reason in ("Ručně", PERIOD["reason"]):
+        assert (
+            api.patch(
+                DAYS + "/" + plan_id + "/2026-09-01", json=dict(reason=reason)
+            ).status_code
+            == 200
+        )
+    updated = api.post(revert + "-preview").json()
+    assert not updated["confirmation_available"] and updated["counts"]["conflict"] == 1
+    for preview in (check, updated):
+        assert (
+            api.post(
+                revert, json=dict(teaching_plan_id=plan_id, **confirm(preview))
+            ).status_code
+            == 409
+        )
+    assert len(api.get(DAYS).json()) == 4
+
+
+def test_batch_permission_revoked_before_confirmation(api, clients, plan_id, engine):
+    editor = clients("calendar_editor", {"timetable.edit"})
+    url = batches(plan_id)
+    plan = editor.post(url + "/preview", json=SELECTION).json()
+    with Session(engine) as db:
+        db.delete(db.get(RolePermission, ("calendar_editor", "timetable.edit")))
+        db.commit()
+    assert editor.post(url, json=SELECTION | confirm(plan)).status_code == 403
+    assert api.get(DAYS).json() == []
+
+
+def test_frozen_plan_and_draft_copy_leave_published_lessons_untouched(
+    api, teacher, student
+):
+    data = setup_plan(api, teacher, student)
+    url = batches(data["plan"]["id"])
+    plan = api.post(url + "/preview", json=SELECTION).json()
+    publish(api, data)
+    schedule = BASE + "/schedule?date_from=2026-09-01&date_to=2026-09-02"
+    before = student.get(schedule).json()
+    assert len(before) == 1
+    assert api.post(url, json=SELECTION | confirm(plan)).status_code == 409
+    assert api.post(url + "/preview", json=SELECTION).status_code == 409
+    copy = post(
+        api,
+        "timetable/timetable-versions/" + data["version"]["id"] + "/clone",
+        dict(name="Kopie", plan_name="Nový plán"),
+    )
+    draft = batches(copy["teaching_plan_id"])
+    check = api.post(draft + "/preview", json=SELECTION).json()
+    assert api.post(draft, json=SELECTION | confirm(check)).status_code == 200
+    assert student.get(schedule).json() == before and api.get(url).json() == []

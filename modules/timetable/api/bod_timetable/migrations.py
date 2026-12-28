@@ -863,3 +863,15 @@ def calendar_student_identity(connection: Connection) -> None:
 
 
 UPGRADES = UPGRADES + (calendar_student_identity,)
+
+
+def calendar_batch_ownership(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE teaching_plan_calendar_days "
+            "ADD COLUMN IF NOT EXISTS calendar_batch_id uuid"
+        )
+    )
+
+
+UPGRADES = UPGRADES + (calendar_batch_ownership,)

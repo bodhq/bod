@@ -203,6 +203,7 @@ class TeachingPlanCalendarDays(SQLModel, table=True):
     )
     teaching_plan_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     calendar_date: date = Field(sa_column=Column(Date, nullable=False))
+    calendar_batch_id: UUID | None = None
     is_teaching_day: bool = Field(sa_column=Column(Boolean, nullable=False))
     reason: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
 
