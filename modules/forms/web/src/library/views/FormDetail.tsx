@@ -3,6 +3,7 @@ import type { FormVersionRead, ResponseRead } from "@bod/api-client";
 import {
   AsyncList,
   BackButton,
+  Badge,
   Button,
   DateText,
   DetailList,
@@ -173,12 +174,12 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
             <EmptyState title={t("unavailable")} />
           )}
           <div className="page-actions">
-            <Button
-              variant="secondary"
+            <NavigationButton
+              size="default"
               onClick={() => setTab(form.can_manage ? "responses" : "preview")}
             >
               {t(form.can_manage ? "library.collection" : "library.formPreview")}
-            </Button>
+            </NavigationButton>
           </div>
         </Panel>
       </Stack>
@@ -192,7 +193,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
           title={form.title}
           description={
             <ValueGroup>
-              <ValueText emphasis>{t(form.status)}</ValueText>
+              <Badge kind="status">{t(form.status)}</Badge>
               <ValueText>{t("version", { number: form.number })}</ValueText>
               <ValueText kind="date">
                 {t("due")} <DateText value={form.due_at} includeTime />
@@ -336,7 +337,9 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
                     >
                       <span className="form-person">
                         <strong>{respondentName(item.data)}</strong>
-                        {item.data.status === "withdrawn" && <span>{t("withdrawn")}</span>}
+                        {item.data.status === "withdrawn" && (
+                          <Badge kind="status">{t("withdrawn")}</Badge>
+                        )}
                         <DateText value={item.data.submitted_at} includeTime />
                       </span>
                       <ChevronRight aria-hidden="true" />
@@ -360,11 +363,13 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
               items={[
                 {
                   key: "respondent",
+                  kind: "person" as const,
                   label: t("respondent"),
                   value: respondentName(selectedResponse),
                 },
                 {
                   key: "submitted",
+                  kind: "time" as const,
                   label: t("respondedAt"),
                   value: <DateText value={selectedResponse.submitted_at} includeTime />,
                 },
@@ -389,6 +394,7 @@ function ResponseAnswers({ form, response }: { form: FormVersionRead; response: 
       <DetailList
         items={visibleFields(form.fields, readAnswers(response.answers)).map((field) => ({
           key: field.id,
+          fullWidth: true,
           label: field.label,
           value: <AnswerValue field={field} value={response.answers[field.id]} />,
         }))}

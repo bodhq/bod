@@ -7,6 +7,7 @@ import {
 import {
   apiClient,
   apiData,
+  Badge,
   Button,
   ChoiceGroup,
   CommandForm,
@@ -92,6 +93,17 @@ export function Retakes({ grade }: { grade: GradeRead }) {
                 <RecordRow
                   key={plan.id}
                   title={t(plan.mode)}
+                  badge={
+                    <Badge kind="status" tone={plan.status === "applied" ? "success" : "neutral"}>
+                      {t(
+                        plan.status === "applied"
+                          ? "retakeApplied"
+                          : plan.status === "cancelled"
+                            ? "cancelled"
+                            : "draft",
+                      )}
+                    </Badge>
+                  }
                   actions={
                     plan.status === "draft" && (
                       <Button variant="secondary" onClick={() => setSelected(plan)}>
@@ -100,15 +112,6 @@ export function Retakes({ grade }: { grade: GradeRead }) {
                     )
                   }
                 >
-                  <p>
-                    {t(
-                      plan.status === "applied"
-                        ? "retakeApplied"
-                        : plan.status === "cancelled"
-                          ? "cancelled"
-                          : "draft",
-                    )}
-                  </p>
                   {plan.scheduled_on && <DateText value={plan.scheduled_on} />}
                   <p>{plan.reason}</p>
                 </RecordRow>

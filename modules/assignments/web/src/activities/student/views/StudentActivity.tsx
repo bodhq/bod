@@ -1,6 +1,7 @@
 import type { AttemptRead, StudentActivityRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   CommandForm,
   DateText,
@@ -157,9 +158,9 @@ function ActivityAttempts({
                     </NavigationButton>
                   }
                 >
-                  <p>
+                  <Badge kind="status" tone={row.status === "submitted" ? "success" : "neutral"}>
                     {t(row.status === "submitted" ? "activity.submitted" : "activity.inProgress")}
-                  </p>
+                  </Badge>
                   {row.status === "in_progress" && (
                     <ProgressMeter
                       label={t("activity.inProgress")}

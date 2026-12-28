@@ -2,6 +2,7 @@ import type { FormVersionRead } from "@bod/api-client";
 
 import {
   AsyncContent,
+  Badge,
   Button,
   ClearFiltersButton,
   CreateButton,
@@ -12,7 +13,6 @@ import {
   Panel,
   PanelHeader,
   queryContent,
-  Stack,
   usePageCommands,
   useTranslation,
   ValueText,
@@ -36,17 +36,15 @@ export function FormLibrary({
   const { canWrite, query, setFilter, rows } = model;
   usePageCommands(canWrite ? [{ id: "new-form", title: t("newForm"), run: onCreate }] : undefined);
   return (
-    <Stack>
-      <Panel stack>
-        <PanelHeader
-          variant="page"
-          title={t("pageTitle")}
-          actions={canWrite && <CreateButton onClick={onCreate}>{t("newForm")}</CreateButton>}
-        />
-        {(model.query.isPending || !!model.query.data?.length) && (
-          <FormLibraryFilters model={model.query.isPending ? undefined : model} />
-        )}
-      </Panel>
+    <>
+      <PanelHeader
+        variant="page"
+        title={t("pageTitle")}
+        actions={canWrite && <CreateButton onClick={onCreate}>{t("newForm")}</CreateButton>}
+      />
+      {(model.query.isPending || !!model.query.data?.length) && (
+        <FormLibraryFilters model={model.query.isPending ? undefined : model} />
+      )}
       <AsyncContent state={queryContent(query)} onRetry={() => query.refetch()}>
         {(state) =>
           state.status === "loading" ? (
@@ -72,49 +70,39 @@ export function FormLibrary({
               {rows.map((row) => (
                 <Panel as="li" surface="card" className="form-document" key={row.id}>
                   <header className="form-document-heading">
-                    <div className="form-document-meta">
-                      {row.can_manage && (
-                        <ValueText
-                          emphasis
-                          tone={
-                            row.status === "published" && Date.parse(row.due_at) > Date.now()
-                              ? "success"
-                              : undefined
-                          }
-                        >
-                          {t(
-                            row.status === "published"
-                              ? Date.parse(row.due_at) > Date.now()
-                                ? "library.receiving"
-                                : "library.ended"
-                              : row.status,
-                          )}
-                        </ValueText>
-                      )}
-                      {row.can_manage && row.number > 1 && (
-                        <span>{t("version", { number: row.number })}</span>
-                      )}
-                      {row.author_name && <span>{row.author_name}</span>}
-                    </div>
                     <ItemTitle>{row.title}</ItemTitle>
+                    {(row.can_manage || row.author_name) && (
+                      <div className="form-document-meta">
+                        {row.can_manage && (
+                          <Badge
+                            kind="status"
+                            tone={
+                              row.status === "published" && Date.parse(row.due_at) > Date.now()
+                                ? "success"
+                                : undefined
+                            }
+                          >
+                            {t(
+                              row.status === "published"
+                                ? Date.parse(row.due_at) > Date.now()
+                                  ? "library.receiving"
+                                  : "library.ended"
+                                : row.status,
+                            )}
+                          </Badge>
+                        )}
+                        {row.can_manage && row.number > 1 && (
+                          <span>{t("version", { number: row.number })}</span>
+                        )}
+                        {row.author_name && <span>{row.author_name}</span>}
+                      </div>
+                    )}
                     <ValueText kind="date" className="form-date">
                       <span className="sr-only">{t("due")}</span>
                       <DateText value={row.due_at} includeTime />
                     </ValueText>
                   </header>
-                  <ul
-                    className="form-snippet"
-                    aria-label={t("library.questionCount", { count: row.fields.length })}
-                  >
-                    {row.fields.slice(0, 2).map((field) => (
-                      <li key={field.id}>
-                        <FieldSummary field={field} compact />
-                      </li>
-                    ))}
-                    {row.fields.length > 2 && (
-                      <li>{t("library.moreQuestions", { count: row.fields.length - 2 })}</li>
-                    )}
-                  </ul>
+                  <FormSnippet form={row} />
                   <div className="page-actions">
                     {(row.can_respond || row.has_responded) && (
                       <Button
@@ -153,6 +141,24 @@ export function FormLibrary({
           )
         }
       </AsyncContent>
-    </Stack>
+    </>
+  );
+}
+
+// kratky nahled neduplikuje otazku pouzitou jako nazev formulare
+function FormSnippet({ form }: { form: FormVersionRead }) {
+  const { t } = useTranslation("forms");
+  const count = t("library.questionCount", { count: form.fields.length });
+  const fields = form.fields.filter((field) => field.label?.trim() !== form.title.trim());
+  if (!fields.length) return <p className="form-field-description">{count}</p>;
+  return (
+    <ul className="form-snippet" aria-label={count}>
+      {fields.slice(0, 2).map((field) => (
+        <li key={field.id}>
+          <FieldSummary field={field} compact />
+        </li>
+      ))}
+      {fields.length > 2 && <li>{t("library.moreQuestions", { count: fields.length - 2 })}</li>}
+    </ul>
   );
 }

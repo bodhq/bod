@@ -2,6 +2,7 @@ import type { SubmissionRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
   Button,
   ChoiceGroup,
   CommandForm,
@@ -95,7 +96,9 @@ export function SubmissionDetail({
         />
         <div className="assignment-facts">
           {submission.workflow_status !== "submitted" || !remaining ? (
-            <strong>{t(`workflow.state.${submission.workflow_status ?? "submitted"}`)}</strong>
+            <Badge kind="status">
+              {t(`workflow.state.${submission.workflow_status ?? "submitted"}`)}
+            </Badge>
           ) : null}
           {remaining != null && remaining > 0 && (
             <span>{t("board.remaining", { count: remaining })}</span>
@@ -142,9 +145,9 @@ export function SubmissionDetail({
               )}
               <div className="page-actions">
                 {!showHistory && (
-                  <Button variant="secondary" onClick={() => setShowHistory(true)}>
+                  <NavigationButton size="default" onClick={() => setShowHistory(true)}>
                     {t("history")}
-                  </Button>
+                  </NavigationButton>
                 )}
                 {editable && (
                   <Button disabled={grading} onClick={() => edit(true)}>
@@ -159,9 +162,9 @@ export function SubmissionDetail({
               <PanelHeader
                 title={t("history")}
                 actions={
-                  <Button variant="secondary" onClick={() => setShowHistory(false)}>
+                  <NavigationButton size="default" onClick={() => setShowHistory(false)}>
                     {t("attempts.hideHistory")}
-                  </Button>
+                  </NavigationButton>
                 }
               />
               <AsyncList

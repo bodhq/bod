@@ -21,7 +21,9 @@ export function Standings({ rows }: { rows: LeaderboardEntry[] }) {
               key={student_id}
               data-place={rank}
               style={{
-                animationDelay: all ? `${Math.min(index, 6) * 70}ms` : `${(3 - rank) * 180}ms`,
+                animationDelay: all
+                  ? `calc(var(--bod-motion-instant) * ${Math.min(index, 5)} / 2)`
+                  : `calc(var(--bod-motion-fast) * ${Math.max(0, 3 - rank)})`,
               }}
             >
               <strong>{rank}</strong>

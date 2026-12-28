@@ -2,16 +2,15 @@ import type { GradeRead } from "@bod/api-client";
 
 import {
   BackButton,
-  Button,
   ChoiceGroup,
   DateRangePicker,
   DateText,
   dateLabel,
   EmptyState,
   ErrorState,
-  FormGrid,
   LoadingState,
   MasterDetail,
+  NavigationButton,
   PaneItem,
   Panel,
   PanelHeader,
@@ -212,7 +211,7 @@ export function FamilyGrades({
   const navigation = (
     <Panel>
       <PanelHeader variant="page" title={parent ? t("pageTitle") : t("myGrades")} />
-      <FormGrid layout="filters">
+      <div className="ui-pane-filters">
         {parent && (
           <ChildPicker
             value={activeStudent ?? student}
@@ -229,18 +228,18 @@ export function FamilyGrades({
           label={t("status")}
           value={status}
           variant="filter"
-          layout="wrap"
+          layout="grid"
           onChange={(next) => setView(next, reset)}
           options={[
             { value: "published", label: t("currentGrades") },
             { value: "withdrawn", label: t("withdrawnGrades") },
           ]}
         />
-      </FormGrid>
+      </div>
       {(from || to) && (
-        <Button size="sm" variant="secondary" onClick={() => setFrom("", { to: "", ...reset })}>
+        <NavigationButton size="default" onClick={() => setFrom("", { to: "", ...reset })}>
           {t("clearPeriod")}
-        </Button>
+        </NavigationButton>
       )}
       <SelectionList aria-label={t("allSubjects")}>
         {rows.map((row) => (

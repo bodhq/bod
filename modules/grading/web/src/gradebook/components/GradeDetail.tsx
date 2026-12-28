@@ -2,6 +2,7 @@ import type { GradeRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
   Button,
   DateText,
   DetailList,
@@ -88,6 +89,7 @@ export function GradeDetail({
     <Stack>
       <Panel>
         <PanelHeader
+          variant="page"
           title={grade.assessment_title ?? identity.subject}
           description={[
             identity.student,
@@ -112,7 +114,7 @@ export function GradeDetail({
               unmapped={grade.scale_values?.[grade.value] == null}
             />
             <DateText value={grade.graded_on} />
-            <ValueText emphasis>{t(grade.status)}</ValueText>
+            <Badge kind="status">{t(grade.status)}</Badge>
           </ValueGroup>
           <div className="page-actions">
             {editable && (
@@ -168,18 +170,27 @@ export function GradeDetail({
         )}
 
         <DetailList
-          layout="columns"
+          layout="rows"
           items={[
             {
               key: "period",
+              kind: "week" as const,
               label: t("period"),
               value: <GradePeriodText grade={grade} />,
             },
             ...(identity.teacher
-              ? [{ key: "teacher", label: t("teacher"), value: identity.teacher }]
+              ? [
+                  {
+                    key: "teacher",
+                    kind: "person" as const,
+                    label: t("teacher"),
+                    value: identity.teacher,
+                  },
+                ]
               : []),
             {
               key: "created",
+              kind: "date" as const,
               label: t("createdAt"),
               value: <DateText value={grade.created_at} includeTime />,
             },

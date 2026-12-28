@@ -10,6 +10,7 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  GroupCheckbox,
   Input,
   LoadingState,
   MoreRows,
@@ -192,10 +193,11 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
           <EmptyState title={t("academic.noSources")} />
         ) : (
           <>
-            <Checkbox
+            <GroupCheckbox
+              some={rows.some((row) => selected.includes(row.id))}
               label={t("academic.selectAll")}
               disabled={rows.length > 200}
-              checked={rows.length > 0 && selected.length === rows.length}
+              checked={rows.length > 0 && rows.every((row) => selected.includes(row.id))}
               onChange={(e) => setSelected(e.target.checked ? rows.map((row) => row.id) : [])}
             />
             <ul className="ui-plain-list">

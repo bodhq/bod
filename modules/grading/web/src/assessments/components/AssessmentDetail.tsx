@@ -3,8 +3,10 @@ import type { useGradebook } from "../../gradebook/hooks/useGradebook";
 import type { useTeachingContext } from "../../teaching/hooks/useTeachingContext";
 
 import {
+  Badge,
   Button,
   DateText,
+  DetailList,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -110,17 +112,22 @@ export function AssessmentDetail({
           }
         />
         <ValueGroup>
-          <ValueText>{kind(assessment.kind)}</ValueText>
+          <ValueText kind="label">{kind(assessment.kind)}</ValueText>
           <DateText value={assessment.graded_on} />
           <GradeWeightValue weight={assessment.weight} unmapped={!hasMappings} />
-          <ValueText emphasis>{t(assessment.status)}</ValueText>
+          <Badge kind="status">{t(assessment.status)}</Badge>
         </ValueGroup>
-        <p>
-          <strong>{t("sharedScale")}</strong>{" "}
-          {assessment.scale
-            .map((mark) => (hasMappings ? label(mark, assessment.scale_values?.[mark]) : mark))
-            .join(", ")}
-        </p>
+        <DetailList
+          items={[
+            {
+              key: "scale",
+              label: t("sharedScale"),
+              value: assessment.scale
+                .map((mark) => (hasMappings ? label(mark, assessment.scale_values?.[mark]) : mark))
+                .join(", "),
+            },
+          ]}
+        />
         {!hasMappings && <p>{t("noMappedMarks")}</p>}
         {can("grading.manage") && assessment.status === "draft" && (
           <PolicyReview key={assessment.revision} record={assessment} />

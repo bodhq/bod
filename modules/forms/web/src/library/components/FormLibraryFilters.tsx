@@ -31,8 +31,7 @@ export function FormLibraryFilters({ model }: { model?: ReturnType<typeof useFor
       <ChoiceGroup
         disabled={!model}
         variant="filter"
-        layout="scroll"
-        stretch={false}
+        layout="grid"
         label={t("filterLabel")}
         value={model?.filter ?? filter}
         onChange={(value) => model?.setFilter(value)}

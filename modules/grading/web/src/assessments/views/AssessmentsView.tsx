@@ -1,6 +1,7 @@
 import type { AssessmentRead } from "@bod/api-client";
 
 import {
+  Badge,
   CreateButton,
   DateText,
   EmptyState,
@@ -113,7 +114,7 @@ export function AssessmentsView() {
               <ValueGroup>
                 <ValueText>{kind(row.kind)}</ValueText>
                 <DateText value={row.graded_on} />
-                <ValueText emphasis>{t(row.status)}</ValueText>
+                <Badge kind="status">{t(row.status)}</Badge>
                 <GradeWeightValue
                   weight={row.weight}
                   unmapped={!row.scale.some((mark) => row.scale_values?.[mark] != null)}

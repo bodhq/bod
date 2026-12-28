@@ -1,6 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   ChoiceGroup,
   ClearFiltersButton,
@@ -127,7 +128,6 @@ export function TeacherBook({
         variant="page"
         title={t("gradebook")}
         description={!canWrite && can("grading.manage") ? t("manageGradesOnly") : undefined}
-        actionLayout="inline"
         actions={
           <>
             {canWrite && (
@@ -225,13 +225,13 @@ export function TeacherBook({
                 </ValueText>
               </ValueGroup>
               {firstUngraded && (
-                <NavigationButton
-                  size="default"
+                <Button
+                  variant="secondary"
                   disabled={busy}
                   onClick={() => openEntry(firstUngraded)}
                 >
                   {t("gradeNext", { name: studentLabel(firstUngraded) })}
-                </NavigationButton>
+                </Button>
               )}
             </div>
           )}
@@ -371,7 +371,11 @@ export function TeacherBook({
                                   />
                                 </small>
                               </span>
-                              {grade.status !== "published" && <small>{t(grade.status)}</small>}
+                              {grade.status !== "published" && (
+                                <Badge kind="status" variant="plain">
+                                  {t(grade.status)}
+                                </Badge>
+                              )}
                             </SelectionButton>
                           );
                         })}

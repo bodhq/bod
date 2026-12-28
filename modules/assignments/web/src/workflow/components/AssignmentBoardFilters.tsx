@@ -63,9 +63,8 @@ export function AssignmentBoardFilters({
       )}
       <ChoiceGroup
         disabled={!model}
-        layout="scroll"
+        layout={teacher ? "grid" : "scroll"}
         variant="filter"
-        stretch={false}
         label={t("filterLabel")}
         value={model?.filter ?? filter}
         onChange={(value) => model?.setFilter(value)}

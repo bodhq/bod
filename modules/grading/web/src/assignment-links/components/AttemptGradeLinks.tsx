@@ -2,6 +2,7 @@ import type { GradeRead } from "@bod/api-client";
 import type { AttemptGradingProps } from "@bod/assignments";
 
 import {
+  Badge,
   Button,
   CommandForm,
   clampPageOffset,
@@ -124,7 +125,11 @@ function LinkedGrade({
         layout="columns"
         items={[
           { key: "date", label: t("gradedOn"), value: <DateText value={grade.graded_on} /> },
-          { key: "state", label: t("status"), value: t(grade.status) },
+          {
+            key: "state",
+            label: t("status"),
+            value: <Badge kind="status">{t(grade.status)}</Badge>,
+          },
           {
             key: "weight",
             label: t("weight"),

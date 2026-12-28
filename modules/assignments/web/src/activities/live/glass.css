@@ -143,9 +143,9 @@
     :root:not([data-reduce-motion="true"]) {
       .live-stage:not(:fullscreen) .live-stack[data-ready] {
         transition:
-          translate 0.5s var(--live-ease),
-          transform 0.55s var(--live-ease),
-          opacity 0.62s ease;
+          translate var(--bod-motion-scene) var(--bod-easing-glide),
+          transform var(--bod-motion-scene) var(--bod-easing-glide),
+          opacity var(--bod-motion-spatial) var(--bod-easing-enter);
       }
 
       .live-stage:not(:fullscreen) .live-camera {
@@ -153,7 +153,7 @@
       }
 
       .live-stage:not(:fullscreen) .live-plane {
-        transition: transform 0.5s var(--live-ease);
+        transition: transform var(--bod-motion-scene) var(--bod-easing-glide);
       }
     }
   }

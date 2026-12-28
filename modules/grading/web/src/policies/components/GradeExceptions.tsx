@@ -9,6 +9,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  NavigationButton,
   Stack,
   Textarea,
   TextContent,
@@ -245,14 +246,13 @@ function ExceptionHistory({ policy, student }: { policy: string; student: string
     <DetailSection title={t("previousExceptions")}>
       {query.data.map((item) => (
         <div className="ui-stack" key={item.id}>
-          <Button
-            type="button"
-            variant="secondary"
+          <NavigationButton
+            size="default"
             aria-expanded={selected === item.id}
             onClick={() => setSelected(selected === item.id ? undefined : item.id)}
           >
             <DateText value={item.approved_at} includeTime /> {t(states[item.status])}
-          </Button>
+          </NavigationButton>
           {selected === item.id && <ExceptionDetail id={item.id} />}
         </div>
       ))}

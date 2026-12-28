@@ -1,6 +1,7 @@
 import type { AssessmentRead, OutcomeRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
@@ -255,7 +256,9 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                         onClick={() => setGradeId(grade.id)}
                       >
                         <strong>{grade.value}</strong>
-                        <small>{t(grade.status)}</small>
+                        <Badge kind="status" variant="plain">
+                          {t(grade.status)}
+                        </Badge>
                       </SelectionButton>
                     ) : outcome ? (
                       <Stack>

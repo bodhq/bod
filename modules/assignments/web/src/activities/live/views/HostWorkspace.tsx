@@ -1,6 +1,7 @@
 import type { ChannelRead, ScheduleLesson } from "@bod/api-client";
 
 import {
+  Badge,
   BrandHeader,
   Button,
   Checkbox,
@@ -20,7 +21,6 @@ import {
   usePermissions,
   useQueryValue,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -179,7 +179,7 @@ export function HostWorkspace() {
                   }
                 >
                   <div className="assignment-facts">
-                    <ValueText emphasis>{t(`activity.live.${row.status}`)}</ValueText>
+                    <Badge kind="status">{t(`activity.live.${row.status}`)}</Badge>
                     <DateText value={row.created_at} includeTime />
                   </div>
                 </RecordRow>

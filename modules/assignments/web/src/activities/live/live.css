@@ -3,7 +3,6 @@
 @layer components {
   .live-stage,
   .live-join {
-    --live-ease: cubic-bezier(0.35, 0, 0.12, 1);
     container-type: inline-size;
     isolation: isolate;
     min-width: 0;
@@ -740,14 +739,14 @@
   @keyframes live-arrive {
     from {
       opacity: 0;
-      transform: translateY(0.5rem);
+      transform: translateY(var(--bod-space-2));
     }
   }
 
   @keyframes live-focus {
     from {
       opacity: 0;
-      transform: translateY(1.25rem) scale(0.93);
+      transform: translateY(var(--content-gap)) scale(0.96);
     }
   }
 
@@ -774,7 +773,7 @@
   @keyframes live-beat {
     from {
       opacity: 0.2;
-      transform: scale(1.18);
+      transform: scale(1.09);
     }
   }
 
@@ -798,48 +797,49 @@
     :root:not([data-reduce-motion="true"]) {
       .live-controls,
       .live-hud:not(:empty) {
-        animation: live-fade 0.32s ease backwards;
+        animation: live-fade var(--bod-motion-control) var(--bod-easing-enter) backwards;
       }
 
       .live-stage:not(:fullscreen) .ui-glass-band {
         transition:
-          opacity 0.65s ease,
-          transform 0.95s var(--live-ease);
+          opacity var(--bod-motion-spatial) var(--bod-easing-enter),
+          transform var(--bod-motion-scene) var(--bod-easing-glide);
       }
 
       .live-time[data-rush="true"] strong {
-        animation: live-beat 0.45s var(--bod-easing-enter) both;
+        animation: live-beat var(--bod-motion-spatial) var(--bod-easing-enter) both;
       }
 
       .live-count strong {
-        animation: live-arrive 0.52s var(--bod-easing-enter) both;
+        animation: live-arrive var(--bod-motion-spatial) var(--bod-easing-enter) both;
       }
     }
 
     :root:not([data-reduce-motion="true"]) .live-content {
       &:not(:where([data-scene="invite"] *, [data-scene="countdown"] *)) {
-        animation: live-arrive 0.28s var(--bod-easing-enter) backwards;
+        animation: live-arrive var(--bod-motion-surface) var(--bod-easing-enter) backwards;
       }
 
       .live-qr {
-        animation: live-fade 0.42s ease both;
+        animation: live-fade var(--bod-motion-control) var(--bod-easing-enter) both;
       }
 
       .live-lens {
-        animation: live-fade 0.45s ease 0.26s both;
+        animation: live-fade var(--bod-motion-spatial) var(--bod-easing-enter)
+          var(--bod-motion-fast) both;
       }
 
       .live-standings li {
-        animation: live-arrive 0.42s var(--bod-easing-enter) both;
+        animation: live-arrive var(--bod-motion-spatial) var(--bod-easing-enter) both;
       }
 
       .live-invitation > header,
       .live-code {
-        animation: live-arrive 0.72s var(--bod-easing-settle) backwards;
+        animation: live-arrive var(--bod-motion-scene) var(--bod-easing-settle) backwards;
       }
 
       .live-code {
-        animation-delay: 0.16s;
+        animation-delay: var(--bod-motion-instant);
       }
 
       .live-ripple {
@@ -848,7 +848,7 @@
 
       .live-standings ol[data-podium="true"] li {
         animation-name: live-focus;
-        animation-duration: 0.72s;
+        animation-duration: var(--bod-motion-scene);
         transform-origin: bottom;
       }
 
@@ -857,7 +857,7 @@
       }
 
       .live-points {
-        animation: live-arrive 0.52s var(--bod-easing-enter) both;
+        animation: live-arrive var(--bod-motion-spatial) var(--bod-easing-enter) both;
       }
 
       .live-orbit strong {
@@ -870,7 +870,7 @@
       }
 
       .live-orbit[data-number="1"] strong {
-        animation: live-arrive 0.32s var(--bod-easing-enter) both;
+        animation: live-arrive var(--bod-motion-spatial) var(--bod-easing-enter) both;
       }
     }
   }

@@ -38,7 +38,7 @@
 .grading-reference {
   display: flex;
   align-items: center;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   min-inline-size: 0;
   flex: 1;
   flex-wrap: wrap;
@@ -75,10 +75,6 @@
 .grading-mark strong {
   font-size: 1.25em;
   font-variant-numeric: tabular-nums;
-}
-
-.grading-mark small {
-  color: var(--color-text-secondary);
 }
 
 .grading-book {
@@ -131,7 +127,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
 }
 
 .grading-toolbar {
@@ -151,8 +147,8 @@
 
 .grading-entry {
   display: grid;
-  gap: var(--bod-space-4);
-  padding-block: var(--bod-space-3);
+  gap: var(--group-gap);
+  padding-block: var(--group-gap);
 }
 
 .grading-entry-line {

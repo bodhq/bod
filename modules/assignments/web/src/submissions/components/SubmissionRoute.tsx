@@ -65,6 +65,7 @@ export function SubmissionRoute({
   return (
     <Panel>
       <PanelHeader
+        variant="page"
         title={t("submissions")}
         description={assignment.title}
         actions={

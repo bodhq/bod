@@ -9,6 +9,7 @@ import {
   Input,
   LoadingState,
   MoreRows,
+  NavigationButton,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -88,12 +89,12 @@ export function AssignmentProgressView({
           title={t("workflow.noStudents")}
           action={
             (state !== "all" || queue.search) && (
-              <Button
-                variant="secondary"
+              <NavigationButton
+                size="default"
                 onClick={() => queue.setState("all", { progressPage: "", progressSearch: "" })}
               >
                 {t("workflow.state.all")}
-              </Button>
+              </NavigationButton>
             )
           }
         />

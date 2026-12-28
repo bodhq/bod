@@ -1,6 +1,7 @@
 import type { AttemptRead, StudentActivityRead } from "@bod/api-client";
 
 import {
+  Badge,
   ChoiceGroup,
   CommandForm,
   DetailSection,
@@ -130,6 +131,7 @@ export function AttemptEditor({
     return (
       <Panel stack>
         <PanelHeader
+          variant="page"
           title={activity.title}
           actions={
             <NavigationButton size="default" onClick={onClose}>
@@ -137,7 +139,13 @@ export function AttemptEditor({
             </NavigationButton>
           }
         />
-        <p>{t(attempt.status === "submitted" ? "activity.submitted" : "activity.expired")}</p>
+        {attempt.status === "submitted" ? (
+          <Badge kind="status" tone="success">
+            {t("activity.submitted")}
+          </Badge>
+        ) : (
+          <p>{t("activity.expired")}</p>
+        )}
         {attempt.points !== null && (
           <p>
             {t("activity.points", { points: attempt.points, total: activity.questions.length })}

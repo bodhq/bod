@@ -3,10 +3,11 @@ import type { FieldRules } from "../../library/field-contract";
 import type { UpdateField } from "../question-rules";
 
 import {
+  Button,
   DateRangePicker,
+  DetailSection,
   FormGrid,
   Input,
-  NavigationButton,
   Select,
   Stack,
   useTranslation,
@@ -59,8 +60,7 @@ export function QuestionLimits({ field, update, defaults }: Props) {
   const count = field.options?.length ?? 0;
   return (
     <>
-      <details key={field.id + field.type} open={field.type === "file" || undefined}>
-        <summary>{t("field.rules")}</summary>
+      <DetailSection key={field.id + field.type} title={t("field.rules")}>
         <Stack>
           {field.type === "date" ? (
             <DateRangePicker
@@ -101,7 +101,7 @@ export function QuestionLimits({ field, update, defaults }: Props) {
             </FormGrid>
           )}
         </Stack>
-      </details>
+      </DetailSection>
       {!valid && (
         <p role="alert" className="field-error">
           {t("field.bounds")}
@@ -182,13 +182,13 @@ export function QuestionConditions({
                   }}
                 />
               )}
-            <NavigationButton
-              size="default"
+            <Button
+              variant="secondary"
               onClick={() => update({ visible_when: rules.filter((_, i) => i !== index) })}
             >
               <X size={15} aria-hidden="true" />
               {t("field.remove")}
-            </NavigationButton>
+            </Button>
           </div>
         );
       })}
@@ -198,15 +198,15 @@ export function QuestionConditions({
         </p>
       )}
       {first && (formLimits.conditions == null || rules.length < formLimits.conditions) && (
-        <NavigationButton
-          size="default"
+        <Button
+          variant="secondary"
           onClick={() =>
             update({ visible_when: [...rules, { field_id: first.id, operator: "answered" }] })
           }
         >
           <Plus size={16} aria-hidden="true" />
           {t("field.add")}
-        </NavigationButton>
+        </Button>
       )}
     </Stack>
   );

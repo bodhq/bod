@@ -5,7 +5,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: end;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
   }
 
   .assignment-group-form > :first-child {

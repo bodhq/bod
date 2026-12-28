@@ -2,6 +2,7 @@ import type { AssignmentRead } from "@bod/api-client";
 
 import {
   AsyncContent,
+  Badge,
   Button,
   CreateButton,
   EmptyState,
@@ -13,7 +14,6 @@ import {
   TextContent,
   usePageCommands,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { useRef } from "react";
 
@@ -162,13 +162,13 @@ export function AssignmentBoard({
                             </div>
                           )}
                           {model.teacher && group.id === "history" && (
-                            <ValueText emphasis>{t(row.status)}</ValueText>
+                            <Badge kind="status">{t(row.status)}</Badge>
                           )}
                           {!model.teacher &&
                             state &&
                             state !== "missing" &&
                             !(group.id === "returned" && state === "returned") && (
-                              <ValueText emphasis>{t(`board.state.${state}`)}</ValueText>
+                              <Badge kind="status">{t(`board.state.${state}`)}</Badge>
                             )}
                           {overdue && (
                             <p className="assignment-byline">

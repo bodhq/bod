@@ -1,6 +1,7 @@
 import type { ActivityRead, ActivityResult, TeacherActivityRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   DateText,
   DetailList,
@@ -150,12 +151,23 @@ export function ActivityDetail({
               items={[
                 {
                   key: "status",
+                  kind: "label" as const,
                   label: t("status"),
-                  value: activity.archived_at ? t("author.archived") : t(activity.status),
+                  value: (
+                    <Badge kind="status">
+                      {activity.archived_at ? t("author.archived") : t(activity.status)}
+                    </Badge>
+                  ),
                 },
-                { key: "version", label: t("author.versionLabel"), value: activity.number },
+                {
+                  key: "version",
+                  kind: "code" as const,
+                  label: t("author.versionLabel"),
+                  value: activity.number,
+                },
                 {
                   key: "kind",
+                  kind: "label" as const,
                   label: t("author.kind"),
                   value: t(activity.kind === "quiz" ? "author.quiz" : "author.poll"),
                 },
@@ -166,6 +178,7 @@ export function ActivityDetail({
                 },
                 {
                   key: "due",
+                  kind: "time" as const,
                   label: t("due"),
                   value: <DateText value={activity.due_at} includeTime />,
                 },
@@ -189,6 +202,7 @@ export function ActivityDetail({
                 items={[
                   {
                     key: "lesson",
+                    kind: "subject" as const,
                     label: t("host.lesson"),
                     value: t(
                       context.data.lesson_occurrence_id ? "author.linked" : "author.unlinked",

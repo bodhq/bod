@@ -1,15 +1,16 @@
 import type { ActivityRead } from "@bod/api-client";
 
 import {
-  Button,
   Checkbox,
   ChoiceGroup,
+  CreateButton,
   EmptyState,
   ErrorState,
   LoadingState,
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -73,12 +74,12 @@ export function TeacherActivities({ onLive }: { onLive: (id: string) => void }) 
       <PanelHeader
         variant="page"
         title={t("author.title")}
-        actions={<Button onClick={() => select("new")}>{t("author.create")}</Button>}
+        actions={<CreateButton onClick={() => select("new")}>{t("author.create")}</CreateButton>}
       />
-      <div className="page-actions">
+      <PanelToolbar>
         <ChoiceGroup<"all" | "draft" | "published">
           variant="filter"
-          layout="wrap"
+          layout="grid"
           label={t("status")}
           value={status}
           onChange={setStatus}
@@ -100,7 +101,7 @@ export function TeacherActivities({ onLive }: { onLive: (id: string) => void }) 
             onChange={(e) => setSchool(e.target.checked)}
           />
         )}
-      </div>
+      </PanelToolbar>
       {catalog.isPending ? (
         <LoadingState />
       ) : catalog.error ? (

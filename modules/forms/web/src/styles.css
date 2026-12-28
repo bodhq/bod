@@ -12,15 +12,15 @@
 
   .form-library {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: var(--bod-space-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: var(--content-gap);
   }
 
   .form-document {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    gap: var(--bod-space-4);
+    gap: var(--content-gap);
     overflow-wrap: anywhere;
   }
 
@@ -56,22 +56,28 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     flex-wrap: wrap;
   }
 
-  .form-document-heading .form-document-meta {
-    justify-content: space-between;
+  .form-document-meta > span:last-child:not(:first-child) {
+    margin-inline-start: auto;
+  }
+
+  .form-document > .page-actions {
+    margin-block-start: auto;
+  }
+
+  .form-document-heading {
+    gap: var(--field-gap);
   }
 
   .form-snippet {
-    flex: 1;
     display: grid;
     align-content: start;
-    gap: var(--bod-space-3);
+    gap: var(--related-gap);
     font-size: var(--bod-type-small);
     color: var(--color-text-secondary);
-    padding-block-start: var(--bod-space-4);
   }
 
   .form-field-copy {
@@ -129,14 +135,14 @@
     display: grid;
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--bod-space-4);
-    padding-block: var(--bod-space-5);
+    gap: var(--content-gap);
+    padding-block: var(--content-gap);
     overflow-wrap: anywhere;
   }
 
   .form-breakdown {
     display: grid;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
   }
 
   .form-result-row strong {
@@ -150,7 +156,7 @@
   @container (min-width: 44rem) {
     .form-result {
       grid-template-columns: minmax(14rem, 31%) minmax(0, 1fr);
-      gap: var(--bod-space-5);
+      gap: var(--content-gap);
     }
   }
 

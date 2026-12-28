@@ -8,6 +8,14 @@ export const definition: ModuleDefinition = {
   id: "forms",
   loading: FormsLoadingView,
   navigation: {
+    sections: (can) => [
+      { title: i18n.t("forms:library.toAnswer"), query: { filter: "inbox" } },
+      { title: i18n.t("forms:library.answered"), query: { filter: "answered" } },
+      ...(can("forms.write")
+        ? [{ title: i18n.t("forms:library.managed"), query: { filter: "managed" } }]
+        : []),
+      { title: i18n.t("forms:all"), query: { filter: "all" } },
+    ],
     get title() {
       return i18n.t("forms:pageTitle");
     },

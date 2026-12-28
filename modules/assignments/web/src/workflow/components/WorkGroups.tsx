@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   CommandForm,
   DetailSection,
@@ -191,7 +192,8 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
                         <ValueGroup>
                           <strong>{names.get(id) ?? t("workflow.unknownStudent")}</strong>
                           {state && (
-                            <ValueText
+                            <Badge
+                              kind="status"
                               tone={
                                 state === "reviewed"
                                   ? "success"
@@ -201,7 +203,7 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
                               }
                             >
                               {t(`workflow.state.${state}`)}
-                            </ValueText>
+                            </Badge>
                           )}
                         </ValueGroup>
                       </li>

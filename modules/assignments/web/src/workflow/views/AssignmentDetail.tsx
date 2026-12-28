@@ -2,6 +2,7 @@ import type { AssignmentRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
   Button,
   ContentColumns,
   DateText,
@@ -24,6 +25,7 @@ import {
   useQueryValue,
   useReferenceNames,
   useTranslation,
+  ValueGroup,
   ValueText,
   ViewSwitcher,
 } from "@bod/core";
@@ -143,9 +145,15 @@ export function AssignmentDetail({
             <PanelHeader
               variant="page"
               title={assignment.title}
-              description={[subject, group, !editable && assignment.author_name]
-                .filter(Boolean)
-                .join(", ")}
+              description={
+                <ValueGroup>
+                  {subject && <ValueText kind="subject">{subject}</ValueText>}
+                  {group && <ValueText kind="group">{group}</ValueText>}
+                  {!editable && assignment.author_name && (
+                    <ValueText kind="person">{assignment.author_name}</ValueText>
+                  )}
+                </ValueGroup>
+              }
               actions={
                 <NavigationButton size="default" onClick={() => navigate(onClose)}>
                   {t("back")}
@@ -169,11 +177,9 @@ export function AssignmentDetail({
                     {t("due")} <DateText value={assignment.due_at} includeTime />
                   </strong>
                   {student && assignment.own_workflow_state ? (
-                    <ValueText emphasis>
-                      {t(`board.state.${assignment.own_workflow_state}`)}
-                    </ValueText>
+                    <Badge kind="status">{t(`board.state.${assignment.own_workflow_state}`)}</Badge>
                   ) : (
-                    <ValueText emphasis>{t(assignment.status)}</ValueText>
+                    <Badge kind="status">{t(assignment.status)}</Badge>
                   )}
                 </div>
                 <TextContent>{assignment.instructions}</TextContent>
