@@ -15,6 +15,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlmodel import Session
 
+from .czech_terms import CzechSelection, DayOffPeriod, proposals
 from .models import TeachingPlanCalendarDays
 from .planning_schemas import PlanningCommand
 from .resources import RESOURCES
@@ -25,29 +26,24 @@ APPLY = "calendar.days_off"
 UNDO = "calendar.days_off_undo"
 
 
-class DayOffPeriod(DomainInput):
-    starts_on: date
-    ends_on: date = Field(description="První den mimo období.")
-    kind: Literal["holiday", "vacation", "director_day", "other"]
-    source: str = Field(max_length=100)
-    version: str = Field(max_length=100)
-    proposal_id: str | None = Field(default=None, max_length=150)
-    region: str | None = Field(default=None, max_length=100)
-    reason: str = Field(max_length=250)
-
-
 class CalendarSelection(DomainInput):
-    periods: list[DayOffPeriod] = Field(min_length=1, max_length=100)
+    periods: list[DayOffPeriod] = Field(default_factory=list, max_length=100)
+    proposals: CzechSelection | None = None
     selected_days: list[date] | None = Field(default=None, min_length=1, max_length=366)
 
 
 class ApplyDaysOff(CalendarSelection, PlanningCommand):
-    pass
+    def command_data(self) -> dict[str, Any]:
+        # Preserve retries of manual commands committed before proposals existed.
+        return self.model_dump(
+            mode="json", exclude={"proposals"} if self.proposals is None else set()
+        )
 
 
 class DayDecision(DomainRead):
     calendar_date: date
     period: DayOffPeriod
+    from_catalog: bool = False
     status: Literal["add", "match", "skip", "conflict", "remove"]
     detail: (
         Literal[
@@ -114,9 +110,12 @@ def history(
     ]
 
 
-def expand(selection: CalendarSelection) -> dict[date, list[DayOffPeriod]]:
+def expand(
+    selection: CalendarSelection, resolved: list[DayOffPeriod]
+) -> dict[date, list[DayOffPeriod]]:
     periods: dict[date, list[DayOffPeriod]] = {}
-    for period in selection.periods:
+    require(bool(selection.periods or resolved), "Vyberte návrh nebo období volna.")
+    for period in [*resolved, *selection.periods]:
         length = (period.ends_on - period.starts_on).days
         require(
             0 < length <= 366,
@@ -168,6 +167,7 @@ def evaluate(
                 DayDecision(
                     calendar_date=original.calendar_date,
                     period=original.period,
+                    from_catalog=original.from_catalog,
                     status="remove" if owned else "conflict",
                     detail=None if owned else "changed",
                 )
@@ -176,11 +176,29 @@ def evaluate(
     else:
         request = selection.model_dump(exclude={"command_id", "expected_revision"})
         selected = set(selection.selected_days or [])
-        for day, candidates in sorted(expand(selection).items()):
+        resolved: list[DayOffPeriod] = []
+        if choice := selection.proposals:
+            catalog = proposals(year["starts_on"], year["ends_on"], choice.region)
+            if choice.version != catalog.version:
+                reject("stale_revision", "Termíny se změnily. Načtěte nové návrhy.")
+            require(
+                "spring" not in choice.ids or choice.region is not None,
+                "Vyberte okres nebo městskou část pro jarní prázdniny.",
+                reason="calendar_region_required",
+            )
+            resolved = [
+                period for period in catalog.periods if period.proposal_id in choice.ids
+            ]
+        for day, candidates in sorted(expand(selection, resolved).items()):
             holidays = [item for item in candidates if item.kind == "holiday"]
             preferred = holidays or candidates
             period = preferred[0]
-            decision = DayDecision(calendar_date=day, period=period, status="add")
+            decision = DayDecision(
+                calendar_date=day,
+                period=period,
+                from_catalog=period in resolved,
+                status="add",
+            )
             if not year["starts_on"] <= day < year["ends_on"]:
                 decision.status, decision.detail = "skip", "outside_year"
             elif day.weekday() >= 5:

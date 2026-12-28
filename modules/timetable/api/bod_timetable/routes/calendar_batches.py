@@ -15,10 +15,28 @@ from ..calendar_batches import (
     history,
     persist,
 )
+from ..czech_terms import CzechProposals, proposals
 from ..planning import command
 from ..planning_schemas import PlanningCommand
 
 router = APIRouter(prefix="/teaching-plans/{plan_id}/calendar-batches")
+
+
+@router.get("/proposals", response_model=CzechProposals)
+def proposed_days_off(
+    plan_id: UUID,
+    actor: CurrentContextDep,
+    session: SessionDep,
+    region: str | None = Query(None, max_length=100),
+) -> object:
+    current = calendar_service(session)
+
+    def read(_: object) -> CzechProposals:
+        plan = current.repo.one("teaching_plans", id=plan_id)
+        year = current.repo.one("school_years", id=plan["school_year_id"])
+        return proposals(year["starts_on"], year["ends_on"], region)
+
+    return current.transaction(actor, "timetable.edit", read)
 
 
 @router.post("/preview", response_model=CalendarBatchPreview)

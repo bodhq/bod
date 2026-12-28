@@ -239,3 +239,64 @@ def test_legacy_calendar_day_stays_manual_across_upgrade_and_restore_check(
         db.execute(text("UPDATE teaching_plan_calendar_days SET reason='Jiný důvod'"))
         assert link_fingerprints(db)[name] != original
         db.rollback()
+
+
+def test_bundled_calendar_matches_checked_terms():
+    import json
+    from datetime import date
+    from pathlib import Path
+
+    from bod_timetable.czech_terms import DATA, proposals
+
+    checked = Path("modules/timetable/web/src/preparation/calendar/czech-terms.json")
+    assert json.loads(checked.read_text(encoding="utf-8")) == DATA
+    catalog = proposals(date(2027, 9, 1), date(2028, 9, 1), "Zlín")
+    (spring,) = [item for item in catalog.periods if item.proposal_id == "spring"]
+    assert spring.starts_on == date(2028, 2, 7)
+    assert spring.ends_on == date(2028, 2, 14)
+    assert [
+        item.starts_on.day for item in catalog.periods if item.proposal_id == "autumn"
+    ] == [27, 29]
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_calendar_resolves_proposals_and_rechecks_source(api, plan_id, monkeypatch):
+    from bod_timetable import czech_terms
+
+    url = batches(plan_id)
+    response = api.get(url + "/proposals", params={"region": "Praha 1"})
+    assert response.status_code == 200, response.text
+    catalog = response.json()
+    assert "Praha 1" in catalog["regions"]
+    choice = dict(ids=["public", "christmas", "spring"], version=catalog["version"])
+    for extra in ({}, {"region": "Praha 1000"}):
+        invalid = api.post(url + "/preview", json=dict(proposals=choice | extra))
+        assert invalid.status_code == 422
+    selection = dict(
+        proposals=choice | {"region": "Praha 1"},
+        selected_days=["2026-12-24", "2027-02-22", "2027-02-27"],
+    )
+    preview = api.post(url + "/preview", json=selection).json()
+    assert preview["confirmation_available"]
+    assert preview["counts"]["add"] == 2
+    days = {row["calendar_date"]: row for row in preview["days"]}
+    assert len(days) == len(preview["days"])
+    assert days["2026-12-24"]["period"]["kind"] == "holiday"
+    assert days["2027-02-22"]["period"]["region"] == "Praha 1"
+    assert days["2027-02-27"]["detail"] == "weekend"
+    command = selection | confirm(preview)
+    with monkeypatch.context() as patch:
+        patch.setattr(czech_terms, "VERSION", "changed")
+        assert api.post(url, json=command).status_code == 409
+        assert api.get(DAYS).json() == []
+    result = api.post(url, json=command)
+    assert result.status_code == 200, result.text
+    assert len(result.json()["days"]) == 2
+    assert all(day["from_catalog"] for day in result.json()["days"])
+    monkeypatch.setattr(czech_terms, "VERSION", "changed")
+    assert api.post(url, json=command).json() == result.json()
+    assert api.get(url).json() == [result.json()]
