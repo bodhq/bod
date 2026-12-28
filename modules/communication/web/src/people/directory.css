@@ -14,7 +14,7 @@
 .communication-start .communication-recent {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
-  gap: var(--bod-space-1);
+  gap: var(--track-inset);
 }
 
 .communication-recent-contact {
@@ -26,8 +26,8 @@
 }
 
 .communication-recent-contact .ui-avatar {
-  width: var(--bod-layout-touch);
-  height: var(--bod-layout-touch);
+  width: var(--control-size);
+  height: var(--control-size);
   margin-block-end: var(--bod-space-1);
 }
 
@@ -73,4 +73,34 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--bod-space-1);
+}
+
+.communication-people-list .ui-profile-preview,
+.communication-member .ui-profile-preview {
+  gap: var(--bod-space-3);
+}
+
+.communication-person-row .ui-avatar,
+.communication-member .ui-avatar {
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
+}
+
+.communication-search-result {
+  align-items: start;
+  padding-block: var(--track-inset);
+}
+
+.communication-search-result .ui-selection-content {
+  align-items: start;
+  gap: var(--bod-space-3);
+}
+
+.communication-search-result .communication-conversation-copy {
+  gap: var(--track-inset);
+}
+
+.communication-search-result .communication-result-meta {
+  font-size: var(--bod-type-caption);
+  font-variant-numeric: tabular-nums;
 }

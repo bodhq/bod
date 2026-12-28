@@ -112,14 +112,15 @@
   text-align: start;
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: baseline;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   color: var(--color-text-secondary);
-  gap: var(--bod-space-2);
+  gap: var(--bod-space-1);
+  font-size: var(--bod-type-small);
 }
 
 .communication-reply-context strong {
-  max-width: 42%;
+  color: var(--color-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -140,11 +141,16 @@
   align-items: start;
 }
 
-.communication-message[data-chat="true"][data-own="true"] {
+.communication-message[data-chat="true"][data-compact="false"] {
+  padding-block-start: var(--bod-space-3);
+}
+
+.communication-message[data-chat="true"]:is([data-own="true"], [data-direct]) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.communication-message[data-chat="true"][data-own="true"] .communication-message-avatar {
+.communication-message[data-chat="true"]:is([data-own="true"], [data-direct])
+  .communication-message-avatar {
   display: none;
 }
 
@@ -152,7 +158,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--bod-space-1);
-  max-inline-size: 42rem;
+  max-inline-size: var(--message-measure);
 }
 
 .communication-message[data-chat="true"][data-own="true"] .communication-message-content {
@@ -160,7 +166,10 @@
   justify-items: end;
 }
 
-.communication-message[data-chat="true"][data-own="true"] .communication-message-content > header {
+.communication-message[data-chat="true"]:is([data-own="true"], [data-direct])
+  .communication-message-content
+  > header {
+  padding-inline: var(--bod-space-2);
   order: 1;
 }
 
@@ -169,6 +178,9 @@
 }
 
 .communication-message[data-chat="true"] .communication-message-tools {
+  background: var(--chat-received, var(--surface-elevated));
+  border-radius: var(--radius-control);
+  gap: 0;
   float: none;
   margin: 0;
   flex: none;
@@ -231,5 +243,38 @@
     header:not(.sr-only)
     + * {
     clear: inline-end;
+  }
+}
+
+.communication-message-content
+  .ui-message-bubble
+  > .ui-selection:has(.communication-reply-context) {
+  display: block;
+  width: 100%;
+  margin-block-end: var(--track-inset);
+  background: color-mix(in srgb, var(--surface-elevated) 64%, transparent);
+}
+
+.communication-message-content .ui-reaction-list {
+  gap: var(--track-inset);
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+
+.communication-message[data-chat="true"] .communication-message-identity {
+  gap: var(--track-inset);
+  align-items: center;
+}
+
+.communication-message[data-chat="true"] .communication-message-text {
+  line-height: var(--leading-copy);
+  text-wrap: pretty;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .communication-message[data-chat="true"] .communication-message-tools {
+    border-radius: var(--radius-control);
+    gap: 0;
+    background: transparent;
   }
 }

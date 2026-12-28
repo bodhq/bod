@@ -3,15 +3,12 @@ import type { ChannelRead, ConversationView } from "@bod/api-client";
 import {
   AsyncContent,
   Button,
-  ChoiceGroup,
   ClearFiltersButton,
   EmptyState,
   ErrorState,
-  Input,
   ItemTitle,
   LoadMore,
   NavigationButton,
-  Panel,
   queryContent,
   SelectionList,
   useActiveNavigation,
@@ -19,7 +16,7 @@ import {
   useQueryValue,
   useTranslation,
 } from "@bod/core";
-import { Bookmark, Search, SquarePen } from "lucide-react";
+import { Bookmark, Mail, MessagesSquare, PencilLine, SquarePen } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { PendingNotices } from "../../messages/components/Announcements";
@@ -27,6 +24,8 @@ import { useChatSession } from "../../messages/components/ChatSession";
 import { DraftList } from "../../messages/components/DraftList";
 import { usePendingNotices } from "../../messages/queries";
 import { PeopleDirectory } from "../../people/views/PeopleDirectory";
+import { DirectoryMenu } from "../../workspace/components/DirectoryMenu";
+import { DirectoryPane } from "../../workspace/components/DirectoryPane";
 import { ConversationPlaceholders } from "../../workspace/views/CommunicationLoadingView";
 import {
   conversationTitle,
@@ -74,6 +73,17 @@ export function ConversationDirectory({
   }
   const unreadOnly = filter === "unread";
   const drafts = filter === "drafts";
+  const filters = [
+    { id: "all", label: t("chat.showAll"), icon: MessagesSquare },
+    { id: "unread", label: t("chat.unreadOnly"), icon: Mail },
+    { id: "drafts", label: t("drafts"), icon: PencilLine },
+  ];
+  const currentFilter = drafts ? "drafts" : unreadOnly ? "unread" : "all";
+  const currentLabel = drafts
+    ? t("drafts")
+    : unreadOnly
+      ? t("chat.unreadOnly")
+      : t("conversations");
   const list = useConversations(drafts ? "" : search, unreadOnly);
   const directory = useConversationDirectory(list.data);
   const notices = usePendingNotices(!drafts && !search);
@@ -121,179 +131,129 @@ export function ConversationDirectory({
       .map((person) => person.name)
       .join(", ");
   return (
-    <Panel surface="plain" padded={false} className="communication-directory">
-      <h2 className="sr-only">{t("conversations")}</h2>
-      <div className="communication-directory-body">
-        <form
-          className="communication-inbox-search"
-          aria-label={t("findConversation")}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!drafts) onSearch(input.trim());
+    <DirectoryPane
+      title={
+        <DirectoryMenu
+          title={currentLabel}
+          label={t("chat.filterName", { name: currentLabel })}
+          value={currentFilter}
+          options={filters}
+          onChange={(id) => {
+            if (drafts || id === "drafts") clearSearch();
+            setFilter(id === "all" ? "" : id);
           }}
-        >
-          <div className="communication-search-form ui-filter-surface">
-            <Input
-              data-pane-trigger=""
-              aria-label={t(drafts ? "findDraft" : "chat.findChat")}
-              placeholder={t(drafts ? "findDraft" : "chat.inboxSearch")}
-              value={input}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === "Escape" && input) {
-                  event.preventDefault();
-                  setInput("");
-                }
-                if (event.key === "ArrowDown" && input.trim() === search) {
-                  const first =
-                    container.current?.querySelector<HTMLButtonElement>(".ui-selection");
-                  if (first) {
-                    event.preventDefault();
-                    first.focus();
-                  }
-                }
-              }}
-              type="search"
-              enterKeyHint="search"
-              maxLength={200}
-              onChange={(event) => {
-                setInput(event.target.value);
-              }}
-            />
-            <NavigationButton
-              data-pane-trigger=""
-              aria-label={t("savedMessages")}
-              aria-pressed={saved}
-              title={t("savedMessages")}
-              onClick={onSaved}
-            >
-              <Bookmark size={18} />
-            </NavigationButton>
-            <NavigationButton
-              data-pane-focus=""
-              aria-pressed={selected === "new"}
-              data-pane-trigger=""
-              aria-label={t("newConversation")}
-              title={t("newConversation")}
-              onClick={onCreate}
-            >
-              <SquarePen size={18} />
-            </NavigationButton>
-          </div>
-          {!drafts && !!input.trim() && (
-            <NavigationButton
-              size="default"
-              data-pane-trigger=""
-              aria-label={t("searchMessages")}
-              onClick={() => onSearch(input.trim())}
-            >
-              <Search size={18} />
-              {t("workspace.searchAll")}
-            </NavigationButton>
-          )}
-        </form>
-        <ChoiceGroup
-          variant="filter"
-          label={t("conversations")}
-          value={drafts ? "drafts" : unreadOnly ? "unread" : "all"}
-          onChange={(value) => {
-            if (drafts || value === "drafts") {
-              clearSearch();
-            }
-            setFilter(value === "all" ? "" : value);
-          }}
-          options={[
-            { value: "all", label: t("chat.all") },
-            { value: "unread", label: t("chat.unreadOnly") },
-            { value: "drafts", label: t("drafts") },
-          ]}
         />
-        <div ref={container} className="communication-conversations">
-          {drafts ? (
-            <DraftList
-              onClear={clearSearch}
-              selected={selected}
-              search={search}
-              onResume={onResume}
-            />
-          ) : (
-            <>
-              {!search && !(notices.isError && list.isError) && (
-                <PendingNotices pending={notices} open={onNotice} />
-              )}
-              {pins.isError && !list.isError && (
-                <ErrorState error={pins.error} onRetry={pins.refetch} />
-              )}
-              <AsyncContent state={queryContent(list)} onRetry={retryList}>
-                {(state) =>
-                  state.status === "loading" ? (
-                    <ConversationPlaceholders />
-                  ) : !state.data.length && !pins.data?.length ? (
-                    unreadOnly ? (
-                      <EmptyState
-                        title={t(search.trim() ? "noMatches" : "chat.caughtUp")}
-                        action={
-                          <ClearFiltersButton
-                            onClick={() => {
-                              clearSearch();
-                              setFilter("");
-                            }}
-                          >
-                            {t("chat.showAll")}
-                          </ClearFiltersButton>
-                        }
-                      />
-                    ) : search.trim() ? null : (
-                      <EmptyState
-                        title={t("startConversation")}
-                        action={
-                          <Button onClick={onCreate}>
-                            <SquarePen aria-hidden="true" />
-                            {t("chat.friends")}
-                          </Button>
-                        }
-                      />
-                    )
-                  ) : (
-                    groups.map(
-                      ({ title, items }) =>
-                        !!items?.length && (
-                          <section className="communication-chat-group" key={title}>
-                            {title && <ItemTitle group>{title}</ItemTitle>}
-                            <SelectionList>
-                              {items.map((item) => (
-                                <ConversationRow
-                                  key={item.id}
-                                  conversation={item}
-                                  selected={item.id === selected}
-                                  channel={!!item.channel || channels.has(item.id)}
-                                  title={titleFor(item)}
-                                  pending={directory.get(item.id)?.isPending ?? false}
-                                  error={directory.get(item.id)?.error}
-                                  onRetry={() => void directory.get(item.id)?.refetch()}
-                                  onOpen={() => onOpen(item)}
-                                />
-                              ))}
-                            </SelectionList>
-                          </section>
-                        ),
-                    )
-                  )
-                }
-              </AsyncContent>
-              {list.continuation && <LoadMore {...list.continuation} />}
-              {!unreadOnly && !!search.trim() && (
-                <PeopleDirectory
-                  onClear={clearSearch}
-                  key={search}
-                  search={search}
-                  listed={list.data}
-                />
-              )}
-            </>
+      }
+      label={t(drafts ? "findDraft" : "chat.findChat")}
+      placeholder={t(drafts ? "findDraft" : "chat.inboxSearch")}
+      query={input}
+      onInput={setInput}
+      ready={input.trim() === search}
+      maxLength={200}
+      onSearch={drafts ? undefined : onSearch}
+      list={container}
+      actions={
+        <>
+          <NavigationButton
+            data-pane-trigger=""
+            aria-label={t("savedMessages")}
+            aria-pressed={saved}
+            title={t("savedMessages")}
+            onClick={onSaved}
+          >
+            <Bookmark size={18} />
+          </NavigationButton>
+          <NavigationButton
+            data-pane-focus=""
+            aria-pressed={selected === "new"}
+            data-pane-trigger=""
+            aria-label={t("newConversation")}
+            title={t("newConversation")}
+            onClick={onCreate}
+          >
+            <SquarePen size={18} />
+          </NavigationButton>
+        </>
+      }
+    >
+      {drafts ? (
+        <DraftList onClear={clearSearch} selected={selected} search={search} onResume={onResume} />
+      ) : (
+        <>
+          {!search && !(notices.isError && list.isError) && (
+            <PendingNotices pending={notices} open={onNotice} />
           )}
-        </div>
-      </div>
-    </Panel>
+          {pins.isError && !list.isError && (
+            <ErrorState error={pins.error} onRetry={pins.refetch} />
+          )}
+          <AsyncContent state={queryContent(list)} onRetry={retryList}>
+            {(state) =>
+              state.status === "loading" ? (
+                <ConversationPlaceholders />
+              ) : !state.data.length && !pins.data?.length ? (
+                unreadOnly ? (
+                  <EmptyState
+                    title={t(search.trim() ? "noMatches" : "chat.caughtUp")}
+                    action={
+                      <ClearFiltersButton
+                        onClick={() => {
+                          clearSearch();
+                          setFilter("");
+                        }}
+                      >
+                        {t("chat.showAll")}
+                      </ClearFiltersButton>
+                    }
+                  />
+                ) : search.trim() ? null : (
+                  <EmptyState
+                    title={t("startConversation")}
+                    action={
+                      <Button onClick={onCreate}>
+                        <SquarePen aria-hidden="true" />
+                        {t("chat.friends")}
+                      </Button>
+                    }
+                  />
+                )
+              ) : (
+                groups.map(
+                  ({ title, items }) =>
+                    !!items?.length && (
+                      <section className="communication-chat-group" key={title}>
+                        {title && <ItemTitle group>{title}</ItemTitle>}
+                        <SelectionList>
+                          {items.map((item) => (
+                            <ConversationRow
+                              key={item.id}
+                              conversation={item}
+                              selected={item.id === selected}
+                              channel={!!item.channel || channels.has(item.id)}
+                              title={titleFor(item)}
+                              pending={directory.get(item.id)?.isPending ?? false}
+                              error={directory.get(item.id)?.error}
+                              onRetry={() => void directory.get(item.id)?.refetch()}
+                              onOpen={() => onOpen(item)}
+                            />
+                          ))}
+                        </SelectionList>
+                      </section>
+                    ),
+                )
+              )
+            }
+          </AsyncContent>
+          {list.continuation && <LoadMore {...list.continuation} />}
+          {!unreadOnly && !!search.trim() && (
+            <PeopleDirectory
+              onClear={clearSearch}
+              key={search}
+              search={search}
+              listed={list.data}
+            />
+          )}
+        </>
+      )}
+    </DirectoryPane>
   );
 }

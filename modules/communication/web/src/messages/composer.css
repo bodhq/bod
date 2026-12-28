@@ -1,11 +1,12 @@
 .communication-composer {
   flex: none;
-  padding: var(--bod-space-2) var(--bod-space-3) var(--bod-space-3);
+  padding: var(--track-inset) var(--workspace-inset, var(--group-gap))
+    max(var(--context-inset), var(--bod-safe-bottom));
   position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  gap: var(--bod-space-1);
+  gap: var(--track-inset);
   max-height: max(64%, calc(var(--bod-layout-touch) + 2rem));
 }
 
@@ -15,8 +16,7 @@
   overscroll-behavior: contain;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--bod-space-1);
-  scrollbar-width: thin;
+  gap: var(--track-inset);
 }
 
 .communication-compose-extras:empty {
@@ -26,6 +26,31 @@
 .communication-compose-line {
   position: relative;
   flex: none;
+  display: flex;
+  gap: var(--control-gap);
+  align-items: flex-end;
+}
+
+.communication-compose-line > .ui-skeleton:first-child {
+  inline-size: var(--control-size);
+  align-self: center;
+}
+
+.communication-compose-line > .ui-skeleton:last-child {
+  flex: 1;
+  block-size: calc(var(--control-size) + 2 * (var(--track-inset) + var(--menu-edge)));
+}
+
+.communication-compose-line > .ui-navigation-button {
+  background: var(--chat-received, var(--surface-elevated));
+  margin-block-end: calc(var(--track-inset) + var(--menu-edge));
+  border-radius: var(--radius-control);
+}
+
+.communication-editor {
+  flex: 1;
+  background: var(--chat-received, var(--surface-elevated));
+  box-shadow: var(--surface-outline);
 }
 
 .communication-limit {
@@ -40,7 +65,7 @@
   padding-inline: var(--bod-space-2);
 }
 
-.communication-compose-line:has(.communication-limit) {
+.communication-editor:has(.communication-limit) {
   flex-wrap: wrap;
 }
 
@@ -53,11 +78,13 @@
 .communication-suggestions {
   margin: 0;
   min-width: 0;
-  padding: var(--bod-space-1);
+  display: grid;
+  gap: var(--menu-inset);
+  padding: var(--menu-inset);
   overflow: auto;
   position: absolute;
   bottom: 100%;
-  inset-inline: var(--bod-space-3);
+  inset-inline: var(--group-gap);
   z-index: 2;
   background: var(--theme-surface-100);
   border: 1px solid var(--theme-border-subtle);
@@ -88,7 +115,7 @@
 
 .communication-reply-draft {
   min-block-size: var(--bod-layout-touch);
-  background: var(--theme-surface-200);
+  background: var(--chat-received, var(--surface-elevated));
   border-radius: var(--radius-control);
   transition:
     opacity var(--bod-motion-control),
@@ -109,6 +136,26 @@
   margin: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2)
     calc(var(--bod-layout-touch) + var(--bod-space-4));
   overflow-wrap: anywhere;
+}
+
+.communication-pending[data-chat="true"] {
+  margin: 0 var(--message-inset) var(--bod-space-1);
+  padding-block-start: var(--bod-space-3);
+  justify-items: end;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.communication-pending[data-chat="true"] > .ui-message-bubble {
+  max-inline-size: min(
+    var(--message-measure),
+    100% -
+    var(--bod-layout-inline-action) -
+    var(--bod-space-2)
+  );
+}
+
+.communication-pending[data-chat="true"] > .communication-delivery {
+  padding-inline: var(--bod-space-2);
 }
 
 .communication-delivery {

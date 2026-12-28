@@ -227,7 +227,7 @@ export function useMessageTimeline(
             playMotion(
               node,
               [
-                { opacity: 0.35, translate: "0 4px" },
+                { opacity: 0.65, translate: "0 var(--bod-space-1)" },
                 { opacity: 1, translate: "0 0" },
               ],
               "control",

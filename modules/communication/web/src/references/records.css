@@ -39,9 +39,10 @@
 
 .communication-record-heading {
   max-inline-size: 26rem;
-  padding: var(--bod-space-1);
+  padding: var(--track-inset);
   border-radius: var(--radius-track);
-  background-color: var(--theme-surface-200);
+  background-color: var(--surface-elevated);
+  box-shadow: var(--surface-outline);
   display: flex;
   align-items: center;
   gap: var(--bod-space-2);
@@ -87,15 +88,6 @@
     opacity: 0;
     translate: 0 0.2rem;
   }
-
-  .communication-thread-layout[data-thread="true"][data-split="false"]
-    > .communication-context-panel {
-    transform: translateX(100%);
-  }
-}
-
-.communication-context-content .communication-directory-list {
-  scrollbar-gutter: stable;
 }
 
 @media (prefers-reduced-motion: reduce) {

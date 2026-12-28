@@ -19,29 +19,36 @@
 }
 
 .communication-team {
-  margin-block-end: var(--bod-space-1);
+  margin-block-end: var(--track-inset);
+  border-radius: var(--radius-control);
+}
+
+.communication-team:has([data-disclosure][aria-expanded="true"]) {
+  background: var(--surface-elevated);
 }
 
 .communication-team-name {
   color: var(--color-text-primary);
-  font-size: var(--bod-type-small);
+  font-size: var(--bod-type-control);
   font-weight: var(--bod-type-semibold);
   line-height: var(--leading-control);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   overflow: hidden;
 }
 
-.communication-channel-heading [aria-expanded="true"] .communication-team-name {
-  -webkit-line-clamp: 3;
+.communication-channel-heading [data-disclosure] {
+  min-block-size: var(--control-size);
+  padding: 0 var(--choice-inset);
+  gap: var(--track-inset);
+}
+
+.communication-channel-heading [data-disclosure] > svg {
+  flex: none;
 }
 
 .communication-team > ul {
-  margin-inline-start: var(--bod-space-5);
-  padding-inline-start: var(--bod-space-2);
+  padding: 0 var(--track-inset) var(--track-inset);
 }
 
 .communication-channel-name {
@@ -55,7 +62,7 @@
   font-weight: var(--bod-type-semibold);
 }
 
-@container team-heading (width < 16rem) {
+@container team-heading (width < 14rem) {
   .communication-channel-heading .ui-avatar {
     display: none;
   }

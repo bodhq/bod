@@ -288,7 +288,7 @@ export function ConnectionNotice() {
   const { t } = useTranslation("communication");
   const status = useContext(Connection);
   return status === "live" || status === "connecting" ? null : (
-    <div role="status" className="communication-notice">
+    <div role="status" data-status={status} className="communication-notice">
       {t(
         status === "offline"
           ? "chat.offline"

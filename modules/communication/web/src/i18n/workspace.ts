@@ -1,6 +1,11 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "workspace.contextSection": "Podrobnosti konverzace, {{name}}",
+  "chat.filterName": "Filtr konverzací, {{name}}",
+  "chat.showDirectory": "Zobrazit seznam",
+  "chat.hideDirectory": "Skrýt seznam",
+  "chat.startNote": "Vyberte konverzaci nebo začněte novou zprávu.",
   "chat.backToSaved": "Zpět k uloženým",
   "chat.savedFind": "Hledat zprávu, chat nebo záznam",
   "chat.openRecord": "Otevřít záznam {{name}}",
@@ -106,6 +111,11 @@ export const cs = {
 } as const;
 
 export const en = {
+  "workspace.contextSection": "Conversation details, {{name}}",
+  "chat.filterName": "Filter conversations, {{name}}",
+  "chat.showDirectory": "Show list",
+  "chat.hideDirectory": "Hide list",
+  "chat.startNote": "Choose a conversation or start a new message.",
   "chat.backToSaved": "Back to saved",
   "chat.savedFind": "Find a message, chat or record",
   "chat.openRecord": "Open record {{name}}",

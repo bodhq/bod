@@ -4,17 +4,13 @@
     display: none;
   }
 
-  .communication-composer {
-    padding-inline: var(--bod-space-2);
-  }
-
   .communication-stream {
-    padding-inline: var(--bod-space-1);
+    --message-inset: var(--bod-space-1);
     scrollbar-gutter: auto;
   }
 
   .communication-message {
-    padding-inline: var(--bod-space-1);
+    padding-inline: var(--message-inset, var(--bod-space-1));
     gap: var(--bod-space-1);
   }
 }
@@ -55,7 +51,7 @@
     min-block-size: max(2rem, var(--bod-layout-touch));
   }
 
-  .communication-compose-line {
+  .communication-editor {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
     align-items: center;
@@ -67,12 +63,12 @@
     min-inline-size: 0;
   }
 
-  .communication-compose-line .communication-limit {
+  .communication-editor .communication-limit {
     grid-column: 1 / -1;
     grid-row: 2;
   }
 
-  .communication-compose-line > :last-child {
+  .communication-editor > :last-child {
     grid-column: 3;
     justify-self: end;
   }

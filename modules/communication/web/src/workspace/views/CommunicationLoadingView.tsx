@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   MasterDetail,
   ModuleLayout,
+  observeScrollEdges,
   Panel,
   Skeleton,
   useQueryValue,
@@ -67,7 +68,6 @@ export function ConversationPlaceholders() {
 }
 
 export function CommunicationPlaceholder() {
-  const [pane] = useQueryValue("pane");
   const [selected] = useQueryValue("conversation");
   return (
     <MasterDetail
@@ -76,9 +76,12 @@ export function CommunicationPlaceholder() {
       active={!!selected}
       navigation={
         <Panel surface="plain" padded={false} aria-busy="true" className="communication-directory">
-          <div className="communication-directory-body">
+          <div ref={observeScrollEdges} className="communication-directory-body">
+            <div className="communication-pending-heading">
+              <Skeleton variant="title" />
+              <Skeleton variant="avatar" />
+            </div>
             <Skeleton variant="control" />
-            {pane !== "teams" && <Skeleton variant="control" />}
             <ConversationPlaceholders />
           </div>
         </Panel>
@@ -86,6 +89,15 @@ export function CommunicationPlaceholder() {
     >
       {selected && <ConversationSkeleton />}
     </MasterDetail>
+  );
+}
+
+// sdilena silueta zpravy pri otevreni i pri dotazeni historie
+export function MessagePlaceholder() {
+  return (
+    <div className="communication-message-placeholder" aria-hidden="true">
+      <Skeleton variant="control" />
+    </div>
   );
 }
 
@@ -99,19 +111,16 @@ export function ConversationSkeleton() {
         <div className="communication-history">
           <div className="communication-skeleton-messages">
             {["first", "second", "third"].map((id) => (
-              <div className="communication-message" key={id}>
-                <Skeleton variant="avatar" />
-                <div>
-                  <Skeleton variant="title" />
-                  <Skeleton />
-                </div>
-              </div>
+              <MessagePlaceholder key={id} />
             ))}
           </div>
         </div>
       </div>
       <div className="communication-composer">
-        <Skeleton variant="control" />
+        <div className="communication-compose-line">
+          <Skeleton variant="control" />
+          <Skeleton variant="control" />
+        </div>
       </div>
     </Panel>
   );

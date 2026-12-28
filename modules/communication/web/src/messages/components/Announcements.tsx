@@ -17,7 +17,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ClipboardCheck } from "lucide-react";
+import { Check, ChevronDown, ClipboardCheck } from "lucide-react";
 import { useState } from "react";
 
 import { acknowledgements, useAcknowledge, type usePendingNotices } from "../queries";
@@ -38,7 +38,7 @@ export function PendingNotices({
     );
   if (!items.length) return null;
   return (
-    <section className="communication-chat-group">
+    <section className="communication-chat-group communication-notices">
       <NavigationButton
         disclosure
         size="default"
@@ -46,8 +46,9 @@ export function PendingNotices({
         onClick={() => setExpanded(!expanded)}
       >
         <ClipboardCheck size={17} />
-        {t("notice.pending")}
+        <span>{t("notice.pending")}</span>
         <CountIndicator count={items.length} hasMore={pending.hasNextPage} />
+        <ChevronDown size={16} aria-hidden="true" />
       </NavigationButton>
       {expanded && (
         <>
@@ -121,7 +122,7 @@ export function MessageAcknowledgement({
       {show && own && (
         <Dialog open title={t("notice.receipts")} showCancel onClose={() => setShow(false)}>
           {receipts.isPending ? (
-            <LoadingState />
+            <LoadingState layout="list" />
           ) : receipts.isError ? (
             <ErrorState error={receipts.error} onRetry={receipts.refetch} />
           ) : !entries.length ? (

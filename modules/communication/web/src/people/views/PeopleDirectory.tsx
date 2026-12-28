@@ -9,6 +9,7 @@ import {
   ItemTitle,
   LoadingState,
   LoadMore,
+  observeScrollEdges,
   ProfilePreview,
   SelectionButton,
   SelectionList,
@@ -191,34 +192,38 @@ export function PeopleDirectory({
   return (
     <>
       {onSearch && (
-        <Input
-          autoFocus
-          type="search"
-          aria-label={t("people.find")}
-          placeholder={t(accounts.size ? "people.searchHandle" : "people.search")}
-          value={search}
-          onChange={(event) => {
-            onSearch(event.target.value);
-            setLimit(20);
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.nativeEvent.isComposing &&
-              search.trim() &&
-              matches.length === 1 &&
-              matches[0] &&
-              !people.isError
-            ) {
-              event.preventDefault();
-              open(matches[0]);
-            }
-          }}
-        />
+        <div className="ui-pane-filters">
+          <Input
+            autoFocus
+            type="search"
+            aria-label={t("people.find")}
+            placeholder={t(accounts.size ? "people.searchHandle" : "people.search")}
+            value={search}
+            onChange={(event) => {
+              onSearch(event.target.value);
+              setLimit(20);
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.nativeEvent.isComposing &&
+                search.trim() &&
+                matches.length === 1 &&
+                matches[0] &&
+                !people.isError
+              ) {
+                event.preventDefault();
+                open(matches[0]);
+              }
+            }}
+          />
+        </div>
       )}
       {direct.error != null && <ErrorState error={direct.error} />}
       {onSearch ? (
-        <div className="communication-conversations">{content}</div>
+        <div ref={observeScrollEdges} className="communication-conversations">
+          {content}
+        </div>
       ) : (
         <section className="communication-chat-group">
           {!!matches.length && <ItemTitle group>{t("people.title")}</ItemTitle>}

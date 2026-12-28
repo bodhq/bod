@@ -57,7 +57,7 @@ export function TeamMembers({ team }: { team: TeamRead }) {
     users: canEdit && (adding || mode === "remove") ? pending : [],
   });
   const busy = batch.pending || actions.isPending;
-  if (list.isPending) return <LoadingState />;
+  if (list.isPending) return <LoadingState layout="list" />;
   if (list.isError) return <ErrorState error={list.error} onRetry={list.refetch} />;
   const update = (ids: string[]) => {
     batch.reset();
@@ -114,13 +114,15 @@ export function TeamMembers({ team }: { team: TeamRead }) {
       )}
       {!canEdit || mode === "list" ? (
         <>
-          <Input
-            type="search"
-            aria-label={t("teamFindPeople")}
-            placeholder={t("teamFindPeople")}
-            value={query}
-            onChange={(event) => search(event.target.value)}
-          />
+          <div className="ui-pane-filters">
+            <Input
+              type="search"
+              aria-label={t("teamFindPeople")}
+              placeholder={t("teamFindPeople")}
+              value={query}
+              onChange={(event) => search(event.target.value)}
+            />
+          </div>
           {!filtered.length ? (
             <EmptyState title={t("people.empty")} />
           ) : (

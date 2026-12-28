@@ -8,6 +8,7 @@ import {
   LoadingState,
   LoadMore,
   NavigationButton,
+  observeScrollEdges,
   Panel,
   SelectionList,
   searchText,
@@ -78,18 +79,20 @@ export function SavedMessages({
         title={t("savedMessages")}
         leading={<BackButton iconOnly label={t("backToConversations")} onClick={onClose} />}
       />
-      <div className="communication-directory-body">
+      <div ref={observeScrollEdges} className="communication-directory-body">
         {(!!saved.data?.length || !!query) && (
-          <Input
-            type="search"
-            aria-label={t("chat.savedFind")}
-            placeholder={t("chat.savedFind")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setVisible(30);
-            }}
-          />
+          <div className="ui-pane-filters">
+            <Input
+              type="search"
+              aria-label={t("chat.savedFind")}
+              placeholder={t("chat.savedFind")}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setVisible(30);
+              }}
+            />
+          </div>
         )}
         <ReferenceCardsError source={references} />
         {actions.isError && <ErrorState error={actions.error} />}

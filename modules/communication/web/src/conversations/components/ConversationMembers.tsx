@@ -2,10 +2,12 @@ import type { ConversationView } from "@bod/api-client";
 
 import {
   AsyncList,
+  Button,
   EmptyState,
   ErrorState,
   LoadMore,
   NavigationButton,
+  observeScrollEdges,
   queryContent,
   RecordRow,
   useAuthUser,
@@ -47,15 +49,15 @@ export function ConversationMembers({
     return <MemberForm id={conversation.id} exclude={[...exclude]} onClose={() => setAdd(false)} />;
   }
   return (
-    <div className="communication-directory-body">
+    <div ref={observeScrollEdges} className="communication-directory-body">
       {actions.isError && <ErrorState error={actions.error} />}
       {editable && (
-        <NavigationButton size="default" aria-label={t("addMember")} onClick={() => setAdd(true)}>
+        <Button variant="secondary" aria-label={t("addMember")} onClick={() => setAdd(true)}>
           <UserPlus size={18} />
           {t("addMember")}
-        </NavigationButton>
+        </Button>
       )}
-      <div className="communication-directory-list">
+      <div ref={observeScrollEdges} className="communication-directory-list">
         <AsyncList
           state={queryContent(members)}
           onRetry={() => members.refetch()}

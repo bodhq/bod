@@ -65,7 +65,7 @@ export function MessageResult({
   const event = eventLabel(message);
   const record = type && (reference?.display_title || reference?.title || labels[type]);
   return (
-    <div className="communication-person-row">
+    <div className="communication-person-row communication-search-result">
       <SelectionButton variant="quiet" selected={selected} onClick={onOpen}>
         {leading}
         <span className="communication-conversation-copy">

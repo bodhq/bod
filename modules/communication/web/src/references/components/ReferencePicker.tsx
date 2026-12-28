@@ -127,7 +127,7 @@ function SourcePicker({
   return (
     <Dialog open title={label} onClose={onClose} size="compact">
       {query.isPending ? (
-        <LoadingState />
+        <LoadingState layout="field" />
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : !query.data?.length ? (

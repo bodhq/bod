@@ -10,6 +10,7 @@ import {
   mediaAccept,
   mediaImageAccept,
   NavigationButton,
+  observeScrollEdges,
   Popover,
   ProfilePreview,
   SelectionButton,
@@ -17,6 +18,7 @@ import {
   searchText,
   Textarea,
   useAuthUser,
+  useContainerMatch,
   useMediaSelection,
   usePermissions,
   useTranslation,
@@ -40,6 +42,8 @@ import { ComposerMenu } from "./ComposerMenu";
 import { GroupAudience } from "./GroupAudience";
 import { draftKey, useOutbox } from "./Outbox";
 import { ReplyPreview } from "./ReplyPreview";
+
+const wideEditor = (rem: number) => 11 * rem;
 
 export function Composer({
   conversationId,
@@ -89,6 +93,7 @@ export function Composer({
   // revize plati pro vsechny zminene skupiny v poradi ve zprave
   const groups = draft.mentions.flatMap(({ group }) => (group ? [group] : []));
   const audience = useQuery(groupAudience(conversationId, groups));
+  const showPrompt = useContainerMatch(input, wideEditor);
   const destination = threadId ? t("threadMessage") : channel ? t("channelPost") : undefined;
   const touch = window.matchMedia?.("(pointer: coarse)").matches;
   const sendLabel = t(threadId ? "sendToThread" : channel ? "sendPost" : "send");
@@ -240,7 +245,7 @@ export function Composer({
   }
   return (
     <div className="communication-composer">
-      <div className="communication-compose-extras">
+      <div ref={observeScrollEdges} className="communication-compose-extras">
         {deferred && (
           <Stack spacing="label">
             <span>{t("chat.deferred")}</span>
@@ -339,6 +344,7 @@ export function Composer({
       )}
       {!!suggestions.length && (
         <fieldset
+          ref={observeScrollEdges}
           className="ui-selection-list communication-suggestions"
           id={listId}
           aria-label={t("chat.mentions")}
@@ -375,7 +381,7 @@ export function Composer({
         </fieldset>
       )}
       <FileInput ref={fileInput} multiple accept={mediaAccept} onFiles={acceptFiles} />
-      <div className="communication-compose-line ui-composer-field">
+      <div className="communication-compose-line">
         {enabled && (
           <ComposerMenu
             conversationId={conversationId}
@@ -404,159 +410,161 @@ export function Composer({
             onPhotos={() => browse(mediaImageAccept)}
           />
         )}
-        <form
-          id={formId}
-          className="communication-compose-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
-          }}
-        >
-          <span id={hint} className="sr-only">
-            {t(touch ? "touchSendHint" : "sendHint")}
-          </span>
-          <Textarea
-            ref={input}
-            rows={1}
-            autoGrow
-            disabled={!enabled}
-            aria-label={destination ?? t("message")}
-            placeholder={destination ?? t("writeMessage")}
-            aria-describedby={hint}
-            enterKeyHint={touch ? "enter" : "send"}
-            onBlur={(event) => {
-              if (
-                !(
-                  event.relatedTarget instanceof Node &&
-                  document.getElementById(listId)?.contains(event.relatedTarget)
+        <div className="communication-editor ui-composer-field">
+          <form
+            id={formId}
+            className="communication-compose-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              send();
+            }}
+          >
+            <span id={hint} className="sr-only">
+              {t(touch ? "touchSendHint" : "sendHint")}
+            </span>
+            <Textarea
+              ref={input}
+              rows={1}
+              autoGrow
+              disabled={!enabled}
+              aria-label={destination ?? t("message")}
+              placeholder={showPrompt ? (destination ?? t("writeMessage")) : t("message")}
+              aria-describedby={hint}
+              enterKeyHint={touch ? "enter" : "send"}
+              onBlur={(event) => {
+                if (
+                  !(
+                    event.relatedTarget instanceof Node &&
+                    document.getElementById(listId)?.contains(event.relatedTarget)
+                  )
                 )
-              )
-                setCaret(-1);
-            }}
-            aria-controls={suggestions.length ? listId : undefined}
-            aria-autocomplete="list"
-            value={body}
-            maxLength={20000}
-            onPaste={(event) => {
-              if (canUpload && event.clipboardData.files.length) {
-                event.preventDefault();
-                acceptFiles([...event.clipboardData.files]);
-              }
-            }}
-            onChange={(event) => {
-              const next = changeText(draft, event.target.value, event.target.selectionStart);
-              update(!next.body && !next.files.length ? { ...next, mentionAll: false } : next);
-              setCaret(event.target.selectionStart);
-              setSelected(0);
-              setError("");
-            }}
-            onClick={(event) => {
-              setSelected(0);
-              setCaret(event.currentTarget.selectionStart);
-            }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (suggestions.length) {
-                if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                  setCaret(-1);
+              }}
+              aria-controls={suggestions.length ? listId : undefined}
+              aria-autocomplete="list"
+              value={body}
+              maxLength={20000}
+              onPaste={(event) => {
+                if (canUpload && event.clipboardData.files.length) {
                   event.preventDefault();
-                  const next =
-                    (index + (event.key === "ArrowDown" ? 1 : -1) + suggestions.length) %
-                    suggestions.length;
-                  setSelected(next);
-                  document.getElementById(listId + next)?.scrollIntoView({ block: "nearest" });
+                  acceptFiles([...event.clipboardData.files]);
+                }
+              }}
+              onChange={(event) => {
+                const next = changeText(draft, event.target.value, event.target.selectionStart);
+                update(!next.body && !next.files.length ? { ...next, mentionAll: false } : next);
+                setCaret(event.target.selectionStart);
+                setSelected(0);
+                setError("");
+              }}
+              onClick={(event) => {
+                setSelected(0);
+                setCaret(event.currentTarget.selectionStart);
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (suggestions.length) {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    const next =
+                      (index + (event.key === "ArrowDown" ? 1 : -1) + suggestions.length) %
+                      suggestions.length;
+                    setSelected(next);
+                    document.getElementById(listId + next)?.scrollIntoView({ block: "nearest" });
+                    return;
+                  }
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setCaret(-1);
+                    return;
+                  }
+                  if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+                    event.preventDefault();
+                    const person = suggestions[index];
+                    if (!person) return;
+                    choose(person);
+                    return;
+                  }
+                  if (["ArrowLeft", "ArrowRight", "Home", "End", "Tab"].includes(event.key))
+                    setCaret(-1);
+                }
+                if (
+                  event.key === "ArrowUp" &&
+                  !body &&
+                  !files.length &&
+                  !records.length &&
+                  !reply &&
+                  !draft.mentionAll &&
+                  !pending[key] &&
+                  !event.shiftKey &&
+                  !event.metaKey &&
+                  !event.altKey &&
+                  !event.ctrlKey &&
+                  editLast.current
+                ) {
+                  event.preventDefault();
+                  editLast.current();
                   return;
                 }
-                if (event.key === "Escape") {
+                if (event.key === "Escape" && reply) {
                   event.preventDefault();
                   event.stopPropagation();
-                  setCaret(-1);
+                  update({ ...draft, reply: undefined });
                   return;
                 }
-                if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  (!touch || event.ctrlKey || event.metaKey)
+                ) {
                   event.preventDefault();
-                  const person = suggestions[index];
-                  if (!person) return;
-                  choose(person);
-                  return;
+                  send();
                 }
-                if (["ArrowLeft", "ArrowRight", "Home", "End", "Tab"].includes(event.key))
-                  setCaret(-1);
-              }
-              if (
-                event.key === "ArrowUp" &&
-                !body &&
-                !files.length &&
-                !records.length &&
-                !reply &&
-                !draft.mentionAll &&
-                !pending[key] &&
-                !event.shiftKey &&
-                !event.metaKey &&
-                !event.altKey &&
-                !event.ctrlKey &&
-                editLast.current
-              ) {
-                event.preventDefault();
-                editLast.current();
-                return;
-              }
-              if (event.key === "Escape" && reply) {
-                event.preventDefault();
-                event.stopPropagation();
-                update({ ...draft, reply: undefined });
-                return;
-              }
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                (!touch || event.ctrlKey || event.metaKey)
-              ) {
-                event.preventDefault();
-                send();
-              }
-            }}
-          />
-        </form>
-        <Popover
-          lazy
-          size="compact"
-          align="end"
-          label={t("chat.emoji")}
-          trigger={(props) => (
-            <NavigationButton
-              {...props}
-              aria-label={t("chat.emoji")}
-              title={t("chat.emoji")}
-              disabled={!enabled}
-            >
-              <Smile size={19} />
-            </NavigationButton>
-          )}
-        >
-          {(close) => (
-            <EmojiPicker
-              onSelect={(emoji) => {
-                close();
-                insert(emoji);
               }}
             />
+          </form>
+          <Popover
+            lazy
+            size="compact"
+            align="end"
+            label={t("chat.emoji")}
+            trigger={(props) => (
+              <NavigationButton
+                {...props}
+                aria-label={t("chat.emoji")}
+                title={t("chat.emoji")}
+                disabled={!enabled}
+              >
+                <Smile size={19} />
+              </NavigationButton>
+            )}
+          >
+            {(close) => (
+              <EmojiPicker
+                onSelect={(emoji) => {
+                  close();
+                  insert(emoji);
+                }}
+              />
+            )}
+          </Popover>
+          {body.length >= 19000 && (
+            <span className="communication-limit" role="status">
+              {t("characterBudget", { count: 20000 - body.length })}
+            </span>
           )}
-        </Popover>
-        {body.length >= 19000 && (
-          <span className="communication-limit" role="status">
-            {t("characterBudget", { count: 20000 - body.length })}
-          </span>
-        )}
-        <Button
-          type="submit"
-          form={formId}
-          size="icon"
-          aria-label={sendLabel}
-          title={sendLabel}
-          disabled={!allowed}
-        >
-          <Send size={18} />
-        </Button>
+          <Button
+            type="submit"
+            form={formId}
+            size="icon"
+            aria-label={sendLabel}
+            title={sendLabel}
+            disabled={!allowed}
+          >
+            <Send size={18} />
+          </Button>
+        </div>
       </div>
     </div>
   );

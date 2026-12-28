@@ -7,10 +7,10 @@ import {
   apiData,
   Dialog,
   ErrorState,
-  Link,
   LoadingState,
   NavigationLink,
   RecordAttachments,
+  SectionLink,
   useAuthUser,
   useExtension,
   useRouter,
@@ -258,19 +258,14 @@ function AttachedRecord({ item }: { item: NonNullable<MessageView["attachments"]
     return <small>{t("references.unavailable")}</small>;
   const href = resolve?.(item.source_id, user?.active_context ?? user?.active_role);
   const Icon = recordIcons[item.source_type] ?? MessagesSquare;
-  return (
-    <div className="communication-result-record">
-      <Icon size={18} />
+  const content = (
+    <span className="communication-result-record">
+      <Icon size={18} aria-hidden="true" />
       <span className="communication-record-copy">
-        {href?.startsWith("/app/") ? (
-          <Link className="ui-link" href={href}>
-            {item.card.display_title}
-          </Link>
-        ) : (
-          <strong>{item.card.display_title}</strong>
-        )}
+        <strong>{item.card.display_title}</strong>
         <SourceDetails title={item.card.display_title} context={item.card.context} />
       </span>
-    </div>
+    </span>
   );
+  return href?.startsWith("/app/") ? <SectionLink href={href}>{content}</SectionLink> : content;
 }

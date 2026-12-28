@@ -4,6 +4,7 @@ import {
   AsyncList,
   EmptyState,
   LoadMore,
+  observeScrollEdges,
   queryContent,
   RecordRow,
   useTranslation,
@@ -28,9 +29,9 @@ export function ConversationPins({
   const items = messages.data?.pages.flat() ?? [];
   const references = useReferenceCards(items);
   return (
-    <div className="communication-directory-body">
+    <div ref={observeScrollEdges} className="communication-directory-body">
       <ReferenceCardsError source={references} />
-      <div className="communication-directory-list">
+      <div ref={observeScrollEdges} className="communication-directory-list">
         <AsyncList
           state={queryContent(messages, () => items)}
           onRetry={() => messages.refetch()}

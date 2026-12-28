@@ -3,9 +3,11 @@ import type { ConversationView } from "@bod/api-client";
 import {
   BackButton,
   Button,
+  CancelButton,
   ErrorState,
   Input,
   NavigationButton,
+  observeScrollEdges,
   Panel,
   useAuthUser,
   useTranslation,
@@ -74,12 +76,12 @@ export function ConversationForm({
           />
         }
       />
-      <div className="communication-directory-body communication-start">
+      <div ref={observeScrollEdges} className="communication-directory-body communication-start">
         {mode === "direct" ? (
           <PeopleDirectory search={search} onSearch={setSearch} />
         ) : (
           <>
-            <div className="communication-conversations">
+            <div ref={observeScrollEdges} className="communication-conversations">
               <InvitePicker
                 exclude={user ? [user.id] : []}
                 autoFocus
@@ -137,7 +139,7 @@ export function MemberForm({
   const [users, setUsers] = useState<string[]>([]);
   const batch = useAccessBatch({ target: "conversations", id, operation: "add", users });
   return (
-    <div className="communication-directory-body ui-stack">
+    <div ref={observeScrollEdges} className="communication-directory-body ui-stack">
       <InvitePicker
         exclude={exclude}
         limit={maxSelectedMembers}
@@ -150,9 +152,9 @@ export function MemberForm({
       />
       <AccessReview batch={batch} />
       <div className="page-actions">
-        <Button variant="secondary" disabled={batch.pending} onClick={onClose}>
+        <CancelButton disabled={batch.pending} onClick={onClose}>
           {t("cancel")}
-        </Button>
+        </CancelButton>
         <Button
           disabled={!batch.ready}
           isLoading={batch.checking || batch.pending}

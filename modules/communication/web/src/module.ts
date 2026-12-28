@@ -1,5 +1,5 @@
 import { i18n, type ModuleDefinition } from "@bod/core";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, MessagesSquare, Users } from "lucide-react";
 
 import "./i18n";
 import { CommunicationLoadingView } from "./workspace/views/CommunicationLoadingView";
@@ -8,6 +8,14 @@ export const definition: ModuleDefinition = {
   id: "communication",
   loading: CommunicationLoadingView,
   navigation: {
+    sections: () => [
+      {
+        title: i18n.t("communication:conversations"),
+        query: { pane: "chats" },
+        icon: MessagesSquare,
+      },
+      { title: i18n.t("communication:teams"), query: { pane: "teams" }, icon: Users },
+    ],
     get title() {
       return i18n.t("communication:pageTitle");
     },

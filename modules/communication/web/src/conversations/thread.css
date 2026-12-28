@@ -6,6 +6,28 @@
   min-width: 0;
   overflow: hidden;
   container: thread / inline-size;
+  --reading-width: 54rem;
+  --message-measure: min(100%, 38rem);
+}
+
+/* zpravy, hlavicka i psani maji spolecnou osu na sirokych displejich */
+.communication-thread > .ui-workspace-header,
+.communication-history,
+.communication-composer {
+  inline-size: 100%;
+  max-inline-size: var(--reading-width);
+  margin-inline: auto;
+}
+
+.communication-thread > .ui-workspace-header .ui-profile-preview-name {
+  font-size: var(--bod-type-control);
+  font-weight: var(--bod-type-bold);
+}
+
+.communication-thread > .ui-workspace-header .ui-profile-preview .ui-avatar {
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
+  font-size: var(--bod-type-control);
 }
 
 .communication-thread-title {
@@ -52,10 +74,16 @@
 
 .communication-notice,
 .communication-thread .communication-note {
-  padding: var(--bod-space-2) var(--bod-space-3);
+  padding: var(--bod-space-1) var(--context-inset);
   color: var(--color-text-secondary);
-  background: var(--theme-surface-200);
-  font-size: var(--bod-type-small);
+  font-size: var(--bod-type-caption);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.communication-notice[data-status="offline"] {
+  color: var(--status-destructive);
+  font-weight: var(--bod-type-semibold);
 }
 
 .communication-unread-actions {
@@ -94,14 +122,36 @@
   overscroll-behavior: contain;
   overflow-anchor: none;
   scrollbar-gutter: stable;
-  padding: var(--bod-space-2);
+  /* vnitrni odsazeni zpravy se do okraje zapocita jednou */
+  --message-inset: var(--bod-space-2);
+  padding-block: var(--group-gap);
+  padding-inline: max(0px, var(--workspace-inset, var(--bod-space-4)) - var(--message-inset));
 }
 
 .communication-history {
+  max-inline-size: calc(var(--reading-width) - 2 * (var(--workspace-inset) - var(--message-inset)));
   min-width: 0;
   min-height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+.communication-message-placeholder {
+  padding-block: var(--group-gap);
+  width: min(64%, 24rem);
+}
+
+.communication-message-placeholder > .ui-skeleton[data-variant="control"] {
+  width: 100%;
+  border-radius: var(--radius-panel);
+}
+
+:is(
+  li:nth-child(even) > .communication-message-placeholder,
+  .communication-skeleton-messages > :nth-child(even)
+) {
+  width: min(48%, 18rem);
+  margin-inline-start: auto;
 }
 
 .communication-skeleton-messages,
@@ -177,9 +227,9 @@
   align-items: center;
   justify-content: center;
   color: var(--color-text-secondary);
-  margin-block: var(--bod-space-4);
+  margin-block: var(--bod-space-2);
   font-size: var(--bod-type-caption);
-  font-weight: var(--bod-type-semibold);
+  font-weight: var(--bod-type-medium);
 }
 
 .communication-unread {

@@ -4,12 +4,14 @@ import type { useChannelDirectory } from "../api";
 import {
   Avatar,
   BackButton,
+  Badge,
   Button,
   CreateButton,
   EmptyState,
   ErrorState,
   LoadingState,
   NavigationButton,
+  observeScrollEdges,
   Panel,
   PanelHeader,
   SelectionButton,
@@ -23,6 +25,7 @@ import {
 import { Archive, ChevronRight, Hash, History, MessagesSquare, Plus, UserCog } from "lucide-react";
 
 import { ConversationRow } from "../../conversations/components/ConversationRow";
+import { ConversationPlaceholders } from "../../workspace/views/CommunicationLoadingView";
 import { useTeamActions } from "../api";
 import { ChannelPermissions } from "../components/ChannelPermissions";
 import { IdentityAction } from "../components/IdentityAction";
@@ -129,7 +132,7 @@ export function TeamWorkspace({
           ) : channel?.can_manage && team?.can_manage && !team.archived_at ? (
             <ChannelPermissions key={channel.id} channel={channel} teamName={team.name} />
           ) : directory.pending ? (
-            <LoadingState />
+            <LoadingState layout="detail" />
           ) : directory.error ? (
             <ErrorState error={directory.error} onRetry={directory.retry} />
           ) : (
@@ -147,14 +150,14 @@ export function TeamWorkspace({
   return (
     <Panel surface="plain" padded={false} className="communication-directory">
       <WorkspaceHeader title={t("teamActivity")} />
-      <div className="communication-directory-body">
+      <div ref={observeScrollEdges} className="communication-directory-body">
         {directory.error || error ? (
           <ErrorState
             error={directory.error ?? error}
             onRetry={directory.error ? directory.retry : retry}
           />
         ) : pending || directory.pending ? (
-          <LoadingState />
+          <LoadingState placeholder={<ConversationPlaceholders />} />
         ) : !rows.length ? (
           <EmptyState
             title={t(teams.length ? "noChannels" : "noTeams")}
@@ -169,7 +172,7 @@ export function TeamWorkspace({
             }
           />
         ) : (
-          <div className="communication-conversations">
+          <div ref={observeScrollEdges} className="communication-conversations">
             <SelectionList>
               {rows.map(({ target, conversation }) => (
                 <ConversationRow
@@ -217,15 +220,15 @@ function TeamSettings({
       />
       <div className="page-actions">
         {canEdit && (
-          <Button variant="secondary" onClick={() => open("owners")}>
+          <NavigationButton size="default" onClick={() => open("owners")}>
             <UserCog size={16} />
             {t("ownersTab")}
-          </Button>
+          </NavigationButton>
         )}
-        <Button variant="secondary" onClick={() => open("history")}>
+        <NavigationButton size="default" onClick={() => open("history")}>
           <History size={16} />
           {t("accessHistory")}
-        </Button>
+        </NavigationButton>
       </div>
       {canEdit && (
         <>
@@ -254,11 +257,13 @@ function TeamSettings({
                     {row.archived_at ? <Archive size={16} /> : <Hash size={16} />}
                     <span className="communication-conversation-copy">
                       <strong>{row.name}</strong>
-                      <small>
-                        {row.archived_at
-                          ? t("archivedChannel")
-                          : row.description || t("channelPermissions")}
-                      </small>
+                      {row.archived_at ? (
+                        <Badge kind="status" variant="plain">
+                          {t("archivedChannel")}
+                        </Badge>
+                      ) : (
+                        <small>{row.description || t("channelPermissions")}</small>
+                      )}
                     </span>
                     <ChevronRight size={16} />
                   </SelectionButton>

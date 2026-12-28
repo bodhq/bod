@@ -9,11 +9,9 @@ import {
   CreateButton,
   EmptyState,
   ErrorState,
-  Input,
   LoadingState,
   MenuAction,
   NavigationButton,
-  Panel,
   SelectionButton,
   SelectionList,
   Tooltip,
@@ -28,7 +26,6 @@ import {
   Megaphone,
   MoreHorizontal,
   Plus,
-  Search,
   Settings2,
   Users,
 } from "lucide-react";
@@ -37,6 +34,8 @@ import {
   ConversationPreview,
   ConversationTime,
 } from "../../conversations/components/ConversationRow";
+import { DirectoryPane } from "../../workspace/components/DirectoryPane";
+import { ConversationPlaceholders } from "../../workspace/views/CommunicationLoadingView";
 import { useTeamNavigation } from "../hooks/useTeamNavigation";
 
 interface TeamNavigation {
@@ -67,87 +66,61 @@ export function TeamSidebar({
     "vertical",
   );
   return (
-    <Panel surface="plain" padded={false} className="communication-directory">
-      <h2 className="sr-only">{t("teams")}</h2>
-      <div className="communication-directory-body">
-        <form
-          className="communication-inbox-search"
-          aria-label={t("teamSearch")}
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSearch(query.trim());
-          }}
+    <DirectoryPane
+      title={t("teams")}
+      label={t("teamSearch")}
+      placeholder={t("teamSearch")}
+      query={query}
+      onInput={search}
+      onSearch={onSearch}
+      ready={query.trim() === term}
+      list={container}
+      actions={
+        <NavigationButton
+          data-pane-trigger=""
+          aria-label={t("newTeam")}
+          title={t("newTeam")}
+          aria-pressed={teamId === "new"}
+          onClick={() => navigate("new")}
         >
-          <div className="communication-search-form ui-filter-surface">
-            <Input
-              data-pane-trigger=""
-              enterKeyHint="search"
-              type="search"
-              aria-label={t("teamSearch")}
-              placeholder={t("teamSearch")}
-              value={query}
-              onChange={(event) => search(event.target.value)}
-            />
-            <NavigationButton
-              data-pane-trigger=""
-              aria-label={t("newTeam")}
-              title={t("newTeam")}
-              aria-pressed={teamId === "new"}
-              onClick={() => navigate("new")}
-            >
-              <Plus size={18} />
-            </NavigationButton>
-          </div>
-          {term && (
-            <NavigationButton
-              size="default"
-              data-pane-trigger=""
-              onClick={() => onSearch(query.trim())}
-            >
-              <Search size={16} />
-              {t("workspace.searchAll")}
-            </NavigationButton>
-          )}
-        </form>
-        <div className="communication-conversations" ref={container}>
-          {directory.error && <ErrorState error={directory.error} onRetry={directory.retry} />}
-          {teams.isPending ? (
-            <LoadingState />
-          ) : !groups.length && !directory.error ? (
-            <EmptyState
-              title={t(term ? "noMatches" : "noTeams")}
-              action={
-                term ? (
-                  <ClearFiltersButton onClick={() => search("")}>
-                    {t("clearSearch")}
-                  </ClearFiltersButton>
-                ) : (
-                  <CreateButton onClick={() => navigate("new")}>{t("newTeam")}</CreateButton>
-                )
-              }
-            />
-          ) : (
-            groups.map(({ team, channels, open, toggle, reveal }) => (
-              <TeamGroup
-                key={team.id}
-                team={team}
-                channels={channels}
-                activity={activity}
-                navigate={(id, conversation, section) => {
-                  reveal();
-                  navigate(id, conversation, section);
-                }}
-                selected={selected}
-                section={current === team.id ? section : ""}
-                loading={directory.pending}
-                open={open}
-                toggle={toggle}
-              />
-            ))
-          )}
-        </div>
-      </div>
-    </Panel>
+          <Plus size={18} />
+        </NavigationButton>
+      }
+    >
+      {directory.error && <ErrorState error={directory.error} onRetry={directory.retry} />}
+      {teams.isPending ? (
+        <LoadingState placeholder={<ConversationPlaceholders />} />
+      ) : !groups.length && !directory.error ? (
+        <EmptyState
+          title={t(term ? "noMatches" : "noTeams")}
+          action={
+            term ? (
+              <ClearFiltersButton onClick={() => search("")}>{t("clearSearch")}</ClearFiltersButton>
+            ) : (
+              <CreateButton onClick={() => navigate("new")}>{t("newTeam")}</CreateButton>
+            )
+          }
+        />
+      ) : (
+        groups.map(({ team, channels, open, toggle, reveal }) => (
+          <TeamGroup
+            key={team.id}
+            team={team}
+            channels={channels}
+            activity={activity}
+            navigate={(id, conversation, section) => {
+              reveal();
+              navigate(id, conversation, section);
+            }}
+            selected={selected}
+            section={current === team.id ? section : ""}
+            loading={directory.pending}
+            open={open}
+            toggle={toggle}
+          />
+        ))
+      )}
+    </DirectoryPane>
   );
 }
 
@@ -202,8 +175,8 @@ function TeamGroup({
           <Avatar src={team.avatar_url} name={team.name} />
           <span className="communication-conversation-copy">
             <strong className="communication-team-name">{team.name}</strong>
-            {team.archived_at && <small>{kind}</small>}
           </span>
+          {team.archived_at && <Archive size={16} aria-hidden="true" />}
           <CountIndicator count={unreadTotal} label={t("unread", { count: unreadTotal })} />
         </NavigationButton>
         {canEdit || team.my_role === "owner" ? (

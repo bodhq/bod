@@ -55,7 +55,7 @@ export function GroupAudience({
   return (
     <Dialog open title={t("shared.mention")} onClose={close} size="compact">
       {groups.size ? (
-        <Select searchable label={t("groupMention")} value={selected} onValueChange={select}>
+        <Select searchable label={t("groupLabel")} value={selected} onValueChange={select}>
           <option value="">{t("shared.choose")}</option>
           {Array.from(groups, ([id, name]) => (
             <option key={id} value={id}>

@@ -16,15 +16,24 @@ import {
   NavigationButton,
   Panel,
   queryContent,
-  Skeleton,
   Tooltip,
   useAuthUser,
   usePermissions,
   useRouter,
+  useScrollEdges,
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowDown, Hash, PanelRight, Paperclip, Search, Users } from "lucide-react";
+import {
+  ArrowDown,
+  Hash,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRight,
+  Paperclip,
+  Search,
+  Users,
+} from "lucide-react";
 import { type ReactElement, useCallback, useMemo, useRef } from "react";
 
 import { useChatSession } from "../../messages/components/ChatSession";
@@ -33,16 +42,20 @@ import { MessageItem } from "../../messages/components/MessageItem";
 import { draftKey, PendingMessage, useOutbox } from "../../messages/components/Outbox";
 import { ReadMarker } from "../../messages/components/ReadMarker";
 import { ThreadControls } from "../../messages/components/ThreadControls";
+import { useDeliveryMotion } from "../../messages/hooks/useDeliveryMotion";
 import { useMessageTimeline } from "../../messages/hooks/useMessageTimeline";
 import { useThreadRoot } from "../../messages/hooks/useThreadRoot";
 import { PersonCard } from "../../people/components/PersonCard";
 import { ConnectionNotice } from "../../realtime/components/CommunicationUpdates";
 import { ReferenceCards, ReferenceCardsError } from "../../references/components/ReferenceCards";
+import { MessagePlaceholder } from "../../workspace/views/CommunicationLoadingView";
 import { useMembers } from "../api";
 
 export function ConversationPane({
   conversation,
   onClose,
+  focused,
+  onToggleFocus,
   channel,
   threadId = "",
   onThread,
@@ -59,6 +72,8 @@ export function ConversationPane({
 }: {
   conversation: ConversationView;
   onClose: () => void;
+  focused?: boolean;
+  onToggleFocus?: () => void;
   channel?: ChannelRead;
   threadId?: string;
   onThread?: (message: MessageView) => void;
@@ -190,6 +205,8 @@ export function ConversationPane({
     ? !!channel.can_pin
     : conversation.created_by === user?.id || can("communication.manage");
   const lastOwn = items.at(-1)?.sent_by === user?.id ? items.at(-1)?.id : undefined;
+  const streamEdges = useScrollEdges(timeline.stream);
+  useDeliveryMotion(timeline.stream, delivery?.command, lastOwn, active && !focusMessageId);
   const renderHeader = (profile?: ReactElement) => (
     <WorkspaceHeader
       title={
@@ -201,6 +218,16 @@ export function ConversationPane({
       }
       leading={
         <>
+          {onToggleFocus && (
+            <NavigationButton
+              className="communication-focus"
+              aria-label={t(focused ? "chat.showDirectory" : "chat.hideDirectory")}
+              title={t(focused ? "chat.showDirectory" : "chat.hideDirectory")}
+              onClick={onToggleFocus}
+            >
+              {focused ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </NavigationButton>
+          )}
           <BackButton
             iconOnly
             className="communication-back"
@@ -314,7 +341,7 @@ export function ConversationPane({
             data-discussion={!!threadId || undefined}
           >
             <section
-              ref={timeline.stream}
+              ref={streamEdges}
               className="communication-stream"
               role="log"
               aria-relevant="additions"
@@ -373,12 +400,8 @@ export function ConversationPane({
                   {(item) => {
                     if (item.status === "loading")
                       return (
-                        <li className="communication-message">
-                          <Skeleton variant="avatar" />
-                          <div>
-                            <Skeleton variant="title" />
-                            <Skeleton />
-                          </div>
+                        <li>
+                          <MessagePlaceholder />
                         </li>
                       );
                     const message = item.data;
@@ -387,6 +410,7 @@ export function ConversationPane({
                     const own = message.sent_by === user?.id;
                     return (
                       <MessageItem
+                        direct={direct && !!other && !threadId}
                         message={message}
                         previous={items[position - 1]}
                         next={items[position + 1]}
@@ -431,7 +455,9 @@ export function ConversationPane({
                     </Button>
                   </div>
                 )}
-                {delivery && <PendingMessage item={delivery} canSend={canCompose} />}
+                {delivery && (
+                  <PendingMessage item={delivery} canSend={canCompose} chat={!rootsOnly} />
+                )}
               </div>
             </section>
             {(focusMessageId || (!atEnd && items.length > 0)) && (

@@ -61,7 +61,7 @@ function AvailableChannels({ groupIds, subjectId, value, onChange, writable }: C
   return (
     <Stack>
       {teams.isPending ? (
-        <LoadingState />
+        <LoadingState layout="field" />
       ) : teams.error ? (
         <ErrorState error={teams.error} onRetry={() => teams.refetch()} />
       ) : !matching.length ? (
@@ -86,7 +86,7 @@ function AvailableChannels({ groupIds, subjectId, value, onChange, writable }: C
       )}
       {!!team &&
         (channels.isPending ? (
-          <LoadingState />
+          <LoadingState layout="field" />
         ) : channels.error ? (
           <ErrorState error={channels.error} onRetry={() => channels.refetch()} />
         ) : !choices.length ? (

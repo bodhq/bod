@@ -1,7 +1,7 @@
 import type { ChannelCreate, ChannelRead, TeamRead } from "@bod/api-client";
 
 import {
-  Button,
+  CancelButton,
   Checkbox,
   ChoiceGroup,
   CommandForm,
@@ -138,7 +138,7 @@ export function TeamForm({
                     }
                   />
                   {choices.isPending ? (
-                    <LoadingState />
+                    <LoadingState layout="field" />
                   ) : choices.isError ? (
                     <ErrorState error={choices.error} onRetry={choices.refetch} />
                   ) : (
@@ -289,11 +289,7 @@ export function ChannelForm({
     return (
       <EmptyState
         title={t("workspace.channelUnavailable")}
-        action={
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
-          </Button>
-        }
+        action={<CancelButton onClick={onClose}>{t("cancel")}</CancelButton>}
       />
     );
   return (

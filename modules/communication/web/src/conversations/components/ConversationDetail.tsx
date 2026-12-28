@@ -2,6 +2,7 @@ import type { ChannelRead, ConversationView, MessageView } from "@bod/api-client
 
 import {
   NavigationButton,
+  observeScrollEdges,
   playMotion,
   SettingsList,
   SwitchField,
@@ -18,11 +19,12 @@ import { useChatPreferences, useChatSession } from "../../messages/components/Ch
 import { ConversationPins } from "../../messages/components/ConversationPins";
 import { MessageFinder } from "../../messages/components/MessageFinder";
 import { draftKey } from "../../messages/components/Outbox";
+import { DirectoryMenu } from "../../workspace/components/DirectoryMenu";
 import { ConversationPane } from "../views/ConversationPane";
 import { ConversationMembers } from "./ConversationMembers";
 import { ChannelTasks, SharedItems } from "./SharedItems";
 
-const splitWidth = (rem: number) => 46 * rem;
+const splitWidth = (rem: number) => 52 * rem;
 
 export function ConversationDetail({
   conversation,
@@ -52,6 +54,7 @@ export function ConversationDetail({
   const { t } = useTranslation("communication");
   const layout = useRef<HTMLDivElement>(null);
   const split = useContainerMatch(layout, splitWidth);
+  const [focused, setFocused] = useState(false);
   const mode = searchScope
     ? "search"
     : panel === "closed"
@@ -99,7 +102,7 @@ export function ConversationDetail({
         ? playMotion(
             contextPanel.current,
             [
-              { opacity: 0.65, translate: "0.5rem 0" },
+              { opacity: 0.8, translate: "var(--bod-space-1) 0" },
               { opacity: 1, translate: "none" },
             ],
             "control",
@@ -163,6 +166,7 @@ export function ConversationDetail({
     ...(channel ? [{ id: "work", label: t("shared.work"), icon: ListTodo }] : []),
     { id: "settings", label: t("chat.settings"), icon: Settings2 },
   ];
+  const section = sections.find((item) => item.id === context.mode);
   useLayoutEffect(() => {
     if (!mode || split || mode === "search") return;
     contextPanel.current
@@ -175,8 +179,11 @@ export function ConversationDetail({
       className="communication-thread-layout"
       data-thread={!!mode || undefined}
       data-split={split}
+      data-focused={focused || undefined}
     >
       <ConversationPane
+        focused={focused}
+        onToggleFocus={() => setFocused((value) => !value)}
         conversation={conversation}
         onClose={onClose}
         channel={channel}
@@ -194,6 +201,16 @@ export function ConversationDetail({
         focusMessageId={focusMessageId}
         onClearFocus={onClearFocus}
       />
+      {present && !split && (
+        <button
+          type="button"
+          className="communication-context-dismiss"
+          tabIndex={-1}
+          inert={!mode || undefined}
+          aria-label={t("workspace.closeContext")}
+          onClick={closePanel}
+        />
+      )}
       {present && context.mode && (
         <aside
           ref={aside}
@@ -222,8 +239,15 @@ export function ConversationDetail({
           <div ref={contextPanel} className="communication-context-content">
             <WorkspaceHeader
               title={
-                sections.find((section) => section.id === context.mode)?.label ??
-                (context.mode === "search" ? (
+                section ? (
+                  <DirectoryMenu
+                    title={section.label}
+                    label={t("workspace.contextSection", { name: section.label })}
+                    options={sections}
+                    value={section.id}
+                    onChange={changePanel}
+                  />
+                ) : context.mode === "search" ? (
                   t(
                     context.searchScope.startsWith("author:")
                       ? "people.authorMessages"
@@ -238,34 +262,28 @@ export function ConversationDetail({
                     {t("thread")}
                     <small>#{channel.name}</small>
                   </span>
-                ))
+                )
+              }
+              leading={
+                !split && (
+                  <NavigationButton
+                    aria-label={t("workspace.backToConversation")}
+                    onClick={closePanel}
+                  >
+                    <ArrowLeft size={18} />
+                  </NavigationButton>
+                )
               }
               actions={
-                <NavigationButton
-                  aria-label={t(split ? "workspace.closeContext" : "workspace.backToConversation")}
-                  onClick={closePanel}
-                >
-                  {split ? <X size={18} /> : <ArrowLeft size={18} />}
-                </NavigationButton>
+                split && (
+                  <NavigationButton aria-label={t("workspace.closeContext")} onClick={closePanel}>
+                    <X size={18} />
+                  </NavigationButton>
+                )
               }
             />
-            {context.mode !== "thread" && context.mode !== "search" && (
-              <div className="communication-context-tabs">
-                {sections.map(({ id, label, icon: Icon }) => (
-                  <NavigationButton
-                    key={id}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={mode === id}
-                    onClick={() => changePanel(id)}
-                  >
-                    <Icon size={18} />
-                  </NavigationButton>
-                ))}
-              </div>
-            )}
             {context.mode === "settings" ? (
-              <div className="communication-directory-body">
+              <div ref={observeScrollEdges} className="communication-directory-body">
                 <SettingsList>
                   <SwitchField
                     label={t("chat.pinChat")}

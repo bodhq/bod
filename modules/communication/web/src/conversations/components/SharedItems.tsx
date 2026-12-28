@@ -6,10 +6,10 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  Link,
   LoadingState,
   LoadMore,
-  PanelToolbar,
+  NavigationLink,
+  observeScrollEdges,
   SelectionButton,
   SelectionList,
   Stack,
@@ -40,11 +40,10 @@ export function SharedItems({
   const rows = items.data?.pages.flatMap((page) => page.items) ?? [];
   const icons = { image: Image, file: File, reference: NotebookTabs, link: Link2 };
   return (
-    <div className="communication-directory-body">
-      <PanelToolbar>
+    <div ref={observeScrollEdges} className="communication-directory-body">
+      <div className="ui-pane-filters">
         <Input
           type="search"
-          fieldWidth="standard"
           maxLength={200}
           aria-label={t("shared.search")}
           placeholder={t("shared.search")}
@@ -53,6 +52,7 @@ export function SharedItems({
         />
         <ChoiceGroup<SharedItem["kind"] | "">
           variant="filter"
+          layout="scroll"
           label={t("chat.sharedFiles")}
           value={kind}
           onChange={choose}
@@ -64,11 +64,11 @@ export function SharedItems({
             })),
           ]}
         />
-      </PanelToolbar>
+      </div>
       {items.isError && !items.isFetchNextPageError ? (
         <ErrorState error={items.error} onRetry={items.refetch} />
       ) : items.isPending ? (
-        <LoadingState />
+        <LoadingState layout="list" />
       ) : !rows.length ? (
         <EmptyState title={t("shared.empty")} />
       ) : (
@@ -118,9 +118,9 @@ export function ChannelTasks({ id }: { id: string }) {
   const { t } = useTranslation("communication");
   const work = useQuery(channelWork(id));
   return (
-    <div className="communication-directory-body">
+    <div ref={observeScrollEdges} className="communication-directory-body">
       {work.isPending ? (
-        <LoadingState />
+        <LoadingState layout="list" />
       ) : work.isError ? (
         <ErrorState error={work.error} onRetry={work.refetch} />
       ) : !work.data.length ? (
@@ -152,7 +152,7 @@ function WorkLink({ item }: { item: ChannelWork }) {
       <strong>{item.display_title}</strong>
       {item.context?.due_at && <DateText value={item.context.due_at} includeTime />}
       {href?.startsWith("/app/") && (
-        <Link className="ui-link" href={href}>
+        <NavigationLink href={href}>
           {t(
             item.action === "join"
               ? "shared.join"
@@ -160,7 +160,7 @@ function WorkLink({ item }: { item: ChannelWork }) {
                 ? "shared.continue"
                 : "shared.open",
           )}
-        </Link>
+        </NavigationLink>
       )}
     </Stack>
   );

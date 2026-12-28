@@ -16,15 +16,34 @@
   margin-inline-end: var(--bod-space-1);
 }
 
+/* vyska patri cele volbe, nikoli avataru uvnitr dalsiho odsazeni */
+.communication-conversations .ui-selection[data-variant="list"] {
+  --choice-padding: 0 var(--choice-inset);
+}
+
+.communication-conversations .communication-conversation-copy {
+  gap: 0;
+  line-height: var(--leading-title);
+}
+
 .communication-conversation {
   text-align: start;
+  gap: var(--control-gap);
+}
+
+.communication-pending-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--control-size);
 }
 
 .communication-pending-row {
   display: flex;
   align-items: center;
-  padding: var(--bod-space-2);
-  gap: var(--bod-space-2);
+  min-block-size: var(--control-size);
+  padding-inline: var(--choice-inset);
+  gap: var(--control-gap);
 }
 
 .communication-pending-row .ui-skeleton:first-child:not([data-variant="avatar"]) {
@@ -35,11 +54,25 @@
   width: 100%;
 }
 
+.communication-conversation > .ui-avatar,
+.communication-pending-row > .ui-skeleton[data-variant="avatar"],
+.communication-group-icon {
+  inline-size: calc(var(--control-size) - 2 * var(--track-inset));
+  block-size: calc(var(--control-size) - 2 * var(--track-inset));
+  font-size: var(--bod-type-small);
+}
+
+.communication-conversation > .ui-avatar {
+  --surface-identity: var(--field-surface);
+}
+
+[aria-pressed="true"] > .communication-conversation > .ui-avatar {
+  --surface-identity: var(--surface-elevated);
+}
+
 .communication-group-icon {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
   border-radius: var(--radius-full);
   flex: none;
   background: var(--theme-surface-200);
@@ -57,7 +90,7 @@
 }
 
 [data-chat-row] .communication-conversation-copy {
-  padding-inline-end: var(--bod-layout-touch);
+  padding-inline-end: var(--control-size);
 }
 
 .communication-conversation-heading,
@@ -111,6 +144,7 @@
   flex: 1;
   color: var(--color-text-primary);
   font-weight: var(--bod-type-semibold);
+  font-size: var(--bod-type-control);
 }
 
 .communication-conversation-copy small,
@@ -129,27 +163,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-@container conversation-copy (width < 11rem) {
-  .communication-conversation-heading {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-
-  .communication-conversation-heading strong {
-    flex-basis: calc(100% - var(--bod-space-5));
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .communication-conversation-heading time {
-    flex-basis: 100%;
-    white-space: normal;
-  }
-}
-
 [data-unread="true"] .communication-last small {
   color: var(--color-text-primary);
   font-weight: var(--bod-type-semibold);
+}
+
+[data-chat-row][data-unread="true"] .communication-conversation-heading strong {
+  font-weight: var(--bod-type-bold);
 }
 
 .communication-row-menu {
@@ -158,6 +178,25 @@
 }
 
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  /* cas a pocet prenechaji misto nabidce bez pohybu jmena a nahledu */
+  [data-chat-row] .communication-conversation-copy {
+    padding-inline-end: 0;
+  }
+
+  [data-chat-row] .communication-conversation-heading time {
+    min-inline-size: var(--bod-layout-touch);
+    text-align: end;
+  }
+
+  [data-chat-row] .communication-last small {
+    max-inline-size: calc(100% - var(--bod-layout-touch) - var(--bod-space-1));
+  }
+
+  [data-chat-row]:is(:hover, :focus-within, :has([aria-expanded="true"]))
+    :is(time, .ui-count-indicator) {
+    opacity: 0;
+  }
+
   .communication-row-menu {
     opacity: 0;
     pointer-events: none;
@@ -170,19 +209,11 @@
   }
 }
 
-.communication-context-tabs {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: var(--bod-space-1);
-  flex-wrap: wrap;
-  padding: var(--bod-space-1);
-}
-
-.communication-context-content .communication-directory-body {
-  overflow: auto;
-}
-
-.communication-context-content .communication-directory-list {
-  min-height: var(--bod-layout-touch);
+@container conversation-copy (width < 10rem) {
+  .communication-conversation-heading time {
+    max-inline-size: 45%;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

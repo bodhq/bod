@@ -3,10 +3,12 @@ import {
   EmptyState,
   ErrorState,
   FormGrid,
+  GroupCheckbox,
   Input,
   LoadingState,
   LoadMore,
   NavigationButton,
+  observeScrollEdges,
   ProfilePreview,
   Select,
   textMatcher,
@@ -190,11 +192,9 @@ export function PeoplePicker({
       )}
       <div className="communication-roster-heading">
         {matches.length > 0 && (
-          <Checkbox
+          <GroupCheckbox
+            some={marked > 0}
             label={t("teamSelectMatches", { count: matches.length })}
-            ref={(node) => {
-              if (node) node.indeterminate = marked > 0 && !all;
-            }}
             checked={all}
             disabled={disabled || (!all && moreThanLimit)}
             onChange={toggleAll}
@@ -242,7 +242,10 @@ export function PeoplePicker({
       ) : roster?.error ? (
         <ErrorState error={roster.error} onRetry={() => roster.refetch()} />
       ) : matches.length ? (
-        <ul className="ui-plain-list ui-picker-grid communication-roster-list">
+        <ul
+          ref={observeScrollEdges}
+          className="ui-plain-list ui-picker-grid communication-roster-list"
+        >
           {matches.slice(0, visible).map((person) => (
             <li key={person.id}>
               <Checkbox

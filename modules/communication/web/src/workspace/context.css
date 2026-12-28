@@ -1,15 +1,3 @@
-@media (prefers-reduced-motion: reduce) {
-  .communication-thread-layout,
-  .communication-thread-layout > .communication-context-panel {
-    transition: none;
-  }
-}
-
-:root[data-reduce-motion="true"] .communication-thread-layout,
-:root[data-reduce-motion="true"] .communication-thread-layout > .communication-context-panel {
-  transition: none;
-}
-
 .communication-context-content > .communication-thread,
 .communication-context-content > .communication-directory {
   flex: 1;
@@ -28,15 +16,7 @@
   min-width: 0;
 }
 
-.communication-channel-row .communication-last {
-  display: none;
-}
-
 @container master-detail (max-width: 56rem) {
-  .communication-channel-row .communication-last {
-    display: flex;
-  }
-
   .communication-roster-list {
     max-block-size: clamp(10rem, 32dvh, 22rem);
   }
@@ -44,4 +24,8 @@
 
 .communication-last:empty {
   display: none;
+}
+
+.communication-context-content .communication-directory-list {
+  min-height: var(--bod-layout-touch);
 }

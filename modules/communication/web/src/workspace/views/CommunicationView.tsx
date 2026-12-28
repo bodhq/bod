@@ -5,6 +5,7 @@ import {
   CreateButton,
   EmptyState,
   ErrorState,
+  Input,
   MasterDetail,
   NavigationButton,
   Panel,
@@ -16,7 +17,7 @@ import {
   WorkspaceDocument,
 } from "@bod/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessagesSquare, Search, SquarePen } from "lucide-react";
+import { ArrowRight, Bookmark, SquarePen } from "lucide-react";
 import { useState } from "react";
 
 import { useConversation, useConversationsById } from "../../conversations/api";
@@ -257,7 +258,7 @@ function CommunicationWorkspace() {
       ) : selected && detail.isPending ? (
         <ConversationSkeleton />
       ) : (
-        <Panel surface="plain" className="communication-welcome">
+        <Panel scrollable surface="plain" className="communication-welcome">
           {selected ? (
             detail.isError ? (
               <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
@@ -265,31 +266,77 @@ function CommunicationWorkspace() {
               <EmptyState
                 title={t("conversationUnavailable")}
                 action={
-                  <Button variant="secondary" onClick={() => openConversation("")}>
+                  <NavigationButton size="default" onClick={() => openConversation("")}>
                     {t("backToConversations")}
-                  </Button>
+                  </NavigationButton>
                 }
               />
             )
           ) : (
-            <EmptyState
-              icon={<MessagesSquare />}
-              title={t("chooseConversation")}
-              description={t("chat.chooseHint")}
-              action={
-                <>
-                  <NavigationButton size="default" onClick={() => openConversation("new")}>
-                    <SquarePen /> {t("chat.friends")}
-                  </NavigationButton>
-                  <NavigationButton size="default" onClick={() => searchMessages()}>
-                    <Search /> {t("searchMessages")}
-                  </NavigationButton>
-                </>
-              }
+            <InboxStart
+              create={() => openConversation("new")}
+              saved={showSaved}
+              search={searchMessages}
             />
           )}
         </Panel>
       )}
     </MasterDetail>
+  );
+}
+
+// bez vyberu neotvirame automaticky soukromou konverzaci
+function InboxStart({
+  create,
+  saved,
+  search,
+}: {
+  create: () => void;
+  saved: () => void;
+  search: (term: string) => void;
+}) {
+  const { t } = useTranslation("communication");
+  const [term, setTerm] = useState("");
+  return (
+    <section className="communication-home">
+      <h2>{t("pageTitle")}</h2>
+      <p>{t("chat.startNote")}</p>
+      <form
+        className="communication-search-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          search(term.trim());
+        }}
+      >
+        <Input
+          type="search"
+          maxLength={200}
+          enterKeyHint="search"
+          aria-label={t("searchMessages")}
+          placeholder={t("workspace.searchAll")}
+          value={term}
+          onChange={(event) => setTerm(event.target.value)}
+        />
+        <Button
+          size="icon"
+          variant="secondary"
+          type="submit"
+          aria-label={t("searchMessages")}
+          title={t("searchMessages")}
+        >
+          <ArrowRight size={18} />
+        </Button>
+      </form>
+      <div className="communication-home-actions">
+        <Button onClick={create}>
+          <SquarePen size={18} />
+          {t("chat.friends")}
+        </Button>
+        <NavigationButton size="default" onClick={saved}>
+          <Bookmark size={18} />
+          {t("savedMessages")}
+        </NavigationButton>
+      </div>
+    </section>
   );
 }

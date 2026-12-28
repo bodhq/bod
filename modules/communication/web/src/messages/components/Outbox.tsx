@@ -10,6 +10,7 @@ import {
   getCommandStatus,
   isUncertainCommandError,
   LoadingState,
+  MessageBubble,
   NavigationButton,
   ProgressMeter,
   Stack,
@@ -22,6 +23,7 @@ import { type InfiniteData, useMutation, useQuery, useQueryClient } from "@tanst
 import { Clock3, RotateCcw, Undo2, X } from "lucide-react";
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 
+import { standaloneEmojiCount } from "../emoji";
 import { asContent } from "../mentions";
 import { groupAudience, previewMessageAttachments } from "../queries";
 import { type Draft, useChatDraft, useChatSession } from "./ChatSession";
@@ -308,7 +310,15 @@ function DeliveryReview({ item }: { item: Delivery }) {
   );
 }
 
-export function PendingMessage({ item, canSend }: { item: Delivery; canSend: boolean }) {
+export function PendingMessage({
+  item,
+  canSend,
+  chat,
+}: {
+  item: Delivery;
+  canSend: boolean;
+  chat: boolean;
+}) {
   const { t } = useTranslation("communication");
   const { draft } = useChatDraft(draftKey(item.conversation, item.thread));
   const empty =
@@ -329,7 +339,26 @@ export function PendingMessage({ item, canSend }: { item: Delivery; canSend: boo
       ? t("chat.uploading", { current: item.uploaded + 1, total })
       : t("chat.sending");
   return (
-    <div className="communication-pending" role="status">
+    <div className="communication-pending" role="status" data-chat={chat}>
+      <MessageBubble
+        variant={chat ? "bubble" : "plain"}
+        own
+        emojiCount={
+          !attachments.length && !item.draft.reply && !item.draft.mentionAll
+            ? standaloneEmojiCount(item.draft.body)
+            : 0
+        }
+      >
+        {(item.draft.body || item.draft.mentionAll) && (
+          <p className="communication-message-text">
+            {item.draft.mentionAll && <strong>{t("chat.everyone")} </strong>}
+            {item.draft.body}
+          </p>
+        )}
+        {attachments.length > 0 && (
+          <p className="communication-delivery">{attachments.join(", ")}</p>
+        )}
+      </MessageBubble>
       {!item.error && (
         <div className="communication-delivery">
           <Clock3 size={15} />
@@ -339,13 +368,6 @@ export function PendingMessage({ item, canSend }: { item: Delivery; canSend: boo
       {!item.error && total > 1 && (
         <ProgressMeter label={status} value={item.uploaded} max={total} />
       )}
-      {(item.draft.body || item.draft.mentionAll) && (
-        <p className="communication-message-text">
-          {item.draft.mentionAll && <strong>{t("chat.everyone")} </strong>}
-          {item.draft.body}
-        </p>
-      )}
-      {attachments.length > 0 && <p className="communication-delivery">{attachments.join(", ")}</p>}
       {!!item.error && (
         <>
           <ErrorState

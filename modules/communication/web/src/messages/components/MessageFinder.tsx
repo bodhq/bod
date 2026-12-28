@@ -9,10 +9,10 @@ import {
   LoadingState,
   LoadMore,
   NavigationButton,
+  observeScrollEdges,
   Panel,
   RecordAttachments,
   SelectionList,
-  Stack,
   useActiveNavigation,
   usePagedRows,
   useTranslation,
@@ -138,85 +138,88 @@ export function MessageFinder({
       ) : (
         <h2 className="sr-only">{title}</h2>
       )}
-      <div className="communication-directory-body">
-        <form
-          className="communication-search-form ui-filter-surface"
-          onSubmit={(event) => {
-            event.preventDefault();
-            runSearch();
-          }}
-        >
-          <Input
-            autoFocus={!filesOnly}
-            aria-label={t("searchMessages")}
-            placeholder={t(
-              filesOnly
-                ? "chat.filterFiles"
-                : authorId
-                  ? "people.searchAuthor"
-                  : conversationId
-                    ? "workspace.searchInConversation"
-                    : "workspace.searchAll",
-            )}
-            type="search"
-            enterKeyHint="search"
-            value={query}
-            maxLength={200}
-            onCompositionStart={() => setComposing(true)}
-            onCompositionEnd={() => setComposing(false)}
-            onKeyDown={(event) => {
-              if (
-                event.key !== "ArrowDown" ||
-                event.nativeEvent.isComposing ||
-                query.trim() !== term
-              )
-                return;
-              const first = results.current?.querySelector<HTMLButtonElement>("button");
-              if (first) {
-                event.preventDefault();
-                first.focus();
-              }
+      <div ref={observeScrollEdges} className="communication-directory-body">
+        <div className="ui-pane-filters">
+          <form
+            className="communication-search-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              runSearch();
             }}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <NavigationButton
-            aria-label={t("chat.filters")}
-            title={t("chat.filters")}
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
           >
-            <SlidersHorizontal size={18} />
-          </NavigationButton>
-        </form>
-        {expanded && (
-          <Stack>
-            <DateRangePicker
-              presets
-              allowOpenEnd
-              value={dates}
-              onChange={(next) => {
-                setDates(next);
-                runSearch();
+            <Input
+              autoFocus={!filesOnly}
+              aria-label={t("searchMessages")}
+              placeholder={t(
+                filesOnly
+                  ? "chat.filterFiles"
+                  : authorId
+                    ? "people.searchAuthor"
+                    : conversationId
+                      ? "workspace.searchInConversation"
+                      : "workspace.searchAll",
+              )}
+              type="search"
+              enterKeyHint="search"
+              value={query}
+              maxLength={200}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "ArrowDown" ||
+                  event.nativeEvent.isComposing ||
+                  query.trim() !== term
+                )
+                  return;
+                const first = results.current?.querySelector<HTMLButtonElement>("button");
+                if (first) {
+                  event.preventDefault();
+                  first.focus();
+                }
               }}
+              onChange={(event) => setQuery(event.target.value)}
             />
-            {!filesOnly && (
-              <ChoiceGroup
-                variant="filter"
-                label={t("attachments")}
-                value={attachments}
-                options={[
-                  { value: "all", label: t("chat.all") },
-                  { value: "with", label: t("chat.withFiles") },
-                  { value: "without", label: t("chat.noAttachments") },
-                ]}
+            <NavigationButton
+              aria-label={t("chat.filters")}
+              title={t("chat.filters")}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              <SlidersHorizontal size={18} />
+            </NavigationButton>
+          </form>
+          {expanded && (
+            <>
+              <DateRangePicker
+                presets
+                allowOpenEnd
+                value={dates}
                 onChange={(next) => {
-                  setAttachments(next);
+                  setDates(next);
                   runSearch();
                 }}
               />
-            )}
-          </Stack>
-        )}
+              {!filesOnly && (
+                <ChoiceGroup
+                  variant="filter"
+                  layout="scroll"
+                  label={t("attachments")}
+                  value={attachments}
+                  options={[
+                    { value: "all", label: t("chat.all") },
+                    { value: "with", label: t("chat.withFiles") },
+                    { value: "without", label: t("chat.noAttachments") },
+                  ]}
+                  onChange={(next) => {
+                    setAttachments(next);
+                    runSearch();
+                  }}
+                />
+              )}
+            </>
+          )}
+        </div>
         {filtered && (
           <ClearFiltersButton
             onClick={() => {
@@ -232,7 +235,7 @@ export function MessageFinder({
         {!ready ? (
           <EmptyState title={t("searchHint")} />
         ) : source.isPending ? (
-          <LoadingState />
+          <LoadingState layout="list" />
         ) : source.isError ? (
           <ErrorState error={source.error} onRetry={source.refetch} />
         ) : !items.length ? (

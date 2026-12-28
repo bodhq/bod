@@ -102,6 +102,7 @@ export const MessageItem = memo(function MessageItem({
   author,
   avatar,
   own,
+  direct = false,
   canWrite = true,
   canPin = false,
   canModerate = false,
@@ -126,6 +127,7 @@ export const MessageItem = memo(function MessageItem({
   author?: string;
   avatar?: string | null;
   own: boolean;
+  direct?: boolean;
   canWrite?: boolean;
   canPin?: boolean;
   canModerate?: boolean;
@@ -200,7 +202,11 @@ export const MessageItem = memo(function MessageItem({
   const compact = chat && joinsPrevious(message, previous, unreadBoundary, threadRootId);
   const continued = chat && joinsPrevious(next, message, unreadBoundary, threadRootId);
   const hideIdentity =
-    chat && (own ? continued : compact) && !sent && !message.updated_at && !message.pinned;
+    chat &&
+    (own || direct ? continued : compact) &&
+    !sent &&
+    !message.updated_at &&
+    !message.pinned;
   const hasDiscussion = !!message.thread_reply_count || !!message.thread_root_id;
   const threadLabel = message.thread_root_id
     ? t("openThread")
@@ -243,6 +249,7 @@ export const MessageItem = memo(function MessageItem({
         {...swipe}
         className="communication-message"
         data-chat={chat}
+        data-direct={(chat && direct) || undefined}
         data-own={own}
         data-compact={compact}
         data-deleted={!!message.deleted_at}
@@ -254,7 +261,7 @@ export const MessageItem = memo(function MessageItem({
           </span>
         )}
         <div className="communication-message-avatar">
-          {!compact && author && !(chat && own) && (
+          {!compact && author && !(chat && (own || direct)) && (
             <PersonCard
               person={{
                 id: message.sent_by,
@@ -273,7 +280,7 @@ export const MessageItem = memo(function MessageItem({
             <div className="communication-message-content">
               <header className={hideIdentity ? "sr-only" : undefined}>
                 <div className="communication-message-identity">
-                  <strong className={compact || (chat && own) ? "sr-only" : undefined}>
+                  <strong className={compact || (chat && (own || direct)) ? "sr-only" : undefined}>
                     {authorName}
                   </strong>
                   <Tooltip label={dateLabel(message.created_at, true)} disabled={compact}>
