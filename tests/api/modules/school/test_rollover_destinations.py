@@ -357,3 +357,79 @@ def test_rollover_keeps_current_publication_and_next_year_private(
     assert [row["id"] for row in versions if row["status"] == "published"] == [
         data["version"]["id"]
     ]
+
+
+def test_rollover_uses_final_class_and_keeps_later_correction_in_target_year(
+    api, teacher, student, clients
+):
+    data = setup_plan(api, teacher, student)
+    target = next_year(api)
+    roster = "/api/v1/school/class-enrollments"
+    source_id = data["year"]["id"]
+    student_id = str(student.actor_id)
+    new_class = post(api, "school/classes", dict(school_year_id=source_id, name="1.B"))
+    duplicate = api.post(
+        roster,
+        json=dict(
+            student_id=student_id,
+            class_id=new_class["id"],
+            valid_from="2027-01-01",
+        ),
+    )
+    assert duplicate.status_code == 409, duplicate.text
+
+    def transfer(year, effective, destination):
+        selection = dict(
+            school_year_id=year,
+            effective_on=effective,
+            transfers=[dict(student_id=student_id, target_class_id=destination)],
+        )
+        preview = api.post(roster + "/bulk-preview", json=selection).json()
+        assert preview["confirmation_available"], preview
+        result = api.post(
+            roster + "/bulk-confirm",
+            json=selection
+            | dict(
+                command_id=str(uuid4()), expected_revision=preview["preview_revision"]
+            ),
+        )
+        assert result.status_code == 200, result.text
+
+    transfer(source_id, "2027-01-01", new_class["id"])
+    request = request_for(
+        data, target, copy_groups=False, copy_teaching_assignments=False
+    )
+    request["classes"].append(dict(source_class_id=new_class["id"], target_name="2.B"))
+    preview = post(api, "school/year-rollovers/previews", request)
+    assert preview["can_confirm"] and preview["total_students"] == 1
+    assert preview["students"][0]["target_class_name"] == "2.B"
+    confirm(api, preview)
+    classes = {
+        row["name"]: row["id"] for row in api.get("/api/v1/school/classes").json()
+    }
+    freshman = clients("student")
+    first = post(api, "school/classes", dict(school_year_id=target["id"], name="1.C"))
+    post(
+        api,
+        "school/class-enrollments",
+        dict(
+            class_id=first["id"],
+            student_id=str(freshman.actor_id),
+            valid_from="2027-09-01",
+        ),
+    )
+    transfer(target["id"], "2027-10-01", classes["2.A"])
+    rows = api.get(roster).json()
+    assert [
+        row["class_id"] for row in rows if row["student_id"] == str(freshman.actor_id)
+    ] == [first["id"]]
+    assert sorted(
+        (row["valid_from"], row["valid_to"], row["class_id"])
+        for row in rows
+        if row["student_id"] == student_id
+    ) == [
+        ("2026-09-01", "2027-01-01", data["cls"]["id"]),
+        ("2027-01-01", "2027-07-01", new_class["id"]),
+        ("2027-09-01", "2027-10-01", classes["2.B"]),
+        ("2027-10-01", "2028-07-01", classes["2.A"]),
+    ]
