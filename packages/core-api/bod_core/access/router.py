@@ -10,9 +10,16 @@ from bod_core.access.dependencies import (
     RolesManager,
     UsersManager,
 )
-from bod_core.auth.dependencies import CurrentContextDep
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.router import domain_router
 from bod_core.domain.schemas import Pagination
+from bod_core.people.accounts import (
+    AccountIssueCommand,
+    AccountIssuePreview,
+    AccountIssuePreviewRequest,
+    AccountIssueResult,
+)
+from bod_core.people.routes.accounts import confirm_issuance, preview_issuance
 from bod_core.validation import RoleCode
 
 from .models import Permission
@@ -82,6 +89,27 @@ def generate_users(
     payload: BatchCreate, context: UsersManager, service: ServiceDep
 ) -> list[IssuedAccount]:
     return service.create_users(context, payload.users)
+
+
+@admin_router.post(
+    "/users/issue-preview",
+    response_model=AccountIssuePreview,
+    description=(
+        "Vyber osobu podle ID nebo ji nejprve výslovně založ přes "
+        "POST /people. Shoda jména osoby nepropojuje."
+    ),
+)
+def preview_user_invitations(
+    payload: AccountIssuePreviewRequest, context: UsersManager, session: SessionDep
+) -> object:
+    return preview_issuance(payload, context, session, administration=True)
+
+
+@admin_router.post("/users/issue", response_model=AccountIssueResult)
+def issue_user_invitations(
+    payload: AccountIssueCommand, context: UsersManager, session: SessionDep
+) -> object:
+    return confirm_issuance(payload, context, session, administration=True)
 
 
 @admin_router.get("/users/{user_id}", response_model=UserRead)

@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from fastapi import Query, Response
 from sqlalchemy import case, func, or_, select
 
+from bod_core.access.models import UserRole
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.auth.identity import issue, mail_available
@@ -45,19 +46,46 @@ router = domain_router("/accounts", "account issuance")
 def preview(
     payload: AccountIssuePreviewRequest, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    return preview_issuance(payload, actor, session, administration=False)
+
+
+def preview_issuance(
+    payload: AccountIssuePreviewRequest,
+    actor: AccessContext,
+    session: SessionDep,
+    *,
+    administration: bool,
+) -> object:
     current = service(session, "users", User, "accounts.issue")
-    return current.transaction(
-        actor, "accounts.issue", lambda fresh: calculate(current, fresh, payload)[0]
-    )
+
+    def read(fresh: AccessContext) -> AccountIssuePreview:
+        if administration:
+            current.access.require(fresh, "users.manage")
+        return calculate(current, fresh, payload)[0]
+
+    return current.transaction(actor, "accounts.issue", read)
 
 
 @router.post("/issue", response_model=AccountIssueResult)
 def confirm(
     payload: AccountIssueCommand, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    return confirm_issuance(payload, actor, session, administration=False)
+
+
+def confirm_issuance(
+    payload: AccountIssueCommand,
+    actor: AccessContext,
+    session: SessionDep,
+    *,
+    administration: bool,
+) -> object:
     current = service(session, "users", User, "accounts.issue")
 
     def action(fresh: AccessContext) -> dict[str, Any]:
+        if administration:
+            current.access.require(fresh, "users.manage")
+
         def apply() -> dict[str, Any]:
             request = AccountIssuePreviewRequest(people=payload.people)
             snapshot, people = calculate(current, fresh, request)
@@ -93,9 +121,10 @@ def confirm(
                     )
                     current.repo.add(user)
                     current.repo.flush()
-                    current.access.repo.replace_user_roles(
-                        user.id, set(item.role_codes)
-                    )
+                    # New accounts have neither sessions nor previous role bindings.
+                    for code in item.role_codes:
+                        current.repo.add(UserRole(user_id=user.id, role_code=code))
+                    current.repo.flush()
                     run_hooks(
                         "people.account_issued", current.repo, item.person_id, user.id
                     )
@@ -141,6 +170,7 @@ def confirm(
                         account_id=user.id,
                         username=user.username,
                         invitation_id=invitation_id,
+                        delivery_method=planned.delivery_method,
                         expires_at=expires_at,
                         created_account=created,
                         status=status,

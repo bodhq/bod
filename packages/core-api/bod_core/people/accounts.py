@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from bod_core.access.catalog import ADMIN_PERMISSIONS, PERSON_PERMISSIONS
 from bod_core.access.service import AccessContext
+from bod_core.auth.identity import CODE_VALIDITY_MINUTES
 from bod_core.auth.mfa import cipher
 from bod_core.config import settings
 from bod_core.domain.schemas import DomainInput, DomainRead
@@ -46,6 +47,9 @@ def mask_address(address: str) -> str:
 
 
 class IssueRow(DomainRead):
+    delivery_method: Literal["handoff", "email"] | None
+    validity_minutes: int | None
+    status: Literal["invite", "reissue", "already_issued", "conflict"]
     masked_target: str | None = None
     address_source: Literal["request", "person"] | None = None
     person_id: UUID
@@ -66,6 +70,8 @@ class AccountIssueCommand(AccountIssuePreviewRequest, RevisionCommand):
 
 
 class AccountIssued(DomainRead):
+    # Older committed responses predate delivery metadata.
+    delivery_method: Literal["handoff", "email"] | None = None
     person_id: UUID
     account_id: UUID
     username: str
@@ -159,13 +165,17 @@ def calculate(
     checks = batch_hook_results(
         "people.identity_conflict", repo, selected & people.keys()
     )
+    assigned = current.access.repo.roles_for_users(
+        [by_person[key]["id"] for key in selected if key in by_person]
+    )
     allowed = allowed_roles(
         current,
         actor,
         {
             item.person_id
             for item in payload.people
-            if item.role_codes and item.person_id not in by_person
+            if item.role_codes
+            or by_person.get(item.person_id, {}).get("activation_pending")
         },
         known,
         permissions,
@@ -223,8 +233,27 @@ def calculate(
             conflicts.extend(
                 role_conflicts(actor, item.role_codes, known, allowed[item.person_id])
             )
+        if existing and invited:
+            # Reissuing an invitation grants access to the actual roles even
+            # when the caller supplied an empty role list.
+            actual = assigned[existing["id"]]
+            if actual:
+                conflicts.extend(
+                    role_conflicts(actor, actual, known, allowed[item.person_id])
+                )
+            if item.role_codes and set(item.role_codes) != set(actual):
+                conflicts.append("account_role_mismatch")
         rows.append(
             IssueRow(
+                status="conflict"
+                if conflicts
+                else "invite"
+                if not existing
+                else "reissue"
+                if invited
+                else "already_issued",
+                delivery_method=item.delivery_method if invited else None,
+                validity_minutes=CODE_VALIDITY_MINUTES if invited else None,
                 masked_target=mask_address(address) if invited and address else None,
                 address_source=("request" if item.email else "person")
                 if invited and address
@@ -238,9 +267,6 @@ def calculate(
         )
     # A pending invitation activates the roles already assigned to the account.
     # A custom role's school context can change without altering its permissions.
-    assigned = current.access.repo.roles_for_users(
-        [row.account_id for row in rows if row.account_id is not None]
-    )
     requested = {code for item in payload.people for code in item.role_codes}
     requested.update(code for codes in assigned.values() for code in codes)
     role_codes = requested & known
@@ -277,6 +303,7 @@ def calculate(
             ),
             "roles": sorted(roles, key=digest),
             "permissions": sorted(permissions, key=digest),
+            "actor_id": actor.user.id,
             "capabilities": sorted(actor.permissions),
             "rows": [row.model_dump(mode="json") for row in rows],
         }

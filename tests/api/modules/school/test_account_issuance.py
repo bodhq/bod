@@ -770,3 +770,137 @@ def test_issue_rechecks_role_context_and_pending_account_grants(api, clerk, engi
     with Session(engine) as db:
         (token,) = db.scalars(select(IdentityToken)).all()
         assert str(token.id) == issued["invitation_id"] and token.revoked_at is None
+
+
+def test_settings_and_registry_share_pending_invitations(
+    api, clerk, clients, engine, monkeypatch, anonymous_client
+):
+    from bod_core.auth.identity import CODE_VALIDITY_MINUTES
+    from bod_core.config import settings
+
+    monkeypatch.setattr(settings, "smtp_host", "mail.invalid")
+    monkeypatch.setattr(settings, "smtp_sender", "school@example.org")
+    settings_path = "/api/v1/admin/users/issue"
+    registry_path = "/api/v1/accounts/issue"
+    people = [
+        post(
+            api,
+            "people",
+            dict(
+                command_id=str(uuid4()),
+                first_name="Jan",
+                last_name="Nový",
+                email=f"demo-{i}@example.org",
+            ),
+        )
+        for i in range(4)
+    ]
+    choice = dict(
+        people=[
+            dict(
+                person_id=row["id"],
+                username=f"invite-{i}",
+                role_codes=[role],
+                delivery_method="email" if i == 1 else "handoff",
+            )
+            for i, (row, role) in enumerate(
+                zip(people, ["admin", "teacher", "student", "parent"], strict=True)
+            )
+        ]
+    )
+    manager = clients("manager_only", {"users.manage"})
+    for client in (clerk, manager):
+        assert client.post(settings_path + "-preview", json=choice).status_code == 403
+    plan = api.post(settings_path + "-preview", json=choice).json()
+    assert plan["confirmation_available"]
+    assert all(
+        r["status"] == "invite" and r["validity_minutes"] == CODE_VALIDITY_MINUTES
+        for r in plan["rows"]
+    )
+    assert plan == api.post(registry_path + "-preview", json=choice).json()
+    command = choice | dict(command_id=str(uuid4()), expected_revision=plan["revision"])
+    saved = api.post(settings_path, json=command)
+    assert saved.status_code == 200, saved.text
+    assert saved.json() == api.post(registry_path, json=command).json()
+    rows = saved.json()["people"]
+    assert [r["person_id"] for r in rows] == [p["id"] for p in people]
+    assert [r["delivery_method"] for r in rows] == [
+        item["delivery_method"] for item in choice["people"]
+    ]
+    assert all(r["expires_at"] and r["status"] == "invited" for r in rows)
+    with Session(engine) as db:
+        assert len(db.scalars(select(IdentityToken)).all()) == 4
+        for row in rows:
+            user = db.get(User, UUID(row["account_id"]))
+            assert user.activation_pending and not user.is_active
+    path = "/api/v1/accounts/invitations/"
+    assert api.get(path + rows[1]["invitation_id"] + "/handoff").status_code == 422
+    original = path + rows[0]["invitation_id"]
+    old_token = api.get(original + "/handoff").json()["token"]
+    again = dict(people=[choice["people"][0] | dict(role_codes=[])])
+    denied = clerk.post(registry_path + "-preview", json=again).json()
+    assert "role_not_delegable" in denied["rows"][0]["conflicts"]
+    assert not denied["confirmation_available"]
+    preview = api.post(settings_path + "-preview", json=again).json()
+    assert preview["rows"][0]["status"] == "reissue"
+    response = api.post(
+        settings_path,
+        json=again
+        | dict(expected_revision=preview["revision"], command_id=str(uuid4())),
+    )
+    assert response.status_code == 200
+    assert not response.json()["people"][0]["created_account"]
+    assert api.get(original).json()["status"] == "revoked"
+    assert (
+        anonymous_client.post(
+            "/api/v1/auth/activation/complete",
+            json=dict(token=old_token, new_password="ExamplePassword2026!"),
+        ).status_code
+        == 401
+    )
+
+
+@pytest.mark.postgres
+def test_activation_audit_failure_and_simultaneous_retry(
+    api, clerk, anonymous_client, engine, monkeypatch
+):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bod_core.access.repository import AccessError, AccessRepository
+
+    person = post(
+        api,
+        "people",
+        dict(command_id=str(uuid4()), first_name="Demo", last_name="Test"),
+    )
+    body = dict(people=[dict(person_id=person["id"], username="activation-race")])
+    url = "/api/v1/accounts/issue"
+    preview = api.post(url + "-preview", json=body).json()
+    result = api.post(
+        url,
+        json=body
+        | dict(command_id=str(uuid4()), expected_revision=preview["revision"]),
+    ).json()["people"][0]
+    handoff = "/api/v1/accounts/invitations/" + result["invitation_id"] + "/handoff"
+    token = api.get(handoff).json()["token"]
+    request = dict(token=token, new_password="SingleActivation2026!")
+    activate = "/api/v1/auth/activation/complete"
+    original = AccessRepository.audit
+
+    def fail(self, actor, event, *args, **kwargs):
+        if event == "identity.account_activated":
+            raise AccessError("conflict", "Test rollback")
+        return original(self, actor, event, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AccessRepository, "audit", fail)
+        assert anonymous_client.post(activate, json=request).status_code == 409
+    with Session(engine) as db:
+        assert db.get(IdentityToken, UUID(result["invitation_id"])).consumed_at is None
+        assert db.get(User, UUID(result["account_id"])).activation_pending
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(
+            pool.map(lambda _: anonymous_client.post(activate, json=request), range(2))
+        )
+    assert sorted(response.status_code for response in results) == [204, 401]
+    assert anonymous_client.get("/api/v1/auth/me").status_code == 401

@@ -9,6 +9,7 @@ from email.message import EmailMessage
 from uuid import UUID
 
 from pydantic import EmailStr, Field
+from sqlalchemy import update
 
 from bod_core.access.repository import AccessError
 from bod_core.config import settings
@@ -118,11 +119,20 @@ def issue(
     issued_by: UUID | None = None,
 ) -> str:
     now = utcnow()
-    for previous in repo.rows("identity_tokens", user_id=user.id, purpose=purpose):
-        if previous["consumed_at"] is None:
-            entity = repo.entity(IdentityToken, {"id": previous["id"]})
-            entity.consumed_at = now
-            repo.add(entity)
+    tokens = repo.table("identity_tokens")
+    # Superseded activation codes are revoked, not successful activations.
+    repo.db.execute(
+        update(tokens)
+        .where(
+            tokens.c.user_id == user.id,
+            tokens.c.purpose == purpose,
+            tokens.c.consumed_at.is_(None),
+        )
+        .values(
+            consumed_at=now,
+            **({"revoked_at": now} if purpose == "account_activation" else {}),
+        )
+    )
     token = secrets.token_urlsafe(32)
     entity = IdentityToken(
         user_id=user.id,
