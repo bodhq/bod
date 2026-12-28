@@ -639,3 +639,144 @@ def test_transfer_and_readmission_validate_the_final_order(registry):
         == 200
     )
     assert len(client.get(BASE, params=scope).json()) == 7
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_partial_history_can_close_before_a_new_admission(registry):
+    client = registry["clerk"]
+    student = post(
+        client, "registry/students", command(first_name="Test", last_name="Přestup")
+    )
+    scope = study_scope(registry) | {"student_id": student["id"]}
+    post(
+        client,
+        "registry/study-events",
+        command(
+            **scope,
+            event_type="form_changed",
+            effective_on="2025-03-10",
+            form_code="22",
+        ),
+    )
+    post(
+        client,
+        "registry/study-events",
+        command(
+            **scope,
+            event_type="transfer_out",
+            effective_on="2025-06-30",
+            reason_code="1",
+        ),
+    )
+    event = dict(
+        event_type="transfer_in",
+        effective_on="2026-09-01",
+        form_code="22",
+        field_code="7941K81",
+        reason_code="A",
+    )
+    payload = dict(
+        version=1, **scope, source="partial", events=[dict(source_id="back", **event)]
+    )
+    preview = client.post(BASE + "/import-preview", json=payload).json()
+    assert preview["confirmation_available"], preview
+    result = client.post(
+        BASE + "/import", json=payload | command(expected_revision=preview["revision"])
+    )
+    assert result.status_code == 200, result.text
+    end = post(
+        client,
+        "registry/study-events",
+        command(
+            **scope, event_type="ended", effective_on="2027-06-30", reason_code="1"
+        ),
+    )
+    assert end["event_type"] == "ended"
+    post(
+        client,
+        "registry/study-events",
+        command(
+            **scope, **(event | dict(event_type="started", effective_on="2027-09-01"))
+        ),
+    )
+    assert len(client.get(BASE, params=scope).json()) == 5
+
+
+def test_reordering_first_admission_cannot_hide_a_departure(registry):
+    client = registry["clerk"]
+    scope = study_scope(registry)
+    post(
+        client,
+        "registry/study-events",
+        command(
+            **scope, event_type="ended", effective_on="2026-10-01", reason_code="1"
+        ),
+    )
+    before = client.get(BASE, params=scope).json()
+    original = before[0]
+    response = client.post(
+        BASE,
+        json=command(
+            **scope,
+            event_type="started",
+            effective_on="2026-11-01",
+            corrects_event_id=original["id"],
+            expected_corrected_revision=original["revision"],
+            correction_reason="Posun nástupu",
+        ),
+    )
+    assert response.status_code == 409
+    assert client.get(BASE, params=scope).json() == before
+
+
+def test_legacy_replay_cannot_confirm_an_invalid_code_or_transition(registry, engine):
+    from datetime import date
+    from uuid import UUID
+
+    from bod_school.registry.models import RegistryStudyEvent
+    from sqlmodel import Session
+
+    client = registry["clerk"]
+    scope = study_scope(registry)
+    events = [
+        dict(
+            event_type="field_changed",
+            effective_on="2026-09-02",
+            source_reference="legacy-1",
+        ),
+        dict(
+            event_type="resumed", effective_on="2026-09-03", source_reference="legacy-2"
+        ),
+    ]
+    with Session(engine) as db:
+        for event in events:
+            db.add(
+                RegistryStudyEvent(
+                    student_id=UUID(scope["student_id"]),
+                    institution_id=UUID(scope["institution_id"]),
+                    recorded_by=client.actor_id,
+                    **(
+                        event
+                        | {"effective_on": date.fromisoformat(event["effective_on"])}
+                    ),
+                )
+            )
+        db.commit()
+    before = client.get(BASE, params=scope).json()
+    for event, status in zip(events, ("invalid", "conflict"), strict=True):
+        payload = dict(version=1, **scope, events=[event])
+        preview = client.post(BASE + "/import-preview", json=payload).json()
+        assert not preview["confirmation_available"]
+        assert preview["rows"][0]["status"] == status
+        assert (
+            client.post(
+                BASE + "/import",
+                json=payload | command(expected_revision=preview["revision"]),
+            ).status_code
+            == 409
+        )
+    assert client.get(BASE, params=scope).json() == before

@@ -127,21 +127,35 @@ def timeline_conflict(
     correcting: UUID | None = None,
 ) -> set[StudySlot]:
     """Check one student's resulting history at one institution, by effective day."""
-    replaced = {row["corrects_event_id"] for row in history} | {correcting}
+    replaced = {row["corrects_event_id"] for row in history}
+    current = [row for row in history if row["id"] not in replaced]
     slots = additions + [
         (row["event_type"], row["effective_on"])
-        for row in history
-        if row["id"] not in replaced
+        for row in current
+        if row["id"] != correcting
     ]
     days: dict[date, set[str]] = {}
     for kind, day in slots:
         days.setdefault(day, set()).add(kind)
 
-    # A partial transfer can omit the beginning of study. It cannot establish
-    # a missing interruption or reopen a known departure.
-    state = "inactive" if any(k in ADMISSIONS for k, _ in slots) else "unknown"
+    # A missing start can belong to a closed, partially migrated period.
+    # A later admission starts a separate period. Moving an established
+    # start past its departure must not silently create a partial history.
+    boundaries = ADMISSIONS | DEPARTURES
+    original = min(
+        (row for row in current if row["event_type"] in boundaries),
+        key=lambda row: row["effective_on"],
+        default=None,
+    )
+    ordered = sorted(days)
+    first = next(
+        (days[day] & boundaries for day in ordered if days[day] & boundaries), set()
+    )
+    known_start = original is not None and original["event_type"] in ADMISSIONS
+    state = "inactive" if first & ADMISSIONS or (first and known_start) else "unknown"
     previous: set[StudySlot] = set()
-    for day, kinds in sorted(days.items()):
+    for day in ordered:
+        kinds = days[day]
         today = {(kind, day) for kind in kinds}
         transitions = kinds - CHANGES
         if len(transitions) > 1:

@@ -130,19 +130,23 @@ def prepare(current: DomainService, payload: StudyImport | StudyTransfer) -> Imp
                 row.status = "conflict"
         elif isinstance(item, TransferEvent) and ref.startswith("import-v1:"):
             row.status = "conflict"
-        elif any(value != "valid" for value in row.codes.values()):
+        if row.status in {"new", "existing"} and any(
+            value != "valid" for value in row.codes.values()
+        ):
             row.status = "invalid"
         rows.append(row)
-    pending = [
+    candidates = [
         ((item.event_type, item.effective_on), row)
         for item, row in zip(payload.events, rows, strict=True)
-        if row.status == "new"
+        if row.status in {"new", "existing"}
     ]
-    conflict = timeline_conflict(saved, [slot for slot, _ in pending])
+    conflict = timeline_conflict(
+        saved, [slot for slot, row in candidates if row.status == "new"]
+    )
     if conflict:
-        # A previously inconsistent history may have no implicated input row.
-        affected = [row for slot, row in pending if slot in conflict]
-        for row in affected or [row for _, row in pending]:
+        # Even a replay of legacy data must not endorse an invalid timeline.
+        affected = [row for slot, row in candidates if slot in conflict]
+        for row in affected or [row for _, row in candidates]:
             row.status = "conflict"
     bundle = bundle_revision()
     revision = digest(
