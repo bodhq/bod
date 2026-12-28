@@ -5,14 +5,18 @@ and must stay in the school's protected storage. It cannot restore an installati
 """
 
 import argparse
+import hashlib
 import json
 import os
+import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from bod_core.config import settings
 from bod_core.database import engine
+from bod_core.media.formats import MAX_FILE_BYTES
+from bod_core.media.storage import MediaStorage
 from bod_core.migrations import module_upgrades
 from bod_core.modules import installed
 from bod_core.users.models import utcnow
@@ -20,6 +24,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import (
     Column,
     Connection,
+    LargeBinary,
     MetaData,
     Table,
     Text,
@@ -143,7 +148,55 @@ def copy_table(db: Session, target: Connection, name: str) -> dict[str, Any]:
     }
 
 
-def export_school(db: Session, destination: Path) -> None:
+def copy_attachments(db: Session, target: Connection) -> dict[str, Any]:
+    """Only materialize linked files, once each, from the same offline snapshot."""
+    files = SQLModel.metadata.tables["media_files"].c
+    links = SQLModel.metadata.tables["media_links"].c
+    query = (
+        select(files.id, files.storage_key, files.size_bytes, files.sha256)
+        .where(select(links.file_id).where(links.file_id == files.id).exists())
+        .order_by(files.id)
+    )
+    table = Table(
+        "attachment_contents",
+        MetaData(),
+        Column("file_id", Text, primary_key=True),
+        Column("content", LargeBinary, nullable=False),
+    )
+    table.create(target)
+    storage = MediaStorage(settings.media_root)
+    count = 0
+    for row in db.execute(query.execution_options(yield_per=100)):
+        path = storage.path(row.storage_key)
+        with os.fdopen(
+            os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
+        ) as stream:
+            info = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_size != row.size_bytes
+                or not 0 < row.size_bytes <= MAX_FILE_BYTES
+            ):
+                raise ValueError("Příloha nemá očekávaný typ nebo velikost.")
+            content = stream.read(row.size_bytes + 1)
+        if (
+            len(content) != row.size_bytes
+            or hashlib.sha256(content).hexdigest() != row.sha256
+        ):
+            raise ValueError("Obsah přílohy neodpovídá evidenci.")
+        target.execute(table.insert(), {"file_id": str(row.id), "content": content})
+        count += 1
+    return {
+        "rows": count,
+        "primary_key": ["file_id"],
+        "fields": ["file_id", "content"],
+        "references": {"file_id": "media_files.id"},
+    }
+
+
+def export_school(
+    db: Session, destination: Path, *, include_attachments: bool = False
+) -> None:
     db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
     db.execute(text("SET LOCAL TIME ZONE 'UTC'"))
     revisions = dict(
@@ -168,6 +221,8 @@ def export_school(db: Session, destination: Path) -> None:
                 tables = {
                     name: copy_table(db, target, name) for name in sorted(included)
                 }
+                if include_attachments:
+                    tables["attachment_contents"] = copy_attachments(db, target)
                 manifest = {
                     "format": "bod-school-1",
                     "generated_at": utcnow().isoformat(),
@@ -176,10 +231,15 @@ def export_school(db: Session, destination: Path) -> None:
                     "active_modules": sorted(installed),
                     "tables": tables,
                     "excluded_tables": sorted(available - included),
-                    "attachments": "metadata_and_links_only",
+                    "attachments": "linked_files"
+                    if include_attachments
+                    else "metadata_and_links_only",
                     "values": "UTF-8, ISO 8601 dates, JSON arrays/booleans, SQL NULL",
                     "exceptions": [
-                        "Credentials, sessions and file contents omitted.",
+                        "Credentials and sessions omitted.",
+                        "Unlinked file contents omitted."
+                        if include_attachments
+                        else "File contents omitted.",
                         "Media links may reference modules outside this extract.",
                         "Role and grant records do not authorize a target.",
                     ],
@@ -197,9 +257,16 @@ def export_school(db: Session, destination: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
+    parser.add_argument(
+        "--include-attachments",
+        action="store_true",
+        help="Přenést i ověřený obsah příloh s evidovanou vazbou.",
+    )
     args = parser.parse_args()
     with Session(engine) as db:
-        export_school(db, args.destination)
+        export_school(
+            db, args.destination, include_attachments=args.include_attachments
+        )
 
 
 if __name__ == "__main__":
