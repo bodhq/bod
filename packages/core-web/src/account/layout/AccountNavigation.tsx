@@ -19,7 +19,12 @@ export function useAccountNavigation() {
             page.permissions.some((permission) => user?.permissions?.includes(permission))
           );
         })
-        .map(({ key, href, icon }) => ({ title: t(key), href, icon })),
+        .map((page) => ({
+          title: t(page.key),
+          mobileTitle: "mobileKey" in page ? t(page.mobileKey) : undefined,
+          href: page.href,
+          icon: page.icon,
+        })),
     [user, t],
   );
 }

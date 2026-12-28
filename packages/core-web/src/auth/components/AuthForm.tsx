@@ -63,7 +63,7 @@ export function AuthForm({
         <FormFeedback {...feedback} />
         <fieldset disabled={pending} className="login-fields">
           {children}
-          <Button disabled={disabled} type="submit" variant="primary" isLoading={pending}>
+          <Button disabled={disabled} type="submit" variant="primary" size="lg" isLoading={pending}>
             {submitLabel}
           </Button>
           {afterSubmit && <div className="login-alternative">{afterSubmit}</div>}

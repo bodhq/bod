@@ -14,9 +14,24 @@ export const accountPaths = {
 } as const;
 
 export const accountPages = [
-  { href: accountPaths.profile, key: "nav.profile", icon: UserRound },
-  { href: accountPaths.security, key: "nav.security", icon: LockKeyhole },
-  { href: accountPaths.appearance, key: "nav.appearance", icon: Palette },
+  {
+    href: accountPaths.profile,
+    key: "nav.profile",
+    mobileKey: "nav.profileShort",
+    icon: UserRound,
+  },
+  {
+    href: accountPaths.security,
+    key: "nav.security",
+    mobileKey: "nav.securityShort",
+    icon: LockKeyhole,
+  },
+  {
+    href: accountPaths.appearance,
+    key: "nav.appearance",
+    mobileKey: "nav.appearanceShort",
+    icon: Palette,
+  },
   {
     href: accountPaths.system,
     key: "system.title",
@@ -26,6 +41,7 @@ export const accountPages = [
   {
     href: accountPaths.access,
     key: "nav.access",
+    mobileKey: "nav.accessShort",
     icon: ShieldUser,
     permissions: ["users.manage", "roles.manage", "audit.read"],
   },

@@ -2,10 +2,8 @@ import { type ReactNode, Suspense } from "react";
 
 import { ThemeToggle } from "../../appearance/components/ThemeToggle";
 import { LanguageChoice } from "../../i18n/components/LanguageChoice";
-import { useTranslation } from "../../i18n/runtime";
 import { EntryHeader } from "../../ui/brand/EntryHeader";
 import { GlassBackdrop } from "../../ui/brand/GlassBackdrop";
-import { Logo } from "../../ui/brand/Logo";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { PageHeader, useDocumentTitle } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
@@ -13,8 +11,7 @@ import { useAuthLayout } from "../hooks/useAuthLayout";
 
 // pro cele vstupni prostredi, uvnitr neopakuj pozadi.
 export function AuthScene({ wide, children }: { wide?: boolean; children: ReactNode }) {
-  const { t } = useTranslation();
-  const main = useAuthLayout();
+  const { main, content } = useAuthLayout();
   return (
     <div className="login-scene">
       <GlassBackdrop className="login-glass ui-glass-art" />
@@ -27,12 +24,11 @@ export function AuthScene({ wide, children }: { wide?: boolean; children: ReactN
         </EntryHeader>
         <main ref={main} tabIndex={-1} className="login-main" data-wide={wide || undefined}>
           <Panel surface="card" className="login-panel">
-            {children}
+            <div className="login-content" ref={content}>
+              {children}
+            </div>
           </Panel>
         </main>
-        <footer className="login-footer">
-          {t("auth.poweredBy")} <Logo inline />
-        </footer>
       </div>
     </div>
   );

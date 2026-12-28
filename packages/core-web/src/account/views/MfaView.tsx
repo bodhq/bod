@@ -41,6 +41,7 @@ export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => v
           : "identity.startHint";
   return (
     <Section
+      className="account-mfa"
       title={t(recovery ? "identity.codes" : "identity.mfa")}
       description={model.canAccess && (status.data || recovery) ? t(description) : undefined}
     >

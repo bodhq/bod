@@ -19,8 +19,7 @@ import { Input } from "../../ui/forms/Input";
 import { FormGrid } from "../../ui/layout/FormGrid";
 import { Section } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
-import { SettingRow } from "../../ui/layout/Settings";
-import { SubNavigation } from "../../ui/navigation/SubNavigation";
+import { SettingRow, SettingsWorkspace } from "../../ui/layout/Settings";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { avatarAccept, avatarError } from "../avatar-policy";
 import { AvatarCropDialog } from "../components/AvatarCropDialog";
@@ -52,11 +51,10 @@ export default function ProfileView() {
     },
   ]);
   return (
-    <>
-      <SubNavigation showTitle={false} label={t("nav.profile")} items={items} />
+    <SettingsWorkspace label={t("nav.profile")} items={items}>
       {active === "details" ? (
         <>
-          <Panel className="profile-photo">
+          <Panel surface="card" padded className="profile-photo">
             <ProfileCard
               name={accountDisplayName(user) || t("nav.profile")}
               username={user?.username}
@@ -237,6 +235,6 @@ export default function ProfileView() {
           onClose={() => setPhotoFile(null)}
         />
       )}
-    </>
+    </SettingsWorkspace>
   );
 }

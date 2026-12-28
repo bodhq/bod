@@ -20,6 +20,7 @@ export function PasswordResetView({ activation = false }: { activation?: boolean
   const { step, register, fields, submit, pending, clearError, error, toggleRequest } =
     usePasswordReset(activation);
   const requesting = step === "request";
+  const password = step === "password";
   const title =
     step === "done"
       ? activation
@@ -52,7 +53,9 @@ export function PasswordResetView({ activation = false }: { activation?: boolean
                 ? "identity.activationHint"
                 : requesting
                   ? "identity.resetHint"
-                  : "identity.resetCodeHint",
+                  : password
+                    ? "identity.resetPasswordHint"
+                    : "identity.resetCodeHint",
             ),
             error,
             status: step === "sent" ? t("identity.resetSent") : undefined,
@@ -62,13 +65,21 @@ export function PasswordResetView({ activation = false }: { activation?: boolean
               ? "identity.activate"
               : requesting
                 ? "identity.requestReset"
-                : "identity.reset",
+                : password
+                  ? "identity.reset"
+                  : "identity.toPassword",
           )}
           alternatives={
             <>
               {!activation && (
                 <NavigationButton size="default" disabled={pending} onClick={toggleRequest}>
-                  {t(requesting ? "identity.haveToken" : "identity.backToRequest")}
+                  {t(
+                    requesting
+                      ? "identity.haveToken"
+                      : password
+                        ? "identity.backToCode"
+                        : "identity.backToRequest",
+                  )}
                 </NavigationButton>
               )}
               <NavigationLink href={authPaths.login} state={state}>
@@ -89,34 +100,40 @@ export function PasswordResetView({ activation = false }: { activation?: boolean
               />
             ) : (
               <>
-                <CodeInput
-                  label={t(activation ? "identity.activationCode" : "identity.token")}
-                  type={activation ? "password" : "text"}
-                  required
-                  {...fields.token}
-                  {...register("token", { validate: resetRules.token })}
-                />
-                <Input
-                  label={t("security.newPassword")}
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  {...fields.password}
-                  {...register("password", { deps: "confirm", validate: resetRules.password })}
-                />
-                <Input
-                  label={t("security.confirmPassword")}
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  {...fields.confirm}
-                  {...register("confirm", { validate: resetRules.confirm })}
-                />
-                {!activation && (
+                {!password && (
+                  <CodeInput
+                    label={t(activation ? "identity.activationCode" : "identity.token")}
+                    type={activation ? "password" : "text"}
+                    required
+                    {...fields.token}
+                    {...register("token", { validate: resetRules.token })}
+                  />
+                )}
+                {!activation && !password && (
                   <FactorInput
                     {...fields.factor}
                     {...register("factor", { validate: resetRules.factor })}
                   />
+                )}
+                {(activation || password) && (
+                  <>
+                    <Input
+                      label={t("security.newPassword")}
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      {...fields.password}
+                      {...register("password", { deps: "confirm", validate: resetRules.password })}
+                    />
+                    <Input
+                      label={t("security.confirmPassword")}
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      {...fields.confirm}
+                      {...register("confirm", { validate: resetRules.confirm })}
+                    />
+                  </>
                 )}
               </>
             )}

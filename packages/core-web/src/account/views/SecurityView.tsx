@@ -1,6 +1,9 @@
 import { History, KeyRound, Laptop, ShieldCheck } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import { AuthForm } from "../../auth/components/AuthForm";
+import { AuthContent } from "../../auth/components/AuthFrame";
+import { useAuth } from "../../auth/hooks/useAuth";
 import { authPaths } from "../../auth/routes";
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
@@ -13,14 +16,28 @@ import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { FormGrid } from "../../ui/layout/FormGrid";
 import { Section } from "../../ui/layout/Page";
-import { NavigationLink } from "../../ui/navigation/NavigationButton";
-import { SubNavigation } from "../../ui/navigation/SubNavigation";
+import { SettingsWorkspace } from "../../ui/layout/Settings";
+import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { LinkedMethods } from "../components/LinkedMethods";
 import { LoginHistory } from "../components/LoginHistory";
 import { SessionRow } from "../components/SessionRow";
 import { useMfaStatus } from "../hooks/useMfaSettings";
 import { useSecuritySettings } from "../hooks/useSecuritySettings";
 import { useSettingsNavigation } from "../hooks/useSettingsNavigation";
+
+function SignOut({ disabled }: { disabled: boolean }) {
+  const { t } = useTranslation();
+  const { logoutAsync, isPending } = useAuth();
+  return (
+    <NavigationButton
+      size="default"
+      disabled={disabled || isPending}
+      onClick={() => void logoutAsync().catch(() => undefined)}
+    >
+      {t("auth.signOut")}
+    </NavigationButton>
+  );
+}
 
 export default function SecurityView() {
   const { t } = useTranslation();
@@ -60,9 +77,91 @@ export default function SecurityView() {
     handleRevokeAllOther,
     handleRevokeAll,
   } = model;
-  return (
+  const [checked, setChecked] = useState(false);
+  const mismatch = firstPassword && checked && !!confirmPassword && newPassword !== confirmPassword;
+  const fields = (
     <>
-      <SubNavigation showTitle={false} label={t("security.title")} items={items} />
+      <Input
+        label={t(firstPassword ? "security.temporaryPassword" : "security.currentPassword")}
+        name="current_password"
+        className="ui-field-wide"
+        type="password"
+        autoComplete="current-password"
+        maxLength={128}
+        aria-describedby={passwordError ? errorId : undefined}
+        error={passwordErrorFields.includes("current")}
+        value={currentPassword}
+        onChange={(event) => setCurrentPassword(event.target.value)}
+        required
+        disabled={changePassword.isPending}
+      />
+      <Input
+        label={t("security.newPassword")}
+        name="new_password"
+        description={firstPassword ? t("security.passwordDescription") : undefined}
+        type="password"
+        autoComplete="new-password"
+        aria-describedby={passwordError ? errorId : undefined}
+        error={passwordErrorFields.includes("new")}
+        value={newPassword}
+        onChange={(event) => setNewPassword(event.target.value)}
+        minLength={12}
+        maxLength={128}
+        required
+        disabled={changePassword.isPending}
+      />
+      <Input
+        label={t(firstPassword ? "security.repeatPassword" : "security.confirmPassword")}
+        name="confirm_password"
+        onBlur={firstPassword ? () => setChecked(true) : undefined}
+        type="password"
+        autoComplete="new-password"
+        aria-describedby={passwordError ? errorId : undefined}
+        error={
+          mismatch ? t("security.passwordMismatch") : passwordErrorFields.includes("confirmation")
+        }
+        value={confirmPassword}
+        onChange={(event) => setConfirmPassword(event.target.value)}
+        minLength={12}
+        maxLength={128}
+        required
+        disabled={changePassword.isPending}
+      />
+    </>
+  );
+  if (firstPassword) {
+    return (
+      <AuthContent title={t("security.firstPasswordTitle")}>
+        <AuthForm
+          feedback={{
+            id: errorId,
+            hint: t("security.firstPasswordDescription", { username: user.username }),
+            error: passwordError,
+          }}
+          submitLabel={t("security.saveFirstPassword")}
+          pending={changePassword.isPending}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (changePassword.isPending || !event.currentTarget.reportValidity()) return;
+            setChecked(true);
+            if (newPassword !== confirmPassword) {
+              event.currentTarget
+                .querySelector<HTMLInputElement>('input[name="confirm_password"]')
+                ?.focus();
+              return;
+            }
+            changePassword.mutate();
+          }}
+          alternatives={<SignOut disabled={changePassword.isPending} />}
+        >
+          <Input type="hidden" name="username" autoComplete="username" value={user.username} />
+          {fields}
+        </AuthForm>
+      </AuthContent>
+    );
+  }
+  return (
+    <SettingsWorkspace label={t("security.title")} items={items}>
       {active === "methods" && (
         <Section
           icon={<ShieldCheck aria-hidden="true" />}
@@ -93,10 +192,8 @@ export default function SecurityView() {
       {active === "password" && (
         <Section
           icon={<KeyRound aria-hidden="true" />}
-          title={t(firstPassword ? "security.firstPasswordTitle" : "security.changePassword")}
-          description={t(
-            firstPassword ? "security.firstPasswordDescription" : "security.passwordDescription",
-          )}
+          title={t("security.changePassword")}
+          description={t("security.passwordDescription")}
         >
           <form
             className="ui-stack"
@@ -106,47 +203,7 @@ export default function SecurityView() {
               changePassword.mutate();
             }}
           >
-            <FormGrid>
-              <Input
-                label={t("security.currentPassword")}
-                className="ui-field-wide"
-                type="password"
-                autoComplete="current-password"
-                maxLength={128}
-                aria-describedby={passwordError ? errorId : undefined}
-                error={passwordErrorFields.includes("current")}
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                required
-                disabled={changePassword.isPending}
-              />
-              <Input
-                label={t("security.newPassword")}
-                type="password"
-                autoComplete="new-password"
-                aria-describedby={passwordError ? errorId : undefined}
-                error={passwordErrorFields.includes("new")}
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                minLength={12}
-                maxLength={128}
-                required
-                disabled={changePassword.isPending}
-              />
-              <Input
-                label={t("security.confirmPassword")}
-                type="password"
-                autoComplete="new-password"
-                aria-describedby={passwordError ? errorId : undefined}
-                error={passwordErrorFields.includes("confirmation")}
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                minLength={12}
-                maxLength={128}
-                required
-                disabled={changePassword.isPending}
-              />
-            </FormGrid>
+            <FormGrid>{fields}</FormGrid>
             <FormActions
               dirty={!!(currentPassword || newPassword || confirmPassword)}
               pending={changePassword.isPending}
@@ -232,6 +289,6 @@ export default function SecurityView() {
         </Section>
       )}
       {active === "history" && <LoginHistory deviceName={model.deviceName} />}
-    </>
+    </SettingsWorkspace>
   );
 }

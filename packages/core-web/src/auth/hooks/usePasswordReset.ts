@@ -7,7 +7,7 @@ import { identityApi } from "../identity-api";
 import { resetPasswordLimits, secondFactor } from "../validations";
 import { useStepFocus } from "./useStepFocus";
 
-type ResetStep = "request" | "sent" | "code" | "done";
+type ResetStep = "request" | "sent" | "code" | "password" | "done";
 
 type ResetFields = {
   email: string;
@@ -29,7 +29,7 @@ export function usePasswordReset(activation: boolean) {
     setFocus,
     getValues,
     formState: { errors },
-  } = useForm<ResetFields>({ shouldUnregister: true });
+  } = useForm<ResetFields>();
   const action = useMutation({
     mutationFn: async (data: ResetFields): Promise<"sent" | "done"> => {
       if (requesting) {
@@ -46,14 +46,30 @@ export function usePasswordReset(activation: boolean) {
     gcTime: 0,
     onSuccess: changeStep,
   });
-  useStepFocus(step === "done" ? null : requesting ? "email" : "token", setFocus, action.isPending);
+  useStepFocus(
+    step === "done" ? null : requesting ? "email" : step === "password" ? "password" : "token",
+    setFocus,
+    action.isPending,
+  );
 
   function changeStep(next: ResetStep) {
     action.reset();
-    reset(next === "request" ? { email: email.current } : {});
+    reset({
+      email: next === "request" ? email.current : "",
+      token: "",
+      factor: "",
+      password: "",
+      confirm: "",
+    });
     setStep(next);
   }
   function toggleRequest() {
+    if (step === "password") {
+      action.reset();
+      reset({ token: getValues("token"), factor: getValues("factor"), password: "", confirm: "" });
+      setStep("code");
+      return;
+    }
     if (requesting) email.current = getValues("email");
     changeStep(requesting ? "code" : "request");
   }
@@ -90,7 +106,14 @@ export function usePasswordReset(activation: boolean) {
       ),
     },
     toggleRequest,
-    submit: handleSubmit((data) => action.mutate(data)),
+    submit: handleSubmit((data) => {
+      // kod a druhy faktor overi server spolecne s novym heslem.
+      if (!activation && (step === "code" || step === "sent")) {
+        setStep("password");
+        return;
+      }
+      action.mutate(data);
+    }),
     pending: action.isPending,
     clearError: action.isError ? action.reset : undefined,
     error: action.error,

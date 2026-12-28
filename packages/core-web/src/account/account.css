@@ -6,14 +6,13 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-3);
-    margin-block: auto;
+    gap: var(--group-gap);
   }
 
   .account-pairing {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: var(--section-gap);
+    gap: var(--context-inset);
     align-items: center;
   }
 
@@ -36,7 +35,7 @@
     list-style: none;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 34ch), 1fr));
-    gap: var(--bod-space-2) var(--section-gap);
+    gap: var(--control-gap) var(--content-gap);
     font-family: monospace;
     font-size: var(--bod-type-small);
     overflow-wrap: anywhere;
@@ -53,12 +52,33 @@
     }
   }
 
+  .account-mfa {
+    width: min(100%, 48rem);
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .section-header {
+      padding-block-start: 0;
+    }
+  }
+
   .profile-photo {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
+  }
+
+  @container settings-column (width < 32rem) {
+    .profile-photo .page-actions,
+    .account-mfa-status .ui-navigation-button {
+      width: 100%;
+    }
+
+    .profile-photo .ui-button[data-size="default"] {
+      flex: 1 1 0;
+    }
   }
 
   .avatar-crop-canvas {

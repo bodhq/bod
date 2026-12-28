@@ -4,7 +4,7 @@ import { useSettingsNavigation } from "../../account/hooks/useSettingsNavigation
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
-import { SubNavigation } from "../../ui/navigation/SubNavigation";
+import { SettingsWorkspace } from "../../ui/layout/Settings";
 import { AccountsPanel } from "../components/AccountsPanel";
 import { AuditPanel } from "../components/AuditPanel";
 import { RolesPanel } from "../components/RolesPanel";
@@ -25,8 +25,7 @@ export default function AccessView() {
   );
   if (!visibleSections.length) return <ErrorState message={t("access.notAllowed")} />;
   return (
-    <>
-      <SubNavigation showTitle={false} label={t("access.title")} items={items} />
+    <SettingsWorkspace label={t("access.title")} items={items}>
       {activeSection === "accounts" && canManageUsers && <AccountsPanel model={model} />}
 
       {activeSection === "roles" && canManageRoles && <RolesPanel model={model} />}
@@ -34,6 +33,6 @@ export default function AccessView() {
       {activeSection === "audit" && canReadAudit && (
         <AuditPanel key={JSON.stringify(model.auditScope)} model={model} />
       )}
-    </>
+    </SettingsWorkspace>
   );
 }

@@ -1,4 +1,4 @@
-import { RotateCcw } from "lucide-react";
+import { Accessibility, LayoutGrid, Palette, PanelLeft, RotateCcw, Type } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { AccentChoice } from "../../appearance/components/AccentChoice";
@@ -31,6 +31,7 @@ export default function AppearanceView() {
   const groups = [
     {
       value: "style",
+      icon: <Palette aria-hidden="true" size={18} />,
       label: t("appearance.style"),
       rows: [
         {
@@ -80,6 +81,7 @@ export default function AppearanceView() {
     },
     {
       value: "layout",
+      icon: <LayoutGrid aria-hidden="true" size={18} />,
       label: t("appearance.layout"),
       rows: [
         choice("density", t("appearance.density"), state.density, state.setDensity, [
@@ -102,6 +104,7 @@ export default function AppearanceView() {
     },
     {
       value: "navigation",
+      icon: <PanelLeft aria-hidden="true" size={18} />,
       label: t("appearance.navigation"),
       rows: [
         toggle(
@@ -133,6 +136,7 @@ export default function AppearanceView() {
     },
     {
       value: "font",
+      icon: <Type aria-hidden="true" size={18} />,
       label: t("appearance.font"),
       rows: [
         choice("textSize", t("appearance.textSize"), state.textSize, state.setTextSize, [
@@ -148,6 +152,7 @@ export default function AppearanceView() {
     },
     {
       value: "accessibility",
+      icon: <Accessibility aria-hidden="true" size={18} />,
       label: t("appearance.accessibility"),
       rows: [
         toggle(
