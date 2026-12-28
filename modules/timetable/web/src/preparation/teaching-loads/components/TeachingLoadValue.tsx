@@ -1,11 +1,12 @@
 import type { Row } from "@bod/core";
 import type { useTeachingLoadDrafts } from "../hooks/useTeachingLoadDrafts";
 
-import { Button, Input, Quantity, useTranslation, ValueText } from "@bod/core";
-import { Save, Undo2 } from "lucide-react";
+import { Badge, Input, NavigationButton, useTranslation, ValueText } from "@bod/core";
+import { Undo2 } from "lucide-react";
 import { useId } from "react";
 
 import { useTeachingLoadValue } from "../hooks/useTeachingLoadValue";
+import "./load-value.css";
 
 export function TeachingLoadValue({
   assignment,
@@ -34,63 +35,57 @@ export function TeachingLoadValue({
     current,
     drafts,
   });
+  const weekLabel = showWeek && (
+    <ValueText>{t("loads.week", { code: String(week.code) })}</ValueText>
+  );
+  if (readOnly)
+    return (
+      <div className="load-quantity">
+        {weekLabel}
+        {!current ? (
+          <Badge kind="status" tone="warning" variant="plain">
+            {t("loads.missing")}
+          </Badge>
+        ) : Number(current.periods) === 0 ? (
+          <ValueText>{t("loads.none")}</ValueText>
+        ) : (
+          <strong>{t("loads.periods", { count: Number(current.periods) })}</strong>
+        )}
+      </div>
+    );
   return (
     <form
       className="ui-stack"
       data-spacing="label"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!readOnly && dirty) review();
+        if (dirty) review();
       }}
     >
-      {showWeek && <ValueText>{t("loads.week", { code: String(week.code) })}</ValueText>}
-      {readOnly && !current && <ValueText tone="warning">{t("loads.missing")}</ValueText>}
-      {readOnly && current && Number(current.periods) === 0 && (
-        <ValueText>{t("commands.noTeaching")}</ValueText>
-      )}
-      {readOnly ? (
-        current ? (
-          <Quantity value={Number(current.periods)} label={t("loads.hours")} />
-        ) : null
-      ) : (
-        <div className="page-actions">
-          <Input
-            type="number"
-            placeholder={t("loads.missing")}
-            aria-description={t("commands.loadHint")}
-            min={0}
-            step={1}
-            fieldWidth="short"
-            aria-label={t("loads.hoursLabel", { assignment: label, week: String(week.code) })}
-            aria-describedby={dirty && original !== stored ? feedbackId : undefined}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-          />
-          {dirty && (
-            <>
-              <Button
-                type="submit"
-                variant="secondary"
-                size="icon"
-                aria-label={t("workload.preview")}
-                title={t("workload.preview")}
-              >
-                <Save aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                aria-label={t("loads.revert")}
-                title={t("loads.revert")}
-                onClick={() => setValue(stored)}
-              >
-                <Undo2 aria-hidden="true" />
-              </Button>
-            </>
-          )}
-        </div>
-      )}
+      {weekLabel}
+      <div className="load-edit">
+        <Input
+          type="number"
+          placeholder={t("loads.missing")}
+          aria-description={t("commands.loadHint")}
+          min={0}
+          step={1}
+          fieldWidth="short"
+          aria-label={t("loads.hoursLabel", { assignment: label, week: String(week.code) })}
+          aria-describedby={dirty && original !== stored ? feedbackId : undefined}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        {dirty && (
+          <NavigationButton
+            aria-label={t("loads.revert")}
+            title={t("loads.revert")}
+            onClick={() => setValue(stored)}
+          >
+            <Undo2 size={16} aria-hidden="true" />
+          </NavigationButton>
+        )}
+      </div>
       {dirty && original !== stored && (
         <p id={feedbackId} role="status">
           {t("loads.changed", {

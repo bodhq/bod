@@ -46,6 +46,10 @@ export const cs = {
   "loads.tools": "Nástroje",
   "loads.editLabel": "Upravit úvazek pro {{subject}}, {{group}}, {{teacher}}",
   "loads.column": "Týden {{code}}",
+  "loads.none": "Bez výuky",
+  "loads.periods_one": "{{count}} hod.",
+  "loads.periods_few": "{{count}} hod.",
+  "loads.periods_other": "{{count}} hod.",
   "loads.title": "Úvazky výuky",
   "loads.description":
     "Přiřaďte skupině předmět a vyučujícího. Počty hodin nastavte zvlášť pro každý týden cyklu.",
@@ -140,6 +144,10 @@ export const en = {
   "loads.tools": "Tools",
   "loads.editLabel": "Edit assignment for {{subject}}, {{group}}, {{teacher}}",
   "loads.column": "Week {{code}}",
+  "loads.none": "No lessons",
+  "loads.periods_one": "{{count}} lesson",
+  "loads.periods_few": "{{count}} lessons",
+  "loads.periods_other": "{{count}} lessons",
   "loads.title": "Teaching assignments",
   "loads.description":
     "Assign a subject and teacher to a group. Set the number of lessons separately for each cycle week.",
