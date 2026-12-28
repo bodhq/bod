@@ -77,6 +77,7 @@ export function OwnExcuses() {
           {ready && (
             <ChoiceGroup
               variant="filter"
+              layout="grid"
               label={t("filters.requestStatus")}
               value={status}
               onChange={setStatus}

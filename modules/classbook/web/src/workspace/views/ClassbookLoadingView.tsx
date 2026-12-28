@@ -62,8 +62,8 @@ export function ClassbookLoadingView() {
     <ModuleLayout title={t("navigation.title")} navigation={navigation}>
       <section className="lesson-journal">
         <div className="ui-split journal-workbench">
-          <Panel as="div" className="journal-context ui-context-pane" data-sticky>
-            <JournalHeader day={day} onChange={() => {}} onTools={() => {}} />
+          <Panel scrollable as="div" className="journal-context ui-context-pane" data-sticky>
+            <JournalHeader day={day} onChange={() => {}} />
             <Skeleton variant="block" grouped />
           </Panel>
           <div className="journal-current-lesson">

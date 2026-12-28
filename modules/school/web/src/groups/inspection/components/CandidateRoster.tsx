@@ -95,20 +95,20 @@ export function CandidateRoster({ group }: { group: Row }) {
               maxLength={100}
               onChange={(event) => setSearch(event.target.value)}
             />
+            <ChoiceGroup
+              variant="filter"
+              layout="grid"
+              label={t("inspection.filter")}
+              value={mode}
+              onChange={(value) => {
+                setMode(value);
+              }}
+              options={[
+                { value: "all", label: t("inspection.all") },
+                { value: "new", label: t("inspection.notMembers") },
+              ]}
+            />
           </FormGrid>
-          <ChoiceGroup
-            variant="filter"
-            stretch={false}
-            label={t("inspection.filter")}
-            value={mode}
-            onChange={(value) => {
-              setMode(value);
-            }}
-            options={[
-              { value: "all", label: t("inspection.all") },
-              { value: "new", label: t("inspection.notMembers") },
-            ]}
-          />
           {query.error ? (
             <ErrorState error={query.error} onRetry={() => query.refetch()} />
           ) : (

@@ -6,6 +6,12 @@ import { GraduationCap } from "lucide-react";
 import "./i18n";
 import { resources, workflows } from "./workspace/resources";
 import { schoolRole } from "./workspace/roles";
+import {
+  peopleSections,
+  schoolAdministrationSections,
+  schoolResourceLabels,
+  schoolSections,
+} from "./workspace/school-navigation";
 import { SchoolLoadingView } from "./workspace/views/SchoolLoadingView";
 
 export const definition: ModuleDefinition = {
@@ -21,6 +27,44 @@ export const definition: ModuleDefinition = {
     parent: { namespace: "school", key: "copy.parent" },
   },
   navigation: {
+    sections: (can, role) => {
+      if ((role === "student" || role === "parent") && can("profile.self.read")) return [];
+      const entries = schoolSections.flatMap((group) =>
+        group.resources.flatMap((id) => {
+          const resource = resources.find((item) => item.id === id);
+          if (!resource || !can(resource.permission)) return [];
+          return [
+            {
+              title: moduleI18n.t(`school:${schoolResourceLabels[id]}`),
+              group: moduleI18n.t(`school:${group.titleKey}`),
+              icon: resource.icon,
+              query: { evidence: id },
+            },
+          ];
+        }),
+      );
+      const areas = [
+        { id: "people", title: moduleI18n.t("school:navigation.people"), items: peopleSections },
+        {
+          id: "administration",
+          title: moduleI18n.t("school:admin.title"),
+          items: schoolAdministrationSections,
+        },
+      ];
+      return [
+        ...entries,
+        ...areas.flatMap((area) =>
+          area.items
+            .filter((item) => can(item.permission))
+            .map((item) => ({
+              group: area.title,
+              title: moduleI18n.t(`school:${item.titleKey}`),
+              icon: item.icon,
+              query: { schoolArea: area.id, adminSection: item.id },
+            })),
+        ),
+      ];
+    },
     get title() {
       return moduleI18n.t("school:copy.school");
     },

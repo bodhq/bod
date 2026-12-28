@@ -8,7 +8,6 @@ import {
   DateRangePicker,
   Dialog,
   DialogActions,
-  DisclosureSummary,
   dateLabel,
   EmptyState,
   ErrorState,
@@ -380,22 +379,19 @@ export function ClassRoster({
             disabled={assign.isPending}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <details>
-            <DisclosureSummary tabIndex={0}>{t("roster.otherPeriod")}</DisclosureSummary>
-            <div className="mt-4">
-              <DateRangePicker
-                min={yearStart}
-                max={yearEnd ? addDays(yearEnd, -1) : undefined}
-                value={{ from: periodStart, to: periodEnd ? addDays(periodEnd, -1) : "" }}
-                disabled={assign.isPending}
-                onChange={({ from, to }) => {
-                  setSelected([]);
-                  setPeriodStart(from);
-                  setPeriodEnd(to ? addDays(to, 1) : "");
-                }}
-              />
-            </div>
-          </details>
+          <DateRangePicker
+            label={t("roster.otherPeriod")}
+            min={yearStart}
+            max={yearEnd ? addDays(yearEnd, -1) : undefined}
+            value={{ from: periodStart, to: periodEnd ? addDays(periodEnd, -1) : "" }}
+            disabled={assign.isPending}
+            onChange={({ from, to }) => {
+              setSelected([]);
+              setPeriodStart(from);
+              setPeriodEnd(to ? addDays(to, 1) : "");
+            }}
+          />
+
           <SupportingText>{t("roster.candidatesHint")}</SupportingText>
           {pool.isError ? (
             <ErrorState error={pool.error} onRetry={pool.refetch} />

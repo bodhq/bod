@@ -28,16 +28,6 @@ export function OrganizationProfile({
   const [editing, setEditing] = useState<"organization" | "institution" | "newInstitution" | null>(
     null,
   );
-  if (editing === "organization")
-    return <OrganizationForm organization={organization} onClose={() => setEditing(null)} />;
-  if (editing && organization)
-    return (
-      <InstitutionForm
-        organization={organization.id}
-        institution={editing === "institution" ? institution : undefined}
-        onClose={() => setEditing(null)}
-      />
-    );
   return (
     <Stack>
       <Panel>
@@ -98,6 +88,16 @@ export function OrganizationProfile({
           )}
         </Panel>
       )}
+      {editing === "organization" && (
+        <OrganizationForm organization={organization} onClose={() => setEditing(null)} />
+      )}
+      {organization && (editing === "institution" || editing === "newInstitution") && (
+        <InstitutionForm
+          organization={organization.id}
+          institution={editing === "institution" ? institution : undefined}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </Stack>
   );
 }
@@ -120,6 +120,7 @@ export function OrganizationForm({
   });
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(organization ? "admin.editOrganization" : "admin.addOrganization")}
       values={values}
@@ -206,6 +207,7 @@ export function InstitutionForm({
     .filter(Boolean);
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(institution ? "admin.editInstitution" : "admin.addInstitution")}
       values={values}

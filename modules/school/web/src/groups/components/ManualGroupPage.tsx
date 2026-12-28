@@ -4,7 +4,6 @@ import {
   addDays,
   Button,
   DateRangePicker,
-  DisclosureSummary,
   dateLabel,
   ErrorState,
   FormActions,
@@ -148,9 +147,9 @@ export function ManualGroupPage({ model }: { model: Model }) {
               selected={chosen}
               onChange={setChosen}
             />
-            <Panel as="details">
-              <DisclosureSummary tabIndex={0}>{t("manual.addSource")}</DisclosureSummary>
-              <div className="mt-3 flex flex-wrap items-end gap-2">
+            <Panel stack>
+              <PanelHeader level="h3" title={t("manual.addSource")} />
+              <div className="page-actions">
                 <Select
                   label={t("manual.source")}
                   fieldWidth="standard"

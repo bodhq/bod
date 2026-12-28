@@ -7,7 +7,6 @@ import {
   DataTable,
   DateRangePicker,
   DetailSection,
-  DisclosureSummary,
   dateLabel,
   ErrorState,
   FormActions,
@@ -51,9 +50,6 @@ export function FilteredGroupPage({
   const { t } = useTranslation("school");
   const m = useFilteredGroup(onCreated, initialClassId);
   const { values, setValues } = m;
-  const extraCount = [values.studyField, values.specialization, values.search.trim()].filter(
-    Boolean,
-  ).length;
   useUnsavedChanges(open && ((m.dirty && !m.uncertain) || m.pending));
   const close = useDiscardChanges(m.dirty && !m.uncertain, m.pending, () => {
     m.reset();
@@ -153,40 +149,35 @@ export function FilteredGroupPage({
               />
               {!!values.gender && <p>{t("filtered.genderHint")}</p>}
             </Stack>
-            <details>
-              <DisclosureSummary>
-                {t("filtered.more")}
-                {extraCount > 0 && ` (${extraCount})`}
-              </DisclosureSummary>
-              <FormGrid layout="filters">
-                <Select
-                  label={t("navigation.studyFields")}
-                  value={values.studyField}
-                  disabled={m.pending}
-                  onValueChange={(studyField) => setValues({ ...values, studyField })}
-                >
-                  <option value="">{t("filtered.anyStudyField")}</option>
-                  {options(studyFields)}
-                </Select>
-                <Select
-                  label={t("selection.specialization")}
-                  value={values.specialization}
-                  disabled={m.pending}
-                  onValueChange={(specialization) => setValues({ ...values, specialization })}
-                >
-                  <option value="">{t("selection.allSpecializations")}</option>
-                  {options(specializations)}
-                </Select>
-                <Input
-                  type="search"
-                  label={t("selection.search")}
-                  value={values.search}
-                  maxLength={100}
-                  disabled={m.pending}
-                  onChange={(event) => setValues({ ...values, search: event.target.value })}
-                />
-              </FormGrid>
-            </details>
+
+            <FormGrid layout="filters">
+              <Select
+                label={t("navigation.studyFields")}
+                value={values.studyField}
+                disabled={m.pending}
+                onValueChange={(studyField) => setValues({ ...values, studyField })}
+              >
+                <option value="">{t("filtered.anyStudyField")}</option>
+                {options(studyFields)}
+              </Select>
+              <Select
+                label={t("selection.specialization")}
+                value={values.specialization}
+                disabled={m.pending}
+                onValueChange={(specialization) => setValues({ ...values, specialization })}
+              >
+                <option value="">{t("selection.allSpecializations")}</option>
+                {options(specializations)}
+              </Select>
+              <Input
+                type="search"
+                label={t("selection.search")}
+                value={values.search}
+                maxLength={100}
+                disabled={m.pending}
+                onChange={(event) => setValues({ ...values, search: event.target.value })}
+              />
+            </FormGrid>
           </>
         ) : (
           <DetailSection title={values.name.trim()}>

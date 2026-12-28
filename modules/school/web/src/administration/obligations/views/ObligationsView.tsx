@@ -2,6 +2,7 @@ import type { ObligationRead } from "@bod/api-client";
 
 import {
   addDays,
+  Badge,
   Button,
   ChoiceGroup,
   CommandForm,
@@ -38,19 +39,12 @@ export function ObligationsView({ institution }: { institution: string }) {
   const query = useQuery(administrationQueries.obligations(institution));
   const [form, setForm] = useState<ObligationRead | "new" | null>(null);
   const [offset, setOffset] = useState(0);
-  if (form)
-    return (
-      <ObligationForm
-        institution={institution}
-        record={form === "new" ? undefined : form}
-        onClose={() => setForm(null)}
-      />
-    );
   const rows = query.data ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel stack>
       <PanelHeader
+        variant="page"
         title={t("admin.obligations")}
         description={t("admin.obligationsHint")}
         actions={<Button onClick={() => setForm("new")}>{t("admin.addObligation")}</Button>}
@@ -79,7 +73,7 @@ export function ObligationsView({ institution }: { institution: string }) {
                   {
                     key: "status",
                     label: t("admin.status"),
-                    value: t(`admin.obligation.${row.status}`),
+                    value: <Badge kind="status">{t(`admin.obligation.${row.status}`)}</Badge>,
                   },
                   { key: "code", label: t("admin.code"), value: row.code },
                   ...(row.deadline
@@ -111,6 +105,13 @@ export function ObligationsView({ institution }: { institution: string }) {
         </ul>
       )}
       <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      {form && (
+        <ObligationForm
+          institution={institution}
+          record={form === "new" ? undefined : form}
+          onClose={() => setForm(null)}
+        />
+      )}
     </Panel>
   );
 }
@@ -143,6 +144,7 @@ function ObligationForm({
   const proofRequired = values.status === "submitted" || values.status === "accepted";
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(record ? "admin.updateObligation" : "admin.addObligation")}
       values={values}

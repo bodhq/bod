@@ -277,7 +277,7 @@ it("preserves the submission and command identity when retrying an uncertain res
   await screen.findByText("Omluvenku se nepodařilo odeslat");
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   expect(screen.getByRole("checkbox", { name: /^Vybrat/ })).toBeChecked();
-  expect(screen.getByLabelText("Období absence")).toBeDisabled();
+  expect(screen.getByRole("button", { name: /^Období absence:/ })).toBeDisabled();
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   failure = null;
   await waitFor(() =>
@@ -326,13 +326,17 @@ it("confirms discarding a draft before switching children and never carries the 
 it("uses inclusive dates and keeps unconfirmed calendar changes out of requests", async () => {
   render(<OwnAttendance />, { wrapper });
   await screen.findByText("Počet hodin: 1");
-  await chooseRange(screen.getByLabelText("Období absence"), "2026-11-17", "2026-11-17");
+  await chooseRange(
+    screen.getByRole("button", { name: /^Období absence:/ }),
+    "2026-11-17",
+    "2026-11-17",
+  );
   await waitFor(() =>
     expect(attendanceCalls.at(-1)?.searchParams.get("date_to")).toBe("2026-11-18"),
   );
   expect(attendanceCalls.at(-1)?.searchParams.get("date_from")).toBe("2026-11-17");
   const count = attendanceCalls.length;
-  fireEvent.click(screen.getByLabelText("Období absence"));
+  fireEvent.click(screen.getByRole("button", { name: /^Období absence:/ }));
   expect(attendanceCalls).toHaveLength(count);
   fireEvent.click(screen.getByRole("button", { name: "Zavřít kalendář", exact: true }));
   expect(attendanceCalls).toHaveLength(count);
@@ -363,7 +367,7 @@ it("limits a batch explicitly and shows unknown duration without inventing minut
       .filter((box) => (box as HTMLInputElement).checked),
   ).toHaveLength(101);
   expect(screen.queryByText(/Součet minut je nezahrnuje/)).toBeNull();
-  expect(screen.getAllByText(/délka neuvedena/)).toHaveLength(101);
+  expect(screen.getAllByText(/Délka neuvedena/)).toHaveLength(101);
 }, 15_000); // plna sada 101 radku bezi v CI i pod coverage
 
 it("shows a read-only guardian the context without offering submission", async () => {

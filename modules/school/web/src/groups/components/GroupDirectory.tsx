@@ -8,11 +8,10 @@ import {
   MoreRows,
   PAGE_SIZE,
   PaneItem,
-  PanelToolbar,
   SelectionList,
   textMatcher,
   useTranslation,
-  ValueGroup,
+  ValueText,
 } from "@bod/core";
 import { School, UsersRound } from "lucide-react";
 import { useRef, useState } from "react";
@@ -39,10 +38,9 @@ export function GroupDirectory({
   );
   return (
     <>
-      <PanelToolbar>
+      <div className="ui-pane-filters">
         <Input
           type="search"
-          fieldWidth="standard"
           data-pane-focus
           aria-label={t("groups.find")}
           placeholder={t("groups.find")}
@@ -54,8 +52,7 @@ export function GroupDirectory({
         />
         <ChoiceGroup
           variant="filter"
-          stretch
-          layout="scroll"
+          layout="grid"
           label={t("groups.kind")}
           value={kind}
           onChange={(value) => {
@@ -68,7 +65,7 @@ export function GroupDirectory({
             { value: "custom", label: t("groups.custom") },
           ]}
         />
-      </PanelToolbar>
+      </div>
       {visible.length ? (
         <>
           <SelectionList ref={list} aria-label={t("groups.all")}>
@@ -79,19 +76,21 @@ export function GroupDirectory({
                   key={item.id}
                   title={item.name}
                   leading={<Icon size={16} aria-hidden="true" />}
-                  selected={selected === item.id}
-                  onSelect={() => onSelect(item.id)}
-                >
-                  <ValueGroup>
-                    {!item.wholeClass &&
-                      item.label !== item.name &&
-                      !item.name.startsWith(`${item.source} `) && <span>{item.source}</span>}
-                    <span>
+                  trailing={
+                    <ValueText>
                       {item.count === undefined
                         ? t("groups.unknown")
                         : t("groups.studentsCount", { count: item.count })}
-                    </span>
-                  </ValueGroup>
+                    </ValueText>
+                  }
+                  selected={selected === item.id}
+                  onSelect={() => onSelect(item.id)}
+                >
+                  {!item.wholeClass &&
+                    item.label !== item.name &&
+                    !item.name.startsWith(`${item.source} `) && (
+                      <ValueText>{item.source}</ValueText>
+                    )}
                 </PaneItem>
               );
             })}

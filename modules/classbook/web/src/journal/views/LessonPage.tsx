@@ -1,12 +1,13 @@
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   Button,
   CancelButton,
   DateText,
+  DetailSection,
   DisclosureSummary,
   ErrorState,
-  Link,
   LoadingState,
   NavigationButton,
   NavigationLink,
@@ -160,15 +161,10 @@ export function LessonPage({
             {!own && teacherName && (
               <ValueText kind="person">{t("journal.taughtBy", { name: teacherName })}</ValueText>
             )}
-            <ValueText emphasis tone={signed ? "success" : "neutral"}>
+            <Badge kind="status" tone={signed ? "success" : "neutral"}>
               {status}
-              {signed && current.signed_at && (
-                <>
-                  {" "}
-                  <DateText value={current.signed_at} label={status} />
-                </>
-              )}
-            </ValueText>
+            </Badge>
+            {signed && current.signed_at && <DateText value={current.signed_at} label={status} />}
           </ValueGroup>
         }
       />
@@ -316,13 +312,13 @@ export function LessonPage({
             )}
           {(writable || canCorrectAsManager) && (
             <div>
-              <NavigationButton
-                size="default"
+              <Button
+                variant="secondary"
                 disabled={busy || dirty}
                 onClick={() => (writable ? setOpen(true) : setAdminEditor(true))}
               >
                 {t(signed ? "copy.correctLessonRecord" : "copy.editRecord")}
-              </NavigationButton>
+              </Button>
             </div>
           )}
           {attendanceWritable && !writable ? (
@@ -365,8 +361,7 @@ export function LessonPage({
         <LinkLessonButton entry={current} disabled={busy || dirty} onLinked={setPersisted} />
       )}
       {current && (canDiscard || can("audit.read")) && (
-        <details>
-          <DisclosureSummary tabIndex={0}>{t("copy.otherLessonActions")}</DisclosureSummary>
+        <DetailSection title={t("copy.otherLessonActions")}>
           <div className="flex flex-wrap gap-2">
             {canDiscard && (
               <Button
@@ -387,15 +382,14 @@ export function LessonPage({
               </Button>
             )}
             {can("audit.read") && (
-              <Link
-                className="ui-link inline-flex min-h-11 items-center font-semibold"
+              <NavigationLink
                 href={`/app/settings/access?section=audit&entity=classbook_entries&record=${current.id}`}
               >
                 {t("copy.changeHistoryOfThisLesson")}
-              </Link>
+              </NavigationLink>
             )}
           </div>
-        </details>
+        </DetailSection>
       )}
       {current && can("classbook.manage") && (
         <details onToggle={(event) => setAdminOpen(event.currentTarget.open)}>

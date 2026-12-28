@@ -1,6 +1,6 @@
 import type { AttendanceView } from "./attendance";
 
-import { formatLocale, i18n as moduleI18n, schoolDay } from "@bod/core";
+import { formatLocale, i18n as moduleI18n, schoolDay, standaloneLabel } from "@bod/core";
 
 export type AttendanceGrouping = "subjects" | "days";
 
@@ -74,10 +74,16 @@ export function groupAttendance(
           grouping === "subjects"
             ? record.subject_name
             : day
-              ? new Date(`${day}T12:00:00Z`).toLocaleDateString(formatLocale(moduleI18n.language), {
-                  timeZone: "UTC",
-                  weekday: "long",
-                })
+              ? standaloneLabel(
+                  new Date(`${day}T12:00:00Z`).toLocaleDateString(
+                    formatLocale(moduleI18n.language),
+                    {
+                      timeZone: "UTC",
+                      weekday: "long",
+                    },
+                  ),
+                  moduleI18n.language,
+                )
               : moduleI18n.t("classbook:copy.dateNotProvided"),
         date: grouping === "days" ? day : undefined,
         records: [],

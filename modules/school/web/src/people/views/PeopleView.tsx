@@ -1,6 +1,7 @@
 import type { PersonChoice, PersonRead, PersonRoleRead, RoleChanges } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
@@ -185,10 +186,12 @@ export function PeopleView() {
                   {roles
                     .filter((role) => row.school_roles.includes(role))
                     .map((role) => (
-                      <ValueText key={role}>{t(`people.${role}` as const)}</ValueText>
+                      <Badge kind="role" key={role}>
+                        {t(`people.${role}` as const)}
+                      </Badge>
                     ))}
                   {(!row.is_active || row.account_status) && (
-                    <ValueText>
+                    <Badge kind="status">
                       {t(
                         !row.is_active || row.account_status === "inactive"
                           ? "people.inactive"
@@ -198,7 +201,7 @@ export function PeopleView() {
                               ? "people.noAccount"
                               : "people.account",
                       )}
-                    </ValueText>
+                    </Badge>
                   )}
                   <PersonCode code={row.record_code} />
                 </ValueGroup>

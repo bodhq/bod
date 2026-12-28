@@ -2,6 +2,7 @@ import type { CorrectionRead, FieldRead, MyRecord } from "@bod/api-client";
 
 import {
   Button,
+  CancelButton,
   Checkbox,
   ContentColumns,
   EmptyState,
@@ -238,9 +239,9 @@ function ReportForm({
       )}
       <CommandError error={command.error} />
       <div className="page-actions">
-        <Button variant="secondary" disabled={command.isPending} onClick={close}>
+        <CancelButton disabled={command.isPending} onClick={close}>
           {t("correction.cancel")}
-        </Button>
+        </CancelButton>
         <Button
           tone={withdrawing ? "danger" : undefined}
           disabled={command.isPending || (!!proposal && !complete(proposal))}

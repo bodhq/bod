@@ -4,6 +4,7 @@ import {
   ActionList,
   BackButton,
   Button,
+  ButtonLink,
   CreateButton,
   Dialog,
   EmptyState,
@@ -83,7 +84,9 @@ export function PlanningGroups({
       <Panel stack>
         {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
         {data.loading ? (
-          <LoadingState>{moduleI18n.t("school:copy.loadingGroupMembership")}</LoadingState>
+          <LoadingState layout="list">
+            {moduleI18n.t("school:copy.loadingGroupMembership")}
+          </LoadingState>
         ) : (
           <ErrorState
             title={moduleI18n.t("school:copy.groupMembershipIsIncomplete")}
@@ -150,17 +153,19 @@ export function PlanningGroups({
   const createButton = <CreateButton onClick={open}>{t("copy.newGroup")}</CreateButton>;
   return (
     <section className="ui-stack" data-compact={!filters || undefined}>
-      {filters && (
-        <Panel>
-          <PanelHeader variant="page" title={t("navigation.groups")} actions={createButton} />
-          <PanelToolbar compact>{filters}</PanelToolbar>
-        </Panel>
-      )}
-      {!classes.length && (
+      <Panel>
+        <PanelHeader variant="page" title={t("navigation.groups")} actions={createButton} />
+        {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
+      </Panel>
+      {!classes.length && !groups.length && (
         <EmptyState
           title={t("groups.needClass", { year: scope.interval.label })}
           description={t("groups.classHint")}
-          action={openClasses}
+          action={
+            <ButtonLink variant="secondary" href={`/app/school?${query}`}>
+              {t("groups.openClasses")}
+            </ButtonLink>
+          }
         />
       )}
       {!students.allowed && <p>{t("filtered.manualAccess")}</p>}
@@ -177,7 +182,6 @@ export function PlanningGroups({
           detailKey={String(selected?.id ?? "")}
           navigation={
             <Panel stack="compact">
-              {!filters && createButton}
               <GroupDirectory
                 key={String(scope.defaults.school_year_id)}
                 entries={studio.directory}
@@ -203,10 +207,7 @@ export function PlanningGroups({
           </Stack>
         </MasterDetail>
       ) : (
-        <Panel stack>
-          {!filters && createButton}
-          {empty}
-        </Panel>
+        <Panel stack>{empty}</Panel>
       )}
       <Dialog
         open={adding && creationMethod === "choose"}

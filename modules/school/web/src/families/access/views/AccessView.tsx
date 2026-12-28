@@ -4,6 +4,7 @@ import type { Row } from "@bod/core";
 import {
   AsyncList,
   addDays,
+  Badge,
   Button,
   Checkbox,
   DateText,
@@ -197,8 +198,14 @@ export function FamilyAccessView({
                       {
                         key: "state",
                         label: t("familyAccess.status"),
-                        value: t(
-                          item.data.revoked_at ? "familyAccess.revoked" : "familyAccess.unrevoked",
+                        value: (
+                          <Badge kind="status">
+                            {t(
+                              item.data.revoked_at
+                                ? "familyAccess.revoked"
+                                : "familyAccess.unrevoked",
+                            )}
+                          </Badge>
                         ),
                       },
                       {

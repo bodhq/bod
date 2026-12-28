@@ -1,6 +1,7 @@
 import {
   AsyncList,
   addDays,
+  Badge,
   Button,
   CommandForm,
   DataTable,
@@ -10,6 +11,7 @@ import {
   Dialog,
   dateLabel,
   EmptyState,
+  FormGrid,
   LoadMore,
   MoreRows,
   NavigationButton,
@@ -63,15 +65,17 @@ function SnapshotList() {
           </Button>
         }
       />
-      <RecordPicker
-        resource="teaching_groups"
-        label={t("snapshots.group")}
-        value={[group].filter(Boolean)}
-        filter={(row) => row.school_year_id === scope?.defaults.school_year_id}
-        onChange={(ids) => {
-          setGroup(ids[0] ?? "");
-        }}
-      />
+      <FormGrid layout="filters">
+        <RecordPicker
+          resource="teaching_groups"
+          label={t("snapshots.group")}
+          value={[group].filter(Boolean)}
+          filter={(row) => row.school_year_id === scope?.defaults.school_year_id}
+          onChange={(ids) => {
+            setGroup(ids[0] ?? "");
+          }}
+        />
+      </FormGrid>
       {!group ? (
         <EmptyState title={t("snapshots.choose")} />
       ) : (
@@ -238,7 +242,11 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
             {
               key: "status",
               label: t("delegations.status"),
-              render: (row) => t(row.status === "signed" ? "snapshots.signed" : "snapshots.draft"),
+              render: (row) => (
+                <Badge kind="status" variant="plain">
+                  {t(row.status === "signed" ? "snapshots.signed" : "snapshots.draft")}
+                </Badge>
+              ),
             },
           ]}
         />

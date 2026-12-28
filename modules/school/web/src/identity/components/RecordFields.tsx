@@ -1,7 +1,7 @@
 import type { CorrectionRead, FieldRead, IdentityValueWritable } from "@bod/api-client";
 import type { Field } from "../api";
 
-import { ChoiceGroup, DateText, Input, Stack, useTranslation, ValueText } from "@bod/core";
+import { Badge, ChoiceGroup, DateText, Input, Stack, useTranslation } from "@bod/core";
 
 import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 
@@ -104,7 +104,7 @@ export function RequestSummary({ item }: { item: CorrectionRead }) {
   return (
     <>
       <p>
-        <ValueText emphasis>{t(`correction.status.${item.status}`)}</ValueText>
+        <Badge kind="status">{t(`correction.status.${item.status}`)}</Badge>
         {item.reason && item.reason !== item.status && (
           <span> {t(`correction.reason.${item.reason}`)}</span>
         )}

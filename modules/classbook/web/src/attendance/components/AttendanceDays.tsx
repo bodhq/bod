@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { DayPages, dateLabel, NavigationButton, useTranslation } from "@bod/core";
+import { DayPages, dateLabel, GroupCheckbox, useTranslation } from "@bod/core";
 
 import { lessonLimit } from "../lesson-selection";
 
@@ -20,18 +20,18 @@ export function LessonSelection({
   label: string;
   clearLabel: string;
 }) {
-  const all = ids.every((id) => selected.includes(id));
+  const all = ids.length > 0 && ids.every((id) => selected.includes(id));
   const next = all
     ? selected.filter((id) => !ids.includes(id))
     : [...new Set([...selected, ...ids])];
   return (
-    <NavigationButton
-      size="default"
-      disabled={disabled || (!all && next.length > lessonLimit)}
-      onClick={() => onChange(next)}
-    >
-      {all ? clearLabel : label}
-    </NavigationButton>
+    <GroupCheckbox
+      checked={all}
+      some={ids.some((id) => selected.includes(id))}
+      label={all ? clearLabel : label}
+      disabled={disabled || !ids.length || (!all && next.length > lessonLimit)}
+      onChange={() => onChange(next)}
+    />
   );
 }
 

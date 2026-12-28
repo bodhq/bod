@@ -6,19 +6,19 @@ import {
   DataTable,
   DetailSection,
   EmptyState,
-  Inline,
   Input,
   LoadingState,
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   rowLabel,
   Select,
   textMatcher,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { ArrowRight, Columns2, ListChecks, Users } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 
 import { CandidateRoster } from "../inspection/components/CandidateRoster";
@@ -42,8 +42,11 @@ export function GroupRelations({
   const { t } = useTranslation("school");
   const { selected, memberIds, directory, context, students, scope } = model;
   const [view, setView] = useState("members");
+  const [term, setTerm] = useState("");
   if (!selected) return null;
   const id = String(selected.id);
+  const editable =
+    selected.membership_mode === "explicit" && students.allowed && context.membershipAvailable;
   const entry = directory.find((item) => item.id === id);
   return (
     <Panel stack="compact">
@@ -51,67 +54,67 @@ export function GroupRelations({
         title={entry?.name ?? rowLabel(selected)}
         description={
           context.membershipAvailable
-            ? [entry?.source, t("groups.membersPeriod", { year: scope?.interval.label ?? "" })]
+            ? [
+                entry?.source,
+                t("groups.studentsCount", { count: memberIds.length }),
+                scope?.interval.label,
+              ]
                 .filter(Boolean)
                 .join(", ")
             : t("relations.unverified")
         }
         actions={
-          onOpenLoads && (
-            <NavigationButton size="default" onClick={() => onOpenLoads(id)}>
-              {t("groups.loads")}
-              <ArrowRight size={16} aria-hidden="true" />
-            </NavigationButton>
+          (editable || onOpenLoads) && (
+            <>
+              {editable && (
+                <EditMembership
+                  group={id}
+                  name={rowLabel(selected)}
+                  context={context}
+                  students={students}
+                />
+              )}
+              {onOpenLoads && (
+                <NavigationButton size="default" onClick={() => onOpenLoads(id)}>
+                  {t("groups.loads")}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </NavigationButton>
+              )}
+            </>
           )
         }
       />
-      <Inline spread>
-        <ChoiceGroup
-          variant="filter"
-          layout="wrap"
-          stretch={false}
-          label={t("groups.detail")}
-          value={view}
-          onChange={setView}
-          options={[
-            {
-              value: "members",
-              label: context.membershipAvailable
-                ? t("roster.count", { count: memberIds.length })
-                : t("groups.students"),
-              icon: <Users size={16} aria-hidden="true" />,
-            },
-            {
-              value: "compare",
-              label: t("groups.compare"),
-              icon: <Columns2 size={16} aria-hidden="true" />,
-            },
-            {
-              value: "review",
-              label: t("groups.review"),
-              icon: <ListChecks size={16} aria-hidden="true" />,
-            },
-          ]}
-        />
-        {view === "members" &&
-          selected.membership_mode === "explicit" &&
-          students.allowed &&
-          context.membershipAvailable && (
-            <EditMembership
-              group={id}
-              name={rowLabel(selected)}
-              context={context}
-              students={students}
-            />
-          )}
-      </Inline>
+      <div className="ui-view-filters">
+        <PanelToolbar>
+          <ChoiceGroup
+            variant="filter"
+            layout="grid"
+            stretch
+            label={t("groups.detail")}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "members", label: t("groups.students") },
+              { value: "compare", label: t("groups.compare") },
+              { value: "review", label: t("groups.review") },
+            ]}
+          />
+          {view === "members" &&
+            context.membershipAvailable &&
+            students.allowed &&
+            !students.error &&
+            memberIds.length > 0 && <StudentSearch term={term} onChange={setTerm} />}
+        </PanelToolbar>
+      </div>
       {!!selected.division_id && (
         <DivisionCompleteness division={String(selected.division_id)} summary={view !== "review"} />
       )}
       {view === "review" ? (
         <CandidateRoster group={selected} />
       ) : view === "members" ? (
-        context.membershipAvailable && <GroupStudents students={students} ids={memberIds} />
+        context.membershipAvailable && (
+          <GroupStudents students={students} ids={memberIds} term={term} />
+        )
       ) : context.membershipAvailable ? (
         <GroupComparison model={model} id={id} />
       ) : (
@@ -164,20 +167,50 @@ function GroupComparison({ model, id }: { model: Model; id: string }) {
         </ValueText>
       )}
       {target && target.shared.length > 0 && (
-        <GroupStudents key={target.id} ids={target.shared} students={model.students} />
+        <SharedRoster key={target.id} ids={target.shared} students={model.students} />
       )}
     </DetailSection>
   );
 }
 
-function GroupStudents({ students, ids }: { students: Model["students"]; ids: string[] }) {
-  const { t, i18n } = useTranslation("school");
+function StudentSearch({ term, onChange }: { term: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation("school");
+  return (
+    <Input
+      type="search"
+      fieldWidth="standard"
+      aria-label={t("selection.search")}
+      placeholder={t("selection.search")}
+      title={t("selection.studentSearch")}
+      value={term}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+type RosterProps = { students: Model["students"]; ids: string[] };
+
+function SharedRoster({ students, ids }: RosterProps) {
   const [term, setTerm] = useState("");
+  return (
+    <>
+      {students.allowed && !students.error && (
+        <PanelToolbar>
+          <StudentSearch term={term} onChange={setTerm} />
+        </PanelToolbar>
+      )}
+      <GroupStudents students={students} ids={ids} term={term} />
+    </>
+  );
+}
+
+function GroupStudents({ students, ids, term }: RosterProps & { term: string }) {
+  const { t, i18n } = useTranslation("school");
   if (!ids.length) return <EmptyState title={t("relations.empty")} />;
   if (!students.allowed) return <p>{t("groups.unavailableNames")}</p>;
   if (students.error) return null;
   if (!students.ready && !students.roster.size)
-    return <LoadingState>{t("copy.loadingGroupMembership")}</LoadingState>;
+    return <LoadingState layout="list">{t("copy.loadingGroupMembership")}</LoadingState>;
   const matches = textMatcher(term, "words");
   const rows = ids
     .map((id) => {
@@ -192,13 +225,6 @@ function GroupStudents({ students, ids }: { students: Model["students"]; ids: st
     .sort((a, b) => a.name.localeCompare(b.name, i18n.resolvedLanguage));
   return (
     <>
-      <Input
-        type="search"
-        aria-label={t("selection.search")}
-        placeholder={t("selection.studentSearch")}
-        value={term}
-        onChange={(event) => setTerm(event.target.value)}
-      />
       {rows.length ? (
         <DataTable
           label={t("groups.students")}
@@ -206,7 +232,7 @@ function GroupStudents({ students, ids }: { students: Model["students"]; ids: st
           getKey={(row) => row.id}
           columns={[
             { key: "name", label: t("selection.student"), render: (row) => row.name },
-            ...(rows.some((row) => row.identifier)
+            ...(ids.some((id) => students.roster.get(id)?.identifier)
               ? [
                   {
                     key: "identifier",

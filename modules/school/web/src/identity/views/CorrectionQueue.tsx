@@ -71,7 +71,11 @@ export function CorrectionQueue({ student }: { student?: string }) {
     );
   return (
     <Panel stack>
-      <PanelHeader title={t("correction.queue")} description={t("correction.queueHint")} />
+      <PanelHeader
+        variant={student ? "section" : "page"}
+        title={t("correction.queue")}
+        description={t("correction.queueHint")}
+      />
       <PanelToolbar>
         <Select
           label={t("correction.status")}

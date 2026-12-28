@@ -1,4 +1,5 @@
 import {
+  Badge,
   CancelButton,
   DisclosureSummary,
   dateLabel,
@@ -137,7 +138,7 @@ export function OwnAttendance({
                 {(row) => (
                   <>
                     <ValueGroup>
-                      <ValueText>{valueLabels[row.status]}</ValueText>
+                      <Badge kind="status">{valueLabels[row.status]}</Badge>
                       <ValueText>
                         {row.absence_minutes == null
                           ? t("copy.durationUnavailable")

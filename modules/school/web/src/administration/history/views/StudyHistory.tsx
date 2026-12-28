@@ -1,6 +1,8 @@
 import type { StudyEventRead } from "@bod/api-client";
 
 import {
+  Badge,
+  Button,
   Checkbox,
   CommandForm,
   DatePicker,
@@ -73,27 +75,13 @@ export function StudyHistory({
     includeSuperseded &&
     rows.every((row) => row.student_id === student && row.institution_id === institution);
   const draft = prefill && events.includes(prefill) ? prefill : undefined;
-  if ((form || draft) && student)
-    return (
-      <StudyEventForm
-        student={student}
-        institution={institution}
-        previous={form && form !== "new" ? form : undefined}
-        initial={draft}
-        blocked={!!draft && (!ready || compareEvents([draft], rows)[0] !== "missing")}
-        onClose={() => {
-          setForm(null);
-          prepare(undefined);
-        }}
-        onSaved={review?.onSaved}
-      />
-    );
   const links = studyLinks(rows, student, institution, complete);
   const related = rows.filter((row) => review?.events.has(row.id) && !row.superseded);
   const missing = (review?.events.size ?? 0) - related.length;
   return (
     <Panel stack>
       <PanelHeader
+        variant="page"
         title={t("admin.studyHistory")}
         description={t("admin.studyHint")}
         actions={
@@ -104,9 +92,7 @@ export function StudyHistory({
               </NavigationButton>
             )}
             {student && query.isSuccess && (
-              <NavigationButton size="default" onClick={() => setForm("new")}>
-                {t("admin.addStudyEvent")}
-              </NavigationButton>
+              <Button onClick={() => setForm("new")}>{t("admin.addStudyEvent")}</Button>
             )}
           </>
         }
@@ -180,16 +166,16 @@ export function StudyHistory({
                         {t("review.relatedEvent")}
                       </ValueText>
                     )}
-                    <ValueText emphasis tone={row.superseded ? "neutral" : "success"}>
+                    <Badge kind="status" tone={row.superseded ? "neutral" : "success"}>
                       {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
-                    </ValueText>
+                    </Badge>
                   </>
                 }
                 actions={
                   !row.superseded && (
-                    <NavigationButton size="default" onClick={() => setForm(row)}>
+                    <Button variant="secondary" onClick={() => setForm(row)}>
                       {t("admin.correctEvent")}
-                    </NavigationButton>
+                    </Button>
                   )
                 }
               >
@@ -261,6 +247,20 @@ export function StudyHistory({
         </ul>
       )}
       {student && query.isSuccess && <LoadMore {...query.continuation} />}
+      {(form || draft) && student && (
+        <StudyEventForm
+          student={student}
+          institution={institution}
+          previous={form && form !== "new" ? form : undefined}
+          initial={draft}
+          blocked={!!draft && (!ready || compareEvents([draft], rows)[0] !== "missing")}
+          onClose={() => {
+            setForm(null);
+            prepare(undefined);
+          }}
+          onSaved={review?.onSaved}
+        />
+      )}
     </Panel>
   );
 }
@@ -296,6 +296,7 @@ function StudyEventForm({
   });
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(previous ? "admin.correctEvent" : "admin.addStudyEvent")}
       values={values}

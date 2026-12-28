@@ -1,6 +1,6 @@
 import type { AttendanceReviewRead, OwnAttendanceRead } from "@bod/api-client";
 
-import { DateText, DetailList, Stack, useTranslation, ValueGroup, ValueText } from "@bod/core";
+import { Badge, DateText, DetailList, Stack, useTranslation, ValueGroup } from "@bod/core";
 
 type DeadlineRecord = Pick<
   OwnAttendanceRead,
@@ -62,12 +62,26 @@ export function DeadlineSignals({ record }: { record: DeadlineRecord }) {
   const { t } = useTranslation("classbook");
   return (
     <>
-      {record.deadline_passed && <ValueText tone="warning">{t("deadline.overdue")}</ValueText>}
-      {record.submitted_after_deadline && (
-        <ValueText tone="warning">{t("deadline.late_submission")}</ValueText>
+      {record.deadline_passed && (
+        <Badge kind="status" tone="warning">
+          {t("deadline.overdue")}
+        </Badge>
       )}
-      {record.reminder_due && <ValueText tone="warning">{t("deadline.reminder_due")}</ValueText>}
-      {record.escalation_due && <ValueText tone="danger">{t("deadline.escalation_due")}</ValueText>}
+      {record.submitted_after_deadline && (
+        <Badge kind="status" tone="warning">
+          {t("deadline.late_submission")}
+        </Badge>
+      )}
+      {record.reminder_due && (
+        <Badge kind="status" tone="warning">
+          {t("deadline.reminder_due")}
+        </Badge>
+      )}
+      {record.escalation_due && (
+        <Badge kind="status" tone="danger">
+          {t("deadline.escalation_due")}
+        </Badge>
+      )}
     </>
   );
 }

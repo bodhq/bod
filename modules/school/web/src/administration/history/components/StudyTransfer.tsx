@@ -1,6 +1,7 @@
 import type { StudyEventRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   DateText,
   DetailList,
@@ -8,11 +9,9 @@ import {
   downloadText,
   ErrorState,
   Input,
-  NavigationButton,
   RecordRow,
   Stack,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -200,7 +199,8 @@ export function StudyTransfer({
                         }
                         metadata={
                           result ? (
-                            <ValueText
+                            <Badge
+                              kind="status"
                               tone={
                                 result.status === "existing" || save.isSuccess
                                   ? "success"
@@ -212,10 +212,11 @@ export function StudyTransfer({
                               {t(
                                 `importPlan.${save.isSuccess && result.status === "new" ? "created" : result.status}`,
                               )}
-                            </ValueText>
+                            </Badge>
                           ) : (
                             state && (
-                              <ValueText
+                              <Badge
+                                kind="status"
                                 tone={
                                   state === "present"
                                     ? "success"
@@ -225,7 +226,7 @@ export function StudyTransfer({
                                 }
                               >
                                 {t(`transfer.${state}`)}
-                              </ValueText>
+                              </Badge>
                             )
                           )
                         }
@@ -233,9 +234,9 @@ export function StudyTransfer({
                           !plan &&
                           !busy &&
                           state === "missing" && (
-                            <NavigationButton size="default" onClick={() => prepare(item)}>
+                            <Button variant="secondary" onClick={() => prepare(item)}>
                               {t("transfer.prepare")}
-                            </NavigationButton>
+                            </Button>
                           )
                         }
                       >

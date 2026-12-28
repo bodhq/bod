@@ -31,12 +31,14 @@ export function SchoolYearScope({
   fallback,
   compact = false,
   inline = false,
+  showLabel = !compact || inline,
   beforeChange,
   source,
 }: {
   children: ReactNode | ((selector: ReactNode) => ReactNode);
   compact?: boolean;
   inline?: boolean;
+  showLabel?: boolean;
   fallback?: ReactNode;
   beforeChange?: (action: () => void) => void;
   source?: { key: string; load: (signal: AbortSignal) => Promise<Row[]> };
@@ -94,7 +96,7 @@ export function SchoolYearScope({
     <>
       <Select
         fieldWidth={compact ? "short" : "standard"}
-        label={compact && !inline ? undefined : t("scope.year")}
+        label={showLabel ? t("scope.year") : undefined}
         aria-label={t("scope.year")}
         value={String(year.id)}
         continuation={years.continuation.hasMore ? years.continuation : undefined}

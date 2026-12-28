@@ -12,6 +12,7 @@ import {
   FormGrid,
   Input,
   LoadingState,
+  NavigationButton,
   NavigationLink,
   Panel,
   PanelHeader,
@@ -54,9 +55,9 @@ export function PersonDetails({
   const account = useAccountIdentity(person?.redirected_to_id ? "" : (person?.account_id ?? ""));
   if (id === "new") return <PersonForm {...props} />;
   const back = (
-    <Button variant="secondary" onClick={props.close}>
+    <NavigationButton size="default" onClick={props.close}>
       {t("people.all")}
-    </Button>
+    </NavigationButton>
   );
   if (!person || query.error || person.redirected_to_id)
     return (
@@ -224,10 +225,20 @@ export function PersonDetails({
       )}
       <DetailSection title={t("people.contactDetails")}>
         <DetailList
-          layout="columns"
+          layout="rows"
           items={[
-            { key: "email", label: t("people.email"), value: person.email || t("people.blank") },
-            { key: "phone", label: t("people.phone"), value: person.phone || t("people.blank") },
+            {
+              key: "email",
+              kind: "email" as const,
+              label: t("people.email"),
+              value: person.email || t("people.blank"),
+            },
+            {
+              key: "phone",
+              kind: "phone" as const,
+              label: t("people.phone"),
+              value: person.phone || t("people.blank"),
+            },
           ]}
         />
       </DetailSection>

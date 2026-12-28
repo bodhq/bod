@@ -18,6 +18,8 @@ export const definition: ModuleDefinition = {
   },
   loading: ClassbookLoadingView,
   navigation: {
+    sections: (can, role) =>
+      classbookViews(can, role).map(({ id, title }) => ({ title, query: { view: id } })),
     get title() {
       return moduleI18n.t("classbook:copy.classRegister");
     },

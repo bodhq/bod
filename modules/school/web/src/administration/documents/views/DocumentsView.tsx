@@ -36,21 +36,12 @@ export function DocumentsView({ institution }: { institution: string }) {
     { kind: "version" | "approval"; record: DocumentRead } | "new" | null
   >(null);
   const [offset, setOffset] = useState(0);
-  if (form && form !== "new" && form.kind === "approval")
-    return <ApprovalForm document={form.record} onClose={() => setForm(null)} />;
-  if (form)
-    return (
-      <DocumentForm
-        institution={institution}
-        previous={form === "new" ? undefined : form.record}
-        onClose={() => setForm(null)}
-      />
-    );
   const rows = query.data ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel stack>
       <PanelHeader
+        variant="page"
         title={t("admin.documents")}
         description={t("admin.documentsHint")}
         actions={<Button onClick={() => setForm("new")}>{t("admin.addDocument")}</Button>}
@@ -76,7 +67,10 @@ export function DocumentsView({ institution }: { institution: string }) {
                     {t("admin.newVersion")}
                   </Button>
                   {!row.approval_id && (
-                    <Button onClick={() => setForm({ kind: "approval", record: row })}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setForm({ kind: "approval", record: row })}
+                    >
                       {t("admin.approve")}
                     </Button>
                   )}
@@ -116,6 +110,17 @@ export function DocumentsView({ institution }: { institution: string }) {
         </ul>
       )}
       <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      {form && form !== "new" && form.kind === "approval" ? (
+        <ApprovalForm document={form.record} onClose={() => setForm(null)} />
+      ) : (
+        form && (
+          <DocumentForm
+            institution={institution}
+            previous={form === "new" ? undefined : form.record}
+            onClose={() => setForm(null)}
+          />
+        )
+      )}
     </Panel>
   );
 }
@@ -144,6 +149,7 @@ function DocumentForm({
   });
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(previous ? "admin.newVersion" : "admin.addDocument")}
       values={values}
@@ -242,6 +248,7 @@ function ApprovalForm({ document, onClose }: { document: DocumentRead; onClose: 
   const [note, setNote] = useState("");
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("admin.approve")}
       values={note}

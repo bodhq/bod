@@ -40,11 +40,10 @@ export function IncidentsView() {
   const query = useQuery(administrationQueries.incidents(kind));
   const rows = query.data ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
-  if (form === "new") return <IncidentForm kind={kind} onClose={() => setForm(null)} />;
-  if (form) return <AssessmentForm incident={form} onClose={() => setForm(null)} />;
   return (
     <Panel stack>
       <PanelHeader
+        variant="page"
         title={t("admin.incidents")}
         description={t("admin.incidentsHint")}
         actions={<Button onClick={() => setForm("new")}>{t("admin.addIncident")}</Button>}
@@ -111,6 +110,11 @@ export function IncidentsView() {
         </ul>
       )}
       <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      {form === "new" ? (
+        <IncidentForm kind={kind} onClose={() => setForm(null)} />
+      ) : (
+        form && <AssessmentForm incident={form} onClose={() => setForm(null)} />
+      )}
     </Panel>
   );
 }
@@ -130,6 +134,7 @@ function IncidentForm({ kind, onClose }: { kind: "student" | "employee"; onClose
   const validTime = !!time && Date.parse(time) <= Date.now();
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("admin.addIncident")}
       values={values}
@@ -195,6 +200,7 @@ function AssessmentForm({ incident, onClose }: { incident: IncidentRead; onClose
   const [reason, setReason] = useState("");
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("admin.assess")}
       values={{ assessment, reason }}

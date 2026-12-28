@@ -4,6 +4,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  NavigationButton,
   RecordRow,
   Stack,
   usePagedRows,
@@ -57,14 +58,9 @@ export function RecentImports() {
   return (
     <Stack>
       <div>
-        <Button
-          type="button"
-          variant="secondary"
-          aria-expanded={open}
-          onClick={() => toggle(!open)}
-        >
+        <NavigationButton size="default" aria-expanded={open} onClick={() => toggle(!open)}>
           {t("import.recent")}
-        </Button>
+        </NavigationButton>
       </div>
       {open &&
         (query.isError ? (
@@ -80,15 +76,13 @@ export function RecentImports() {
                   key={item.id}
                   title={<DateText value={item.created_at} includeTime />}
                   actions={
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
+                    <NavigationButton
+                      size="default"
                       aria-expanded={item.id === id}
                       onClick={() => select(item.id === id ? "" : item.id)}
                     >
                       {t("import.summary")}
-                    </Button>
+                    </NavigationButton>
                   }
                 >
                   {statusLabel(

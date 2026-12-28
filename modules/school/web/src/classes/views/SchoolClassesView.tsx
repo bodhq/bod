@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 
 import {
   BackButton,
-  Button,
   ClearFiltersButton,
   EmptyState,
   ErrorState,
+  LoadingState,
   NavigationLink,
   Panel,
   PanelHeader,
@@ -13,7 +13,6 @@ import {
   RecordDialog,
   RowActions,
   rowLabel,
-  Skeleton,
   Stack,
   SupportingText,
   usePermissions,
@@ -135,37 +134,32 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
           )}
         </ClassDirectoryPanel>
       )}
-      {model.editor &&
-        (model.canAssignTeachers && model.teachersQuery.isPending ? (
-          <Panel>
-            <Skeleton variant="control" />
-          </Panel>
-        ) : model.teachersQuery.isError ? (
-          <Panel>
-            <ErrorState
-              error={model.teachersQuery.error}
-              onRetry={() => model.teachersQuery.refetch()}
-            />
-            <Button variant="secondary" onClick={() => model.setEditor(null)}>
-              {t("classes.cancel")}
-            </Button>
-          </Panel>
-        ) : (
-          <RecordDialog
-            title={t(model.editor.id ? "classes.edit" : "classes.create")}
-            description={t("classes.formHint")}
-            fields={model.fields}
-            initial={model.editor}
-            editing={!!model.editor.id}
-            onSave={model.save}
-            onClose={() => model.setEditor(null)}
-            label={t(model.editor.id ? "classes.save" : "classes.createAndContinue")}
-          >
-            {model.canAssignTeachers && !Object.keys(model.teacherOptions).length && (
-              <SupportingText>{t("classes.teacherHint")}</SupportingText>
-            )}
-          </RecordDialog>
-        ))}
+      {model.editor && (
+        <RecordDialog
+          title={t(model.editor.id ? "classes.edit" : "classes.create")}
+          description={t("classes.formHint")}
+          placeholder={
+            model.canAssignTeachers && model.teachersQuery.isPending ? (
+              <LoadingState layout="detail" />
+            ) : model.canAssignTeachers && model.teachersQuery.isError ? (
+              <ErrorState
+                error={model.teachersQuery.error}
+                onRetry={() => model.teachersQuery.refetch()}
+              />
+            ) : undefined
+          }
+          fields={model.fields}
+          initial={model.editor}
+          editing={!!model.editor.id}
+          onSave={model.save}
+          onClose={() => model.setEditor(null)}
+          label={t(model.editor.id ? "classes.save" : "classes.createAndContinue")}
+        >
+          {model.canAssignTeachers && !Object.keys(model.teacherOptions).length && (
+            <SupportingText>{t("classes.teacherHint")}</SupportingText>
+          )}
+        </RecordDialog>
+      )}
     </Stack>
   );
 }

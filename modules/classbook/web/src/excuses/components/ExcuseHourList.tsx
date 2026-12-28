@@ -1,6 +1,7 @@
 import type { ExcuseDetail } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   DetailList,
   dateLabel,
   useTranslation,
@@ -40,13 +41,15 @@ export function ExcuseHourList({
         <>
           <ValueGroup>
             <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
-            <ValueText>{valueLabels[detail.attendance.status]}</ValueText>
+            <Badge kind="status">{valueLabels[detail.attendance.status]}</Badge>
             <AttendanceDuration
               late={detail.attendance.late_minutes}
               missed={detail.attendance.missed_minutes}
             />
             {detail.attendance.is_excused && detail.item.decision !== "approved" && (
-              <ValueText tone="success">{t("excuses.attendanceExcused")}</ValueText>
+              <Badge kind="status" tone="success">
+                {t("excuses.attendanceExcused")}
+              </Badge>
             )}
           </ValueGroup>
           <DetailList

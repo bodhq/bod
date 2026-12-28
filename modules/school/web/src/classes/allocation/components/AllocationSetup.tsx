@@ -12,6 +12,7 @@ import {
   EmptyState,
   ErrorState,
   FormGrid,
+  GroupCheckbox,
   Input,
   MoreRows,
   RecordRow,
@@ -206,9 +207,13 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
         <ValueText>{m.t("allocation.selected", { count: m.students.length })}</ValueText>
         <ValueText>{m.t("allocation.limits")}</ValueText>
       </ValueGroup>
-      <Checkbox
+      <GroupCheckbox
+        some={m.visible.some((row) => selected.has(row.id))}
         label={m.t("allocation.selectAll")}
-        disabled={!all && new Set([...selected, ...m.visible.map((row) => row.id)]).size > 500}
+        disabled={
+          !m.visible.length ||
+          (!all && new Set([...selected, ...m.visible.map((row) => row.id)]).size > 500)
+        }
         checked={all}
         onChange={(event) =>
           m.setStudents((rows) =>

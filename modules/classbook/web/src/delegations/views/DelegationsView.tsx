@@ -2,6 +2,7 @@ import type { DelegationRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
   Button,
   CommandForm,
   DateText,
@@ -117,14 +118,18 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
                   {
                     key: "status",
                     label: t("delegations.status"),
-                    value: t(
-                      item.data.revoked_at
-                        ? "delegations.revoked"
-                        : item.data.active
-                          ? "delegations.active"
-                          : Date.parse(item.data.starts_at) > Date.now()
-                            ? "delegations.upcoming"
-                            : "delegations.expired",
+                    value: (
+                      <Badge kind="status">
+                        {t(
+                          item.data.revoked_at
+                            ? "delegations.revoked"
+                            : item.data.active
+                              ? "delegations.active"
+                              : Date.parse(item.data.starts_at) > Date.now()
+                                ? "delegations.upcoming"
+                                : "delegations.expired",
+                        )}
+                      </Badge>
                     ),
                   },
                 ]}

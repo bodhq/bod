@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   Checkbox,
   DataTable,
@@ -10,6 +11,7 @@ import {
   LoadingState,
   LoadMore,
   i18n as moduleI18n,
+  NavigationButton,
   NavigationLink,
   Panel,
   PanelHeader,
@@ -90,9 +92,9 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                 </Button>
               )}
               {model.focused && (
-                <Button variant="secondary" onClick={model.showAll}>
+                <NavigationButton size="default" onClick={model.showAll}>
                   {t("families.showAll")}
-                </Button>
+                </NavigationButton>
               )}
               {!studentId && !model.focused && can("people.manage") && <StudentImport />}
               {can("users.manage") && (
@@ -204,7 +206,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                         })}
                       </Stack>
                     ) : (
-                      <ValueText>{t("families.unassigned")}</ValueText>
+                      <Badge kind="status">{t("families.unassigned")}</Badge>
                     );
                   },
                 },

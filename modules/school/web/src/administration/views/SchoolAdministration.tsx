@@ -62,7 +62,7 @@ function RegistryAdministration({
   const institution =
     institutions.data?.find((row) => row.id === requestedInstitution) ?? institutions.data?.[0];
   const [creating, setCreating] = useState(false);
-  if (creating) return <OrganizationForm onClose={() => setCreating(false)} />;
+  const editor = creating && <OrganizationForm onClose={() => setCreating(false)} />;
   if (organizations.isPending)
     return (
       <Panel>
@@ -83,6 +83,7 @@ function RegistryAdministration({
           title={t("admin.noOrganizations")}
           action={<Button onClick={() => setCreating(true)}>{t("admin.addOrganization")}</Button>}
         />
+        {editor}
       </Panel>
     );
   return (
@@ -147,6 +148,7 @@ function RegistryAdministration({
       ) : (
         <StudyHistory key={institution.id} institution={institution.id} />
       )}
+      {editor}
     </Stack>
   );
 }

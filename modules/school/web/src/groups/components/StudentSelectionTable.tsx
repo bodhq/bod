@@ -1,11 +1,13 @@
 import type { Row } from "@bod/core";
 
 import {
+  Badge,
   Checkbox,
   ClearFiltersButton,
   DataTable,
   EmptyState,
   FormGrid,
+  GroupCheckbox,
   Inline,
   Input,
   NavigationButton,
@@ -163,13 +165,11 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
           checked={filters.selectedOnly}
           onChange={(event) => change("selectedOnly", event.target.checked)}
         />
-        <Checkbox
+        <GroupCheckbox
+          some={some}
           label={t("selection.addFiltered", { count: available.length })}
           disabled={!available.length}
           checked={all}
-          ref={(node) => {
-            if (node) node.indeterminate = some && !all;
-          }}
           onChange={(event) => (event.target.checked ? selectFiltered() : removeFiltered())}
         />
         {(advancedCount > 0 || filters.search || filters.classId || filters.selectedOnly) && (
@@ -230,7 +230,11 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
                   }
                 />
                 <StudentIdentifier value={row.identifier} />
-                {!row.active && <ValueText>{t("selection.inactive")}</ValueText>}
+                {!row.active && (
+                  <Badge kind="status" variant="plain">
+                    {t("selection.inactive")}
+                  </Badge>
+                )}
               </Inline>
             ),
           },

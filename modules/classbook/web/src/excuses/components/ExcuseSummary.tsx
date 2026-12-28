@@ -43,12 +43,13 @@ export function ExcuseSummary({
         metadata={children}
       />
       <DetailList
-        layout="columns"
+        layout="rows"
         items={[
           ...((first && last) || !request.announced_to
             ? [
                 {
                   key: "period",
+                  kind: "week" as const,
                   label: t("excuses.absencePeriod"),
                   value:
                     first && last ? (
@@ -67,6 +68,7 @@ export function ExcuseSummary({
             ? [
                 {
                   key: "notice",
+                  kind: "time" as const,
                   label: t("notice.period"),
                   value: (
                     <>
@@ -80,6 +82,7 @@ export function ExcuseSummary({
             : []),
           {
             key: "submitted",
+            kind: "date",
             label: t("excuses.submitted"),
             value: <DateText value={request.created_at} label={t("excuses.submitted")} />,
           },

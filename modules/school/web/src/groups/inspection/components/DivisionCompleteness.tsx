@@ -2,6 +2,7 @@ import type { DivisionInterval } from "@bod/api-client";
 
 import {
   addDays,
+  Badge,
   DetailList,
   DetailSection,
   dateLabel,
@@ -56,9 +57,9 @@ export function DivisionCompleteness({
   if (query.isPending) return <LoadingState />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   const status = (
-    <ValueText tone={query.data.complete ? "success" : "danger"}>
+    <Badge kind="status" tone={query.data.complete ? "success" : "danger"}>
       {t(query.data.complete ? "inspection.complete" : "inspection.incomplete")}
-    </ValueText>
+    </Badge>
   );
   if (summary) return status;
   return (

@@ -2,6 +2,7 @@ import {
   AccountMessageAction,
   AsyncList,
   addDays,
+  Badge,
   Button,
   DatePicker,
   DateText,
@@ -175,13 +176,19 @@ function StudentOverview({
               items={[
                 {
                   key: "class",
+                  kind: "group" as const,
                   label: t("student.class"),
                   value: row.enrollment?.class_name ?? t("student.unassigned"),
                 },
                 {
                   key: "status",
+                  kind: "label" as const,
                   label: t("student.status"),
-                  value: t(row.is_active ? "student.active" : "student.inactive"),
+                  value: (
+                    <Badge kind="status">
+                      {t(row.is_active ? "student.active" : "student.inactive")}
+                    </Badge>
+                  ),
                 },
                 ...(row.enrollment
                   ? [
@@ -309,11 +316,13 @@ function StudentHistory({ student, kind }: { student: string; kind: "classes" | 
                 items={[
                   {
                     key: "effective",
+                    kind: "date" as const,
                     label: t("student.effective"),
                     value: <DateText value={item.data.effective_on} />,
                   },
                   {
                     key: "retired",
+                    kind: "date" as const,
                     label: t("student.archived"),
                     value: <DateText value={item.data.retired_at} includeTime />,
                   },

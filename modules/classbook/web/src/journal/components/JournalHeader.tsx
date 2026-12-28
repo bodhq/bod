@@ -1,41 +1,82 @@
-import { DayNavigator, NavigationButton, PanelHeader, useTranslation } from "@bod/core";
-import { SlidersHorizontal } from "lucide-react";
+import { ChoiceGroup, DayNavigator, PanelHeader, Select, useTranslation } from "@bod/core";
+
+type Filters = {
+  schoolScope: boolean;
+  onScope?: (scope: string) => void;
+  groups: { id: string; name: string }[];
+  group: string;
+  onGroup: (group: string) => void;
+  unfinishedOnly: boolean;
+  onStatus: (value: string) => void;
+  completed: number;
+  total: number;
+};
 
 export function JournalHeader({
   day,
   onChange,
-  progress,
-  toolsOpen,
-  onTools,
+  filters,
 }: {
   day: string;
   onChange: (day: string) => void;
-  progress?: string;
-  toolsOpen?: boolean;
-  onTools?: () => void;
+  filters?: Filters;
 }) {
   const { t } = useTranslation("classbook");
   return (
     <>
-      <div className="journal-desktop">
-        <PanelHeader
-          variant="page"
-          title={t("journal.lessons")}
-          description={<span className="journal-progress">{progress}</span>}
-        />
-      </div>
-      <div className="journal-quick-select">
+      <PanelHeader
+        title={t("journal.lessons")}
+        description={
+          filters && filters.total > 0
+            ? t("journal.progress", { completed: filters.completed, total: filters.total })
+            : undefined
+        }
+      />
+      <div className="ui-pane-filters">
         <DayNavigator value={day} onChange={onChange} />
-        {onTools && (
-          <NavigationButton
-            className="journal-mobile"
-            aria-label={t("journal.tools")}
-            title={t("journal.tools")}
-            aria-expanded={toolsOpen}
-            onClick={onTools}
+        {filters?.onScope && (
+          <ChoiceGroup
+            variant="filter"
+            layout="grid"
+            label={t("journal.scope")}
+            value={filters.schoolScope ? "school" : "own"}
+            onChange={filters.onScope}
+            options={[
+              { value: "own", label: t("journal.ownLessons") },
+              { value: "school", label: t("journal.schoolLessons") },
+            ]}
+          />
+        )}
+        {filters && (filters.schoolScope || filters.groups.length > 1 || filters.group) && (
+          <Select
+            aria-label={t("copy.classGroup")}
+            searchable
+            value={filters.group}
+            onValueChange={filters.onGroup}
           >
-            <SlidersHorizontal size={18} aria-hidden="true" />
-          </NavigationButton>
+            {!filters.schoolScope && <option value="">{t("journal.allOwnGroups")}</option>}
+            {filters.groups.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {filters && (filters.total > 0 || filters.unfinishedOnly) && (
+          <ChoiceGroup
+            label={t("copy.dailyRecordStatus")}
+            value={filters.unfinishedOnly ? "open" : "all"}
+            onChange={filters.onStatus}
+            variant="filter"
+            layout="grid"
+            options={[
+              { value: "all", label: t("journal.allShort", { count: filters.total }) },
+              {
+                value: "open",
+                label: t("journal.unsigned", { count: filters.total - filters.completed }),
+              },
+            ]}
+          />
         )}
       </div>
     </>

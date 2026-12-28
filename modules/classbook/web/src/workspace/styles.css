@@ -12,89 +12,43 @@
     container: journal / inline-size;
   }
 
-  .journal-progress {
-    display: block;
-    min-block-size: 1lh;
-  }
-
   .journal-workbench {
     --split-columns: var(--context-pane-width) minmax(0, 1fr);
   }
 
-  .journal-context {
+  .journal-context.ui-context-pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--group-gap);
     align-content: start;
   }
 
-  .journal-context,
-  .journal-filters,
-  .journal-tools {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .journal-tools {
-    gap: var(--bod-space-3);
-    padding-block-start: var(--bod-space-4);
-  }
-
-  .journal-quick-select {
-    display: flex;
-    gap: var(--bod-space-2);
-    align-items: center;
-  }
-
-  .journal-quick-select > .day-selector {
-    flex: 1;
-  }
-
-  .journal-desktop,
-  .journal-tools[data-open="false"],
-  .journal-filters[data-open="false"] {
+  .journal-desktop {
     display: none;
   }
 
   @container journal (width < 48rem) {
     .journal-workbench .journal-context {
+      gap: var(--menu-inset);
       position: static;
       max-block-size: none;
       overflow: visible;
     }
   }
 
-  @container journal (min-width: 34rem) and (width < 48rem) {
-    .journal-tools {
-      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-    }
-  }
-
   @container journal (min-width: 48rem) {
-    .journal-context {
-      gap: var(--bod-space-4);
-    }
-
     .journal-desktop {
       display: block;
     }
 
-    .journal-tools[data-open],
-    .journal-filters[data-open] {
-      display: grid;
-    }
-
-    .journal-mobile,
-    .journal-quick-select > .journal-mobile {
+    .journal-mobile {
       display: none;
     }
   }
 
-  .journal-filters:empty,
-  .journal-tools:empty {
-    display: none;
-  }
-
   .journal-lesson-label {
     display: grid;
-    gap: var(--bod-space-1);
+    gap: var(--track-inset);
     text-align: start;
     overflow-wrap: anywhere;
   }
@@ -103,6 +57,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
+    align-items: center;
     font-variant-numeric: tabular-nums;
     gap: var(--bod-space-2);
     color: var(--color-text-secondary);
@@ -110,7 +65,7 @@
   }
 
   .journal-lesson-title {
-    font-size: var(--bod-type-body);
+    font-size: var(--bod-type-control);
     font-weight: var(--bod-type-semibold);
   }
 
@@ -335,40 +290,10 @@
     }
   }
 
-  .review-toggle {
-    display: none;
-  }
-
-  .review-additional,
-  .review-search {
-    display: contents;
-  }
-
   @container review (width < 42rem) {
     .deadline-policies-label {
       display: none;
     }
-
-    .review-search {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: end;
-      gap: var(--bod-space-2);
-    }
-
-    .review-toggle {
-      display: flex;
-    }
-
-    .review-additional[data-open="false"] {
-      display: none;
-    }
-  }
-
-  .review-filters {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    align-items: end;
   }
 }
 

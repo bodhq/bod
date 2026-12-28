@@ -2,6 +2,7 @@ import type { Row } from "@bod/core";
 
 import {
   addDays,
+  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
@@ -22,7 +23,6 @@ import {
   usePermissions,
   useTranslation,
   ValueGroup,
-  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -234,8 +234,8 @@ function QualificationDialog({
                       </>
                     }
                   >
-                    <ValueText
-                      emphasis
+                    <Badge
+                      kind="status"
                       tone={row.status === "not_qualified" ? "warning" : undefined}
                     >
                       {t(
@@ -245,7 +245,7 @@ function QualificationDialog({
                             ? "qualifications.notQualified"
                             : "qualifications.unknown",
                       )}
-                    </ValueText>
+                    </Badge>
                     <p>{row.source}</p>
                   </RecordRow>
                 ))}

@@ -2,6 +2,7 @@ import type { ApiError } from "@bod/core";
 import type { YearRolloverModel } from "../hooks/useYearRollover";
 
 import {
+  Button,
   DetailList,
   DetailSection,
   ErrorState,
@@ -80,14 +81,14 @@ export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
           </NavigationButton>
         )}
         {attempted && !completed && (
-          <NavigationButton
-            size="default"
+          <Button
+            variant="secondary"
             aria-label={t("rollover.verifyResult")}
             disabled={m.pending || m.savedState.isFetching}
             onClick={() => m.savedState.refetch()}
           >
             {t("rollover.verifyResult")}
-          </NavigationButton>
+          </Button>
         )}
       </DetailSection>
       {m.resumeSaved.error && <ErrorState error={m.resumeSaved.error} />}

@@ -2,8 +2,9 @@ import type { ReviewModel } from "../hooks/useAttendanceReview";
 
 import {
   BackButton,
+  Badge,
   DateText,
-  DisclosureSummary,
+  DetailSection,
   NavigationButton,
   NavigationLink,
   PanelHeader,
@@ -87,12 +88,12 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
             <>
               <div className="attendance-hour-info">
                 <ValueGroup>
-                  <ValueText emphasis tone={state.tone}>
+                  <Badge kind="status" tone={state.tone}>
                     {t(state.key)}
-                  </ValueText>
+                  </Badge>
                   {active?.groups !== row.group_name && <ValueText>{row.group_name}</ValueText>}
                   {row.late_minutes == null && row.missed_minutes == null && (
-                    <ValueText>{valueLabels[row.status]}</ValueText>
+                    <Badge kind="status">{valueLabels[row.status]}</Badge>
                   )}
                   <AttendanceDuration late={row.late_minutes} missed={row.missed_minutes} />
                   {decided && <DateText value={decided} label={t("excuses.decided")} />}
@@ -123,10 +124,9 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
                 <p>{t("review.previousReason", { reason: row.excuse_reason })}</p>
               )}
               {(row.deadline_at || row.submission_at || row.reminder_at || row.escalation_at) && (
-                <details>
-                  <DisclosureSummary tabIndex={0}>{t("review.deadlines")}</DisclosureSummary>
+                <DetailSection title={t("review.deadlines")}>
                   <AttendanceDeadline record={row} showSignals={false} />
-                </details>
+                </DetailSection>
               )}
               {reminder === row.id && canRemind && (
                 <AttendanceReminders record={row} student={name} locked={locked} />

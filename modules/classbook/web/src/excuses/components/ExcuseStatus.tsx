@@ -1,6 +1,6 @@
 import type { AbsenceExcuseItemsRead, AbsenceExcuseRequestsRead } from "@bod/api-client/types.gen";
 
-import { i18n as moduleI18n, useTranslation as useModuleTranslation, ValueText } from "@bod/core";
+import { Badge, i18n as moduleI18n, useTranslation as useModuleTranslation } from "@bod/core";
 
 import { excuseDecisionStates, excuseRequestStates } from "../excuse-status";
 
@@ -8,9 +8,9 @@ import { excuseDecisionStates, excuseRequestStates } from "../excuse-status";
 export function ExcuseRequestStatus({ status }: { status: AbsenceExcuseRequestsRead["status"] }) {
   const state = excuseRequestStates[status];
   return (
-    <ValueText emphasis tone={state.tone}>
+    <Badge kind="status" tone={state.tone}>
       {state.label}
-    </ValueText>
+    </Badge>
   );
 }
 
@@ -23,13 +23,11 @@ export function ExcuseDecisionStatus({
 }) {
   useModuleTranslation("classbook");
   if (status === "withdrawn" && decision === "pending")
-    return (
-      <ValueText emphasis>{moduleI18n.t("classbook:copy.withdrawnWithoutADecision")}</ValueText>
-    );
+    return <Badge kind="status">{moduleI18n.t("classbook:copy.withdrawnWithoutADecision")}</Badge>;
   const state = excuseDecisionStates[decision];
   return (
-    <ValueText emphasis tone={state.tone}>
+    <Badge kind="status" tone={state.tone}>
       {state.label}
-    </ValueText>
+    </Badge>
   );
 }

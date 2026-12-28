@@ -2,6 +2,7 @@ import type { AccessGrantRead, AuthorityCommand } from "@bod/api-client";
 
 import {
   Button,
+  CancelButton,
   Checkbox,
   ChoiceGroup,
   DatePicker,
@@ -100,9 +101,9 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
       />
       <CommandError error={command.error} />
       <div className="page-actions">
-        <Button variant="secondary" disabled={command.isPending} onClick={() => edit(false)}>
+        <CancelButton disabled={command.isPending} onClick={() => edit(false)}>
           {t("correction.cancel")}
-        </Button>
+        </CancelButton>
         <Button
           disabled={!until || !checked || command.isPending}
           tone={ending ? "danger" : undefined}

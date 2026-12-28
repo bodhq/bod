@@ -1,6 +1,5 @@
 import {
   Button,
-  ChoiceGroup,
   dateLabel,
   EmptyState,
   ErrorState,
@@ -10,12 +9,10 @@ import {
   personIdFor,
   RecordDialog,
   ReferenceOptionsProvider,
-  Select,
   schoolDay,
   useTranslation as useModuleTranslation,
 } from "@bod/core";
 import { ArrowRight, Plus } from "lucide-react";
-import { useState } from "react";
 
 import { createLesson } from "../api";
 import { useLessonJournal } from "../hooks/useLessonJournal";
@@ -55,125 +52,62 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     completed,
     chosen,
   } = model;
-  const [toolsOpen, setToolsOpen] = useState(false);
   const ready = !loading && !failed;
-  const hasStatusFilter = ready && (completed > 0 || model.unfinishedOnly) && pages.length > 0;
-  const hasGroupFilter = schoolScope || groups.length > 1;
-  const showFilters = schoolScope || !!group || model.unfinishedOnly || !chosen;
-  const hasTools =
-    ready &&
-    chosen &&
-    (can("classbook.write") ||
-      (!showFilters && (hasGroupFilter || hasStatusFilter || can("classbook.manage"))));
   return (
     <section className="lesson-journal" aria-label={t("copy.dayAndLesson")}>
       <div className="ui-split journal-workbench">
-        <Panel as="div" className="journal-context ui-context-pane" data-sticky>
+        <Panel scrollable as="div" className="journal-context ui-context-pane" data-sticky>
           <JournalHeader
             day={day}
             onChange={(value) => navigate(() => setDay(value))}
-            progress={
-              ready && pages.length
-                ? t("journal.progress", { completed, total: pages.length })
-                : undefined
-            }
-            toolsOpen={toolsOpen}
-            onTools={hasTools ? () => setToolsOpen(!toolsOpen) : undefined}
+            filters={{
+              schoolScope,
+              onScope:
+                can("classbook.manage") && (hasOwnLessons || !schoolScope)
+                  ? (value) => navigate(() => setScope(value))
+                  : undefined,
+              groups,
+              group,
+              onGroup: (value) => navigate(() => setGroup(value)),
+              unfinishedOnly: model.unfinishedOnly,
+              onStatus: (value) => navigate(() => model.setLessonFilter(value)),
+              completed: ready ? completed : 0,
+              total: ready ? pages.length : 0,
+            }}
           />
-          <div className="journal-filters ui-filter-surface" data-open={toolsOpen || showFilters}>
-            {can("classbook.manage") && (hasOwnLessons || !schoolScope) && (
-              <ChoiceGroup
-                variant="filter"
-                layout="wrap"
-                label={t("journal.scope")}
-                value={schoolScope ? "school" : "own"}
-                onChange={(value) => navigate(() => setScope(value))}
-                options={[
-                  { value: "own", label: t("journal.ownLessons") },
-                  { value: "school", label: t("journal.schoolLessons") },
-                ]}
-              />
-            )}
-
-            {hasGroupFilter && (
-              <Select
-                label={t("copy.classGroup")}
-                searchable
-                value={group}
-                onValueChange={(value) => {
-                  navigate(() => setGroup(value));
-                }}
-              >
-                {!schoolScope && <option value="">{t("journal.allOwnGroups")}</option>}
-                {groups.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-
-            {hasStatusFilter && (
-              <ChoiceGroup
-                label={t("copy.dailyRecordStatus")}
-                value={model.unfinishedOnly ? "open" : "all"}
-                onChange={(value) => navigate(() => model.setLessonFilter(value))}
-                variant="filter"
-                layout="wrap"
-                options={[
-                  { value: "all", label: t("journal.all", { count: pages.length }) },
-                  {
-                    value: "open",
-                    label: t("journal.unsigned", { count: pages.length - completed }),
-                  },
-                ]}
-              />
-            )}
-          </div>
           {ready && chosen && <JournalLessons model={model} />}
-          {ready && (next || pages.length > 0) && (
-            <div className={next ? "page-actions" : "journal-mobile"}>
-              {pages.length > 0 && (
-                <span className="journal-mobile">
-                  {t("journal.progress", { completed, total: pages.length })}
-                </span>
-              )}
-              {next && (
-                <NavigationButton
-                  size="default"
-                  title={t("journal.nextTitle", {
-                    date: dateLabel(next.starts, true),
-                    subject: [
-                      names.subjects?.[next.entry?.subject_id ?? next.lesson?.subject_id ?? ""] ??
-                        t("copy.scheduledTeaching"),
-                      names.teaching_groups?.[next.entry?.group_id ?? next.lesson?.group_id ?? ""],
-                    ]
-                      .filter(Boolean)
-                      .join(", "),
-                  })}
-                  onClick={() =>
-                    navigate(() =>
-                      setSelected(journalIdentity(next), {
-                        den: schoolDay(next.starts),
-                        journalGroup: group,
-                      }),
-                    )
-                  }
-                >
-                  <ArrowRight size={17} aria-hidden="true" />
-                  {t(schoolScope ? "journal.reviewNext" : "journal.next")}
-                </NavigationButton>
-              )}
-            </div>
+          {ready && next && (
+            <NavigationButton
+              size="default"
+              title={t("journal.nextTitle", {
+                date: dateLabel(next.starts, true),
+                subject: [
+                  names.subjects?.[next.entry?.subject_id ?? next.lesson?.subject_id ?? ""] ??
+                    t("copy.scheduledTeaching"),
+                  names.teaching_groups?.[next.entry?.group_id ?? next.lesson?.group_id ?? ""],
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              })}
+              onClick={() =>
+                navigate(() =>
+                  setSelected(journalIdentity(next), {
+                    den: schoolDay(next.starts),
+                    journalGroup: group,
+                  }),
+                )
+              }
+            >
+              <ArrowRight size={17} aria-hidden="true" />
+              {t(schoolScope ? "journal.reviewNext" : "journal.next")}
+            </NavigationButton>
           )}
-          <div className="journal-tools" data-open={toolsOpen || !chosen}>
-            {can("classbook.write") && (
-              <Button variant="secondary" onClick={() => navigate(() => setExtra(true))}>
-                <Plus size={17} aria-hidden="true" />
-                {t("copy.teachingOutsideTheTimetable")}
-              </Button>
-            )}
-          </div>
+          {can("classbook.write") && (
+            <Button variant="secondary" onClick={() => navigate(() => setExtra(true))}>
+              <Plus size={17} aria-hidden="true" />
+              {t("copy.teachingOutsideTheTimetable")}
+            </Button>
+          )}
         </Panel>
         <div className="journal-current-lesson">
           {loading && !failed && (
@@ -213,9 +147,9 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             <EmptyState
               title={t("journal.done")}
               action={
-                <Button variant="secondary" onClick={() => model.setLessonFilter("all")}>
+                <NavigationButton size="default" onClick={() => model.setLessonFilter("all")}>
                   {t("journal.all", { count: pages.length })}
-                </Button>
+                </NavigationButton>
               }
             />
           )}

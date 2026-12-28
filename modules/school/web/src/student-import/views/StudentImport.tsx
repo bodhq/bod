@@ -2,6 +2,7 @@ import type { ProfileDescription } from "@bod/api-client/types.gen";
 
 import {
   addDays,
+  Badge,
   Button,
   Checkbox,
   DataTable,
@@ -143,7 +144,11 @@ export function StudentImportPage({
                       {
                         key: "status",
                         label: t("import.resultStatus"),
-                        render: (row) => t(row.created ? "import.created" : "import.retained"),
+                        render: (row) => (
+                          <Badge kind="status" variant="plain">
+                            {t(row.created ? "import.created" : "import.retained")}
+                          </Badge>
+                        ),
                       },
                       ...(m.kind === "student" || m.kind === "person"
                         ? [

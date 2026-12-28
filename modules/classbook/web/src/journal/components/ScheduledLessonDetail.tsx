@@ -1,16 +1,16 @@
 import type { LessonStudent } from "@bod/api-client/types.gen";
 
 import {
-  Button,
+  Badge,
   ButtonLink,
   DateText,
   DetailList,
   DetailSection,
   dateLabel,
-  EmptyState,
   ErrorState,
   LoadingState,
   i18n as moduleI18n,
+  NavigationButton,
   NavigationLink,
   Stack,
   useTranslation as useModuleTranslation,
@@ -54,7 +54,7 @@ function StudentAttendance({
     <li className="lesson-attendance-item">
       {showName && <h4 className="font-semibold">{person.name}</h4>}
       <DetailList
-        layout="pairs"
+        layout="rows"
         items={[
           {
             key: "attendance",
@@ -73,6 +73,7 @@ function StudentAttendance({
             ? [
                 {
                   key: "late",
+                  kind: "time" as const,
                   label: moduleI18n.t("classbook:copy.late3").trim(),
                   value: (
                     <span>
@@ -87,6 +88,7 @@ function StudentAttendance({
             ? [
                 {
                   key: "duration",
+                  kind: "time" as const,
                   label: moduleI18n.t("classbook:copy.absence2").trim(),
                   value: (
                     <span>
@@ -102,7 +104,11 @@ function StudentAttendance({
                 {
                   key: "excuse",
                   label: moduleI18n.t("classbook:review.status"),
-                  value: <ValueText tone={excuse.tone}>{excuse.label}</ValueText>,
+                  value: (
+                    <Badge kind="status" tone={excuse.tone}>
+                      {excuse.label}
+                    </Badge>
+                  ),
                 },
               ]
             : []),
@@ -119,6 +125,7 @@ function StudentAttendance({
             ? [
                 {
                   key: "recorded",
+                  kind: "date" as const,
                   label: moduleI18n.t("classbook:copy.recorded2"),
                   value: <DateText value={record.recorded_at} />,
                 },
@@ -190,8 +197,8 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
         status={
           recorded && (
             <>
-              <ValueText
-                emphasis
+              <Badge
+                kind="status"
                 tone={recorded.status === "signed" ? "success" : "neutral"}
                 title={
                   recorded.signed_at
@@ -204,7 +211,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                 {recorded.status === "signed"
                   ? moduleI18n.t("classbook:copy.signedRecord")
                   : moduleI18n.t("classbook:copy.draftRecord")}
-              </ValueText>
+              </Badge>
               {recorded.signed_at && (
                 <DateText
                   value={recorded.signed_at}
@@ -233,9 +240,9 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
         </DetailSection>
       )}
       {!model.canRead ? (
-        <EmptyState
-          title={moduleI18n.t("classbook:copy.theRecordAndAttendanceAreUnavailableFor")}
-        />
+        <p className="panel-description">
+          {moduleI18n.t("classbook:copy.theRecordAndAttendanceAreUnavailableFor")}
+        </p>
       ) : model.loading ? (
         <LoadingState layout="detail">
           {moduleI18n.t("classbook:copy.loadingTheRecordAndAttendance")}
@@ -263,6 +270,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                 items={[
                   {
                     key: "note",
+                    fullWidth: true,
                     label: moduleI18n.t("classbook:copy.internalLessonNote"),
                     value: recorded.note,
                   },
@@ -331,8 +339,8 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                   )}
                 </ValueGroup>
                 <div className="page-actions ui-detail-section-actions">
-                  <Button
-                    variant="secondary"
+                  <NavigationButton
+                    size="default"
                     aria-expanded={rosterOpen}
                     aria-controls={rosterId}
                     onClick={() => setRosterOpen(!rosterOpen)}
@@ -342,7 +350,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                       : moduleI18n.t("classbook:copy.studentAttendance2", {
                           value0: participants.length,
                         })}
-                  </Button>
+                  </NavigationButton>
                 </div>
                 <div id={rosterId} hidden={!rosterOpen}>
                   {roster}
