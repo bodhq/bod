@@ -8,7 +8,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -204,6 +204,10 @@ class DemoSchool:
         anchor = self.args.date - timedelta(days=self.args.date.weekday())
         start_year = anchor.year if anchor.month >= 9 else anchor.year - 1
         start, end = date(start_year, 9, 1), date(start_year + 1, 9, 1)
+        # na prelomu roku musi do fiktivniho obdobi patrit i historie a zmeny vyuky
+        if getattr(self.args, "cover_demo_weeks", False):
+            start = min(start, anchor - timedelta(weeks=2))
+            end = max(end, anchor + timedelta(weeks=3))
         years = self.admin.all("school/school-years")
         existing = next((y for y in years if y["starts_on"] == str(start)), None)
         if existing and "year" not in self.objects:
@@ -439,7 +443,13 @@ class DemoSchool:
             ("10:55", "11:40"),
             ("11:50", "12:35"),
             ("12:45", "13:30"),
+            ("13:30", "14:00"),
+            ("14:10", "14:55"),
+            ("15:05", "15:50"),
         ]
+        # Dříve zveřejněné šestihodinové zvonění je neměnné.
+        if "version" in self.objects and "slot:6" not in self.objects:
+            times = times[:6]
         slots = [
             self.ensure(
                 f"slot:{i}",
@@ -466,6 +476,15 @@ class DemoSchool:
         )
         entries = []
         for class_index, group in enumerate(groups):
+            # Sedmou hodinu necháme volnou pro oběd. V pondělí a ve čtvrtek
+            # pokračují všechny třídy dvěma hodinami odpoledního vyučování.
+            lessons = [
+                (day, slot, (day + slot + class_index) % len(subjects))
+                for day in range(5)
+                for slot in range(len(slots) if day in (0, 3) else 6)
+                if slot != 6
+            ]
+            loads = Counter(subject for _, _, subject in lessons)
             assignments = []
             for subject_index, subject in enumerate(subjects):
                 assignment = self.ensure(
@@ -485,25 +504,23 @@ class DemoSchool:
                     {
                         "teaching_assignment_id": assignment["id"],
                         "cycle_week_id": cycle["id"],
-                        "periods": 5,
+                        "periods": loads[subject_index],
                     },
                 )
-            for day in range(5):
-                for slot in range(6):
-                    subject_index = (day + slot + class_index) % 6
-                    entry = self.ensure(
-                        f"entry:{class_index}:{day}:{slot}",
-                        "timetable/timetable-entries",
-                        {
-                            "timetable_version_id": version["id"],
-                            "teaching_assignment_id": assignments[subject_index]["id"],
-                            "cycle_week_id": cycle["id"],
-                            "day_of_week": day + 1,
-                            "time_slot_id": slots[slot]["id"],
-                            "room_id": rooms[subject_index]["id"],
-                        },
-                    )
-                    entries.append((class_index, day, slot, subject_index, entry))
+            for day, slot, subject_index in lessons:
+                entry = self.ensure(
+                    f"entry:{class_index}:{day}:{slot}",
+                    "timetable/timetable-entries",
+                    {
+                        "timetable_version_id": version["id"],
+                        "teaching_assignment_id": assignments[subject_index]["id"],
+                        "cycle_week_id": cycle["id"],
+                        "day_of_week": day + 1,
+                        "time_slot_id": slots[slot]["id"],
+                        "room_id": rooms[subject_index]["id"],
+                    },
+                )
+                entries.append((class_index, day, slot, subject_index, entry))
         self.ensure(
             "published", f"timetable/timetable-versions/{version['id']}/publish"
         )
@@ -639,8 +656,8 @@ class DemoSchool:
             "parents": len(parents),
             "classes": len(classes),
             "weekly_lessons": len(entries),
-            "signed_lessons": 180,
-            "attendance_records": 2160,
+            "signed_lessons": 2 * len(entries),
+            "attendance_records": 2 * len(entries) * 12,
         }
         self.save()
         progress("Ukázková škola", "Stav byl uložen.")

@@ -67,6 +67,41 @@ scripts/run uv run --locked --all-packages python -m server.scripts.bootstrap_ad
 Skript vypíše náhodné dočasné heslo. Při prvním přihlášení aplikace vyžádá
 jeho změnu. Přihlašovací údaje neukládejte do repozitáře.
 
+## Interaktivní ukázka všech deseti agend
+
+Po instalaci závislostí a přípravě prostředí pomocí `pnpm dev:setup`
+spusťte Docker a z kořene projektu příkaz `scripts/demo`. Ukázka používá
+samostatný projekt Compose `bod-demo`, PostgreSQL na portu 55434 a Redis
+na portu 56380. Web běží na [localhost:3100](http://localhost:3100) i na [127.0.0.1:3100](http://127.0.0.1:3100),
+API na portu 8100 a soubory agend na 8180. Pro kontrolu příloh musí běžet
+také místní ClamAV podle pokynů výše.
+
+Pro oběd mezi hodinami a odpolední výuku použijte `scripts/demo --afternoon`.
+Druhá škola běží na [127.0.0.1:3101](http://127.0.0.1:3101) a ukládá
+stav i heslo do `~/bod-demo-afternoon`. Původní škola zůstane beze změny.
+
+První příprava trvá několik minut. Přístupové údaje a stav zůstanou v
+`~/bod-demo` mimo repozitář. Heslo ukázkových účtů najdete v souboru
+`~/bod-demo/password`. Nepoužívejte skutečná školní data. Všechny účty
+sdílejí heslo, včetně správce. Ukázku nezpřístupňujte mimo počítač.
+
+| Účet | Co vyzkoušet |
+| --- | --- |
+| `skola.admin` | V Rozvrhu vyberte plán Dílna rozvrhu, přesuňte hodinu a spusťte kontrolu. Projděte školu, učebny a suplování. |
+| `skola.ucitel01` | Dokončete zápis v třídnici, vyřiďte omluvenku, zkontrolujte úkoly a výsledky ankety. |
+| `skola.zak001` | Hlasujte o výletu, odevzdejte rozpočet, opravte vrácenou rovnici a projděte známky. |
+| `skola.rodic01` | Přepněte mezi dětmi, otevřete docházku, omluvte hodiny a přečtěte si zprávu o konzultacích. |
+
+Pro současné přihlášení do různých rolí použijte oddělené profily prohlížeče.
+Ve třídě 1.A navazuje hlasování o výletu na konverzaci a úkol z matematiky.
+V kalendáři jsou zveřejněné akce i návrhy. V rezervacích vyzkoušejte změnu
+počtu tabletů a střet s rezervací projektoru.
+
+Běh ukončíte pomocí Ctrl+C. Další spuštění otevře stejnou školu včetně
+vašich změn. Termíny zůstanou vztažené k prvnímu spuštění. Po změně zdrojů
+agend obnovte sestavení pomocí `pnpm modules:build:dev`. Při přerušení
+přípravy zachovejte databázi i soubory stavu a spusťte příkaz znovu.
+
 ## Místní ukázková škola
 
 Pro předvedení rozvrhu, suplování a třídnice použijte prázdnou místní instalaci
