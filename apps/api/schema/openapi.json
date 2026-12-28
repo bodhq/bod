@@ -7206,6 +7206,15 @@
             "title": "Directly Targeted Group",
             "type": "boolean"
           },
+          "disposition": {
+            "default": "keep",
+            "enum": [
+              "keep",
+              "cancel"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -7285,6 +7294,11 @@
           "teacher_name": {
             "title": "Teacher Name",
             "type": "string"
+          },
+          "unaffected_student_count": {
+            "default": 0,
+            "title": "Unaffected Student Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -7310,6 +7324,15 @@
             "title": "Directly Targeted Group",
             "type": "boolean"
           },
+          "disposition": {
+            "default": "keep",
+            "enum": [
+              "keep",
+              "cancel"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -7323,6 +7346,11 @@
           "group_name": {
             "title": "Group Name",
             "type": "string"
+          },
+          "has_substitution": {
+            "default": false,
+            "title": "Has Substitution",
+            "type": "boolean"
           },
           "lesson_occurrence_id": {
             "anyOf": [
@@ -7407,6 +7435,11 @@
             "format": "uuid",
             "title": "Timetable Entry Id",
             "type": "string"
+          },
+          "unaffected_student_count": {
+            "default": 0,
+            "title": "Unaffected Student Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -7437,6 +7470,15 @@
             "title": "Attendance",
             "type": "array"
           },
+          "attendance_access": {
+            "enum": [
+              "unavailable",
+              "restricted",
+              "available"
+            ],
+            "title": "Attendance Access",
+            "type": "string"
+          },
           "attendance_included": {
             "title": "Attendance Included",
             "type": "boolean"
@@ -7446,6 +7488,11 @@
             "default": "group_membership_on_lesson_date",
             "title": "Audience Basis",
             "type": "string"
+          },
+          "cancellation_count": {
+            "default": 0,
+            "title": "Cancellation Count",
+            "type": "integer"
           },
           "confirmation_available": {
             "default": false,
@@ -7538,6 +7585,28 @@
             "title": "Offset",
             "type": "integer"
           },
+          "outcome": {
+            "enum": [
+              "unavailable",
+              "no_lessons",
+              "affected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "preserved_count": {
+            "title": "Preserved Count",
+            "type": "integer"
+          },
+          "reservation_access": {
+            "enum": [
+              "unavailable",
+              "restricted",
+              "available"
+            ],
+            "title": "Reservation Access",
+            "type": "string"
+          },
           "reservations": {
             "items": {
               "$ref": "#/components/schemas/CalendarReservationImpact"
@@ -7588,6 +7657,18 @@
             ],
             "title": "Selection Revision"
           },
+          "series_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Id"
+          },
           "starts_at": {
             "format": "date-time",
             "title": "Starts At",
@@ -7631,6 +7712,10 @@
           "event_id",
           "impact_revision",
           "timetable_coverage",
+          "outcome",
+          "preserved_count",
+          "attendance_access",
+          "reservation_access",
           "attendance_included",
           "reservations_included",
           "total",

@@ -100,6 +100,20 @@ def preview_selected_impact(
         preview.selected_extra_lesson_ids = payload.extra_lesson_ids
         preview.selection_revision = selected_revision(payload, preview.impact_revision)
         preview.confirmation_available = error is None
+        if error is None:
+            selected = {
+                (item.timetable_entry_id, item.scheduled_date)
+                for item in payload.lessons
+            }
+            extras = set(payload.extra_lesson_ids)
+            for lesson in preview.lessons:
+                if (lesson.timetable_entry_id, lesson.scheduled_date) in selected:
+                    lesson.disposition = "cancel"
+            for extra in preview.extra_lessons:
+                if extra.extra_lesson_id in extras:
+                    extra.disposition = "cancel"
+            preview.cancellation_count = len(selected) + len(extras)
+            preview.preserved_count -= preview.cancellation_count
         preview.confirmation_blockers = [error.reason or error.code] if error else []
         preview.selection_issues = (
             [
