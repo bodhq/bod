@@ -9,6 +9,8 @@ from bod_core.operations.schemas import IdempotentCommand
 from bod_core.operations.service import reject
 from pydantic import Field
 
+from .study_codes import ADMISSIONS, CHANGES, DEPARTURES
+
 EventType = Literal[
     "started",
     "transfer_in",
@@ -114,3 +116,55 @@ def checked_source(
                 "Zkontrolujte historii a případně použijte opravu.",
             )
     return source or None
+
+
+type StudySlot = tuple[str, date]
+
+
+def timeline_conflict(
+    history: list[dict[str, Any]],
+    additions: list[StudySlot],
+    correcting: UUID | None = None,
+) -> set[StudySlot]:
+    """Check one student's resulting history at one institution, by effective day."""
+    replaced = {row["corrects_event_id"] for row in history} | {correcting}
+    slots = additions + [
+        (row["event_type"], row["effective_on"])
+        for row in history
+        if row["id"] not in replaced
+    ]
+    days: dict[date, set[str]] = {}
+    for kind, day in slots:
+        days.setdefault(day, set()).add(kind)
+
+    # A partial transfer can omit the beginning of study. It cannot establish
+    # a missing interruption or reopen a known departure.
+    state = "inactive" if any(k in ADMISSIONS for k, _ in slots) else "unknown"
+    previous: set[StudySlot] = set()
+    for day, kinds in sorted(days.items()):
+        today = {(kind, day) for kind in kinds}
+        transitions = kinds - CHANGES
+        if len(transitions) > 1:
+            return today
+        if transitions:
+            transition = next(iter(transitions))
+            if transition in ADMISSIONS:
+                if state != "inactive":
+                    return previous | today
+                state = "active"
+            elif transition in DEPARTURES:
+                if state == "inactive":
+                    return previous | today
+                state = "inactive"
+            elif transition == "interrupted":
+                if state not in {"active", "unknown"}:
+                    return previous | today
+                state = "interrupted"
+            elif transition == "resumed":
+                if state != "interrupted":
+                    return previous | today
+                state = "active"
+            previous = {(transition, day)}
+        if kinds & CHANGES and state not in {"active", "unknown"}:
+            return previous | today
+    return set()

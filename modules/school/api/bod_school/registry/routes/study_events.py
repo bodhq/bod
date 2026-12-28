@@ -12,7 +12,13 @@ from sqlalchemy import select
 
 from ..models import RegistryStudyEvent
 from ..study_codes import check_codes
-from ..study_events import StudyEventCreate, StudyEventRead, checked_source, view
+from ..study_events import (
+    StudyEventCreate,
+    StudyEventRead,
+    checked_source,
+    timeline_conflict,
+    view,
+)
 from ..study_import import (
     ConfirmImport,
     ConfirmTransfer,
@@ -78,6 +84,20 @@ def create_event(
                 reason="registry_study_code_invalid",
                 context={"codes": codes},
             )
+            conflict = timeline_conflict(
+                history,
+                [(payload.event_type, payload.effective_on)],
+                payload.corrects_event_id,
+            )
+            if conflict:
+                reject(
+                    "registry_study_timeline_conflict",
+                    "Události na sebe v historii studia nenavazují.",
+                    events=[
+                        {"event_type": kind, "effective_on": day.isoformat()}
+                        for kind, day in sorted(conflict)
+                    ],
+                )
             entity = RegistryStudyEvent(
                 source_reference=source,
                 **payload.model_dump(

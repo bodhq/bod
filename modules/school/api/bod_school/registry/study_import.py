@@ -15,7 +15,7 @@ from pydantic import Field, field_validator
 
 from .models import RegistryStudyEvent
 from .study_codes import bundle_revision, check_codes
-from .study_events import EventType
+from .study_events import EventType, timeline_conflict
 
 
 class EventValues(DomainInput):
@@ -133,6 +133,17 @@ def prepare(current: DomainService, payload: StudyImport | StudyTransfer) -> Imp
         elif any(value != "valid" for value in row.codes.values()):
             row.status = "invalid"
         rows.append(row)
+    pending = [
+        ((item.event_type, item.effective_on), row)
+        for item, row in zip(payload.events, rows, strict=True)
+        if row.status == "new"
+    ]
+    conflict = timeline_conflict(saved, [slot for slot, _ in pending])
+    if conflict:
+        # A previously inconsistent history may have no implicated input row.
+        affected = [row for slot, row in pending if slot in conflict]
+        for row in affected or [row for _, row in pending]:
+            row.status = "conflict"
     bundle = bundle_revision()
     revision = digest(
         [

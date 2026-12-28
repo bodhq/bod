@@ -511,3 +511,131 @@ def test_correction_requires_matching_code_and_preserves_history(registry):
     assert [row["id"] for row in client.get(BASE, params=scope).json()[1:]] == [
         result.json()["id"]
     ]
+
+
+@pytest.mark.parametrize(
+    ("prior", "kind"),
+    [
+        ("ended", "interrupted"),
+        ("transfer_out", "interrupted"),
+        (None, "resumed"),
+        ("interrupted", "interrupted"),
+        ("ended", "resumed"),
+    ],
+)
+def test_invalid_transition_never_appends_history(registry, prior, kind):
+    client = registry["clerk"]
+    scope = study_scope(registry)
+    if prior:
+        response = client.post(
+            BASE,
+            json=command(
+                **scope,
+                event_type=prior,
+                effective_on="2026-09-05",
+                source_reference="earlier",
+            ),
+        )
+        assert response.status_code == 201
+    before = client.get(BASE, params=scope).json()
+    event = dict(event_type=kind, effective_on="2026-09-10", source_reference="next")
+    batch = dict(**scope, version=1, events=[event])
+    preview = client.post(BASE + "/import-preview", json=batch).json()
+    assert not preview["confirmation_available"]
+    assert preview["rows"][0]["status"] == "conflict"
+    request = batch | command(expected_revision=preview["revision"])
+    assert client.post(BASE + "/import", json=request).status_code == 409
+    manual = client.post(BASE, json=command(**scope, **event))
+    assert manual.status_code == 409
+    assert manual.json()["error"]["reason"] == "registry_study_timeline_conflict"
+    assert client.get(BASE, params=scope).json() == before
+
+
+def test_transfer_and_readmission_validate_the_final_order(registry):
+    client = registry["clerk"]
+    scope = study_scope(registry)
+    events = [
+        dict(source_id="return", event_type="resumed", effective_on="2026-10-10"),
+        dict(source_id="break", event_type="interrupted", effective_on="2026-10-05"),
+        dict(
+            source_id="in",
+            event_type="transfer_in",
+            effective_on="2026-10-01",
+            field_code="7941K81",
+            form_code="22",
+            reason_code="A",
+        ),
+        dict(
+            source_id="out",
+            event_type="transfer_out",
+            effective_on="2026-09-20",
+            reason_code="1",
+        ),
+    ]
+    batch = dict(**scope, source="fixture", version=1, events=events)
+    for invalid in (
+        events[:-1],
+        [events[0] | dict(effective_on="2026-10-05"), *events[1:]],
+        [*events[:2], events[2] | dict(effective_on="2026-09-20"), events[3]],
+    ):
+        result = client.post(
+            BASE + "/import-preview", json=batch | dict(events=invalid)
+        )
+        assert not result.json()["confirmation_available"]
+    preview = client.post(BASE + "/import-preview", json=batch).json()
+    assert preview["confirmation_available"]
+    request = batch | command(expected_revision=preview["revision"])
+    result = client.post(BASE + "/import", json=request)
+    assert result.status_code == 200
+    assert client.post(BASE + "/import", json=request).json() == result.json()
+    before = client.get(BASE, params=scope).json()
+    assert len(before) == 5
+    future = batch | dict(
+        events=[
+            dict(
+                source_id="end",
+                event_type="ended",
+                effective_on="2027-01-03",
+                reason_code="1",
+            ),
+            dict(
+                source_id="new",
+                event_type="started",
+                effective_on="2027-02-01",
+                field_code="7941K81",
+                form_code="22",
+                reason_code="A",
+            ),
+        ]
+    )
+    plan = client.post(BASE + "/import-preview", json=future).json()
+    assert plan["confirmation_available"]
+    correction = dict(
+        **scope,
+        event_type="interrupted",
+        corrects_event_id=before[-2]["id"],
+        expected_corrected_revision=before[-2]["revision"],
+        correction_reason="Datum",
+    )
+    for date in ("2026-10-11", "2026-10-10", "2026-09-29"):
+        failed = client.post(BASE, json=command(**correction, effective_on=date))
+        assert failed.status_code == 409
+    assert client.get(BASE, params=scope).json() == before
+    revised = client.post(BASE, json=command(**correction, effective_on="2026-10-04"))
+    assert revised.status_code == 201
+    assert revised.json()["source_reference"] == before[-2]["source_reference"]
+    stale = client.post(
+        BASE + "/import", json=future | command(expected_revision=plan["revision"])
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["reason"] == "stale_revision"
+    after = client.get(BASE, params=scope).json()
+    assert len(after) == 5 and after[-2]["id"] == revised.json()["id"]
+    fresh = client.post(BASE + "/import-preview", json=future).json()
+    assert (
+        client.post(
+            BASE + "/import", json=future | command(expected_revision=fresh["revision"])
+        ).status_code
+        == 200
+    )
+    assert len(client.get(BASE, params=scope).json()) == 7
