@@ -8,6 +8,7 @@ import {
   DateText,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   LoadMore,
   monday,
@@ -121,31 +122,35 @@ export function ClassFindings({
         <LoadingState />
       ) : (
         <>
-          {types.length > 1 && (
-            <ChoiceGroup
-              label={t("completeness.issue")}
-              variant="filter"
-              layout="wrap"
-              stretch={false}
-              value={active}
-              onChange={setFilter}
-              options={[
-                {
-                  value: "all",
-                  label: morePages ? t("completeness.onPage") : t("completeness.all"),
-                },
-                ...types.map((code) => ({ value: code, label: t(`completeness.${code}`) })),
-              ]}
-            />
-          )}
-          {weeks.length > 1 && (
-            <Select label={t("completeness.week")} value={week} onValueChange={pickWeek}>
-              {weeks.map((start) => (
-                <option key={start} value={start}>
-                  {dates.formatRange(new Date(start), new Date(addDays(start, 6)))}
-                </option>
-              ))}
-            </Select>
+          {(types.length > 1 || weeks.length > 1) && (
+            <FormGrid layout="filters">
+              {weeks.length > 1 && (
+                <Select label={t("completeness.week")} value={week} onValueChange={pickWeek}>
+                  {weeks.map((start) => (
+                    <option key={start} value={start}>
+                      {dates.formatRange(new Date(start), new Date(addDays(start, 6)))}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {types.length > 1 && (
+                <ChoiceGroup
+                  label={t("completeness.issue")}
+                  variant="filter"
+                  layout="scroll"
+                  stretch={false}
+                  value={active}
+                  onChange={setFilter}
+                  options={[
+                    {
+                      value: "all",
+                      label: morePages ? t("completeness.onPage") : t("completeness.all"),
+                    },
+                    ...types.map((code) => ({ value: code, label: t(`completeness.${code}`) })),
+                  ]}
+                />
+              )}
+            </FormGrid>
           )}
           {!data.total_issues ? (
             <EmptyState title={t("completeness.empty")} description={t("completeness.emptyHint")} />

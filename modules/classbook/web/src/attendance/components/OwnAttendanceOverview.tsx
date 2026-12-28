@@ -4,7 +4,6 @@ import {
   LoadMore,
   Panel,
   PanelHeader,
-  PanelToolbar,
   queryContent,
   useTranslation,
 } from "@bod/core";
@@ -21,10 +20,10 @@ export function OwnAttendanceOverview() {
     <section className="ui-stack">
       <Panel as="div" className="personal-attendance-filters">
         <PanelHeader title={t("overview.title")} description={t("overview.description")} />
-        <PanelToolbar align="end">
-          <AttendancePeriodFields attendance={attendance} />
+        <AttendancePeriodFields attendance={attendance}>
           <ChoiceGroup
             variant="filter"
+            layout="grid"
             label={t("overview.grouping")}
             value={grouping}
             onChange={setGrouping}
@@ -33,7 +32,7 @@ export function OwnAttendanceOverview() {
               { value: "days", label: t("overview.byDays") },
             ]}
           />
-        </PanelToolbar>
+        </AttendancePeriodFields>
         {!rangeError && !!student && (
           <AsyncContent state={queryContent(query)} onRetry={() => query.refetch()}>
             {(value) => (

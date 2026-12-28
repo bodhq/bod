@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { useAttendanceData } from "../hooks/useAttendanceData";
 
 import { DateRangePicker, FormGrid, useTranslation } from "@bod/core";
@@ -13,10 +14,12 @@ export function AttendancePeriodFields({
   attendance,
   disabled = false,
   label,
+  children: controls,
 }: {
   attendance: AttendanceScope;
   disabled?: boolean;
   label?: string;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation("classbook");
   const { parent, children, childValue, setStudent, period, rangeError, setPeriod } = attendance;
@@ -39,6 +42,7 @@ export function AttendancePeriodFields({
         error={rangeError || undefined}
         presets
       />
+      {controls}
     </FormGrid>
   );
 }

@@ -4,7 +4,7 @@ import {
   ActionDropdown,
   Checkbox,
   ContentColumns,
-  Inline,
+  FormGrid,
   Input,
   ItemTitle,
   MenuAction,
@@ -307,29 +307,28 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
   const split = Math.ceil(rows.length / 2);
   return (
     <section className="attendance-roster" aria-label={t("copy.lessonAttendance")}>
-      <Inline spread>
-        <div>
-          <ItemTitle>{t("journal.roster")}</ItemTitle>
-          <ValueGroup role="status" className="attendance-summary">
-            <ValueText>
-              {t("journal.present", { count: count.present, total: participants.length })}
-            </ValueText>
-            {count.absent > 0 && (
-              <ValueText tone="danger">{t("journal.absent", { count: count.absent })}</ValueText>
-            )}
-            {count.late > 0 && <ValueText>{t("journal.late", { count: count.late })}</ValueText>}
-            {count.released_early > 0 && (
-              <ValueText>{t("journal.early", { count: count.released_early })}</ValueText>
-            )}
-            {count.unrecorded > 0 && (
-              <ValueText>{t("journal.unrecorded", { count: count.unrecorded })}</ValueText>
-            )}
-          </ValueGroup>
-        </div>
-        {(participants.length > 8 || query) && (
+      <div>
+        <ItemTitle>{t("journal.roster")}</ItemTitle>
+        <ValueGroup role="status" className="attendance-summary">
+          <ValueText>
+            {t("journal.present", { count: count.present, total: participants.length })}
+          </ValueText>
+          {count.absent > 0 && (
+            <ValueText tone="danger">{t("journal.absent", { count: count.absent })}</ValueText>
+          )}
+          {count.late > 0 && <ValueText>{t("journal.late", { count: count.late })}</ValueText>}
+          {count.released_early > 0 && (
+            <ValueText>{t("journal.early", { count: count.released_early })}</ValueText>
+          )}
+          {count.unrecorded > 0 && (
+            <ValueText>{t("journal.unrecorded", { count: count.unrecorded })}</ValueText>
+          )}
+        </ValueGroup>
+      </div>
+      {(participants.length > 8 || query) && (
+        <FormGrid layout="filters">
           <Input
             type="search"
-            className="attendance-search"
             aria-label={t("journal.findStudent")}
             placeholder={t("journal.findStudent")}
             value={query}
@@ -338,8 +337,9 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
               if (event.key === "Enter") event.preventDefault();
             }}
           />
-        )}
-      </Inline>
+        </FormGrid>
+      )}
+
       {prefilled && <p className="attendance-hint">{t("journal.prefilledAttendance")}</p>}
       {!props.readOnly && <p className="attendance-hint">{t("journal.markHint")}</p>}
       {!rows.length ? (

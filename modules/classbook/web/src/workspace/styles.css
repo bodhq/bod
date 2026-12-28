@@ -191,17 +191,6 @@
     row-gap: 0;
   }
 
-  .attendance-search {
-    flex: 0 1 14rem;
-    max-inline-size: 100%;
-  }
-
-  @container lesson (width < 32rem) {
-    .attendance-search {
-      flex: 1 1 100%;
-    }
-  }
-
   .attendance-summary,
   .attendance-hint,
   .attendance-position {

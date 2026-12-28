@@ -2,6 +2,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   MoreRows,
@@ -57,14 +58,16 @@ export function ExcuseInbox() {
             </ValueText>
           </ValueGroup>
         )}
-        <Input
-          ref={searchRef}
-          type="search"
-          label={moduleI18n.t("classbook:copy.findAnExcuseRequest")}
-          placeholder={moduleI18n.t("classbook:copy.studentNameOrReason")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
+        <FormGrid layout="filters">
+          <Input
+            ref={searchRef}
+            type="search"
+            label={moduleI18n.t("classbook:copy.findAnExcuseRequest")}
+            placeholder={moduleI18n.t("classbook:copy.studentNameOrReason")}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </FormGrid>
         {query.isPending ? (
           <LoadingState
             placeholder={
