@@ -1,6 +1,7 @@
 import {
   AppShell,
   AuthProvider,
+  AuthScene,
   authPaths,
   EntryPreview,
   ExtensionProvider,
@@ -12,6 +13,7 @@ import {
   RecordCatalogProvider,
   RecoveryPage,
   SchoolConfigurationProvider,
+  SecurityView,
   useAuthUser,
   usePathname,
   usePermissions,
@@ -19,7 +21,7 @@ import {
   useTranslation,
   WorkspaceLoading,
 } from "@bod/core";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, Suspense, useMemo } from "react";
 import { Navigate } from "react-router";
 
 import { ModuleCatalog } from "./catalog";
@@ -42,9 +44,10 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const entry = pathname === "/";
   const params = useSearchParams();
   const user = useAuthUser();
+  const firstPassword = !!user?.must_change_password;
   const can = usePermissions();
   // prvni overeni relace vycisti cache, katalog proto nacitame az po nem
-  const { plugins, isError } = useModuleCatalog(!!user);
+  const { plugins, isError } = useModuleCatalog(!!user && !firstPassword);
   const { loaded, definitions, error } = useInstalledModules(plugins);
   const failed = isError ? "catalog" : error;
   const modules = loaded?.modules;
@@ -130,22 +133,30 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
         <ExtensionProvider value={extensions}>
           <AuthProvider
             layout={
-              entry
-                ? (page) => <EntryPreview>{page}</EntryPreview>
-                : (page) => (
-                    <AppShell
-                      navigation={navigation}
-                      navigationPending={!user || (!failed && !modules)}
-                      breadcrumbs={breadcrumbs}
-                    >
-                      {page}
-                    </AppShell>
-                  )
+              firstPassword
+                ? (page) => <AuthScene>{page}</AuthScene>
+                : entry
+                  ? (page) => <EntryPreview>{page}</EntryPreview>
+                  : (page) => (
+                      <AppShell
+                        navigation={navigation}
+                        navigationPending={!user || (!failed && !modules)}
+                        breadcrumbs={breadcrumbs}
+                      >
+                        {page}
+                      </AppShell>
+                    )
             }
             onRetry={failed ? reloadApplication : undefined}
-            fallback={entry ? <LoadingState /> : <WorkspaceLoading />}
+            fallback={firstPassword || entry ? <LoadingState /> : <WorkspaceLoading />}
           >
-            {entry ? (
+            {firstPassword ? (
+              <PageBoundary route={pathname}>
+                <Suspense fallback={<LoadingState layout="detail" />}>
+                  <SecurityView />
+                </Suspense>
+              </PageBoundary>
+            ) : entry ? (
               <Navigate to={authPaths.home} replace />
             ) : (
               <PageBoundary route={pathname}>

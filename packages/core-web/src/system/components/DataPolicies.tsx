@@ -9,6 +9,7 @@ import { datasetMessageKey } from "../../i18n/system";
 import { CommandForm } from "../../records/components/CommandForm";
 import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
+import { Badge } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
@@ -59,9 +60,9 @@ export function DataPolicies({ canManage }: { canManage: boolean }) {
               key={row.dataset}
               title={<DatasetName value={row.dataset} />}
               metadata={
-                <ValueText emphasis tone={row.configured ? "success" : "neutral"}>
+                <Badge kind="status" tone={row.configured ? "success" : "neutral"}>
                   {t(row.configured ? "system.configured" : "system.unconfigured")}
-                </ValueText>
+                </Badge>
               }
               actions={
                 canManage && (

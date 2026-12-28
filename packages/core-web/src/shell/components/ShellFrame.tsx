@@ -10,6 +10,7 @@ import { SearchTrigger } from "../../ui/forms/SearchControl";
 import { TaskOutlet } from "../../ui/layout/TaskPage";
 import { WorkspaceLoading } from "../../ui/layout/WorkspaceLoading";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { observeScrollEdges } from "../../ui/navigation/scroll-edges";
 import { contextFallback } from "../../ui/overlays/context-menu";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 
@@ -46,7 +47,12 @@ export function ShellFrame({
       {sidebar}
       <div className="app-shell-content">
         {header}
-        <main id="main-content" tabIndex={-1} className="app-main">
+        <main
+          ref={placeholder ? undefined : observeScrollEdges}
+          id="main-content"
+          tabIndex={placeholder ? -1 : 0}
+          className="app-main"
+        >
           {placeholder ? children : <TaskOutlet>{children}</TaskOutlet>}
         </main>
       </div>
@@ -134,12 +140,12 @@ export function ShellPlaceholder() {
       sidebar={
         <aside className="app-sidebar">
           <div className="sidebar-brand">
-            <NavigationButton className="sidebar-toggle" aria-label={cs["nav.collapseSidebar"]}>
-              <PanelLeftClose size={18} aria-hidden="true" />
-            </NavigationButton>
             <span className="sidebar-home">
               <Logo className="sidebar-mark" />
             </span>
+            <NavigationButton className="sidebar-toggle" aria-label={cs["nav.collapseSidebar"]}>
+              <PanelLeftClose size={18} aria-hidden="true" />
+            </NavigationButton>
           </div>
           <SearchTrigger className="sidebar-search" tabIndex={-1} aria-label={cs["palette.open"]}>
             <span className="nav-label">

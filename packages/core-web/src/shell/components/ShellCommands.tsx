@@ -1,13 +1,15 @@
 import type { NavigationItem } from "../navigation";
 
-import { Bell, Search } from "lucide-react";
+import { Bell, Search, Settings2 } from "lucide-react";
 import { memo, type ReactNode, useContext } from "react";
 
 import { useAccountNavigation } from "../../account/layout/AccountNavigation";
 import { accountPaths } from "../../account/navigation";
 import { usePermissions } from "../../auth/hooks/usePermissions";
+import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { SearchTrigger } from "../../ui/forms/SearchControl";
+import { groupCommands } from "../../ui/navigation/command-index";
 import { CommandRegistration, OpenCommands, type PageCommand } from "../../ui/navigation/commands";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { ActionDropdown, CopyMenuAction, MenuAction } from "../../ui/overlays/ActionMenu";
@@ -80,7 +82,7 @@ export function CommandTrigger({
       <SearchTrigger
         {...trigger}
         className="sidebar-search"
-        aria-label={compact ? t("palette.title") : t("palette.open")}
+        aria-label={compact ? t("palette.title") : undefined}
       >
         <span className="nav-label">
           {t("palette.open")}
@@ -136,24 +138,56 @@ const ShellPalette = memo(function ShellPalette({
   const can = usePermissions();
   const { t } = useTranslation();
   const account = useAccountNavigation();
+  const user = useAuthUser();
+  const role = user?.active_context ?? user?.active_role;
   const context = Object.entries(sources ?? {}).flatMap(([source, items]) =>
     items.map((item) => ({ ...item, id: `${source}:${item.id}` })),
   );
-  const pages = navigation.map((item) => ({
-    ...item,
-    id: item.href,
-  }));
+  const pages = navigation.map((item) => {
+    const page = { ...item, id: item.href, sections: undefined };
+    const targets = open ? (item.sections?.(can, role) ?? []) : [];
+    if (!targets.length) return page;
+    const sections = groupCommands(
+      [
+        { title: t("palette.moduleHome"), icon: item.icon, id: item.href, href: item.href },
+        ...targets.map((target) => {
+          const href = `${item.href}?${new URLSearchParams(target.query)}`;
+          return {
+            id: href,
+            href,
+            icon: target.icon ?? item.icon,
+            title: target.title,
+            group: target.group,
+          };
+        }),
+      ],
+      item.title,
+    );
+    return { ...page, sections };
+  });
   const settings = [
     ...(can("profile.self.read")
       ? [{ href: accountPaths.notifications, title: t("notifications.title"), icon: Bell }]
       : []),
     ...account,
   ].map((item) => ({ ...item, id: item.href }));
+  const accountTitle = t("nav.account");
   const seen = new Set<string>();
   const groups = [
     { title: t("palette.context"), items: pending ? [] : context },
-    { title: t("palette.pages"), items: pages },
-    { title: t("nav.account"), items: settings },
+    ...groupCommands(pages, t("palette.pages")),
+    {
+      title: accountTitle,
+      items: [
+        {
+          title: t("palette.settings"),
+          id: accountPaths.root,
+          href: accountPaths.root,
+          icon: Settings2,
+          sections: [{ title: accountTitle, items: settings }],
+        },
+      ],
+    },
   ]
     .map((group) => ({
       ...group,

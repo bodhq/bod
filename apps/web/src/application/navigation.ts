@@ -16,6 +16,7 @@ export function moduleNavigation(
     .map(({ id, navigation }) => ({
       id,
       href: navigation.href,
+      sections: navigation.sections,
       isActive: navigation.isActive,
       icon: navigation.icon,
       title: navigationTitle(navigation, personal),

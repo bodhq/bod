@@ -14,11 +14,11 @@
 
   /* odsazeni se odebira z vnitrniho okraje, osa ikon a sirka obsahu zustavaji stejne */
   .app-shell > .app-sidebar {
-    --rail-inset: var(--bod-space-2);
+    --rail-inset: var(--shell-inset);
     --rail-padding: calc(var(--sidebar-gutter) - var(--rail-inset));
     margin: var(--rail-inset);
     padding-inline: var(--rail-padding);
-    --rail-radius: min(var(--radius-panel), var(--radius-control) + var(--rail-padding));
+    --rail-radius: calc(var(--radius-control) + var(--rail-padding));
     border-radius: var(--rail-radius);
     box-shadow: var(--surface-raised);
     --copy-opacity: 1;
@@ -31,7 +31,6 @@
     align-items: center;
     justify-content: space-between;
     min-height: var(--sidebar-end-row);
-    margin-block-end: var(--bod-space-1);
   }
 
   .sidebar-brand > .ui-navigation-button[data-size],
@@ -53,14 +52,16 @@
   }
 
   .app-shell > .app-sidebar .sidebar-brand {
-    justify-content: flex-start;
-    overflow: clip;
-    overflow-clip-margin: var(--bod-space-2);
+    justify-content: flex-end;
+    min-height: max(var(--sidebar-row), var(--bod-layout-touch));
+    margin-block-end: var(--track-inset);
   }
 
+  /* logo zustava na ose ikon, ovladac sleduje pravy okraj panelu */
   .app-shell > .app-sidebar .sidebar-home {
-    flex-shrink: 0;
-    margin-inline-start: 0;
+    position: absolute;
+    inset-inline-start: 0;
+    min-width: var(--bod-layout-touch);
     opacity: var(--copy-opacity);
   }
 
@@ -106,28 +107,18 @@
 
   .app-sidebar .sidebar-search {
     display: grid;
-    grid-template-columns: calc(var(--bod-layout-touch) - 2px) minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: calc(var(--bod-layout-touch) - 2 * var(--field-edge)) minmax(0, 1fr);
+    gap: var(--field-edge);
     padding: 0;
     flex: none;
-    min-height: var(--sidebar-row);
-    margin-block-end: var(--bod-space-3);
+    min-height: var(--sidebar-search-size);
+    margin-block-end: max(0px, var(--shell-cluster-gap) - var(--nav-gap));
   }
 
-  /* vybrana agenda je hlavni barevna kotva, mistni volby zustavaji klidnejsi */
+  /* barva vede oko k ikone, nazev zustava citelny i bez barvy */
   .app-sidebar .nav-list {
     --navigation-selected: var(--surface-navigation-active);
     --navigation-edge: var(--surface-navigation-edge);
-  }
-
-  .app-sidebar .nav-list a.nav-link[aria-current="page"] {
-    --selection-background: var(--color-brand-base);
-    --selection-text: var(--color-brand-text);
-    --selection-border: var(--theme-border-transparent);
-  }
-
-  :where(.app-sidebar .nav-list a.nav-link[aria-current="page"]) .nav-label {
-    font-weight: var(--bod-type-strong);
   }
 
   .app-sidebar[data-collapsed="true"]
@@ -156,28 +147,20 @@
 
   .sidebar-search kbd {
     flex: none;
+    display: inline-grid;
+    place-items: center;
+    --shortcut-height: max(var(--bod-space-6), 1.75em);
+    --shortcut-inset: calc((var(--sidebar-search-size) - var(--shortcut-height)) / 2);
     min-width: var(--bod-space-8);
-    padding: 0.1em var(--bod-space-1);
-    margin-inline-end: var(--sidebar-avatar-padding);
-    border: 1px solid var(--theme-border-subtle);
-    border-radius: min(var(--radius-control), var(--bod-space-2));
-    background: var(--theme-surface-100);
+    min-height: var(--shortcut-height);
+    padding-inline: var(--bod-space-1-5);
+    margin-inline-end: max(var(--menu-inset), var(--shortcut-inset) - var(--field-edge));
+    border-radius: max(var(--menu-inset), var(--field-radius) - var(--shortcut-inset));
+    background: var(--surface-elevated);
+    box-shadow: var(--surface-outline);
     font: inherit;
     font-size: var(--bod-type-caption);
     line-height: var(--leading-control);
-  }
-
-  :root[data-corners="round"] .app-sidebar .sidebar-search {
-    --shortcut-height: calc(1.75 * var(--bod-type-caption));
-  }
-
-  :root[data-corners="round"] .sidebar-search kbd {
-    display: inline-grid;
-    place-items: center;
-    min-height: var(--shortcut-height);
-    padding: 0 0.4em;
-    margin-inline-end: calc((var(--sidebar-row) - var(--shortcut-height)) / 2);
-    border-radius: calc(var(--shortcut-height) / 2);
   }
 
   .app-sidebar > .nav-list {
@@ -186,7 +169,6 @@
     scroll-padding-block: var(--scroll-fade);
     overflow: hidden auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
   }
 
   .app-sidebar > .nav-list.sidebar-overview {
@@ -218,7 +200,7 @@
   }
 
   .app-sidebar > .nav-list a.nav-link[aria-current="page"] > svg {
-    color: currentColor;
+    color: var(--color-brand-accessible);
     stroke-width: 2.25;
   }
 
@@ -278,7 +260,7 @@
 
   /* text se pri zuzeni neprepocitava po jednotlivych znacich */
   .app-shell > .app-sidebar > .sidebar-search > .nav-label {
-    width: var(--sidebar-copy-size);
+    width: calc(var(--sidebar-copy-size) - var(--field-edge));
   }
 
   .app-shell > .app-sidebar > .nav-list a.nav-link > .nav-label {
@@ -303,12 +285,6 @@
   .app-shell > .app-sidebar .sidebar-account .ui-profile-preview-copy {
     opacity: var(--copy-opacity);
     pointer-events: none;
-  }
-
-  @media (max-height: 52rem) and (min-width: 768px) {
-    .app-sidebar:not(.app-sidebar-mobile) {
-      gap: var(--bod-density-compact-navigation-gap);
-    }
   }
 
   @media (max-height: 27rem) and (min-width: 768px) {

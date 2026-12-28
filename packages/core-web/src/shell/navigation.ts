@@ -8,6 +8,15 @@ import { i18n, type MessageReference, messageLabel } from "../i18n/runtime";
 import { isNavigationActive, matchesNavigationPath, type NavItem } from "../ui/navigation/NavList";
 
 export interface NavigationItem extends NavItem {
+  sections?: (
+    can: (permission: string) => boolean,
+    role?: string | null,
+  ) => readonly {
+    title: string;
+    query: Record<string, string>;
+    icon?: NavItem["icon"];
+    group?: string;
+  }[];
   personalTitle?: string;
   titleKey?: MessageReference;
   personalTitleKey?: MessageReference;

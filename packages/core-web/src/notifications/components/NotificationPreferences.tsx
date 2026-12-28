@@ -113,7 +113,7 @@ export function NotificationPreferences() {
       ) : null}
       {results.map((group) => (
         <section key={group.value} className="ui-stack" data-compact="true">
-          {term && <PanelHeader level="h3" title={group.label} />}
+          {term && <PanelHeader level="h2" title={group.label} />}
           <SettingsList>
             {group.entries.map(({ item, label }) => (
               <NotificationSetting
@@ -128,7 +128,7 @@ export function NotificationPreferences() {
       ))}
       {showDevices && (
         <section className="ui-stack">
-          {(term || !categories.length) && <PanelHeader level="h3" title={deviceLabel} />}
+          {(term || !categories.length) && <PanelHeader level="h2" title={deviceLabel} />}
           <NotificationDevices canEdit={canEdit} />
         </section>
       )}
@@ -136,12 +136,13 @@ export function NotificationPreferences() {
   );
   return (
     <Panel stack>
-      <PanelHeader
-        title={t("notifications.preferences")}
-        description={t(
-          canEdit ? "notifications.preferenceHint" : "notifications.preferencesReadOnly",
-        )}
-        actions={
+      <SettingsBrowser
+        label={t("notifications.preferences")}
+        options={options}
+        value={active}
+        onChange={setSelected}
+        filtering={!!term || !categories.length}
+        search={
           <Input
             type="search"
             aria-label={t("notifications.search")}
@@ -150,19 +151,9 @@ export function NotificationPreferences() {
             onChange={(event) => setFilter(event.target.value)}
           />
         }
-      />
-      {term || !categories.length ? (
-        content
-      ) : (
-        <SettingsBrowser
-          label={t("notifications.preferences")}
-          options={options}
-          value={active}
-          onChange={setSelected}
-        >
-          {content}
-        </SettingsBrowser>
-      )}
+      >
+        {content}
+      </SettingsBrowser>
     </Panel>
   );
 }

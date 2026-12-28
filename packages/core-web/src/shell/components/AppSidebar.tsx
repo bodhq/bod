@@ -9,6 +9,7 @@ import { Link } from "../../routing";
 import { Logo } from "../../ui/brand/Logo";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { NavList } from "../../ui/navigation/NavList";
+import { observeScrollEdges } from "../../ui/navigation/scroll-edges";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 import { ShellNotifications, SidebarAccount } from "./ShellAccount";
 import { CommandTrigger } from "./ShellCommands";
@@ -38,12 +39,24 @@ export const AppSidebar = memo(function AppSidebar({
   );
   return (
     <aside
+      ref={observeScrollEdges}
       id={sidebarId}
       className={`app-sidebar${mobile ? " app-sidebar-mobile" : ""}`}
       data-collapsed={collapsed}
       aria-label={t("nav.sidebar")}
     >
       <div className="sidebar-brand">
+        <Link
+          href={authPaths.home}
+          className="sidebar-home"
+          aria-label={t("nav.home")}
+          aria-hidden={collapsed || undefined}
+          inert={collapsed || undefined}
+          tabIndex={collapsed ? -1 : undefined}
+          onClick={onNavigate}
+        >
+          <Logo className="sidebar-mark" />
+        </Link>
         {!mobile && (
           <Tooltip label={toggleLabel} side="right">
             <NavigationButton
@@ -58,17 +71,6 @@ export const AppSidebar = memo(function AppSidebar({
             </NavigationButton>
           </Tooltip>
         )}
-        <Link
-          href={authPaths.home}
-          className="sidebar-home"
-          aria-label={t("nav.home")}
-          aria-hidden={collapsed || undefined}
-          inert={collapsed || undefined}
-          tabIndex={collapsed ? -1 : undefined}
-          onClick={onNavigate}
-        >
-          <Logo className="sidebar-mark" />
-        </Link>
         {mobile && (
           <NavigationButton onClick={onNavigate} aria-label={t("nav.close")}>
             <X size={17} />

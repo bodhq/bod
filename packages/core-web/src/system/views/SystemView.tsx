@@ -6,9 +6,8 @@ import { useSettingsNavigation } from "../../account/hooks/useSettingsNavigation
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useTranslation } from "../../i18n/runtime";
 import { EmptyState } from "../../ui/feedback/EmptyState";
-import { Stack } from "../../ui/layout/Flow";
 import { Panel } from "../../ui/layout/Panel";
-import { SubNavigation } from "../../ui/navigation/SubNavigation";
+import { SettingsWorkspace } from "../../ui/layout/Settings";
 import { ConfigurationPanel } from "../components/ConfigurationPanel";
 import { DataPolicies } from "../components/DataPolicies";
 
@@ -32,8 +31,7 @@ export default function SystemView({ library }: { library?: ReactNode }) {
     "moduleId",
   ]);
   return (
-    <Stack>
-      <SubNavigation showTitle={false} label={t("system.title")} items={navigation} />
+    <SettingsWorkspace label={t("system.title")} items={navigation}>
       {section === "configuration" ? (
         <ConfigurationPanel />
       ) : section === "policies" ? (
@@ -45,6 +43,6 @@ export default function SystemView({ library }: { library?: ReactNode }) {
           <EmptyState title={t("access.notAllowed")} />
         </Panel>
       )}
-    </Stack>
+    </SettingsWorkspace>
   );
 }

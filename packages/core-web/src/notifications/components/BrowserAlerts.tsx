@@ -6,11 +6,13 @@ import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
+import { Badge } from "../../ui/feedback/Badge";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { Stack } from "../../ui/layout/Flow";
 import { LoadMore } from "../../ui/navigation/LoadMore";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { notificationsApi } from "../api";
 
 async function registerBrowser(key: string, title: string) {
@@ -132,9 +134,9 @@ export function DeliveryHistory({ id }: { id: string }) {
   return (
     <Stack spacing="compact">
       <div>
-        <Button size="sm" variant="secondary" aria-expanded={open} onClick={() => toggle(!open)}>
+        <NavigationButton size="default" aria-expanded={open} onClick={() => toggle(!open)}>
           {t("notifications.history")}
-        </Button>
+        </NavigationButton>
       </div>
       {open &&
         (list.error ? (
@@ -146,7 +148,7 @@ export function DeliveryHistory({ id }: { id: string }) {
             {!list.data.length && <p>{t("notifications.noDelivery")}</p>}
             {list.data.map((row) => (
               <div key={row.id}>
-                <strong>{t(`notifications.delivery.${row.status}` as const)}</strong>{" "}
+                <Badge kind="status">{t(`notifications.delivery.${row.status}` as const)}</Badge>{" "}
                 <DateText value={row.finished_at ?? row.available_at} includeTime />{" "}
                 {t("notifications.attempts", { count: row.attempts })}
               </div>

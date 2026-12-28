@@ -2,7 +2,7 @@
   .sidebar-bottom {
     flex: none;
     margin-top: auto;
-    padding-block-start: var(--bod-space-2);
+    padding-block-start: max(0px, var(--shell-cluster-gap) - var(--nav-gap));
   }
 
   .sidebar-user {
@@ -86,9 +86,47 @@
     white-space: nowrap;
   }
 
-  .account-menu-theme {
+  .ui-popover.account-popup[data-size="detail"] {
+    width: min(23rem, var(--popup-width, 100vw - 2 * var(--popup-inset)));
+  }
+
+  .account-popup .ui-detail-body {
+    gap: var(--related-gap);
+    container: account / inline-size;
+  }
+
+  .account-popup .account-identity {
+    justify-content: space-between;
+    padding: var(--related-gap);
+  }
+
+  .account-menu-theme,
+  .account-shortcuts {
     display: grid;
-    gap: var(--bod-space-2);
-    padding-block: var(--bod-space-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--track-inset);
+  }
+
+  .account-menu-theme {
+    grid-template-columns: minmax(0, 1fr) minmax(
+        calc(3 * var(--control-size) + 2 * var(--track-inset)),
+        55%
+      );
+    padding-inline-start: var(--related-gap);
+    font-weight: var(--bod-type-semibold);
+  }
+
+  .account-shortcuts .nav-link {
+    justify-content: center;
+    background: var(--field-surface);
+    font-size: var(--bod-type-small);
+  }
+
+  @container account (width < 17rem) {
+    .account-menu-theme {
+      grid-template-columns: minmax(0, 1fr);
+      padding-inline: 0;
+    }
   }
 }

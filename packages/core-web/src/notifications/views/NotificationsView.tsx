@@ -5,17 +5,16 @@ import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
-import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
-import { LoadingState } from "../../ui/feedback/LoadingState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { ModuleLayout } from "../../ui/layout/Page";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Panel } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
-import { NavigationLink } from "../../ui/navigation/NavigationButton";
+import { SettingsPending } from "../../ui/layout/Settings";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
-import { NotificationMeta } from "../components/NotificationMeta";
+import { InboxPending, MarkInboxRead, NotificationFeed } from "../components/NotificationFeed";
 import { useInbox } from "../hooks/useInbox";
 import { useWorkOverview } from "../hooks/useWorkOverview";
 
@@ -30,17 +29,25 @@ export function NotificationsView() {
   const [tab, setTab] = useQueryValue("tab", "inbox");
   const [unread, setUnread] = useState(false);
   const [before, setBefore] = useState<number>();
-  const {
-    inbox,
-    read,
-    summary,
-    canMarkAll,
-    markAll,
-    markRead,
-    href: itemHref,
-    title,
-  } = useInbox({ enabled: can("profile.self.read") && tab === "inbox", unread, before });
+  const model = useInbox({ enabled: can("profile.self.read") && tab === "inbox", unread, before });
+  const { inbox, summary } = model;
   const { work, href: workHref } = useWorkOverview(tab === "work");
+  const heading =
+    tab === "preferences"
+      ? t("notifications.preferences")
+      : tab === "work"
+        ? t("notifications.work")
+        : t("notifications.title");
+  const description =
+    tab === "preferences"
+      ? t(
+          can("profile.self.update")
+            ? "notifications.preferenceHint"
+            : "notifications.preferencesReadOnly",
+        )
+      : tab === "inbox" && (inbox.data?.items.length || before != null)
+        ? summary
+        : undefined;
   const navigation = (
     <ViewSwitcher
       label={t("notifications.title")}
@@ -49,27 +56,37 @@ export function NotificationsView() {
       items={[
         { id: "inbox", title: t("notifications.title"), icon: Bell },
         { id: "work", title: t("notifications.work"), icon: ClipboardCheck },
-        { id: "preferences", title: t("notifications.preferences"), icon: Settings },
+        {
+          id: "preferences",
+          title: t("notifications.preferences"),
+          mobileTitle: t("notifications.preferencesShort"),
+          icon: Settings,
+        },
       ]}
     />
   );
   if (!can("profile.self.read"))
     return (
-      <ModuleLayout title={t("notifications.title")}>
+      <ModuleLayout showTitle title={t("notifications.title")}>
         <EmptyState title={t("notifications.unavailable")} />
       </ModuleLayout>
     );
   return (
-    <ModuleLayout title={t("notifications.title")} navigation={navigation}>
+    <ModuleLayout
+      showTitle
+      title={heading}
+      description={description}
+      navigation={navigation}
+      contentKey={tab}
+    >
       {tab === "preferences" ? (
-        <Suspense fallback={<LoadingState />}>
+        <Suspense fallback={<SettingsPending />}>
           <NotificationPreferences />
         </Suspense>
       ) : tab === "work" ? (
-        <Panel stack>
-          <PanelHeader title={t("notifications.work")} />
+        <Panel stack surface="card">
           {work.isPending ? (
-            <LoadingState />
+            <InboxPending />
           ) : work.isError ? (
             <ErrorState error={work.error} onRetry={work.refetch} />
           ) : !work.data.providers.some((provider) => provider.items.length) ? (
@@ -85,11 +102,9 @@ export function NotificationsView() {
                       <RecordRow
                         key={`${item.source_type}:${item.source_id}`}
                         title={item.title}
-                        actions={
-                          item.action_available && href ? (
-                            <NavigationLink href={href}>{t("notifications.open")}</NavigationLink>
-                          ) : undefined
-                        }
+                        {...(item.action_available && href
+                          ? { open: { label: t("notifications.open"), href } }
+                          : {})}
                       >
                         <DateText value={item.due_at} includeTime />
                       </RecordRow>
@@ -101,94 +116,55 @@ export function NotificationsView() {
           )}
         </Panel>
       ) : (
-        <Panel stack>
-          <PanelHeader
-            title={t("notifications.title")}
-            description={inbox.data?.items.length || before != null ? summary : undefined}
-            actions={
-              <Button variant="secondary" disabled={!canMarkAll} onClick={markAll}>
-                {t("notifications.markAllRead")}
-              </Button>
-            }
-          />
-          <ChoiceGroup
-            variant="filter"
-            stretch={false}
-            label={t("notifications.all")}
-            value={unread ? "unread" : "all"}
-            onChange={(value) => {
-              setUnread(value === "unread");
-              setBefore(undefined);
-            }}
-            options={[
-              { value: "all", label: t("notifications.all") },
-              { value: "unread", label: t("notifications.unread") },
-            ]}
-          />
-          {inbox.isPending ? (
-            <LoadingState />
-          ) : inbox.isError ? (
-            <ErrorState error={inbox.error} onRetry={inbox.refetch} />
-          ) : !inbox.data.items.length ? (
-            <EmptyState
-              title={t(
-                before != null || inbox.data.unread_count > 0
+        <>
+          <div className="ui-filter-surface inbox-tools">
+            <ChoiceGroup
+              variant="filter"
+              stretch={false}
+              label={t("notifications.all")}
+              value={unread ? "unread" : "all"}
+              onChange={(value) => {
+                setUnread(value === "unread");
+                setBefore(undefined);
+              }}
+              options={[
+                { value: "all", label: t("notifications.filterAll") },
+                { value: "unread", label: t("notifications.unread") },
+              ]}
+            />
+            <MarkInboxRead model={model} />
+          </div>
+          <Panel stack surface="card">
+            <NotificationFeed
+              model={model}
+              empty={t(
+                before != null || (inbox.data?.unread_count ?? 0) > 0
                   ? "notifications.noMore"
                   : unread
                     ? "notifications.allRead"
                     : "notifications.empty",
               )}
-              icon={<Bell />}
             />
-          ) : (
-            <ul className="ui-plain-list">
-              {inbox.data.items.map((item) => {
-                const href = itemHref(item);
-                return (
-                  <RecordRow
-                    key={item.id}
-                    title={title(item)}
-                    actions={
-                      <>
-                        {href && (
-                          <NavigationLink href={href}>{t("notifications.open")}</NavigationLink>
-                        )}
-                        {!item.read_at && (
-                          <Button
-                            variant="secondary"
-                            disabled={read.isPending}
-                            onClick={() => markRead(item)}
-                          >
-                            {t("notifications.markRead")}
-                          </Button>
-                        )}
-                      </>
-                    }
+            {(before != null || inbox.data?.next_before_sequence != null) && (
+              <div className="page-actions">
+                {before != null && (
+                  <NavigationButton size="default" onClick={() => setBefore(undefined)}>
+                    {t("notifications.newest")}
+                  </NavigationButton>
+                )}
+                {inbox.data?.next_before_sequence != null && (
+                  <NavigationButton
+                    size="default"
+                    disabled={inbox.isFetching}
+                    onClick={() => setBefore(inbox.data?.next_before_sequence ?? undefined)}
                   >
-                    <NotificationMeta item={item} />
-                  </RecordRow>
-                );
-              })}
-            </ul>
-          )}
-          {read.isError && <ErrorState error={read.error} />}
-          <div className="page-actions">
-            {before != null && (
-              <Button variant="secondary" onClick={() => setBefore(undefined)}>
-                {t("notifications.newest")}
-              </Button>
+                    {t("notifications.older")}
+                  </NavigationButton>
+                )}
+              </div>
             )}
-            {inbox.data?.next_before_sequence != null && (
-              <Button
-                variant="secondary"
-                disabled={inbox.isFetching}
-                onClick={() => setBefore(inbox.data?.next_before_sequence ?? undefined)}
-              >
-                {t("notifications.older")}
-              </Button>
-            )}
-          </div>
-        </Panel>
+          </Panel>
+        </>
       )}
     </ModuleLayout>
   );

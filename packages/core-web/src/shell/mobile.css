@@ -16,11 +16,11 @@
       display: flex;
       flex-shrink: 0;
       align-items: center;
-      --mobile-header-inset: clamp(var(--bod-space-1), 1.5vw, var(--bod-space-3));
-      gap: var(--bod-space-half);
-      min-height: max(56px, calc(2.4em + var(--bod-space-2)));
-      padding: max(var(--bod-space-1), var(--bod-safe-top))
-        max(var(--mobile-header-inset), var(--bod-safe-right)) var(--bod-space-1)
+      --mobile-header-inset: var(--shell-inset);
+      gap: var(--menu-inset);
+      min-height: calc(var(--bod-layout-touch) + 2 * var(--mobile-header-inset));
+      padding: max(var(--mobile-header-inset), var(--bod-safe-top))
+        max(var(--mobile-header-inset), var(--bod-safe-right)) var(--mobile-header-inset)
         max(var(--mobile-header-inset), var(--bod-safe-left));
       background: var(--surface-toolbar);
     }
@@ -35,27 +35,12 @@
       flex: 1;
     }
 
-    .mobile-shell-navigation .responsive-navigation-toggle {
+    .mobile-shell-navigation .responsive-navigation-toggle[data-size="default"] {
       display: flex;
-      max-width: 100%;
-      gap: var(--bod-space-1);
+      width: 100%;
       font-size: var(--bod-type-small);
-      /* dva radky se vejdou do stejneho dotykoveho cile jako jeden */
+      /* nazev zustava v jednom radku, cela volba je citelna v nabidce */
       padding-block: 0;
-      padding-inline: max(var(--bod-space-3), var(--control-inset-min));
-      background: var(--surface-elevated);
-      box-shadow: var(--surface-raised);
-      color: var(--color-text-primary);
-      min-width: 0;
-      text-align: start;
-    }
-
-    .mobile-shell-navigation .responsive-navigation-toggle .nav-label {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-align: start;
-      line-height: var(--leading-compact);
     }
 
     .mobile-shell-title {
@@ -65,7 +50,7 @@
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      line-height: 1.2;
+      line-height: var(--leading-compact);
       font-size: var(--bod-type-emphasis);
       letter-spacing: var(--bod-tracking-heading);
       font-weight: var(--bod-type-semibold);
@@ -82,31 +67,17 @@
       min-height: var(--bod-layout-touch);
       padding: 0;
     }
-
-    .module-topbar {
-      --bar-gutter: var(--bod-space-3);
-    }
   }
 
-  @container mobile-shell (18rem <= width < 23rem) {
+  @container mobile-shell (width < 23rem) {
     .mobile-shell-header {
-      gap: var(--bod-space-1);
       --mobile-header-inset: var(--bod-space-1);
-    }
-
-    .mobile-shell-navigation .responsive-navigation-toggle {
-      font-size: var(--bod-type-small);
     }
   }
 
   @container mobile-shell (width < 18rem) {
     .mobile-shell-header {
       flex-wrap: wrap;
-    }
-
-    .mobile-shell-navigation .responsive-navigation-toggle {
-      width: 100%;
-      justify-content: space-between;
     }
 
     .mobile-shell-header > :first-child {

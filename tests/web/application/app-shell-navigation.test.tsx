@@ -1,4 +1,7 @@
+import type { User } from "@core/auth/api";
+
 import { workspaceBreadcrumbs } from "@application/navigation";
+import { useAuthStore } from "@core/auth/store";
 import { AppShell } from "@core/shell/components/AppShell";
 import { pageBreadcrumbs } from "@core/shell/navigation";
 import { PageHeader } from "@core/ui/layout/Page";
@@ -19,9 +22,6 @@ vi.mock("@core/appearance/preferences", () => ({
   useAppearanceStore: (select: (state: { sidebarCollapsed: boolean }) => unknown) =>
     select({ sidebarCollapsed: false }),
 }));
-vi.mock("@core/appearance/components/ThemeToggle", () => ({
-  ThemeToggle: () => <button type="button" aria-label="Přepnout motiv" />,
-}));
 vi.mock("@core/notifications/components/NotificationBell", () => ({
   NotificationBell: () => null,
 }));
@@ -29,10 +29,14 @@ vi.mock("@core/shell/components/AppSidebar", () => ({ AppSidebar: () => null }))
 vi.mock("@core/ui/overlays/Dialog", () => ({ Dialog: () => null }));
 
 afterEach(() => {
+  useAuthStore.setState({ user: null });
   vi.restoreAllMocks();
 });
 
 it("replaces breadcrumbs across repeated workspace changes even when two levels share a URL", () => {
+  useAuthStore.setState({
+    user: { id: "viewer", username: "viewer", permissions: ["profile.self.read"] } as User,
+  });
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   const visits = [
     ["/app/timetable", "step=plans"],
@@ -84,9 +88,17 @@ it("replaces breadcrumbs across repeated workspace changes even when two levels 
       expect(mobileHeader).toContainElement(
         screen.getByRole("button", { name: "Otevřít navigaci" }),
       );
-      expect(
-        within(mobileHeader as HTMLElement).getByRole("link", { name: "Můj účet", exact: true }),
-      ).toBeVisible();
+      const account = within(mobileHeader as HTMLElement).getByRole("button", {
+        name: "Můj účet",
+        exact: true,
+      });
+      expect(account).toBeVisible();
+      expect(account).toHaveAttribute("aria-expanded", "false");
+      expect(account.getAttribute("popovertarget")).toBe(account.getAttribute("aria-controls"));
+      expect(document.getElementById(account.getAttribute("aria-controls") ?? "")).toHaveAttribute(
+        "popover",
+        "auto",
+      );
       expect(document.querySelector(".app-topbar")).toBeNull();
       expect(within(nav).queryAllByRole("link")).toHaveLength(
         expected.slice(0, -1).filter((item) => item.href).length,

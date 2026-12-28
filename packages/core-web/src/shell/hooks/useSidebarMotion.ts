@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { motionReduced } from "../../ui/motion";
+import { motionDuration, motionReduced, respectMotionPreference } from "../../ui/motion";
 
 // kriticky tlumena pruzina bez odskoku, poloha 0 je sbaleny panel
-const frequency = 25;
-const duration = 360;
 const samples = 36;
 
-function spring(position: number, velocity: number, target: number) {
+function spring(position: number, velocity: number, target: number, duration: number) {
+  const frequency = 9000 / duration;
   const distance = position - target;
   const slope = velocity + frequency * distance;
   return (time: number) => {
@@ -38,14 +37,16 @@ export function useSidebarMotion(collapsed: boolean, desktop: boolean) {
       !workspace ||
       !desktop ||
       !start.desktop ||
-      motionReduced() ||
+      motionReduced(shell.ownerDocument) ||
       typeof shell.animate !== "function" ||
       (start.position === target && !start.velocity)
     )
       return;
 
     // vsechny casti sdileji stejny prubeh, bez mereni rozlozeni v jednotlivych snimcich
-    const at = spring(start.position, start.velocity, target);
+    const duration = motionDuration(getComputedStyle(shell), "sidebar");
+    if (!duration) return;
+    const at = spring(start.position, start.velocity, target, duration);
     const values = Array.from(
       { length: samples + 1 },
       (_, i) => at((i * duration) / samples).position,
@@ -97,10 +98,23 @@ export function useSidebarMotion(collapsed: boolean, desktop: boolean) {
       for (const animation of parts) animation.startTime = now;
     }
 
+    respectMotionPreference(shell.ownerDocument, [track, ...parts]);
     return () => {
-      // pri preruseni preneseme presnou polohu i rychlost do dalsiho pohybu
-      state.current = { ...at(Number(track.currentTime ?? 0)), desktop };
+      // webkit muze vykreslit jiny snimek nez udava currentTime
+      const current = at(Number(track.currentTime ?? 0));
+      const x =
+        track.playState === "running" && workspace.isConnected
+          ? workspace.getBoundingClientRect().left
+          : undefined;
       track.cancel();
+      if (x !== undefined) {
+        const travel = Number.parseFloat(
+          getComputedStyle(shell).getPropertyValue("--sidebar-copy-size"),
+        );
+        if (travel > 0)
+          current.position = target + (x - workspace.getBoundingClientRect().left) / travel;
+      }
+      state.current = { ...current, desktop };
       for (const animation of parts) animation.cancel();
     };
   }, [target, desktop]);

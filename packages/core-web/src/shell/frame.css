@@ -1,16 +1,22 @@
+/* pri obraceni pohybu potrebujeme skutecnou delku i pro clamp a zmenu pisma */
+@property --sidebar-copy-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @layer components {
   .app-shell {
+    --shell-inset: var(--bod-space-2);
+    --shell-cluster-gap: var(--group-gap);
     --sidebar-copy-size: calc(var(--bod-layout-sidebar) - var(--bod-layout-sidebar-collapsed));
-    --sidebar-icon-size: 18px;
+    --sidebar-icon-size: var(--icon-control);
     --sidebar-gutter: calc((var(--bod-layout-sidebar-collapsed) - var(--bod-layout-touch)) / 2);
     --sidebar-icon-padding: calc((var(--bod-layout-touch) - var(--sidebar-icon-size)) / 2);
     --sidebar-avatar-padding: calc((var(--bod-layout-touch) - var(--bod-space-8)) / 2);
-    --sidebar-row: max(
-      var(--bod-layout-touch),
-      var(--nav-height),
-      calc(1.5rem + var(--bod-space-2))
-    );
+    --sidebar-row: var(--control-size);
     --sidebar-end-row: max(var(--bod-space-12), var(--sidebar-row));
+    --sidebar-search-size: var(--sidebar-row);
     position: fixed;
     inset: 0;
     display: grid;
@@ -43,7 +49,7 @@
     }
 
     .app-sidebar:not(.app-sidebar-mobile) {
-      padding-block: max(var(--rail-padding), var(--bod-safe-top) - var(--rail-inset))
+      padding-block: calc(var(--track-inset) + var(--bod-safe-top))
         max(var(--rail-padding), var(--bod-safe-bottom) - var(--rail-inset));
     }
   }

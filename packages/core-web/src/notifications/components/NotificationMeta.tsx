@@ -1,20 +1,24 @@
 import type { NotificationRead } from "@bod/api-client";
 
-import { Mail } from "lucide-react";
-
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
-import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
+import { timeLabel } from "../../time/school";
+import { Badge } from "../../ui/feedback/Badge";
+import { ValueGroup } from "../../ui/layout/ValueText";
 
-export function NotificationMeta({ item }: { item: NotificationRead }) {
+export function NotificationMeta({ item, grouped }: { item: NotificationRead; grouped: boolean }) {
   const { t } = useTranslation();
   return (
     <ValueGroup className="text-sm">
-      <DateText value={item.created_at} includeTime />
+      {grouped ? (
+        <time dateTime={item.created_at}>{timeLabel(item.created_at)}</time>
+      ) : (
+        <DateText value={item.created_at} includeTime />
+      )}
       {!item.read_at && (
-        <ValueText tone="info" emphasis icon={<Mail />}>
+        <Badge kind="status" tone="info">
           {t("notifications.unread")}
-        </ValueText>
+        </Badge>
       )}
     </ValueGroup>
   );
