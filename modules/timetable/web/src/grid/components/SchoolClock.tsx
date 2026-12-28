@@ -42,6 +42,14 @@ export function SchoolClock({
       item.dataset.currentCell = "true";
       item.setAttribute("aria-current", "time");
       item.style.setProperty("--period-progress", `${progress * 100}%`);
+      if (item instanceof HTMLTableCellElement) {
+        const heading = item.closest("table")?.tHead?.rows[0]?.cells[item.cellIndex];
+        if (heading) {
+          heading.dataset.currentPeriod = "true";
+          heading.style.setProperty("--period-progress", `${progress * 100}%`);
+          touched.push(heading);
+        }
+      }
       const bar = item.querySelector("progress");
       if (bar) bar.value = progress;
     }
@@ -49,6 +57,7 @@ export function SchoolClock({
       for (const element of touched) {
         delete element.dataset.today;
         delete element.dataset.currentCell;
+        delete element.dataset.currentPeriod;
         element.removeAttribute("aria-current");
         element.style.removeProperty("--period-progress");
       }

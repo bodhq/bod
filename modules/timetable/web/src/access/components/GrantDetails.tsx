@@ -18,14 +18,21 @@ export function GrantDetails({
           ? [
               {
                 key: "recipient",
+                kind: "person" as const,
                 label: t("access.person"),
                 value: row.recipient_name || row.user_id,
               },
-              { key: "group", label: t("access.group"), value: row.group_name || row.group_id },
+              {
+                key: "group",
+                kind: "group" as const,
+                label: t("access.group"),
+                value: row.group_name || row.group_id,
+              },
             ]
           : []),
         {
           key: "dates",
+          kind: "week" as const,
           label: t("access.visibleDates"),
           value: (
             <>
@@ -37,6 +44,7 @@ export function GrantDetails({
         },
         {
           key: "validity",
+          kind: "date" as const,
           label: t("access.validity"),
           value: (
             <>
@@ -50,6 +58,7 @@ export function GrantDetails({
           ? [
               {
                 key: "revoked",
+                kind: "date" as const,
                 label: t("access.revokedAt"),
                 value: <DateText value={row.revoked_at} includeTime />,
               },

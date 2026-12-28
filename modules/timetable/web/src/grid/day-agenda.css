@@ -9,13 +9,17 @@
     gap: var(--bod-space-2);
   }
 
-  .timetable-board[data-workspace] .timetable-day-view {
-    margin-inline: var(--page-padding);
-  }
-
   .timetable-board[data-workspace] .timetable-agenda {
+    --axis-marker: 1.75rem;
+    --axis-gap: var(--bod-space-3);
+    --axis-clock: 3.5rem;
+    --agenda-inset: var(--menu-inset);
+    background: var(--theme-surface-100);
+    border-radius: calc(var(--radius-group) + var(--agenda-inset));
+    flex: none;
+    margin-block-end: var(--related-gap);
     gap: 0;
-    padding: var(--bod-space-3) 0;
+    padding: var(--agenda-inset);
   }
 
   .timetable-agenda > li {
@@ -28,18 +32,21 @@
 
   .timetable-board[data-workspace] .timetable-agenda > li {
     flex-grow: 0;
-    grid-template-columns: clamp(6rem, 16cqi, 8rem) minmax(0, 1fr);
+    grid-template-columns: calc(var(--axis-clock) + var(--axis-marker) + 2 * var(--axis-gap)) minmax(
+        0,
+        1fr
+      );
   }
 
   .timetable-board[data-workspace] .timetable-agenda > li:not([data-empty]) {
-    min-block-size: clamp(5rem, 10.5dvh, 6.5rem);
+    min-block-size: calc(var(--field-size) + var(--bod-space-6));
   }
 
   .timetable-board[data-compact]
     .timetable-agenda:not(:has(> li:nth-child(6)))
     > li:not([data-empty]) {
     flex-grow: 0;
-    min-block-size: clamp(4.5rem, 11dvh, 6rem);
+    min-block-size: clamp(4.5rem, 11svh, 6rem);
   }
 
   .timetable-agenda > li[data-empty] {
@@ -47,27 +54,10 @@
     min-block-size: var(--bod-layout-touch);
   }
 
-  .timetable-agenda > li:not([data-empty], [data-current-cell]) .timetable-agenda-cell {
+  .timetable-agenda > li:not([data-empty]) .timetable-agenda-cell {
     background: var(--theme-surface-100);
     border-radius: var(--radius-group);
     overflow: clip;
-  }
-
-  .timetable-board[data-workspace]
-    .timetable-agenda
-    > li:not([data-empty]):has(+ li:not([data-empty]))
-    .timetable-agenda-cell {
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
-  }
-
-  .timetable-board[data-workspace]
-    .timetable-agenda
-    > li:not([data-empty])
-    + li:not([data-empty])
-    .timetable-agenda-cell {
-    border-start-start-radius: 0;
-    border-start-end-radius: 0;
   }
 
   .timetable-agenda > li[data-empty] .timetable-agenda-cell {
@@ -93,9 +83,77 @@
   }
 
   .timetable-board[data-workspace] .timetable-agenda-time {
-    align-items: flex-start;
-    text-align: start;
-    padding-inline: 0 var(--bod-space-2);
+    position: relative;
+    align-items: flex-end;
+    padding: 0 calc(var(--axis-marker) + 2 * var(--axis-gap)) 0 0;
+    font-size: var(--bod-type-small);
+    text-align: end;
+    line-height: var(--leading-compact);
+  }
+
+  .timetable-board[data-workspace] .timetable-agenda-time-range {
+    display: grid;
+    gap: var(--bod-space-1);
+  }
+
+  .timetable-board[data-workspace] .timetable-agenda-time-range span {
+    display: none;
+  }
+
+  .timetable-board[data-workspace] .timetable-agenda-time-range time:first-child {
+    color: var(--color-text-primary);
+    font-size: var(--bod-type-body);
+    font-weight: var(--bod-type-semibold);
+  }
+
+  .timetable-agenda-time .timetable-period-marker {
+    position: absolute;
+    inset-inline-end: var(--axis-gap);
+  }
+
+  .timetable-board[data-workspace] .timetable-agenda-time::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(var(--axis-gap) + var(--axis-marker) / 2);
+    width: 1px;
+    background: var(--color-border);
+  }
+
+  .timetable-agenda > li:first-child .timetable-agenda-time::before {
+    inset-block-start: 50%;
+  }
+
+  .timetable-agenda > li:last-child .timetable-agenda-time::before {
+    inset-block-end: 50%;
+  }
+
+  .timetable-board[data-workspace]
+    .timetable-agenda
+    > li[data-continued]
+    .timetable-agenda-time::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: calc(var(--axis-gap) + var(--axis-marker) / 2);
+    inset-block: calc(-1 * var(--bod-space-3)) auto;
+    block-size: var(--bod-space-6);
+    width: var(--bod-space-1);
+    translate: 50%;
+    background: var(--color-border-strong);
+    border-radius: var(--radius-full);
+  }
+
+  .timetable-agenda [data-current-cell] .timetable-today {
+    font-weight: var(--bod-type-semibold);
+    color: var(--selection-text);
+  }
+
+  @container agenda (max-width: 32rem) {
+    .timetable-board[data-workspace] .timetable-agenda {
+      --axis-gap: var(--bod-space-2);
+      --axis-clock: 3rem;
+      --axis-marker: 1.5rem;
+    }
   }
 
   .timetable-agenda-time strong {

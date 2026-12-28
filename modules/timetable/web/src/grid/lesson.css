@@ -34,19 +34,24 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-    text-align: left;
+    text-align: start;
     color: var(--color-text-primary);
     font: inherit;
     cursor: var(--cursor-link, pointer);
     transition:
-      background var(--bod-motion-fast),
+      background-color var(--bod-motion-fast),
       color var(--bod-motion-fast);
     overflow-wrap: anywhere;
   }
 
+  @media (hover: hover) {
+    .timetable-lesson-content:hover {
+      background-color: var(--surface-row-hover);
+    }
+  }
+
   .timetable-lesson-content:active,
-  .timetable-lesson-content[aria-expanded="true"],
-  .timetable-lesson-content:hover {
+  .timetable-lesson-content[aria-expanded="true"] {
     background: var(--theme-surface-hover);
   }
 
@@ -65,7 +70,7 @@
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
     gap: 0 var(--bod-space-2);
-    line-height: 1.45;
+    line-height: var(--leading-control);
   }
 
   .timetable-lesson-context > * {

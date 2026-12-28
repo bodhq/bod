@@ -1,48 +1,28 @@
-.permanent-print-preview {
-  position: relative;
-  flex: none;
-  width: 100%;
-  min-width: 0;
-  aspect-ratio: 297 / 210;
-  max-height: clamp(14rem, 90dvh - 19rem, 210mm);
-  overflow: clip;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--theme-surface-200);
-}
-
 .permanent-print-pages {
   box-sizing: border-box;
   width: 297mm;
   height: 210mm;
-  padding: 11mm 10mm;
+  padding: 10mm;
   margin-inline: auto;
   overflow: clip;
   background: var(--bod-light-surface);
 }
 
-.permanent-print-preview[data-zoomed] {
-  overflow: auto;
-}
-
-.permanent-print-preview:not([data-zoomed]) .permanent-print-pages {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform-origin: top center;
-  transform: translateX(-50%) scale(var(--preview-fit, 1));
+.permanent-print-pages:is([data-orientation="portrait"], [data-orientation="rotated"]) {
+  width: 210mm;
+  height: 297mm;
 }
 
 .permanent-sheet {
   box-sizing: border-box;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  gap: 3mm;
+  gap: 5mm;
   width: calc(100% / var(--sheet-scale, 1));
   min-height: calc(100% / var(--sheet-scale, 1));
   transform-origin: top left;
   transform: scale(var(--sheet-scale, 1));
-  padding: 4mm;
+  padding: 0;
   background: var(--bod-light-surface);
   color: var(--bod-light-text);
   font:
@@ -52,6 +32,12 @@
   break-inside: avoid;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
+}
+
+.permanent-print-pages[data-orientation="rotated"] .permanent-sheet {
+  width: calc(277mm / var(--sheet-scale, 1));
+  min-height: calc(190mm / var(--sheet-scale, 1));
+  transform: translateX(190mm) rotate(90deg) scale(var(--sheet-scale, 1));
 }
 
 .permanent-sheet :where(h1, p, dl, dt, dd) {
@@ -67,7 +53,8 @@
 }
 
 .permanent-sheet h1 {
-  font-size: 21pt;
+  letter-spacing: -0.035em;
+  font-size: 25pt;
   line-height: 1.2;
   font-weight: 750;
   margin: 0;
@@ -101,7 +88,7 @@
   width: 100%;
   height: 100%;
   border-collapse: separate;
-  border-spacing: 0;
+  border-spacing: 0.65mm;
   table-layout: fixed;
 }
 
@@ -117,7 +104,8 @@
   text-align: center;
   vertical-align: middle;
   overflow-wrap: anywhere;
-  border-bottom: 0.25mm solid var(--bod-light-border);
+  border: 0.2mm solid var(--bod-light-border);
+  border-radius: 2mm;
   padding: 0.8mm;
 }
 
@@ -125,7 +113,7 @@
   font-weight: 550;
   padding: 1.4mm 0;
   background: var(--bod-light-muted);
-  border-top: 0.35mm solid var(--bod-light-text);
+  border-color: transparent;
 }
 
 .permanent-sheet thead strong {
@@ -140,17 +128,18 @@
 }
 
 .permanent-sheet-day-column {
-  width: 13mm;
+  width: 14mm;
 }
 
 .permanent-sheet tbody th {
   font-size: 11pt;
   font-weight: 700;
-  text-transform: capitalize;
+  background: var(--bod-light-muted);
+  border-color: transparent;
 }
 
 .permanent-sheet td {
-  border-inline-start: 0.2mm solid var(--bod-light-border);
+  background: var(--bod-light-surface);
 }
 
 .permanent-sheet-free,
@@ -162,13 +151,13 @@
 .permanent-sheet-lesson {
   display: grid;
   justify-items: center;
-  gap: 0.45mm;
+  gap: 0.8mm;
   line-height: 1.2;
 }
 
 .permanent-sheet-subject {
   display: block;
-  font-size: 13pt;
+  font-size: 14pt;
   line-height: 1.2;
   font-weight: 750;
 }
@@ -240,7 +229,7 @@
 .permanent-sheet-legend {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(60mm, 1fr));
-  gap: 0.8mm 3mm;
+  gap: 1mm 4mm;
   overflow-wrap: anywhere;
 }
 
@@ -253,4 +242,31 @@
 .permanent-sheet-legend dt {
   font-weight: 700;
   color: var(--bod-light-text);
+}
+
+/* tiskarna muze prepsat format i okraje, proto skaluje cely list podle skutecne plochy */
+@media print {
+  .permanent-print-frame {
+    position: fixed;
+    inset: 0;
+    container-type: size;
+    overflow: hidden;
+  }
+
+  .permanent-print-frame .permanent-print-pages {
+    --paper-width: 297mm;
+    --paper-height: 210mm;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin: 0;
+    transform: translate(-50%, -50%)
+      scale(min(1, tan(atan2(100cqw, var(--paper-width))), tan(atan2(100cqh, var(--paper-height)))));
+  }
+
+  .permanent-print-frame
+    .permanent-print-pages:is([data-orientation="portrait"], [data-orientation="rotated"]) {
+    --paper-width: 210mm;
+    --paper-height: 297mm;
+  }
 }

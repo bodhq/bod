@@ -1,21 +1,14 @@
 import type { ReactNode } from "react";
+import type { BoardLesson } from "../board-lesson";
 import type { ScopeModel } from "../entities";
 
-import {
-  Checkbox,
-  Input,
-  NavigationButton,
-  today,
-  usePageCommands,
-  useTranslation,
-} from "@bod/core";
-import { CalendarCheck, ChevronLeft, ChevronRight, Highlighter, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { today, usePageCommands, useTranslation } from "@bod/core";
+import { CalendarCheck, Search } from "lucide-react";
+import { useEffect, useRef } from "react";
 
+import { LessonSearch } from "./LessonSearch";
 import { ScheduleBar } from "./ScheduleBar";
 import { SchedulePicker } from "./SchedulePicker";
-
-type Highlight = { term: string; changes: boolean };
 
 type Props = {
   date: string;
@@ -30,11 +23,10 @@ type Props = {
   regular: boolean;
   onVariant: (value: boolean) => void;
   actions: ReactNode;
-  filter: Highlight;
-  onFilter: (value: Highlight) => void;
-  matches: number;
-  onMatch: (direction: 1 | -1) => void;
-  total: number;
+  prioritizeToday: boolean;
+  lessons: readonly BoardLesson[];
+  onChoose: (lesson: BoardLesson) => void;
+  status: (lesson: BoardLesson) => string | undefined;
 };
 
 export function ScheduleToolbar({
@@ -50,20 +42,17 @@ export function ScheduleToolbar({
   regular,
   onVariant,
   actions,
-  filter,
-  onFilter,
-  matches,
-  onMatch,
-  total,
+  prioritizeToday,
+  lessons,
+  onChoose,
+  status,
 }: Props) {
   const { t } = useTranslation("timetable");
-  const [expanded, setExpanded] = useState<"search" | "tools" | null>(null);
   const picker = useRef<HTMLDivElement>(null);
-  const search = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLButtonElement>(null);
   const jump = () => onDate(today());
   const navigate = (step: number) => onShift(step * (daily ? 1 : 7));
   const openPicker = () => picker.current?.querySelector("button")?.click();
-  const active = !!(filter.term.trim() || filter.changes);
   usePageCommands([
     { id: "schedule-today", title: t("board.jump"), icon: CalendarCheck, run: jump },
     ...(entity
@@ -72,17 +61,14 @@ export function ScheduleToolbar({
     ...(!regular
       ? [
           {
-            id: "schedule-highlight",
+            id: "schedule-find-lesson",
             title: t("board.filter"),
-            icon: Highlighter,
-            run: () => setExpanded("search"),
+            icon: Search,
+            run: () => search.current?.click(),
           },
         ]
       : []),
   ]);
-  useEffect(() => {
-    if (expanded === "search") search.current?.focus({ preventScroll: true });
-  }, [expanded]);
   useEffect(() => {
     function keys(event: KeyboardEvent) {
       if (
@@ -116,104 +102,38 @@ export function ScheduleToolbar({
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   });
-  const reset = () => onFilter({ term: "", changes: false });
   return (
-    <>
-      <ScheduleBar
-        date={date}
-        daily={daily}
-        regular={regular}
-        mode={mode}
-        changes={changes}
-        printAction={printAction}
-        active={active}
-        expanded={expanded}
-        onDate={onDate}
-        navigate={navigate}
-        onExpand={(name) => setExpanded(expanded === name ? null : name)}
-        onVariant={(value) => {
-          onVariant(value);
-          setExpanded(null);
-        }}
-      >
-        {child}
-        {entity && <SchedulePicker model={entity} button={picker} />}
-      </ScheduleBar>
-      {expanded === "tools" && (
-        <div className="schedule-tools-extra">
-          {actions}
-          <p className="text-sm">
-            {t("board.keys")}
-            {entity && ` ${t("board.pickerKeys")}`}
-          </p>
-        </div>
-      )}
-      {!regular && (expanded === "search" || active) && (
-        <div className="schedule-tools-extra">
-          {expanded === "search" && (
-            <>
-              <Input
-                ref={search}
-                type="search"
-                aria-label={t("board.find")}
-                placeholder={t("board.find")}
-                value={filter.term}
-                onChange={(event) => onFilter({ ...filter, term: event.target.value })}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    active &&
-                    matches &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault();
-                    onMatch(event.shiftKey ? -1 : 1);
-                  }
-                  if (event.key === "Escape") {
-                    reset();
-                    setExpanded(null);
-                  }
+    <ScheduleBar
+      date={date}
+      daily={daily}
+      regular={regular}
+      mode={mode}
+      changes={changes}
+      printAction={printAction}
+      onDate={onDate}
+      navigate={navigate}
+      onVariant={onVariant}
+      searchRef={search}
+      search={
+        lessons.length
+          ? (close) => (
+              <LessonSearch
+                prioritizeToday={prioritizeToday}
+                lessons={lessons}
+                status={status}
+                onChoose={(lesson) => {
+                  close();
+                  onChoose(lesson);
                 }}
               />
-              <Checkbox
-                label={t("board.onlyChanges")}
-                checked={filter.changes}
-                onChange={(event) => onFilter({ ...filter, changes: event.target.checked })}
-              />
-            </>
-          )}
-          {active && (
-            <>
-              <span role="status">{t("board.results", { count: matches, total })}</span>
-              {matches > 0 && (
-                <>
-                  {matches > 1 && (
-                    <NavigationButton
-                      title={t("board.previousMatch")}
-                      aria-label={t("board.previousMatch")}
-                      onClick={() => onMatch(-1)}
-                    >
-                      <ChevronLeft size={17} />
-                    </NavigationButton>
-                  )}
-                  <NavigationButton
-                    size="default"
-                    aria-label={t(matches === 1 ? "board.showMatch" : "board.nextMatch")}
-                    onClick={() => onMatch(1)}
-                  >
-                    {t(matches === 1 ? "board.showMatch" : "board.nextMatch")}
-                    <ChevronRight size={17} />
-                  </NavigationButton>
-                </>
-              )}
-              <NavigationButton size="default" aria-label={t("board.reset")} onClick={reset}>
-                <X size={15} />
-                {t("board.reset")}
-              </NavigationButton>
-            </>
-          )}
-        </div>
-      )}
-    </>
+            )
+          : undefined
+      }
+      actions={actions}
+      hasPicker={!!entity}
+    >
+      {child}
+      {entity && <SchedulePicker model={entity} button={picker} />}
+    </ScheduleBar>
   );
 }

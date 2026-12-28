@@ -17,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ReadGrantsButton } from "../../access/views/ReadGrants";
+import { CalendarSubscriptionAction } from "../../exports/components/CalendarSubscriptions";
 import { PublishedControls } from "../../exports/components/PublishedControls";
 import { ReadPermanentExport } from "../../exports/components/ReadPermanentExport";
 import { ScheduleExports } from "../../exports/components/ScheduleExports";
@@ -41,7 +42,6 @@ import {
   indexSchedule,
   lessonChanges,
   lessonMatcher,
-  normalize,
   useScheduleEntities,
 } from "../entities";
 import { RetiredLessonsButton } from "../history/components/RetiredLessons";
@@ -74,7 +74,6 @@ export function ScheduleBoard({ model }: { model: Model }) {
     bellSchedule,
   } = model;
   const { regular, setRegular } = model;
-  const [filter, setFilter] = useState({ term: "", changes: false });
   const overview = can("timetable.edit") || can("timetable.substitute");
   const teacher = schoolRole(user) === "teacher" ? personIdFor(user) : undefined;
   const locale = i18n.resolvedLanguage ?? "cs";
@@ -215,24 +214,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [day, model.view, target]);
-  const search = normalize(filter.term);
-  const matches = useMemo(
-    () => new Set(displayed.filter(lessonMatcher(search, filter.changes))),
-    [displayed, search, filter.changes],
-  );
-  const lastMatch = useRef<{ filter: typeof filter; id: string } | null>(null);
-  const showMatch = (direction: 1 | -1) => {
-    const ordered = [...matches].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
-    if (!ordered.length) return;
-    const previous = lastMatch.current;
-    const index =
-      previous?.filter === filter
-        ? ordered.findIndex((lesson) => lessonKey(lesson) === previous.id)
-        : -1;
-    const startIndex = index < 0 ? (direction === 1 ? -1 : 0) : index;
-    const lesson = ordered[(startIndex + direction + ordered.length) % ordered.length];
-    if (!lesson) return;
-    lastMatch.current = { filter, id: lessonKey(lesson) };
+  const goToLesson = (lesson: BoardLesson) => {
     setTarget(lesson);
     setDay(schoolDay(lesson.starts_at), { scheduleView: "day" });
   };
@@ -241,6 +223,21 @@ export function ScheduleBoard({ model }: { model: Model }) {
     return commonClassLabel(lessons);
   }, [lessons, overview, parent, user]);
   const className = selected?.kind === "class" ? selected.name : personalClass;
+  const lessonStatus = (lesson: BoardLesson) => {
+    if ("id" in lesson) return t("extra.title");
+    const changes = lessonChanges(lesson);
+    return lesson.change_type === "modified"
+      ? t(
+          changes.teacher
+            ? "board.teacherChange"
+            : changes.room
+              ? "board.roomChange"
+              : changes.time
+                ? "board.timeChange"
+                : "board.change",
+        )
+      : undefined;
+  };
   const lessonProps = (lesson: BoardLesson): CellLesson => {
     const common: CellLesson = {
       id: lessonKey(lesson),
@@ -252,7 +249,6 @@ export function ScheduleBoard({ model }: { model: Model }) {
       hideTeacher: lessonScope === `teacher:${lesson.teacher_id}`,
       room: lessonRoom(lesson) ?? t("board.noRoom"),
       hideRoom: selected?.kind === "room",
-      dimmed: !matches.has(lesson),
       description: t("board.timing", {
         day: dateLabel(lesson.starts_at),
         from: timeLabel(lesson.starts_at),
@@ -260,30 +256,21 @@ export function ScheduleBoard({ model }: { model: Model }) {
       }),
       warning: lesson.unresolved_reasons?.length ? t("copy.substitutionRequired") : undefined,
     };
-    if ("id" in lesson) return { ...common, status: t("extra.title") };
-    const changes = lessonChanges(lesson);
-    const status =
-      lesson.change_type === "modified"
-        ? t(
-            changes.teacher
-              ? "board.teacherChange"
-              : changes.room
-                ? "board.roomChange"
-                : changes.time
-                  ? "board.timeChange"
-                  : "board.change",
-          )
-        : undefined;
+    if ("id" in lesson) return { ...common, status: lessonStatus(lesson) };
     return {
       ...common,
       code: lesson.subject_code,
       cancelled: lesson.change_type === "cancelled",
-      status,
+      status: lessonStatus(lesson),
       detail: (
         <LessonContext lesson={lesson} student={student} schedule={lessons} model={entities} />
       ),
     };
   };
+  const dayIndex = new Map(days.map((date, index) => [date.id, index]));
+  const slotIndex = new Map(periods.map((slot, index) => [slot.id, index]));
+  const regularCell = (day: string, period: string) =>
+    sheet?.days[dayIndex.get(day) ?? -1]?.cells[slotIndex.get(period) ?? -1];
   const title = [
     name,
     t(regular ? "board.regular" : "board.actual"),
@@ -361,19 +348,14 @@ export function ScheduleBoard({ model }: { model: Model }) {
               entity={overview ? entities : undefined}
               regular={regular}
               onVariant={setRegular}
-              filter={filter}
-              onFilter={setFilter}
-              matches={matches.size}
-              onMatch={showMatch}
-              total={displayed.length}
+              prioritizeToday={!incomplete && (!overview || !!scope)}
+              lessons={canExport && !error ? displayed : empty}
+              onChoose={goToLesson}
+              status={lessonStatus}
               changes={
                 <WeekChanges
                   lessons={regular || pending || error || childProblem ? undefined : changes}
-                  onChoose={(lesson) => {
-                    setTarget(lesson);
-                    setFilter({ term: "", changes: false });
-                    setDay(schoolDay(lesson.starts_at), { scheduleView: "day" });
-                  }}
+                  onChoose={goToLesson}
                 />
               }
               printAction={
@@ -393,6 +375,13 @@ export function ScheduleBoard({ model }: { model: Model }) {
                   )}
                   <ReadGrantsButton />
                   <AssignmentRequestsButton />
+                  {authorized && (
+                    <CalendarSubscriptionAction
+                      key={student}
+                      studentId={student}
+                      name={personalName}
+                    />
+                  )}
                   {canExport && !regular && (
                     <ScheduleExports
                       overview={overview}
@@ -435,13 +424,28 @@ export function ScheduleBoard({ model }: { model: Model }) {
             />
           ) : null
         }
+        blockKey={(row, slot) => {
+          if (regular) {
+            const cell = regularCell(row.id, slot.id);
+            const item = cell?.length === 1 ? cell[0] : undefined;
+            return item && JSON.stringify([item.assignmentId, item.roomId, item.weekCodes]);
+          }
+          const cell = rows.get(`${row.id}:${slot.id}`);
+          const item = cell?.length === 1 ? cell[0] : undefined;
+          if (
+            !item ||
+            "id" in item ||
+            item.change_type === "modified" ||
+            item.change_type === "cancelled" ||
+            item.unresolved_reasons?.length
+          )
+            return;
+          return JSON.stringify([item.subject_id, item.group_id, item.teacher_id, item.room_id]);
+        }}
         renderCell={(row, slot) => {
           if (pending) return <TimetableLesson pending title="" />;
           if (regular) {
-            const cell =
-              sheet?.days[days.findIndex((date) => date.id === row.id)]?.cells[
-                periods.indexOf(slot)
-              ];
+            const cell = regularCell(row.id, slot.id);
             return cell?.length ? (
               <TimetableCell
                 fold={model.view === "week"}

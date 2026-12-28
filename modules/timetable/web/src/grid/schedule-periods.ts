@@ -2,7 +2,7 @@ import type { ScheduleBellSchedule } from "../schedule/api";
 import type { BoardLesson } from "../schedule/board-lesson";
 import type { TimetablePeriod } from "./components/TimetableGrid";
 
-import { addDays, timeLabel, today } from "@bod/core";
+import { addDays, standaloneLabel, timeLabel, today } from "@bod/core";
 
 // bez jednoznacneho zvoneni nezobrazujeme smyslenou osu ani delku dne
 export function pendingPeriods(schedules: ScheduleBellSchedule[] | undefined) {
@@ -25,8 +25,8 @@ export function scheduleDays(start: string, locale: string, regular: boolean) {
     const date = new Date(`${id}T12:00:00Z`);
     return {
       id,
-      label: full.format(date),
-      shortLabel: short.format(date),
+      label: standaloneLabel(full.format(date), locale),
+      shortLabel: standaloneLabel(short.format(date), locale),
       detail: regular ? undefined : detail.format(date),
       current: !regular && id === current,
     };

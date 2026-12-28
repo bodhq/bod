@@ -2,7 +2,7 @@ import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ScopeModel } from "../entities";
 
 import {
-  NavigationButton,
+  Button,
   personIdFor,
   RecordAttachments,
   schoolDay,
@@ -48,8 +48,8 @@ export function LessonContext({
           .map((item) => ({ ...item, open: () => model.choose(item) }))}
       />
       {(substitute || propose) && (
-        <NavigationButton
-          size="default"
+        <Button
+          variant="secondary"
           onClick={() => {
             const date = schoolDay(lesson.starts_at);
             navigate("changes", {
@@ -63,7 +63,7 @@ export function LessonContext({
           }}
         >
           {t(substitute ? "navigation.changes" : "requests.new")}
-        </NavigationButton>
+        </Button>
       )}
       {lesson.lesson_occurrence_id && (can("timetable.read") || can("timetable.substitute")) && (
         <RecordAttachments

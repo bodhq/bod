@@ -1,6 +1,7 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   dateLabel,
   ItemTitle,
   NavigationButton,
@@ -40,7 +41,7 @@ export function WeekChanges({
           aria-label={label}
           title={label}
         >
-          <CalendarSync size={17} />
+          <CalendarSync size={18} />
           <span className="schedule-changes-label">{t("board.changes")}</span>
           <span className="schedule-changes-count">{lessons?.length}</span>
         </NavigationButton>
@@ -68,7 +69,9 @@ export function WeekChanges({
                   </strong>
                   <span>{timing(lesson.starts_at, lesson.ends_at)}</span>
                   {cancelled ? (
-                    <ValueText tone="warning">{t("board.cancelled")}</ValueText>
+                    <Badge kind="status" tone="warning">
+                      {t("board.cancelled")}
+                    </Badge>
                   ) : (
                     <>
                       {teacher && (
@@ -91,10 +94,14 @@ export function WeekChanges({
                         </ValueText>
                       )}
                       {!teacher && !room && !time && !!lesson.change_type && (
-                        <ValueText tone="info">{t("board.change")}</ValueText>
+                        <Badge kind="status" tone="info">
+                          {t("board.change")}
+                        </Badge>
                       )}
                       {!!lesson.unresolved_reasons.length && (
-                        <ValueText tone="warning">{t("copy.substitutionRequired")}</ValueText>
+                        <Badge kind="status" tone="warning">
+                          {t("copy.substitutionRequired")}
+                        </Badge>
                       )}
                     </>
                   )}

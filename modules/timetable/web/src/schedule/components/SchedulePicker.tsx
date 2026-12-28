@@ -5,13 +5,13 @@ import {
   ChoiceGroup,
   Input,
   NavigationButton,
-  PanelToolbar,
+  observeScrollEdges,
   Popover,
   SelectionButton,
   textMatcher,
   useTranslation,
 } from "@bod/core";
-import { DoorOpen, Presentation, School, Search, Star, UsersRound } from "lucide-react";
+import { Check, DoorOpen, Presentation, School, Search, Star, UsersRound } from "lucide-react";
 import { useState } from "react";
 
 const entityIcons = { class: School, group: UsersRound, teacher: Presentation, room: DoorOpen };
@@ -41,7 +41,7 @@ export function SchedulePicker({
             aria-keyshortcuts="Alt+S"
             size="default"
           >
-            <Icon size={16} aria-hidden="true" />
+            <Icon size={18} aria-hidden="true" />
             <span className="schedule-label">
               <span>{selected?.label ?? t("board.scope")}</span>
               <span>{selected?.name ?? t("board.scope")}</span>
@@ -100,29 +100,33 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
       }}
     >
       <div className="schedule-lookup">
-        <PanelToolbar>
-          <Input
-            type="search"
-            aria-label={t("board.search")}
-            placeholder={t("board.any")}
-            value={term}
-            onChange={(event) => set(event.target.value)}
+        <Input
+          type="search"
+          searchVariant="results"
+          aria-label={t("board.search")}
+          placeholder={t("board.any")}
+          value={term}
+          onChange={(event) => set(event.target.value)}
+        />
+        {kinds.length > 1 && (
+          <ChoiceGroup<EntityKind | "all">
+            variant="categories"
+            label={t("board.scope")}
+            value={kind}
+            onChange={setCategory}
+            options={[
+              { value: "all", label: t("board.allScopes") },
+              ...kinds.map((value) => ({ value, label: t(`board.${value}`) })),
+            ]}
           />
-          {kinds.length > 1 && (
-            <ChoiceGroup<EntityKind | "all">
-              variant="categories"
-              label={t("board.scope")}
-              value={kind}
-              onChange={setCategory}
-              options={[
-                { value: "all", label: t("board.allScopes") },
-                ...kinds.map((value) => ({ value, label: t(`board.${value}`) })),
-              ]}
-            />
-          )}
-        </PanelToolbar>
+        )}
       </div>
-      <div className="schedule-results ui-stack" data-spacing="label" key={kind}>
+      <div
+        ref={observeScrollEdges}
+        className="schedule-results ui-stack"
+        data-spacing="label"
+        key={kind}
+      >
         {!visible.length && <p role="status">{t("board.missing")}</p>}
         {groups.map((key) => {
           const items = visible.filter(
@@ -159,7 +163,8 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
                         close();
                       }}
                     >
-                      {key === "recent" || key === "saved" ? item.label : item.name}
+                      <span>{key === "recent" || key === "saved" ? item.label : item.name}</span>
+                      {scope === item.id && <Check size={16} aria-hidden="true" />}
                     </SelectionButton>
                     <NavigationButton
                       aria-label={t(favorite ? "board.unsave" : "board.save", { name: item.name })}

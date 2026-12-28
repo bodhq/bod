@@ -50,7 +50,7 @@ export function lunchPeriod(
   const lessons = periods.filter(occupied);
   if (
     !lessons.some((period) => period.end <= start) ||
-    !lessons.some((period) => period.start >= end) ||
+    !lessons.some((period) => period.start >= end || period.end === start) ||
     lessons.some((period) => period.start < end && period.end > start)
   )
     return;

@@ -75,34 +75,51 @@ export function useWeekViewport(position: RefObject<WeekPosition | null>, pendin
           measure();
         };
     resize();
-    if (!pending) {
+    // skolni cas se doplni az po pripojeni mrizky, pred prvnim posunem na nej pockame
+    const revealCurrent = () => {
       const current = table.querySelector<HTMLElement>("td[data-current-cell]");
-      if (position.current) {
-        area.scrollTo({ ...position.current, behavior: "instant" });
-      } else if (current) {
+      if (current && !position.current) {
         const box = current.getBoundingClientRect();
         const bounds = area.getBoundingClientRect();
         area.scrollTo({
-          left: box.right > bounds.right ? box.left - bounds.left - corner.offsetWidth : 0,
-          top: Math.max(0, box.bottom - bounds.bottom),
+          left:
+            box.right > bounds.right || box.left < bounds.left + corner.offsetWidth
+              ? area.scrollLeft + box.left - bounds.left - corner.offsetWidth
+              : area.scrollLeft,
+          top: area.scrollTop + Math.max(0, box.bottom - bounds.bottom),
           behavior: "instant",
         });
       }
-    }
-    const scroll = () => {
-      if (!pending) position.current = { left: area.scrollLeft, top: area.scrollTop };
-      measure();
     };
-    // pri otoceni telefonu zachovej prvni viditelnou hodinu, nikoli pocet pixelu
+    let initialFrame = 0;
+    if (!pending) {
+      if (position.current) area.scrollTo({ ...position.current, behavior: "instant" });
+      else initialFrame = requestAnimationFrame(revealCurrent);
+    }
+    // webkit muze pri zmene velikosti posunout mrizku pred dorucenim ResizeObserver
     const periodWidth = () => row.cells[1]?.getBoundingClientRect().width ?? 0;
     let previousWidth = periodWidth();
+    let previousViewport = area.clientWidth;
+    let previousLeft = area.scrollLeft;
+    const scroll = () => {
+      if (previousViewport !== area.clientWidth) return;
+      previousLeft = area.scrollLeft;
+      if (!pending) position.current = { left: previousLeft, top: area.scrollTop };
+      measure();
+    };
     const observer = new ResizeObserver(() => {
       resize();
       const width = periodWidth();
-      if (width && previousWidth && width !== previousWidth && area.scrollLeft > 0) {
-        const first = Math.round(area.scrollLeft / previousWidth);
+      if (
+        width &&
+        previousWidth &&
+        (width !== previousWidth || previousViewport !== area.clientWidth)
+      ) {
+        const first = Math.round(previousLeft / previousWidth);
         area.scrollTo({ left: first * width, behavior: "instant" });
+        previousLeft = area.scrollLeft;
       }
+      previousViewport = area.clientWidth;
       previousWidth = width;
     });
     observer.observe(area);
@@ -111,6 +128,7 @@ export function useWeekViewport(position: RefObject<WeekPosition | null>, pendin
     area.addEventListener("scroll", scroll, { passive: true });
     measure();
     return () => {
+      cancelAnimationFrame(initialFrame);
       area.removeEventListener("scroll", scroll);
       observer.disconnect();
       stopTracking();

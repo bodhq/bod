@@ -1,16 +1,17 @@
 import {
+  Button,
   Dialog,
   EmptyState,
   ErrorState,
-  FormActions,
   LoadingState,
   NavigationButton,
+  observeScrollEdges,
   rowLabel,
-  Stack,
+  Select,
   useAuthUser,
   useTranslation,
 } from "@bod/core";
-import { Printer } from "lucide-react";
+import { Printer, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -31,12 +32,13 @@ export function ReadPermanentExport({ disabled, ...props }: Props & { disabled?:
     <>
       <NavigationButton
         aria-label={t("permanent.open")}
-        title={t("permanent.open")}
+        size="default"
         aria-haspopup="dialog"
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
         <Printer size={18} />
+        {t("permanent.open")}
       </NavigationButton>
       {open && <ReadDialog {...props} onClose={() => setOpen(false)} />}
     </>
@@ -46,53 +48,98 @@ export function ReadPermanentExport({ disabled, ...props }: Props & { disabled?:
 function ReadDialog({ name, className, onClose, ...selection }: Props & { onClose: () => void }) {
   const { t } = useTranslation("timetable");
   const user = useAuthUser();
+  const [orientation, setOrientation] = useState("landscape");
+  const [settings, setSettings] = useState(false);
   const state = usePublishedTemplate(selection);
   const model = usePublishedSchedule(state, selection);
   const { scope, template, ready, query, sheet } = model;
   const label = name || (user ? rowLabel(user) : t("permanent.title"));
-  const { content, pending, error, print } = useTimetablePrint(
+  const { content, pending, error, clearError, print } = useTimetablePrint(
     `${t("permanent.title")} ${label}`,
     ready,
   );
   return (
     <Dialog
-      dismissOnBackdrop
       open
-      size="wide"
-      title={t("permanent.open")}
-      description={t("permanent.hint")}
+      size="viewer"
+      showCancel
+      title={t("permanent.viewer")}
       onClose={onClose}
       busy={pending}
+      headerActions={
+        <div className="ui-viewer-actions">
+          <NavigationButton
+            title={t("permanent.options")}
+            aria-label={t("permanent.options")}
+            aria-expanded={settings || error != null}
+            onClick={() => {
+              setSettings(!(settings || error != null));
+              clearError();
+            }}
+          >
+            <SlidersHorizontal size={18} />
+          </NavigationButton>
+          <Button
+            aria-label={t("export.print")}
+            isLoading={pending}
+            disabled={!ready}
+            onClick={() => void print()}
+          >
+            <Printer size={18} aria-hidden="true" />
+            <span data-viewer-label>{t("export.print")}</span>
+          </Button>
+        </div>
+      }
     >
-      <Stack>
-        <PublishedControls model={model} settings disabled={pending} />
-        {query.isPending ? (
-          <LoadingState layout="canvas" />
-        ) : query.isError ? (
-          <ErrorState error={query.error} onRetry={query.refetch} />
-        ) : !template || !sheet || !ready ? (
-          <EmptyState title={t("permanent.empty")} />
-        ) : (
-          <PermanentTimetableSheet
-            content={content}
-            sheet={sheet}
-            scope={scope}
-            name={label}
-            className={className}
-            validFrom={template.version.valid_from}
-            validTo={template.version.valid_to}
-          />
+      <div className="permanent-workspace" data-viewer-space>
+        <div className="permanent-stage" data-viewer-space>
+          {query.isPending ? (
+            <LoadingState layout="canvas" />
+          ) : query.isError ? (
+            <div ref={observeScrollEdges} className="permanent-options">
+              <ErrorState error={query.error} onRetry={query.refetch} />
+            </div>
+          ) : !template || !sheet || !ready ? (
+            <div ref={observeScrollEdges} className="permanent-options">
+              <EmptyState title={t("permanent.empty")} />
+            </div>
+          ) : (
+            <PermanentTimetableSheet
+              orientation={orientation}
+              content={content}
+              sheet={sheet}
+              scope={scope}
+              name={label}
+              className={className}
+              validFrom={template.version.valid_from}
+              validTo={template.version.valid_to}
+            />
+          )}
+        </div>
+        {(settings || error != null) && (
+          <aside
+            ref={observeScrollEdges}
+            className="permanent-options"
+            aria-label={t("permanent.open")}
+          >
+            {error != null && <ErrorState error={error} onRetry={() => void print()} />}
+            <strong>{label}</strong>
+            <Select
+              label={t("permanent.orientation")}
+              value={orientation}
+              disabled={pending}
+              onValueChange={setOrientation}
+            >
+              <option value="landscape">{t("permanent.landscape")}</option>
+              <option value="portrait">{t("permanent.portrait")}</option>
+              <option value="rotated">{t("permanent.rotated")}</option>
+            </Select>
+            <PublishedControls model={model} settings disabled={pending} />
+            <p>{t("permanent.hint")}</p>
+            <p>{t("permanent.format")}</p>
+          </aside>
         )}
-        {error != null && <ErrorState error={error} onRetry={() => void print()} />}
-        <FormActions
-          onCancel={onClose}
-          cancelLabel={t("copy.close")}
-          submitLabel={t("export.print")}
-          onSubmit={() => void print()}
-          disabled={!ready}
-          pending={pending}
-        />
-      </Stack>
+      </div>
     </Dialog>
   );
 }

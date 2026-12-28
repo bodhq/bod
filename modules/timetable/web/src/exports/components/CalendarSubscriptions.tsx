@@ -1,10 +1,12 @@
 import {
   Button,
+  Dialog,
   dateLabel,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   RecordRow,
   Stack,
   useAuthUser,
@@ -13,12 +15,52 @@ import {
   useTranslation,
   workspaceKey,
 } from "@bod/core";
+import { schoolRole } from "@bod/school";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarSync } from "lucide-react";
 import { useState } from "react";
 
 import { exportApi } from "../api";
 
-export function CalendarSubscriptions({ studentId }: { studentId: string }) {
+export function CalendarSubscriptionAction({
+  studentId,
+  name,
+}: {
+  studentId: string;
+  name: string;
+}) {
+  const { t } = useTranslation("timetable");
+  const [open, setOpen] = useState(false);
+  const user = useAuthUser();
+  const can = usePermissions();
+  const role = schoolRole(user);
+  const child = role === "parent" ? studentId : "";
+  const available =
+    role && user?.active_role && can("timetable.read") && (role !== "parent" || child);
+
+  return (
+    <>
+      <NavigationButton size="default" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <CalendarSync size={18} />
+        {t("export.subscription")}
+      </NavigationButton>
+      {open && (
+        <Dialog open title={t("export.subscription")} onClose={() => setOpen(false)} showCancel>
+          {available ? (
+            <Stack>
+              <p>{t("export.subscriptionHint", { name })}</p>
+              <CalendarSubscriptions key={child} studentId={child} />
+            </Stack>
+          ) : (
+            <p>{t("export.subscriptionUnavailable")}</p>
+          )}
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function CalendarSubscriptions({ studentId }: { studentId: string }) {
   const { t } = useTranslation("timetable");
   const confirm = useConfirm();
   const client = useQueryClient();
@@ -61,7 +103,6 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
     ) ?? [];
   return (
     <Stack>
-      <p>{t("export.subscriptionHint")}</p>
       {!manage ? (
         <p>{t("export.subscriptionAccess")}</p>
       ) : list.isPending ? (

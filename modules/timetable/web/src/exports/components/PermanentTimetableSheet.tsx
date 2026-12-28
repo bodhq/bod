@@ -1,15 +1,17 @@
 import type { RefObject } from "react";
 import type { PermanentScope, PermanentSheet } from "../permanent-export";
 
-import { addDays, dateLabel, Inline, NavigationButton, useTranslation } from "@bod/core";
+import { addDays, dateLabel, NavigationButton, standaloneLabel, useTranslation } from "@bod/core";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 
 import { classGroupLabel, teacherSurname } from "../../grid/names";
+import "../permanent-preview.css";
 import "../permanent-print.css";
 import { fitPermanentSheet } from "../print-permanent";
 
 export function PermanentTimetableSheet({
+  orientation,
   content,
   sheet,
   scope,
@@ -18,6 +20,7 @@ export function PermanentTimetableSheet({
   validFrom,
   validTo,
 }: {
+  orientation: string;
   content: RefObject<HTMLDivElement | null>;
   sheet: PermanentSheet;
   scope: PermanentScope;
@@ -77,6 +80,7 @@ export function PermanentTimetableSheet({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(preview);
+    observer.observe(pages);
     document.fonts.addEventListener("loadingdone", fit);
     return () => {
       observer.disconnect();
@@ -85,25 +89,15 @@ export function PermanentTimetableSheet({
   }, [content]);
   return (
     <>
-      <Inline spread>
-        <p className="text-sm">{t("permanent.format")}</p>
-        <NavigationButton
-          aria-label={t(zoomed ? "permanent.fit" : "permanent.zoom")}
-          size="default"
-          onClick={() => setZoomed((value) => !value)}
-        >
-          {zoomed ? <ZoomOut size={17} /> : <ZoomIn size={17} />}
-          {t(zoomed ? "permanent.fit" : "permanent.zoom")}
-        </NavigationButton>
-      </Inline>
       <section
         className="permanent-print-preview"
+        data-viewer-space={!zoomed || undefined}
         data-zoomed={zoomed || undefined}
         aria-label={t("permanent.preview")}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: posouvatelny tiskovy nahled musi byt pristupny klavesnici
         tabIndex={0}
       >
-        <div className="permanent-print-pages" ref={content}>
+        <div className="permanent-print-pages" data-orientation={orientation} ref={content}>
           <article
             className="permanent-sheet"
             data-wide={sheet.slots.length > 10 || undefined}
@@ -145,7 +139,7 @@ export function PermanentTimetableSheet({
                 <tbody>
                   {sheet.days.map((day) => (
                     <tr key={day.position}>
-                      <th scope="row">{dayName(day.position)}</th>
+                      <th scope="row">{standaloneLabel(dayName(day.position), i18n.language)}</th>
                       {day.cells.every((cell) => !cell.length) ? (
                         <td colSpan={sheet.slots.length} className="permanent-sheet-free">
                           {t("copy.noTeaching")}
@@ -225,6 +219,16 @@ export function PermanentTimetableSheet({
           </article>
         </div>
       </section>
+      <div className="ui-viewer-controls">
+        <NavigationButton
+          aria-label={t(zoomed ? "permanent.fit" : "permanent.zoom")}
+          size="default"
+          onClick={() => setZoomed((value) => !value)}
+        >
+          {zoomed ? <ZoomOut size={17} /> : <ZoomIn size={17} />}
+          {t(zoomed ? "permanent.fit" : "permanent.zoom")}
+        </NavigationButton>
+      </div>
     </>
   );
 }

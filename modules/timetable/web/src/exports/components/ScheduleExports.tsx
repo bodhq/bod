@@ -6,6 +6,7 @@ import {
   downloadCsv,
   downloadText,
   ErrorState,
+  NavigationButton,
   Stack,
   schoolTimeZone,
   useAuthUser,
@@ -14,12 +15,12 @@ import {
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
 import { useMutation } from "@tanstack/react-query";
+import { FileDown } from "lucide-react";
 import { useState } from "react";
 
 import { type BoardLesson, isCancelled, lessonRoom } from "../../schedule/board-lesson";
 import { exportApi } from "../api";
 import { scheduleCalendar } from "../schedule-export";
-import { CalendarSubscriptions } from "./CalendarSubscriptions";
 
 export function ScheduleExports({
   overview,
@@ -95,15 +96,17 @@ export function ScheduleExports({
   );
   return (
     <>
-      <Button
-        variant="secondary"
+      <NavigationButton
+        size="default"
+        aria-haspopup="dialog"
         disabled={!personal && !selectionReady}
         onClick={() => {
           setOpen(true);
         }}
       >
+        <FileDown size={18} />
         {t("export.open")}
-      </Button>
+      </NavigationButton>
       {open && (
         <Dialog
           open
@@ -115,47 +118,43 @@ export function ScheduleExports({
           showCancel
         >
           <Stack>
-            <p>{title}</p>
             {(selectionReady || !selectedCalendar) && (
-              <div className="page-actions">
-                {selectionReady && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => downloadCsv("bod-timetable.csv", headings, rows)}
-                  >
-                    {t("export.csv")}
-                  </Button>
-                )}
-                {selectionReady && selectedCalendar && (
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      downloadText(
-                        "bod-timetable-selected.ics",
-                        scheduleCalendar(
-                          sorted,
-                          (lesson) =>
-                            `${t("export.group")}: ${lesson.group_name}\n${t("export.teacher")}: ${lesson.teacher_name}`,
-                        ),
-                        "text/calendar;charset=utf-8",
-                      )
-                    }
-                  >
-                    {t("export.selectedCalendar")}
-                  </Button>
-                )}
-                {personal && !selectedCalendar && personalDownload}
-              </div>
-            )}
-            {personal && (
-              <DetailSection
-                title={t(selectedCalendar ? "export.personal" : "export.subscription")}
-              >
-                {selectedCalendar && personalDownload}
-                {calendar.isError && <ErrorState error={calendar.error} />}
-                {user?.active_role && <CalendarSubscriptions studentId={child} />}
+              <DetailSection title={title}>
+                <div className="page-actions">
+                  {selectionReady && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => downloadCsv("bod-timetable.csv", headings, rows)}
+                    >
+                      {t("export.csv")}
+                    </Button>
+                  )}
+                  {selectionReady && selectedCalendar && (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        downloadText(
+                          "bod-timetable-selected.ics",
+                          scheduleCalendar(
+                            sorted,
+                            (lesson) =>
+                              `${t("export.group")}: ${lesson.group_name}\n${t("export.teacher")}: ${lesson.teacher_name}`,
+                          ),
+                          "text/calendar;charset=utf-8",
+                        )
+                      }
+                    >
+                      {t("export.selectedCalendar")}
+                    </Button>
+                  )}
+                  {personal && !selectedCalendar && personalDownload}
+                </div>
               </DetailSection>
             )}
+            {personal && selectedCalendar && (
+              <DetailSection title={t("export.personal")}>{personalDownload}</DetailSection>
+            )}
+            {personal && calendar.isError && <ErrorState error={calendar.error} />}
           </Stack>
         </Dialog>
       )}

@@ -2,8 +2,10 @@ import type { PointerEvent, ReactNode, Ref } from "react";
 
 import {
   ActionDropdown,
+  Badge,
   contextSurface,
   DetailList,
+  DetailPopover,
   DragHandle,
   i18n as moduleI18n,
   NavigationButton,
@@ -19,7 +21,6 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 
 import { teacherSurname } from "../names";
-import { LessonPopover } from "./LessonPopover";
 
 type LessonProps = {
   title: string;
@@ -107,7 +108,7 @@ export function TimetableCell({
   );
 }
 
-// pro hodinu v mrizce, doplnujici detail otevri pres LessonPopover.
+// pro hodinu v mrizce, doplnujici detail otevri pres DetailPopover.
 export function TimetableLesson({
   title,
   pending = false,
@@ -273,7 +274,7 @@ export function TimetableLesson({
           selectButton()
         )
       ) : (
-        <LessonPopover
+        <DetailPopover
           title={title}
           trigger={(props) => (
             <Tooltip
@@ -296,12 +297,18 @@ export function TimetableLesson({
         >
           {detail ?? (
             <>
-              {(cancelled || warning) && (
+              {description && <ValueText kind="time">{description}</ValueText>}
+              {(cancelled || warning || status) && (
                 <ValueGroup>
+                  {status && (
+                    <Badge kind="status" tone="info">
+                      {status}
+                    </Badge>
+                  )}
                   {cancelled && (
-                    <ValueText emphasis tone="warning">
+                    <Badge kind="status" tone="warning">
                       {t("detail.cancelled")}
-                    </ValueText>
+                    </Badge>
                   )}
                   {warning && (
                     <ValueText emphasis tone="warning">
@@ -311,12 +318,13 @@ export function TimetableLesson({
                 </ValueGroup>
               )}
               <DetailList
-                layout="pairs"
+                layout="summary"
                 items={[
                   ...(code
                     ? [
                         {
                           key: "code",
+                          kind: "code" as const,
                           label: t("detail.code"),
                           value: <ValueText>{code}</ValueText>,
                         },
@@ -326,6 +334,7 @@ export function TimetableLesson({
                     ? [
                         {
                           key: "group",
+                          kind: "group" as const,
                           label: t("detail.group"),
                           value: <ValueText>{group}</ValueText>,
                         },
@@ -335,7 +344,8 @@ export function TimetableLesson({
                     ? [
                         {
                           key: "teacher",
-                          fullWidth: true,
+                          kind: "person" as const,
+
                           label: t("detail.teacher"),
                           value: <ValueText>{teacher}</ValueText>,
                         },
@@ -345,6 +355,7 @@ export function TimetableLesson({
                     ? [
                         {
                           key: "room",
+                          kind: "room" as const,
                           label: t("detail.room"),
                           value: <ValueText>{room}</ValueText>,
                         },
@@ -354,7 +365,7 @@ export function TimetableLesson({
               />
             </>
           )}
-        </LessonPopover>
+        </DetailPopover>
       )}
     </article>
   );

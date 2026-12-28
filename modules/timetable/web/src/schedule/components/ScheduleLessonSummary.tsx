@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import type { LessonDetailProps } from "./LessonDetailContext";
 
 import {
+  Badge,
   DateText,
-  DetailList,
   NavigationButton,
   Stack,
   timeLabel,
@@ -12,6 +12,8 @@ import {
   ValueText,
 } from "@bod/core";
 import { ArrowUpRight } from "lucide-react";
+
+import { LessonFacts } from "../../grid/components/LessonFacts";
 
 // pro kratky vypis hodiny, podrobnosti otevri v ScheduleLessonDetail.
 export function ScheduleLessonSummary({
@@ -51,7 +53,7 @@ export function ScheduleLessonSummary({
     return target ? link(target) : <ValueText>{text}</ValueText>;
   }
   return (
-    <Stack>
+    <Stack spacing="related">
       <ValueGroup className="panel-description">
         <span className="sr-only">{t("detail.when")}</span>
         <ValueText kind="date">
@@ -64,52 +66,35 @@ export function ScheduleLessonSummary({
         </ValueText>
 
         {lesson.change_type === "cancelled" && (
-          <ValueText emphasis tone="warning">
+          <Badge kind="status" tone="warning">
             {t("detail.cancelled")}
-          </ValueText>
+          </Badge>
         )}
         {lesson.change_type === "modified" && (
-          <ValueText emphasis tone="info">
+          <Badge kind="status" tone="info">
             {t("detail.modified")}
-          </ValueText>
+          </Badge>
         )}
         {status}
       </ValueGroup>
-      <DetailList
-        layout="pairs"
-        items={[
-          {
-            key: "group",
-            fullWidth: !!recordedRoom,
-            label: t("detail.group"),
-            value: singleGroup ? (
-              link(singleGroup)
-            ) : !groupLinks.length ? (
-              <ValueText>{lesson.group_name}</ValueText>
-            ) : (
-              <ValueGroup>
-                {!groupLinks.some((item) => item.name === lesson.group_name) && (
-                  <ValueText>{lesson.group_name}</ValueText>
-                )}
-                {groupLinks.map(link)}
-              </ValueGroup>
-            ),
-          },
-          {
-            key: "room",
-            label: t(recordedRoom ? "detail.scheduledRoom" : "detail.room"),
-            value: value("room", lesson.room_code ?? lesson.room_name ?? t("detail.noRoom")),
-          },
-          ...(recordedRoom
-            ? [{ key: "recordedRoom", label: t("detail.recordedRoom"), value: recordedRoom }]
-            : []),
-          {
-            key: "teacher",
-            fullWidth: true,
-            label: t("detail.teacher"),
-            value: value("teacher", lesson.teacher_name),
-          },
-        ]}
+      <LessonFacts
+        group={
+          singleGroup ? (
+            link(singleGroup)
+          ) : !groupLinks.length ? (
+            <ValueText>{lesson.group_name}</ValueText>
+          ) : (
+            <ValueGroup>
+              {!groupLinks.some((item) => item.name === lesson.group_name) && (
+                <ValueText>{lesson.group_name}</ValueText>
+              )}
+              {groupLinks.map(link)}
+            </ValueGroup>
+          )
+        }
+        room={value("room", lesson.room_code ?? lesson.room_name ?? t("detail.noRoom"))}
+        teacher={value("teacher", lesson.teacher_name)}
+        recordedRoom={recordedRoom}
       />
     </Stack>
   );

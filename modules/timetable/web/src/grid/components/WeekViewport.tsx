@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { TimetablePeriod } from "./TimetableGrid";
 
 import { NavigationButton, Skeleton, Tooltip, useTranslation } from "@bod/core";
@@ -6,9 +6,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { moveGridFocus } from "../grid-interaction";
 import { useWeekViewport, type WeekPosition } from "../hooks/useWeekViewport";
+import { PeriodAxis } from "./PeriodAxis";
 
 // posun a zmena dostupnych sipek prekresli pouze ram tabulky, telo predava rodic
 export function WeekViewport({
+  workspace,
   label,
   corner,
   compact,
@@ -19,6 +21,7 @@ export function WeekViewport({
   gap,
   children,
 }: {
+  workspace: boolean;
   label: string;
   corner?: string;
   compact: boolean;
@@ -42,10 +45,7 @@ export function WeekViewport({
       aria-label={label}
       onKeyDown={moveGridFocus}
     >
-      <table
-        className="timetable-grid"
-        style={{ "--period-count": periods.length } as CSSProperties}
-      >
+      <table className="timetable-grid">
         <caption className="sr-only">{label}</caption>
         <colgroup>
           <col className="timetable-day-column" />
@@ -86,18 +86,28 @@ export function WeekViewport({
             {periods.map((period, index) => (
               <Tooltip key={period.id} label={gap(index)}>
                 <th scope="col">
-                  {(!period.start || period.position != null) && (
-                    <strong>{!period.start ? <Skeleton grouped /> : `${period.position}.`}</strong>
+                  {(workspace || compact) && period.start ? (
+                    <PeriodAxis position={period.position}>
+                      <b>{period.start}</b>–{period.end}
+                    </PeriodAxis>
+                  ) : (
+                    <>
+                      {(!period.start || period.position != null) && (
+                        <strong>
+                          {!period.start ? <Skeleton grouped /> : `${period.position}.`}
+                        </strong>
+                      )}
+                      <span>
+                        {!period.start ? (
+                          <Skeleton grouped />
+                        ) : (
+                          <>
+                            {period.start}–{period.end}
+                          </>
+                        )}
+                      </span>
+                    </>
                   )}
-                  <span>
-                    {!period.start ? (
-                      <Skeleton grouped />
-                    ) : (
-                      <>
-                        {period.start}–{period.end}
-                      </>
-                    )}
-                  </span>
                 </th>
               </Tooltip>
             ))}

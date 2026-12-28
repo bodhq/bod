@@ -4,6 +4,7 @@ import {
   formatLocale,
   NavigationButton,
   schoolDay,
+  standaloneLabel,
   timeLabel,
   useTranslation,
 } from "@bod/core";
@@ -86,7 +87,7 @@ export function NextTeachingDay({
         <span>{t("board.nextTeachingDay")}</span>
         <strong>
           {t("board.nextStart", {
-            date: label[0]?.toLocaleUpperCase(i18n.language) + label.slice(1),
+            date: standaloneLabel(label, i18n.language),
             time: timeLabel(first.starts_at),
           })}
         </strong>

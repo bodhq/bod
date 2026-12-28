@@ -1,19 +1,18 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import {
   ChoiceGroup,
   DayNavigator,
+  DisclosureSummary,
   NavigationButton,
+  Popover,
   useContainerMatch,
-  useDisclosureDismiss,
   useTranslation,
 } from "@bod/core";
-import { Highlighter, Settings2 } from "lucide-react";
+import { Ellipsis, Search } from "lucide-react";
 import { useRef } from "react";
 
 const fullToolbar = (rem: number) => 34 * rem;
-
-type Tool = "search" | "tools";
 
 // pro rozvrh i jeho neaktivni nahled, akce a zkratky registruje az ScheduleToolbar.
 export function ScheduleBar({
@@ -24,11 +23,12 @@ export function ScheduleBar({
   children,
   changes,
   printAction,
-  active = false,
-  expanded,
+  actions,
+  search,
+  searchRef,
+  hasPicker,
   onDate,
   navigate,
-  onExpand,
   onVariant,
 }: {
   date: string;
@@ -38,24 +38,18 @@ export function ScheduleBar({
   children?: ReactNode;
   changes: ReactNode;
   printAction: ReactNode;
-  active?: boolean;
-  expanded?: Tool | null;
+  actions?: ReactNode;
+  search?: (close: () => void) => ReactNode;
+  searchRef?: RefObject<HTMLButtonElement | null>;
+  hasPicker?: boolean;
   onDate?: (value: string) => void;
   navigate?: (step: number) => void;
-  onExpand?: (name: Tool) => void;
   onVariant?: (value: boolean) => void;
 }) {
   const { t } = useTranslation("timetable");
-  const tools = useRef<HTMLButtonElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const compact = !useContainerMatch(bar, fullToolbar, "viewport");
-  useDisclosureDismiss(
-    expanded === "tools",
-    tools,
-    () => bar.current?.closest(".schedule-controls") ?? bar.current,
-    () => onExpand?.("tools"),
-  );
-  const variant = (
+  const variant = (close?: () => void) => (
     <ChoiceGroup
       variant="filter"
       stretch={false}
@@ -66,67 +60,81 @@ export function ScheduleBar({
         { value: "regular", label: t("board.regular") },
       ]}
       onChange={(value) => {
-        if (compact) tools.current?.focus({ preventScroll: true });
+        close?.();
         onVariant?.(value === "regular");
       }}
     />
   );
-  const secondary = (
-    <>
-      {printAction}
-      <NavigationButton
-        disabled={regular}
-        aria-label={t("board.filter")}
-        title={t("board.filter")}
-        aria-pressed={!regular && active}
-        aria-expanded={expanded === "search"}
-        onClick={() => onExpand?.("search")}
-      >
-        <Highlighter size={17} />
-      </NavigationButton>
-    </>
-  );
   return (
-    <>
-      <div ref={bar} className="schedule-tools" data-compact={compact || undefined}>
-        <div className="schedule-period">
-          <DayNavigator
-            value={date}
-            selection={daily ? "day" : "week"}
-            onChange={(value) => onDate?.(value)}
-            onStep={navigate}
-            shortcuts={!!navigate}
-          />
-        </div>
-        {children}
-        <div className="schedule-modes">
-          {!compact && variant}
-          {mode}
-        </div>
-        <div className="schedule-icons">
-          {changes}
-          {!compact && secondary}
-          <NavigationButton
-            ref={tools}
-            size={compact && regular ? "default" : undefined}
-            aria-label={
-              compact && regular ? `${t("board.regular")}, ${t("board.tools")}` : t("board.tools")
-            }
-            title={t("board.tools")}
-            aria-expanded={expanded === "tools"}
-            onClick={() => onExpand?.("tools")}
-          >
-            <Settings2 size={18} />
-            {compact && regular && t("board.regular")}
-          </NavigationButton>
-        </div>
+    <div ref={bar} className="schedule-tools ui-filter-surface" data-compact={compact || undefined}>
+      <div className="schedule-period">
+        <DayNavigator
+          value={date}
+          selection={daily ? "day" : "week"}
+          onChange={(value) => onDate?.(value)}
+          onStep={navigate}
+          shortcuts={!!navigate}
+        />
       </div>
-      {compact && expanded === "tools" && (
-        <div className="schedule-tools-extra">
-          {variant}
-          {secondary}
-        </div>
-      )}
-    </>
+      {children}
+      <div className="schedule-modes">
+        {!compact && variant()}
+        {mode}
+      </div>
+      <div className="schedule-icons ui-field-actions">
+        {changes}
+        <Popover
+          lazy
+          align="end"
+          className="schedule-options"
+          label={t("board.filter")}
+          triggerRef={searchRef}
+          trigger={(props) => (
+            <NavigationButton
+              {...props}
+              aria-label={t("board.filter")}
+              title={t("board.filter")}
+              disabled={regular || !search}
+            >
+              <Search size={18} />
+            </NavigationButton>
+          )}
+        >
+          {(close) => search?.(close)}
+        </Popover>
+        <Popover
+          align="end"
+          label={t("board.tools")}
+          className="schedule-action-menu"
+          trigger={(props) => (
+            <NavigationButton
+              {...props}
+              disabled={!actions}
+              aria-label={t("board.tools")}
+              title={t("board.tools")}
+            >
+              <Ellipsis size={18} />
+            </NavigationButton>
+          )}
+        >
+          {(close) => (
+            <div className="ui-stack" data-spacing="related">
+              {compact && <div className="schedule-menu-view">{variant(close)}</div>}
+              <div className="schedule-menu-actions">
+                {actions}
+                {printAction}
+              </div>
+              <details>
+                <DisclosureSummary>{t("board.shortcuts")}</DisclosureSummary>
+                <p>
+                  {t("board.keys")}
+                  {hasPicker && ` ${t("board.pickerKeys")}`}
+                </p>
+              </details>
+            </div>
+          )}
+        </Popover>
+      </div>
+    </div>
   );
 }

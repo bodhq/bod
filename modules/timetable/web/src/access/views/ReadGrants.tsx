@@ -1,6 +1,7 @@
 import type { ReadGrantRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   Dialog,
   EmptyState,
@@ -14,7 +15,6 @@ import {
   usePermissions,
   useTranslation,
   useWorkspaceRefresh,
-  ValueText,
 } from "@bod/core";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -28,27 +28,24 @@ import { grantState, useGrantWindow } from "../hooks/useGrantWindow";
 export function ReadGrantsButton() {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
-  const [dialog, open] = useState<"list" | "create">();
+  const [open, setOpen] = useState(false);
   const manage = can("timetable.edit");
   const create = manage && can("users.manage");
   if (!manage && !can("timetable.read")) return null;
   return (
     <>
-      <NavigationButton size="default" onClick={() => open("list")}>
+      <NavigationButton size="default" onClick={() => setOpen(true)}>
         <ShieldCheck size={18} aria-hidden="true" />
         {t("access.title")}
       </NavigationButton>
-      {dialog &&
-        (dialog === "create" && create ? (
-          <GrantForm onClose={() => open("list")} />
-        ) : (
-          <ReadGrants
-            key={manage ? "manage" : "own"}
-            manage={manage}
-            onClose={() => open(undefined)}
-            onCreate={create ? () => open("create") : undefined}
-          />
-        ))}
+      {open && (
+        <ReadGrants
+          key={manage ? "manage" : "own"}
+          manage={manage}
+          canCreate={create}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
@@ -56,13 +53,14 @@ export function ReadGrantsButton() {
 function ReadGrants({
   manage,
   onClose,
-  onCreate,
+  canCreate,
 }: {
   manage: boolean;
   onClose: () => void;
-  onCreate?: () => void;
+  canCreate: boolean;
 }) {
   const { t } = useTranslation("timetable");
+  const [creating, setCreating] = useState(false);
   const list = useReadGrants();
   const now = useGrantWindow(list.data);
   const command = useReadGrantActions();
@@ -89,17 +87,15 @@ function ReadGrants({
       showCancel
     >
       <Stack>
-        {onCreate ? (
+        {canCreate ? (
           <div className="page-actions">
-            <NavigationButton size="default" onClick={onCreate}>
-              {t("access.create")}
-            </NavigationButton>
+            <Button onClick={() => setCreating(true)}>{t("access.create")}</Button>
           </div>
         ) : (
           manage && <p className="panel-description">{t("access.directoryUnavailable")}</p>
         )}
         {list.isPending ? (
-          <LoadingState />
+          <LoadingState layout="list" />
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={list.refetch} />
         ) : !list.data.length ? (
@@ -113,14 +109,14 @@ function ReadGrants({
                   key={row.id}
                   title={row.group_name || row.group_id}
                   metadata={
-                    <ValueText
-                      emphasis
+                    <Badge
+                      kind="status"
                       tone={
                         state === "current" ? "success" : state === "planned" ? "info" : "neutral"
                       }
                     >
                       {t(`access.${state}`)}
-                    </ValueText>
+                    </Badge>
                   }
                   actions={
                     manage &&
@@ -145,6 +141,7 @@ function ReadGrants({
         )}
         {list.isSuccess && <LoadMore {...list.continuation} />}
       </Stack>
+      {canCreate && creating && <GrantForm onClose={() => setCreating(false)} />}
     </Dialog>
   );
 }

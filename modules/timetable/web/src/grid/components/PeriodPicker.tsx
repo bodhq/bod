@@ -1,6 +1,6 @@
 import type { Row } from "@bod/core";
 
-import { ChoiceGroup, useTranslation } from "@bod/core";
+import { ChoiceGroup, Select, useTranslation } from "@bod/core";
 
 import { periodTime } from "../periods";
 
@@ -12,6 +12,7 @@ export function PeriodPicker({
   disabled,
   label,
   keepLabel,
+  compact = false,
 }: {
   slots: readonly Row[];
   value: string;
@@ -19,6 +20,7 @@ export function PeriodPicker({
   disabled?: boolean;
   label: string;
   keepLabel?: string;
+  compact?: boolean;
 }) {
   const { t } = useTranslation("timetable");
   const periods = slots.map((slot) => {
@@ -34,6 +36,17 @@ export function PeriodPicker({
       ),
     };
   });
+  if (compact)
+    return (
+      <Select label={label} disabled={disabled} value={value} onValueChange={onChange}>
+        {keepLabel && <option value="">{keepLabel}</option>}
+        {periods.map((period) => (
+          <option key={period.value} value={period.value}>
+            {period.label}
+          </option>
+        ))}
+      </Select>
+    );
   return (
     <ChoiceGroup
       label={label}

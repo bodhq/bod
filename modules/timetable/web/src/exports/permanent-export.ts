@@ -42,6 +42,8 @@ export function publishedContent(template: PublishedTemplate): PermanentContent 
 }
 
 export type PermanentLesson = {
+  assignmentId: string;
+  roomId: string | null;
   id: string;
   subjectId: string;
   subject: string;
@@ -112,6 +114,8 @@ export function permanentSheet(
         weeks: new Set([entry.cycle_week_id]),
         lesson: {
           id: entry.id,
+          assignmentId: entry.teaching_assignment_id,
+          roomId: entry.room_id,
           subjectId: assignment.subject_id,
           subject: assignment.subject_name,
           code: assignment.subject_code,

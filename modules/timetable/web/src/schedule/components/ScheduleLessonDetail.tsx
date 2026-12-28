@@ -1,9 +1,17 @@
 import type { LessonDetailProps } from "./LessonDetailContext";
 
-import { DetailList, dateLabel, useTranslation, ValueGroup, ValueText } from "@bod/core";
+import {
+  DetailList,
+  DetailPopover,
+  dateLabel,
+  schoolDay,
+  timeLabel,
+  useTranslation,
+  ValueGroup,
+  ValueText,
+} from "@bod/core";
 import { ChevronRight } from "lucide-react";
 
-import { LessonPopover } from "../../grid/components/LessonPopover";
 import { lessonChanges } from "../entities";
 import { useClassbookLessonDetail } from "./LessonDetailContext";
 import { ScheduleLessonSummary } from "./ScheduleLessonSummary";
@@ -14,7 +22,7 @@ export function LessonPreview({
   ...props
 }: LessonDetailProps & { className: string; label: string }) {
   return (
-    <LessonPopover
+    <DetailPopover
       title={props.lesson.subject_name}
       trigger={(trigger) => (
         <button type="button" {...trigger} className={className} aria-label={label}>
@@ -23,7 +31,7 @@ export function LessonPreview({
       )}
     >
       <ScheduleLessonDetail {...props} />
-    </LessonPopover>
+    </DetailPopover>
   );
 }
 
@@ -47,6 +55,11 @@ function LessonSummaryWithChanges({ lesson, schedule, targets }: LessonDetailPro
   );
 }
 
+function interval(start: string, end: string) {
+  const finish = schoolDay(start) === schoolDay(end) ? timeLabel(end) : dateLabel(end, true);
+  return `${dateLabel(start, true)}–${finish}`;
+}
+
 // pro zmeny konkretni hodiny, puvodni termin ponech citelny.
 export function ScheduleLessonChanges({
   lesson,
@@ -58,12 +71,11 @@ export function ScheduleLessonChanges({
   if (change.time)
     items.push({
       key: "time",
+      kind: "time" as const,
       unknown: undefined,
       label: t("detail.time"),
-      before: [lesson.original_starts_at, lesson.original_ends_at]
-        .map((time) => dateLabel(time, true))
-        .join(" – "),
-      after: [lesson.starts_at, lesson.ends_at].map((time) => dateLabel(time, true)).join(" – "),
+      before: interval(lesson.original_starts_at, lesson.original_ends_at),
+      after: interval(lesson.starts_at, lesson.ends_at),
     });
   if (change.teacher) {
     // pri vyslovnem null neodvozujeme skryte jmeno z jine hodiny
@@ -75,6 +87,7 @@ export function ScheduleLessonChanges({
           )?.teacher_name;
     items.push({
       key: "teacher",
+      kind: "person" as const,
       label: t("detail.teacher"),
       before: typeof before === "string" ? before : undefined,
       unknown: t("detail.teacherChanged"),
@@ -95,6 +108,7 @@ export function ScheduleLessonChanges({
         : previous?.room_code || previous?.room_name;
     items.push({
       key: "room",
+      kind: "room" as const,
       label: t("detail.room"),
       before: lesson.original_room_id
         ? typeof before === "string"
@@ -108,8 +122,10 @@ export function ScheduleLessonChanges({
   if (!items.length) return null;
   return (
     <DetailList
-      items={items.map(({ key, label, before, after, unknown }) => ({
+      items={items.map(({ key, kind, label, before, after, unknown }) => ({
         key,
+        kind,
+        fullWidth: true,
         label,
         value: (
           <ValueGroup>

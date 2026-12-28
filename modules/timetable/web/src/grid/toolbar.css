@@ -4,7 +4,7 @@
     flex-wrap: wrap;
     align-items: center;
     min-width: 0;
-    gap: var(--bod-space-2) var(--bod-space-4);
+    gap: var(--surface-inset, var(--track-inset));
   }
 
   .timetable-toolbar > .ui-field {
@@ -13,7 +13,28 @@
   }
 
   .timetable-toolbar > .ui-choice-group {
-    flex: 0 0 auto;
+    flex: 1 1 12rem;
+    max-inline-size: 100%;
+  }
+
+  .timetable-toolbar:has(> .timetable-edit-bar) {
+    container: edit-bar / inline-size;
+  }
+
+  .timetable-toolbar > .timetable-edit-bar {
+    flex: 1 1 100%;
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .timetable-toolbar.timetable-edit-bar > .ui-choice-group {
+    flex: 0 1 12.5rem;
+  }
+
+  @container edit-bar (width < 43rem) {
+    .timetable-toolbar.timetable-edit-bar > .ui-choice-group {
+      flex-basis: 100%;
+    }
   }
 
   .timetable-day-picker {
