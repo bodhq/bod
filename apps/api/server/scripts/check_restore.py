@@ -78,6 +78,7 @@ def link_fingerprints(db: Session) -> dict[str, str]:
             "timetable_versions",
             "classbook_entries",
             "class_enrollments",
+            "teaching_plan_calendar_days",
             "teaching_group_memberships",
             "media_files",
             "media_links",

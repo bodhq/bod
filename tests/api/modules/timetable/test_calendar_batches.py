@@ -191,3 +191,51 @@ def test_frozen_plan_and_draft_copy_leave_published_lessons_untouched(
     check = api.post(draft + "/preview", json=SELECTION).json()
     assert api.post(draft, json=SELECTION | confirm(check)).status_code == 200
     assert student.get(schedule).json() == before and api.get(url).json() == []
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_legacy_calendar_day_stays_manual_across_upgrade_and_restore_check(
+    api, plan_id, engine
+):
+    from bod_core.migrations import migrate
+    from bod_timetable.migrations import UPGRADES, calendar_batch_ownership
+    from server.scripts.check_restore import link_fingerprints
+    from sqlalchemy import text
+
+    before = post(
+        api,
+        "timetable/teaching-plan-calendar-days",
+        dict(
+            teaching_plan_id=plan_id,
+            calendar_date="2026-09-02",
+            is_teaching_day=False,
+            reason="Svátek",
+        ),
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE teaching_plan_calendar_days DROP COLUMN calendar_batch_id"
+            )
+        )
+        conn.execute(
+            text("UPDATE bod_modules SET revision=:revision WHERE module='timetable'"),
+            {"revision": UPGRADES.index(calendar_batch_ownership) + 1},
+        )
+    migrate(engine)
+    migrate(engine)
+    assert api.get(DAYS).json() == [before]
+    assert api.get(batches(plan_id)).json() == []
+    with Session(engine) as db:
+        name = "teaching_plan_calendar_days"
+        assert (
+            db.execute(
+                text("SELECT calendar_batch_id FROM teaching_plan_calendar_days")
+            ).scalar_one()
+            is None
+        )
+        original = link_fingerprints(db)[name]
+        db.execute(text("UPDATE teaching_plan_calendar_days SET reason='Jiný důvod'"))
+        assert link_fingerprints(db)[name] != original
+        db.rollback()
