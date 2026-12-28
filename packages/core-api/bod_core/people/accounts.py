@@ -8,7 +8,11 @@ from sqlalchemy import select
 from bod_core.access.catalog import ADMIN_PERMISSIONS, PERSON_PERMISSIONS
 from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
-from bod_core.auth.identity import CODE_VALIDITY_MINUTES
+from bod_core.auth.identity import (
+    CODE_VALIDITY_MINUTES,
+    MAX_TOKEN_FAILURES,
+    activation_allowed,
+)
 from bod_core.auth.mfa import cipher
 from bod_core.config import settings
 from bod_core.domain.schemas import DomainInput, DomainRead
@@ -334,7 +338,7 @@ class InvitationRead(DomainRead):
 def invitation_view(row: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     status = (
         "revoked"
-        if row["revoked_at"]
+        if row["revoked_at"] or row["failed_attempts"] >= MAX_TOKEN_FAILURES
         else "used"
         if row["consumed_at"]
         else "expired"
@@ -367,21 +371,7 @@ def authorize_handoff(
     message = "Pozvánku nelze předat."
     if identity is None:
         raise AccessError("forbidden", message)
-    person = current.repo.one("persons", id=identity)
-    authorize(
-        user.activation_pending
-        and not user.is_active
-        and user.must_change_password
-        and user.email == (row["address"] or None)
-        and person["is_active"]
-        and person["redirected_to_id"] is None
-        and not any(
-            batch_hook_results("people.identity_conflict", current.repo, {identity})[
-                identity
-            ]
-        ),
-        message,
-    )
+    authorize(activation_allowed(current.repo, user, row["address"]), message)
     roles = set(current.access.repo.role_codes(user.id))
     if roles:
         authorize(roles <= delegable_roles(current, actor, identity), message)

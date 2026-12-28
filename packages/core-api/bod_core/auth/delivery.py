@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import Engine, or_, select
 from sqlmodel import Session, col
 
-from bod_core.domain.service import instant
+from bod_core.domain.repository import DomainRepository
 from bod_core.users.models import User, utcnow
 
 from .mfa import cipher
@@ -48,29 +48,28 @@ def _next(engine: Engine) -> UUID | None:
 
 
 def _send(engine: Engine, identity: UUID) -> None:
-    from .identity import deliver
+    from .identity import activation_allowed, deliver, token_available
 
     try:
         with Session(engine) as session:
             item = session.get(IdentityDelivery, identity)
-            if item is None:
+            if item is None or item.status != "sending":
                 return
             token = session.get(IdentityToken, item.token_id)
             user = session.get(User, token.user_id) if token else None
             if (
                 token is None
-                or token.consumed_at is not None
-                or instant(token.expires_at) <= utcnow()
+                or token.delivery_method != "email"
+                or not token_available(token)
                 or user is None
-                or (
-                    not user.is_active
-                    and not (
-                        token.purpose == "account_activation"
-                        and user.must_change_password
-                        and user.activation_pending
-                    )
-                )
                 or user.email != token.address
+                or (
+                    not activation_allowed(
+                        DomainRepository(session), user, token.address
+                    )
+                    if token.purpose == "account_activation"
+                    else not user.is_active
+                )
             ):
                 item.status = "cancelled"
                 item.finished_at = utcnow()

@@ -17,6 +17,7 @@ from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.service import instant
 from bod_core.exceptions import AppException, ErrorCode, InvalidCredentialsException
+from bod_core.modules import batch_hook_results
 from bod_core.users.models import User, utcnow
 
 from .mfa import cipher
@@ -24,6 +25,7 @@ from .models import IdentityDelivery, IdentityRateBucket, IdentityToken
 from .reset_email import compose_reset_email
 
 CODE_VALIDITY_MINUTES = 15
+MAX_TOKEN_FAILURES = 5
 
 
 def rate_limit(repo: DomainRepository, key: str, maximum: int) -> None:
@@ -196,23 +198,54 @@ class TokenInput(DomainInput):
     )
 
 
+def activation_allowed(repo: DomainRepository, user: User, address: str) -> bool:
+    """Check current identity links before disclosing or accepting a code."""
+    identity = user.person_id
+    if (
+        identity is None
+        or user.is_active
+        or not user.must_change_password
+        or not user.activation_pending
+        or user.email != (address or None)
+    ):
+        return False
+    people = repo.rows("persons", id=identity)
+    if (
+        not people
+        or not people[0]["is_active"]
+        or people[0]["redirected_to_id"] is not None
+    ):
+        return False
+    conflicts = batch_hook_results("people.identity_conflict", repo, {identity})
+    return not any(conflicts[identity])
+
+
+def token_available(token: IdentityToken) -> bool:
+    return (
+        token.revoked_at is None
+        and token.consumed_at is None
+        and token.failed_attempts < MAX_TOKEN_FAILURES
+        and instant(token.expires_at) > utcnow()
+    )
+
+
 def consume(repo: DomainRepository, raw: str, purpose: str) -> IdentityToken:
     try:
         identity, secret = raw.split(".", 1)
         token = repo.entity(IdentityToken, {"id": UUID(identity)})
     except (ValueError, AccessError) as error:
         raise InvalidCredentialsException() from error
-    if (
-        token.purpose != purpose
-        or token.consumed_at is not None
-        or token.failed_attempts >= 5
-        or instant(token.expires_at) <= utcnow()
-    ):
+    if token.purpose != purpose or not token_available(token):
         raise InvalidCredentialsException()
     if not hmac.compare_digest(
         hashlib.sha256(secret.encode()).hexdigest(), token.token_hash
     ):
         token.failed_attempts += 1
+        if (
+            purpose == "account_activation"
+            and token.failed_attempts >= MAX_TOKEN_FAILURES
+        ):
+            token.revoked_at = token.consumed_at = utcnow()
         repo.add(token)
         repo.commit()
         raise InvalidCredentialsException()

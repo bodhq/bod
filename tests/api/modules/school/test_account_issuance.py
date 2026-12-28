@@ -973,6 +973,25 @@ def test_unrelated_issuance_preserves_preview_but_username_collision_invalidates
     assert clerk.post(url, json=repeat).status_code == 409
 
 
+def issue_invitation_paths(api, people):
+    url = "/api/v1/accounts/issue"
+    preview = api.post(url + "-preview", json=dict(people=people)).json()
+    assert preview["confirmation_available"]
+    response = api.post(
+        url,
+        json=dict(
+            people=people,
+            command_id=str(uuid4()),
+            expected_revision=preview["revision"],
+        ),
+    )
+    assert response.status_code == 200, response.text
+    return [
+        "/api/v1/accounts/invitations/" + item["invitation_id"]
+        for item in response.json()["people"]
+    ]
+
+
 @pytest.mark.parametrize(
     "engine",
     ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
@@ -1013,25 +1032,7 @@ def test_role_edit_revokes_only_affected_invitations(
         for i, row in enumerate(imported["records"])
     ]
 
-    def invite(people):
-        url = "/api/v1/accounts/issue"
-        preview = api.post(url + "-preview", json=dict(people=people)).json()
-        assert preview["confirmation_available"]
-        response = api.post(
-            url,
-            json=dict(
-                people=people,
-                command_id=str(uuid4()),
-                expected_revision=preview["revision"],
-            ),
-        )
-        assert response.status_code == 200, response.text
-        return [
-            "/api/v1/accounts/invitations/" + item["invitation_id"]
-            for item in response.json()["people"]
-        ]
-
-    first, second, unrelated = invite(choices)
+    first, second, unrelated = issue_invitation_paths(api, choices)
     token = api.get(first + "/handoff").json()["token"]
     url = "/api/v1/admin/roles/pupil_group"
     body = dict(
@@ -1066,7 +1067,7 @@ def test_role_edit_revokes_only_affected_invitations(
         ).status_code
         == 401
     )
-    (replacement,) = invite(choices[:1])
+    (replacement,) = issue_invitation_paths(api, choices[:1])
     body.update(
         school_role_code="teacher", expected_revision=changed.json()["revision"]
     )
@@ -1074,3 +1075,117 @@ def test_role_edit_revokes_only_affected_invitations(
     assert api.get(replacement).json()["status"] == "revoked"
     assert api.get(unrelated).json()["status"] == "pending"
     assert api.get(unrelated + "/handoff").status_code == 200
+
+
+def invitation_choices(api, count, delivery_method="handoff"):
+    choices = []
+    for index in range(count):
+        person = post(
+            api,
+            "people",
+            dict(
+                command_id=str(uuid4()),
+                first_name="Jan",
+                last_name="Nový",
+                email=f"demo-{index}@example.org",
+            ),
+        )
+        choices.append(
+            dict(
+                person_id=person["id"],
+                username=f"invite-check-{index}",
+                delivery_method=delivery_method,
+            )
+        )
+    return choices
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_activation_rechecks_identity_revocation_and_attempt_limit(
+    api, clerk, anonymous_client, engine
+):
+    from bod_core.auth.identity import MAX_TOKEN_FAILURES
+    from bod_core.people.models import Person
+    from bod_core.users.models import utcnow
+
+    people = invitation_choices(api, 4)
+    paths = issue_invitation_paths(api, people)
+    secrets = [api.get(path + "/handoff").json()["token"] for path in paths]
+    ids = [UUID(path.rsplit("/", 1)[1]) for path in paths]
+    with Session(engine) as db:
+        db.get(Person, UUID(people[0]["person_id"])).is_active = False
+        db.get(IdentityToken, ids[1]).revoked_at = utcnow()
+        db.get(IdentityToken, ids[2]).failed_attempts = MAX_TOKEN_FAILURES
+        db.get(IdentityToken, ids[3]).failed_attempts = MAX_TOKEN_FAILURES - 1
+        db.commit()
+
+    def activate(token):
+        response = anonymous_client.post(
+            "/api/v1/auth/activation/complete",
+            json=dict(token=token, new_password="ValidationDemo2026!"),
+        )
+        assert response.status_code == 401
+
+    assert api.get(paths[0] + "/handoff").status_code == 403
+    activate(secrets[3] + "x")
+    for path, token in zip(paths, secrets, strict=True):
+        activate(token)
+        assert api.get(path).json()["status"] == "revoked"
+        assert api.get(path + "/handoff").status_code == 422
+    url = "/api/v1/accounts/invitations"
+    assert api.get(url).json() == []
+    assert {
+        UUID(item["id"]) for item in api.get(url + "?status=revoked").json()
+    } == set(ids)
+    with Session(engine) as db:
+        assert all(
+            not db.get(User, db.get(IdentityToken, uid).user_id).is_active
+            for uid in ids
+        )
+
+
+def test_email_delivery_rechecks_pending_invitation_before_sending(
+    api, clerk, engine, monkeypatch, anonymous_client
+):
+    from bod_core.auth import delivery, identity
+    from bod_core.auth.models import IdentityDelivery
+    from bod_core.config import settings
+    from bod_core.people.models import Person
+
+    claim = delivery._next
+    monkeypatch.setattr(delivery, "_next", lambda engine: None)
+    sent = []
+    monkeypatch.setattr(identity, "deliver", lambda *args: sent.append(args))
+    monkeypatch.setattr(settings, "smtp_host", "mail.invalid")
+    monkeypatch.setattr(settings, "smtp_sender", "school@example.org")
+    people = invitation_choices(api, 3, "email")
+    paths = issue_invitation_paths(api, people)
+    with Session(engine) as db:
+        db.get(Person, UUID(people[0]["person_id"])).is_active = False
+        old_id = UUID(paths[1].rsplit("/", 1)[1])
+        db.get(IdentityToken, old_id).failed_attempts = identity.MAX_TOKEN_FAILURES
+        db.commit()
+    for _ in paths:
+        key = claim(engine)
+        assert key is not None
+        delivery._send(engine, key)
+        delivery._send(engine, key)
+    assert len(sent) == 1
+    address, purpose, token = sent[0]
+    assert (address, purpose) == ("demo-2@example.org", "account_activation")
+    with Session(engine) as db:
+        assert sorted(db.scalars(select(IdentityDelivery.status))) == [
+            "cancelled",
+            "cancelled",
+            "sent",
+        ]
+    result = anonymous_client.post(
+        "/api/v1/auth/activation/complete",
+        json=dict(token=token, new_password="ValidationDemo2026!"),
+    )
+    assert result.status_code == 204
+    assert api.get(paths[2]).json()["status"] == "used"

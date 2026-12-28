@@ -8,7 +8,7 @@ from sqlalchemy import case, func, or_, select
 from bod_core.access.models import UserRole
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
-from bod_core.auth.identity import issue_activation, mail_available
+from bod_core.auth.identity import MAX_TOKEN_FAILURES, issue_activation, mail_available
 from bod_core.auth.mfa import cipher
 from bod_core.auth.models import IdentityToken
 from bod_core.domain.router import domain_router
@@ -289,6 +289,7 @@ def invitations(
             query = query.where(
                 case(
                     (tokens.c.revoked_at.is_not(None), "revoked"),
+                    (tokens.c.failed_attempts >= MAX_TOKEN_FAILURES, "revoked"),
                     (tokens.c.consumed_at.is_not(None), "used"),
                     (tokens.c.expires_at <= now, "expired"),
                     else_="pending",
