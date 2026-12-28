@@ -42,6 +42,38 @@ test("literal spacing and colours are blocked outside the palette", async () => 
   assert.equal((await inspect(css, "packages/core-web/src/ui/styles/tokens.css")).errored, false);
 });
 
+test("layout, type and transitions use shared values", async () => {
+  const declarations = [
+    "margin-inline: -3px",
+    "inset: 0 .5px",
+    "padding: calc(var(--gap) + 2px)",
+    "letter-spacing: -0.5px",
+    "font-size: 15px",
+    "line-height: 20px",
+    "transition: all var(--duration)",
+    "transition: opacity .2s linear",
+    "transition-delay: 80ms",
+    "text-transform: capitalize",
+  ];
+  const bad = await inspect(
+    declarations.map((value, i) => `.sample-${i} { ${value}; }`).join("\n"),
+  );
+  assert.deepEqual(
+    bad.results[0].warnings.map((w) => w.line).sort((a, b) => a - b),
+    declarations.map((_, i) => i + 1),
+  );
+  const good = await inspect(`
+    .sample {
+      margin: 0 auto;
+      inset: var(--track-inset, 0px);
+      font-size: var(--bod-type-body);
+      line-height: 1.4;
+      transition: opacity var(--bod-motion-fast), display 0s allow-discrete;
+    }
+  `);
+  assert.equal(good.errored, false);
+});
+
 test("longhand suggestions are advisory", async () => {
   const result = await inspect(".example {row-gap: 0; column-gap: var(--control-gap);}");
   assert.equal(result.errored, false);
@@ -102,7 +134,32 @@ test("module appearance overrides and missing class references are review candid
   );
 });
 
-test("fixed radii are advisory while token radii and resets pass", () => {
+test("UI corners must use tokens even in shorthand and logical properties", async () => {
+  const code = [
+    ".one { border-radius: 0 8px; }",
+    ".two { border-start-end-radius: .5rem; }",
+    ".three { border-top-left-radius: calc(var(--radius) + 2px); }",
+    ".four { border-radius: max(0px, var(--radius) - var(--inset)); }",
+    ".five { border-radius: 50%; }",
+    ".six { border-radius: inherit; }",
+  ].join("\n");
+  for (const file of [
+    "apps/web/src/app.css",
+    "packages/core-web/src/ui/demo.css",
+    "modules/demo/web/src/demo.css",
+  ]) {
+    const result = await inspect(code, file);
+    assert.ok(result.errored, file);
+    assert.deepEqual(
+      result.results[0].warnings.map(({ line }) => line),
+      [1, 2, 3],
+      file,
+    );
+  }
+  assert.equal((await inspect(code, "packages/core-web/src/ui/styles/tokens.css")).errored, false);
+});
+
+test("CSS inventory also reports fixed radii outside the UI lint scope", () => {
   const styles = [
     [
       "demo.css",

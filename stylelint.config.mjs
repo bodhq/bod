@@ -18,7 +18,16 @@ export default {
       ],
       rules: {
         "declaration-property-value-disallowed-list": {
-          "/^(?:(?:column-|row-)?gap|padding(?:-[a-z-]+)?)$/": ["/(?:^|\\s)[1-9][0-9]*px\\b/"],
+          "/^border(?:-[a-z]+-[a-z]+)?-radius$/": [
+            "/(?:^|[\\s/(,])(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)(?:px|rem|em)\\b/i",
+          ],
+          "/^(?:(?:column-|row-)?gap|(?:padding|margin|inset)(?:-[a-z-]+)?|top|bottom|left|right|font-size|line-height|letter-spacing)$/":
+            ["/(?:^|[\\s/(,])-?(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)px\\b/i"],
+          "/^transition(?:-property)?$/": ["/\\ball\\b/i"],
+          "/^transition(?:-delay|-duration)?$/": [
+            "/(?:^|[\\s,(])-?(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)m?s\\b/i",
+          ],
+          "text-transform": ["capitalize"],
           "/^(?:color|background(?:-color)?|border-color|outline-color|fill|stroke)$/": [
             "/^(?:#[a-f0-9]{3,8}\\b|(?:rgba?|hsla?|oklch|oklab)\\()/i",
           ],
