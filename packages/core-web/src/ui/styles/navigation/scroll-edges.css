@@ -1,6 +1,6 @@
 @layer components {
   @media (forced-colors: none) {
-    :is([data-fade-top], [data-fade-bottom]):not(.app-main, :focus-visible, :has(:focus-visible)) {
+    :is([data-fade-top], [data-fade-bottom]):not(.app-main, .app-shell > .app-sidebar, :focus-visible, :has(:focus-visible)) {
       --fade-top: 0px;
       --fade-bottom: 0px;
       --fade-depth: min(var(--scroll-fade, var(--bod-space-4)), 20%);

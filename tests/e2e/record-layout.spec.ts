@@ -233,3 +233,26 @@ for (const width of [320, 810, 1150]) {
     await expect(page.locator("output")).toHaveText("review");
   });
 }
+
+test("scroll fades stay inside the journal frame", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await example(page, "modules/classbook/web/tests/JournalExample.tsx");
+  const frame = page.locator(".journal-context");
+  const content = frame.locator(".ui-pane-scroll");
+  await frame.evaluate((el) => {
+    el.style.maxBlockSize = "240px";
+  });
+  await expect(content).toHaveAttribute("data-fade-bottom", "");
+  await expect(content).not.toHaveAttribute("data-fade-top", "");
+  await content.evaluate((el) => {
+    el.scrollTop = 60;
+  });
+  await expect(content).toHaveAttribute("data-fade-top", "");
+  await expect(content).not.toHaveCSS("mask-image", "none");
+  await expect(frame).toHaveCSS("mask-image", "none");
+  await expect(frame).not.toHaveCSS("box-shadow", "none");
+  await content.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(content).not.toHaveAttribute("data-fade-bottom", "");
+});

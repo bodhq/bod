@@ -20,6 +20,27 @@
     box-shadow: var(--surface-outline);
   }
 
+  .ui-context-pane:has(> .ui-pane-scroll),
+  .ui-settings-navigation:has(> .ui-pane-scroll) {
+    padding: 0;
+  }
+
+  .ui-pane-scroll {
+    display: inherit;
+    grid-template-columns: inherit;
+    flex-direction: inherit;
+    align-content: inherit;
+    gap: inherit;
+    min-inline-size: 0;
+    max-block-size: inherit;
+    border-radius: inherit;
+    padding: var(--context-inset);
+  }
+
+  .ui-settings-navigation > .ui-pane-scroll {
+    padding: var(--surface-inset);
+  }
+
   .ui-data-group,
   :where(.ui-section) > .section-content,
   .ui-settings-groups .ui-setting-list,
@@ -62,9 +83,11 @@
         var(--bod-space-3) -
         var(--bod-safe-bottom)
       );
-      overflow: auto;
-      scrollbar-gutter: stable;
-      scroll-padding-block: var(--context-inset);
+      & > .ui-pane-scroll {
+        overflow: auto;
+        scrollbar-gutter: stable;
+        scroll-padding-block: var(--context-inset);
+      }
     }
   }
 

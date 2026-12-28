@@ -6,7 +6,7 @@ import { observeScrollEdges } from "../navigation/scroll-edges";
 import { usePaneNavigation } from "./hooks/usePaneNavigation";
 import { useWorkspaceHeight } from "./hooks/useWorkspaceHeight";
 import { Page } from "./Page";
-import { PanelContent, PanelHeader } from "./Panel";
+import { PanelContent, PanelHeader, PaneScroll } from "./Panel";
 
 // pro seznam s detailem, na mobilu zachovej navrat k vyberu. pro nezavisle oddily pouzij
 // Section.
@@ -31,13 +31,12 @@ export function MasterDetail({
   const workspace = (
     <div ref={ref} className="ui-master-detail" data-active={active} data-fill={fill}>
       <div
-        ref={observeScrollEdges}
         className="ui-master-detail-navigation ui-context-pane"
         data-docked={variant === "workspace" ? "start" : undefined}
         data-sticky={!fill || undefined}
         onClickCapture={rememberTrigger}
       >
-        {navigation}
+        {fill || variant === "workspace" ? navigation : <PaneScroll>{navigation}</PaneScroll>}
       </div>
       <div className="ui-master-detail-content">{children}</div>
     </div>

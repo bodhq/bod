@@ -292,6 +292,35 @@
       overflow-y: auto;
     }
 
+    /* v nizkem okne se posouva i hlavicka a ucet. okraj panelu zustane bez masky. */
+    @media (forced-colors: none) {
+      .app-shell > .app-sidebar:not(:focus-visible, :has(:focus-visible)) {
+        --sidebar-fade: var(--bod-space-4);
+
+        &[data-fade-top]::before,
+        &[data-fade-bottom]::after {
+          content: "";
+          position: sticky;
+          z-index: 1;
+          pointer-events: none;
+          flex: none;
+          block-size: var(--sidebar-fade);
+          background: linear-gradient(var(--surface-navigation), transparent);
+        }
+
+        &[data-fade-top]::before {
+          top: 0;
+          margin-block-end: calc(-1 * (var(--sidebar-fade) + var(--nav-gap)));
+        }
+
+        &[data-fade-bottom]::after {
+          bottom: 0;
+          margin-block-start: calc(-1 * (var(--sidebar-fade) + var(--nav-gap)));
+          transform: rotate(180deg);
+        }
+      }
+    }
+
     .app-sidebar:not(.app-sidebar-mobile) > .nav-list {
       flex-shrink: 0;
       overflow: visible;

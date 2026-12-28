@@ -56,7 +56,7 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   return (
     <section className="lesson-journal" aria-label={t("copy.dayAndLesson")}>
       <div className="ui-split journal-workbench">
-        <Panel scrollable as="div" className="journal-context ui-context-pane" data-sticky>
+        <Panel scrollable="pane" as="div" className="journal-context ui-context-pane" data-sticky>
           <JournalHeader
             day={day}
             onChange={(value) => navigate(() => setDay(value))}

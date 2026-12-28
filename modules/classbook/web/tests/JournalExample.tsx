@@ -31,7 +31,7 @@ export default function JournalExample() {
   return (
     <section className="lesson-journal">
       <div className="ui-split journal-workbench">
-        <Panel as="div" className="journal-context ui-context-pane" data-sticky>
+        <Panel scrollable="pane" as="div" className="journal-context ui-context-pane" data-sticky>
           <JournalHeader
             day={day}
             onChange={setDay}

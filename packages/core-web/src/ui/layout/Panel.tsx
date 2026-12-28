@@ -45,6 +45,15 @@ export function PanelToolbar({
   );
 }
 
+// maska patri jen na posouvany obsah, ramecek zustava na rodici.
+export function PaneScroll({ children }: { children: ReactNode }) {
+  return (
+    <div ref={observeScrollEdges} className="ui-pane-scroll">
+      {children}
+    </div>
+  );
+}
+
 // pro oddil bez ramu, surface="card" jen pro samostatny objekt. karty nevnoruj.
 export function Panel({
   as: Element = "section",
@@ -58,7 +67,7 @@ export function Panel({
 }: ComponentPropsWithoutRef<"section"> & {
   as?: "section" | "article" | "aside" | "div" | "li" | "ul" | "ol" | "form" | "details";
   stack?: boolean | "compact";
-  scrollable?: boolean;
+  scrollable?: boolean | "pane";
   padded?: boolean;
   surface?: "default" | "plain" | "card";
 }) {
@@ -66,13 +75,13 @@ export function Panel({
     <PanelContent>
       <Element
         {...props}
-        ref={scrollable ? observeScrollEdges : undefined}
+        ref={scrollable === true ? observeScrollEdges : undefined}
         data-padded={padded}
         data-surface={surface}
         {...(stack === "compact" ? { "data-compact": true } : {})}
         className={cn("ui-panel", stack && "ui-stack", className)}
       >
-        {children}
+        {scrollable === "pane" ? <PaneScroll>{children}</PaneScroll> : children}
       </Element>
     </PanelContent>
   );

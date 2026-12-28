@@ -198,7 +198,7 @@ export function TimetableEditor({
               }
             >
               <Panel
-                scrollable
+                scrollable="pane"
                 className="planner-side ui-context-pane ui-stack"
                 data-compact="true"
                 data-sticky
@@ -394,7 +394,7 @@ export function TimetableEditor({
           }
         >
           <Panel
-            scrollable
+            scrollable="pane"
             className="planner-side ui-context-pane ui-stack"
             data-compact="true"
             data-sticky

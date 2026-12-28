@@ -11,7 +11,7 @@
     gap: var(--surface-inset);
   }
 
-  .ui-settings-navigation > .ui-choice-group[data-layout="list"] {
+  .ui-settings-navigation > .ui-pane-scroll > .ui-choice-group[data-layout="list"] {
     --choice-surface: transparent;
     --selection-background: var(--surface-navigation-active);
     --selection-border: var(--surface-navigation-edge);
@@ -19,7 +19,7 @@
     gap: var(--track-inset);
   }
 
-  .ui-settings-navigation > .ui-skeleton {
+  .ui-settings-navigation > .ui-pane-scroll > .ui-skeleton {
     width: 100%;
   }
 
@@ -59,7 +59,7 @@
 
   @container settings-browser (width < 44rem) {
     .ui-settings-heading,
-    .ui-settings-navigation > .ui-choice-group,
+    .ui-settings-navigation > .ui-pane-scroll > .ui-choice-group,
     .ui-settings-navigation .responsive-navigation > .responsive-navigation-links {
       display: none;
     }
@@ -80,7 +80,7 @@
       gap: var(--section-gap);
     }
 
-    .ui-settings-navigation > .ui-field:has(.ui-select-control),
+    .ui-settings-navigation > .ui-pane-scroll > .ui-field:has(.ui-select-control),
     .ui-settings-navigation .responsive-navigation > .responsive-navigation-toggle[data-size] {
       display: none;
     }
@@ -112,8 +112,10 @@
           var(--bod-safe-bottom) -
           var(--content-gap)
         );
-        overflow: auto;
-        scrollbar-gutter: stable;
+        & > .ui-pane-scroll {
+          overflow: auto;
+          scrollbar-gutter: stable;
+        }
       }
     }
   }

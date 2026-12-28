@@ -10,10 +10,9 @@ import { Select } from "../forms/Select";
 import { CommandNavigation } from "../navigation/commands";
 import { type NavItem, NavList } from "../navigation/NavList";
 import { NavigationIconsOnly } from "../navigation/ResponsiveNavigation";
-import { observeScrollEdges } from "../navigation/scroll-edges";
 import { textMatcher } from "../search";
 import { Stack } from "./Flow";
-import { PanelHeader } from "./Panel";
+import { PanelHeader, PaneScroll } from "./Panel";
 
 // pro nastaveni s vlastnimi adresami zachovej odkazy a ochranu rozpracovanych zmen.
 export function SettingsWorkspace({
@@ -47,8 +46,8 @@ function SettingsFrame({ navigation, children }: { navigation?: ReactNode; child
     <div className="ui-settings-browser">
       <div className="ui-settings-split">
         {navigation && (
-          <div ref={observeScrollEdges} className="ui-settings-navigation">
-            {navigation}
+          <div className="ui-settings-navigation">
+            <PaneScroll>{navigation}</PaneScroll>
           </div>
         )}
         <Stack className="ui-settings-content">{children}</Stack>
