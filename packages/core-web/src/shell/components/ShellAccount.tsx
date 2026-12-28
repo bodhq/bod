@@ -175,7 +175,7 @@ export function SidebarAccount({
             {...props}
             type="button"
             className="nav-link sidebar-account"
-            aria-label={label}
+            aria-description={t("nav.profile")}
           >
             <ProfilePreview {...profile} />
           </button>
