@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, text, update
 from sqlalchemy.engine import Result
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.sql import Executable
+from sqlalchemy.sql import ColumnElement, Executable
 from sqlmodel import Session, SQLModel, col, select
 
 from bod_core.audit.models import AuditEvent
@@ -189,12 +189,21 @@ class AccessRepository:
         self.execute(delete(AuthSession).where(col(AuthSession.user_id) == user_id))
 
     def revoke_activation(self, user_id: UUID) -> None:
+        self._revoke_activations(col(IdentityToken.user_id) == user_id)
+
+    def revoke_role_activations(self, code: str) -> None:
+        accounts = select(col(UserRole.user_id)).where(col(UserRole.role_code) == code)
+        self._revoke_activations(col(IdentityToken.user_id).in_(accounts))
+
+    def _revoke_activations(self, affected: ColumnElement[bool]) -> None:
         now = utcnow()
         self.execute(
             update(IdentityToken)
             .where(
-                col(IdentityToken.user_id) == user_id,
+                affected,
                 col(IdentityToken.purpose) == "account_activation",
+                col(IdentityToken.expires_at) > now,
+                col(IdentityToken.revoked_at).is_(None),
                 col(IdentityToken.consumed_at).is_(None),
             )
             .values(revoked_at=now, consumed_at=now)

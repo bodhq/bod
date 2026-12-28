@@ -971,3 +971,106 @@ def test_unrelated_issuance_preserves_preview_but_username_collision_invalidates
     newer = prepare(0, "first-student")
     assert clerk.post(url, json=newer).status_code == 200
     assert clerk.post(url, json=repeat).status_code == 409
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_role_edit_revokes_only_affected_invitations(
+    api, clerk, anonymous_client, monkeypatch
+):
+    from bod_core.access.repository import AccessError, AccessRepository
+
+    role = post(
+        api,
+        "admin/roles",
+        dict(code="pupil_group", name="Žáci", school_role_code="student"),
+    )
+    imported, _ = preview_and_import(
+        clerk,
+        dict(
+            mode="records",
+            source="role-edits",
+            records=[
+                dict(
+                    external_id=str(i),
+                    role="student",
+                    first_name="Jan",
+                    last_name="Nový",
+                )
+                for i in range(3)
+            ],
+        ),
+    )
+    choices = [
+        dict(
+            person_id=row["person_id"],
+            username=f"role-edit-{i}",
+            role_codes=["pupil_group" if i < 2 else "student"],
+        )
+        for i, row in enumerate(imported["records"])
+    ]
+
+    def invite(people):
+        url = "/api/v1/accounts/issue"
+        preview = api.post(url + "-preview", json=dict(people=people)).json()
+        assert preview["confirmation_available"]
+        response = api.post(
+            url,
+            json=dict(
+                people=people,
+                command_id=str(uuid4()),
+                expected_revision=preview["revision"],
+            ),
+        )
+        assert response.status_code == 200, response.text
+        return [
+            "/api/v1/accounts/invitations/" + item["invitation_id"]
+            for item in response.json()["people"]
+        ]
+
+    first, second, unrelated = invite(choices)
+    token = api.get(first + "/handoff").json()["token"]
+    url = "/api/v1/admin/roles/pupil_group"
+    body = dict(
+        name="Přejmenováno",
+        school_role_code="student",
+        expected_revision=role["revision"],
+    )
+    renamed = api.put(url, json=body)
+    assert renamed.status_code == 200
+    assert api.get(first).json()["status"] == "pending"
+    body.update(
+        permission_codes=["profile.self.read"],
+        expected_revision=renamed.json()["revision"],
+    )
+
+    def fail_audit(*args, **kwargs):
+        raise AccessError("conflict", "Test rollback")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AccessRepository, "audit", fail_audit)
+        assert api.put(url, json=body).status_code == 409
+    assert api.get(first).json()["status"] == "pending"
+    changed = api.put(url, json=body)
+    assert changed.status_code == 200, changed.text
+    for invitation in (first, second):
+        assert api.get(invitation).json()["status"] == "revoked"
+        assert api.get(invitation + "/handoff").status_code == 422
+    assert (
+        anonymous_client.post(
+            "/api/v1/auth/activation/complete",
+            json=dict(token=token, new_password="AlteredRoles2026!"),
+        ).status_code
+        == 401
+    )
+    (replacement,) = invite(choices[:1])
+    body.update(
+        school_role_code="teacher", expected_revision=changed.json()["revision"]
+    )
+    assert api.put(url, json=body).status_code == 200
+    assert api.get(replacement).json()["status"] == "revoked"
+    assert api.get(unrelated).json()["status"] == "pending"
+    assert api.get(unrelated + "/handoff").status_code == 200

@@ -499,6 +499,11 @@ class AccessService:
         if code not in DEFAULT_ROLES:
             self.repo.set_role_context(code, payload.school_role_code)
         after = self.role_data(role)
+        if before is not None and any(
+            before[key] != after[key]
+            for key in ("permission_codes", "school_role_code")
+        ):
+            self.repo.revoke_role_activations(code)
         self.repo.audit(
             actor,
             "role.created" if create else "role.updated",
