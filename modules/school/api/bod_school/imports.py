@@ -1119,9 +1119,30 @@ def preview_records(
     def simulate() -> None:
         simulated.extend(apply_records(current, actor, payload, plan.id)["records"])
 
-    if not issues:
-        validation_error = preview_validation(current.repo, simulate)
-        if validation_error is not None:
+    # Use one savepoint on the common path. Only an invalid batch needs
+    # row-level isolation to diagnose the remaining people and links.
+    failure = None if issues else preview_validation(current.repo, simulate)
+    if issues or failure is not None:
+        errors: list[AccessError] = []
+        simulated.clear()
+
+        def diagnose() -> None:
+            result = apply_records(
+                current,
+                actor,
+                payload,
+                plan.id,
+                preview_errors=errors,
+                invalid=frozenset((item.section, item.row) for item in issues),
+            )
+            simulated.extend(result["records"])
+
+        batch_error = preview_validation(current.repo, diagnose)
+        if batch_error is not None:
+            errors.append(batch_error)
+        if failure is not None and not errors:
+            errors.append(failure)
+        for validation_error in errors:
             validation_issues.append(
                 ImportValidationIssue(
                     code=validation_error.code.value,
@@ -1129,18 +1150,6 @@ def preview_records(
                     context=validation_error.context or {},
                 )
             )
-    existing = {
-        row["external_id"]
-        for row in current.repo.rows("school_import_identities", source=payload.source)
-    }
-    create_count = (
-        sum(
-            RecordImportRow.model_validate(row).external_id not in existing
-            for row in payload.records
-        )
-        if not issues
-        else 0
-    )
     changes = ImportChanges(
         added=sum(r["change"] == "added" for r in simulated),
         changed=sum(r["change"] == "changed" for r in simulated),
@@ -1159,7 +1168,7 @@ def preview_records(
         ],
         "create_account_count": 0,
         "create_parent_account_count": 0,
-        "create_person_count": create_count,
+        "create_person_count": changes.added,
     }
     if profile is not None:
         plan.data["profile"] = profile
@@ -1171,7 +1180,7 @@ def preview_records(
         expires_at=plan.expires_at,
         mode="records",
         ignored_source_columns=ignored_source_columns,
-        create_person_count=create_count,
+        create_person_count=changes.added,
         changes=changes,
         grant_replacements=replacements,
         can_confirm=not issues and not validation_issues,

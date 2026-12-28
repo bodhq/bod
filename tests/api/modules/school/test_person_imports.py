@@ -285,3 +285,47 @@ def test_import_interruption_revocation_and_lost_response(clerk, engine, monkeyp
     assert (
         clerk.get(url + "/records-result").json()["records"] == result.json()["records"]
     )
+
+
+def test_family_preview_reports_all_conflicts_and_leaves_valid_rows_unwritten(
+    clerk, engine
+):
+    request = family_records()
+    preview_and_import(clerk, request)
+    for index in (0, 2):
+        request["records"][index]["last_name"] = "Oprava"
+    request["records"].append(request["records"][1].copy())
+    request["records"].append(dict(request["records"][1], external_id="new"))
+    request["parent_links"].append(request["parent_links"][0].copy())
+    request["parent_links"].append(request["parent_links"][2].copy())
+    preview = post(clerk, "school/imports/previews", request)
+    assert not preview["can_confirm"]
+    assert [
+        (issue["context"]["field"], issue["reason"])
+        for issue in preview["validation_issues"]
+    ] == [
+        ("records.0.update_identity", "record_import_identity_update_required"),
+        ("records.2.update_identity", "record_import_identity_update_required"),
+        ("records.4.external_id", "record_import_duplicate"),
+        ("parent_links.4", "record_import_duplicate_parent_link"),
+        ("parent_links.5", "record_import_duplicate_parent_link"),
+    ]
+    assert preview["changes"] == dict(added=1, skipped=2, changed=0, unresolved=3)
+    blocked = clerk.post(
+        "/api/v1/school/imports/" + preview["id"] + "/confirm",
+        json=dict(command_id=str(uuid4()), expected_revision=preview["revision"]),
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["reason"] == "school_import_conflict"
+    request["records"][4]["role"] = "invalid"
+    mixed = post(clerk, "school/imports/previews", request)
+    assert mixed["issues"][0]["row"] == 4
+    assert len(mixed["validation_issues"]) == 4
+    assert mixed["create_person_count"] == mixed["changes"]["added"] == 1
+    with Session(engine) as db:
+        identities = SQLModel.metadata.tables["school_import_identities"]
+        assert set(
+            db.scalars(
+                select(identities.c.external_id).where(identities.c.source == "family")
+            )
+        ) == {"s1", "s2", "p1", "p2"}
