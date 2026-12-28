@@ -4,8 +4,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-4);
-    padding-block-end: var(--bod-space-4);
+    gap: var(--context-inset);
+    padding-block-end: var(--context-inset);
   }
 
   .room-building {
@@ -149,13 +149,12 @@
   .room-filter-bar {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) minmax(0, 0.8fr);
-    gap: var(--bod-space-3);
     align-items: end;
   }
 
   .room-filter-tools {
     display: flex;
-    gap: var(--bod-space-1);
+    gap: var(--track-inset);
   }
 
   .room-filter-tools > [aria-expanded] {
@@ -165,7 +164,6 @@
   @container room-search (max-width: 39rem) {
     .room-filter-bar {
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--bod-space-2);
     }
 
     .room-filter-tools > [aria-expanded] {
@@ -213,7 +211,7 @@
 
   .campus-doors {
     list-style: none;
-    padding: var(--bod-space-1);
+    padding: var(--track-inset);
     background: var(--color-surface-200);
     border-radius: var(--radius-track);
     margin: 0;

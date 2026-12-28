@@ -3,6 +3,7 @@ import type { EventRead, SeriesRead } from "@bod/api-client";
 import {
   AsyncList,
   addDays,
+  Badge,
   Button,
   Checkbox,
   CommandForm,
@@ -99,7 +100,11 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
                   {
                     key: "status",
                     label: t("events.status"),
-                    value: t(item.data.status === "active" ? "active" : "cancelled"),
+                    value: (
+                      <Badge kind="status">
+                        {t(item.data.status === "active" ? "active" : "cancelled")}
+                      </Badge>
+                    ),
                   },
                 ]}
               />

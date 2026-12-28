@@ -6,6 +6,7 @@ import type {
 } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   ChoiceGroup,
   CommandForm,
@@ -214,7 +215,9 @@ function ChangeSummary({ result, room }: { result: SeriesChangePreview; room: bo
             title={<DateText value={row.previous_starts_at} includeTime />}
           >
             {row.decision === "cancel" ? (
-              <ValueText tone="warning">{t("booking.willCancel")}</ValueText>
+              <Badge kind="status" tone="warning">
+                {t("booking.willCancel")}
+              </Badge>
             ) : (
               row.starts_at &&
               row.ends_at && (

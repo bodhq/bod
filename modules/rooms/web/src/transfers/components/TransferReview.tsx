@@ -5,7 +5,6 @@ import {
   Button,
   ChoiceGroup,
   DetailSection,
-  DisclosureSummary,
   LoadMore,
   RecordRow,
   Stack,
@@ -31,7 +30,7 @@ export function TransferReview({
 }) {
   const { t } = useTranslation("rooms");
   const { t: coreT } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
+
   const [limit, setLimit] = useState(100);
   const byId = new Map(rooms.map((room) => [room.id, room.code]));
   const original = new Map(saved.map((edge) => [connectionKey(edge), edge.relative_cost]));
@@ -47,8 +46,7 @@ export function TransferReview({
             label={t("review.scope")}
             showLabel
             variant="filter"
-            layout="wrap"
-            stretch={false}
+            layout="grid"
             value={setup.recalculation}
             disabled={frozen}
             options={[
@@ -108,54 +106,45 @@ export function TransferReview({
         <p>{t("review.largeSave", { count: setup.operations.length })}</p>
       )}
       {setup.operations.length > 0 && (
-        <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-          <DisclosureSummary>
-            {t("review.changes", { count: setup.operations.length })}
-          </DisclosureSummary>
-          {expanded && (
-            <>
-              <ul className="ui-plain-list">
-                {setup.operations.slice(0, limit).map((operation) => {
-                  const previous = original.get(connectionKey(operation));
-                  return (
-                    <RecordRow
-                      key={connectionKey(operation)}
-                      title={t("review.route", {
-                        from: byId.get(operation.from_room_id) ?? coreT("common.notAvailable"),
-                        to: byId.get(operation.to_room_id) ?? coreT("common.notAvailable"),
-                      })}
-                      metadata={
-                        <>
-                          <ValueText>
-                            {t("review.before", {
-                              value:
-                                previous === undefined
-                                  ? t("transfers.unset")
-                                  : displayCost(previous),
-                            })}
-                          </ValueText>
-                          <ValueText tone={operation.kind === "delete" ? "warning" : "info"}>
-                            {t("review.after", {
-                              value:
-                                operation.kind === "delete"
-                                  ? t("transfers.unset")
-                                  : displayCost(operation.cost),
-                            })}
-                          </ValueText>
-                        </>
-                      }
-                    />
-                  );
-                })}
-              </ul>
-              <LoadMore
-                loaded={limit}
-                hasMore={limit < setup.operations.length}
-                onLoad={() => setLimit(limit + 100)}
-              />
-            </>
-          )}
-        </details>
+        <DetailSection title={t("review.changes", { count: setup.operations.length })}>
+          <ul className="ui-plain-list">
+            {setup.operations.slice(0, limit).map((operation) => {
+              const previous = original.get(connectionKey(operation));
+              return (
+                <RecordRow
+                  key={connectionKey(operation)}
+                  title={t("review.route", {
+                    from: byId.get(operation.from_room_id) ?? coreT("common.notAvailable"),
+                    to: byId.get(operation.to_room_id) ?? coreT("common.notAvailable"),
+                  })}
+                  metadata={
+                    <>
+                      <ValueText>
+                        {t("review.before", {
+                          value:
+                            previous === undefined ? t("transfers.unset") : displayCost(previous),
+                        })}
+                      </ValueText>
+                      <ValueText tone={operation.kind === "delete" ? "warning" : "info"}>
+                        {t("review.after", {
+                          value:
+                            operation.kind === "delete"
+                              ? t("transfers.unset")
+                              : displayCost(operation.cost),
+                        })}
+                      </ValueText>
+                    </>
+                  }
+                />
+              );
+            })}
+          </ul>
+          <LoadMore
+            loaded={limit}
+            hasMore={limit < setup.operations.length}
+            onLoad={() => setLimit(limit + 100)}
+          />
+        </DetailSection>
       )}
       {setup.plan.buildings.length > 0 && (
         <DetailSection
@@ -187,13 +176,12 @@ export function TransferReview({
           <p className="school-local-note">{t("plan.storageHint")}</p>
         </DetailSection>
       )}
-      <details>
-        <DisclosureSummary>{t("review.coverage")}</DisclosureSummary>
+      <DetailSection title={t("review.coverage")}>
         <Stack>
           <TransferLegend />
           <TransferCoverage coverage={setup.coverage} onSelect={frozen ? undefined : onInspect} />
         </Stack>
-      </details>
+      </DetailSection>
     </Stack>
   );
 }

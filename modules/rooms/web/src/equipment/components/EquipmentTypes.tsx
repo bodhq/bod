@@ -1,6 +1,7 @@
 import type { EquipmentTypeRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   Checkbox,
   CommandForm,
@@ -49,7 +50,7 @@ export function EquipmentTypes({ onClose }: { onClose: () => void }) {
                 }
               >
                 <p>{row.code}</p>
-                {!row.is_active && <p>{t("equipment.inactive")}</p>}
+                {!row.is_active && <Badge kind="status">{t("equipment.inactive")}</Badge>}
               </RecordRow>
             ))}
           </ul>

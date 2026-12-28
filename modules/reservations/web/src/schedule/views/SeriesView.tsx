@@ -2,6 +2,7 @@ import type { ReservationSeriesRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
   Button,
   DateText,
   EmptyState,
@@ -90,7 +91,7 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
     );
   return (
     <Panel stack>
-      <PanelHeader title={series.resource_name} actions={back} />
+      <PanelHeader variant="page" title={series.resource_name} actions={back} />
       <ul className="ui-plain-list">
         {series.reservations.map((row) => (
           <RecordRow
@@ -118,9 +119,15 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
             <span>{row.purpose}</span>
             {row.quantity > 1 && <span>{t("units", { count: row.quantity })}</span>}
             {row.status === "cancelled" ? (
-              <ValueText tone="warning">{t("cancelled")}</ValueText>
+              <Badge kind="status" tone="warning">
+                {t("cancelled")}
+              </Badge>
             ) : (
-              !row.availability_verified && <ValueText tone="warning">{t("unverified")}</ValueText>
+              !row.availability_verified && (
+                <Badge kind="status" tone="warning">
+                  {t("unverified")}
+                </Badge>
+              )
             )}
           </RecordRow>
         ))}

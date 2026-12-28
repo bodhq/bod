@@ -1,9 +1,11 @@
 import {
   Button,
+  CancelButton,
   Checkbox,
   ChoiceGroup,
   EmptyState,
   ErrorState,
+  GroupCheckbox,
   Input,
   LoadingState,
   Panel,
@@ -66,7 +68,7 @@ function TransferDirectory() {
           <LoadingState />
         ) : (
           <>
-            <div className="route-search">
+            <div className="route-search ui-filter-surface">
               <Input
                 type="search"
                 label={t("routes.workspace", { room: origin.code })}
@@ -88,9 +90,7 @@ function TransferDirectory() {
                 description={t("routes.batchHint")}
                 actions={
                   <>
-                    <Button variant="secondary" onClick={m.reset}>
-                      {t("routes.cancel")}
-                    </Button>
+                    <CancelButton onClick={m.reset}>{t("routes.cancel")}</CancelButton>
                     <Button disabled={!m.selected.length} onClick={m.apply}>
                       {t("routes.use", { count: m.selected.length })}
                     </Button>
@@ -141,12 +141,9 @@ function TransferDirectory() {
                   <section className="ui-stack" data-compact="true" key={rooms[0]?.floor}>
                     <div className="ui-inline-summary">
                       <h3 className="ui-eyebrow">{rooms[0]?.area}</h3>
-                      <Checkbox
+                      <GroupCheckbox
+                        some={ids.some((id) => m.selection.includes(id))}
                         label={t("routes.selectFloor", { count: ids.length })}
-                        ref={(node) => {
-                          if (node)
-                            node.indeterminate = !all && ids.some((id) => m.selection.includes(id));
-                        }}
                         checked={all}
                         onChange={(e) => m.toggle(ids, e.target.checked)}
                       />

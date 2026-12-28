@@ -59,7 +59,7 @@ export function TransferDetails({
         filter("");
       }}
     >
-      <div className="route-search">
+      <div className="route-search ui-filter-surface">
         <Input
           type="search"
           label={t("transfers.savedFrom", { code: origin.code })}

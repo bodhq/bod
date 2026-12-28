@@ -2,13 +2,15 @@ import type { EventRead, OccurrenceRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
+  Button,
   ChoiceGroup,
   CommandForm,
-  DateText,
   DateTimeRangePicker,
   DetailList,
   EmptyState,
   FormNavigation,
+  IntervalText,
   LoadMore,
   localInstant,
   NavigationButton,
@@ -63,6 +65,7 @@ function EventWorkspace({
   const occurrences = useEventOccurrences(event.id);
   const [publish, setPublish] = useState(false);
   const [editing, setEditing] = useState<OccurrenceRead | "new" | null>(null);
+  const [impactDate, setImpactDate] = useState<OccurrenceRead | null>(null);
   const [impactDirty, setImpactDirty] = useState(false);
   const TeachingImpact = useExtension("calendar.teaching-impact");
   const canCheckTeaching = editable && (can("timetable.edit") || can("timetable.substitute"));
@@ -73,6 +76,21 @@ function EventWorkspace({
       ? "event"
       : requested;
   const navigate = useFormNavigation(impactDirty);
+  if (impactDate && canCheckTeaching && TeachingImpact)
+    return (
+      <TeachingImpact
+        key={impactDate.id}
+        event={{
+          ...event,
+          occurrence_id: impactDate.id,
+          starts_at: impactDate.starts_at,
+          ends_at: impactDate.ends_at,
+          status: impactDate.status === "cancelled" ? "cancelled" : event.status,
+        }}
+        onClose={() => setImpactDate(null)}
+        onDirtyChange={setImpactDirty}
+      />
+    );
   if (publish && canWrite && event.status === "draft")
     return <EventPublish event={event} onClose={onClose} />;
   if (editing && editable)
@@ -96,14 +114,14 @@ function EventWorkspace({
                 {t("events.back")}
               </NavigationButton>
               {canWrite && !event.occurrence_id && (
-                <NavigationButton size="default" onClick={() => navigate(onEdit)}>
+                <Button variant="secondary" onClick={() => navigate(onEdit)}>
                   {t("edit")}
-                </NavigationButton>
+                </Button>
               )}
               {canWrite && event.status === "draft" && (
-                <NavigationButton size="default" onClick={() => navigate(() => setPublish(true))}>
+                <Button onClick={() => navigate(() => setPublish(true))}>
                   {t("events.publish")}
-                </NavigationButton>
+                </Button>
               )}
             </>
           }
@@ -133,13 +151,26 @@ function EventWorkspace({
             <DetailList
               items={[
                 ...(event.location
-                  ? [{ key: "location", label: t("location"), value: event.location }]
+                  ? [
+                      {
+                        key: "location",
+                        kind: "location" as const,
+                        label: t("location"),
+                        value: event.location,
+                      },
+                    ]
                   : []),
-                { key: "status", label: t("events.status"), value: t(event.status) },
+                {
+                  key: "status",
+                  kind: "label" as const,
+                  label: t("events.status"),
+                  value: <Badge kind="status">{t(event.status)}</Badge>,
+                },
                 ...(event.organizer_name
                   ? [
                       {
                         key: "organizer",
+                        kind: "person" as const,
                         label: t("events.organizer"),
                         value: event.organizer_name,
                       },
@@ -149,6 +180,7 @@ function EventWorkspace({
                   ? [
                       {
                         key: "groups",
+                        kind: "group" as const,
                         label: t("group"),
                         value: (event.target_groups ?? []).map((group) => group.name).join(", "),
                       },
@@ -178,12 +210,9 @@ function EventWorkspace({
               actions={
                 editable &&
                 event.status !== "cancelled" && (
-                  <NavigationButton
-                    size="default"
-                    onClick={() => navigate(() => setEditing("new"))}
-                  >
+                  <Button variant="secondary" onClick={() => navigate(() => setEditing("new"))}>
                     {t("events.addOccurrence")}
-                  </NavigationButton>
+                  </Button>
                 )
               }
             />
@@ -200,35 +229,35 @@ function EventWorkspace({
                   <RecordRow pending />
                 ) : (
                   <RecordRow
-                    title={<DateText value={item.data.starts_at} includeTime />}
-                    actions={
-                      editable &&
-                      Date.parse(item.data.starts_at) > Date.now() && (
-                        <NavigationButton
-                          size="default"
-                          onClick={() => navigate(() => setEditing(item.data))}
-                        >
-                          {t("events.editOccurrence")}
-                        </NavigationButton>
-                      )
+                    title={
+                      <IntervalText
+                        start={item.data.starts_at}
+                        end={item.data.ends_at}
+                        allDayLabel={event.all_day ? t("allDay") : undefined}
+                      />
                     }
-                  >
-                    <DetailList
-                      layout="columns"
-                      items={[
-                        {
-                          key: "end",
-                          label: t("ends"),
-                          value: <DateText value={item.data.ends_at} includeTime />,
-                        },
-                        {
-                          key: "status",
-                          label: t("events.status"),
-                          value: t(item.data.status === "scheduled" ? "active" : "cancelled"),
-                        },
-                      ]}
-                    />
-                  </RecordRow>
+                    metadata={t(item.data.status === "scheduled" ? "active" : "cancelled")}
+                    actions={
+                      <>
+                        {canCheckTeaching && TeachingImpact && (
+                          <NavigationButton
+                            size="default"
+                            onClick={() => navigate(() => setImpactDate(item.data))}
+                          >
+                            {t("teaching")}
+                          </NavigationButton>
+                        )}
+                        {editable && Date.parse(item.data.starts_at) > Date.now() && (
+                          <Button
+                            variant="secondary"
+                            onClick={() => navigate(() => setEditing(item.data))}
+                          >
+                            {t("events.editOccurrence")}
+                          </Button>
+                        )}
+                      </>
+                    }
+                  />
                 )
               }
             </AsyncList>

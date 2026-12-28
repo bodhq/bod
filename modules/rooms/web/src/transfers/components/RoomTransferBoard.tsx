@@ -2,11 +2,13 @@ import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { useTransferSetup } from "../hooks/useTransferSetup";
 
 import {
+  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
   EmptyState,
   FormGrid,
+  GroupCheckbox,
   Input,
   MoreRows,
   NavigationButton,
@@ -127,13 +129,11 @@ export function RoomTransferBoard({
       <div className="route-exception-grid">
         <Stack spacing="compact">
           <div className="ui-inline-summary">
-            <Checkbox
+            <GroupCheckbox
+              some={visible.some((room) => picked.has(room.id))}
               label={t("board.visibleCount", { count: visible.length })}
               checked={all}
               disabled={busy || !visible.length}
-              ref={(node) => {
-                if (node) node.indeterminate = !all && visible.some((room) => picked.has(room.id));
-              }}
               onChange={() => {
                 const next = new Set(selected);
                 for (const room of visible)
@@ -195,11 +195,11 @@ export function RoomTransferBoard({
                       )}
                       {(changed.has(`${origin.id}/${room.id}`) ||
                         changed.has(`${room.id}/${origin.id}`)) && (
-                        <ValueText emphasis tone="info">
+                        <Badge kind="status" tone="info">
                           {t("board.changed")}
-                        </ValueText>
+                        </Badge>
                       )}
-                      {!room.is_active && <ValueText emphasis>{t("room.inactive")}</ValueText>}
+                      {!room.is_active && <Badge kind="status">{t("room.inactive")}</Badge>}
                     </ValueGroup>
                   </span>
                 </SelectionButton>

@@ -5,11 +5,11 @@ import {
   monthRange,
   useQueryValue,
   useSchoolDay,
-  useTranslation,
 } from "@bod/core";
 
+import { calendarPresets } from "../periods";
+
 export function useCalendarPeriod() {
-  const { t } = useTranslation("calendar");
   const [from, selectFrom] = useQueryValue("from");
   const [to] = useQueryValue("to");
   const { day } = useSchoolDay();
@@ -24,11 +24,7 @@ export function useCalendarPeriod() {
   const { range: calendar, selected, start, end } = agendaPeriod(month, requested, day, monthly);
   const showMonth = (date: string, focus = "") =>
     selectMonth(monthRange(date || day).from, { from: "", to: "", eventDay: focus });
-  const presets = [
-    { from: day, to: day, label: t("currentDay") },
-    { from: day, to: addDays(day, 6), label: t("nextWeek") },
-    { from: day, to: addDays(day, 29), label: t("nextMonth") },
-  ];
+  const presets = calendarPresets(day);
   const range = monthly ? { from: day, to: addDays(day, 29) } : { from, to };
   const setRange = (value: typeof range) => {
     selectFrom(value.from, { to: value.to, eventDay: "" });

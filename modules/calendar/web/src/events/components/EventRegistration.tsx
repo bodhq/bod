@@ -2,6 +2,7 @@ import type { EventRead, RegistrationParticipant, SettingsRead } from "@bod/api-
 
 import {
   AsyncList,
+  Badge,
   Button,
   CommandForm,
   DetailList,
@@ -90,6 +91,9 @@ function RegistrationManagement({ event }: { event: EventRead }) {
               ) : (
                 <RecordRow
                   title={item.data.student_name}
+                  badge={
+                    <Badge kind="status">{t(`events.registration.${item.data.status}`)}</Badge>
+                  }
                   actions={
                     future &&
                     item.data.status !== "cancelled" && (
@@ -102,9 +106,7 @@ function RegistrationManagement({ event }: { event: EventRead }) {
                       </Button>
                     )
                   }
-                >
-                  <p>{t(`events.registration.${item.data.status}`)}</p>
-                </RecordRow>
+                ></RecordRow>
               )
             }
           </AsyncList>
@@ -240,9 +242,13 @@ function StudentRegistration({ event, onClose }: { event: EventRead; onClose: ()
           {
             key: "status",
             label: t("events.myRegistration"),
-            value: state.my_status
-              ? t(`events.registration.${state.my_status}`)
-              : t("events.notRegistered"),
+            value: (
+              <Badge kind="status">
+                {state.my_status
+                  ? t(`events.registration.${state.my_status}`)
+                  : t("events.notRegistered")}
+              </Badge>
+            ),
           },
           ...(state.my_waiting_position
             ? [

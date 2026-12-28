@@ -11,6 +11,7 @@ import {
   Input,
   LoadingState,
   NavigationButton,
+  observeScrollEdges,
   Stack,
   Textarea,
   toast,
@@ -153,7 +154,7 @@ function TimeForm({
       {batch ? (
         <Stack spacing="compact">
           <strong>{from.label}</strong>
-          <ul className="route-list">
+          <ul ref={observeScrollEdges} className="route-list">
             {targets.map((r) => (
               <li key={r.id}>{r.label}</li>
             ))}

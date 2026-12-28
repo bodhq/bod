@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 
-import { Input, Select, SelectionButton, textMatcher, useTranslation } from "@bod/core";
+import {
+  Input,
+  observeScrollEdges,
+  Select,
+  SelectionButton,
+  textMatcher,
+  useTranslation,
+} from "@bod/core";
 import { useState } from "react";
 
 import "./directory.css";
@@ -35,7 +42,7 @@ export function RouteDirectory({
   return (
     <div className="route-directory">
       <div className="route-browser">
-        <div className="route-mobile-origin">
+        <div className="route-mobile-origin ui-pane-filters">
           <Select
             searchable
             label={t("routes.first")}
@@ -51,15 +58,17 @@ export function RouteDirectory({
           </Select>
         </div>
         <div className="route-pick-origin ui-stack" data-compact="true">
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => filter(e.target.value)}
-            disabled={disabled}
-            label={t("routes.first")}
-            placeholder={t(origin.area ? "routes.search" : "plan.search")}
-          />
-          <div className="route-origins">
+          <div className="ui-pane-filters">
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => filter(e.target.value)}
+              disabled={disabled}
+              label={t("routes.first")}
+              placeholder={t(origin.area ? "routes.search" : "plan.search")}
+            />
+          </div>
+          <div ref={observeScrollEdges} className="route-origins">
             {!matches.length && <p role="status">{t("verified.noMatch")}</p>}
             {matches.map((room) => (
               <SelectionButton

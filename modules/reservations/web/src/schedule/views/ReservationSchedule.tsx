@@ -5,8 +5,10 @@ import {
   AsyncList,
   AttachmentButton,
   agendaPeriod,
+  Badge,
   Button,
   ChoiceGroup,
+  CreateButton,
   DateText,
   dateLabel,
   daysInPeriod,
@@ -27,7 +29,6 @@ import {
   useQueryValue,
   useSchoolDay,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 
 import { useMonthReservations, useReservationActions, useReservations } from "../api";
@@ -161,9 +162,15 @@ export function ReservationSchedule({
               {same ? timeLabel(row.ends_at) : <DateText value={row.ends_at} includeTime />}
             </p>
             {row.status === "cancelled" ? (
-              <ValueText tone="warning">{t("cancelled")}</ValueText>
+              <Badge kind="status" tone="warning">
+                {t("cancelled")}
+              </Badge>
             ) : (
-              !row.availability_verified && <ValueText tone="warning">{t("unverified")}</ValueText>
+              !row.availability_verified && (
+                <Badge kind="status" tone="warning">
+                  {t("unverified")}
+                </Badge>
+              )
             )}
           </RecordRow>
         );
@@ -177,13 +184,13 @@ export function ReservationSchedule({
         title={title}
         actions={
           can("reservations.use") && (
-            <Button onClick={() => book(selected)}>{t("newReservation")}</Button>
+            <CreateButton onClick={() => book(selected)}>{t("newReservation")}</CreateButton>
           )
         }
       />
       <ChoiceGroup
         variant="filter"
-        stretch={false}
+        layout="grid"
         label={t("period")}
         value={monthly ? "month" : "all"}
         onChange={(value) => {

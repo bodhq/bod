@@ -1,6 +1,5 @@
 import {
   ActionDropdown,
-  Button,
   CreateButton,
   Dialog,
   Distribution,
@@ -100,9 +99,12 @@ export function RoomStudio() {
       )}
       {hasSelection && pendingRoom ? (
         <Panel stack>
-          <Button variant="secondary" onClick={() => studio.setSelectedId("", { section: "" })}>
+          <NavigationButton
+            size="default"
+            onClick={() => studio.setSelectedId("", { section: "" })}
+          >
             {t(finding ? "finder.backToResults" : "detail.back")}
-          </Button>
+          </NavigationButton>
           {pendingRoom}
         </Panel>
       ) : selected ? (
@@ -171,7 +173,10 @@ export function RoomStudio() {
               />
             )}
             {rooms.length > 0 && (
-              <div className="room-filter-bar" data-expanded={expanded || undefined}>
+              <div
+                className="room-filter-bar ui-filter-surface"
+                data-expanded={expanded || undefined}
+              >
                 <Input
                   ref={searchRef}
                   type="search"
@@ -180,7 +185,7 @@ export function RoomStudio() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <div className="room-filter-tools">
+                <div className="room-filter-tools ui-field-actions">
                   <NavigationButton
                     aria-label={t("directory.find")}
                     title={t("directory.find")}
@@ -293,9 +298,15 @@ export function RoomStudio() {
         </div>
       </TaskPage>
       {editor?.row && pendingRoom ? (
-        <TaskPage open title={t("room.edit")} onClose={() => setEditor(null)}>
+        <Dialog
+          open
+          dismissOnBackdrop
+          showCancel
+          title={t("room.edit")}
+          onClose={() => setEditor(null)}
+        >
           {pendingRoom}
-        </TaskPage>
+        </Dialog>
       ) : (
         editor && (
           <RoomEditor

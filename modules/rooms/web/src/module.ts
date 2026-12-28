@@ -12,6 +12,19 @@ export const definition: ModuleDefinition = {
   id: "rooms",
   loading: RoomsLoadingView,
   navigation: {
+    sections: (can) =>
+      resources
+        .filter(
+          (item) =>
+            ["rooms", "buildings", "room_distance_models"].includes(item.id) &&
+            can(item.permission),
+        )
+        .map((item) => ({
+          title:
+            item.id === "room_distance_models" ? moduleI18n.t("rooms:copy.transfers") : item.title,
+          icon: item.icon,
+          query: { evidence: item.id },
+        })),
     get title() {
       return moduleI18n.t("rooms:copy.rooms4");
     },

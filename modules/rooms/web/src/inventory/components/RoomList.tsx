@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import {
+  Badge,
   ItemTitle,
   NavigationButton,
   Panel,
@@ -12,7 +13,6 @@ import {
   Stack,
   Tooltip,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { Building2, ChevronRight, DoorOpen, Users } from "lucide-react";
 import { useState } from "react";
@@ -122,7 +122,11 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                   <span className="room-identity">
                     <strong>{code}</strong>
                     <span>{name}</span>
-                    {inactive && <span className="room-inactive">{t("directory.inactive")}</span>}
+                    {inactive && (
+                      <Badge kind="status" tone="neutral">
+                        {t("directory.inactive")}
+                      </Badge>
+                    )}
                   </span>
                   <Tooltip label={seats}>
                     <span className="room-seats">
@@ -134,8 +138,8 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                 </NavigationButton>
                 {result && (
                   <div className="room-slot">
-                    <ValueText
-                      emphasis
+                    <Badge
+                      kind="status"
                       tone={
                         result.status === "available"
                           ? "success"
@@ -145,7 +149,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                       }
                     >
                       {t(`finder.${result.status}`)}
-                    </ValueText>
+                    </Badge>
                     {result.reasons.map((reason) => (
                       <span key={reason}>{t(roomReason(reason))}</span>
                     ))}

@@ -8,6 +8,18 @@ export const definition: ModuleDefinition = {
   id: "reservations",
   loading: ReservationsLoadingView,
   navigation: {
+    sections: (can) => [
+      { title: i18n.t("reservations:chooseResource"), query: { bookingView: "resources" } },
+      {
+        title: i18n.t(
+          can("reservations.manage")
+            ? "reservations:allReservations"
+            : "reservations:myReservations",
+        ),
+        query: { bookingView: "mine" },
+      },
+      { title: i18n.t("reservations:booking.series"), query: { bookingView: "series" } },
+    ],
     get title() {
       return i18n.t("reservations:pageTitle");
     },

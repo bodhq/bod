@@ -41,7 +41,6 @@
     display: flex;
     align-items: end;
     flex-wrap: wrap;
-    gap: var(--bod-space-2);
   }
 
   .route-search > :first-child {
@@ -84,8 +83,16 @@
 
   .route-stops {
     display: grid;
+    grid-auto-rows: 1fr;
+    background: var(--theme-surface-200);
+    border-radius: var(--radius-control);
+    padding: var(--menu-inset);
     gap: var(--bod-space-1);
     min-width: 0;
+  }
+
+  .route-stops > li + li {
+    border-block-start: var(--panel-edge) solid var(--theme-border-subtle);
   }
 
   .route-stops > li {

@@ -1,7 +1,8 @@
-import { i18n, type ModuleDefinition } from "@bod/core";
+import { i18n, type ModuleDefinition, today } from "@bod/core";
 import { CalendarDays } from "lucide-react";
 
 import "./i18n";
+import { calendarPresets } from "./workspace/periods";
 import { CalendarLoadingView } from "./workspace/views/CalendarLoadingView";
 
 export const definition: ModuleDefinition = {
@@ -14,6 +15,11 @@ export const definition: ModuleDefinition = {
   },
   loading: CalendarLoadingView,
   navigation: {
+    sections: () =>
+      calendarPresets(today()).map(({ from, to, label }) => ({
+        title: label,
+        query: { from, to },
+      })),
     get title() {
       return i18n.t("calendar:pageTitle");
     },

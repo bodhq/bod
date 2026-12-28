@@ -1,7 +1,7 @@
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import {
-  Button,
+  Badge,
   ContentColumns,
   NavigationButton,
   Panel,
@@ -57,8 +57,8 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
           description={model.locationFor(selected) ?? t("directory.unplaced")}
           actions={
             <>
-              <Button
-                variant="secondary"
+              <NavigationButton
+                size="default"
                 onClick={() =>
                   setSelectedId("", {
                     section: "",
@@ -74,9 +74,9 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
                       ? "directory.fromBuilding"
                       : "detail.back",
                 )}
-              </Button>
-              <Button
-                variant="secondary"
+              </NavigationButton>
+              <NavigationButton
+                size="default"
                 onClick={() =>
                   setSelectedId("", {
                     evidence: "room_distance_models",
@@ -87,7 +87,7 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
                 }
               >
                 {t("routes.jump")}
-              </Button>
+              </NavigationButton>
               <NavigationButton size="default" onClick={() => setLayoutOpen(true)}>
                 {t("detail.location")}
               </NavigationButton>
@@ -116,12 +116,14 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
           }
         />
         <ValueGroup>
-          <ValueText>{String(selected.code)}</ValueText>
-          <ValueText>{typeName(selected.room_type_code)}</ValueText>
-          <ValueText>{t("room.capacity", { count: Number(selected.capacity) })}</ValueText>
-          <ValueText emphasis tone={selected.is_active === false ? "neutral" : "success"}>
-            {t(selected.is_active === false ? "room.inactive" : "room.active")}
+          <ValueText kind="code">{String(selected.code)}</ValueText>
+          <ValueText kind="room">{typeName(selected.room_type_code)}</ValueText>
+          <ValueText kind="group">
+            {t("room.capacity", { count: Number(selected.capacity) })}
           </ValueText>
+          <Badge kind="status" tone={selected.is_active === false ? "neutral" : "success"}>
+            {t(selected.is_active === false ? "room.inactive" : "room.active")}
+          </Badge>
         </ValueGroup>
         <ViewSwitcher
           label={t("detail.sections")}

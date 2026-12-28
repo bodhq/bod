@@ -4,10 +4,11 @@ import type { SchoolAreaTarget } from "../components/SchoolAreaDialog";
 
 import {
   Button,
+  CancelButton,
   Checkbox,
+  DetailSection,
   Dialog,
   DialogActions,
-  DisclosureSummary,
   EmptyState,
   ErrorState,
   FileInput,
@@ -202,9 +203,9 @@ export function SchoolPlanEditor({
                 </Select>
               </Stack>
               <DialogActions>
-                <Button variant="secondary" onClick={() => setPlacing(false)}>
+                <CancelButton onClick={() => setPlacing(false)}>
                   {coreT("common.cancel")}
-                </Button>
+                </CancelButton>
                 <Button
                   disabled={disabled || !destination}
                   onClick={() => move(destination === "unplaced" ? null : destination)}
@@ -230,10 +231,7 @@ export function SchoolPlanEditor({
       ) : (
         <>
           {unplaced.length > 0 && (
-            <details open>
-              <DisclosureSummary>
-                {t("plan.unplacedCount", { count: unplaced.length })}
-              </DisclosureSummary>
+            <DetailSection title={t("plan.unplacedCount", { count: unplaced.length })}>
               <Stack>
                 <p>{t("plan.assignHint")}</p>
                 <NavigationButton
@@ -270,7 +268,7 @@ export function SchoolPlanEditor({
                   onLoad={() => setLimit(limit + 12)}
                 />
               </Stack>
-            </details>
+            </DetailSection>
           )}
           {view === "list" ? (
             <SchoolPlanList

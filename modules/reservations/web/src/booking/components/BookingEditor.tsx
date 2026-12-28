@@ -1,7 +1,6 @@
 import type { ReservationRead } from "@bod/api-client";
 
 import {
-  Button,
   Checkbox,
   ChoiceGroup,
   CommandForm,
@@ -15,6 +14,7 @@ import {
   isUncertainCommandError,
   LoadingState,
   localInstant,
+  NavigationButton,
   RecordRow,
   requireValue,
   Select,
@@ -391,13 +391,13 @@ export function BookingEditor({
               )}
               <div className="page-actions">
                 {TransferLink && selected?.room_id && <TransferLink from={selected.room_id} />}
-                <Button
-                  variant="secondary"
+                <NavigationButton
+                  size="default"
                   aria-expanded={showOccupancy}
                   onClick={() => setShowOccupancy(!showOccupancy)}
                 >
                   {t(showOccupancy ? "booking.hideOccupancy" : "booking.showOccupancy")}
-                </Button>
+                </NavigationButton>
               </div>
               {showOccupancy && (
                 <>

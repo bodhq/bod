@@ -3,7 +3,9 @@ import type { ApiError, Row } from "@bod/core";
 import type { ImpactConfirmation } from "../../availability/hooks/useRoomImpactReview";
 
 import {
+  Badge,
   Checkbox,
+  Dialog,
   ErrorState,
   FormActions,
   FormGrid,
@@ -12,11 +14,9 @@ import {
   rowLabel,
   Select,
   SupportingText,
-  TaskPage,
   useConfirm,
   useTranslation as useModuleTranslation,
   useUnsavedChanges,
-  ValueText,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 import { Users } from "lucide-react";
@@ -77,7 +77,8 @@ export function RoomEditor({
   };
   if (review && initial?.id)
     return (
-      <TaskPage
+      <Dialog
+        dismissOnBackdrop
         open
         contentKey="impact"
         title={moduleI18n.t("rooms:finder.impactTitle")}
@@ -97,10 +98,11 @@ export function RoomEditor({
           onClose={close}
           onConfirm={(confirmation) => save.mutate(confirmation)}
         />
-      </TaskPage>
+      </Dialog>
     );
   return (
-    <TaskPage
+    <Dialog
+      dismissOnBackdrop
       open
       contentKey="edit"
       title={initial ? moduleI18n.t("rooms:copy.editRoom") : moduleI18n.t("rooms:copy.newRoom")}
@@ -134,11 +136,11 @@ export function RoomEditor({
               ? moduleI18n.t("rooms:copy.seats", { value0: capacity })
               : moduleI18n.t("rooms:copy.capacityNotProvided")}
           </span>
-          <ValueText emphasis tone={active ? "success" : "neutral"}>
+          <Badge kind="status" tone={active ? "success" : "neutral"}>
             {active
               ? moduleI18n.t("rooms:copy.inService")
               : moduleI18n.t("rooms:copy.outOfService")}
-          </ValueText>
+          </Badge>
         </section>
         <FormGrid>
           <Input
@@ -207,6 +209,6 @@ export function RoomEditor({
           submitLabel={moduleI18n.t("rooms:copy.saveRoom")}
         />
       </form>
-    </TaskPage>
+    </Dialog>
   );
 }

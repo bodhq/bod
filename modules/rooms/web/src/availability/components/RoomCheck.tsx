@@ -1,13 +1,13 @@
 import type { Row } from "@bod/core";
 
 import {
+  Badge,
   Button,
   ErrorState,
   LoadingState,
   Panel,
   PanelHeader,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -77,7 +77,8 @@ export function RoomCheck({ room }: { room: Row }) {
               <LoadingState layout="inline" />
             ) : (
               <div className="ui-stack" role="status">
-                <ValueText
+                <Badge
+                  kind="status"
                   tone={
                     match?.status === "available"
                       ? "success"
@@ -87,7 +88,7 @@ export function RoomCheck({ room }: { room: Row }) {
                   }
                 >
                   {t(`finder.${match?.status ?? "unverified"}`)}
-                </ValueText>
+                </Badge>
                 {match?.reasons.map((reason) => (
                   <p key={reason}>{t(roomReason(reason))}</p>
                 ))}

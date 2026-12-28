@@ -83,6 +83,7 @@ export function TransferSetup({
   return (
     <Panel className="ui-stack transfer-studio" data-compact="true">
       <PanelHeader
+        variant="page"
         title={initial?.name ?? t("setup.newTransfers")}
         actions={
           stage === 1 ? (

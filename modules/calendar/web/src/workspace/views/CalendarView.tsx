@@ -3,6 +3,7 @@ import type { EventRead } from "@bod/api-client";
 import {
   AsyncList,
   addDays,
+  Badge,
   daysInPeriod,
   EmptyState,
   LoadMore,
@@ -107,11 +108,13 @@ export function CalendarView() {
         ) : (
           <RecordRow
             title={item.data.title}
+            badge={
+              item.data.status !== "active" && <Badge kind="status">{t(item.data.status)}</Badge>
+            }
             open={{ label: t("events.details"), onClick: () => setDetails(item.data) }}
           >
             <EventTime event={item.data} />
             {item.data.location && <p>{item.data.location}</p>}
-            {item.data.status !== "active" && <strong>{t(item.data.status)}</strong>}
           </RecordRow>
         )
       }

@@ -1,11 +1,12 @@
 import type { SeriesPreviewEntry } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
+  Button,
   Checkbox,
   dateLabel,
   EmptyState,
   MoreRows,
-  NavigationButton,
   ProgressMeter,
   RecordRow,
   useTranslation,
@@ -92,22 +93,23 @@ export function SeriesAvailability({
                 }
                 actions={
                   ready && from && to && row.local_date !== entries[0]?.local_date ? (
-                    <NavigationButton
+                    <Button
+                      variant="secondary"
                       aria-label={t("booking.seriesDate", { date: dateLabel(row.local_date) })}
-                      size="default"
                       disabled={checking}
                       onClick={() => choose(from, to)}
                     >
                       {t("booking.seriesUse")}
-                    </NavigationButton>
+                    </Button>
                   ) : null
                 }
               >
-                <ValueText
+                <Badge
+                  kind="status"
                   tone={ready ? "success" : row.status === "excluded" ? undefined : "warning"}
                 >
                   {t(`booking.series.${row.status}`)}
-                </ValueText>
+                </Badge>
                 {!room && row.available_quantity !== null && (
                   <small>{t("booking.seriesQuantity", { count: row.available_quantity })}</small>
                 )}

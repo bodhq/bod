@@ -3,7 +3,7 @@
 }
 
 .calendar-range {
-  flex: 1 1 20rem;
+  flex: 2 1 20rem;
   min-width: 0;
 }
 
@@ -15,10 +15,4 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
   font-size: var(--bod-type-small);
-}
-
-.calendar-time strong {
-  text-wrap: balance;
-  font-weight: var(--bod-type-medium);
-  color: var(--color-text-primary);
 }

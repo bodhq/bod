@@ -66,6 +66,7 @@ export function CalendarProgram({
         <PanelToolbar>
           <ChoiceGroup
             variant="filter"
+            layout="grid"
             label={t("range")}
             options={[
               { value: "month", label: t("month") },

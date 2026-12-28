@@ -2,6 +2,7 @@ import type { ReservationRead, ReservationSeriesRead, ResourceRead } from "@bod/
 
 import {
   AsyncList,
+  Badge,
   Button,
   EmptyState,
   ModuleLayout,
@@ -17,7 +18,6 @@ import {
   usePermissions,
   useQueryValue,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { DoorOpen, Package } from "lucide-react";
@@ -173,7 +173,9 @@ export function ReservationsView() {
                       <p>{t("units", { count: item.data.capacity })}</p>
                     )}
                     {!item.data.is_active && (
-                      <ValueText tone="warning">{t("disabledResource")}</ValueText>
+                      <Badge kind="status" tone="warning">
+                        {t("disabledResource")}
+                      </Badge>
                     )}
                     <div className="page-actions">
                       {can("reservations.manage") && (
