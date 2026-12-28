@@ -1,6 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 
 import { contrast } from "./contrast";
+import { openLoginForMeasurement } from "./login-layout";
 
 async function measure(control: Locator) {
   const style = await control.evaluate((element) => {
@@ -22,7 +23,7 @@ async function measure(control: Locator) {
   return {
     ...style,
     textContrast: contrast(rgb(style.ink), background),
-    edgeContrast: contrast(rgb(style.edge), background),
+    edgeContrast: rgb(style.edge).length === 3 ? contrast(rgb(style.edge), background) : null,
   };
 }
 
@@ -64,7 +65,16 @@ for (const theme of ["light", "dark"] as const) {
         expect(idle.radius).toBe(base.radius);
         expect(idle.font).toBe(base.font);
         expect(idle.textContrast).toBeGreaterThanOrEqual(4.5);
-        expect(idle.edgeContrast).toBeGreaterThanOrEqual(3);
+        expect(idle.edge).toBe("rgba(0, 0, 0, 0)");
+        await page.evaluate(() => {
+          document.documentElement.dataset.highContrast = "true";
+        });
+        const strong = await measure(control);
+        expect(strong.edgeContrast).toBeGreaterThanOrEqual(3);
+        expect(strong.height).toBe(idle.height);
+        await page.evaluate(() => {
+          delete document.documentElement.dataset.highContrast;
+        });
         await control.click();
         if (await control.evaluate((el) => el.tagName === "BUTTON")) {
           await expect(control).toHaveAttribute("aria-expanded", "true");
@@ -302,10 +312,8 @@ test("raised actions move only the face and label, then recover after interrupti
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/login");
+  await openLoginForMeasurement(page);
   const button = page.locator('.login-fields button[type="submit"]').first();
-  await button.waitFor();
-  await page.evaluate(() => document.fonts.ready);
   const position = () =>
     button.evaluate((el) => {
       const y = (style: CSSStyleDeclaration) => new DOMMatrixReadOnly(style.transform).m42;
@@ -371,5 +379,148 @@ test("a short tap completes both strokes without delaying the click", async ({ p
     for (let i = 0; i < 80 && events.length < 3; i++) await new Promise(requestAnimationFrame);
     return events;
   });
-  expect(events).toEqual(["click", "140", "220"]);
+  const timings = await button.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return ["--bod-motion-fast", "--bod-motion-surface"].map((token) =>
+      css.getPropertyValue(token).trim().replace(/ms$/, ""),
+    );
+  });
+  expect(events).toEqual(["click", ...timings]);
+});
+
+test("entry cards and preference controls share their corner centers", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/**", (route) =>
+    route.request().url().endsWith("/auth/methods")
+      ? route.fulfill({
+          json: { origin: new URL(route.request().url()).origin, school: true, email: true },
+        })
+      : route.fulfill({ status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } }),
+  );
+  for (const path of ["/login", "/activate", "/password-reset"]) {
+    await page.goto(path);
+    await page.locator(".login-main input").first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [
+      [320, 568],
+      [390, 700],
+      [390, 844],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const issues = await page.evaluate(() => {
+        const panel = document.querySelector<HTMLElement>(".login-panel");
+        const prefs = document.querySelector<HTMLElement>(".login-preferences");
+        const first = panel?.querySelector("input");
+        const end = panel?.querySelector(".login-recovery > :last-child");
+        if (!panel || !prefs || !first || !end) throw new Error("Missing entry controls");
+        const root = document.documentElement;
+        const issues: string[] = [];
+        const radius = (el: Element) => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius);
+        for (const density of ["compact", "standard", "relaxed"]) {
+          for (const corners of ["subtle", "soft", "round"]) {
+            Object.assign(root.dataset, { density, corners });
+            const check = (key: string, ...values: number[]) => {
+              if (Math.max(...values) - Math.min(...values) > 0.1)
+                issues.push([density, corners, key, ...values].join(" "));
+            };
+            const box = panel.getBoundingClientRect();
+            const style = getComputedStyle(panel);
+            const inset = first.getBoundingClientRect().left - box.left;
+            check(
+              "card",
+              inset,
+              parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth),
+              radius(panel) - radius(first),
+            );
+            for (const el of panel.querySelectorAll(
+              ".login-fields input, .login-fields .ui-button, .login-recovery > *",
+            )) {
+              check("control", radius(el), radius(first));
+            }
+            for (const toggle of panel.querySelectorAll(".ui-password-control > button")) {
+              const face = getComputedStyle(toggle, "::before");
+              check(
+                "password",
+                radius(first) - parseFloat(face.borderTopRightRadius),
+                parseFloat(face.top),
+                parseFloat(face.right),
+                parseFloat(face.bottom),
+              );
+            }
+            const last = end.getBoundingClientRect();
+            check("bottom", inset, box.bottom - last.bottom, box.right - last.right);
+            const group = prefs.getBoundingClientRect();
+            const buttons = prefs.querySelectorAll("button");
+            for (const button of buttons) {
+              const rect = button.getBoundingClientRect();
+              check(
+                "preferences",
+                radius(prefs) - radius(button),
+                rect.top - group.top,
+                group.bottom - rect.bottom,
+                Math.min(rect.left - group.left, group.right - rect.right),
+              );
+            }
+            if (density === "standard" && root.scrollHeight > innerHeight)
+              issues.push(`${corners} overflow`);
+          }
+        }
+        return issues;
+      });
+      expect(issues, `${path} ${width}x${height}`).toEqual([]);
+    }
+  }
+});
+
+test("pending and disabled actions keep their geometry and interrupt cleanly", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: {} }));
+  await page.goto("/login");
+  const button = page.locator('.login-fields button[type="submit"]');
+  await button.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const label = button.locator(".button-content");
+  const spinner = button.locator(".ui-button-pending");
+  const state = (value: "ready" | "pending" | "disabled") =>
+    button.evaluate((element, value) => {
+      element.toggleAttribute("disabled", value !== "ready");
+      if (value === "pending") element.setAttribute("aria-busy", "true");
+      else element.removeAttribute("aria-busy");
+    }, value);
+  const size = () => button.evaluate((el) => [el.clientWidth, el.clientHeight]);
+  const initial = await size();
+  const quick = await button.evaluate((el) => {
+    const text = el.querySelector(".button-content");
+    const icon = el.querySelector(".ui-button-pending");
+    if (!text || !icon) throw new Error("Missing action layers");
+    el.setAttribute("aria-busy", "true");
+    const start = [getComputedStyle(text).opacity, getComputedStyle(icon).opacity];
+    const delay = parseFloat(getComputedStyle(text).transitionDelay.split(",")[1] ?? "0s");
+    el.removeAttribute("aria-busy");
+    return { start, delay };
+  });
+  expect(quick.start).toEqual(["1", "0"]);
+  expect(quick.delay).toBeGreaterThan(0);
+  await expect(spinner).toBeHidden();
+  await state("pending");
+  await expect(spinner).toHaveCSS("opacity", "1");
+  await expect(label).toHaveCSS("opacity", "0");
+  expect(await size()).toEqual(initial);
+  await state("disabled");
+  await expect(spinner).toBeHidden();
+  await expect(label).toHaveCSS("opacity", "1");
+  await expect
+    .poll(() => button.evaluate((el) => getComputedStyle(el, "::before").bottom))
+    .toBe("0px");
+  expect(await size()).toEqual(initial);
+  await state("ready");
+  await state("pending");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spinner).toHaveCSS("opacity", "1");
+  await expect(spinner.locator("svg")).toHaveCSS("animation-iteration-count", "1");
+  await state("ready");
+  await expect(spinner).toBeHidden();
+  await expect(label).toHaveCSS("opacity", "1");
+  expect(await size()).toEqual(initial);
 });

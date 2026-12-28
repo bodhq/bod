@@ -49,6 +49,16 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    ...(process.env.BOD_WEBKIT_UI === "1"
+      ? [
+          {
+            name: "webkit-ui",
+            use: { ...devices["Desktop Safari"] },
+            testMatch:
+              /\/(visual-workspace|visual-school|visual-pixels|visual-rules|visual-tokens|control-size|record-layout)\.spec\.ts$/,
+          },
+        ]
+      : []),
   ],
   webServer:
     process.env.PLAYWRIGHT_SKIP_WEBSERVER === "1"

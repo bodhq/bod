@@ -221,8 +221,10 @@ jobs:
         with:
           python: "false"
       - run: corepack pnpm gen:client
-      - run: corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell chromium
-      - name: E2E · Chromium
+      - run: corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell chromium webkit
+      - name: E2E · Chromium + WebKit UI
+        env:
+          BOD_WEBKIT_UI: "1"
         run: corepack pnpm test:e2e
   docs:
     needs: changes

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { openLoginForMeasurement } from "./login-layout";
+
 test.use({ colorScheme: "light" });
 
 test("the public entry waits for the session without showing school navigation", async ({
@@ -28,8 +30,8 @@ test("the public entry waits for the session without showing school navigation",
   }
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator('input[name="username"]')).toBeVisible();
-  await expect(header.getByRole("img")).toHaveCount(0);
-  await expect(page.locator(".login-footer").getByRole("img")).toHaveCount(1);
+  await expect(header.getByRole("img")).toHaveCount(1);
+  await expect(page.locator(".login-scene .ui-logo")).toHaveCount(1);
   expect((await header.boundingBox())?.y).toBe(start?.y);
   expect(checks).toBe(1);
 });
@@ -70,9 +72,9 @@ test("login and activation fit the phone without an extra scroll range", async (
         .toBe(height);
     }
     await page.setViewportSize({ width: 320, height: 410 });
-    const footer = page.locator(".login-footer");
-    await footer.scrollIntoViewIfNeeded();
-    await expect(footer).toBeInViewport({ ratio: 1 });
+    const lastAction = page.locator(".login-recovery a").last();
+    await lastAction.scrollIntoViewIfNeeded();
+    await expect(lastAction).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -104,7 +106,15 @@ test("account forms keep one raised submit and flat alternative routes", async (
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
-      const stacked = width <= 390 && path === "/login";
+      await expect
+        .poll(() =>
+          panel.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return Math.abs(rect.left + rect.width / 2 - document.documentElement.clientWidth / 2);
+          }),
+        )
+        .toBeLessThan(1);
+      const stacked = width === 390 && path === "/login";
       await expect
         .poll(
           () =>
@@ -128,8 +138,20 @@ test("account forms keep one raised submit and flat alternative routes", async (
       const email = panel.locator('input[name="email"]');
       await email.fill("test@example.org");
       await alternatives.getByRole("button").click();
+      await page.setViewportSize({ width: 320, height: 568 });
+      const token = panel.locator('input[name="token"]');
+      await expect(token).toBeFocused();
+      const overflow = () =>
+        page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      await expect.poll(overflow).toBe(0);
+      await token.fill("x".repeat(60));
+      await panel.locator('button[type="submit"]').click();
+      await expect(panel.locator('input[name="password"]')).toBeFocused();
+      await expect.poll(overflow).toBe(0);
       await expect(panel.locator('input[autocomplete="new-password"]')).toHaveCount(2);
       await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(2);
+      await alternatives.getByRole("button").click();
+      await expect(token).toHaveValue("x".repeat(60));
       await alternatives.getByRole("button").click();
       await expect(email).toHaveValue("test@example.org");
       await expect(email).toBeFocused();
@@ -186,13 +208,15 @@ test("keyboard focus preserves the rounded action face, edge and footprint", asy
 
 test("shared form styles survive stylesheet ordering and theme changes", async ({ page }) => {
   await page.goto("/login");
-  const mark = page.getByRole("img", { name: "bod", exact: true });
+  const mark = page.locator(".ui-entry-header").getByRole("img", { name: "Logo bod", exact: true });
+  const light = mark.locator(".ui-logo-light");
+  const dark = mark.locator(".ui-logo-dark");
   await expect(mark).toBeVisible();
-  await expect(mark.locator("mask image")).toHaveAttribute("href", "/brand/logo-white.svg");
-  await expect(mark.locator("rect[mask]")).toHaveAttribute("fill", "currentColor");
-  await expect
-    .poll(() => mark.evaluate((el) => (el instanceof SVGGraphicsElement ? el.getBBox().width : 0)))
-    .toBeGreaterThan(250);
+  await expect(light).toHaveAttribute("href", "/brand/logo-black.svg");
+  await expect(dark).toHaveAttribute("href", "/brand/logo-white.svg");
+  await expect(light).toBeVisible();
+  await expect(dark).toBeHidden();
+  await expect(mark).toHaveAttribute("viewBox", "0 0 270 160");
   const username = page.getByRole("textbox", { name: "Uživatelské jméno" });
   await expect(username).toHaveCSS("padding-top", "8px");
   await expect(username).toHaveCSS("border-top-width", "1px");
@@ -201,10 +225,15 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
   await expect(username).toHaveCSS("outline-style", "solid");
   await expect(username).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
   const button = page.getByRole("button", { name: "Přihlásit se" });
+  await expect(button).toHaveAttribute("data-variant", "primary");
   await expect(button).toHaveCSS("padding-top", "8px");
   expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const initialSize = await mark.boundingBox();
   await page.getByRole("button", { name: "Přepnout motiv" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(dark).toBeVisible();
+  await expect(light).toBeHidden();
+  expect(await mark.boundingBox()).toEqual(initialSize);
   const palette = await page.evaluate(() => {
     const probe = document.createElement("span");
     document.body.append(probe);
@@ -212,7 +241,7 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
       probe.style.backgroundColor = `var(${token})`;
       return getComputedStyle(probe).backgroundColor;
     };
-    const result = { canvas: color("--bod-dark-canvas"), input: color("--bod-dark-input") };
+    const result = { canvas: color("--bod-dark-canvas"), input: color("--field-surface") };
     probe.remove();
     return result;
   });
@@ -224,9 +253,6 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
 
 test("login keeps its layout during validation, submission and recovery", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.route("**/api/v1/auth/methods", (route) =>
-    route.fulfill({ json: { origin: "https://school.invalid", school: false, email: false } }),
-  );
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
@@ -235,14 +261,12 @@ test("login keeps its layout during validation, submission and recovery", async 
     await pending;
     await route.abort("failed");
   });
-  await page.goto("/login");
+  await openLoginForMeasurement(page);
   const form = page.locator("form");
   const username = form.getByLabel("Uživatelské jméno");
   const password = form.getByLabel("Heslo", { exact: true });
   const submit = form.getByRole("button", { name: "Přihlásit se" });
   await expect(username).toBeVisible();
-  await expect(page.getByText("Jiné přihlášené zařízení")).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
   const layout = () =>
     Promise.all(
       [
@@ -251,7 +275,7 @@ test("login keeps its layout during validation, submission and recovery", async 
         password,
         submit,
         page.locator(".login-recovery"),
-        page.locator(".login-footer"),
+        page.locator(".ui-entry-header"),
       ].map((el) => el.boundingBox()),
     );
   const initial = await layout();
@@ -324,8 +348,7 @@ test("login keeps the form stable as the glass background moves and honors reduc
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/login");
-  await page.evaluate(() => document.fonts.ready);
+  await openLoginForMeasurement(page);
   const glass = page.locator(".login-glass");
   const canvas = glass.locator("canvas");
   const form = page.locator("form");

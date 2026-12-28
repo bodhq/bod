@@ -231,3 +231,83 @@ test("filter selects, date and time share the search geometry and retain focus c
     await expect(control).toBeFocused();
   }
 });
+
+test("standalone and combined filters use the same visible inset and safe label axis", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui/navigation");
+  const standalone = page.locator('.ui-panel > .ui-choice-group[data-variant="filter"]');
+  await standalone.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 400, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const corners of ["subtle", "soft", "round"]) {
+      const samples = await standalone.evaluate((solo, corners) => {
+        document.documentElement.dataset.corners = corners;
+        const mixed = document.querySelector(".ui-panel-toolbar:has(input[type=search])");
+        const field = document.querySelector('.ui-form-grid[data-layout="filters"] .ui-field');
+        const label = field?.querySelector("label");
+        const select = field?.querySelector(".ui-select-value");
+        if (!mixed || !label || !select) throw new Error("Missing labelled filters");
+        const axis =
+          label.getBoundingClientRect().left + parseFloat(getComputedStyle(label).paddingLeft);
+        const edges = [solo, mixed].map((panel) => {
+          const option = panel.querySelector(".ui-choice:last-child > span");
+          if (!option) throw new Error("Missing option");
+          const box = panel.getBoundingClientRect();
+          const face = option.getBoundingClientRect();
+          return [box.right - face.right, box.bottom - face.bottom, face.height];
+        });
+        return { edges, offset: axis - select.getBoundingClientRect().left };
+      }, corners);
+      expect(samples.edges[0]).toEqual(samples.edges[1]);
+      expect(Math.abs(samples.offset)).toBeLessThan(1);
+    }
+  }
+});
+
+test("four statuses align with their fields and wrap in pairs on phones", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui/navigation");
+  const grid = page.locator('.ui-form-grid[data-layout="filters"]');
+  await grid.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await grid.evaluate((form) => {
+    const choice = document
+      .querySelector('.ui-panel > .ui-choice-group[data-layout="grid"]')
+      ?.cloneNode(true) as HTMLElement;
+    if (!choice) throw new Error("Missing fixed filter");
+    const field = form.firstElementChild;
+    if (!field) throw new Error("Missing field");
+    form.setAttribute("inert", "");
+    form.append(field.cloneNode(true));
+    for (const item of Array.from(choice.children)) choice.append(item.cloneNode(true));
+    choice.querySelectorAll(".ui-choice > span").forEach((face, i) => {
+      face.textContent = ["All", "Published", "Draft", "Withdrawn"][i] ?? "";
+    });
+    form.append(choice);
+  });
+  for (const width of [320, 400, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    const result = await grid.evaluate((form) => {
+      const fields = Array.from(form.querySelectorAll(".ui-control"), (el) =>
+        el.getBoundingClientRect(),
+      );
+      const faces = Array.from(form.querySelectorAll(".ui-choice > span"), (el) =>
+        el.getBoundingClientRect(),
+      );
+      return {
+        row: new Set(faces.map((box) => box.top)).size,
+        width: new Set(faces.map((box) => Math.round(box.width))).size,
+        offset: Math.max(...faces.map((box, i) => Math.abs(box.left - (fields[i]?.left ?? 0)))),
+        columns: new Set(fields.map((box) => box.left)).size,
+        overflow: form.scrollWidth - form.clientWidth,
+      };
+    });
+    expect(result.width).toBe(1);
+    expect(result.overflow).toBeLessThanOrEqual(1);
+    if (width <= 400) expect(result.row).toBe(2);
+    if (result.columns === 4) expect(result.offset).toBeLessThan(1);
+  }
+});

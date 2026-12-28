@@ -14,6 +14,7 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
+    "tests/**/*.tsx",
     "config/community-index.ts",
     "../../tests/e2e/**/*.ts",
     "vite.config.ts",

@@ -138,7 +138,7 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
         curve: css.transitionTimingFunction,
       };
     });
-    expect(metrics.spacing).toEqual(["4px", "4px", "4px"]);
+    expect(metrics.spacing).toEqual(["6px", "6px", "6px"]);
     expect(metrics.labelInset).toBeCloseTo(metrics.iconInset);
     expect(metrics.outside).toBe(metrics.inside + metrics.inset);
     if (reduction === "none") {

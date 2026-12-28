@@ -69,10 +69,23 @@ test("segmented filters and views share a track and recover from rapid changes",
   const surfaces = await groups.evaluateAll((nodes) =>
     nodes.map((el) => {
       const css = getComputedStyle(el);
-      return [css.backgroundColor, css.borderRadius, css.padding, css.boxShadow];
+      const option = el.querySelector(".ui-choice > span");
+      if (!option) throw new Error("Missing selection");
+      const inset = parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
+      const radius = parseFloat(getComputedStyle(option).borderTopLeftRadius);
+      return {
+        surface: [css.backgroundColor, radius, css.columnGap, css.boxShadow],
+        inset,
+        radiusDelta: parseFloat(css.borderTopLeftRadius) - radius,
+        embedded: !!el.closest(".ui-panel-toolbar, .ui-filter-surface"),
+      };
     }),
   );
-  expect(surfaces[0]).toEqual(surfaces[1]);
+  expect(surfaces[0]?.surface).toEqual(surfaces[1]?.surface);
+  for (const track of surfaces) {
+    expect(track.inset).toBe(track.embedded ? 0 : 6);
+    expect(track.radiusDelta).toBe(track.inset);
+  }
   const group = groups.last();
   const radios = group.getByRole("radio");
   await radios.first().focus();
@@ -289,7 +302,7 @@ test("date, range and clock actions share both edges with the footer", async ({ 
         }
         return { inset, gaps, between: parseFloat(css.rowGap) };
       }, selector);
-      expect(spacing.inset).toBe(4);
+      expect(spacing.inset).toBe(6);
       expect(spacing.between).toBe(spacing.inset);
       expect(spacing.gaps.length).toBeGreaterThan(0);
       for (const gap of spacing.gaps) expect(Math.abs(gap - spacing.inset)).toBeLessThan(1);
@@ -342,25 +355,27 @@ test("date, range and clock actions share both edges with the footer", async ({ 
   }
 });
 
-test("corner close targets and glyphs keep equal top and side insets", async ({ page }) => {
+test("corner close targets and glyphs share the corner centre of their overlay", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/app/dev/ui");
   const dates = page.locator(".ui-date-range-control");
   await dates.first().waitFor();
   await page.evaluate(() => document.fonts.ready);
-  for (const [width, corners, size] of [
-    [320, "round", "200%"],
-    [400, "subtle", "100%"],
-    [320, "round", "100%"],
-    [1280, "soft", "100%"],
+  for (const [width, corners, size, density] of [
+    [320, "round", "200%", "relaxed"],
+    [400, "subtle", "100%", "compact"],
+    [320, "round", "100%", "standard"],
+    [1280, "soft", "100%", "standard"],
   ] as const) {
     await page.setViewportSize({ width, height: 840 });
     await page.evaluate(
-      ({ corners, size }) => {
-        document.documentElement.dataset.corners = corners;
+      ({ corners, size, density }) => {
+        Object.assign(document.documentElement.dataset, { corners, density });
         document.documentElement.style.fontSize = size;
       },
-      { corners, size },
+      { corners, size, density },
     );
     for (const [trigger, selector] of [
       [page.getByRole("button", { name: "Zobrazit oznámení" }), ".ui-toast"],
@@ -381,6 +396,25 @@ test("corner close targets and glyphs keep equal top and side insets", async ({ 
       });
       expect(offsets).toHaveLength(2);
       for (const [top, right] of offsets) expect(Math.abs(top - right)).toBeLessThan(1);
+      const error = await close.evaluate((button, selector) => {
+        const surface = button.closest(selector);
+        if (!surface) throw new Error(selector);
+        const outer = surface.getBoundingClientRect();
+        const inner = button.getBoundingClientRect();
+        // prohlizec omezi skutecny polomer na polovinu kratsi strany
+        const radius = (node: Element, box: DOMRect) =>
+          Math.min(
+            parseFloat(getComputedStyle(node).borderTopRightRadius),
+            box.width / 2,
+            box.height / 2,
+          );
+        const delta = radius(surface, outer) - radius(button, inner);
+        return Math.max(
+          Math.abs(inner.top - outer.top - delta),
+          Math.abs(outer.right - inner.right - delta),
+        );
+      }, selector);
+      expect(error, selector).toBeLessThan(1);
       const target = await close.boundingBox();
       expect(target?.width).toBeGreaterThanOrEqual(44);
       expect(target?.height).toBeGreaterThanOrEqual(44);
