@@ -536,7 +536,7 @@ def test_issue_rechecks_grants_and_rolls_back_whole_batch(clerk, engine, monkeyp
             )
         )
         db.commit()
-    original = accounts.issue
+    original = accounts.issue_activation
     calls = 0
 
     def fail_second(*args, **kwargs):
@@ -547,7 +547,7 @@ def test_issue_rechecks_grants_and_rolls_back_whole_batch(clerk, engine, monkeyp
         return original(*args, **kwargs)
 
     with monkeypatch.context() as patch:
-        patch.setattr(accounts, "issue", fail_second)
+        patch.setattr(accounts, "issue_activation", fail_second)
         assert clerk.post(url, json=command).status_code == 409
         assert calls == 2
     with Session(engine) as db:
@@ -920,3 +920,54 @@ def test_activation_audit_failure_and_simultaneous_retry(
         )
     assert sorted(response.status_code for response in results) == [204, 401]
     assert anonymous_client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_unrelated_issuance_preserves_preview_but_username_collision_invalidates_it(
+    clerk,
+):
+    imported, _ = preview_and_import(
+        clerk,
+        dict(
+            mode="records",
+            source="independent",
+            records=[
+                dict(
+                    external_id=str(i),
+                    role="student",
+                    first_name="Jan",
+                    last_name="Novák",
+                )
+                for i in range(3)
+            ],
+        ),
+    )
+    url = "/api/v1/accounts/issue"
+
+    def prepare(index, username):
+        choice = dict(
+            people=[
+                dict(
+                    person_id=imported["records"][index]["person_id"],
+                    username=username,
+                    role_codes=["student"],
+                )
+            ]
+        )
+        preview = clerk.post(url + "-preview", json=choice).json()
+        assert preview["confirmation_available"]
+        return choice | dict(
+            command_id=str(uuid4()), expected_revision=preview["revision"]
+        )
+
+    first = prepare(0, "first-student")
+    independent = prepare(1, "other-student")
+    collision = prepare(2, "first-student")
+    assert clerk.post(url, json=first).status_code == 200
+    assert clerk.post(url, json=independent).status_code == 200
+    blocked = clerk.post(url, json=collision)
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["reason"] == "stale_account_preview"
+    repeat = prepare(0, "first-student")
+    newer = prepare(0, "first-student")
+    assert clerk.post(url, json=newer).status_code == 200
+    assert clerk.post(url, json=repeat).status_code == 409

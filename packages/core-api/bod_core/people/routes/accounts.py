@@ -8,7 +8,7 @@ from sqlalchemy import case, func, or_, select
 from bod_core.access.models import UserRole
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
-from bod_core.auth.identity import issue, mail_available
+from bod_core.auth.identity import issue_activation, mail_available
 from bod_core.auth.mfa import cipher
 from bod_core.auth.models import IdentityToken
 from bod_core.domain.router import domain_router
@@ -142,16 +142,14 @@ def confirm_issuance(
                     )
                     if item.delivery_method == "email":
                         mail_available()
-                    raw = issue(
+                    token = issue_activation(
                         current.repo,
                         user,
-                        "account_activation",
                         delivery_method=item.delivery_method,
                         issued_by=fresh.user.id,
                     )
-                    invitation_id = UUID(raw.split(".", 1)[0])
-                    token = current.repo.one("identity_tokens", id=invitation_id)
-                    expires_at = token["expires_at"]
+                    invitation_id = token.id
+                    expires_at = token.expires_at
                     status = "invited"
                 current.access.repo.audit(
                     fresh,

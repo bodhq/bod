@@ -118,6 +118,25 @@ def issue(
     delivery_method: str = "email",
     issued_by: UUID | None = None,
 ) -> str:
+    _, raw = _issue(repo, user, purpose, delivery_method, issued_by)
+    return raw
+
+
+def issue_activation(
+    repo: DomainRepository, user: User, *, delivery_method: str, issued_by: UUID
+) -> IdentityToken:
+    """Only the delivery service needs the plaintext activation code."""
+    token, _ = _issue(repo, user, "account_activation", delivery_method, issued_by)
+    return token
+
+
+def _issue(
+    repo: DomainRepository,
+    user: User,
+    purpose: str,
+    delivery_method: str,
+    issued_by: UUID | None,
+) -> tuple[IdentityToken, str]:
     now = utcnow()
     tokens = repo.table("identity_tokens")
     # Superseded activation codes are revoked, not successful activations.
@@ -160,7 +179,7 @@ def issue(
         )
     )
     repo.flush()
-    return raw_token
+    return entity, raw_token
 
 
 class RequestReset(DomainInput):

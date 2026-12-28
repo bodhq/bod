@@ -145,7 +145,11 @@ def calculate(
 ) -> tuple[AccountIssuePreview, dict[UUID, dict[str, Any]]]:
     repo = current.repo
     # Podklady revize se načtou znovu při potvrzení pod zámkem transakce.
-    people = {row["id"]: row for row in repo.rows("persons")}
+    selected = {item.person_id for item in payload.people}
+    names = {item.username for item in payload.people}
+    persons = repo.table("persons")
+    person_query = select(persons).where(persons.c.id.in_(selected))
+    people = {row["id"]: dict(row) for row in repo.db.execute(person_query).mappings()}
     users = repo.table("users").c
     account_query = select(
         users.id,
@@ -155,14 +159,13 @@ def calculate(
         users.must_change_password,
         users.activation_pending,
         users.email,
-    )
+    ).where(users.person_id.in_(selected) | users.username.in_(names))
     accounts = [dict(row) for row in repo.db.execute(account_query).mappings()]
     by_person = {row["person_id"]: row for row in accounts}
     by_name = {row["username"]: row["id"] for row in accounts}
     roles = repo.rows("roles")
     permissions = repo.rows("role_permissions")
     known = {row["code"] for row in roles}
-    selected = {item.person_id for item in payload.people}
     checks = batch_hook_results(
         "people.identity_conflict", repo, selected & people.keys()
     )
@@ -277,6 +280,18 @@ def calculate(
         else {code: adapter.get_scope(repo.db, code) for code in role_codes}
         for adapter in role_scopes()
     ]
+    tokens = repo.table("identity_tokens").c
+    invitation_query = select(
+        tokens.id,
+        tokens.user_id,
+        tokens.expires_at,
+        tokens.consumed_at,
+        tokens.revoked_at,
+    ).where(
+        tokens.purpose == "account_activation",
+        tokens.user_id.in_(list(assigned)),
+    )
+    invitations = [dict(row) for row in repo.db.execute(invitation_query).mappings()]
     revision = digest(
         {
             "request": payload.model_dump(mode="json"),
@@ -284,24 +299,7 @@ def calculate(
             "role_contexts": contexts,
             "persons": sorted(people.values(), key=digest),
             "accounts": sorted(accounts, key=digest),
-            "invitations": sorted(
-                (
-                    {
-                        key: token[key]
-                        for key in (
-                            "id",
-                            "user_id",
-                            "expires_at",
-                            "consumed_at",
-                            "revoked_at",
-                        )
-                    }
-                    for token in repo.rows(
-                        "identity_tokens", purpose="account_activation"
-                    )
-                ),
-                key=digest,
-            ),
+            "invitations": sorted(invitations, key=digest),
             "roles": sorted(roles, key=digest),
             "permissions": sorted(permissions, key=digest),
             "actor_id": actor.user.id,
