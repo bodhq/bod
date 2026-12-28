@@ -1,6 +1,7 @@
 from typing import Any
 from uuid import UUID, uuid5
 
+from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
 from bod_core.domain.service import require
 from bod_core.domain.workflows import audit
@@ -120,7 +121,18 @@ def apply_records(
                 repo.flush()
                 from .people import person_changed
 
-                person_changed(current, actor, before, person.model_dump(), row.reason)
+                try:
+                    person_changed(
+                        current, actor, before, person.model_dump(), row.reason
+                    )
+                except AccessError as error:
+                    if error.status_code == 403 and not error.reason:
+                        error.reason = "record_import_registry_permission_required"
+                    error.context = {
+                        "field": f"records.{index}",
+                        **(error.context or {}),
+                    }
+                    raise
                 audit(current, actor, "people.updated", person, before)
         if not repo.rows("school_person_roles", person_id=person.id, role=row.role):
             updated = True

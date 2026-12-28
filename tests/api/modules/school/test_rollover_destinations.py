@@ -320,3 +320,40 @@ def test_rollover_rejects_stale_preview_and_conflicting_target_specs(
     response = api.post("/api/v1/school/year-rollovers/previews", json=conflict)
     assert response.status_code == 422, response.text
     assert response.json()["error"]["reason"] == "rollover_target_conflict"
+
+
+def test_rollover_keeps_current_publication_and_next_year_private(
+    api, teacher, student
+):
+    from tests.api.factories.timetable import publish
+
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    schedule = "/api/v1/timetable/schedule"
+    dates = dict(date_from="2026-09-01", date_to="2026-09-02")
+    before = student.get(schedule, params=dates).json()
+    assert len(before) == 1
+    target = next_year(api)
+    request = request_for(
+        data, target, copy_groups=True, copy_teaching_assignments=True
+    )
+    plan = post(api, "school/year-rollovers/previews", request)
+    assert plan["can_confirm"], plan["blocking_issues"]
+    result = confirm(api, plan)
+    assert result["student_count"] == 1
+    enrollments = api.get("/api/v1/school/class-enrollments").json()
+    assert {
+        (row["class_id"], row["valid_from"], row["valid_to"]) for row in enrollments
+    } == {
+        (data["cls"]["id"], "2026-09-01", "2027-07-01"),
+        (result["class_ids"][0], "2027-09-01", "2028-07-01"),
+    }
+    assert student.get(schedule, params=dates).json() == before
+    future = student.get(
+        schedule, params=dict(date_from="2027-09-07", date_to="2027-09-08")
+    )
+    assert future.status_code == 200 and future.json() == []
+    versions = api.get("/api/v1/timetable/timetable-versions").json()
+    assert [row["id"] for row in versions if row["status"] == "published"] == [
+        data["version"]["id"]
+    ]
