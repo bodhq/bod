@@ -1,4 +1,5 @@
 import { revealItem } from "../navigation/reveal";
+import { observeScrollEdges } from "../navigation/scroll-edges";
 
 // obsah lezi mezi zahlavim a akcemi dialogu nebo vyberu data
 export function observeOverlayContent(content: HTMLElement | null) {
@@ -8,6 +9,8 @@ export function observeOverlayContent(content: HTMLElement | null) {
   const footer = sibling instanceof HTMLElement ? sibling : undefined;
   if (!content || !panel || !(header instanceof HTMLElement)) return;
 
+  const stopContent = observeScrollEdges(content);
+  const stopPanel = observeScrollEdges(panel);
   const revealFocus = () => {
     const active = panel.ownerDocument.activeElement;
     if (!active || active === panel || active.closest('dialog, [role="dialog"]') !== panel) return;
@@ -32,6 +35,8 @@ export function observeOverlayContent(content: HTMLElement | null) {
   panel.addEventListener("focusin", revealFocus);
   return () => {
     panel.removeEventListener("focusin", revealFocus);
+    stopPanel?.();
+    stopContent?.();
     observer.disconnect();
     panel.removeAttribute("data-scroll-all");
   };

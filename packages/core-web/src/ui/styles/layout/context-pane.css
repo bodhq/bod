@@ -22,17 +22,17 @@
 
   .ui-data-group,
   :where(.ui-section) > .section-content,
-  .ui-settings-split .ui-setting-list,
+  .ui-settings-groups .ui-setting-list,
   .ui-panel[data-surface="default"] > .ui-setting-list:not(.section-content *, .ui-context-pane *) {
     padding: var(--context-inset);
     border-radius: var(--radius-context);
     background-color: var(--theme-surface-100);
     box-shadow: var(--surface-outline);
-  }
 
-  .ui-settings-split .ui-setting-list:has(.ui-choice-group[data-layout="wrap"]),
-  .ui-panel[data-surface="default"] > .ui-setting-list:has(.ui-choice-group[data-layout="wrap"]) {
-    border-radius: var(--radius-context-group);
+    &.ui-setting-list,
+    &.ui-stack:not([data-spacing], [data-compact]) {
+      gap: var(--context-inset);
+    }
   }
 
   .ui-context-pane:has(
@@ -63,7 +63,7 @@
         var(--bod-safe-bottom)
       );
       overflow: auto;
-      scrollbar-width: thin;
+      scrollbar-gutter: stable;
       scroll-padding-block: var(--context-inset);
     }
   }

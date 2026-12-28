@@ -6,43 +6,115 @@
   .ui-settings-navigation {
     align-content: start;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
-    gap: var(--related-gap);
+    gap: var(--surface-inset);
   }
 
   .ui-settings-navigation > .ui-choice-group[data-layout="list"] {
     --choice-surface: transparent;
     --selection-background: var(--surface-navigation-active);
     --selection-border: var(--surface-navigation-edge);
-    gap: var(--nav-gap);
+    --choice-padding: var(--control-padding-y) var(--control-padding-x);
+    gap: var(--track-inset);
+  }
+
+  .ui-settings-navigation > .ui-skeleton {
+    width: 100%;
+  }
+
+  .ui-settings-navigation .nav-link[aria-current="page"] {
+    --selection-background: var(--surface-navigation-active);
+    --selection-border: var(--surface-navigation-edge);
+  }
+
+  .ui-settings-navigation .ui-choice:has(:checked) > span > svg {
+    color: var(--color-brand-accessible);
   }
 
   .ui-settings-split {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--section-gap);
+    gap: var(--content-gap);
     align-items: start;
+  }
+
+  .ui-settings-content {
+    container: settings-column / inline-size;
+    min-width: 0;
+  }
+
+  /* uvnitr pracovni plochy uz ma popis oddilu vlastni radek */
+  .ui-settings-content .ui-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-settings-content .section-header {
+    padding-block-start: 0;
+  }
+
+  .ui-settings-footer .page-actions {
+    justify-content: flex-end;
   }
 
   @container settings-browser (width < 44rem) {
     .ui-settings-heading,
-    .ui-settings-navigation > .ui-choice-group {
+    .ui-settings-navigation > .ui-choice-group,
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-links {
       display: none;
+    }
+
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-toggle[data-size] {
+      display: flex;
+      width: 100%;
+    }
+
+    .ui-settings-footer .ui-button {
+      width: 100%;
     }
   }
 
   @container settings-browser (width >= 44rem) {
-    .ui-settings-split {
-      grid-template-columns: minmax(13rem, 0.7fr) minmax(0, 1.8fr);
+    .ui-settings-split:has(> .ui-settings-navigation) {
+      grid-template-columns: clamp(13rem, 26%, 17rem) minmax(0, 1fr);
+      gap: var(--section-gap);
     }
 
-    .ui-settings-navigation > .ui-field:has(.ui-select-control) {
+    .ui-settings-navigation > .ui-field:has(.ui-select-control),
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-toggle[data-size] {
       display: none;
     }
 
-    .ui-settings-split > .ui-stack {
-      align-self: stretch;
-      min-width: 0;
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-links {
+      display: block;
+    }
+
+    .ui-settings-navigation .responsive-navigation-links .nav-list {
+      flex-direction: column;
+      align-items: stretch;
+      overflow: visible;
+    }
+
+    .ui-settings-navigation .responsive-navigation-links .nav-link {
+      justify-content: flex-start;
+      overflow-wrap: anywhere;
+      font-size: var(--bod-type-navigation);
+    }
+
+    @media (min-height: 36rem) {
+      .ui-settings-navigation {
+        --settings-top: calc(var(--module-topbar-height, 0px) + var(--content-gap));
+        position: sticky;
+        inset-block-start: var(--settings-top);
+        max-block-size: calc(
+          100dvh -
+          var(--settings-top) -
+          var(--bod-safe-bottom) -
+          var(--content-gap)
+        );
+        overflow: auto;
+        scrollbar-gutter: stable;
+      }
     }
   }
 
@@ -50,31 +122,18 @@
     container: settings / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--content-gap);
     min-width: 0;
   }
 
   .ui-setting-list > * {
     min-width: 0;
-    padding-block: var(--bod-space-3);
-  }
-
-  .ui-setting-list
-    > :where(.switch-field:not(:has(.field-description)), :has(> .switch-field:only-child)) {
-    padding-block: var(--bod-space-1);
-  }
-
-  .ui-setting-list > :first-child {
-    padding-block-start: 0;
-  }
-
-  .ui-setting-list > :last-child {
-    padding-block-end: 0;
   }
 
   .ui-setting-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--field-gap);
+    grid-template-columns: var(--setting-columns, minmax(0, 1fr));
+    gap: var(--related-gap) var(--section-gap);
     align-items: center;
     overflow-wrap: anywhere;
   }
@@ -98,37 +157,43 @@
   }
 
   .ui-setting-row > :first-child > p:first-child {
-    font-size: var(--bod-type-navigation);
+    font-size: var(--bod-type-control);
     font-weight: var(--bod-type-semibold);
+    line-height: var(--leading-control);
+    letter-spacing: var(--tracking-label);
   }
 
   .ui-setting-row .field-description {
     margin-block-start: var(--bod-space-1);
+    max-inline-size: 52ch;
   }
 
-  @container settings (min-width: 38rem) {
-    .ui-setting-row {
-      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.8fr);
-      gap: var(--section-gap);
+  /* samostatny pas voleb ma vlastni obal, popisek zadny */
+  .ui-settings-groups
+  .ui-setting-list:has(
+    > .ui-setting-row:last-child > .ui-stack > .ui-choice-group[data-segmented]:last-child
+  ) {
+    border-end-end-radius: var(--radius-context-group);
+    border-end-start-radius: var(--setting-start, var(--radius-context-group));
+  }
+
+  @container settings-column (width >= 44rem) {
+    .ui-settings-groups .ui-setting-list {
+      --setting-start: var(--radius-context);
+
+      &:has(
+          > .ui-setting-row:first-child > .ui-stack > .ui-choice-group[data-segmented]:first-child
+        ) {
+        border-start-end-radius: var(--radius-context-group);
+      }
+
+      --setting-columns: minmax(0, 1fr) minmax(0, 2fr);
     }
   }
 
-  .ui-setting-list .switch-field {
-    min-block-size: var(--bod-layout-touch);
-    gap: var(--bod-space-3);
-    overflow-wrap: anywhere;
-  }
-
-  .ui-setting-list .switch-field > div {
-    align-self: stretch;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-
-  .ui-setting-list .switch-field label:only-child {
-    display: flex;
-    align-items: center;
-    flex: 1;
+  @container settings (width >= 38rem) {
+    .ui-setting-row:not(.ui-settings-groups *) {
+      --setting-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
   }
 }

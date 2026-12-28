@@ -100,3 +100,18 @@
     cursor: var(--cursor-progress, progress);
   }
 }
+
+/* pri tahu ma vysledek nad cilem prednost pred vlastnim kurzorem tlacitka */
+@layer accessibility {
+  @media (pointer: fine) and (hover: hover) {
+    :root[data-cursor="bod"] body:has(.ui-drag-preview) {
+      & :is([data-drop], [data-drop] *) {
+        cursor: var(--cursor-grabbing, grabbing);
+      }
+
+      & :is([data-drop="blocked"], [data-drop="blocked"] *) {
+        cursor: var(--cursor-blocked, not-allowed);
+      }
+    }
+  }
+}

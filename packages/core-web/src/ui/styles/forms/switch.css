@@ -1,18 +1,17 @@
 @layer components {
   .ui-switch {
-    --switch-face: var(--theme-border-strong);
-    --switch-outline: transparent;
-    --switch-width: max(var(--bod-layout-touch), 3.25em);
-    --switch-track: 1.875em;
-    --switch-thumb: calc(var(--switch-track) - 2 * var(--switch-inset));
-    --switch-inset: min(0.25em, var(--bod-space-1));
+    --switch-face: var(--control-rest);
+    --switch-outline: var(--control-line);
+    --switch-width: max(var(--bod-layout-touch), 3em);
+    --switch-track: calc(var(--control-knob) + 2 * var(--switch-inset));
+    --switch-inset: var(--track-inset);
     --switch-offset: var(--switch-inset);
     --switch-radius: calc(var(--switch-track) / 2);
     position: relative;
     display: inline-flex;
     align-items: center;
     width: var(--switch-width);
-    height: var(--control-size);
+    height: var(--field-size);
     font-size: var(--bod-type-control);
     flex-shrink: 0;
     padding: 0;
@@ -37,35 +36,34 @@
     border-radius: var(--switch-radius);
     background: var(--switch-face);
     transition:
-      background-color var(--bod-motion-control),
+      background-color var(--bod-motion-control) var(--bod-easing-enter),
       border-color var(--bod-motion-fast);
   }
 
   .ui-switch > span {
     position: relative;
-    width: var(--switch-thumb);
+    width: var(--control-knob);
     aspect-ratio: 1;
     border-radius: max(0px, var(--switch-radius) - var(--switch-inset));
-    background: var(--theme-surface-100);
-    box-shadow: 0 1px 3px var(--theme-shadow);
+    background: var(--control-mark);
     transform: translateX(var(--switch-offset));
     transform-origin: center;
     transition:
-      transform var(--bod-motion-surface) var(--bod-easing-press),
+      transform var(--bod-motion-surface) var(--bod-easing-glide),
       scale var(--bod-motion-control) var(--bod-easing-settle),
       background-color var(--bod-motion-fast);
   }
 
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-reduce-motion="true"]) .ui-switch:enabled:active > span {
-      scale: 1.08 0.96;
+      scale: 1.04 0.98;
       transition-duration:
         var(--bod-motion-surface), var(--bod-motion-instant), var(--bod-motion-fast);
     }
   }
 
   .ui-switch[aria-checked="true"] {
-    --switch-face: var(--color-primary);
+    --switch-face: var(--control-active);
     --switch-outline: var(--control-focus);
     --switch-offset: calc(var(--switch-width) - var(--switch-track) + var(--switch-inset));
   }
@@ -75,12 +73,13 @@
   }
 
   .ui-switch[aria-checked="true"] > span {
-    background: var(--color-primary-foreground);
+    background: var(--control-on-active);
   }
 
   @media (hover: hover) {
-    .ui-switch:enabled:hover {
-      --switch-outline: var(--color-text-primary);
+    .ui-switch:enabled[aria-checked="false"]:hover {
+      --switch-face: var(--control-hover);
+      --switch-outline: var(--control-mark);
     }
   }
 
@@ -110,27 +109,15 @@
     overflow-wrap: anywhere;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-3);
-  }
-
-  .switch-field > div {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .switch-field label {
-    display: block;
+    gap: var(--control-gap);
+    min-block-size: var(--field-size);
+    min-inline-size: 0;
     cursor: var(--cursor-link, pointer);
   }
 
-  .switch-field:has(> .ui-switch:disabled) label,
+  .switch-field:has(> .ui-switch:disabled),
   .ui-field:has(:is(input, select, textarea, .ui-select-control):disabled) > label,
   label:has(> input:disabled) {
     cursor: var(--cursor-blocked, not-allowed);
-  }
-
-  .switch-field .field-description {
-    margin-top: var(--bod-space-1);
-    max-width: 52ch;
   }
 }

@@ -79,6 +79,11 @@
     overflow-wrap: anywhere;
   }
 
+  .ui-profile-card > .ui-profile-preview:not(:only-child) {
+    padding-block-end: var(--content-gap);
+    border-block-end: var(--panel-edge) solid var(--theme-border-subtle);
+  }
+
   .ui-profile-card > .ui-profile-preview {
     gap: var(--bod-space-3);
     overflow-wrap: anywhere;

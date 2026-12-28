@@ -23,6 +23,7 @@ export interface Choice<T extends string> {
 // pro jednu hodnotu pouzij radia ovladana sipkami, pro zmenu stranky SubNavigation.
 // kratke prepinace sdileji podklad a vyplni radek, stretch u delsich voleb povoli rust podle mista.
 // pro dlouhe popisky pouzij wrap. scroll pouzij pro kratke filtry s posuvem po radku.
+// icons patri kratke rade ikon s pristupnym popisem a napovedou.
 // categories drzi kratke predvolby v jednom radku a odhali aktivni volbu i pri ovladani sipkami.
 export function ChoiceGroup<T extends string>({
   label,
@@ -37,7 +38,7 @@ export function ChoiceGroup<T extends string>({
   required = false,
   variant = "default",
   layout = variant === "default" ? "wrap" : "scroll",
-  stretch = variant === "default",
+  stretch = variant !== "filter",
   className,
 }: {
   label: string;
@@ -50,7 +51,7 @@ export function ChoiceGroup<T extends string>({
   optionContext?: string;
   selectedRef?: Ref<HTMLInputElement>;
   required?: boolean;
-  layout?: "wrap" | "scroll" | "list" | "methods" | "grid" | "cards" | "swatches";
+  layout?: "icons" | "wrap" | "scroll" | "list" | "methods" | "grid" | "cards" | "swatches";
   variant?: "default" | "filter" | "categories";
   stretch?: boolean;
   className?: string;
@@ -59,7 +60,10 @@ export function ChoiceGroup<T extends string>({
   const categories = variant === "categories";
   const strip = layout === "scroll" && (categories || variant === "filter");
   const segmented =
-    layout === "wrap" || layout === "scroll" || (layout === "grid" && variant === "filter");
+    layout === "icons" ||
+    layout === "wrap" ||
+    layout === "scroll" ||
+    (layout === "grid" && variant === "filter");
   const tabValue = options.some((option) => option.value === value) ? value : options[0]?.value;
   const ref = useActiveNavigation<HTMLDivElement>(
     value,
@@ -97,14 +101,14 @@ export function ChoiceGroup<T extends string>({
               required={required}
               aria-label={optionContext ? `${option.label}: ${optionContext}` : option.label}
               aria-describedby={
-                option.description != null && option.content == null
+                option.description != null && option.description !== "" && option.content == null
                   ? `${name}-${option.value}-description`
                   : undefined
               }
               onChange={() => onChange(option.value)}
             />
             <span>
-              {layout === "methods" && option.content == null ? (
+              {(layout === "methods" || layout === "cards") && option.content == null ? (
                 <MethodContent
                   icon={option.icon}
                   label={option.label}

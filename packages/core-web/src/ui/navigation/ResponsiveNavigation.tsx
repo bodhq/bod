@@ -16,11 +16,13 @@ export function ResponsiveNavigation({
   children,
   label,
   current,
+  mobileTitle,
   count,
 }: {
   children: (close?: () => void) => ReactNode;
   label?: string;
   current?: string;
+  mobileTitle?: string;
   count: number;
 }) {
   const target = useContext(MobileNavigationTarget);
@@ -61,7 +63,7 @@ export function ResponsiveNavigation({
           disclosure
         >
           {label && current && label !== current && <span className="sr-only">{label} </span>}
-          <span className="nav-label">{title}</span>
+          <span className="nav-label">{mobile && mobileTitle ? mobileTitle : title}</span>
         </NavigationButton>
       )}
     >

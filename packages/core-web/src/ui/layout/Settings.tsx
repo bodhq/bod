@@ -2,12 +2,76 @@ import { Fragment, type ReactNode, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { EmptyState } from "../feedback/EmptyState";
+import { LoadingState } from "../feedback/LoadingState";
+import { Skeleton } from "../feedback/Skeleton";
 import { ChoiceGroup } from "../forms/ChoiceGroup";
 import { Input } from "../forms/Input";
 import { Select } from "../forms/Select";
+import { CommandNavigation } from "../navigation/commands";
+import { type NavItem, NavList } from "../navigation/NavList";
+import { NavigationIconsOnly } from "../navigation/ResponsiveNavigation";
+import { observeScrollEdges } from "../navigation/scroll-edges";
 import { textMatcher } from "../search";
 import { Stack } from "./Flow";
 import { PanelHeader } from "./Panel";
+
+// pro nastaveni s vlastnimi adresami zachovej odkazy a ochranu rozpracovanych zmen.
+export function SettingsWorkspace({
+  label,
+  items,
+  children,
+}: {
+  label: string;
+  items: NavItem[];
+  children: ReactNode;
+}) {
+  return (
+    <SettingsFrame
+      navigation={
+        items.length > 1 && (
+          <CommandNavigation.Provider value>
+            <NavigationIconsOnly.Provider value={false}>
+              <NavList ariaLabel={label} items={items} orientation="horizontal" />
+            </NavigationIconsOnly.Provider>
+          </CommandNavigation.Provider>
+        )
+      }
+    >
+      {children}
+    </SettingsFrame>
+  );
+}
+
+function SettingsFrame({ navigation, children }: { navigation?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="ui-settings-browser">
+      <div className="ui-settings-split">
+        {navigation && (
+          <div ref={observeScrollEdges} className="ui-settings-navigation">
+            {navigation}
+          </div>
+        )}
+        <Stack className="ui-settings-content">{children}</Stack>
+      </div>
+    </div>
+  );
+}
+
+// pri nacitani nevymyslej pocet dostupnych sekci ani opravneni uctu.
+export function SettingsPending({ single = false }: { single?: boolean }) {
+  return (
+    <LoadingState
+      placeholder={
+        <SettingsFrame navigation={!single && <Skeleton variant="control" />}>
+          <Stack spacing="compact">
+            <Skeleton variant="title" />
+            <Skeleton variant="block" />
+          </Stack>
+        </SettingsFrame>
+      }
+    />
+  );
+}
 
 // pro clenene nastaveni s vyberem oblasti, pro jednu skupinu pouzij SettingsList.
 export function SettingsBrowser({
@@ -24,22 +88,22 @@ export function SettingsBrowser({
   search?: ReactNode;
   filtering?: boolean;
   footer?: ReactNode;
-  options: { value: string; label: string; description?: string }[];
+  options: { value: string; label: string; description?: string; icon?: ReactNode }[];
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
 }) {
   const current = options.find((option) => option.value === value);
   return (
-    <div className="ui-settings-browser">
-      <div className="ui-settings-split">
-        <div className="ui-settings-navigation">
+    <SettingsFrame
+      navigation={
+        <>
           {search}
           {!filtering && (
             <>
               <ChoiceGroup
                 label={label}
-                options={options.map(({ value, label }) => ({ value, label }))}
+                options={options.map(({ value, label, icon }) => ({ value, label, icon }))}
                 value={value}
                 onChange={onChange}
                 layout="list"
@@ -59,18 +123,19 @@ export function SettingsBrowser({
               </Select>
             </>
           )}
-        </div>
-        <Stack spacing="compact">
-          {!filtering && current && (
-            <div className="ui-settings-heading">
-              <PanelHeader level="h2" title={current.label} description={current.description} />
-            </div>
-          )}
-          {children}
-          {footer}
-        </Stack>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <Stack spacing="compact" className="ui-settings-groups">
+        {!filtering && current && (
+          <div className="ui-settings-heading">
+            <PanelHeader level="h2" title={current.label} description={current.description} />
+          </div>
+        )}
+        {children}
+      </Stack>
+      {!filtering && footer && <div className="ui-settings-footer">{footer}</div>}
+    </SettingsFrame>
   );
 }
 
@@ -118,6 +183,7 @@ export function SearchableSettings({
   groups: {
     value: string;
     label: string;
+    icon?: ReactNode;
     rows: { id: string; terms: string[]; content: ReactNode }[];
   }[];
   value: string;

@@ -10,6 +10,7 @@ import { useActiveNavigation } from "./useActiveNavigation";
 export interface ViewOption {
   id: string;
   title: string;
+  mobileTitle?: string;
   icon?: LucideIcon;
 }
 
@@ -25,6 +26,7 @@ export function ViewSwitcher({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const current = items.find((item) => item.id === value);
   const nav = useActiveNavigation(value, '[aria-pressed="true"]');
   const contextual = useContext(CommandNavigation);
   usePageCommands(
@@ -43,7 +45,8 @@ export function ViewSwitcher({
     <ResponsiveNavigation
       count={items.length}
       label={label}
-      current={items.find((item) => item.id === value)?.title}
+      current={current?.title}
+      mobileTitle={current?.mobileTitle}
     >
       {(close) => {
         const iconsOnly = !close && compactPreference && items.every((item) => item.icon);

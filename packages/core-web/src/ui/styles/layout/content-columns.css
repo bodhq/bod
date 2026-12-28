@@ -1,8 +1,7 @@
 @layer components {
   .ui-content-columns {
     columns: var(--bod-layout-column-min) 2;
-    column-gap: calc(2 * var(--section-gap));
-    column-rule: 1px solid var(--theme-border-subtle);
+    column-gap: var(--section-gap);
     min-inline-size: 0;
   }
 
@@ -29,7 +28,6 @@
     align-items: start;
     gap: var(--section-gap);
     columns: auto;
-    column-rule: none;
   }
 
   .ui-content-columns[data-layout="paired"] > * {

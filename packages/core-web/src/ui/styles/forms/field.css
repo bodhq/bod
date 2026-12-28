@@ -10,7 +10,6 @@
   /* viditelna zprava i jeji rezerva musi zalomit text na stejnem miste */
   .ui-field > label,
   .ui-field > legend,
-  .switch-field label,
   .field-description,
   .field-error,
   .ui-field-feedback,
@@ -140,8 +139,7 @@
   }
 
   .ui-field > label,
-  .ui-field > legend,
-  .switch-field label {
+  .ui-field > legend {
     color: var(--color-text-secondary);
     font-weight: var(--bod-type-semibold);
     letter-spacing: var(--tracking-label);

@@ -5,10 +5,16 @@ import { Search } from "lucide-react";
 import { cn } from "../../utils";
 
 // pro hledani s vlastnim vstupem knihovny, v beznem formulari pouzij Input type="search"
-// vnitrni pole zachovava ui-control, popisek a klavesove ovladani
-export function SearchControl({ children }: { children: ReactElement }) {
+// variantu results pouzij nad seznamem vysledku uvnitr nabidky nebo dialogu.
+export function SearchControl({
+  children,
+  variant = "field",
+}: {
+  children: ReactElement;
+  variant?: "field" | "results";
+}) {
   return (
-    <div className="ui-search-control">
+    <div className="ui-search-control" data-variant={variant}>
       <Search size={18} aria-hidden="true" />
       {children}
     </div>

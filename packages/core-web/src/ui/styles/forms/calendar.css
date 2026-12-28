@@ -120,7 +120,6 @@
   .ui-date-range-presets .ui-navigation-button[data-size="default"] {
     padding-inline: var(--bod-space-2);
     font-size: var(--bod-type-small);
-    min-block-size: var(--bod-layout-touch);
     font-weight: var(--bod-type-medium);
     flex: 1 1 max-content;
     background: var(--theme-surface-200);
@@ -153,13 +152,13 @@
     padding-inline: var(--calendar-gutter);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
-    gap: var(--bod-space-1);
+    gap: var(--menu-inset);
   }
 
   .ui-clock {
     display: grid;
     flex-shrink: 0;
-    gap: var(--bod-space-2);
+    gap: var(--menu-inset);
     font-variant-numeric: tabular-nums;
   }
 
@@ -168,7 +167,7 @@
     grid-template-columns: minmax(0, 5rem) auto minmax(0, 5rem);
     align-items: center;
     justify-content: center;
-    gap: var(--bod-space-2);
+    gap: var(--menu-inset);
     font-weight: var(--bod-type-semibold);
     font-size: var(--bod-type-section);
   }
@@ -187,8 +186,8 @@
   .ui-clock-range {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
-    gap: var(--bod-space-3);
-    padding-block: var(--bod-space-2);
+    gap: var(--menu-inset);
+    padding-block: var(--menu-inset);
   }
 
   .ui-clock-range fieldset {
@@ -207,7 +206,7 @@
   }
 
   .ui-clock-range .ui-clock-inputs {
-    gap: var(--bod-space-1);
+    gap: var(--menu-inset);
     font-size: var(--bod-type-control);
   }
 
@@ -221,7 +220,7 @@
 
   .ui-clock .ui-choice-group[data-layout="grid"] {
     gap: var(--menu-inset);
-    --choice-padding: var(--bod-space-1);
+    --choice-padding: var(--menu-inset);
     grid-template-columns: repeat(6, minmax(0, 1fr));
 
     @container date-picker (width < 19rem) {
@@ -246,8 +245,7 @@
     grid-template-columns:
       minmax(var(--bod-layout-touch), 1fr) minmax(0, max-content)
       minmax(0, max-content) minmax(var(--bod-layout-touch), 1fr);
-    justify-items: center;
-    align-items: center;
+    place-items: center center;
     gap: var(--menu-inset);
     padding-block-end: var(--menu-inset);
   }
@@ -269,7 +267,7 @@
 
   .ui-calendar-navigation .ui-select-control {
     padding-inline: var(--bod-space-2);
-    gap: var(--bod-space-1);
+    gap: var(--menu-inset);
     color: var(--color-text-primary);
   }
 

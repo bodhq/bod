@@ -22,13 +22,13 @@
 
   .ui-message-bubble[data-variant="bubble"] {
     --bubble-corner: min(var(--radius-panel), var(--bod-space-2));
-    padding: var(--bod-space-2) 0.875em;
+    padding: var(--bod-space-2) max(var(--bod-space-4), var(--control-inset-min));
     border-radius: var(--radius-panel);
-    background: var(--theme-surface-100);
+    background: var(--chat-received, var(--surface-elevated));
   }
 
   .ui-message-bubble[data-variant="bubble"][data-own="true"] {
-    background: color-mix(in oklab, var(--color-brand-base) 16%, var(--theme-surface-200));
+    background: color-mix(in oklab, var(--color-brand-base) 22%, var(--surface-elevated));
   }
 
   .ui-message-bubble[data-variant="emoji"] {

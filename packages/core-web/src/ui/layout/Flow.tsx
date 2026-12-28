@@ -55,7 +55,7 @@ export function SupportingText({
     <Element
       {...props}
       className={cn(
-        "text-sm",
+        "text-xs leading-(--leading-copy) font-normal",
         tone === "warning" ? "text-warning" : "text-muted-foreground",
         className,
       )}

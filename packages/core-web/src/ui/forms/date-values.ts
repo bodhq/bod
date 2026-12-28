@@ -1,3 +1,4 @@
+import { standaloneLabel } from "../../i18n/languages";
 import { addDays, dateLabel, isSchoolDate, monday } from "../../time/school";
 
 export function calendarDate(value?: string) {
@@ -66,5 +67,8 @@ export function dateSelectionLabel(
   if (!showWeekday) return { summary: dateLabel(value) };
   const format = (weekday: "short" | "long") =>
     date.toLocaleDateString(locale, { weekday, day: "numeric", month: "numeric", year: "numeric" });
-  return { summary: format("long"), compactSummary: format("short") };
+  return {
+    summary: standaloneLabel(format("long"), locale),
+    compactSummary: standaloneLabel(format("short"), locale),
+  };
 }

@@ -3,14 +3,14 @@
     display: block;
     width: 100%;
     min-width: 0;
-    min-height: var(--control-size);
+    min-height: var(--field-size);
     padding: var(--control-padding-y) calc(var(--field-icon-inset) - var(--field-edge));
     appearance: none;
     font-weight: var(--bod-type-regular);
     letter-spacing: var(--tracking-label);
-    border: var(--field-edge) solid var(--theme-border-strong);
-    border-radius: var(--radius-control);
-    background: var(--color-input-face);
+    border: var(--field-edge) solid var(--field-line);
+    border-radius: var(--field-radius);
+    background: var(--field-surface);
     color: var(--color-text-primary);
     --field-accent: var(--control-focus);
     --field-halo: var(--control-halo);
@@ -20,15 +20,14 @@
     line-height: var(--leading-control);
     font-size: var(--bod-type-control);
     transition:
-      background-color var(--bod-motion-fast) ease-out,
-      border-color var(--bod-motion-fast) ease-out,
+      background-color var(--bod-motion-fast) var(--bod-easing-enter),
+      border-color var(--bod-motion-fast) var(--bod-easing-enter),
       box-shadow var(--bod-motion-control) var(--bod-easing-enter);
   }
 
   @media (hover: hover) {
     .ui-control:where(:enabled:hover) {
       background-color: var(--control-hover);
-      border-color: var(--color-text-secondary);
     }
   }
 
@@ -36,7 +35,7 @@
     --field-accent: var(--status-destructive);
     --field-halo: color-mix(in srgb, var(--field-accent) 12%, transparent);
     border-color: var(--field-accent);
-    background-color: var(--color-input-face);
+    background-color: var(--field-surface);
   }
 
   /* otevrena nabidka muze predat fokus seznamu nebo jeho vyhledavani */
@@ -79,7 +78,7 @@
   /* pri psani na telefonu zachovej velikost textu bez automatickeho priblizeni */
   @media (max-width: 767px) {
     .ui-control {
-      font-size: max(var(--bod-type-control), 16px);
+      font-size: max(var(--bod-type-control), var(--mobile-input-min));
     }
   }
 }

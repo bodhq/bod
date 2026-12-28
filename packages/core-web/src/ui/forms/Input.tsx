@@ -9,6 +9,8 @@ import { Field, type FieldProps, fieldDescription } from "./Field";
 import { SearchControl } from "./SearchControl";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldProps {
+  // pro hledani ve vysledcich otevrene nabidky, ne pro filtr stranky
+  searchVariant?: "field" | "results";
   labelAction?: ReactNode;
   // pro stabilni formular predej vsechny mozne lokalizovane chyby pole
   reserveErrors?: readonly string[];
@@ -24,6 +26,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     description,
     error,
     fieldWidth,
+    searchVariant,
     className,
     "aria-describedby": describedBy,
     "aria-invalid": invalid,
@@ -58,7 +61,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {password ? (
         <PasswordControl {...control} ref={ref} />
       ) : props.type === "search" ? (
-        <SearchControl>
+        <SearchControl variant={searchVariant}>
           <input {...control} ref={ref} />
         </SearchControl>
       ) : (

@@ -31,7 +31,7 @@
     border-radius: min(var(--radius-control), var(--bod-space-3));
     overflow-wrap: anywhere;
     transition:
-      opacity var(--bod-motion-instant),
+      opacity var(--bod-motion-instant) var(--bod-easing-enter),
       transform var(--bod-motion-fast) var(--bod-easing-enter);
   }
 
@@ -45,6 +45,11 @@
 
   .ui-tooltip[data-side="top"] {
     --hint-offset: translateY(var(--bod-space-1));
+  }
+
+  .ui-tooltip[data-ending-style] {
+    transition-duration: var(--bod-motion-instant);
+    transition-timing-function: var(--bod-easing-exit);
   }
 
   .ui-tooltip:is([data-starting-style], [data-ending-style]) {

@@ -27,27 +27,32 @@ function RecordTarget({ title, open }: { title: ReactNode; open: Destination }) 
 }
 
 // pro polozku seznamu zaznamu, pro srovnani sloupcu pouzij DataTable.
+// pri otevreni celeho radku patri vedlejsi nabidka do menu, obsah ponech neinteraktivni.
 export function RecordRow({
   title,
   metadata,
+  badge,
   children,
   actions,
+  menu,
   open,
   pending = false,
 }: {
   metadata?: ReactNode;
+  // kratky stav patri k nazvu, pocty a popis do metadata
+  badge?: ReactNode;
   children?: ReactNode;
   pending?: boolean;
 } & (
-  | { title: string; open: Destination; actions?: never }
-  | { title?: ReactNode; open?: never; actions?: ReactNode }
+  | { title: string; open: Destination; menu?: ReactNode; actions?: never }
+  | { title?: ReactNode; open?: never; menu?: never; actions?: ReactNode }
 )) {
   const destination = pending ? undefined : open;
   return (
     <li
       className="ui-record-row"
       data-interactive={destination ? true : undefined}
-      {...(actions && !pending ? contextSurface : {})}
+      {...((actions || menu) && !pending ? contextSurface : {})}
     >
       <div className="ui-record-content">
         {(title != null || pending) && (
@@ -57,6 +62,7 @@ export function RecordRow({
             ) : (
               (title ?? <Skeleton />)
             )}
+            {!pending && badge}
           </h3>
         )}
         {(metadata != null || pending) && (
@@ -70,9 +76,13 @@ export function RecordRow({
               ) : null)}
           </ValueGroup>
         )}
-        {children}
+        {!(destination && menu) && children}
       </div>
+      {destination && menu && <div className="ui-record-menu">{menu}</div>}
       {destination && <ForwardIndicator className="ui-record-chevron" />}
+      {destination && menu && children && (
+        <div className="ui-record-content ui-record-preview">{children}</div>
+      )}
       {actions && <div className="page-actions">{actions}</div>}
     </li>
   );

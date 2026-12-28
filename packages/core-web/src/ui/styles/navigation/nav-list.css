@@ -38,7 +38,6 @@
 
   /* hlavni navigace a seznam cilu pouzivaji akcent, mistni filtr neutralni plochu */
   .nav-link:where([aria-current="page"], [aria-pressed], [aria-expanded]),
-  .ui-command-item,
   .ui-selection[data-variant="quiet"] {
     --selection-background: var(--navigation-selected);
     --selection-text: var(--color-text-primary);
@@ -48,9 +47,9 @@
   .nav-link {
     display: flex;
     align-items: center;
-    gap: var(--bod-space-2);
+    gap: var(--control-gap);
     min-width: 0;
-    min-height: max(var(--nav-height), var(--control-size));
+    min-height: var(--control-size);
     padding: var(--control-padding-y) var(--control-padding-x);
     border: 0;
     border-radius: var(--radius-control);
@@ -119,7 +118,7 @@
     --group-easing: var(--bod-easing-glide);
     transition:
       grid-template-rows var(--group-duration) var(--group-easing),
-      opacity var(--bod-motion-control) ease-out;
+      opacity var(--bod-motion-control) var(--bod-easing-enter);
   }
 
   .nav-group-body[inert] {
@@ -154,8 +153,7 @@
 
   .nav-link[aria-current="page"],
   .nav-link[aria-expanded="true"]:not(.sidebar-toggle, .nav-group-toggle, [data-disclosure]),
-  .nav-link[aria-pressed="true"],
-  .ui-command-item[data-highlighted] {
+  .nav-link[aria-pressed="true"] {
     background: var(--selection-background);
     color: var(--selection-text);
     box-shadow: inset 0 0 0 1px var(--selection-border);
@@ -167,7 +165,7 @@
 
   .nav-list[data-icons-only="true"] .nav-link {
     justify-content: center;
-    min-width: max(var(--bod-layout-touch), var(--nav-height));
+    min-width: var(--control-size);
     padding-inline: var(--bod-space-2);
   }
 }

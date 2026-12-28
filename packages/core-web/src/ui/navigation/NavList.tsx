@@ -17,6 +17,7 @@ export interface NavItem {
   id?: string;
   group?: string;
   title: string;
+  mobileTitle?: string;
   href: string;
   icon: LucideIcon;
   isActive?: (pathname: string) => boolean;
@@ -193,6 +194,7 @@ const NavItems = memo(function NavItems({
       count={items.length}
       label={ariaLabel}
       current={items[activeIndex]?.title}
+      mobileTitle={items[activeIndex]?.mobileTitle}
     >
       {renderLinks}
     </ResponsiveNavigation>

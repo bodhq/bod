@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { cn } from "../../utils";
+import { ControlCopy } from "./ControlCopy";
 
 export interface SwitchProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> {
@@ -52,22 +53,20 @@ export function SwitchField({
   const generatedId = React.useId();
   const id = suppliedId ?? generatedId;
   return (
-    <div className={cn("switch-field", className)}>
-      <div>
-        <label htmlFor={id}>{label}</label>
-        {description && (
-          <p id={`${id}-description`} className="field-description">
-            {description}
-          </p>
-        )}
-      </div>
+    <label htmlFor={id} className={cn("switch-field", className)}>
+      <ControlCopy
+        label={<span id={`${id}-label`}>{label}</span>}
+        description={description}
+        descriptionId={`${id}-description`}
+      />
       <Switch
         id={id}
         checked={checked}
         onChange={onChange}
         disabled={disabled}
+        aria-labelledby={`${id}-label`}
         aria-describedby={description ? `${id}-description` : undefined}
       />
-    </div>
+    </label>
   );
 }

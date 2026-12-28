@@ -2,8 +2,8 @@
   .ui-section {
     container: page-section / inline-size;
     display: grid;
-    grid-template-columns: minmax(min(160px, 40%), 0.7fr) minmax(0, 1.8fr);
-    gap: var(--bod-space-3) var(--section-gap);
+    grid-template-columns: minmax(min(10rem, 40%), 0.7fr) minmax(0, 1.8fr);
+    gap: var(--group-gap) var(--section-gap);
   }
 
   .section-header {
@@ -15,7 +15,7 @@
     container: section-content / inline-size;
     display: flex;
     flex-direction: column;
-    gap: var(--section-gap);
+    gap: var(--context-inset);
     min-width: 0;
   }
 
@@ -23,7 +23,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: var(--bod-space-2);
+    gap: var(--related-gap);
   }
 
   /* i na velkem monitoru muze byt sekce v uzkem panelu */

@@ -10,12 +10,34 @@
 
   .ui-navigation-button[data-size="default"] {
     width: auto;
-    min-block-size: var(--control-size);
+    min-block-size: var(--field-size);
+    border-radius: var(--field-radius);
     max-width: 100%;
     text-align: center;
     overflow-wrap: anywhere;
     flex: 0 1 auto;
     padding: var(--control-padding-y) var(--control-padding-x);
+  }
+
+  /* krajni ikona sdili rozmer pole, ze ktereho se pocita i roh obalu */
+  :where(
+    .page-actions,
+    .ui-panel-toolbar,
+    .form-actions,
+    .ui-field-actions,
+    .ui-control-surface,
+    .ui-filter-surface,
+    .ui-form-grid,
+    .dialog-heading,
+    .ui-viewer-stepper,
+    .toast-content,
+    .ui-date-range-heading
+  )
+    > .ui-navigation-button[data-size="icon"] {
+    flex-basis: var(--field-size);
+    inline-size: var(--field-size);
+    min-block-size: var(--field-size);
+    border-radius: var(--field-radius);
   }
 
   .ui-navigation-button[data-size] {
@@ -46,7 +68,7 @@
     position: absolute;
     z-index: -1;
     inset: var(--action-inset);
-    border-radius: max(0px, var(--radius-control) - var(--action-inset));
+    border-radius: max(0px, var(--field-radius) - var(--action-inset));
     pointer-events: none;
     transition: background-color var(--bod-motion-fast);
   }

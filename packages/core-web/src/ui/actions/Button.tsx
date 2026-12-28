@@ -44,7 +44,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     tone,
     size = "default",
     accent,
-    isLoading = false,
+    isLoading,
     isPressed,
     disabled,
     className,
@@ -78,7 +78,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
             children
           )}
         </span>
-        {isLoading && (
+        {/* zachovej vrstvu i pro dojezd po odpovedi, bez pridavani ikon k beznym akcim */}
+        {isLoading !== undefined && (
           <span className="ui-button-pending" aria-hidden="true">
             <Loader2 className="animate-spin" />
           </span>

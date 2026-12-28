@@ -6,17 +6,17 @@
 
   /* i pri mensim pismu musi zustat misto pro vsechny reakce a tlacitko dalsich voleb */
   .ui-popover[data-size="compact"]:not([data-context-open]):has(.ui-reaction-chooser) {
-    padding: var(--bod-space-3);
+    padding: var(--menu-inset);
     width: max-content;
     min-width: min(18rem, var(--popup-width, calc(100vw - var(--bod-space-6))));
   }
 
   .ui-popover.ui-reaction-popover {
-    border-radius: calc(var(--radius) * 2);
+    border-radius: var(--radius-menu);
   }
 
   .ui-popover.ui-reaction-popover:has(.ui-reaction-chooser[data-expanded="true"]) {
-    border-radius: var(--radius-popover);
+    border-radius: var(--radius-menu-field);
   }
 
   .ui-reaction-chooser {
@@ -33,24 +33,19 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-padding-inline-end: calc(var(--bod-layout-touch) + var(--bod-space-half));
-    justify-content: space-between;
-    gap: var(--bod-space-half);
-  }
-
-  /* pri sirce 320 px maji prednost cele dotykove cile pred mezerami */
-  .ui-reaction-popover .ui-action-menu.ui-reaction-picker {
-    gap: 0;
+    scroll-padding-inline-end: calc(var(--bod-layout-touch) + var(--menu-inset));
+    justify-content: safe center;
+    gap: var(--menu-inset);
   }
 
   .ui-reaction-chooser[data-expanded="true"] > .ui-reaction-picker {
-    margin-block-end: var(--bod-space-2);
+    margin-block-end: var(--menu-inset);
   }
 
   .ui-reaction-popover[data-side="top"]
     .ui-reaction-chooser[data-expanded="true"]
     > .ui-reaction-picker {
-    margin-block: var(--bod-space-2) 0;
+    margin-block: var(--menu-inset) 0;
   }
 
   .ui-action-menu.ui-reaction-picker > .ui-navigation-button[data-size="icon"] {
@@ -105,14 +100,15 @@
   .ui-emoji-picker {
     display: flex;
     flex-direction: column;
-    gap: var(--bod-space-2);
+    gap: var(--menu-inset);
     min-width: 0;
     width: 100%;
     height: min(24rem, calc(100dvh - 5rem));
-    padding: var(--bod-space-1);
+    padding: var(--menu-inset);
   }
 
   .ui-reaction-library .ui-emoji-picker {
+    padding: 0;
     height: 100%;
   }
 

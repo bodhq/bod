@@ -38,6 +38,11 @@ export interface SelectProps
   autoComplete?: string;
 }
 
+// rezervuj misto i u nevybrane polozky, aby se text pri zmene nezalomil jinak
+function SelectionMark() {
+  return <Check className="ui-select-indicator" size={16} aria-hidden="true" />;
+}
+
 function optionRow(item: SelectOption, compact: boolean) {
   return (
     <Combobox.Item
@@ -47,9 +52,7 @@ function optionRow(item: SelectOption, compact: boolean) {
       className="nav-link ui-select-option"
     >
       <span lang={item.lang}>{compact && item.shortLabel ? item.shortLabel : item.label}</span>
-      <Combobox.ItemIndicator className="ui-select-indicator">
-        <Check size={16} />
-      </Combobox.ItemIndicator>
+      <SelectionMark />
     </Combobox.Item>
   );
 }
@@ -185,7 +188,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                     className="ui-panel ui-select-popup"
                     data-categories={grouped || undefined}
                   >
-                    <SearchControl>
+                    <SearchControl variant="results">
                       <Combobox.Input
                         className="ui-control"
                         aria-label={t("select.search")}
@@ -257,9 +260,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                           className="nav-link ui-select-option"
                         >
                           <ListSelect.ItemText lang={item.lang}>{item.label}</ListSelect.ItemText>
-                          <ListSelect.ItemIndicator className="ui-select-indicator">
-                            <Check size={16} />
-                          </ListSelect.ItemIndicator>
+                          <SelectionMark />
                         </ListSelect.Item>
                       ))}
                     </ListSelect.List>

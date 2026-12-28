@@ -52,9 +52,9 @@
   }
 
   .day-strip.ui-choice-group {
-    --choice-padding: var(--bod-space-1) 0;
+    --choice-padding: var(--track-inset) 0;
     gap: clamp(
-      calc(var(--bod-space-1) / 2),
+      calc(var(--track-inset) / 2),
       (100% - 7 * var(--bod-layout-touch)) /
       6,
       var(--nav-gap)
@@ -63,14 +63,10 @@
 
   .day-choice-label {
     display: grid;
-    gap: var(--bod-space-1);
+    gap: var(--track-inset);
     text-align: center;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-
-  .day-choice-label > :first-child {
-    text-transform: capitalize;
   }
 
   .day-choice-label > :first-child:not(:only-child) {
@@ -81,7 +77,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--bod-space-1);
+    gap: var(--track-inset);
     min-inline-size: 0;
   }
 

@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { CSSProperties, InputHTMLAttributes } from "react";
 
 import { forwardRef, useId, useRef } from "react";
 
@@ -37,6 +37,8 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
   const { i18n } = useTranslation();
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const fraction = max > min ? (value - min) / (max - min) : 0;
+  const fill = Math.max(0, Math.min(1, fraction));
   const motion = useRef<{
     pointer: number;
     x: number;
@@ -61,6 +63,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
           type="range"
           tabIndex={tabIndex}
           className="ui-slider"
+          style={{ ...props.style, "--slider-fill": `${fill * 100}%` } as CSSProperties}
           min={min}
           max={max}
           value={value}

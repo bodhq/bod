@@ -7,6 +7,7 @@
     --button-ink: var(--color-primary-foreground);
     --button-secondary-surface: var(--theme-surface-100);
     --button-travel: 0px;
+    --button-indicator-delay: 0ms;
     --button-duration: var(--button-press-duration, var(--bod-motion-surface));
     --button-easing: var(--bod-easing-press);
     --button-depth: var(--bod-action-depth);
@@ -17,14 +18,15 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    min-height: var(--control-size);
+    min-height: var(--field-size);
     max-width: 100%;
-    /* hrana je soucasti dotykove plochy, v radku ma tlacitko stejnou vysku jako pole */
+    /* hloubka hrany zustava uvnitr spolecne vysky i pri stisku */
     padding: var(--control-padding-y) max(1em, var(--control-inset-min));
     border: 0;
-    border-radius: var(--radius-control);
+    border-radius: var(--field-radius);
     background: transparent;
     color: var(--button-ink);
+    transition: color var(--bod-motion-fast);
     font-size: var(--bod-type-control);
     font-weight: var(--bod-type-strong);
     letter-spacing: var(--tracking-label);
@@ -58,6 +60,10 @@
     background: var(--button-edge);
     transform: translateY(var(--button-depth));
     box-shadow: none;
+    transition:
+      transform var(--bod-motion-control) var(--bod-easing-glide),
+      bottom var(--bod-motion-control) var(--bod-easing-glide),
+      background-color var(--bod-motion-fast);
   }
 
   .ui-button::before {
@@ -66,13 +72,15 @@
     transform: translateY(var(--button-travel));
     transition:
       transform var(--button-duration) var(--button-easing),
+      bottom var(--bod-motion-control) var(--bod-easing-glide),
+      box-shadow var(--bod-motion-fast),
       background-color var(--bod-motion-fast);
   }
 
   .ui-button[data-description] {
     --button-content-justify: flex-start;
     justify-content: flex-start;
-    padding: var(--bod-space-4);
+    padding: var(--bod-space-3) max(var(--bod-space-3), var(--control-inset-min));
   }
 
   :where(.ui-button[data-description]) > .button-content {
@@ -89,7 +97,19 @@
     max-width: 100%;
     pointer-events: none;
     transform: translateY(calc(var(--button-travel) - var(--button-depth) / 2));
-    transition: transform var(--button-duration) var(--button-easing);
+  }
+
+  .ui-button > :is(.button-content, .ui-button-pending) {
+    --button-content-motion:
+      transform var(--button-duration) var(--button-easing),
+      opacity var(--bod-motion-instant) var(--bod-easing-glide) var(--button-indicator-delay);
+    transition: var(--button-content-motion);
+  }
+
+  @supports (transition-behavior: allow-discrete) {
+    .ui-button > .ui-button-pending {
+      transition: var(--button-content-motion), display var(--bod-motion-instant) allow-discrete;
+    }
   }
 
   .ui-button[data-size="tile"] {
@@ -121,7 +141,7 @@
   }
 
   .ui-button[data-variant="secondary"]::before,
-  .ui-button:disabled::before {
+  .ui-button:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"])::before {
     box-shadow: var(--surface-outline);
   }
 
@@ -223,19 +243,38 @@
   }
 
   .ui-button[aria-busy="true"] {
+    /* zakaz dalsiho odeslani je okamzity, kratky pozadavek nemeni popisek */
+    --button-indicator-delay: var(--bod-motion-control);
     cursor: var(--cursor-progress, progress);
   }
 
-  .ui-button:has(> .ui-button-pending) > .button-content {
+  .ui-button[aria-busy="true"] > .button-content {
     opacity: 0;
   }
 
-  .ui-button-pending {
+  .ui-button > .ui-button-pending {
     position: absolute;
     inset: 0;
-    display: grid;
+    pointer-events: none;
+    opacity: 0;
+    display: none;
     place-items: center;
     transform: translateY(calc(var(--button-travel) - var(--button-depth) / 2));
+  }
+
+  .ui-button[aria-busy="true"] > .ui-button-pending {
+    display: grid;
+    opacity: 1;
+  }
+
+  @starting-style {
+    .ui-button[aria-busy="true"] > .button-content {
+      opacity: 1;
+    }
+
+    .ui-button[aria-busy="true"] > .ui-button-pending {
+      opacity: 0;
+    }
   }
 
   .ui-button-pending > svg {
@@ -252,14 +291,13 @@
   }
 
   .ui-button[data-size="lg"] {
-    min-height: max(44px, calc(var(--control-height) + 0.5em), 3em);
     padding-inline: max(1.333em, var(--control-inset-min));
   }
 
   .ui-button[data-size="icon"] {
-    width: var(--control-size);
-    min-width: var(--control-size);
-    height: var(--control-size);
+    width: var(--field-size);
+    min-width: var(--field-size);
+    height: var(--field-size);
     padding: 0;
     flex-shrink: 0;
   }

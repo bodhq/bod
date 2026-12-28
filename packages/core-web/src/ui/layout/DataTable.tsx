@@ -1,4 +1,5 @@
 // biome-ignore-all lint/a11y/noRedundantRoles: responzivni CSS meni display; explicitni role zachovavaji tabulku pro ctecky
+import { Check } from "lucide-react";
 import { Fragment, type ReactNode, type Ref, useCallback, useRef } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
@@ -119,6 +120,7 @@ export function DataTable<T extends object>({
                               onClick={() => selection.onChange(key)}
                             >
                               {column.render(row)}
+                              <Check className="ui-table-check" size={16} aria-hidden="true" />
                             </button>
                           ) : (
                             column.render(row)

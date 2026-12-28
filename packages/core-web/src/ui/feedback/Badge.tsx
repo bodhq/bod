@@ -1,13 +1,13 @@
 import type { ComponentPropsWithoutRef } from "react";
 
-import { CheckCircle2, Circle, CircleAlert, Info, TriangleAlert } from "lucide-react";
+import { CheckCircle2, CircleAlert, Info, TriangleAlert } from "lucide-react";
 
 import { cn } from "../../utils";
 import { Tooltip } from "../overlays/Tooltip";
 import { kindIcons } from "../value-icons";
 
 const statusIcons = {
-  neutral: Circle,
+  neutral: kindIcons.label,
   success: CheckCircle2,
   warning: TriangleAlert,
   danger: CircleAlert,
@@ -16,9 +16,10 @@ const statusIcons = {
 
 export type BadgeKind = keyof typeof kindIcons | "status";
 
-// pro doplnkovou vlastnost objektu, napr. roli nebo omezeni pristupu.
-// cas, misto, osobu a stav urcujici dalsi krok vypis pres ValueText.
-// v jednom radku nemichej stitky s beznymi hodnotami. v tabulce pouzij text.
+// pro kratky stav zaznamu pouzij kind="status", pro roli nebo zamek jejich vlastni kind.
+// stitek patri k nazvu nebo do vyhrazeneho sloupce. na huste plose pouzij variant="plain".
+// pocty, casy a osoby patri do ValueText, pokyny pro celou obrazovku do InlineNotice.
+// ikonu pred textem urcuje komponenta. do obsahu vkladej pouze text.
 export function Badge({
   title,
   tone = "neutral",
@@ -28,14 +29,15 @@ export function Badge({
   children,
   ...props
 }: ComponentPropsWithoutRef<"span"> & {
-  tone?: "neutral" | "success" | "warning" | "danger" | "info";
+  tone?: keyof typeof statusIcons;
   variant?: "soft" | "plain";
   kind?: BadgeKind;
 }) {
+  if (children == null || typeof children === "boolean" || children === "") return null;
   const resolvedKind = kind ?? (tone === "neutral" ? "label" : "status");
   const Icon = resolvedKind === "status" ? statusIcons[tone] : kindIcons[resolvedKind];
   return (
-    <Tooltip label={title ?? (typeof children === "string" ? children : undefined)}>
+    <Tooltip label={title === children ? undefined : title}>
       <span
         {...props}
         className={cn("ui-badge", className)}

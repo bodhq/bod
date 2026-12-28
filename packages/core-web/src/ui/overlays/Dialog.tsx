@@ -27,24 +27,56 @@ const InsideDialog = createContext(false);
 // oznameni sdili horni vrstvu, ale neprebira zavirani nabidky
 const dismissiblePopover = ":popover-open:not(.ui-toaster)";
 
-function outside(dialog: HTMLDialogElement, x: number, y: number) {
+function onBackdrop(dialog: HTMLDialogElement, target: EventTarget, x: number, y: number) {
+  if (dialog.dataset.size === "viewer") {
+    return (
+      target === dialog || (target instanceof Element && target.hasAttribute("data-viewer-space"))
+    );
+  }
+  if (target !== dialog) return false;
   const box = dialog.getBoundingClientRect();
   return x < box.left || x >= box.right || y < box.top || y >= box.bottom;
 }
 
-// nativni navrat fokusu po odpojeni dialogu nemusi zachovat puvodni ovladac
-function restoreFocus(previous: Element | null) {
-  if (document.activeElement?.closest(".ui-task-outlet") && !previous?.closest(".ui-task-outlet"))
+// potvrzeni muze zavrit i puvodni formular. cestu zpet ulozime pred jeho odpojenim.
+const focusPaths = new WeakMap<HTMLDialogElement, HTMLElement[]>();
+
+function rememberFocus(dialog: HTMLDialogElement) {
+  const active = document.activeElement;
+  const parent = active?.closest("dialog");
+  const path = parent ? (focusPaths.get(parent) ?? []) : [];
+  focusPaths.set(
+    dialog,
+    active instanceof HTMLElement && active !== document.body ? [active, ...path] : path,
+  );
+}
+
+function restoreFocus(dialog: HTMLDialogElement) {
+  const path = focusPaths.get(dialog);
+  if (!path) return;
+  focusPaths.delete(dialog);
+  // Pri obnove nadrazeneho dialogu muze byt jeho obsah jeste skryty.
+  if (path[0]?.isConnected && path[0].closest("dialog") && !path[0].getClientRects().length) {
+    requestAnimationFrame(() => {
+      if (
+        document.activeElement === document.body ||
+        document.activeElement?.closest("dialog") === path[0]?.closest("dialog")
+      )
+        focusReturnTarget(path);
+    });
     return;
-  const target =
-    previous instanceof HTMLElement &&
-    previous !== document.body &&
-    previous.isConnected &&
-    previous.getClientRects().length &&
-    !previous.matches(":disabled")
-      ? previous
-      : document.getElementById("main-content");
-  target?.focus({ preventScroll: true });
+  }
+  focusReturnTarget(path);
+}
+
+function focusReturnTarget(path: HTMLElement[]) {
+  const target = path.find(
+    (element) =>
+      element.isConnected && element.getClientRects().length && !element.matches(":disabled"),
+  );
+  if (document.activeElement?.closest(".ui-task-outlet") && !target?.closest(".ui-task-outlet"))
+    return;
+  (target ?? document.getElementById("main-content"))?.focus({ preventScroll: true });
 }
 
 // navigace v toku dokumentu nema nativni izolaci modalni vrstvy
@@ -94,7 +126,7 @@ export function Dialog({
   dismissOnBackdrop?: boolean;
   cancelLabel?: string;
   initialFocus?: "first-control" | "title";
-  size?: "compact" | "standard" | "wide" | "workspace";
+  size?: "compact" | "standard" | "wide" | "workspace" | "viewer";
   contentKey?: string | number;
 }) {
   const { t } = useTranslation();
@@ -102,7 +134,6 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const releasePage = useRef<(() => void) | null>(null);
   const backdropPress = useRef(false);
-  const previousFocus = useRef<Element | null>(null);
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const previousContentKey = useRef(contentKey);
@@ -114,7 +145,7 @@ export function Dialog({
     if (open) {
       if (!dialog.open) {
         backdropPress.current = false;
-        previousFocus.current = document.activeElement;
+        rememberFocus(dialog);
         if (
           presentation === "drawer" &&
           getComputedStyle(dialog).getPropertyValue("--drawer-layout").trim() === "page"
@@ -132,8 +163,7 @@ export function Dialog({
       releasePage.current?.();
       releasePage.current = null;
       dialog.close();
-      restoreFocus(previousFocus.current);
-      previousFocus.current = null;
+      restoreFocus(dialog);
     }
   }, [open, initialFocus, presentation]);
   useLayoutEffect(() => {
@@ -181,10 +211,7 @@ export function Dialog({
       releasePage.current?.();
       releasePage.current = null;
       if (dialog?.open) dialog.close();
-      if (previousFocus.current) {
-        restoreFocus(previousFocus.current);
-        previousFocus.current = null;
-      }
+      if (dialog) restoreFocus(dialog);
     };
   }, []);
   const surface = (
@@ -207,9 +234,8 @@ export function Dialog({
           !busy &&
           event.isPrimary &&
           event.button === 0 &&
-          event.target === dialog &&
           !dialog.querySelector(`${dismissiblePopover}, .ui-select-popup`) &&
-          outside(dialog, event.clientX, event.clientY);
+          onBackdrop(dialog, event.target, event.clientX, event.clientY);
       }}
       onPointerCancel={() => {
         backdropPress.current = false;
@@ -219,12 +245,11 @@ export function Dialog({
         backdropPress.current = false;
         if (
           startedOutside &&
-          event.target === event.currentTarget &&
           !event.defaultPrevented &&
           dismissOnBackdrop &&
           !busy &&
           open &&
-          outside(event.currentTarget, event.clientX, event.clientY)
+          onBackdrop(event.currentTarget, event.target, event.clientX, event.clientY)
         ) {
           event.stopPropagation();
           onClose();
@@ -284,7 +309,7 @@ export function Dialog({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      className={cn("app-dialog", className)}
+      className={cn("app-dialog", size === "viewer" && "ui-viewer", className)}
     >
       {present && (
         <>
@@ -294,7 +319,7 @@ export function Dialog({
             </h2>
           ) : (
             <div className="dialog-header">
-              <div className="dialog-heading">
+              <div className="dialog-heading" data-viewer-space={size === "viewer" || undefined}>
                 <h2 id={titleId} ref={titleRef} tabIndex={-1} className="dialog-title">
                   {title}
                 </h2>

@@ -35,7 +35,7 @@
   }
 
   .ui-table thead th {
-    background-color: color-mix(in srgb, var(--theme-surface-200) 60%, var(--surface-elevated));
+    background-color: var(--surface-elevated);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
     font-weight: var(--bod-type-semibold);
@@ -88,7 +88,6 @@
 
   .ui-table tbody tr[data-selected] {
     --table-row: var(--selection-background);
-    color: var(--selection-text);
   }
 
   .ui-table tbody tr > :where(th, td) {
@@ -155,6 +154,10 @@
     color: var(--color-text-secondary);
   }
 
+  .ui-data-table[data-stacked] .ui-table-check {
+    margin-inline-start: auto;
+  }
+
   .ui-data-table[data-selectable] {
     .ui-table tbody tr {
       position: relative;
@@ -182,9 +185,13 @@
       color: var(--color-text-secondary);
     }
 
-    .ui-record-target[aria-pressed="true"],
-    .ui-record-target[aria-pressed="true"] svg {
+    /* stejne misto pro znacku v kazdem radku, vyber nezmeni zalomeni nazvu */
+    .ui-record-target .ui-table-check {
       color: var(--selection-text);
+    }
+
+    .ui-record-target[aria-pressed="false"] .ui-table-check {
+      visibility: hidden;
     }
 
     .ui-record-target::after {
@@ -242,6 +249,12 @@
     tbody th,
     tbody .ui-data-table-actions {
       grid-column: 1 / -1;
+    }
+
+    tbody td[data-numeric] .ui-data-table-value {
+      font-size: var(--bod-type-emphasis);
+      font-weight: var(--bod-type-semibold);
+      line-height: var(--leading-compact);
     }
 
     .ui-data-table-label {

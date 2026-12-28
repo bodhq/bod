@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { formatLocale } from "../../i18n/languages";
+import { formatLocale, standaloneLabel } from "../../i18n/languages";
 import { useTranslation } from "../../i18n/runtime";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 
@@ -40,7 +40,7 @@ export function DayStrip({
         label: day.label,
         content: (
           <span className="day-choice-label">
-            <span>{day.weekday}</span>
+            <span>{standaloneLabel(day.weekday, i18n.language)}</span>
             {day.date && <span>{number.format(new Date(day.date))}</span>}
           </span>
         ),

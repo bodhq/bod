@@ -55,7 +55,7 @@
     min-width: 0;
     padding: 0.125em 0.625em;
     border: 1px solid color-mix(in oklch, var(--badge-ink) 13%, transparent);
-    border-radius: min(1em, var(--radius-control));
+    border-radius: var(--radius-badge);
     background: color-mix(in oklch, var(--badge-ink) var(--badge-tint), var(--color-surface-100));
     color: var(--badge-ink);
     font-size: var(--bod-type-caption);

@@ -29,6 +29,8 @@
 
   .step-progress > li > .step-progress-link {
     --step-inset: var(--bod-space-3);
+    --step-edge: 1px;
+    --step-marker-radius: min(var(--radius-control), var(--step-marker-size) / 2);
     display: flex;
     align-items: flex-start;
     justify-content: flex-start;
@@ -37,15 +39,11 @@
     height: 100%;
     min-height: var(--bod-layout-touch);
     padding: var(--step-inset);
-    border: 1px solid transparent;
-    border-radius: var(--radius-control);
+    border: var(--step-edge) solid transparent;
+    border-radius: calc(var(--step-marker-radius) + var(--step-inset) + var(--step-edge));
     color: var(--color-text-secondary);
     text-align: start;
     white-space: normal;
-  }
-
-  :root[data-corners="round"] .step-progress-link {
-    border-radius: calc(var(--step-marker-size) / 2 + var(--step-inset) + 1px);
   }
 
   .step-progress-number {
@@ -57,7 +55,7 @@
     height: var(--step-marker-size);
     line-height: 1;
     border: 1px solid var(--theme-border-subtle);
-    border-radius: var(--radius-control);
+    border-radius: var(--step-marker-radius);
     background: var(--theme-surface-200);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
@@ -81,13 +79,11 @@
   }
 
   .step-progress > [aria-current="step"] > .step-progress-link {
-    border-color: var(--selection-border);
-    background: var(--selection-background);
     color: var(--color-text-primary);
   }
 
   .step-progress > [aria-current="step"] .step-progress-number {
-    border-color: var(--selection-border);
+    border-color: transparent;
     background: var(--color-primary);
     color: var(--color-primary-foreground);
   }
@@ -96,9 +92,10 @@
     color: var(--color-text-primary);
   }
 
-  .step-progress:where([data-density="compact"]) > li > .step-progress-link {
-    --step-inset: var(--bod-space-2);
-    gap: var(--bod-space-2);
+  .step-progress > [data-complete="true"]:not([aria-current]) .step-progress-number {
+    color: var(--color-primary-accessible);
+    background: var(--selection-background);
+    border-color: transparent;
   }
 
   @container steps (max-width: 36rem) {
@@ -135,13 +132,72 @@
     }
   }
 
+  .step-progress[data-density="compact"] > li > .step-progress-link {
+    --step-inset: max(
+      var(--bod-space-1),
+      (var(--field-size) - var(--step-marker-size)) / 2 - var(--step-edge)
+    );
+    gap: var(--bod-space-2);
+  }
+
+  /* kratke postupy deli volne misto mezi spojnice, delsi nazvy dostanou vlastni sirku */
+  .step-progress[data-interactive="true"]:not(:has(> li:nth-child(4))) {
+    @container steps (width >= 32rem) {
+      display: flex;
+      gap: 0;
+
+      & > li {
+        container: none;
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+      }
+
+      & > li:last-child {
+        flex-grow: 0;
+      }
+
+      & > li > .step-progress-link {
+        width: auto;
+        min-inline-size: 0;
+      }
+
+      & > li:not(:last-child)::after {
+        content: "";
+        flex: 1 0 var(--bod-space-3);
+        block-size: 1px;
+        margin-inline: var(--bod-space-2);
+        background: var(--theme-border-subtle);
+      }
+    }
+
+    @container steps (15rem < width < 32rem) {
+      &[data-density="compact"]:has(> li:nth-child(3)) > li {
+        position: relative;
+      }
+
+      &[data-density="compact"]:has(> li:nth-child(3)) > li:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        inset-block-start: calc(var(--field-size) / 2);
+        inset-inline-start: calc(50% + var(--step-marker-size));
+        inline-size: calc(100% + var(--bod-space-1) - 2 * var(--step-marker-size));
+        block-size: 1px;
+        background: var(--theme-border-subtle);
+        pointer-events: none;
+      }
+    }
+  }
+
   /* o umisteni cisla rozhoduje prostor v jednom kroku */
-  @container step (width < 10rem) {
+  @container step (width < 10.75rem) {
     .step-progress > li > .step-progress-link {
       flex-direction: column;
       align-items: center;
       gap: var(--bod-space-1);
       padding-inline: var(--bod-space-1);
+      /* znacka uprostred uz nelezi v rohu */
+      border-radius: var(--radius-control);
       text-align: center;
     }
 
@@ -153,6 +209,7 @@
     .step-progress-title {
       margin-block-start: 0;
       font-size: var(--bod-type-caption);
+      text-wrap: balance;
     }
   }
 }

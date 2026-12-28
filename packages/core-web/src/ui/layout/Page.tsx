@@ -47,6 +47,7 @@ export function useDocumentTitle(title: string) {
 // Panel.
 export function ModuleLayout({
   title,
+  description,
   actions,
   navigation,
   children,
@@ -56,6 +57,7 @@ export function ModuleLayout({
   variant = "page",
 }: {
   title: string;
+  description?: string;
   actions?: ReactNode;
   navigation?: ReactNode;
   children?: ReactNode;
@@ -130,7 +132,12 @@ export function ModuleLayout({
         className={cn("module-layout-content", className)}
       >
         {showTitle ? (
-          <PageHeader title={title} showBreadcrumbs={false} actions={actions} />
+          <PageHeader
+            title={title}
+            description={description}
+            showBreadcrumbs={false}
+            actions={actions}
+          />
         ) : (
           <h1 className="sr-only">{title}</h1>
         )}

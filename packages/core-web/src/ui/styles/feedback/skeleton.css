@@ -45,13 +45,13 @@
   .ui-skeleton[data-variant="control"] {
     width: 6rem;
     max-width: 100%;
-    height: var(--control-height);
-    border-radius: var(--radius-control);
+    height: var(--field-size);
+    border-radius: var(--field-radius);
   }
 
-  .ui-setting-row .ui-skeleton[data-variant="control"] {
+  .ui-setting-row .ui-skeleton[data-variant="control"],
+  .ui-field-body > .ui-skeleton[data-variant="control"] {
     width: 100%;
-    height: var(--control-size);
   }
 
   .ui-skeleton[data-variant="block"] {

@@ -1,5 +1,6 @@
 @layer components {
   .ui-command-palette.app-dialog {
+    --command-inset: var(--menu-inset);
     --overlay-offset: translateY(calc(-1 * var(--bod-space-2)));
     --dialog-padding: var(--bod-space-4);
     width: min(36rem, calc(100vw - var(--bod-space-6)));
@@ -7,14 +8,10 @@
     max-height: 82dvh;
   }
 
-  :root[data-corners="round"] .ui-command-palette.app-dialog {
-    border-start-start-radius: var(--radius-overlay-control);
-  }
-
   .ui-command-palette .dialog-header {
     position: absolute;
-    inset-block-start: var(--bod-space-2);
-    inset-inline-end: var(--bod-space-2);
+    inset-block-start: var(--command-inset);
+    inset-inline-end: var(--command-inset);
     z-index: 1;
     padding: 0;
     border: 0;
@@ -43,8 +40,8 @@
 
   .ui-command-search {
     flex: none;
-    padding: var(--bod-space-2);
-    padding-inline-end: calc(var(--bod-layout-touch) + var(--bod-space-3));
+    padding: var(--command-inset);
+    padding-inline-end: calc(var(--control-size) + var(--command-inset) + var(--menu-inset));
   }
 
   .ui-command-results {
@@ -54,8 +51,8 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scroll-padding-block: var(--bod-space-4);
-    scrollbar-width: thin;
-    padding: var(--bod-space-1) var(--bod-space-2) var(--bod-space-2);
+    scrollbar-gutter: stable;
+    padding: 0 var(--command-inset) var(--command-inset);
   }
 
   .ui-command-hints {
@@ -64,7 +61,7 @@
     flex-wrap: wrap;
     gap: var(--bod-space-2) var(--bod-space-4);
     flex: none;
-    padding: var(--bod-space-3) var(--bod-space-5);
+    padding: var(--command-inset) calc(var(--command-inset) + var(--field-icon-inset));
     color: var(--color-text-secondary);
     font-size: var(--bod-type-caption);
   }
@@ -72,7 +69,7 @@
   .ui-command-hints span {
     display: inline-flex;
     align-items: center;
-    gap: var(--bod-space-1);
+    gap: var(--menu-inset);
   }
 
   .ui-command-hints kbd {
@@ -119,15 +116,17 @@
     color: inherit;
   }
 
-  .ui-command-heading {
-    padding: var(--bod-space-3) var(--bod-space-3) var(--bod-space-1);
+  .ui-command-item > svg.ui-command-chevron:last-child {
+    visibility: visible;
   }
 
-  .ui-command-empty:not(:empty) {
-    color: var(--color-text-secondary);
-    font-size: var(--bod-type-small);
-    font-weight: var(--bod-type-semibold);
-    padding: var(--bod-space-8) var(--bod-space-4);
-    text-align: center;
+  .ui-command-back {
+    margin-inline: var(--command-inset);
+    align-self: flex-start;
+    flex: none;
+  }
+
+  .ui-command-empty {
+    margin-inline: var(--command-inset);
   }
 }

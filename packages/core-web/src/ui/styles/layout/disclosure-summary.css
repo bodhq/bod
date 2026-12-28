@@ -36,7 +36,7 @@
   }
 
   .ui-disclosure-label {
-    font-weight: var(--bod-type-semibold);
+    font-weight: var(--bod-type-medium);
     line-height: var(--leading-control);
     min-width: 0;
     overflow-wrap: anywhere;
@@ -60,7 +60,7 @@
     width: var(--indicator-size);
     height: var(--indicator-size);
     color: var(--color-text-secondary);
-    background-color: var(--surface-secondary-action);
+    background-color: transparent;
     border-radius: min(var(--radius-control), var(--indicator-size) / 2);
     transition:
       background-color var(--bod-motion-fast),

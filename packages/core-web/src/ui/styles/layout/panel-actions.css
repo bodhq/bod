@@ -37,7 +37,8 @@
   }
 
   .panel-header[data-variant="page"]:where(:not([data-action-layout="fixed"])) {
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
+    min-block-size: var(--control-size);
 
     & > .panel-header-copy:where(:not(:has(.panel-description))) {
       flex-basis: max-content;
@@ -46,6 +47,7 @@
 
     & > .page-actions {
       flex: 0 1 max-content;
+      gap: var(--track-inset);
     }
 
     & > .page-actions > :is(.ui-button, .ui-navigation-button)[data-size="default"] {
@@ -54,6 +56,12 @@
       &:has(+ [data-size="icon"]) {
         flex-basis: min-content;
       }
+    }
+  }
+
+  @container panel-heading (width < 30rem) {
+    .panel-header[data-variant="page"] > .page-actions:has(> [data-size="default"]) {
+      flex-basis: 100%;
     }
   }
 
@@ -76,7 +84,7 @@
   .panel-header:has(> .page-actions > [data-create]:only-child) {
     container: creation-heading / inline-size;
     flex-wrap: nowrap;
-    gap: var(--bod-space-2);
+    gap: var(--group-gap);
 
     & > .page-actions {
       flex: 0 0 auto;
@@ -95,8 +103,8 @@
   @container creation-heading (width < 28rem) {
     .page-actions > .ui-button[data-create] {
       padding-inline: 0;
-      min-width: max(var(--control-size), var(--bod-layout-touch));
-      min-height: max(var(--control-size), var(--bod-layout-touch));
+      min-width: var(--field-size);
+      min-height: var(--field-size);
     }
 
     .page-actions > .ui-button[data-create] > .button-content > span {

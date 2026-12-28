@@ -4,7 +4,7 @@ import { motionReduced } from "../motion";
 import { revealItem } from "./reveal";
 import { observeScrollEdges } from "./scroll-edges";
 
-type SelectionOffset = { left: number; right: number };
+type SelectionOffset = { left: number; width: number };
 
 function moveSelection(
   container: HTMLElement,
@@ -27,23 +27,24 @@ function moveSelection(
   if (!start.width || !end.width) return;
   const sameRow = Math.abs(start.top - end.top) <= 1 && Math.abs(start.bottom - end.bottom) <= 1;
   const surface = to.querySelector<HTMLElement>(":scope > input + span") ?? to;
-  // oba okraje se pohybuji samostatne, polomer rohu a obrys se nenatahuji
-  const left = start.left - end.left + (offset?.left ?? 0);
-  const right = end.right - start.right + (offset?.right ?? 0);
+  // presouvame jen podklad, zmena sirky nesmi vyvolat layout v kazdem snimku
+  const mode = sameRow ? "slide" : "fade";
+  const animation = sameRow ? "bod-selection" : "bod-selection-fade";
   if (sameRow) {
+    const left = start.left - end.left + (offset?.left ?? 0);
     surface.style.setProperty("--selection-left", `${left}px`);
-    surface.style.setProperty("--selection-right", `${right}px`);
+    surface.style.setProperty(
+      "--selection-scale",
+      String((offset?.width ?? start.width) / end.width),
+    );
   }
-  // u stejne sirky staci posunout podklad bez prepocitavani obou okraju
-  const mode = !sameRow ? "fade" : Math.abs(left + right) < 0.5 ? "translate" : "slide";
-  const animation = mode === "slide" ? "bod-selection" : `bod-selection-${mode}`;
   surface.setAttribute("data-moving-selection", mode);
   const reset = () => {
     surface.removeEventListener("animationend", finish);
     surface.removeEventListener("animationcancel", finish);
     surface.removeAttribute("data-moving-selection");
     surface.style.removeProperty("--selection-left");
-    surface.style.removeProperty("--selection-right");
+    surface.style.removeProperty("--selection-scale");
   };
   const finish = (event: AnimationEvent) => {
     if (event.target === surface && event.animationName === animation) reset();
@@ -52,15 +53,12 @@ function moveSelection(
   surface.addEventListener("animationcancel", finish);
   return () => {
     if (!surface.hasAttribute("data-moving-selection")) return;
-    const current = getComputedStyle(surface, "::before");
-    const shift =
-      mode === "translate"
-        ? new DOMMatrixReadOnly(current.transform === "none" ? undefined : current.transform).m41
-        : 0;
-    const left = Number.parseFloat(current.left) + shift;
-    const right = Number.parseFloat(current.right) - shift;
+    // pri preruseni navaz na skutecnou polohu i sirku rozjeteho podkladu
+    const transform = getComputedStyle(surface, "::before").transform;
     reset();
-    return Number.isFinite(left) && Number.isFinite(right) ? { left, right } : undefined;
+    if (transform === "none") return;
+    const matrix = new DOMMatrixReadOnly(transform);
+    return { left: matrix.m41, width: end.width * matrix.m11 };
   };
 }
 

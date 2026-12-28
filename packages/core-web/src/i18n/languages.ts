@@ -25,6 +25,11 @@ export function getLanguage(language?: string) {
   return languages[resolveLocale(language)];
 }
 
+// jen pro samostatne lokalizovane popisky. vlastni jmena a obsah uzivatelu nemenime.
+export function standaloneLabel(value: string, language?: string) {
+  return value.replace(/^\p{Ll}/u, (initial) => initial.toLocaleUpperCase(formatLocale(language)));
+}
+
 export function formatLocale(language?: string) {
   return getLanguage(language).format;
 }

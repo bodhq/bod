@@ -9,13 +9,32 @@
     display: none;
   }
 
-  @container navigation (width < 40rem) {
-    .responsive-navigation > .responsive-navigation-toggle {
+  /* v mobilni hlavicce je spoustec presunut mimo puvodni kontejner */
+  .responsive-navigation-toggle.ui-navigation-button[data-size="default"] {
+    gap: var(--menu-inset);
+    justify-content: space-between;
+    text-align: start;
+    padding-inline: var(--control-padding-x);
+    color: var(--color-text-primary);
+  }
+
+  .responsive-navigation-toggle:where(:not(:hover, :active, [aria-expanded="true"])) {
+    background: var(--field-surface);
+  }
+
+  .responsive-navigation-toggle .nav-label {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: var(--leading-compact);
+  }
+
+  /* v uzkem panelu zustane cela nabidka dostupna bez vodorovneho posuvu */
+  @container navigation (width < 49rem) {
+    .responsive-navigation > .responsive-navigation-toggle[data-size="default"] {
       display: flex;
       width: 100%;
-      justify-content: space-between;
-      min-height: max(var(--bod-layout-touch), var(--control-size));
-      text-align: start;
     }
 
     .responsive-navigation:has(> .responsive-navigation-toggle) > .responsive-navigation-links {
@@ -44,7 +63,7 @@
     font-size: var(--bod-type-small);
   }
 
-  .responsive-navigation .nav-label {
+  .responsive-navigation-links .nav-label {
     white-space: normal;
   }
 
@@ -53,8 +72,8 @@
   }
 
   /* dvojice zustava na dosah, pri velkem pismu ma prednost citelny seznam */
-  @container navigation (18rem <= width < 40rem) {
-    .responsive-navigation[data-short] > .responsive-navigation-toggle {
+  @container navigation (18rem <= width < 49rem) {
+    .responsive-navigation[data-short] > .responsive-navigation-toggle[data-size="default"] {
       display: none;
     }
 
@@ -78,66 +97,13 @@
     }
   }
 
-  @container navigation (40rem <= width < 49rem) {
-    .responsive-navigation .nav-list[data-orientation="horizontal"] {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      overscroll-behavior-x: contain;
-      scrollbar-width: none;
-      --scroll-edge: var(--bod-space-3);
-    }
-
-    .responsive-navigation .nav-list[data-orientation="horizontal"]::-webkit-scrollbar {
-      display: none;
-    }
-
-    .responsive-navigation .nav-list[data-orientation="horizontal"] > .nav-link {
-      flex: 0 0 auto;
-      max-width: 100%;
-      min-height: var(--bod-layout-touch);
-      padding-inline: var(--bod-space-2);
-      gap: var(--bod-space-2);
-    }
-
-    .responsive-navigation .nav-label {
-      white-space: normal;
-      overflow-wrap: anywhere;
-      line-height: var(--leading-compact);
-    }
-
-    /* na tabletu maji popisky prednost pred doprovodnou ikonou */
-    .nav-list[data-orientation="horizontal"]:not([data-icons-only]):has(
-        > :nth-child(5)
-      ) > .nav-link:has(.nav-label)
-      > svg[aria-hidden="true"] {
-      display: none;
-    }
-  }
-
   /* u delsich nabidek nejprve zmensi mezery, popisky i vysku tlacitek zachovej */
-  @container navigation (40rem <= width < 56rem) {
+  @container navigation (49rem <= width < 56rem) {
     .nav-list[data-orientation="horizontal"]:not([data-icons-only]):has(> :nth-child(5))
       > .nav-link {
       gap: var(--bod-space-1);
       padding-inline: max(0.42em, var(--control-inset-min));
       min-inline-size: var(--bod-layout-touch);
-    }
-  }
-
-  @media (max-width: 639px) {
-    .app-dialog {
-      width: calc(100vw - 24px);
-      max-height: calc(100dvh - max(16px, var(--bod-safe-top)) - max(16px, var(--bod-safe-bottom)));
-      padding: var(--bod-space-4);
-    }
-
-    :where(:root:not([data-corners="round"])) .app-dialog {
-      border-radius: min(var(--radius-overlay), var(--bod-space-4));
-    }
-
-    .app-dialog[data-presentation="dialog"] {
-      --dialog-padding: var(--bod-space-4);
-      padding: 0;
     }
   }
 }

@@ -1,4 +1,5 @@
 import { LoadingState } from "../feedback/LoadingState";
+import { Skeleton } from "../feedback/Skeleton";
 import { ModuleLayout, Page } from "./Page";
 import { Panel, PanelHeader } from "./Panel";
 
@@ -19,7 +20,14 @@ export function ListWorkspaceLoading({ title }: { title: string }) {
 export function WorkspaceLoading() {
   return (
     <Page>
-      <LoadingState />
+      <LoadingState
+        placeholder={
+          <>
+            <Skeleton variant="control" />
+            <Skeleton variant="block" />
+          </>
+        }
+      />
     </Page>
   );
 }

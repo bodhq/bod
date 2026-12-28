@@ -7,7 +7,8 @@
     padding: var(--bod-space-2) var(--field-icon-inset) var(--bod-space-1);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-caption);
-    font-weight: var(--bod-type-semibold);
+    font-weight: var(--bod-type-medium);
+    letter-spacing: var(--tracking-label);
     overflow-wrap: anywhere;
   }
 
@@ -17,7 +18,8 @@
     flex: none;
   }
 
-  .ui-select-popup .ui-selection-list {
+  .ui-select-popup .ui-selection-list,
+  .ui-command-results .ui-selection-list {
     gap: var(--menu-inset);
   }
 
@@ -32,25 +34,26 @@
     justify-content: space-between;
   }
 
-  .ui-select-option > :first-child {
+  .ui-select-option > :first-child,
+  .ui-command-item > span {
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .ui-select-option[data-highlighted]:where(:not([data-disabled])) {
+  :is(.ui-select-option, .ui-command-item)[data-highlighted]:where(:not([data-disabled])) {
     background: var(--theme-surface-hover);
-    box-shadow: var(--surface-outline);
+    color: var(--color-text-primary);
   }
 
-  :root:not([data-pointer-focus]) .ui-select-option[data-highlighted]:not([data-disabled]) {
+  :root:not([data-pointer-focus])
+    :is(.ui-select-option, .ui-command-item)[data-highlighted]:not([data-disabled]) {
     outline-color: var(--control-focus);
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
   /* vyber drzi fajfka, pohyb sipkami zvyraznuje prave prochazeny radek */
   .ui-select-option.nav-link[data-selected] {
-    color: var(--selection-text);
-    font-weight: var(--bod-type-semibold);
+    color: var(--color-text-primary);
     background: var(--selection-background);
   }
 
@@ -61,17 +64,26 @@
 
   .ui-select-indicator {
     color: var(--control-focus);
-    display: flex;
     flex-shrink: 0;
   }
 
-  .ui-select-empty:empty {
+  .ui-select-option:not([data-selected]) > .ui-select-indicator {
+    visibility: hidden;
+  }
+
+  :is(.ui-select-empty, .ui-command-empty):empty {
     display: none;
   }
 
-  .ui-select-empty {
-    padding: var(--bod-space-3);
+  .ui-select-empty,
+  .ui-command-empty {
+    display: grid;
+    align-items: center;
+    min-block-size: var(--control-size);
+    padding: var(--control-padding-y) var(--field-icon-inset);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
+    line-height: var(--leading-control);
+    overflow-wrap: anywhere;
   }
 }

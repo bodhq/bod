@@ -17,6 +17,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { NavigationButton } from "../navigation/NavigationButton";
+import { useScrollEdges } from "../navigation/scroll-edges";
 import { Input } from "./Input";
 import { SelectionButton } from "./SelectionButton";
 
@@ -136,15 +137,15 @@ export function AnswerOptions({
       })}
       {error && <p role="alert">{t("questions.optionLimit")}</p>}
       <div className="page-actions">
-        <NavigationButton
-          size="default"
+        <Button
+          variant="secondary"
           aria-label={t("questions.extra")}
           disabled={maximum != null && values.length >= maximum}
           onClick={() => replace(values.length, 0, [""])}
         >
           <Plus aria-hidden="true" />
           {t("questions.extra")}
-        </NavigationButton>
+        </Button>
       </div>
     </div>
   );
@@ -177,6 +178,7 @@ export function QuestionWorkspace<T extends { id: string }>({
   const field = fields[index];
   const editor = useRef<HTMLDivElement>(null);
   const outline = useRef<HTMLDivElement>(null);
+  const outlineEdges = useScrollEdges(outline);
   if (!field) return <Button onClick={() => onChange([create()])}>{t("questions.add")}</Button>;
   const select = (id: string) => {
     setCurrent(id);
@@ -226,7 +228,7 @@ export function QuestionWorkspace<T extends { id: string }>({
     <div className="ui-question-workspace">
       <div className="ui-question-layout">
         <div className="ui-question-outline">
-          <div ref={outline} className="ui-question-index">
+          <div ref={outlineEdges} className="ui-question-index">
             {fields.map((item, i) => (
               <SelectionButton
                 variant="row"

@@ -4,6 +4,7 @@ import { EmojiPicker as Picker } from "frimousse";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { useScrollEdges } from "../navigation/scroll-edges";
 import { Tooltip } from "../overlays/Tooltip";
 import { resolveEmojiData } from "./emoji-data";
 import { SearchControl } from "./SearchControl";
@@ -17,6 +18,7 @@ export default function EmojiPickerContent({
 }: EmojiPickerProps) {
   const { t, i18n } = useTranslation();
   const viewport = useRef<HTMLDivElement>(null);
+  const viewportEdges = useScrollEdges(viewport);
   const [columns, setColumns] = useState(6);
   useLayoutEffect(() => {
     const grid = viewport.current;
@@ -61,7 +63,7 @@ export default function EmojiPickerContent({
           disabled={disabled}
         />
       </SearchControl>
-      <Picker.Viewport ref={viewport} className="ui-emoji-viewport">
+      <Picker.Viewport ref={viewportEdges} className="ui-emoji-viewport">
         <Picker.Loading className="ui-emoji-state">{t("emoji.loading")}</Picker.Loading>
         <Picker.Empty className="ui-emoji-state">{t("emoji.empty")}</Picker.Empty>
         <Picker.List

@@ -8,7 +8,7 @@
     > :nth-child(even of .record-list-item, .ui-record-row) {
     background-color: var(--row-guide, transparent);
 
-    &:last-child {
+    &:last-child:not(.ui-flat-list > *) {
       border-end-start-radius: var(--radius-group);
       border-end-end-radius: var(--radius-group);
     }
@@ -21,6 +21,6 @@
   :where(.ui-plain-list, .ui-selection-list)
     > :nth-child(even of li:has(> .ui-selection)):not(:has(> [aria-pressed="true"])) {
     background-color: var(--row-guide, transparent);
-    border-radius: var(--radius-group);
+    border-radius: var(--radius-control);
   }
 }

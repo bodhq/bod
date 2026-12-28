@@ -8,7 +8,7 @@ import { FormGrid } from "../layout/FormGrid";
 import { MoreRows } from "../navigation/LoadMore";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { searchText } from "../search";
-import { Checkbox } from "./Checkbox";
+import { Checkbox, GroupCheckbox } from "./Checkbox";
 import { Input } from "./Input";
 import { Select } from "./Select";
 
@@ -131,11 +131,9 @@ export function SelectionPicker({
       )}
       <Stack spacing="label" className="ui-picker-options">
         {!review && !!matches.length && (bulk || group) && (
-          <Checkbox
+          <GroupCheckbox
+            some={marked > 0}
             checked={all}
-            ref={(node) => {
-              if (node) node.indeterminate = marked > 0 && !all;
-            }}
             disabled={!all && limit !== undefined && value.length + matches.length - marked > limit}
             label={t("records.selectMatches", { count: matches.length })}
             onChange={() =>

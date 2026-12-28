@@ -6,6 +6,9 @@ import {
   DoorOpen,
   Hash,
   LockKeyhole,
+  Mail,
+  MapPin,
+  Phone,
   ShieldCheck,
   Tag,
   UserRound,
@@ -14,6 +17,9 @@ import {
 
 // stejny vyznam ma v textu i ve stitku stejnou ikonu
 export const kindIcons = {
+  email: Mail,
+  phone: Phone,
+  location: MapPin,
   date: CalendarDays,
   time: Clock3,
   week: CalendarRange,

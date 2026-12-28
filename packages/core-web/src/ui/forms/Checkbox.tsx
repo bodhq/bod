@@ -49,3 +49,23 @@ export const Checkbox = forwardRef<
     input
   );
 });
+
+// pro celou skupinu pocitej stav jen z polozek v danem rozsahu.
+export function GroupCheckbox({
+  some,
+  checked,
+  ...props
+}: Omit<React.ComponentPropsWithoutRef<typeof Checkbox>, "checked" | "defaultChecked"> & {
+  checked: boolean;
+  some: boolean;
+}) {
+  return (
+    <Checkbox
+      {...props}
+      checked={checked}
+      ref={(input) => {
+        if (input) input.indeterminate = some && !checked;
+      }}
+    />
+  );
+}

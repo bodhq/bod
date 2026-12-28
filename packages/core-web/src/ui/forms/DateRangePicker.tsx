@@ -24,6 +24,7 @@ export function DateRangePicker({
   "aria-label": ariaLabel,
   min,
   max,
+  initialMonth,
   maxDays,
   presets = false,
   allowOpenEnd = false,
@@ -37,6 +38,7 @@ export function DateRangePicker({
   disabled?: boolean;
   min?: string;
   max?: string;
+  initialMonth?: string;
   maxDays?: number;
   presets?: boolean | readonly (DateRangeValue & { label: string })[];
   allowOpenEnd?: boolean;
@@ -120,7 +122,18 @@ export function DateRangePicker({
       onOpen={() => {
         const from = calendarDate(value.from);
         const to = calendarDate(value.to);
-        const initial = from ?? to ?? minDate ?? calendarDate(today()) ?? new Date();
+        const preferred = initialMonth ? calendarDate(`${initialMonth}-01`) : undefined;
+        const initial =
+          from ??
+          to ??
+          (preferred && maxDate && preferred > maxDate
+            ? maxDate
+            : preferred && minDate && preferred < minDate
+              ? minDate
+              : preferred) ??
+          minDate ??
+          calendarDate(today()) ??
+          new Date();
         if (allowOpenStart && to && !from) {
           setDraft({ from: to });
           setOpenSide("from");

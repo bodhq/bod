@@ -3,6 +3,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { createContext, useContext } from "react";
 
 import { cn } from "../../utils";
+import { observeScrollEdges } from "../navigation/scroll-edges";
 import { contextSurface } from "../overlays/context-menu";
 
 const PanelContext = createContext(false);
@@ -49,6 +50,7 @@ export function Panel({
   as: Element = "section",
   surface = "default",
   stack,
+  scrollable,
   padded = surface === "default" ? undefined : true,
   className,
   children,
@@ -56,6 +58,7 @@ export function Panel({
 }: ComponentPropsWithoutRef<"section"> & {
   as?: "section" | "article" | "aside" | "div" | "li" | "ul" | "ol" | "form" | "details";
   stack?: boolean | "compact";
+  scrollable?: boolean;
   padded?: boolean;
   surface?: "default" | "plain" | "card";
 }) {
@@ -63,6 +66,7 @@ export function Panel({
     <PanelContent>
       <Element
         {...props}
+        ref={scrollable ? observeScrollEdges : undefined}
         data-padded={padded}
         data-surface={surface}
         {...(stack === "compact" ? { "data-compact": true } : {})}

@@ -1,5 +1,6 @@
 @layer components {
   .ui-loading-status {
+    display: block;
     color: var(--color-muted-foreground);
     font-size: var(--bod-type-small);
     overflow-wrap: anywhere;
@@ -13,7 +14,12 @@
 
   .ui-loading-placeholder {
     display: grid;
+    gap: var(--bod-space-2);
     min-width: 0;
+  }
+
+  .ui-loading[data-layout="field"] .ui-skeleton[data-variant="control"] {
+    width: 100%;
   }
 
   .ui-loading[data-layout="inline"] {

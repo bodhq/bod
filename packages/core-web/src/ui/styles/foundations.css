@@ -13,14 +13,46 @@
     --icon-feature: calc(var(--bod-type-body) * 1.5);
     --space-page-mobile: min(var(--content-gap), var(--bod-space-4));
     --space-section-mobile: min(var(--section-gap), var(--content-gap) + var(--bod-space-1));
+    /* pole, akce i viditelna volba sdileji stejnou geometrii */
+    --field-size: var(--control-size);
+    --field-radius: var(--radius-control);
+    --field-surface: var(--theme-surface-200);
+    --field-line: var(--theme-border-strong);
+  }
+
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-high-contrast="true"]) {
+      --field-line: transparent;
+      /* dedena barva zachova systemovou sirku i ovladani posuvniku */
+      --scrollbar-thumb: color-mix(
+        in srgb,
+        var(--color-text-secondary) 82%,
+        var(--theme-surface-0)
+      );
+      scrollbar-color: var(--scrollbar-thumb) var(--theme-surface-0);
+    }
+  }
+
+  :where(.ui-checkbox, .ui-switch, .ui-slider) {
+    --control-rest: var(--field-surface);
+    --control-line: var(--theme-border-strong);
+    --control-mark: var(--color-text-secondary);
+    --control-active: var(--color-primary);
+    --control-on-active: var(--color-primary-foreground);
+    --control-knob: 1.25em;
+    --control-mark-radius: min(var(--radius-control), var(--bod-space-1-5));
   }
 
   /* ikony meri od vnejsi hrany pole, vcetne mista pro dotyk */
   :where(
+    .ui-field,
     .ui-control,
     .ui-search-control,
     .ui-password-control,
     .ui-select-popup,
+    .ui-option-heading,
+    .ui-select-option,
+    .ui-command-palette,
     .ui-menu-action,
     .ui-command-item
   ) {

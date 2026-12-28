@@ -12,4 +12,8 @@
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
+
+  .panel-header[data-variant="section"] h2 {
+    font-weight: var(--bod-type-bold);
+  }
 }

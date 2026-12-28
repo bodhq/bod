@@ -1,6 +1,7 @@
 @layer components {
   .ui-select-popup,
   .ui-popover {
+    border-width: var(--menu-edge);
     background: var(--surface-elevated);
     box-shadow: var(--shadow-overlay);
   }
@@ -30,13 +31,13 @@
     );
     overflow: auto;
     overscroll-behavior: contain;
-    scroll-padding-block: var(--bod-space-3);
-    padding: max(var(--bod-space-3), var(--surface-inset-min));
+    scroll-padding-block: var(--context-inset);
+    padding: var(--context-inset);
     color: var(--color-text-primary);
   }
 
   :is(.dialog-content, .ui-popover) {
-    --section-gap: var(--bod-space-3);
+    --section-gap: var(--context-inset);
     overflow-wrap: anywhere;
   }
 
@@ -68,7 +69,7 @@
   :root[data-corners="round"]
     .ui-popover[data-size="default"]:has(> .ui-stack > .ui-profile-card:first-child) {
     --profile-size: var(--bod-space-16);
-    --profile-radius: calc(var(--profile-size) / 2 + var(--bod-space-3) + 1px);
+    --profile-radius: calc(var(--profile-size) / 2 + var(--context-inset) + var(--menu-edge));
     border-start-start-radius: var(--profile-radius);
     border-start-end-radius: var(--profile-radius);
 
@@ -78,37 +79,63 @@
   }
 
   .ui-popover[data-size="detail"] {
-    width: min(26rem, calc(100vw - 2 * var(--popup-inset)));
-    padding: var(--bod-space-5);
-    --section-gap: var(--bod-space-4);
+    width: min(27rem, var(--popup-width, 100vw - 2 * var(--popup-inset)));
+    padding: 0;
+    border-radius: var(--radius-menu);
+    scroll-padding-block-start: calc(var(--bod-layout-touch) + 2 * var(--menu-inset));
   }
 
-  .ui-popover[data-size="detail"] > .ui-stack > .panel-header:first-child {
-    margin-block: calc(-1 * var(--bod-space-2));
-    margin-inline-end: calc(-1 * var(--bod-space-2));
+  .ui-detail-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--related-gap);
+    padding: var(--menu-inset);
+    padding-inline-start: var(--context-inset);
+    background: var(--surface-elevated);
+  }
 
-    & > .page-actions {
-      align-self: start;
+  @media (min-height: 32rem) {
+    .ui-detail-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1;
     }
   }
 
-  :root[data-corners="round"] .ui-popover[data-size="detail"] {
-    border-radius: calc(var(--radius-overlay) + var(--bod-space-1));
-    border-end-start-radius: calc(var(--radius-control) + var(--bod-space-5) + 1px);
-    border-end-end-radius: calc(var(--radius-control) + var(--bod-space-5) + 1px);
+  .ui-detail-bar h3 {
+    flex: 1;
+    min-inline-size: 0;
+    align-self: center;
+    padding-block: var(--bod-space-1);
+  }
+
+  @media (width < 20rem) {
+    .ui-detail-bar h3 {
+      font-size: var(--bod-type-section);
+    }
+  }
+
+  .ui-detail-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--content-gap);
+    padding: 0 var(--context-inset) var(--context-inset);
+  }
+
+  .ui-detail-body .ui-detail-section {
+    gap: var(--related-gap);
+  }
+
+  .ui-detail-body .ui-detail-section-actions {
+    margin-top: var(--related-gap);
   }
 
   .ui-popover[data-size="profile"] {
     width: min(22rem, calc(100vw - 2 * var(--popup-inset)));
-    padding: var(--bod-space-4);
-  }
-
-  :root[data-corners="round"] .ui-popover[data-size="profile"] {
-    border-radius: calc(var(--radius-control) + var(--bod-space-4) + 1px);
   }
 
   .ui-popover[data-size="profile"] > .ui-profile-card {
-    gap: var(--bod-space-5);
+    gap: var(--context-inset);
   }
 
   .ui-popover[data-size="profile"] .ui-profile-card > .panel-description {
@@ -130,8 +157,8 @@
       content: "";
       position: absolute;
       z-index: -1;
-      inset: calc(-1 * var(--bod-space-4)) calc(-1 * var(--bod-space-4)) auto;
-      height: calc(var(--bod-space-4) + var(--bod-space-3) + var(--profile-size) / 2);
+      inset: calc(-1 * var(--context-inset)) calc(-1 * var(--context-inset)) auto;
+      height: calc(var(--context-inset) + var(--bod-space-3) + var(--profile-size) / 2);
       background: var(--theme-surface-200);
     }
 

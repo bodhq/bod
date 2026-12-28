@@ -2,37 +2,72 @@
   .ui-choice-group {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--bod-space-1);
+    gap: var(--track-inset);
     min-width: 0;
   }
 
   .ui-choice-group[data-variant="filter"] {
-    --choice-padding: var(--control-padding-y) max(var(--bod-space-2), var(--control-inset-min));
+    --choice-padding: var(--control-padding-y) var(--choice-inset);
   }
 
   /* spolecna draha pro prepinani jedine hodnoty, i bez karty pod ni */
   .ui-choice-group[data-segmented] {
-    padding: var(--bod-space-1);
-    border-radius: var(--radius-track);
-    background-color: var(--theme-surface-200);
+    --choice-padding: var(--track-inset) var(--choice-inset);
+    /* uvnitr panelu uz odsazeni zajistuje rodic */
+    padding: var(--segment-inset, var(--track-inset));
+    border-radius: calc(var(--radius-control) + var(--segment-inset, var(--track-inset)));
+    background-color: var(--field-surface);
     --choice-type: var(--bod-type-navigation);
     --choice-surface: transparent;
-    --selection-background: var(--theme-surface-100);
-    --selection-border: var(--theme-border-subtle);
+    --selection-background: var(--segment-selection, var(--surface-elevated));
+    --selection-border: var(--theme-border-transparent);
     --selection-text: var(--color-text-primary);
   }
 
-  :where(.ui-setting-row, .ui-popover, .ui-panel[data-surface="card"])
-    .ui-choice-group[data-segmented] {
-    background-color: var(--theme-surface-0);
+  /* samostatny filtr kresli stejny lem, ktery smisenym filtrum dava panel */
+  .ui-choice-group[data-segmented][data-variant="filter"] {
+    padding: 0;
+    border: var(--segment-inset, var(--track-inset)) solid var(--surface-elevated);
+    background-clip: padding-box;
+  }
+
+  /* stejne celo pri pohybu i po zastaveni, bez dalsi hrany na cele draze */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-high-contrast="true"])
+      .ui-choice-group[data-segmented]
+      > .ui-choice:not([data-tone]) {
+      --choice-shadow: var(--segment-shadow, var(--surface-outline), 0 1px 3px var(--theme-shadow));
+    }
+  }
+
+  .ui-choice-group[data-layout="icons"] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(var(--control-size), 1fr);
+    --segment-inset: 0px;
+    --choice-padding: 0;
+  }
+
+  .ui-choice-group[data-layout="icons"] .ui-choice-content {
+    display: grid;
+    place-items: center;
   }
 
   .ui-choice-group[data-layout="grid"] {
     display: grid;
     grid-template-columns: repeat(
         auto-fit,
-        minmax(min(100%, max(7rem, calc((100% - 3 * var(--bod-space-1)) / 4))), 1fr)
+        minmax(min(100%, max(7rem, calc((100% - 3 * var(--track-inset)) / 4))), 1fr)
       );
+  }
+
+  .ui-choice-group:is(
+    [data-layout="grid"],
+    [data-layout="list"],
+    [data-layout="methods"],
+    [data-layout="cards"]
+  ) {
+    grid-auto-rows: 1fr;
   }
 
   .ui-choice-group[data-layout="list"],
@@ -40,26 +75,21 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--bod-space-2);
+  }
+
+  .ui-choice-group:is([data-layout="cards"], [data-layout="list"], [data-layout="methods"]) {
     --choice-justify: flex-start;
     --choice-padding: var(--bod-space-3) max(var(--bod-space-3), var(--control-inset-min));
-    --choice-text-align: left;
+    --choice-text-align: start;
   }
 
   .ui-choice-group[data-layout="methods"] {
     --choice-surface: transparent;
-    --choice-padding: var(--bod-space-2) max(var(--bod-space-2), var(--control-inset-min));
-  }
-
-  .ui-choice-group[data-layout="methods"] .ui-control-copy {
-    gap: var(--bod-space-1);
-    color: var(--color-text-primary);
-  }
-
-  .ui-choice-group[data-layout="methods"] .ui-control-description {
-    color: var(--color-text-secondary);
+    --choice-padding: var(--control-gap) var(--choice-inset);
   }
 
   .ui-method-check {
+    color: var(--control-focus);
     visibility: hidden;
   }
 
@@ -122,16 +152,19 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    padding: var(--bod-space-1);
   }
 
   .ui-choice-group[data-layout="scroll"][data-variant="filter"] {
     max-width: 100%;
   }
 
-  .ui-choice-group[data-layout="scroll"]::-webkit-scrollbar {
-    display: none;
+  /* posuvnik nahrazuji pouze viditelne sipky s ovladanim z klavesnice */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-high-contrast="true"])
+      .ui-choice-strip:has(> button)
+      > .ui-choice-group[data-layout="scroll"] {
+      scrollbar-width: none;
+    }
   }
 
   .ui-cursor-sample {
@@ -143,24 +176,9 @@
       var(--cursor-text-image) right center no-repeat;
   }
 
-  .ui-option-categories.ui-choice-group {
-    flex: none;
-    min-width: 0;
-    max-block-size: max(var(--bod-layout-touch), 4.5rem);
-    overscroll-behavior: contain;
-    --scroll-edge: var(--bod-space-4);
-  }
-
   .ui-option-categories .ui-choice > span {
-    min-height: var(--bod-layout-touch);
-    padding-block: var(--bod-space-1);
+    padding-block: var(--track-inset);
     padding-inline: max(var(--bod-space-2), var(--control-inset-min));
-  }
-
-  .ui-option-categories .ui-choice > span > span {
-    text-overflow: ellipsis;
-    overflow: hidden;
-    white-space: nowrap;
   }
 
   .ui-choice-group[data-segmented] > .ui-choice > input:focus + span {
@@ -180,6 +198,11 @@
     min-width: 0;
     width: max-content;
     --scroll-edge: var(--bod-space-3);
+  }
+
+  /* v nabidce vypln sirku hledani, dlouhe nazvy se posouvaji v jednom radku */
+  .ui-choice-strip > .ui-choice-group[data-layout="scroll"][data-stretch="true"] {
+    flex-grow: 1;
   }
 
   .ui-choice-strip .ui-choice > span {
@@ -211,14 +234,34 @@
     & > .ui-choice {
       flex: 1 1 0;
 
-      @container segments (width < 16rem) {
+      @container segments (width < 12rem) {
+        flex-basis: 100%;
+      }
+    }
+
+    /* mrizka drzi stejne sloupce jako pole nad ni, volny radek se ridi obsahem */
+    &[data-layout="wrap"] > .ui-choice {
+      @container segments (width >= 24rem) {
+        flex-basis: auto;
+      }
+    }
+
+    /* u trojice ponech delsimu slovu misto pred zalomenim */
+    &:has(> :nth-child(3):last-child) > .ui-choice {
+      @container segments (15rem <= width < 24rem) {
+        flex-basis: auto;
+      }
+    }
+
+    &:has(> :nth-child(3)) > .ui-choice {
+      @container segments (width < 15rem) {
         flex-basis: 100%;
       }
     }
 
     &:has(> :nth-child(4)) > .ui-choice {
-      @container segments (16rem <= width < 27rem) {
-        flex-basis: calc(50% - var(--bod-space-1));
+      @container segments (15rem <= width < 30rem) {
+        flex-basis: calc(50% - var(--track-inset));
       }
     }
   }
@@ -227,7 +270,7 @@
     .ui-choice > span:has(> svg) {
       flex-direction: column;
       justify-content: flex-start;
-      --choice-padding: var(--bod-space-2) var(--bod-space-1);
+      --choice-padding: var(--bod-space-2) var(--track-inset);
     }
   }
 }

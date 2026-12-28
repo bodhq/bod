@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { useRef } from "react";
 
+import { observeScrollEdges } from "../navigation/scroll-edges";
 import { usePaneNavigation } from "./hooks/usePaneNavigation";
 import { useWorkspaceHeight } from "./hooks/useWorkspaceHeight";
 import { Page } from "./Page";
@@ -30,6 +31,7 @@ export function MasterDetail({
   const workspace = (
     <div ref={ref} className="ui-master-detail" data-active={active} data-fill={fill}>
       <div
+        ref={observeScrollEdges}
         className="ui-master-detail-navigation ui-context-pane"
         data-docked={variant === "workspace" ? "start" : undefined}
         data-sticky={!fill || undefined}
@@ -74,7 +76,7 @@ export function WorkspaceHeader({
 // pro obsah pracovni plochy s vlastnim posunem, nevkladej do nej dalsi stranku.
 export function WorkspaceDocument({ children }: { children: ReactNode }) {
   return (
-    <div className="ui-workspace-document">
+    <div ref={observeScrollEdges} className="ui-workspace-document">
       <Page>{children}</Page>
     </div>
   );

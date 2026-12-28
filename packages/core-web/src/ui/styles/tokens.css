@@ -93,22 +93,16 @@
     --bod-density-compact-field: 4px;
     --bod-density-compact-control: 2.5rem;
     --bod-density-compact-control-padding: 0.3125em;
-    --bod-density-compact-navigation: 40px;
-    --bod-density-compact-navigation-gap: var(--bod-space-1);
     --bod-density-standard-page: 28px;
     --bod-density-standard-section: 24px;
     --bod-density-standard-field: 6px;
     --bod-density-standard-control: 2.75rem;
     --bod-density-standard-control-padding: 0.5em;
-    --bod-density-standard-navigation: 44px;
-    --bod-density-standard-navigation-gap: var(--bod-space-1);
     --bod-density-relaxed-page: 36px;
     --bod-density-relaxed-section: 32px;
     --bod-density-relaxed-field: 8px;
     --bod-density-relaxed-control: 3rem;
     --bod-density-relaxed-control-padding: 0.6875em;
-    --bod-density-relaxed-navigation: 48px;
-    --bod-density-relaxed-navigation-gap: 6px;
     --bod-layout-sidebar: clamp(248px, 15.5rem, 36vw);
     --bod-layout-sidebar-collapsed: 76px;
     --bod-layout-content: 1440px;
@@ -132,6 +126,7 @@
     --bod-type-emphasis: 1.125rem;
     --bod-type-body: 1rem;
     --bod-type-control: 1rem;
+    --mobile-input-min: 16px;
     --bod-type-navigation: 0.9375rem;
     --bod-type-small: 0.875rem;
     --bod-type-caption: 0.875rem;
@@ -150,18 +145,19 @@
     --icon-control: 1.125rem;
     --bod-tracking-heading: -0.024em;
     --bod-tracking-display: -0.04em;
-    --bod-motion-instant: 85ms;
-    --bod-motion-fast: 140ms;
-    --bod-motion-control: 180ms;
-    --bod-motion-surface: 220ms;
-    --bod-motion-sidebar: 320ms;
-    --bod-motion-spatial: 320ms;
-    --bod-easing-enter: cubic-bezier(0.22, 1, 0.36, 1);
-    --bod-easing-exit: cubic-bezier(0.4, 0, 1, 1);
-    --bod-easing-settle: cubic-bezier(0.2, 0.9, 0.3, 1.06);
-    --bod-easing-press: cubic-bezier(0.2, 0.9, 0.3, 1.15);
-    --bod-easing-sidebar: cubic-bezier(0.26, 0.04, 0.18, 1);
-    --bod-easing-glide: cubic-bezier(0.24, 0.12, 0.18, 1);
+    --bod-motion-instant: var(--bod-motion-override, 80ms);
+    --bod-motion-fast: var(--bod-motion-override, 130ms);
+    --bod-motion-control: var(--bod-motion-override, 170ms);
+    --bod-motion-surface: var(--bod-motion-override, 220ms);
+    --bod-motion-spatial: var(--bod-motion-override, 300ms);
+    --bod-motion-sidebar: var(--bod-motion-spatial);
+    --bod-motion-scene: var(--bod-motion-override, 480ms);
+    --bod-easing-enter: cubic-bezier(0.16, 0.84, 0.24, 1);
+    --bod-easing-exit: cubic-bezier(0.36, 0, 0.72, 0.42);
+    --bod-easing-settle: cubic-bezier(0.2, 0.8, 0.26, 1);
+    --bod-easing-press: cubic-bezier(0.18, 0.85, 0.27, 1.08);
+    --bod-easing-sidebar: cubic-bezier(0.22, 0.08, 0.18, 1);
+    --bod-easing-glide: cubic-bezier(0.24, 0.08, 0.2, 1);
     --layer-sticky: 20;
     --layer-popup: 50;
     --layer-tooltip: 60;
@@ -280,15 +276,18 @@
     --control-inset-min: 0px;
     --control-size: max(var(--bod-layout-touch), var(--control-height));
     --control-padding-x: max(var(--bod-space-3), var(--control-inset-min));
+    /* stejna mezera uvnitr drahy i mezi sousednimi volbami */
+    --track-inset: var(--bod-space-1-5);
     --control-gap: var(--bod-space-2);
+    --choice-inset: max(var(--control-gap), var(--control-inset-min));
     --control-focus: var(--color-brand-accessible);
     --control-halo: color-mix(in srgb, var(--control-focus) 12%, transparent);
     --control-hover: color-mix(in srgb, var(--color-text-secondary) 5%, var(--color-input-face));
     --popup-gap: var(--bod-space-1-5);
     --popup-inset: var(--bod-space-3);
     --surface-inset-min: 0px;
-    --menu-inset: var(--bod-space-1);
-    --context-inset: max(var(--surface-inset-min), min(var(--bod-space-4), var(--section-gap)));
+    --menu-inset: var(--track-inset);
+    --context-inset: max(var(--surface-inset-min), var(--content-gap));
     --surface-floating: var(--surface-elevated);
     --filter-floating: none;
     --surface-disabled: var(--theme-surface-200);
@@ -334,12 +333,16 @@
     --radius: var(--bod-shape-soft);
     --radius-control: var(--bod-shape-inset);
     --radius-panel: var(--bod-shape-panel);
-    --radius-group: min(var(--radius-panel), var(--bod-space-4));
-    --radius-track: min(var(--radius-panel), var(--radius-control) + var(--bod-space-1));
-    --radius-menu: calc(var(--radius-control) + var(--menu-inset) + 1px);
-    --radius-context: var(--radius-group);
-    --radius-context-group: var(--radius-group);
-    --radius-popover: var(--radius-panel);
+    /* obal s odsazenim, nikoliv samotny ovladac */
+    --radius-track: calc(var(--radius-control) + var(--track-inset));
+    --menu-edge: 1px;
+    --radius-menu: calc(var(--radius-control) + var(--menu-inset) + var(--menu-edge));
+    --radius-menu-field: var(--radius-menu);
+    --radius-group: var(--radius-track);
+    --radius-badge: min(1em, var(--radius-control));
+    --radius-context: calc(var(--radius-control) + var(--context-inset));
+    --radius-context-group: calc(var(--radius-group) + var(--context-inset));
+    --radius-popover: calc(var(--radius-context) + var(--menu-edge));
     --radius-overlay: var(--bod-shape-overlay);
     --focus-ring-width: 2px;
     --focus-ring-offset: 3px;
@@ -351,8 +354,7 @@
     --content-gap: calc(var(--group-gap) + var(--bod-space-1));
     --control-height: var(--bod-density-standard-control);
     --control-padding-y: var(--bod-density-standard-control-padding);
-    --nav-height: var(--bod-density-standard-navigation);
-    --nav-gap: var(--bod-density-standard-navigation-gap);
+    --nav-gap: var(--track-inset);
     --sidebar-width: var(--bod-layout-sidebar);
     --content-width: var(--bod-layout-content);
     color-scheme: light;
@@ -408,8 +410,6 @@
     --field-gap: var(--bod-density-compact-field);
     --control-height: var(--bod-density-compact-control);
     --control-padding-y: var(--bod-density-compact-control-padding);
-    --nav-height: var(--bod-density-compact-navigation);
-    --nav-gap: var(--bod-density-compact-navigation-gap);
   }
   :root[data-density="relaxed"] {
     --page-padding: var(--bod-density-relaxed-page);
@@ -417,8 +417,6 @@
     --field-gap: var(--bod-density-relaxed-field);
     --control-height: var(--bod-density-relaxed-control);
     --control-padding-y: var(--bod-density-relaxed-control-padding);
-    --nav-height: var(--bod-density-relaxed-navigation);
-    --nav-gap: var(--bod-density-relaxed-navigation-gap);
   }
   :root[data-text-size="sm"] {
     font-size: 90.625%;
@@ -452,18 +450,11 @@
       var(--bod-space-1),
       var(--bod-space-5)
     );
-    /* soustredne plochy pricitaji k polomeru i sirku okraje */
-    --radius-track: calc(var(--radius-control) + var(--bod-space-1));
-    --radius-group: var(--radius-track);
-    --radius-context: calc(var(--radius-control) + var(--context-inset));
-    --radius-context-group: calc(var(--radius-group) + var(--context-inset));
     --radius-overlay: calc(var(--bod-layout-touch) / 2 + var(--bod-space-2) + 1px);
-    --radius-overlay-control: calc(var(--radius-control) + var(--bod-space-2) + 1px);
-    --radius-popover: calc(var(--radius-control) + var(--surface-inset-min) + 1px);
   }
   @media (max-width: 767px) {
     :root {
-      --context-inset: max(var(--surface-inset-min), var(--bod-space-3));
+      --context-inset: max(var(--surface-inset-min), min(var(--content-gap), var(--bod-space-4)));
     }
     :root[data-corners="round"] {
       --surface-inset-min: var(--bod-space-4);

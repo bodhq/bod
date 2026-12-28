@@ -1,4 +1,8 @@
 @layer components {
+  :is(.ui-group-list, .ui-plain-list, .record-list, .ui-selection-bar) {
+    --record-selection-inset: max(var(--context-inset), calc(var(--control-padding-x) + var(--bod-space-1)));
+  }
+
   .ui-group-list:empty {
     display: none;
   }
@@ -16,6 +20,13 @@
     min-width: 0;
   }
 
+  /* stejnorode radky rostou podle nejvyssiho zaznamu, i pri zalomeni popisu */
+  :is(ul, ol):has(> .ui-record-row):not(.ui-content-columns, :has(> :not(.ui-record-row))) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+  }
+
   .ui-group-list,
   .ui-plain-list:has(> .ui-record-row):not(
     .section-content *,
@@ -30,8 +41,9 @@
 
     /* pruh vede az k okraji seznamu, obsah zustava zarovnany s hlavickou */
     > :is(.record-list-item, .ui-record-row) {
-      padding-inline: var(--context-inset);
-      --row-inline-inset: var(--bod-space-1);
+      padding-inline: var(--record-selection-inset);
+      --row-highlight-inset: var(--track-inset);
+      --row-target-size: var(--control-size);
     }
 
     > :where(:not(.ui-record-row, .record-list-item)) {
@@ -56,7 +68,17 @@
   .ui-flat-list > .ui-record-row {
     gap: var(--related-gap) var(--group-gap);
     padding-block: var(--group-gap);
-    --row-inline-inset: 0px;
+  }
+
+  :where(.ui-plain-list, .ui-flat-list) > .ui-record-row,
+  .ui-record-row:where([data-interactive]) {
+    padding-inline: var(--control-padding-x);
+  }
+
+  .ui-flat-list > .ui-record-row[data-interactive],
+  .ui-flat-list[aria-busy="true"] > .ui-record-row {
+    /* sipka ma vlastni koncovy prostor a sdili osu s rozbalenim sekce */
+    padding-inline-end: 0;
   }
 
   .ui-record-row:has(> .page-actions) {
@@ -72,7 +94,10 @@
     position: relative;
     isolation: isolate;
     flex-wrap: nowrap;
-    min-height: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    min-height: calc(
+      var(--row-target-size, var(--bod-layout-touch)) +
+      2 * var(--row-highlight-inset, var(--bod-space-1))
+    );
     padding-block: var(--group-gap);
   }
 
@@ -91,7 +116,7 @@
   .ui-record-target::after {
     content: "";
     position: absolute;
-    inset: var(--bod-space-1) var(--row-inline-inset, calc(-1 * var(--bod-space-2)));
+    inset: var(--row-highlight-inset, var(--bod-space-1)) var(--row-highlight-inset, 0px);
     border-radius: var(--radius-control);
   }
 
@@ -120,6 +145,28 @@
   .ui-record-target:focus-visible::after {
     outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: 0;
+  }
+
+  /* nabidka zustava samostatnym cilem nad klikaci plochou radku */
+  .ui-record-row:has(> .ui-record-menu) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-content: center;
+    gap: var(--control-gap);
+  }
+
+  .ui-record-preview {
+    grid-column: 1 / -1;
+  }
+
+  .ui-record-menu {
+    position: relative;
+    z-index: 2;
+    flex: none;
+  }
+
+  .ui-record-row:has(> .ui-record-menu) .ui-record-target::after {
+    z-index: 1;
   }
 
   .ui-record-chevron {
@@ -152,9 +199,27 @@
     display: none;
   }
 
+  .ui-record-row:has(> .ui-record-content > h3 > :is(.ui-badge, .ui-badge-group)) {
+    container: record-status / inline-size;
+  }
+
+  .ui-record-content > h3:has(> :is(.ui-badge, .ui-badge-group)) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--field-gap) var(--control-gap);
+  }
+
+  @container record-status (max-width: 24rem) {
+    .ui-record-content > h3:has(> :is(.ui-badge, .ui-badge-group)) {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+
   .ui-record-content h3 {
     line-height: var(--leading-control);
-    font-weight: var(--bod-type-semibold);
+    font-weight: var(--bod-type-medium);
     font-size: var(--bod-type-control);
   }
 
@@ -192,5 +257,45 @@
   .ui-record-content p {
     font-size: var(--bod-type-small);
     color: var(--color-text-secondary);
+  }
+
+  .ui-record-row:has(> .ui-record-content > h3 > .checkbox-field:only-child) {
+    padding-block: var(--control-gap);
+    gap: var(--control-gap);
+    /* sousedni radky sdileji hranu, zaoblene jsou jen vnejsi rohy seznamu */
+    border-radius: 0;
+
+    & > .ui-record-content {
+      flex-basis: 10rem;
+    }
+
+    & .checkbox-field {
+      width: 100%;
+      gap: var(--group-gap);
+    }
+
+    & .checkbox-field > span:last-child {
+      flex: 1;
+    }
+
+    &:first-child {
+      border-start-start-radius: var(--radius-group);
+      border-start-end-radius: var(--radius-group);
+    }
+
+    &:last-child {
+      border-end-start-radius: var(--radius-group);
+      border-end-end-radius: var(--radius-group);
+    }
+
+    &:has(> .ui-record-content > h3 > .checkbox-field .ui-checkbox:checked) {
+      background-color: var(--selection-background);
+    }
+
+    @media (hover: hover) {
+      &:hover:has(> .ui-record-content > h3 > .checkbox-field .ui-checkbox:not(:checked, :disabled)) {
+        background-color: var(--surface-row-hover);
+      }
+    }
   }
 }

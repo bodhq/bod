@@ -1,0 +1,112 @@
+@layer components {
+  .ui-slider-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--field-gap) var(--bod-space-4);
+  }
+
+  .ui-slider {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--field-size);
+    accent-color: var(--color-primary-accessible);
+    cursor: var(--cursor-link, pointer);
+  }
+
+  /* v systemovem kontrastu zustane posuvnik v rezii prohlizece */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-high-contrast="true"]) .ui-slider {
+      --slider-height: var(--bod-space-1-5);
+      --slider-direction: to right;
+      --slider-rail: linear-gradient(
+        var(--slider-direction),
+        var(--color-primary-accessible) var(--slider-fill),
+        var(--control-line) var(--slider-fill)
+      );
+      --slider-thumb: var(--surface-elevated);
+      --slider-edge: var(--bod-space-half) solid var(--control-focus);
+      --slider-radius: min(var(--radius-control), var(--control-knob) / 2);
+      appearance: none;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      font-size: var(--bod-type-control);
+
+      &:dir(rtl) {
+        --slider-direction: to left;
+      }
+
+      &:enabled:active {
+        --slider-thumb: var(--control-active);
+      }
+
+      /* prohlizece zahodi seznam selektoru, pokud neznaji druhy pseudoprvek */
+      &::-webkit-slider-runnable-track {
+        height: var(--slider-height);
+        border-radius: var(--slider-radius);
+        background: var(--slider-rail);
+      }
+
+      &::-moz-range-track {
+        height: var(--slider-height);
+        border-radius: var(--slider-radius);
+        background: var(--slider-rail);
+      }
+
+      &::-webkit-slider-thumb {
+        appearance: none;
+        box-sizing: border-box;
+        width: var(--control-knob);
+        height: var(--control-knob);
+        margin-top: calc((var(--slider-height) - var(--control-knob)) / 2);
+        background: var(--slider-thumb);
+        border: var(--slider-edge);
+        border-radius: var(--slider-radius);
+      }
+
+      &::-moz-range-thumb {
+        box-sizing: border-box;
+        width: var(--control-knob);
+        height: var(--control-knob);
+        background: var(--slider-thumb);
+        border: var(--slider-edge);
+        border-radius: var(--slider-radius);
+      }
+    }
+  }
+
+  .ui-slider:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: var(--radius-control);
+  }
+
+  .ui-slider:disabled {
+    opacity: var(--opacity-disabled);
+    cursor: var(--cursor-blocked, not-allowed);
+  }
+
+  .ui-slider-row > output {
+    min-width: 3ch;
+    text-align: end;
+    font-size: var(--bod-type-emphasis);
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--bod-type-strong);
+  }
+
+  .ui-slider-scale {
+    display: flex;
+    justify-content: space-between;
+    grid-column: 1;
+    font-size: var(--bod-type-caption);
+    color: var(--color-text-secondary);
+  }
+
+  .ui-slider[aria-invalid="true"] {
+    outline: var(--focus-ring-width) solid var(--status-destructive);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: var(--radius-control);
+  }
+}

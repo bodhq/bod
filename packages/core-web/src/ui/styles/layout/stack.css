@@ -7,6 +7,11 @@
     min-width: 0;
   }
 
+  /* mezera uvnitr karty odpovida jejimu okraji, mezi oddily zustava vetsi */
+  .ui-panel:where([data-surface="card"][data-padded="true"]:not([data-compact])) {
+    gap: var(--panel-inset);
+  }
+
   /* hlavicka a radky uz obsahuji vlastni dotykovy prostor */
   .ui-panel.ui-stack:has(> .panel-header + .ui-flat-list > .ui-record-row[data-interactive]) {
     gap: var(--related-gap);

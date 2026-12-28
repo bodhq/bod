@@ -6,6 +6,7 @@ import { cn } from "../../utils";
 import { PanelContent } from "../layout/Panel";
 import { observeViewport } from "../layout/viewport";
 import { revealItem } from "../navigation/reveal";
+import { observeScrollEdges } from "../navigation/scroll-edges";
 import { contextAnchor, type MenuContext, releaseContext } from "./context-menu";
 import { firstControl } from "./focus";
 import { popupGeometry } from "./popup-geometry";
@@ -75,10 +76,30 @@ export function Popover({
     const below = bottom - anchor.bottom - gap;
     const above = anchor.top - top - gap;
     // delsi seznam roluje na volne strane, aby nezakryl spoustec
-    const available = Math.max(0, Math.min(bottom - top, Math.max(above, below)));
+    const detail = size === "detail";
+    const available = Math.max(
+      0,
+      detail ? bottom - top : Math.min(bottom - top, Math.max(above, below)),
+    );
     popup.style.setProperty("--popup-available", `${available}px`);
     const width = popup.offsetWidth;
     const height = popup.offsetHeight;
+    // detail drzi u bunky staly horni okraj i po nacteni zapisu z tridnice
+    if (detail && (anchor.right + gap + width <= right || anchor.left - gap - width >= start)) {
+      const after = anchor.right + gap + width <= right;
+      const y = Math.max(top, Math.min(anchor.top, bottom - height));
+      // po zmene sirky muze byt puvodni bunka mimo viditelnou cast mrizky
+      const x = after ? anchor.right + gap : anchor.left - gap - width;
+      popup.style.left = `${Math.max(start, Math.min(x, right - width))}px`;
+      popup.style.top = `${y}px`;
+      popup.style.bottom = "auto";
+      popup.dataset.side = after ? "right" : "left";
+      popup.style.setProperty(
+        "--transform-origin",
+        `${after ? "0%" : "100%"} ${Math.max(0, anchor.top - y)}px`,
+      );
+      return;
+    }
     const toLeft = point ? anchor.left + width > right : align === "end";
     const left =
       !point && align === "center"
@@ -105,10 +126,11 @@ export function Popover({
     const fromBottom = upwards && above >= height && anchor.top - gap <= bottom;
     popup.style.bottom = fromBottom ? `calc(100% - ${anchor.top - gap}px)` : "auto";
     popup.style.top = fromBottom ? "auto" : `${Math.max(top, Math.min(y, bottom - height))}px`;
-  }, [align, button, preferMoreSpace]);
+  }, [align, button, preferMoreSpace, size]);
   useLayoutEffect(() => {
     if (!context || !panel.current) return;
     const popup = panel.current;
+    const stopEdges = observeScrollEdges(popup);
     const update = () => setContext(contextAnchor(popup)?.context ?? {});
     position();
     popup.setAttribute("data-positioned", "true");
@@ -120,6 +142,7 @@ export function Popover({
     observer.observe(panel.current);
     if (button.current) observer.observe(button.current);
     return () => {
+      stopEdges?.();
       popup.removeEventListener("contextanchorchange", update);
       observer.disconnect();
     };
