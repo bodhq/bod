@@ -120,32 +120,37 @@ def issue(
     delivery_method: str = "email",
     issued_by: UUID | None = None,
 ) -> str:
-    _, raw = _issue(repo, user, purpose, delivery_method, issued_by)
+    token, delivery, raw = _prepare(user, purpose, delivery_method, issued_by)
+    store_issued(repo, [(token, delivery)])
     return raw
 
 
 def issue_activation(
-    repo: DomainRepository, user: User, *, delivery_method: str, issued_by: UUID
-) -> IdentityToken:
+    user: User, *, delivery_method: str, issued_by: UUID
+) -> tuple[IdentityToken, IdentityDelivery]:
     """Only the delivery service needs the plaintext activation code."""
-    token, _ = _issue(repo, user, "account_activation", delivery_method, issued_by)
-    return token
+    token, delivery, _ = _prepare(
+        user, "account_activation", delivery_method, issued_by
+    )
+    return token, delivery
 
 
-def _issue(
-    repo: DomainRepository,
-    user: User,
-    purpose: str,
-    delivery_method: str,
-    issued_by: UUID | None,
-) -> tuple[IdentityToken, str]:
+def store_issued(
+    repo: DomainRepository, issued: list[tuple[IdentityToken, IdentityDelivery]]
+) -> None:
+    """Replace codes of one purpose for distinct users in a single transaction."""
+    if not issued:
+        return
+    purpose = issued[0][0].purpose
+    users = {token.user_id for token, _ in issued}
+    if len(users) != len(issued) or any(t.purpose != purpose for t, _ in issued):
+        raise ValueError("Invalid token batch")
     now = utcnow()
     tokens = repo.table("identity_tokens")
-    # Superseded activation codes are revoked, not successful activations.
     repo.db.execute(
         update(tokens)
         .where(
-            tokens.c.user_id == user.id,
+            tokens.c.user_id.in_(users),
             tokens.c.purpose == purpose,
             tokens.c.consumed_at.is_(None),
         )
@@ -154,6 +159,16 @@ def _issue(
             **({"revoked_at": now} if purpose == "account_activation" else {}),
         )
     )
+    repo.db.add_all([token for token, _ in issued])
+    repo.flush()
+    repo.db.add_all([delivery for _, delivery in issued])
+    repo.flush()
+
+
+def _prepare(
+    user: User, purpose: str, delivery_method: str, issued_by: UUID | None
+) -> tuple[IdentityToken, IdentityDelivery, str]:
+    now = utcnow()
     token = secrets.token_urlsafe(32)
     entity = IdentityToken(
         user_id=user.id,
@@ -164,24 +179,19 @@ def _issue(
         token_hash=hashlib.sha256(token.encode()).hexdigest(),
         expires_at=now + timedelta(minutes=CODE_VALIDITY_MINUTES),
     )
-    repo.add(entity)
-    repo.flush()
     raw_token = str(entity.id) + "." + token
-    repo.add(
-        IdentityDelivery(
-            token_id=entity.id,
-            status="handoff" if delivery_method == "handoff" else "pending",
-            encrypted_payload=cipher()
-            .encrypt(
-                json.dumps(
-                    {"address": entity.address, "purpose": purpose, "token": raw_token}
-                ).encode()
-            )
-            .decode(),
+    delivery = IdentityDelivery(
+        token_id=entity.id,
+        status="handoff" if delivery_method == "handoff" else "pending",
+        encrypted_payload=cipher()
+        .encrypt(
+            json.dumps(
+                {"address": entity.address, "purpose": purpose, "token": raw_token}
+            ).encode()
         )
+        .decode(),
     )
-    repo.flush()
-    return entity, raw_token
+    return entity, delivery, raw_token
 
 
 class RequestReset(DomainInput):

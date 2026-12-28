@@ -51,6 +51,43 @@ def account_role_added(connection: Connection, account_id: UUID, code: str) -> N
         connection.execute(insert(roles).values(person_id=identity, role=scope))
 
 
+def account_roles_added(connection: Connection, pairs: list[tuple[UUID, str]]) -> None:
+    users = SQLModel.metadata.tables["users"]
+    roles = SQLModel.metadata.tables["school_person_roles"]
+    scopes = SQLModel.metadata.tables["role_school_scopes"]
+    codes = dict(
+        connection.execute(select(scopes.c.role_code, scopes.c.school_role_code))
+        .tuples()
+        .all()
+    )
+    codes.update({key: key for key in ("student", "teacher", "parent")})
+    owners = dict(
+        connection.execute(
+            select(users.c.id, users.c.person_id).where(
+                users.c.id.in_({uid for uid, _ in pairs})
+            )
+        )
+        .tuples()
+        .all()
+    )
+    existing = set(
+        connection.execute(
+            select(roles.c.person_id, roles.c.role).where(
+                roles.c.person_id.in_(owners.values())
+            )
+        )
+        .tuples()
+        .all()
+    )
+    required = {(owners[uid], codes[code]) for uid, code in pairs if codes.get(code)}
+    missing = required - existing
+    if missing:
+        connection.execute(
+            insert(roles),
+            [dict(person_id=person, role=role) for person, role in missing],
+        )
+
+
 def role_filter(repo: DomainRepository, people: Any, role: str) -> Any:
     roles = repo.table("school_person_roles")
     accepted = {role, "contact"} if role == "parent" else {role}
@@ -176,26 +213,31 @@ def check_direct(repo: DomainRepository, accounts: set[UUID]) -> None:
         )
 
 
-def account_issued(repo: DomainRepository, identity: UUID, account_id: UUID) -> None:
+def accounts_issued(repo: DomainRepository, accounts: list[tuple[UUID, UUID]]) -> None:
     from sqlalchemy import update
 
+    people = {person for person, _ in accounts}
     require(
-        not identity_conflict(repo, identity),
+        not any(identity_conflict_batch(repo, people).values()),
         "Rozpor v propojení účtu.",
         reason="registry_identity_history_conflict",
     )
-    registry = repo.table("registry_students")
-    repo.db.execute(
-        update(registry)
-        .where(registry.c.person_id == identity)
-        .values(linked_user_id=account_id)
-    )
-    identities = repo.table("school_import_identities")
-    repo.db.execute(
-        update(identities)
-        .where(identities.c.person_id == identity, identities.c.user_id.is_(None))
-        .values(user_id=account_id)
-    )
+    users = repo.table("users")
+    for name, field in (
+        ("registry_students", "linked_user_id"),
+        ("school_import_identities", "user_id"),
+    ):
+        table = repo.table(name)
+        linked = (
+            select(users.c.id)
+            .where(users.c.person_id == table.c.person_id)
+            .scalar_subquery()
+        )
+        repo.db.execute(
+            update(table)
+            .where(table.c.person_id.in_(people), table.c[field].is_(None))
+            .values({field: linked})
+        )
 
 
 def person_has_history(repo: DomainRepository, identity: UUID) -> bool:

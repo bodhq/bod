@@ -1,23 +1,31 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import Query, Response
 from sqlalchemy import case, func, or_, select
+from sqlmodel import col
 
 from bod_core.access.models import UserRole
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
-from bod_core.auth.identity import MAX_TOKEN_FAILURES, issue_activation, mail_available
+from bod_core.auth.identity import (
+    MAX_TOKEN_FAILURES,
+    issue_activation,
+    mail_available,
+    store_issued,
+)
 from bod_core.auth.mfa import cipher
 from bod_core.auth.models import IdentityToken
 from bod_core.domain.router import domain_router
-from bod_core.domain.service import require
+from bod_core.domain.service import DomainService, require
 from bod_core.domain.workflows import check_revision, service
-from bod_core.modules import run_hooks
+from bod_core.modules import run_pair_hooks
 from bod_core.operations.schemas import RevisionCommand
 from bod_core.operations.service import execute, reject
 from bod_core.security import generate_password, get_password_hash
+from bod_core.users.generated_avatar import GENERATOR_VERSION, generated_url
 from bod_core.users.models import User, utcnow
 
 from ..accounts import (
@@ -74,6 +82,86 @@ def confirm(
     return confirm_issuance(payload, actor, session, administration=False)
 
 
+def _initial_hash(_: UUID) -> str:
+    return get_password_hash(generate_password())
+
+
+def _prepare_accounts(
+    current: DomainService,
+    request: AccountIssuePreviewRequest,
+    snapshot: AccountIssuePreview,
+    people: dict[UUID, dict[str, Any]],
+) -> dict[UUID, User]:
+    repo = current.repo
+    existing = [row.account_id for row in snapshot.rows if row.account_id]
+    users = (
+        {
+            user.person_id: user
+            for user in repo.db.scalars(select(User).where(col(User.id).in_(existing)))
+            if user.person_id is not None
+        }
+        if existing
+        else {}
+    )
+    new = [
+        item
+        for item, planned in zip(request.people, snapshot.rows, strict=True)
+        if planned.account_id is None
+    ]
+    if not new:
+        return users
+
+    # Only CPU work is concurrent. Never share a Session with a worker.
+    hashes: list[str]
+    if len(new) == 1:
+        hashes = [_initial_hash(new[0].person_id)]
+    else:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            hashes = list(pool.map(_initial_hash, (item.person_id for item in new)))
+    created = {}
+    roles: list[UserRole] = []
+    for item, password in zip(new, hashes, strict=True):
+        person = people[item.person_id]
+        user = User(
+            id=uuid4(),
+            person_id=item.person_id,
+            username=item.username,
+            first_name=person["first_name"],
+            last_name=person["last_name"],
+            display_name=person["display_name"],
+            email=delivery_address(item, person),
+            hashed_password=password,
+            is_active=False,
+            activation_pending=True,
+            avatar_style_version=GENERATOR_VERSION,
+        )
+        user.avatar_url = generated_url(user.id, name=user.avatar_name)
+        created[item.person_id] = user
+        roles.extend(
+            UserRole(user_id=user.id, role_code=code) for code in item.role_codes
+        )
+    # This path always references existing people checked under the write lock.
+    # No implicit person creation from the ORM's legacy before_insert listener.
+    repo.db.execute(
+        repo.table("users").insert(), [user.model_dump() for user in created.values()]
+    )
+    if roles:
+        repo.db.execute(
+            repo.table("user_roles").insert(), [role.model_dump() for role in roles]
+        )
+        run_pair_hooks(
+            "access.role_added",
+            repo.db.connection(),
+            [(role.user_id, role.role_code) for role in roles],
+        )
+    run_pair_hooks(
+        "people.account_issued",
+        repo,
+        [(person, user.id) for person, user in created.items()],
+    )
+    return users | created
+
+
 def confirm_issuance(
     payload: AccountIssueCommand,
     actor: AccessContext,
@@ -102,35 +190,13 @@ def confirm_issuance(
                     "Vydání přístupů obsahuje konflikty.",
                     rows=[row.model_dump(mode="json") for row in snapshot.rows],
                 )
+            users = _prepare_accounts(current, request, snapshot, people)
             results = []
+            issued = []
             for item, planned in zip(payload.people, snapshot.rows, strict=True):
                 created = planned.account_id is None
-                person = people[item.person_id]
-                address = delivery_address(item, person)
-                if created:
-                    user = User(
-                        id=uuid4(),
-                        person_id=item.person_id,
-                        username=item.username,
-                        first_name=person["first_name"],
-                        last_name=person["last_name"],
-                        display_name=person["display_name"],
-                        email=address,
-                        hashed_password=get_password_hash(generate_password()),
-                        is_active=False,
-                        activation_pending=True,
-                    )
-                    current.repo.add(user)
-                    current.repo.flush()
-                    # New accounts have neither sessions nor previous role bindings.
-                    for code in item.role_codes:
-                        current.repo.add(UserRole(user_id=user.id, role_code=code))
-                    current.repo.flush()
-                    run_hooks(
-                        "people.account_issued", current.repo, item.person_id, user.id
-                    )
-                else:
-                    user = current.repo.entity(User, {"id": planned.account_id})
+                user = users[item.person_id]
+                address = delivery_address(item, people[item.person_id])
                 invitation_id = None
                 expires_at = None
                 status: Literal["invited", "already_issued"] = "already_issued"
@@ -142,12 +208,12 @@ def confirm_issuance(
                     )
                     if item.delivery_method == "email":
                         mail_available()
-                    token = issue_activation(
-                        current.repo,
+                    token, delivery = issue_activation(
                         user,
                         delivery_method=item.delivery_method,
                         issued_by=fresh.user.id,
                     )
+                    issued.append((token, delivery))
                     invitation_id = token.id
                     expires_at = token.expires_at
                     status = "invited"
@@ -175,6 +241,7 @@ def confirm_issuance(
                         status=status,
                     )
                 )
+            store_issued(current.repo, issued)
             return AccountIssueResult(people=results).model_dump(mode="json")
 
         return execute(current.repo, fresh, payload, "accounts.issue", None, apply)

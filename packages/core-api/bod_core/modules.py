@@ -136,6 +136,25 @@ def hook_results(event: str, *args: Any) -> list[Any]:
     return [callback(*args) for callback in _callbacks(event)]
 
 
+def run_pair_hooks(event: str, context: Any, pairs: list[tuple[UUID, Any]]) -> None:
+    """Prefer one call per module while supporting existing single-account hooks."""
+    if not pairs:
+        return
+    for identifier, manifest in definitions.items():
+        hooks = manifest.get("api", {}).get("hooks", {})
+        batch = hooks.get(event + "_batch")
+        target = batch or hooks.get(event)
+        if not target:
+            continue
+        module, _, function = target.rpartition(".")
+        callback = getattr(import_module(f"{namespace(identifier)}.{module}"), function)
+        if batch:
+            callback(context, pairs)
+        else:
+            for key, value in pairs:
+                callback(context, key, value)
+
+
 def batch_hook_results(
     event: str, repo: Any, identities: set[UUID]
 ) -> dict[UUID, list[Any]]:
