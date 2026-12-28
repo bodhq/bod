@@ -11,8 +11,7 @@ type Destination = { label: string } & ({ href: string } | { onClick: () => void
 function RecordTarget({ title, open }: { title: ReactNode; open: Destination }) {
   const content = (
     <>
-      <span className="sr-only">{open.label} </span>
-      {title}
+      <span className="sr-only">{open.label}</span> {title}
     </>
   );
   return "href" in open ? (
