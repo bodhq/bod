@@ -116,6 +116,7 @@ class Construction:
             ]
             if specific:
                 self.lunch_rules[key] = specific
+        self.lunch_members = class_students
         by_day: dict[int, list[Period]] = defaultdict(list)
         for period in builder.periods:
             by_day[period.day.index].append(period)
@@ -244,8 +245,8 @@ class Construction:
         if not mask:
             return 0
         if any(
-            self.lunch(mask, rule) is None
-            for rule, _ in self.lunch_options(resource, week, day)
+            self.lunch(mask if resource[0] == "teacher" else occupied, rule) is None
+            for rule, occupied in self.lunch_options(resource, week, day, mask)
         ):
             return None
         cost = 0

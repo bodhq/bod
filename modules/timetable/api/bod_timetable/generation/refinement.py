@@ -238,7 +238,12 @@ def _day_cost(
     week = blocks[0].week
     days = blocks[0].periods[0].weekdays
     repeats = {d: len(builder.dates[week, d]) for d in days}
+    # po odebrani presouvanych hodin zustavaji v masce delene hodiny
+    # a jine vyuky. stejne dny zaku vyhodnotime jen jednou.
+    cohorts: dict[int, Counter[int]] = {}
     student: Resource = ("student", min(students))
+    for day in days:
+        cohorts[day] = Counter(state.busy[week, day, ("student", s)] for s in students)
     sizes = [block.length for block in blocks]
     subjects = [
         [(p.assignment["group_id"], p.assignment["subject_id"]) for p in b.periods]
@@ -317,10 +322,13 @@ def _day_cost(
             for subject, limit in zip(subjects[i], limits[i], strict=True):
                 counts[subject] = counts.get(subject, 0) + 1
                 longest[subject] = max(longest.get(subject, 0), limit)
-        own = personal(student, day, mask)
-        if own is None:
-            return None
-        total += len(students) * own
+        for occupied, count in cohorts[day].items():
+            if occupied & mask:
+                return None
+            own = personal(student, day, occupied | mask)
+            if own is None:
+                return None
+            total += count * own
         for teacher, added in teacher_masks.items():
             before = state.busy[week, day, teacher]
             after = personal(teacher, day, before | added)
@@ -355,9 +363,13 @@ def _class_week(
     sizes = [block.length for block in blocks]
     for block, choice in zip(blocks, original, strict=True):
         state.mark(block, choice, remove=True)
-        for resource in block.lunches:
-            if resource[0] == "lunch":
-                state.busy[week, choice.day, resource] = 0
+    # spolecny obed musi respektovat i zbyle hodiny jinych skupin
+    for resource, _ in state.student_lunches[min(students)]:
+        for day in days:
+            busy = 0
+            for member in state.lunch_members[resource]:
+                busy |= state.busy[week, day, ("student", member)]
+            state.busy[week, day, resource] = busy
 
     cost = _day_cost(state, blocks, students, teachers)
 
@@ -429,13 +441,11 @@ def refine(
     }
 
     # cas lze menit po tridach jen tam, kde se kazdy zak ucastni celeho bloku
-    # a nesdili se s jinym rozvrhem. ostatni skupiny zustanou v plnem modelu
+    # a slozeni skupiny se behem cyklu nemeni
     groups: dict[tuple[UUID, frozenset[UUID]], list[Block]] = defaultdict(list)
-    uses: Counter[tuple[UUID, Resource]] = Counter()
     for block in state.blocks:
         roster = frozenset(r[1] for r in block.resources if r[0] == "student")
         groups[block.week, roster].append(block)
-        uses.update((block.week, r) for r in block.resources | block.lunches)
     eligible = []
     for (week, students), blocks in groups.items():
         builder.checkpoint()
@@ -447,16 +457,7 @@ def refine(
             for p in block.periods
         ):
             continue
-        if not students or any(
-            uses[week, ("student", s)] != len(blocks) for s in students
-        ):
-            continue
-        if any(
-            uses[week, r] != len(blocks)
-            for block in blocks
-            for r in block.lunches
-            if r[0] == "lunch"
-        ):
+        if not students:
             continue
         if any(
             builder.stable_students[p.assignment["id"], week]

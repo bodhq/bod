@@ -558,15 +558,22 @@ def solve(
                     proposed = with_candidate(constructed)
                     findings, hard = validated_findings(proposed)
                     if not hard:
-                        best = result(proposed, True, findings)
-                        best_entries = constructed
-                        best_missing_rooms = sum(
-                            e["room_id"] is None for e in constructed
-                        )
-                        if on_solution is not None:
-                            on_solution(best, nodes)
-                        if best_missing_rooms == fixed_missing_rooms:
-                            phase = "seed"
+                        candidate = result(proposed, True, findings)
+                        missing = sum(e["room_id"] is None for e in constructed)
+                        # konstrukce musi zachovat lepsi overeny navrh
+                        if (
+                            best is None
+                            or best_missing_rooms is None
+                            or (missing, candidate.soft_penalty)
+                            < (best_missing_rooms, best.soft_penalty)
+                        ):
+                            best = candidate
+                            best_entries = constructed
+                            best_missing_rooms = missing
+                            if on_solution is not None:
+                                on_solution(best, nodes)
+                            if best_missing_rooms == fixed_missing_rooms:
+                                phase = "seed"
         if phase == "seed":
             check()
             deadline = (
@@ -594,6 +601,8 @@ def solve(
                     findings, hard = validated_findings(proposal)
                     if (
                         not hard
+                        and sum(e["room_id"] is None for e in improved)
+                        == best_missing_rooms
                         and sum(i.penalty for i in findings) < best.soft_penalty
                     ):
                         best = result(proposal, True, findings)
