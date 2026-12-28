@@ -2,6 +2,8 @@ from uuid import UUID, uuid4
 
 import pytest
 from bod_timetable.generation.service import _claim, _execute
+from bod_timetable.models import TimetableRuns
+from sqlmodel import Session
 
 from tests.api.factories.timetable import publish, setup_plan
 
@@ -60,6 +62,28 @@ def test_generation_worker_acceptance_and_published_student_schedule(
         and entry["is_locked"]
         for entry in entries
     )
+    # po casovem limitu lze navazat na ulozeny vysledek
+
+    with Session(engine) as session:
+        saved = session.get(TimetableRuns, UUID(run_id))
+        assert saved is not None
+        saved.termination_reason = "time_limit"
+        session.commit()
+    restart = {
+        "command_id": str(uuid4()),
+        "expected_revision": result["run"]["revision"],
+    }
+    resumed = api.post(run_url + "/restart", json=restart)
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["status"] == "queued"
+    assert resumed.json()["request"]["time_limit_seconds"] == 10
+    assert api.get(run_url).json()["result"]["complete"]
+    assert _claim(engine, worker_id) == UUID(run_id)
+    _execute(engine, worker_id, UUID(run_id))
+    updated = api.get(run_url).json()
+    assert updated["run"]["attempt"] == 2
+    assert updated["result"]["soft_penalty"] <= result["result"]["soft_penalty"]
+    result = updated
     payload = {
         "command_id": str(uuid4()),
         "expected_revision": result["run"]["revision"],
