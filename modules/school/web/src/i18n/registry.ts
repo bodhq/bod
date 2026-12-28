@@ -66,7 +66,9 @@ export const cs = {
   "registry.reviewNames": "Ověřit jména ({{count}})",
   "registry.clear": "Zrušit výběr",
   "registry.selectAll": "Vybrat žáky ({{count}})",
-  "registry.issueSelected": "Vydat přístupy ({{count}})",
+  "registry.issueSelected": "Vydat přístupy",
+  "registry.selectedCount": "Vybráno {{count}}",
+  "registry.batchLimit": "Pro hromadný výběr omezte výsledky na nejvýše {{limit}} žáků.",
   "registry.issue": "Vydat přístup",
   "registry.usernames": "Přihlašovací jména",
   "registry.issueHint":
@@ -224,7 +226,9 @@ export const en = {
   "registry.reviewNames": "Check names ({{count}})",
   "registry.clear": "Clear selection",
   "registry.selectAll": "Select students ({{count}})",
-  "registry.issueSelected": "Issue access ({{count}})",
+  "registry.issueSelected": "Issue access",
+  "registry.selectedCount": "{{count}} selected",
+  "registry.batchLimit": "Narrow the results to at most {{limit}} students to select all.",
   "registry.issue": "Issue access",
   "registry.usernames": "Usernames",
   "registry.issueHint":

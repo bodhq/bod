@@ -8,6 +8,7 @@ import {
   clampPageOffset,
   EmptyState,
   ErrorState,
+  GroupCheckbox,
   Input,
   LoadingState,
   LoadMore,
@@ -18,6 +19,7 @@ import {
   PanelHeader,
   PanelToolbar,
   RecordRow,
+  SelectionBar,
   Stack,
   useAccountIdentity,
   usePageSeries,
@@ -35,7 +37,7 @@ import { VerifyRecord } from "../../../identity/views/VerifyRecord";
 import { PersonCode } from "../../../people/components/PersonCode";
 import { StudentImport } from "../../../student-import/views/StudentImport";
 import { personHref } from "../../../workspace/school-navigation";
-import { linkStates, registryQueries } from "../../api";
+import { accountIssueLimit, linkStates, registryQueries } from "../../api";
 import { ReconcileStudents } from "../../reconciliation/components/ReconcileStudents";
 import { AccountLinkForm } from "../components/AccountLinkForm";
 import { AccountRepair } from "../components/AccountRepair";
@@ -108,6 +110,7 @@ export function StudentRegistryView() {
   const total = (key: string) =>
     query.data?.totals.get(key) ?? matches.filter((row) => row.link_state === key).length;
   const candidates = unlinked.filter((row) => batch.includes(row.id));
+  const allSelected = unlinked.length > 0 && candidates.length === unlinked.length;
   const reactivate = !!pending && issuing?.length === 1 && issuing[0]?.id === selected?.id;
   if (issuing && (canIssue || reactivate))
     return (
@@ -381,28 +384,27 @@ export function StudentRegistryView() {
             />
           </PanelToolbar>
           {state === "missing" && canIssue && !!visible.length && (
-            <div className="page-actions">
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setBatch(
-                    batch.length
-                      ? []
-                      : unlinked
-                          .filter((row) => row.person_id)
-                          .slice(0, 500)
-                          .map((row) => row.id),
-                  )
-                }
-              >
-                {t(batch.length ? "registry.clear" : "registry.selectAll", {
-                  count: Math.min(500, unlinked.filter((row) => row.person_id).length),
-                })}
-              </Button>
+            <SelectionBar
+              scope={
+                <GroupCheckbox
+                  checked={allSelected}
+                  some={candidates.length > 0}
+                  disabled={!unlinked.length || unlinked.length > accountIssueLimit}
+                  label={t("registry.selectAll", { count: unlinked.length })}
+                  onChange={() => setBatch(allSelected ? [] : unlinked.map((row) => row.id))}
+                />
+              }
+              summary={t("registry.selectedCount", { count: candidates.length })}
+              clearLabel={t("registry.clear")}
+              onClear={batch.length ? () => setBatch([]) : undefined}
+            >
               <Button disabled={!candidates.length} onClick={() => setIssuing(candidates)}>
-                {t("registry.issueSelected", { count: candidates.length })}
+                {t("registry.issueSelected")}
               </Button>
-            </div>
+            </SelectionBar>
+          )}
+          {state === "missing" && canIssue && unlinked.length > accountIssueLimit && (
+            <p role="status">{t("registry.batchLimit", { limit: accountIssueLimit })}</p>
           )}
           {query.isPending ? (
             <LoadingState />
@@ -426,7 +428,8 @@ export function StudentRegistryView() {
                           label={name}
                           checked={checked}
                           disabled={
-                            !canIssueStudentAccount(row) || (!checked && batch.length >= 500)
+                            !canIssueStudentAccount(row) ||
+                            (!checked && batch.length >= accountIssueLimit)
                           }
                           onChange={(event) =>
                             setBatch(

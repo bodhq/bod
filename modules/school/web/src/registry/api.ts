@@ -29,6 +29,7 @@ import {
   previewRepairApiV1RegistryStudentsStudentIdAccountRepairPreviewPost,
   readStudentApiV1RegistryStudentsStudentIdGet,
 } from "@bod/api-client/sdk.gen";
+import { zAccountIssueCommand, zAccountIssuePreviewRequest } from "@bod/api-client/zod.gen";
 import {
   apiClient,
   apiData,
@@ -44,6 +45,11 @@ import {
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 
 const path = "/api/v1/registry";
+
+export const accountIssueLimit = Math.min(
+  zAccountIssueCommand.shape.people.toJSONSchema().maxItems ?? Infinity,
+  zAccountIssuePreviewRequest.shape.people.toJSONSchema().maxItems ?? Infinity,
+);
 
 export const previewStudentAccounts = (body: AccountIssuePreviewRequest) =>
   request<AccountIssuePreview>("POST", "/api/v1/accounts/issue-preview", { body });

@@ -1,6 +1,7 @@
 import type { Preview, SchoolContext, StudentAccount } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   ErrorState,
   FormActions,
@@ -104,10 +105,15 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
                           [row.first_name, row.last_name].filter(Boolean).join(" ") ||
                           accounts.find((a) => a.account_id === row.account_id)?.username
                         }
+                        badge={
+                          <Badge
+                            kind="status"
+                            tone={row.status === "ready" ? "success" : "warning"}
+                          >
+                            {t(`registry.${row.status}`)}
+                          </Badge>
+                        }
                       >
-                        <ValueText emphasis tone={row.status === "ready" ? "success" : "warning"}>
-                          {t(`registry.${row.status}`)}
-                        </ValueText>
                         {snapshot.context && (
                           <SchoolContextSummary
                             account={row.account_id}

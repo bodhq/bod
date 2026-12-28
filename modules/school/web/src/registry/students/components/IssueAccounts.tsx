@@ -12,6 +12,7 @@ import {
   FormGrid,
   Input,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
@@ -421,13 +422,13 @@ export function Invitation({ id, onClose }: { id: string; onClose: () => void })
             {t("registry.showCode")}
           </Button>
         )}
-        <Button
-          variant="secondary"
+        <NavigationButton
+          size="default"
           disabled={handoff.isPending || revoke.isPending}
           onClick={onClose}
         >
           {t("registry.hide")}
-        </Button>
+        </NavigationButton>
         <Button
           variant="secondary"
           tone="danger"

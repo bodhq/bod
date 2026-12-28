@@ -31,9 +31,10 @@ export function IssuedAccess() {
   const [tab, choose] = useState<"invitations" | "batches">("invitations");
   return (
     <Panel stack>
-      <PanelHeader title={t("people.issuance")} />
+      <PanelHeader variant="page" title={t("people.issuance")} />
       <ChoiceGroup
         variant="filter"
+        layout="grid"
         label={t("people.issuance")}
         value={tab}
         onChange={choose}
