@@ -341,7 +341,9 @@ class AccessService:
                 "Nejdříve dokončete aktivaci účtu.",
                 reason="account_activation_required",
             )
-        roles = set(fields.pop("role_codes", self.repo.role_codes(user_id)))
+        previous_email = user.email
+        previous_roles = set(self.repo.role_codes(user_id))
+        roles = set(fields.pop("role_codes", previous_roles))
         self.validate_roles(roles)
         self.protect_last_admin(user, roles, fields.get("is_active", user.is_active))
         from bod_core.modules import run_hooks
@@ -359,6 +361,10 @@ class AccessService:
         for field, value in fields.items():
             setattr(user, field, value)
         user.updated_at = utcnow()
+        if user.activation_pending and (
+            previous_roles != roles or previous_email != user.email
+        ):
+            self.repo.revoke_activation(user_id)
         self.repo.replace_user_roles(user_id, roles)
         if not user.is_active:
             self.repo.revoke_sessions(user_id)

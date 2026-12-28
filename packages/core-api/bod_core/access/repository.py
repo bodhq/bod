@@ -10,9 +10,9 @@ from sqlmodel import Session, SQLModel, col, select
 
 from bod_core.audit.models import AuditEvent
 from bod_core.audit.privacy import project
-from bod_core.auth.models import AuthSession
+from bod_core.auth.models import AuthSession, IdentityToken
 from bod_core.exceptions import AppException, ErrorCode
-from bod_core.users.models import User
+from bod_core.users.models import User, utcnow
 
 from .models import Permission, Role, RolePermission, UserRole
 from .schemas import AuditEventRead
@@ -187,6 +187,18 @@ class AccessRepository:
 
     def revoke_sessions(self, user_id: UUID) -> None:
         self.execute(delete(AuthSession).where(col(AuthSession.user_id) == user_id))
+
+    def revoke_activation(self, user_id: UUID) -> None:
+        now = utcnow()
+        self.execute(
+            update(IdentityToken)
+            .where(
+                col(IdentityToken.user_id) == user_id,
+                col(IdentityToken.purpose) == "account_activation",
+                col(IdentityToken.consumed_at).is_(None),
+            )
+            .values(revoked_at=now, consumed_at=now)
+        )
 
     def replace_user_roles(self, user_id: UUID, codes: set[str]) -> None:
         # Composite FK vyžaduje zrušit aktivní výběr před smazáním user_roles.

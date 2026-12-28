@@ -32,6 +32,7 @@ from ..accounts import (
     InvitationRead,
     IssuedBatch,
     apply_assign_account_roles,
+    authorize_handoff,
     calculate,
     delivery_address,
     invitation_access,
@@ -346,6 +347,7 @@ def handoff(
             "Pozvánku nelze předat.",
             reason="account_invitation_unavailable",
         )
+        authorize_handoff(current, fresh, row)
         deliveries = current.repo.rows("identity_deliveries", token_id=invitation_id)
         decoded = json.loads(
             cipher().decrypt(deliveries[0]["encrypted_payload"].encode()).decode()

@@ -6,6 +6,7 @@ from pydantic import EmailStr, Field
 from sqlalchemy import select
 
 from bod_core.access.catalog import ADMIN_PERMISSIONS, PERSON_PERMISSIONS
+from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
 from bod_core.auth.identity import CODE_VALIDITY_MINUTES
 from bod_core.auth.mfa import cipher
@@ -360,6 +361,34 @@ def invitation_access(actor: AccessContext, row: dict[str, Any]) -> None:
     )
 
 
+def authorize_handoff(
+    current: DomainService, actor: AccessContext, row: dict[str, Any]
+) -> None:
+    user = current.repo.entity(User, {"id": row["user_id"]})
+    identity = user.person_id
+    message = "Pozvánku nelze předat."
+    if identity is None:
+        raise AccessError("forbidden", message)
+    person = current.repo.one("persons", id=identity)
+    authorize(
+        user.activation_pending
+        and not user.is_active
+        and user.must_change_password
+        and user.email == (row["address"] or None)
+        and person["is_active"]
+        and person["redirected_to_id"] is None
+        and not any(
+            batch_hook_results("people.identity_conflict", current.repo, {identity})[
+                identity
+            ]
+        ),
+        message,
+    )
+    roles = set(current.access.repo.role_codes(user.id))
+    if roles:
+        authorize(roles <= delegable_roles(current, actor, identity), message)
+
+
 class InvitationHandoff(DomainRead):
     token: str = Field(repr=False)
     expires_at: datetime
@@ -423,6 +452,8 @@ def apply_assign_account_roles(
         )
     current.access.validate_roles(set(payload.role_codes))
     current.access.protect_last_admin(user, set(payload.role_codes), user.is_active)
+    if user.activation_pending and set(before["role_codes"]) != set(payload.role_codes):
+        current.access.repo.revoke_activation(user.id)
     current.access.repo.replace_user_roles(user.id, set(payload.role_codes))
     current.access.repo.audit(
         fresh,

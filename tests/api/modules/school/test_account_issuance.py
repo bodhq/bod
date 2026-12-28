@@ -243,6 +243,9 @@ def test_issue_requires_separate_role_permission_and_invitation_is_revocable(
     invitation = result.json()["people"][0]["invitation_id"]
     path = "/api/v1/accounts/invitations/" + invitation
     assert issuer.get(path + "/handoff").status_code == 403
+    manager = clients("manager_without_roles", {"users.manage", "accounts.issue"})
+    assert manager.get(path).status_code == 200
+    assert manager.get(path + "/handoff").status_code == 403
     secret = clerk.get(path + "/handoff").json()["token"]
     status = clerk.get(path).json()
     revoked = clerk.post(
@@ -394,7 +397,7 @@ def test_issued_teacher_and_student_use_person_scope_for_activities(api, clerk, 
 
 
 def test_account_roles_are_separate_from_record_classification(
-    api, clerk, clients, engine
+    api, clerk, clients, engine, anonymous_client
 ):
     imported, _ = preview_and_import(
         clerk,
@@ -422,6 +425,10 @@ def test_account_roles_are_separate_from_record_classification(
     )
     assert response.status_code == 200, response.text
     account = response.json()["people"][0]["account_id"]
+    invitation = (
+        "/api/v1/accounts/invitations/" + response.json()["people"][0]["invitation_id"]
+    )
+    token = issuer.get(invitation + "/handoff").json()["token"]
     path = "/api/v1/accounts/" + account + "/roles"
     assert issuer.get(path).status_code == 403
     roles = clerk.get(path).json()
@@ -435,6 +442,15 @@ def test_account_roles_are_separate_from_record_classification(
     assert assigned.status_code == 200, assigned.text
     assert assigned.json()["role_codes"] == ["student"]
     assert clerk.put(path, json=body).json() == assigned.json()
+    assert issuer.get(invitation).json()["status"] == "revoked"
+    assert issuer.get(invitation + "/handoff").status_code == 422
+    assert (
+        anonymous_client.post(
+            "/api/v1/auth/activation/complete",
+            json={"token": token, "new_password": "SupersededPassword2026!"},
+        ).status_code
+        == 401
+    )
     assert (
         clerk.put(
             path, json=body | {"command_id": str(uuid4()), "role_codes": []}
