@@ -1,4 +1,4 @@
-import { standaloneLabel } from "../../i18n/languages";
+import { standaloneLabel } from "../../i18n/runtime";
 import { addDays, dateLabel, isSchoolDate, monday } from "../../time/school";
 
 export function calendarDate(value?: string) {

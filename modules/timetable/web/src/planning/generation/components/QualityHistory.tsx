@@ -1,6 +1,6 @@
 import type { GenerationQualityPoint } from "@bod/api-client/types.gen";
 
-import { SupportingText, schoolTimeZone, useTranslation, ValueText } from "@bod/core";
+import { PlotRange, SupportingText, schoolTimeZone, useTranslation, ValueText } from "@bod/core";
 import { useState } from "react";
 
 export function QualityHistory({
@@ -80,8 +80,7 @@ export function QualityHistory({
                   />
                 ),
             )}
-            <input
-              type="range"
+            <PlotRange
               min={0}
               max={points.length - 1}
               value={index}

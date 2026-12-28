@@ -5,6 +5,19 @@ import { forwardRef, useId, useRef } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 
+// pro vyber bodu v grafu, ktery sam kresli stupnici a aktualni hodnotu
+export function PlotRange(
+  props: Pick<InputHTMLAttributes<HTMLInputElement>, "onChange" | "onBlur"> & {
+    min: number;
+    max: number;
+    value: number;
+    "aria-label": string;
+    "aria-valuetext": string;
+  },
+) {
+  return <input type="range" {...props} />;
+}
+
 type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "min" | "max"> &
   FieldProps & { value: number; min: number; max: number; coarseStep?: number };
 

@@ -36,6 +36,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 ) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  if (props.type === "hidden") return <input {...props} id={inputId} ref={ref} />;
   const password =
     props.type === "password" &&
     (props.autoComplete === "current-password" || props.autoComplete === "new-password");

@@ -7,7 +7,7 @@ import { initReactI18next } from "react-i18next";
 import { coreMessages } from "./index";
 import { defaultLocale, locales } from "./languages";
 
-export { formatLocale, getLanguage, type Locale, locales } from "./languages";
+export { formatLocale, getLanguage, type Locale, locales, standaloneLabel } from "./languages";
 export const i18n = createInstance();
 void i18n.use(initReactI18next).init({
   lng: defaultLocale,

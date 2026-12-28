@@ -183,7 +183,7 @@ export { Input } from "./ui/forms/Input";
 export { AnswerOptions, QuestionWorkspace } from "./ui/forms/QuestionWorkspace";
 export { Select } from "./ui/forms/Select";
 export { SelectionButton } from "./ui/forms/SelectionButton";
-export { Slider } from "./ui/forms/Slider";
+export { PlotRange, Slider } from "./ui/forms/Slider";
 export { Switch, SwitchField } from "./ui/forms/Switch";
 export { Textarea } from "./ui/forms/Textarea";
 export { ContentColumns } from "./ui/layout/ContentColumns";
