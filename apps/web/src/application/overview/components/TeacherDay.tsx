@@ -37,6 +37,7 @@ export function TeacherDay({
     total,
     issue,
     completed,
+    entriesById,
     records,
     scheduleDay,
     scheduleTitle,
@@ -53,6 +54,7 @@ export function TeacherDay({
           ...content,
           data: content.data.map((page) => {
             const entry = page.entry;
+            const summary = entry && entriesById.get(entry.id);
             const lesson = page.lesson;
             const extra = page.extra;
             const subject = entry?.subject_id ?? lesson?.subject_id;
@@ -87,21 +89,24 @@ export function TeacherDay({
               id: page.key,
               source: timetableEnabled ? lesson : undefined,
               title:
-                lesson?.subject_name ??
-                extra?.subject_name ??
-                (subject && names.subjects?.[subject]) ??
+                summary?.subject_name ||
+                lesson?.subject_name ||
+                extra?.subject_name ||
+                (subject && names.subjects?.[subject]) ||
                 t("day.lesson"),
               starts: page.starts,
               ends,
               room:
+                (room && room === lesson?.room_id ? lesson.room_code : undefined) ??
                 (room && names.rooms?.[room]) ??
                 lesson?.room_code ??
                 lesson?.room_name ??
                 extra?.room_name,
               extra: !!extra || !!entry?.extra_lesson_id,
               person:
-                lesson?.group_name ??
-                extra?.group_name ??
+                summary?.group_name ||
+                lesson?.group_name ||
+                extra?.group_name ||
                 (group && names.teaching_groups?.[group]),
               changed: lesson?.change_type === "modified",
               recordStatus,
@@ -144,12 +149,12 @@ export function TeacherDay({
       }
       side={
         <>
-          {side}
           {display.records &&
             journalActions &&
-            (!display.day || (lessons.isSuccess && records.length > 0)) && (
+            (!display.day || !lessons.isSuccess || records.length > 0) && (
               <JournalPanel lessons={lessons} records={records} />
             )}
+          {side}
         </>
       }
     />

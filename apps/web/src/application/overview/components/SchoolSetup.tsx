@@ -1,111 +1,119 @@
 import type { useSchoolSetup } from "../hooks/useSchoolSetup";
 
 import {
-  accountPaths,
   ButtonLink,
   DisclosureSummary,
   dateLabel,
   ErrorState,
+  ItemTitle,
   Panel,
   PanelHeader,
   ProgressMeter,
-  usePermissions,
+  Skeleton,
   useTranslation,
 } from "@bod/core";
+import {
+  BookOpen,
+  CalendarDays,
+  CalendarRange,
+  DoorOpen,
+  GraduationCap,
+  Presentation,
+  School,
+  Users,
+} from "lucide-react";
 
+import { ClassSizes } from "./ClassSizes";
 import { Metrics, PendingSchoolSummary } from "./Metrics";
-import { OverviewLink, OverviewList, OverviewRow } from "./OverviewList";
+import { OverviewLink, OverviewList } from "./OverviewList";
+
+const icons = {
+  year: CalendarDays,
+  teachers: Presentation,
+  students: GraduationCap,
+  classes: School,
+  subjects: BookOpen,
+  groups: Users,
+  rooms: DoorOpen,
+  timetable: CalendarRange,
+};
 
 type Model = ReturnType<typeof useSchoolSetup>;
 
-export function SchoolSummary({ model }: { model: Model }) {
+export function SchoolSummary({ model, sizes }: { model: Model; sizes: boolean }) {
   const { t } = useTranslation("overview");
   const items = (Object.keys(model.counts) as (keyof Model["counts"])[]).flatMap((key) => {
     const value = model.counts[key];
     return value == null ? [] : [{ key, value, label: t(`school.${key}`) }];
   });
-  if (!model.steps.length || (!model.pending && !model.error && !model.year)) return null;
-  if (model.pending && !model.error) return <PendingSchoolSummary />;
+  if (!model.steps.length || model.error) return null;
+  if (model.pending) return <PendingSchoolSummary />;
+  if (!model.year) return null;
   return (
-    <Panel className="overview-summary">
+    <Panel surface="card" className="overview-summary">
       <PanelHeader
         title={t("school.title")}
-        description={
-          model.year && !model.error
-            ? `${model.year.name}, ${dateLabel(model.snapshot)}`
-            : undefined
-        }
+        description={t("school.snapshot", {
+          year: String(model.year.name),
+          date: dateLabel(model.snapshot),
+        })}
       />
-      {model.error ? (
-        <ErrorState error={model.error} onRetry={model.retry} />
-      ) : (
-        <Metrics items={items} />
-      )}
+      <Metrics items={items} />
+      {sizes && <ClassSizes model={model} />}
     </Panel>
   );
 }
 
 export function SchoolSetup({ model }: { model: Model }) {
   const { t } = useTranslation("overview");
-  const can = usePermissions();
-  if (model.steps.length)
-    return model.error || model.pending ? null : <SchoolSetupContent model={model} />;
-  if (!can("roles.manage") || can("school.manage")) return null;
-  return (
-    <Panel>
-      <PanelHeader
-        title={t("setup.accessTitle")}
-        description={t("setup.accessDescription")}
-        actions={
-          <ButtonLink variant="primary" href={`${accountPaths.access}?section=roles`}>
-            {t("setup.accessAction")}
-          </ButtonLink>
-        }
-      />
-    </Panel>
-  );
-}
 
-function SchoolSetupContent({ model }: { model: Model }) {
-  const { t } = useTranslation("overview");
-  const next = model.steps.find((step) => !step.done);
+  if (!model.steps.length) return null;
+  if (model.error)
+    return (
+      <Panel surface="card" stack="compact">
+        <PanelHeader title={t("setup.title")} />
+        <ErrorState error={model.error} onRetry={model.retry} />
+      </Panel>
+    );
+  if (model.pending) return <PendingSetup />;
+  const remaining = model.steps.filter((step) => !step.done);
+  const next = remaining[0];
   const completed = model.steps.filter((step) => step.done).length;
   const progress = t("setup.progress", { count: completed, total: model.steps.length });
   return (
-    <Panel stack="compact">
+    <Panel surface="card" stack="compact">
       {next && (
         <>
-          <PanelHeader title={t("setup.title")} />
-          <div className="ui-stack" data-compact>
-            <p className="overview-note">{progress}</p>
-            <ProgressMeter value={completed} max={model.steps.length} label={progress} />
-          </div>
+          <PanelHeader title={t("setup.title")} description={progress} />
+          <ProgressMeter value={completed} max={model.steps.length} label={progress} />
+          <ol className="overview-path">
+            {remaining.slice(0, model.needsFirstYear ? 3 : 1).map((step) => {
+              const Icon = icons[step.id];
+              return (
+                <li key={step.id} aria-current={step === next ? "step" : undefined}>
+                  <Icon aria-hidden="true" />
+                  <div>
+                    <ItemTitle>{t(`setup.${step.id}.title`)}</ItemTitle>
+                    <p>{t(`setup.${step.id}.description`)}</p>
+                    {step.id === "classes" && model.canCheckAssignments && (
+                      <p>
+                        {t("setup.classGaps", {
+                          students: model.unassigned,
+                          teachers: model.noTeacher,
+                        })}
+                      </p>
+                    )}
+                    {step === next && (
+                      <ButtonLink variant="primary" href={step.href}>
+                        {t(`setup.${step.id}.action`)}
+                      </ButtonLink>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         </>
-      )}
-      {next && (
-        <OverviewList>
-          <OverviewRow
-            title={t(`setup.${next.id}.title`)}
-            detail={
-              <>
-                <p>{t(`setup.${next.id}.description`)}</p>
-                {next.id === "classes" && model.canCheckAssignments && (
-                  <p>
-                    {t("setup.classGaps", {
-                      students: model.unassigned,
-                      teachers: model.noTeacher,
-                    })}
-                  </p>
-                )}
-              </>
-            }
-            action={
-              <ButtonLink variant="primary" href={next.href}>
-                {t(`setup.${next.id}.action`)}
-              </ButtonLink>
-            }
-          />
-        </OverviewList>
       )}
       <details>
         <DisclosureSummary>{next ? t("setup.checklist") : t("setup.completed")}</DisclosureSummary>
@@ -121,6 +129,19 @@ function SchoolSetupContent({ model }: { model: Model }) {
           ))}
         </OverviewList>
       </details>
+    </Panel>
+  );
+}
+
+export function PendingSetup() {
+  const { t } = useTranslation("overview");
+  return (
+    <Panel surface="card" stack="compact" aria-busy="true">
+      <PanelHeader title={t("setup.title")} description={<Skeleton variant="value" />} />
+      <Skeleton />
+      <Skeleton variant="title" />
+      <Skeleton />
+      <Skeleton variant="control" />
     </Panel>
   );
 }

@@ -69,7 +69,7 @@ export function SchoolWeek() {
   const review = pending.find((date) => date > week.selected) ?? pending[0];
   const counts = week.dates.map((date) => days.get(date)?.filter(activeLesson).length ?? 0);
   return (
-    <Panel stack="compact">
+    <Panel surface="card" stack="compact">
       <PanelHeader
         title={t("week.title")}
         description={t("week.range", { start: dateLabel(day), end: dateLabel(addDays(day, 6)) })}

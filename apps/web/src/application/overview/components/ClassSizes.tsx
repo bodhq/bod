@@ -1,23 +1,24 @@
 import type { useSchoolSetup } from "../hooks/useSchoolSetup";
 
-import { Link, Panel, PanelHeader, SectionLink, useTranslation } from "@bod/core";
+import { DetailSection, Link, Panel, SectionLink, useTranslation } from "@bod/core";
 
 import { useModuleLink } from "../../hooks/useModuleLink";
 
-export function ClassSizes({ model }: { model: ReturnType<typeof useSchoolSetup> }) {
+export function ClassSizes({
+  model,
+  standalone = false,
+}: {
+  model: ReturnType<typeof useSchoolSetup>;
+  standalone?: boolean;
+}) {
   const link = useModuleLink();
   const { t } = useTranslation("overview");
   const { sizes, year } = model;
   const peak = sizes[0]?.size;
   if (model.pending || model.error || !peak || !year) return null;
   const href = link("school", `evidence=classes&schoolYear=${encodeURIComponent(String(year.id))}`);
-  return (
-    <Panel stack="compact">
-      <PanelHeader
-        title={t(sizes.length > 5 ? "school.largest" : "school.classSizes")}
-        actionLayout="inline"
-        actions={<SectionLink href={href}>{t("school.open")}</SectionLink>}
-      />
+  const content = (
+    <DetailSection title={t(sizes.length > 5 ? "school.largest" : "school.classSizes")}>
       <ul className="ui-flat-list overview-sizes">
         {sizes.slice(0, 5).map(({ id, name, size }) => (
           <li key={id}>
@@ -34,6 +35,8 @@ export function ClassSizes({ model }: { model: ReturnType<typeof useSchoolSetup>
           </li>
         ))}
       </ul>
-    </Panel>
+      <SectionLink href={href}>{t("school.open")}</SectionLink>
+    </DetailSection>
   );
+  return standalone ? <Panel surface="card">{content}</Panel> : content;
 }

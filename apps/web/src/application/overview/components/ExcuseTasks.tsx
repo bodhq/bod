@@ -1,4 +1,4 @@
-import { DateText, NavigationLink, useTranslation } from "@bod/core";
+import { DateText, dateLabel, NavigationLink, useTranslation } from "@bod/core";
 
 import { useModuleLink } from "../../hooks/useModuleLink";
 import { useExcuseTasks } from "../hooks/useExcuseTasks";
@@ -24,13 +24,24 @@ export function ExcusePanel({
   const link = useModuleLink();
   const { t } = useTranslation("overview");
   const count = state.status === "ready" ? state.data.length : undefined;
+  if (collapsible && state.status === "ready" && !state.refreshError && !count) return null;
+  const queue = state.status === "ready" ? state.data : [];
+  const oldest = queue[0];
+  const hours = queue.reduce((sum, row) => sum + row.pending_count, 0);
   return (
     <TaskPanel
       collapsible={collapsible}
       title={
         collapsible && count !== undefined ? t("attendance.pending", { count }) : t("excuses.title")
       }
-      description={!collapsible && count ? t("excuses.count", { count }) : undefined}
+      description={
+        oldest
+          ? t(hours ? "attendance.workload" : "attendance.oldest", {
+              date: dateLabel(oldest.created_at),
+              count: hours,
+            })
+          : undefined
+      }
       href={link("classbook", "view=decide")}
       linkLabel={t("excuses.all")}
       state={state}

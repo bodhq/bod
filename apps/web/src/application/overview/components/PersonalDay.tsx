@@ -93,7 +93,7 @@ function PersonalDayContent({
           attendanceEnabled ? (
             <>
               {!parent && side}
-              <PersonalAttendance model={model} />
+              <PersonalAttendance key={student} model={model} />
               {parent && side}
             </>
           ) : (

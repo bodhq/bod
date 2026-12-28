@@ -6,6 +6,7 @@ import {
   formatLocale,
   ItemTitle,
   Skeleton,
+  standaloneLabel,
   useTranslation,
 } from "@bod/core";
 
@@ -27,9 +28,11 @@ export function WeekPlaceholder({ chart = false }: { chart?: boolean }) {
                 <Skeleton grouped />
               </span>
             )}
-            <span className="overview-bar-count">
-              <Skeleton grouped />
-            </span>
+            {chart && (
+              <span className="overview-bar-count">
+                <Skeleton grouped />
+              </span>
+            )}
           </span>
         ))}
       </div>
@@ -58,15 +61,13 @@ export function WeekChart({ week, chart = false }: { week: OverviewWeek; chart?:
     weekday: "short",
     timeZone: "UTC",
   });
-  const dateNumber = new Intl.DateTimeFormat(formatLocale(i18n.language), {
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  const dateNumber = new Intl.NumberFormat(formatLocale(i18n.language));
   return (
     <ChoiceGroup
       className="overview-week"
       variant="filter"
-      layout="scroll"
+      layout="grid"
+      stretch
       label={t("week.label")}
       selectedRef={week.selectedRef}
       value={week.selected}
@@ -74,23 +75,25 @@ export function WeekChart({ week, chart = false }: { week: OverviewWeek; chart?:
       options={week.dates.map((date, index) => {
         const count = week.counts[index] ?? 0;
         const value = new Date(`${date}T12:00:00Z`);
-        const day = weekday.format(value);
+        const day = standaloneLabel(weekday.format(value), i18n.language);
         return {
           value: date,
           label: t("week.day", { day, date: dateLabel(date), count }),
           content: (
             <span className="overview-bar" aria-hidden="true">
               <span>{day}</span>
-              <strong>{dateNumber.format(value)}</strong>
+              <strong>{dateNumber.format(value.getUTCDate())}</strong>
               {chart && (
                 <span className="overview-load">
                   <span style={{ height: `${(count / peak) * 100}%` }} />
                 </span>
               )}
-              <span className="overview-bar-count">
-                <span>{t("week.count", { count })}</span>
-                <span>{t("week.compact", { count })}</span>
-              </span>
+              {chart && (
+                <span className="overview-bar-count">
+                  <span>{t("week.count", { count })}</span>
+                  <span>{t("week.compact", { count })}</span>
+                </span>
+              )}
             </span>
           ),
         };

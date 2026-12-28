@@ -15,33 +15,36 @@ export function SchoolTasks({ display }: { display: OverviewModel }) {
   return (
     <>
       {lessonsEnabled && <JournalPanel lessons={lessons} />}
-      {draftsEnabled && (
-        <TaskPanel
-          title={t("tasks.drafts")}
-          href={link("timetable", "view=manage")}
-          linkLabel={t("tasks.manage")}
-          state={queryContent(drafts, () => openVersions)}
-          retry={drafts.refetch}
-          empty={t("tasks.emptyDrafts")}
-          getKey={(version) => String(version.id)}
-        >
-          {(version) => (
-            <OverviewLink
-              title={rowLabel(version)}
-              detail={
-                typeof version.created_at === "string" && (
-                  <DateText value={version.created_at} includeTime />
-                )
-              }
-              label={t("tasks.openDraft")}
-              href={link(
-                "timetable",
-                `view=manage&step=versions&plan=${encodeURIComponent(String(version.teaching_plan_id))}&version=${encodeURIComponent(String(version.id))}`,
-              )}
-            />
-          )}
-        </TaskPanel>
-      )}
+      {draftsEnabled &&
+        (!drafts.isSuccess ||
+          openVersions.length > 0 ||
+          (!lessonsEnabled && !display.schoolWeek && !display.hasSchoolRecords)) && (
+          <TaskPanel
+            title={t("tasks.drafts")}
+            href={link("timetable", "view=manage")}
+            linkLabel={t("tasks.manage")}
+            state={queryContent(drafts, () => openVersions)}
+            retry={drafts.refetch}
+            empty={t("tasks.emptyDrafts")}
+            getKey={(version) => String(version.id)}
+          >
+            {(version) => (
+              <OverviewLink
+                title={rowLabel(version)}
+                detail={
+                  typeof version.created_at === "string" && (
+                    <DateText value={version.created_at} includeTime />
+                  )
+                }
+                label={t("tasks.openDraft")}
+                href={link(
+                  "timetable",
+                  `view=manage&step=versions&plan=${encodeURIComponent(String(version.teaching_plan_id))}&version=${encodeURIComponent(String(version.id))}`,
+                )}
+              />
+            )}
+          </TaskPanel>
+        )}
     </>
   );
 }

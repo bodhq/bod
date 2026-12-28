@@ -1,5 +1,6 @@
 import {
   accountPaths,
+  Badge,
   DateText,
   NavigationLink,
   queryContent,
@@ -48,7 +49,9 @@ export function Deadlines({
               <span>{t(item.source_type === "assignment" ? "work.assignment" : "work.form")}</span>
               <DateText value={item.due_at} includeTime />
               {now != null && Date.parse(item.due_at) < now && (
-                <ValueText tone="warning">{t("work.overdue")}</ValueText>
+                <Badge kind="status" tone="warning">
+                  {t("work.overdue")}
+                </Badge>
               )}
               {item.state === "returned" && <ValueText>{t("work.returned")}</ValueText>}
             </>

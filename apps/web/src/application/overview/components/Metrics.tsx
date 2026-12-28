@@ -17,7 +17,7 @@ export function Metrics({ items }: { items: Metric[] }) {
 export function PendingSchoolSummary() {
   const { t } = useTranslation("overview");
   return (
-    <Panel className="overview-summary" aria-busy="true">
+    <Panel surface="card" className="overview-summary" aria-busy="true">
       <PanelHeader title={t("school.title")} description={<Skeleton variant="value" />} />
       <DetailList
         layout="metrics"

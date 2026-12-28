@@ -30,7 +30,7 @@ export function TaskPanel<T>({
   state: ContentState<readonly T[]>;
   retry: () => unknown;
   limit?: number;
-  empty: string;
+  empty?: string;
   getKey: (item: T) => string;
   children: (item: T) => ReactNode;
 }) {
@@ -39,12 +39,16 @@ export function TaskPanel<T>({
   const compact = collapsible && state.status === "ready" && !state.refreshError;
   const canExpand = compact && state.data.length > 0;
   const waiting = collapsible && state.status === "loading";
-  const showList = !waiting && (!compact || (canExpand && expanded));
+  const showList =
+    !(state.status === "ready" && !state.data.length && !state.refreshError && !empty) &&
+    !waiting &&
+    (!compact || (canExpand && expanded));
   return (
     <Panel
       stack="compact"
-      surface={collapsible ? "card" : "default"}
+      surface="card"
       className={collapsible ? "overview-priority" : undefined}
+      data-resolved={(compact && !canExpand) || undefined}
       aria-busy={waiting || undefined}
     >
       <PanelHeader
@@ -66,7 +70,7 @@ export function TaskPanel<T>({
           )
         }
         description={description}
-        actionLayout="inline"
+        actionLayout={collapsible ? "wrap" : "inline"}
         actions={<SectionLink href={href}>{linkLabel}</SectionLink>}
       />
       <div hidden={!showList} id={listId}>

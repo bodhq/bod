@@ -6,6 +6,8 @@ import { ExcusePanel } from "../components/ExcuseTasks";
 import { PendingSchoolSummary } from "../components/Metrics";
 import { OverviewList, PendingOverviewRow } from "../components/OverviewList";
 import { PersonalDayPlaceholder } from "../components/PersonalDayPlaceholder";
+import { PendingSetup } from "../components/SchoolSetup";
+import { SchoolAccess, SchoolShortcuts } from "../components/SchoolStart";
 import { WeekPlaceholder } from "../components/WeekChart";
 import { useOverview } from "../hooks/useOverview";
 import { OverviewColumns, OverviewLayout } from "./OverviewLayout";
@@ -18,14 +20,19 @@ export function OverviewLoading() {
     <PendingPanel title={t(model.parent ? "work.account" : "work.title")} />
   );
   return (
-    <OverviewLayout model={model} loading>
-      {model.canDecide && (
-        <ExcusePanel
-          state={{ status: "loading" }}
-          retry={() => undefined}
-          collapsible={view !== "tasks"}
-        />
-      )}
+    <OverviewLayout
+      model={model}
+      loading
+      priority={
+        model.canDecide && (
+          <ExcusePanel
+            state={{ status: "loading" }}
+            retry={() => undefined}
+            collapsible={view !== "tasks"}
+          />
+        )
+      }
+    >
       {view === "personal" ? (
         <PersonalDayPlaceholder display={model} side={tasks} />
       ) : view === "agendas" ? (
@@ -36,9 +43,10 @@ export function OverviewLoading() {
         <OverviewColumns
           main={
             <>
+              {model.setupFirst && (model.needsSchoolAccess ? <SchoolAccess /> : <PendingSetup />)}
               {day && <DaySchedule title={t("day.title")} state={{ status: "loading" }} />}
               {model.schoolWeek && (
-                <Panel stack="compact">
+                <Panel surface="card" stack="compact">
                   <PanelHeader title={t("week.title")} description={<Skeleton variant="value" />} />
                   <WeekPlaceholder chart />
                 </Panel>
@@ -49,12 +57,12 @@ export function OverviewLoading() {
           }
           side={
             <>
+              {view === "teacher" && model.records && <PendingPanel title={t("tasks.records")} />}
               {tasks}
-              {view === "teacher" && model.records && !day && (
-                <PendingPanel title={t("tasks.records")} />
-              )}
+              {model.needsSchoolAccess && <SchoolShortcuts />}
               {model.summary && <PendingSchoolSummary />}
-              {model.sizes && <PendingPanel title={t("school.classSizes")} />}
+              {model.hasSchoolRecords && !model.setupFirst && <PendingSetup />}
+              {model.sizes && !model.summary && <PendingPanel title={t("school.classSizes")} />}
             </>
           }
         />
@@ -65,7 +73,7 @@ export function OverviewLoading() {
 
 function PendingPanel({ title }: { title: string }) {
   return (
-    <Panel stack="compact">
+    <Panel surface="card" stack="compact">
       <PanelHeader title={title} />
       <OverviewList aria-hidden="true">
         <PendingOverviewRow />

@@ -4,6 +4,7 @@ import { DateText, queryContent, schoolDay, useTranslation } from "@bod/core";
 
 import { useModuleLink } from "../../hooks/useModuleLink";
 import { useOverviewApis } from "../api";
+import { LessonAttendance } from "./LessonAttendance";
 import { OverviewLink } from "./OverviewList";
 import { SignedProgress } from "./SignedProgress";
 import { TaskPanel } from "./TaskPanel";
@@ -22,30 +23,28 @@ export function JournalPanel({
   const { t } = useTranslation("overview");
   const { classbook } = useOverviewApis();
   if (!classbook) return null;
+  const signed = records.filter((entry) => entry.status === "signed");
   const drafts = records
     .filter((entry) => entry.status === "draft")
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   return (
     <TaskPanel
       title={t("tasks.records")}
-      description={
-        drafts.length ? t("tasks.pending", { count: drafts.length }) : t("attendance.month")
-      }
+      description={drafts.length ? t("tasks.pending", { count: drafts.length }) : undefined}
       summary={
         lessons.isSuccess &&
         records.length > 0 && (
-          <SignedProgress
-            period="month"
-            signed={records.filter((entry) => entry.status === "signed").length}
-            total={records.length}
-          />
+          <>
+            <SignedProgress period="month" signed={signed.length} total={records.length} />
+            <LessonAttendance lessons={signed} />
+          </>
         )
       }
       href={link("classbook", "view=lessons")}
       linkLabel={t("tasks.journal")}
       state={queryContent(lessons, () => drafts)}
       retry={lessons.refetch}
-      empty={t(records.length ? "tasks.emptyLessons" : "tasks.noRecords")}
+      empty={records.length ? undefined : t("tasks.noRecords")}
       getKey={(entry) => entry.id}
     >
       {(entry) => (

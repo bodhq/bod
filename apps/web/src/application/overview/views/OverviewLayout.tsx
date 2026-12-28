@@ -1,6 +1,6 @@
 import type { OverviewModel } from "../hooks/useOverview";
 
-import { CustomizeButton, ModuleLayout, NavigationLink, useTranslation } from "@bod/core";
+import { ModuleLayout, NavigationLink, useTranslation } from "@bod/core";
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 
 import { OverviewHeader } from "../components/OverviewHeader";
@@ -12,10 +12,12 @@ const LayoutContext = createContext({ stacked: false, sideFirst: false });
 // pro spolecny ram prehledu role, obsah rozdel pres OverviewColumns.
 export function OverviewLayout({
   children,
+  priority,
   model,
   loading,
 }: {
   children: ReactNode;
+  priority?: ReactNode;
   model: OverviewModel;
   loading?: boolean;
 }) {
@@ -26,30 +28,27 @@ export function OverviewLayout({
   const { layout, sideFirst, compact, glass } = model.preferences.values;
   return (
     <ModuleLayout title={t("nav.overview")} variant="wide" className="overview">
-      <OverviewHeader compact={compact} glass={glass}>
-        <div className="page-actions">
-          <CustomizeButton
-            iconOnly
-            ref={trigger}
-            expanded={editing}
-            disabled={loading}
-            onClick={() => setEditing(!editing)}
-          >
-            {overview(editing ? "settings.done" : "settings.edit")}
-          </CustomizeButton>
-        </div>
-      </OverviewHeader>
-      {model.pinned.length > 0 && (
-        <div className="page-actions">
-          {" "}
-          {model.pinned.map(({ id, href, title, icon: Icon }) => (
-            <NavigationLink key={id} href={href}>
-              <Icon aria-hidden="true" size={16} />
-              {title}
-            </NavigationLink>
-          ))}
-        </div>
-      )}
+      <div className="overview-opening">
+        <OverviewHeader
+          compact={compact}
+          glass={glass}
+          trigger={trigger}
+          editing={editing}
+          loading={loading}
+          onToggle={() => setEditing((current) => !current)}
+        />
+        {priority}
+        {model.pinned.length > 0 && (
+          <nav aria-label={overview("settings.pins")} className="page-actions overview-pinned">
+            {model.pinned.map(({ id, href, title, icon: Icon }) => (
+              <NavigationLink key={id} href={href}>
+                <Icon aria-hidden="true" size={16} />
+                {title}
+              </NavigationLink>
+            ))}
+          </nav>
+        )}
+      </div>
       {editing && (
         <OverviewSettings
           model={model}

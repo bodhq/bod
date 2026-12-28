@@ -33,7 +33,7 @@ export function PersonalDayPlaceholder({
           <>
             {!display.parent && side}
             {display.attendance && (
-              <Panel stack="compact" aria-busy="true">
+              <Panel surface="card" stack="compact" aria-busy="true">
                 <PanelHeader title={t("attendance.title")} description={t("attendance.month")} />
                 <AttendancePlaceholder />
               </Panel>

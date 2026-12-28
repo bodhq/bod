@@ -5,6 +5,7 @@ import type { OverviewWeek } from "../hooks/useWeek";
 
 import {
   AsyncList,
+  Badge,
   DisclosureButton,
   dateLabel,
   ErrorState,
@@ -12,9 +13,11 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  ProgressMeter,
   Skeleton,
   Stack,
   schoolDay,
+  TimelineMarker,
   timeLabel,
   useTranslation,
   ValueText,
@@ -68,7 +71,7 @@ export function DaySchedule({
       : undefined;
   const showHours = !issue && lessons.length > 0;
   return (
-    <Panel className="ui-stack overview-day" data-compact>
+    <Panel surface="card" className="ui-stack overview-day" data-compact>
       <PanelHeader
         title={title}
         description={
@@ -77,7 +80,14 @@ export function DaySchedule({
           ) : date || showHours ? (
             <span className="overview-day-caption">
               {date && <span>{date}</span>}
-              {showHours && <SchoolHours lessons={lessons} />}
+              {showHours && (
+                <SchoolHours
+                  lessons={lessons}
+                  now={
+                    isToday && state.status === "ready" && state.refreshError == null ? now : null
+                  }
+                />
+              )}
             </span>
           ) : undefined
         }
@@ -169,12 +179,32 @@ function DayLessons({
           {(item) => {
             if (item.status === "loading")
               return (
-                <ScheduleRow leading={<Skeleton />} title={<Skeleton />} detail={<Skeleton />} />
+                <ScheduleRow
+                  leading={
+                    <>
+                      <Skeleton />
+                      <Skeleton />
+                    </>
+                  }
+                  marker={<TimelineMarker />}
+                  title={<Skeleton />}
+                  detail={<Skeleton />}
+                />
               );
             const lesson = item.data;
             const inProgress = current(lesson);
+            const upcoming = next === lesson.starts;
+            const elapsed = inProgress && now != null ? now - Date.parse(lesson.starts) : null;
+            const duration = Date.parse(lesson.ends) - Date.parse(lesson.starts);
             return (
               <ScheduleRow
+                marker={
+                  <TimelineMarker
+                    progress={
+                      elapsed != null && duration > elapsed ? elapsed / duration : undefined
+                    }
+                  />
+                }
                 leading={
                   <>
                     <time dateTime={lesson.starts}>{timeLabel(lesson.starts)}</time>
@@ -200,22 +230,52 @@ function DayLessons({
                 }
                 title={lesson.title}
                 current={inProgress}
-                upcoming={next === lesson.starts}
+                upcoming={upcoming}
+                phase={
+                  (inProgress || upcoming) && (
+                    <span className="overview-phase">
+                      <span>{t(inProgress ? "day.current" : "day.next")}</span>
+                      {elapsed != null && duration > elapsed && (
+                        <span>
+                          {t("day.remaining", { count: Math.ceil((duration - elapsed) / 60000) })}
+                        </span>
+                      )}
+                    </span>
+                  )
+                }
+                progress={
+                  elapsed != null &&
+                  duration > elapsed && (
+                    <ProgressMeter
+                      label={t("day.elapsed", { subject: lesson.title })}
+                      value={elapsed}
+                      max={duration}
+                    />
+                  )
+                }
                 detail={
                   <>
-                    {lesson.person && <span>{lesson.person}</span>}
                     {lesson.room && (
                       <span className="overview-room">
                         <span className="sr-only">{t("day.room", { room: lesson.room })}</span>
                         <span aria-hidden="true">{lesson.room}</span>
                       </span>
                     )}
-                    {inProgress && <ValueText emphasis>{t("day.current")}</ValueText>}
-                    {next === lesson.starts && <ValueText emphasis>{t("day.next")}</ValueText>}
-                    {lesson.extra && <ValueText tone="info">{t("day.extra")}</ValueText>}
-                    {lesson.changed && <ValueText tone="info">{t("day.changed")}</ValueText>}
+                    {lesson.person && <span>{lesson.person}</span>}
+                    {lesson.extra && (
+                      <Badge variant="plain" kind="status" tone="info">
+                        {t("day.extra")}
+                      </Badge>
+                    )}
+                    {lesson.changed && (
+                      <Badge variant="plain" kind="status" tone="info">
+                        {t("day.changed")}
+                      </Badge>
+                    )}
                     {lesson.recordStatus && (
-                      <ValueText>{t(`day.record.${lesson.recordStatus}`)}</ValueText>
+                      <Badge variant="plain" kind="status">
+                        {t(`day.record.${lesson.recordStatus}`)}
+                      </Badge>
                     )}
                   </>
                 }

@@ -112,6 +112,8 @@ export function useOverview() {
     drafts,
     summary: visible("summary"),
     sizes: visible("sizes"),
+    setupFirst: hasSchoolRecords && (!schoolStats || (!week && !hasSchoolTasks)),
+    needsSchoolAccess: hasSchoolRecords && !schoolStats,
     hasSchoolRecords,
     hasSchoolTasks,
   };

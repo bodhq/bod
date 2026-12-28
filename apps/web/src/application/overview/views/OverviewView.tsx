@@ -8,6 +8,7 @@ import { Deadlines } from "../components/Deadlines";
 import { ExcuseTasks } from "../components/ExcuseTasks";
 import { PersonalDay } from "../components/PersonalDay";
 import { SchoolSetup, SchoolSummary } from "../components/SchoolSetup";
+import { SchoolAccess, SchoolShortcuts } from "../components/SchoolStart";
 import { SchoolTasks } from "../components/SchoolTasks";
 import { SchoolWeek } from "../components/SchoolWeek";
 import { TeacherDay } from "../components/TeacherDay";
@@ -21,8 +22,10 @@ export default function OverviewView() {
   const school = view === "school";
   const side = deadlines && <Deadlines parent={parent} hideEmpty={(teacher && day) || school} />;
   return (
-    <OverviewLayout model={model}>
-      {canDecide && <ExcuseTasks collapsible={view !== "tasks"} />}
+    <OverviewLayout
+      model={model}
+      priority={canDecide && <ExcuseTasks collapsible={view !== "tasks"} />}
+    >
       {view === "personal" ? (
         <PersonalDay side={side} display={model} />
       ) : view === "teacher" ? (
@@ -47,12 +50,18 @@ function SchoolDashboard({ model, side }: { model: OverviewModel; side: ReactNod
       can("school.manage") &&
       resources.some((item) => item.id === "school_years"),
   );
-  const preparation = hasSchoolRecords && <SchoolSetup model={setup} />;
+  const starting = model.needsSchoolAccess || setup.needsFirstYear || !!setup.error;
+  const leadWithSetup = model.setupFirst || setup.needsFirstYear;
+  const preparation = model.needsSchoolAccess ? (
+    <SchoolAccess />
+  ) : (
+    hasSchoolRecords && <SchoolSetup model={setup} />
+  );
   return (
     <OverviewColumns
       main={
         <>
-          {setup.needsFirstYear && preparation}
+          {leadWithSetup && preparation}
           {schoolWeek && <SchoolWeek />}
           {hasSchoolTasks && <SchoolTasks display={model} />}
         </>
@@ -60,9 +69,9 @@ function SchoolDashboard({ model, side }: { model: OverviewModel; side: ReactNod
       side={
         <>
           {side}
-          {model.summary && <SchoolSummary model={setup} />}
-          {model.sizes && <ClassSizes model={setup} />}
-          {!setup.needsFirstYear && preparation}
+          {model.summary && <SchoolSummary model={setup} sizes={model.sizes} />}
+          {model.sizes && !model.summary && <ClassSizes model={setup} standalone />}
+          {starting ? <SchoolShortcuts /> : !leadWithSetup && preparation}
         </>
       }
     />

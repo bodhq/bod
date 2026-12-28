@@ -102,6 +102,7 @@ export function useTeacherDay(showDay: boolean) {
       counts: journals.map((item) => item.pages.length),
     },
     scheduleTitle: teachingDayTitle(scheduleDay, day),
+    entriesById: new Map(entries.map((entry) => [entry.id, entry])),
     records,
   };
 }

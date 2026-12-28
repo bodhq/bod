@@ -5,7 +5,7 @@ import { EmptyState, NavList, Panel, PanelHeader, useTranslation } from "@bod/co
 export function AvailableAgendas({ model }: { model: OverviewModel }) {
   const { t } = useTranslation("overview");
   return (
-    <Panel stack>
+    <Panel surface="card" stack="compact">
       <PanelHeader title={t("account.agendas")} />
       {model.links.length ? (
         <NavList ariaLabel={t("account.agendas")} items={model.links} />
