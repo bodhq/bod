@@ -327,3 +327,11 @@ python -m server.scripts.check_log_delivery \
 ```
 
 `EXPORT_TIME` je společný čas uzávěrky v ISO 8601 s časovým posunem. `APPROVED_HOURS` je schválená maximální doba uchování ve sběrači v celých hodinách. Kontrola používá čas původní události a vypisuje pouze počty. Prázdný vzorek ani záznamy testovací sondy neprojdou. `sample_matches` vyjadřuje shodu v předložených výpisech. Pro přejímku přiložte i účinnou konfiguraci uchování, rozsah exportu, seznam příjemců a oprávněných rolí a důkaz o odstranění po uplynutí lhůty pro indexy, repliky a archivy. U každé vrstvy zaznamenejte vlastníka a schválené výjimky.
+
+### Bod 4 · Kontrola tříd a školních roků po obnově
+
+Od revize `dfb733b5` počítá `server.scripts.check_restore` otisky ze všech sloupců každé tabulky uvedené v manifestu instalovaného modulu Škola. Do protokolu ukládá jeden otisk za tabulku. Ověření na PostgreSQL 16.16 prošlo pro samotné jádro, jádro se Školou i úplnou instalaci. V úplné instalaci se počet otisků zvýšil z 91 na 105 při 183 kontrolovaných počtech řádků.
+
+**Před zálohou vytvořte nový výchozí protokol na zdroji.** Zdroj i obnovenou kopii kontrolujte stejnou verzí nástroje a se stejnou sadou modulů. Protokol z `00cb0803` postrádá 14 otisků. I při nezměněných datech proto nová kontrola proti němu skončí kódem 1. Pokud máte pouze starší protokol, nelze z něj zpětně doložit shodu nově zahrnutých údajů.
+
+Po `pg_dump -Fc` a `pg_restore` do druhé databáze vrátilo `--compare` pro nezměněnou kopii kód 0. Při odebrání třídního učitele nebo přejmenování třídy označilo v `changed_links` tabulku `classes`. Při změně názvu nebo konce školního roku označilo `school_years`. Každý zásah skončil kódem 1 s prázdným `changed_counts`. Současnou změnu obou tabulek nástroj ohlásil v jednom výsledku.
