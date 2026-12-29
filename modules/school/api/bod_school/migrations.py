@@ -684,3 +684,38 @@ def personnel(connection: Connection) -> None:
 
 
 UPGRADES += (personnel,)
+
+
+def concurrent_studies(connection: Connection) -> None:
+    # A named field is a single point. An unspecified field overlaps every field.
+    connection.execute(
+        text("""DO $$ BEGIN
+        IF to_regtype('bod_study_field_range') IS NULL THEN
+            CREATE TYPE bod_study_field_range AS RANGE (subtype = uuid);
+        END IF;
+    END $$""")
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE class_enrollments DROP CONSTRAINT "
+            "IF EXISTS ex_student_enrollment"
+        )
+    )
+    exclusion(
+        connection,
+        "class_enrollments",
+        "ex_student_enrollment",
+        "student_id WITH =, "
+        "bod_study_field_range(study_field_id, study_field_id, '[]') WITH &&, "
+        "daterange(valid_from, valid_to, '[)') WITH &&",
+    )
+    exclusion(
+        connection,
+        "class_enrollments",
+        "ex_student_class",
+        "student_id WITH =, class_id WITH =, "
+        "daterange(valid_from, valid_to, '[)') WITH &&",
+    )
+
+
+UPGRADES += (concurrent_studies,)

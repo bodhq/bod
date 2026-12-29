@@ -26,6 +26,9 @@ class ClassTransition(DomainInput):
 
 
 class StudentDestination(DomainInput):
+    source_class_id: UUID | None = Field(
+        default=None, description="Povinné u žáka s více převáděnými studii."
+    )
     target_class_id: UUID | None = None
     student_id: UUID
     target_class_name: str | None = Field(
@@ -85,6 +88,7 @@ class RolloverRequest(DomainInput):
 
 
 class RolloverStudent(DomainRead):
+    study_field_id: UUID | None = None
     student_id: UUID
     source_class_id: UUID
     target_class_name: str | None
@@ -299,12 +303,17 @@ def projected_students(
             ),
             "Cílová třída již existuje.",
         )
-    require(
-        len({s.student_id for s in payload.student_destinations})
-        == len(payload.student_destinations),
-        "Žák má více výjimek.",
-    )
-    overrides = {}
+    included = set(defaults) | graduates
+    rows = [
+        e
+        for e in current.repo.rows("class_enrollments")
+        if e["class_id"] in included
+        and active_on(e, source["ends_on"] - timedelta(days=1))
+    ]
+    sources: dict[UUID, set[UUID]] = {}
+    for row in rows:
+        sources.setdefault(row["student_id"], set()).add(row["class_id"])
+    overrides: dict[tuple[UUID, UUID], str | None] = {}
     for student in payload.student_destinations:
         name = student.target_class_name
         if student.target_class_id:
@@ -320,21 +329,31 @@ def projected_students(
                 reason="rollover_student_target_conflict",
             )
             name = resolved
-        overrides[student.student_id] = name
-    rows = [
-        e
-        for e in current.repo.rows("class_enrollments")
-        if e["class_id"] in (set(defaults) | graduates)
-        and active_on(e, source["ends_on"] - timedelta(days=1))
-    ]
-    require(
-        set(overrides) <= {r["student_id"] for r in rows},
-        "Výjimka obsahuje žáka mimo přecházející třídy.",
-    )
+        choices = sources.get(student.student_id, set())
+        require(
+            student.source_class_id in choices
+            if student.source_class_id
+            else len(choices) == 1,
+            "Výjimka musí určit právě jednu zdrojovou třídu žáka.",
+            reason="rollover_student_source_invalid",
+        )
+        key = (student.student_id, student.source_class_id or next(iter(choices)))
+        require(key not in overrides, "Žák má více výjimek pro stejné studium.")
+        overrides[key] = name
+    assigned: set[tuple[UUID, str]] = set()
     targets = {c.target_name for c in payload.classes}
     result = []
     for row in rows:
-        destination = overrides.get(row["student_id"], defaults.get(row["class_id"]))
+        destination = overrides.get(
+            (row["student_id"], row["class_id"]), defaults.get(row["class_id"])
+        )
+        if destination is not None:
+            require(
+                (row["student_id"], destination) not in assigned,
+                "Souběžná studia žáka nelze sloučit do jedné třídy.",
+                reason="rollover_duplicate_student_target",
+            )
+            assigned.add((row["student_id"], destination))
         require(
             destination is None or destination in targets,
             "Cíl žáka není mezi navrženými třídami.",
@@ -343,6 +362,7 @@ def projected_students(
             RolloverStudent(
                 student_id=row["student_id"],
                 source_class_id=row["class_id"],
+                study_field_id=row["study_field_id"],
                 target_class_name=destination,
                 graduated=destination is None,
             )
@@ -409,14 +429,14 @@ def apply_rollover(
         if transition.default_for_source:
             class_map[transition.source_class_id] = entity.id
     enrollments = {
-        r["student_id"]: r
+        (r["student_id"], r["class_id"]): r
         for r in current.repo.rows("class_enrollments")
         if r["class_id"] in (set(class_map) | set(request.graduate_class_ids))
         and active_on(r, source["ends_on"] - timedelta(days=1))
     }
     moving = {p.student_id for p in projected if not p.graduated}
     for student in projected:
-        old = enrollments[student.student_id]
+        old = enrollments[student.student_id, student.source_class_id]
         if old["valid_to"] is None:
             # starsi otevrene zarazeni uzavreme hranici jeho skolniho roku
             enrollment_service = SchoolDomainService(
@@ -437,7 +457,7 @@ def apply_rollover(
             "class_enrollments",
             ClassEnrollments,
             {
-                "id": uuid5(plan_id, "enrollment:" + str(student.student_id)),
+                "id": uuid5(plan_id, "enrollment:" + str(old["id"])),
                 "student_id": student.student_id,
                 "class_id": class_ids[str(student.target_class_name)],
                 "valid_from": target["starts_on"],
