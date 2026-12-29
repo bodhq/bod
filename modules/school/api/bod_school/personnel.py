@@ -93,6 +93,12 @@ class ExportSummary(DomainInput):
     expected_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class ExportPreview(DomainRead):
+    organization_id: UUID
+    as_of: date
+    revision: str
+
+
 class CompareSummary(ExportSummary):
     organization: Totals
     workplaces: dict[UUID, Totals] = Field(max_length=1000)
@@ -116,7 +122,17 @@ def checked_summary(repo: DomainRepository, payload: ExportSummary) -> Summary:
 def compare(repo: DomainRepository, payload: CompareSummary) -> Comparison:
     # Alternative totals are never merged with school records.
     local = checked_summary(repo, payload)
+    return compare_totals(
+        local.organization, local.workplaces, payload.organization, payload.workplaces
+    )
 
+
+def compare_totals(
+    organization: Totals,
+    workplaces: dict[UUID, Totals],
+    alternative: Totals,
+    sites: dict[UUID, Totals],
+) -> Comparison:
     def differences(left: Totals, right: Totals) -> list[str]:
         return [
             name
@@ -124,13 +140,13 @@ def compare(repo: DomainRepository, payload: CompareSummary) -> Comparison:
             if getattr(left, name) != getattr(right, name)
         ]
 
-    org = differences(local.organization, payload.organization)
-    expected = local.workplaces.keys()
-    provided = payload.workplaces.keys()
+    org = differences(organization, alternative)
+    expected = workplaces.keys()
+    provided = sites.keys()
     changed = {
         key: diff
         for key in sorted(expected & provided)
-        if (diff := differences(local.workplaces[key], payload.workplaces[key]))
+        if (diff := differences(workplaces[key], sites[key]))
     }
     return Comparison(
         matches=not org and not changed and expected == provided,
@@ -207,7 +223,11 @@ def save(
 
 
 def active(
-    repo: DomainRepository, organization_id: UUID, as_of: date
+    repo: DomainRepository,
+    organization_id: UUID,
+    as_of: date,
+    *,
+    until: date | None = None,
 ) -> list[dict[str, Any]]:
     repo.one("registry_organizations", id=organization_id)
     records = repo.table("school_employments")
@@ -216,7 +236,9 @@ def active(
         select(records)
         .where(
             records.c.organization_id == organization_id,
-            records.c.valid_from <= as_of,
+            records.c.valid_from < until
+            if until is not None
+            else records.c.valid_from <= as_of,
             (records.c.valid_to.is_(None)) | (records.c.valid_to > as_of),
             ~select(newer.c.id).where(newer.c.corrects_id == records.c.id).exists(),
         )
@@ -239,13 +261,17 @@ def totals(rows: list[dict[str, Any]]) -> Totals:
 
 def summarize(repo: DomainRepository, organization_id: UUID, as_of: date) -> Summary:
     rows = active(repo, organization_id, as_of)
-    workplaces: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
-    for row in rows:
-        workplaces[row["workplace_id"]].append(row)
     return Summary(
         organization_id=organization_id,
         as_of=as_of,
         revision=digest([organization_id, as_of, [revision(r) for r in rows]]),
         organization=totals(rows),
-        workplaces={k: totals(v) for k, v in workplaces.items()},
+        workplaces=workplace_totals(rows),
     )
+
+
+def workplace_totals(rows: list[dict[str, Any]]) -> dict[UUID, Totals]:
+    workplaces: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        workplaces[row["workplace_id"]].append(row)
+    return {k: totals(v) for k, v in workplaces.items()}

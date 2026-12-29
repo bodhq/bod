@@ -16,6 +16,7 @@ from ..personnel import (
     Comparison,
     EmploymentRead,
     EmploymentWrite,
+    ExportPreview,
     ExportSummary,
     Summary,
     TeachingCapacity,
@@ -27,6 +28,13 @@ from ..personnel import (
     save,
     summarize,
     view,
+)
+from ..personnel_periods import (
+    ComparePeriods,
+    PeriodComparison,
+    PeriodSummary,
+    compare_periods,
+    summarize_period,
 )
 
 router = domain_router("/school/personnel", "school personnel")
@@ -144,6 +152,22 @@ def summary(
     )
 
 
+@router.get("/summary/export-preview", response_model=ExportPreview)
+def export_preview(
+    organization_id: UUID, as_of: date, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    current = service(session, "school_employments", Employment, "personnel.export")
+    return current.transaction(
+        actor,
+        "personnel.export",
+        lambda _: ExportPreview(
+            organization_id=organization_id,
+            as_of=as_of,
+            revision=summarize(current.repo, organization_id, as_of).revision,
+        ),
+    )
+
+
 @router.post("/summary/export", response_model=Summary)
 def export_summary(
     payload: ExportSummary, actor: CurrentContextDep, session: SessionDep
@@ -171,4 +195,30 @@ def compare_summary(
     current = service(session, "school_employments", Employment, "personnel.read")
     return current.transaction(
         actor, "personnel.read", lambda _: compare(current.repo, payload)
+    )
+
+
+@router.get("/summary/period", response_model=PeriodSummary)
+def period_summary(
+    organization_id: UUID,
+    valid_from: date,
+    valid_to: date,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = service(session, "school_employments", Employment, "personnel.read")
+    return current.transaction(
+        actor,
+        "personnel.read",
+        lambda _: summarize_period(current.repo, organization_id, valid_from, valid_to),
+    )
+
+
+@router.post("/summary/period/compare", response_model=PeriodComparison)
+def period_comparison(
+    payload: ComparePeriods, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    current = service(session, "school_employments", Employment, "personnel.read")
+    return current.transaction(
+        actor, "personnel.read", lambda _: compare_periods(current.repo, payload)
     )

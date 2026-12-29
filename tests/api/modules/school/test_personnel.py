@@ -283,3 +283,116 @@ def test_role_change_serializes_with_personnel_export(staff, engine, monkeypatch
         db.commit()
     assert hr.post(url, json=payload).status_code == 403
     assert calls == [preview["revision"]]
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_independent_export_and_period_reconciliation(staff, clients, engine):
+    hr, values, site = staff
+    exporter = clients("personnel_exporter", {"personnel.export"})
+    reader = clients("personnel_reader", {"personnel.read"})
+    original = post(hr, "school/personnel/employments", command(**values))
+    post(
+        hr,
+        "school/personnel/employments",
+        command(
+            **(
+                values
+                | dict(
+                    reference="second",
+                    workplace_id=site,
+                    valid_from="2026-10-01",
+                    valid_to="2026-11-01",
+                )
+            )
+        ),
+    )
+    url = BASE + "/summary"
+    day = dict(organization_id=values["organization_id"], as_of=values["valid_from"])
+    assert exporter.get(url, params=day).status_code == 403
+    assert reader.get(url + "/export-preview", params=day).status_code == 403
+    token = exporter.get(url + "/export-preview", params=day).json()
+    assert set(token) == {"revision", *day}
+    export = day | dict(expected_revision=token["revision"])
+    assert (
+        exporter.post(url + "/export", json=export).json()
+        == reader.get(url, params=day).json()
+    )
+    period = url + "/period"
+    query = dict(
+        organization_id=values["organization_id"],
+        valid_from="2026-08-01",
+        valid_to="2026-12-01",
+    )
+    assert exporter.get(period, params=query).status_code == 403
+    assert (
+        reader.get(
+            period, params=query | dict(valid_to=query["valid_from"])
+        ).status_code
+        == 422
+    )
+    result = reader.get(period, params=query)
+    assert result.status_code == 200, result.text
+    preview = result.json()
+    periods = preview["periods"]
+    assert [row["organization"]["relationships"] for row in periods] == [0, 1, 2, 1]
+    assert [row["organization"]["people"] for row in periods] == [0, 1, 1, 1]
+
+    def compare(rows, client=reader):
+        return client.post(
+            period + "/compare",
+            json=query | dict(expected_revision=preview["revision"], periods=rows),
+        )
+
+    assert compare(periods, exporter).status_code == 403
+    assert compare(periods).json() == dict(matches=True, differences=[])
+    assert compare(periods + [periods[-1]]).status_code == 422
+    assert compare([periods[0] | dict(valid_from="2026-07-31")]).status_code == 422
+    assert compare(periods[1:]).json()["differences"][0]["missing_period"]
+    gap = compare(
+        [*periods[:2], periods[2] | dict(valid_from="2026-10-02"), periods[3]]
+    ).json()
+    assert gap["differences"] == [
+        dict(
+            valid_from="2026-10-01",
+            valid_to="2026-10-02",
+            missing_period=True,
+            differences=None,
+        )
+    ]
+    alternative = periods[2] | dict(
+        organization=periods[2]["organization"]
+        | dict(amounts={"hours_per_week": "0.5"}),
+        workplaces=periods[1]["workplaces"],
+    )
+    mismatch = compare([*periods[:2], alternative, periods[3]]).json()
+    assert not mismatch["matches"]
+    diff = mismatch["differences"][0]["differences"]
+    assert diff["organization_fields"] == ["amounts"] and diff[
+        "missing_workplaces"
+    ] == [site]
+    # One external interval may span several internal changes.
+    single = periods[1] | dict(valid_to=query["valid_to"])
+    changed = compare([periods[0], single]).json()["differences"]
+    assert [(row["valid_from"], row["valid_to"]) for row in changed] == [
+        ("2026-10-01", "2026-11-01")
+    ]
+    post(
+        hr,
+        "school/personnel/employments",
+        command(
+            **values,
+            corrects_id=original["id"],
+            expected_revision=original["revision"],
+            correction_reason="Oprava zdroje",
+        ),
+    )
+    assert compare(periods).status_code == 409
+    assert exporter.post(url + "/export", json=export).status_code == 409
+    with Session(engine) as db:
+        db.delete(db.get(RolePermission, ("personnel_exporter", "personnel.export")))
+        db.commit()
+    assert exporter.get(url + "/export-preview", params=day).status_code == 403
