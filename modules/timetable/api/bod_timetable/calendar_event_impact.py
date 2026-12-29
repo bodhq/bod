@@ -45,7 +45,11 @@ def before_event_change(
             targets is None
             or {str(value) for value in targets} == set(old["target_group_ids"])
         )
-        and proposed.get("audience_revision") is None,
+        and proposed.get("audience_revision") is None
+        and (
+            proposed.get("teaching") is None
+            or jsonable_encoder(proposed["teaching"]) == old.get("teaching")
+        ),
         "Před změnou dotčené akce nejprve odvolejte její dopad do výuky.",
         reason="calendar_teaching_impact_active",
         context={"event_id": str(old["id"])},
@@ -114,6 +118,9 @@ class CalendarEventLessonImpact(DomainRead):
     subject_id: UUID
     teacher_id: UUID
     room_id: UUID | None
+    class_id: UUID | None = None
+    escort_conflict: bool = False
+    room_conflict: bool = False
     directly_targeted_group: bool
     disposition: Literal["keep", "cancel"] = "keep"
     unaffected_student_count: int = 0
@@ -137,6 +144,9 @@ class CalendarEventExtraLessonImpact(DomainRead):
     subject_id: UUID
     teacher_id: UUID
     room_id: UUID | None
+    class_id: UUID | None = None
+    escort_conflict: bool = False
+    room_conflict: bool = False
     directly_targeted_group: bool
     disposition: Literal["keep", "cancel"] = "keep"
     unaffected_student_count: int = 0
@@ -162,7 +172,28 @@ class SelectedEventLesson(DomainInput):
     scheduled_date: date
 
 
+class SourceLesson(DomainRead):
+    timetable_version_id: UUID
+    timetable_entry_id: UUID
+    scheduled_date: date
+    starts_at: datetime
+    ends_at: datetime
+    group_id: UUID
+    subject_id: UUID
+    teacher_id: UUID
+    room_id: UUID | None
+
+
 class CalendarEventTeachingImpact(DomainRead):
+    teaching_mode: str | None = None
+    activity: str | None = None
+    institution_id: UUID | None = None
+    workplace_id: UUID | None = None
+    escort_ids: list[UUID] = Field(default_factory=list)
+    room_ids: list[UUID] = Field(default_factory=list)
+    source_date: date | None = None
+    source_total: int = 0
+    source_lessons: list[SourceLesson] = Field(default_factory=list)
     target_scope: Literal["base_event", "occurrence"]
     occurrence_id: UUID | None = None
     event_title: str
@@ -178,9 +209,9 @@ class CalendarEventTeachingImpact(DomainRead):
     selected_extra_lesson_ids: list[UUID] = Field(default_factory=list)
     event_id: UUID
     impact_revision: str = Field(description="Otisk náhledu; není potvrzením změny.")
-    matching_scope: Literal["target_groups_and_their_students"] = (
-        "target_groups_and_their_students"
-    )
+    matching_scope: Literal[
+        "target_groups_and_their_students", "groups_students_and_resources"
+    ] = "target_groups_and_their_students"
     audience_basis: Literal["group_membership_on_lesson_date"] = (
         "group_membership_on_lesson_date"
     )
@@ -285,6 +316,9 @@ def calculate_impact(
         reason="calendar_teaching_impact_interval_invalid",
     )
     groups = {UUID(identity) for identity in event["target_group_ids"]}
+    context = event.get("teaching") or {}
+    escorts = {UUID(identity) for identity in context.get("escort_ids", [])}
+    event_rooms = {UUID(identity) for identity in context.get("room_ids", [])}
     group_rows = [
         current.repo.one("teaching_groups", id=identity) for identity in groups
     ]
@@ -301,6 +335,22 @@ def calculate_impact(
         and row["status"] in {"published", "archived"}
         and not row.get("is_fully_replaced", False)
     ]
+    source: list[SourceLesson] = []
+    if context.get("source_date"):
+        source_day = date.fromisoformat(context["source_date"])
+        source = [
+            SourceLesson.model_validate(row)
+            for row in resolved_lessons(
+                current.repo,
+                versions,
+                date_from=source_day,
+                date_to=source_day + timedelta(days=1),
+            )
+            if row["group_id"] in groups
+        ]
+        source.sort(
+            key=lambda lesson: (lesson.starts_at, str(lesson.timetable_entry_id))
+        )
     roster = RosterSnapshot(current.repo)
     audience_by_day: dict[date, set[UUID]] = {}
     groups_by_id = {row["id"]: row for row in current.repo.rows("teaching_groups")}
@@ -314,6 +364,9 @@ def calculate_impact(
         person = people[teacher_id]
         return {
             "group_name": groups_by_id[group_id]["name"],
+            "class_id": groups_by_id[group_id]["source_class_id"],
+            "escort_conflict": teacher_id in escorts,
+            "room_conflict": room_id in event_rooms,
             "subject_name": subjects[subject_id]["name"],
             "teacher_name": person["display_name"]
             or " ".join(filter(None, [person["first_name"], person["last_name"]]))
@@ -343,7 +396,12 @@ def calculate_impact(
                 )
             affected = row["students"] & audience_by_day[day]
             directly_targeted = row["group_id"] in groups
-            if not directly_targeted and not affected:
+            if not (
+                directly_targeted
+                or affected
+                or row["teacher_id"] in escorts
+                or row["room_id"] in event_rooms
+            ):
                 continue
             lessons.append(
                 CalendarEventLessonImpact(
@@ -388,7 +446,12 @@ def calculate_impact(
             )
         affected = row["students"] & audience_by_day[day]
         directly_targeted = row["group_id"] in groups
-        if directly_targeted or affected:
+        if (
+            directly_targeted
+            or affected
+            or row["teacher_id"] in escorts
+            or row["room_id"] in event_rooms
+        ):
             extras.append(
                 CalendarEventExtraLessonImpact(
                     **names(
@@ -501,7 +564,9 @@ def calculate_impact(
         fresh.permissions & {"reservations.use", "reservations.manage"}
     )
     if "reservations" in definitions and can_check_rooms:
-        rooms = {row.room_id for row in all_lessons if row.room_id is not None}
+        rooms = event_rooms | {
+            row.room_id for row in all_lessons if row.room_id is not None
+        }
         resources = {
             row["id"]: row["room_id"]
             for row in current.repo.rows("reservable_resources")
@@ -562,6 +627,8 @@ def calculate_impact(
                 "calendar_teaching_impact_classbook_conflict"
             )
     blockers = []
+    if context.get("mode") in {"information", "extra_day"}:
+        blockers.append("calendar_teaching_impact_no_cancellation")
     if event["status"] != "active":
         blockers.append(
             "calendar_occurrence_cancelled"
@@ -584,6 +651,7 @@ def calculate_impact(
     revision = digest(
         {
             "event": base_event,
+            "source": [row.model_dump(mode="json") for row in source],
             "actor": fresh.user.id,
             "substitutions": [dict(change) for change in substitutions],
             "permissions": sorted(fresh.permissions),
@@ -626,6 +694,18 @@ def calculate_impact(
         reservations=reservations,
         target_scope="occurrence" if occurrence_id else "base_event",
         occurrence_id=occurrence_id,
+        matching_scope="groups_students_and_resources"
+        if escorts or event_rooms
+        else "target_groups_and_their_students",
+        teaching_mode=context.get("mode"),
+        activity=context.get("activity"),
+        institution_id=context.get("institution_id"),
+        workplace_id=context.get("workplace_id"),
+        escort_ids=sorted(escorts, key=str),
+        room_ids=sorted(event_rooms, key=str),
+        source_date=context.get("source_date"),
+        source_total=len(source),
+        source_lessons=source[offset : offset + limit],
         event_title=event["title"],
         starts_at=event["starts_at"],
         ends_at=event["ends_at"],

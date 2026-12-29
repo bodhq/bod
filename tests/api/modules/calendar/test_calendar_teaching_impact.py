@@ -261,3 +261,89 @@ def test_partial_attendance_and_signed_classbook_protect_published_lesson(
     assert apply(full, updated["impact_revision"]).status_code == 422
     assert len(other.get(schedule).json()) == 1
     assert len(api.get("/api/v1/classbook/attendance-records").json()) == 1
+
+
+def test_information_cannot_cancel_and_saturday_only_previews_source(
+    api, teacher, student, monkeypatch
+):
+    monkeypatch.setattr(impact, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC))
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    events = "/api/v1/school-calendar/events"
+    command = {
+        "command_id": str(uuid4()),
+        "title": "Informace o exkurzi",
+        "starts_at": "2026-09-01T08:00:00+02:00",
+        "ends_at": "2026-09-01T09:00:00+02:00",
+        "target_group_ids": [data["group"]["id"]],
+        "teaching": {
+            "mode": "information",
+            "activity": "excursion",
+            "escort_ids": [str(teacher.actor_id)],
+        },
+    }
+    created = api.post(events, json=command)
+    assert created.status_code == 201, created.text
+    event = created.json()
+    assert "escort_ids" not in event["teaching"]
+    path = f"/api/v1/timetable/calendar-events/{event['id']}/teaching-impact"
+    preview = api.get(path).json()
+    assert preview["activity"] == "excursion"
+    assert preview["escort_ids"] == [str(teacher.actor_id)]
+    lesson = preview["lessons"][0]
+    assert lesson["escort_conflict"] and lesson["class_id"] == data["cls"]["id"]
+    assert (
+        "calendar_teaching_impact_no_cancellation" in preview["confirmation_blockers"]
+    )
+    response = api.post(
+        path + "/apply",
+        json={
+            "command_id": str(uuid4()),
+            "expected_impact_revision": preview["impact_revision"],
+            "lessons": [
+                {k: lesson[k] for k in ("timetable_entry_id", "scheduled_date")}
+            ],
+            "reason": "Informace",
+        },
+    )
+    assert response.status_code == 422, response.text
+    edited = api.patch(
+        f"{events}/{event['id']}",
+        json={
+            "command_id": str(uuid4()),
+            "expected_revision": event["revision"],
+            "title": "Nový název",
+            "starts_at": command["starts_at"],
+            "ends_at": command["ends_at"],
+        },
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["teaching"] == event["teaching"]
+    assert api.get(path).json()["escort_ids"] == [str(teacher.actor_id)]
+    saturday = command | {
+        "command_id": str(uuid4()),
+        "starts_at": "2026-09-05T08:00:00+02:00",
+        "ends_at": "2026-09-05T09:00:00+02:00",
+        "teaching": {"mode": "extra_day"},
+    }
+    assert api.post(events, json=saturday).status_code == 422
+    saturday["teaching"]["source_date"] = "2026-09-01"
+    result = api.post(events, json=saturday)
+    assert result.status_code == 201, result.text
+    target = f"/api/v1/timetable/calendar-events/{result.json()['id']}/teaching-impact"
+    projected = api.get(target).json()
+    assert projected["total"] == projected["extra_total"] == 0
+    assert projected["source_total"] == 1
+    source = projected["source_lessons"][0]
+    assert source["timetable_version_id"] == data["version"]["id"]
+    assert source["timetable_entry_id"] == lesson["timetable_entry_id"]
+    assert source["scheduled_date"] == "2026-09-01"
+    assert (
+        len(
+            student.get(
+                "/api/v1/timetable/schedule",
+                params={"date_from": "2026-09-01", "date_to": "2026-09-07"},
+            ).json()
+        )
+        == 1
+    )

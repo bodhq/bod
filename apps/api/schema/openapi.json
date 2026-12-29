@@ -7202,6 +7202,18 @@
       },
       "CalendarEventExtraLessonImpact": {
         "properties": {
+          "class_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Id"
+          },
           "directly_targeted_group": {
             "title": "Directly Targeted Group",
             "type": "boolean"
@@ -7220,6 +7232,11 @@
             "title": "Ends At",
             "type": "string"
           },
+          "escort_conflict": {
+            "default": false,
+            "title": "Escort Conflict",
+            "type": "boolean"
+          },
           "extra_lesson_id": {
             "format": "uuid",
             "title": "Extra Lesson Id",
@@ -7233,6 +7250,11 @@
           "group_name": {
             "title": "Group Name",
             "type": "string"
+          },
+          "room_conflict": {
+            "default": false,
+            "title": "Room Conflict",
+            "type": "boolean"
           },
           "room_id": {
             "anyOf": [
@@ -7320,6 +7342,18 @@
       },
       "CalendarEventLessonImpact": {
         "properties": {
+          "class_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Id"
+          },
           "directly_targeted_group": {
             "title": "Directly Targeted Group",
             "type": "boolean"
@@ -7337,6 +7371,11 @@
             "format": "date-time",
             "title": "Ends At",
             "type": "string"
+          },
+          "escort_conflict": {
+            "default": false,
+            "title": "Escort Conflict",
+            "type": "boolean"
           },
           "group_id": {
             "format": "uuid",
@@ -7363,6 +7402,11 @@
               }
             ],
             "title": "Lesson Occurrence Id"
+          },
+          "room_conflict": {
+            "default": false,
+            "title": "Room Conflict",
+            "type": "boolean"
           },
           "room_id": {
             "anyOf": [
@@ -7463,6 +7507,17 @@
       },
       "CalendarEventTeachingImpact": {
         "properties": {
+          "activity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity"
+          },
           "attendance": {
             "items": {
               "$ref": "#/components/schemas/CalendarAttendanceImpact"
@@ -7516,6 +7571,14 @@
             "title": "Ends At",
             "type": "string"
           },
+          "escort_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Escort Ids",
+            "type": "array"
+          },
           "event_id": {
             "format": "uuid",
             "title": "Event Id",
@@ -7552,6 +7615,18 @@
             "title": "Impact Revision",
             "type": "string"
           },
+          "institution_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution Id"
+          },
           "lessons": {
             "items": {
               "$ref": "#/components/schemas/CalendarEventLessonImpact"
@@ -7564,8 +7639,11 @@
             "type": "integer"
           },
           "matching_scope": {
-            "const": "target_groups_and_their_students",
             "default": "target_groups_and_their_students",
+            "enum": [
+              "target_groups_and_their_students",
+              "groups_students_and_resources"
+            ],
             "title": "Matching Scope",
             "type": "string"
           },
@@ -7618,6 +7696,14 @@
             "title": "Reservations Included",
             "type": "boolean"
           },
+          "room_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Room Ids",
+            "type": "array"
+          },
           "selected_extra_lesson_ids": {
             "items": {
               "format": "uuid",
@@ -7669,6 +7755,30 @@
             ],
             "title": "Series Id"
           },
+          "source_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Date"
+          },
+          "source_lessons": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLesson"
+            },
+            "title": "Source Lessons",
+            "type": "array"
+          },
+          "source_total": {
+            "default": 0,
+            "title": "Source Total",
+            "type": "integer"
+          },
           "starts_at": {
             "format": "date-time",
             "title": "Starts At",
@@ -7681,6 +7791,17 @@
             ],
             "title": "Target Scope",
             "type": "string"
+          },
+          "teaching_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teaching Mode"
           },
           "timetable_coverage": {
             "enum": [
@@ -7701,6 +7822,18 @@
             },
             "title": "Uncovered Group Ids",
             "type": "array"
+          },
+          "workplace_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace Id"
           }
         },
         "required": [
@@ -7941,6 +8074,16 @@
               }
             ],
             "title": "Target Group Ids"
+          },
+          "teaching": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeachingContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timezone": {
             "default": "Europe/Prague",
@@ -14354,6 +14497,16 @@
             "title": "Target Group Ids",
             "type": "array"
           },
+          "teaching": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeachingContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "timezone": {
             "default": "Europe/Prague",
             "maxLength": 100,
@@ -18836,6 +18989,16 @@
             },
             "title": "Target Groups",
             "type": "array"
+          },
+          "teaching": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeachingDescription"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timezone": {
             "title": "Timezone",
@@ -44906,6 +45069,75 @@
         "title": "SourceEvent",
         "type": "object"
       },
+      "SourceLesson": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "room_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Id"
+          },
+          "scheduled_date": {
+            "format": "date",
+            "title": "Scheduled Date",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "teacher_id": {
+            "format": "uuid",
+            "title": "Teacher Id",
+            "type": "string"
+          },
+          "timetable_entry_id": {
+            "format": "uuid",
+            "title": "Timetable Entry Id",
+            "type": "string"
+          },
+          "timetable_version_id": {
+            "format": "uuid",
+            "title": "Timetable Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timetable_version_id",
+          "timetable_entry_id",
+          "scheduled_date",
+          "starts_at",
+          "ends_at",
+          "group_id",
+          "subject_id",
+          "teacher_id",
+          "room_id"
+        ],
+        "title": "SourceLesson",
+        "type": "object"
+      },
       "SpecializationsCreate": {
         "additionalProperties": false,
         "properties": {
@@ -48500,6 +48732,93 @@
         "title": "TeachingChoiceStudent",
         "type": "object"
       },
+      "TeachingContext": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "default": "other",
+            "enum": [
+              "principal_day_off",
+              "excursion",
+              "course",
+              "trip",
+              "graduation_exam",
+              "other"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "escort_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Escort Ids",
+            "type": "array"
+          },
+          "institution_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution Id"
+          },
+          "mode": {
+            "enum": [
+              "information",
+              "day_off",
+              "teaching_change",
+              "extra_day"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "room_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Room Ids",
+            "type": "array"
+          },
+          "source_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Date"
+          },
+          "workplace_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace Id"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "TeachingContext",
+        "type": "object"
+      },
       "TeachingCycleStepsCreate": {
         "additionalProperties": false,
         "properties": {
@@ -48754,6 +49073,50 @@
           "name"
         ],
         "title": "TeachingCycleWeeksRead",
+        "type": "object"
+      },
+      "TeachingDescription": {
+        "properties": {
+          "activity": {
+            "enum": [
+              "principal_day_off",
+              "excursion",
+              "course",
+              "trip",
+              "graduation_exam",
+              "other"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "information",
+              "day_off",
+              "teaching_change",
+              "extra_day"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "source_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Date"
+          }
+        },
+        "required": [
+          "mode",
+          "activity"
+        ],
+        "title": "TeachingDescription",
         "type": "object"
       },
       "TeachingGroupMembershipsCreate": {
