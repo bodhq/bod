@@ -10,7 +10,7 @@ from bod_core.database import engine
 from bod_core.exceptions import AppException
 from bod_core.media.storage import MediaStorage
 from bod_core.migrations import module_upgrades
-from bod_core.modules import installed
+from bod_core.modules import definitions, installed
 from bod_core.operations.service import digest
 from bod_core.users.avatar_storage import LocalAvatarStorage
 from bod_core.users.models import utcnow
@@ -71,6 +71,7 @@ def link_fingerprints(db: Session) -> dict[str, str]:
     result = {}
     # Include the entire history and encrypted report payload, not just row counts.
     links = dict(LINKS)
+    links.update(dict.fromkeys(definitions.get("grading", {}).get("tables", ()), "*"))
     for name in SQLModel.metadata.tables:
         if name.startswith(("registry_", "calendar_", "timetable_")) or name in {
             "school_events",

@@ -136,3 +136,55 @@ def test_restore_detects_edit_to_signed_attendance_at_same_counts(
             != after["links"]["attendance_records"]
         )
         db.rollback()
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_restore_detects_changed_grade_and_revision(api, teacher, student, engine):
+    from datetime import date
+    from uuid import UUID
+
+    from bod_core.modules import definitions
+    from bod_grading.models import GradeRevision, StudentGrade
+    from sqlalchemy import text
+
+    from tests.api.factories.timetable import publish, setup_plan
+
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    with Session(engine) as db:
+        grade = StudentGrade(
+            group_id=UUID(data["group"]["id"]),
+            student_id=student.actor_id,
+            subject_id=UUID(data["subject"]["id"]),
+            period_from=date(2026, 9, 1),
+            period_to=date(2027, 1, 31),
+            graded_on=date(2026, 9, 1),
+            scale=["1", "2"],
+            value="1",
+            status="published",
+            created_by=teacher.actor_id,
+        )
+        db.add(grade)
+        db.flush()
+        db.add(
+            GradeRevision(
+                grade_id=grade.id,
+                changed_by=teacher.actor_id,
+                reason="test",
+                data={"value": "1"},
+            )
+        )
+        db.flush()
+        before = snapshot(db)["inventory"]
+        assert set(definitions["grading"]["tables"]) <= before["links"].keys()
+        for name, stmt in [
+            ("grade_revisions", """UPDATE grade_revisions SET data='{"value":"2"}'"""),
+            ("student_grades", "UPDATE student_grades SET value='2'"),
+        ]:
+            with db.begin_nested() as sp:
+                assert db.execute(text(stmt)).rowcount == 1
+                after = snapshot(db)["inventory"]
+                assert before["counts"] == after["counts"]
+                assert before["links"][name] != after["links"][name]
+                sp.rollback()
