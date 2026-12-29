@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -7,11 +8,15 @@ import bod_school.parent_access as parent_access
 import bod_timetable.notifications as notifications
 import bod_timetable.routes.calendar as calendar_routes
 import pytest
+from bod_core.config import settings
 from bod_core.migrations import migrate
 from bod_timetable.migrations import UPGRADES, calendar_history
+from cryptography.fernet import Fernet
+from pydantic import SecretStr
 from sqlalchemy import text
 
 from tests.api.factories.authorization import grant_read
+from tests.api.factories.registry import issue_and_activate, preview_and_import
 from tests.api.factories.timetable import publish, setup_plan
 from tests.api.support.http import post
 
@@ -276,3 +281,98 @@ def test_history_across_bell_grids(api, teacher, student, engine, monkeypatch):
             == export(student)
             == [uid, "DTSTART:20260901T120000Z", "STATUS:CANCELLED"]
         )
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_migrated_family_feed_keeps_room_and_child_scope(
+    api, teacher, student, clients, anonymous_client, engine, monkeypatch
+):
+    monkeypatch.setattr(
+        settings, "credential_encryption_key", SecretStr(Fernet.generate_key().decode())
+    )
+    monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 9, 10))
+    data = setup_plan(api, teacher, student)
+    post(api, "rooms/room-types", {"code": "STD", "name": "Třída"})
+    room = post(api, "rooms", {"code": "R77", "room_type_code": "STD", "capacity": 30})
+    publish(api, data)
+    imported, _ = preview_and_import(
+        api,
+        dict(
+            mode="records",
+            source="calendar",
+            records=[
+                dict(
+                    external_id="p", role="parent", first_name="Alex", last_name="Test"
+                )
+            ],
+        ),
+    )
+    person = imported["records"][0]["person_id"]
+    parent = anonymous_client
+    issued = issue_and_activate(api, parent, person, "calendar-parent", ["parent"])
+    assert issued["account_id"] != person
+    sibling = clients("student")
+    for child, until in [(student, "2026-09-11"), (sibling, "2026-10-01")]:
+        post(
+            api,
+            "school/parent-students",
+            dict(parent_id=person, student_id=str(child.actor_id)),
+        )
+        grant_read(api, SimpleNamespace(actor_id=person), child, access_until=until)
+    selected = {"student_id": str(student.actor_id)}
+    other = {"student_id": str(sibling.actor_id)}
+    feed = subscribe(parent, monkeypatch, **selected)
+    second = subscribe(parent, monkeypatch, **other)
+    uid = export(student)[0]
+    assert uid in feed().text
+    assert uid not in second().text
+    with before_history(engine, monkeypatch):
+        occurrence = post(
+            api,
+            "timetable/lesson-occurrences",
+            dict(
+                timetable_entry_id=data["entries"][0]["id"],
+                scheduled_date=DAY["date_from"],
+            ),
+        )
+        change = post(
+            api,
+            "timetable/lesson-changes",
+            dict(
+                lesson_occurrence_id=occurrence["id"],
+                change_type="modified",
+                room_changed=True,
+                replacement_room_id=room["id"],
+            ),
+        )
+    path = BASE + "calendar-export.ics"
+    for cancelled in (False, True):
+        if cancelled:
+            result = api.patch(
+                BASE + "lesson-changes/" + change["id"],
+                json=dict(
+                    change_type="cancelled",
+                    room_changed=False,
+                    replacement_room_id=None,
+                ),
+            )
+            assert result.status_code == 200, result.text
+        for response in (feed(), parent.get(path, params=DAY | selected)):
+            assert response.status_code == 200
+            (event,) = [
+                part
+                for part in response.text.split("BEGIN:VEVENT")
+                if uid in part.splitlines()
+            ]
+            assert ("STATUS:CANCELLED" in event) == cancelled
+            if not cancelled:
+                assert "LOCATION:R77" in event.splitlines()
+        assert uid not in second().text
+        assert export(parent, DAY | other) == []
+    monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 9, 11))
+    assert (
+        feed().status_code == parent.get(path, params=DAY | selected).status_code == 403
+    )
+    assert second().status_code == 200
+    assert export(parent, DAY | other) == []
