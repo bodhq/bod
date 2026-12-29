@@ -5,18 +5,14 @@ import platform
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from math import ceil
+from multiprocessing import get_context
 from threading import Barrier
-from time import perf_counter
+from time import perf_counter, sleep
 from uuid import UUID, uuid4
 
 import pytest
-from bod_assignments import lifecycle
-from bod_core.users.models import utcnow
-from bod_timetable.generation.service import _claim, _execute
-from bod_timetable.models import TimetableRuns
 from fastapi.testclient import TestClient
-from server.main import app
-from sqlmodel import Session
+from sqlalchemy import create_engine
 
 from tests.api.factories.classbook import mark
 from tests.api.factories.timetable import BASE, publish, setup_plan
@@ -34,7 +30,48 @@ def peak_mib(children=False):
     )
 
 
+def claim_in_worker(url, channel):
+    from bod_core import (
+        database,  # noqa: F401 - register table owners before importing modules
+    )
+    from bod_timetable.generation.service import _claim
+
+    # Hold the worker immediately after the transaction claiming the run.
+    with channel:
+        engine = create_engine(url)
+        try:
+            channel.send(_claim(engine, uuid4()))
+            channel.recv()
+        finally:
+            engine.dispose()
+
+
+def interrupt_worker(engine, uid):
+    from bod_timetable.generation.service import _claim
+
+    context = get_context("spawn")
+    local, remote = context.Pipe()
+    worker = context.Process(target=claim_in_worker, args=(engine.url, remote))
+    worker.start()
+    remote.close()
+    with local:
+        try:
+            assert local.poll(60) and local.recv() == uid
+            assert _claim(engine, uuid4()) is None
+        finally:
+            if worker.is_alive():
+                worker.terminate()
+            worker.join(timeout=10)
+            if worker.is_alive():
+                worker.kill()
+                worker.join(timeout=5)
+        assert worker.exitcode is not None and worker.exitcode < 0
+        worker.close()
+
+
 def queue_after_restart(api, engine, draft):
+    from bod_timetable.generation.service import _claim
+
     base = BASE + "/timetable-versions/" + draft
     queued = api.post(
         base + "/generation-runs",
@@ -47,21 +84,24 @@ def queue_after_restart(api, engine, draft):
     )
     assert queued.status_code == 202, queued.text
     uid = UUID(queued.json()["id"])
-    assert _claim(engine, uuid4()) == uid
-    # Simulate the prior worker disappearing after claiming the job.
-    with Session(engine) as db:
-        db.get(TimetableRuns, uid).heartbeat_at = utcnow() - timedelta(minutes=1)
-        db.commit()
-    assert _claim(engine, uuid4()) is None
     path = BASE + "/generation-runs/" + str(uid)
-    run = api.get(path).json()["run"]
-    assert run["status"] == "interrupted"
+    interrupt_worker(engine, uid)
+    started = perf_counter()
+    while True:
+        assert _claim(engine, uuid4()) is None
+        run = api.get(path).json()["run"]
+        if run["status"] == "interrupted":
+            break
+        assert run["status"] == "running" and perf_counter() - started < 60
+        sleep(1)
+    assert run["termination_reason"] == "worker_lease_expired"
+    expired_ms = round((perf_counter() - started) * 1000)
     restarted = api.post(
         path + "/restart",
         json=dict(command_id=str(uuid4()), expected_revision=run["revision"]),
     )
     assert restarted.status_code == 200, restarted.text
-    return uid, perf_counter()
+    return uid, perf_counter(), expired_ms
 
 
 @pytest.mark.postgres
@@ -69,6 +109,10 @@ def queue_after_restart(api, engine, draft):
 @pytest.mark.parametrize("engine", ["fresh"], indirect=True)
 @pytest.mark.parametrize("generate", [False, True])
 def test_day_start(api, teacher, clients, monkeypatch, engine, generate):
+    from bod_assignments import lifecycle
+    from bod_timetable.generation.service import _claim, _execute
+    from server.main import app
+
     schema = engine.get_execution_options()["schema_translate_map"][None]
     engine.url = engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
     monkeypatch.setattr(lifecycle, "school_today", lambda repo: date(2026, 9, 1))
@@ -118,7 +162,7 @@ def test_day_start(api, teacher, clients, monkeypatch, engine, generate):
     jobs = ["schedule"] * 4 + ["attendance", "submission"]
     gate = Barrier(len(jobs) + int(generate), timeout=60)
     if generate:
-        uid, queued = queue_after_restart(api, engine, clone["id"])
+        uid, queued, expired_ms = queue_after_restart(api, engine, clone["id"])
 
     def solver():
         gate.wait()
@@ -127,6 +171,7 @@ def test_day_start(api, teacher, clients, monkeypatch, engine, generate):
         started = perf_counter()
         _execute(engine, worker, uid)
         return dict(
+            lease_expiry_ms=expired_ms,
             queue_ms=round((started - queued) * 1000),
             solver_ms=round((perf_counter() - started) * 1000),
             child_peak_mib=peak_mib(True),
