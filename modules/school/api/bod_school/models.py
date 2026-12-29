@@ -1,6 +1,7 @@
 """ORM tables for the checked-in schema/bod.dbml."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
@@ -14,6 +15,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    Numeric,
     PrimaryKeyConstraint,
     String,
     Text,
@@ -611,3 +613,54 @@ class IdentityRequest(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), nullable=False, index=True)
     )
     version: UUID = Field(default_factory=uuid4)
+
+
+class Workplace(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_workplaces"
+    __table_args__ = (UniqueConstraint("institution_id", "code"),)
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    institution_id: UUID = Field(foreign_key="registry_institutions.id", index=True)
+    code: str = Field(max_length=80)
+    name: str = Field(max_length=200)
+    created_by: UUID = Field(foreign_key="users.id")
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class Employment(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_employments"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "source", "reference", "version"),
+        UniqueConstraint("corrects_id"),
+        CheckConstraint("valid_to IS NULL OR valid_from < valid_to"),
+        CheckConstraint("amount > 0 AND teaching_periods >= 0"),
+        CheckConstraint("unit IN ('fte','hours_per_week')"),
+        CheckConstraint(
+            "(version = 1 AND corrects_id IS NULL AND correction_reason IS NULL) "
+            "OR (version > 1 AND corrects_id IS NOT NULL "
+            "AND correction_reason IS NOT NULL)"
+        ),
+    )
+    audit_fields: ClassVar[frozenset[str]] = frozenset({"version", "corrects_id"})
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    organization_id: UUID = Field(foreign_key="registry_organizations.id", index=True)
+    person_id: UUID = Field(foreign_key="persons.id", index=True)
+    workplace_id: UUID = Field(foreign_key="school_workplaces.id", index=True)
+    source: str = Field(max_length=80)
+    reference: str = Field(max_length=160)
+    position: str = Field(max_length=160)
+    valid_from: date
+    valid_to: date | None = None
+    amount: Decimal = Field(sa_column=Column(Numeric(12, 4), nullable=False))
+    unit: str = Field(max_length=20)
+    teaching_periods: int = 0
+    version: int = 1
+    corrects_id: UUID | None = Field(default=None, foreign_key="school_employments.id")
+    correction_reason: str | None = Field(default=None, max_length=500)
+    recorded_by: UUID = Field(foreign_key="users.id")
+    recorded_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )

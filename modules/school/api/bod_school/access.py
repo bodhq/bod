@@ -4,6 +4,14 @@ from sqlmodel import Session, col, select
 
 from .models import RoleSchoolScope
 
+# Only role administrators may delegate personnel access.
+PROTECTED_ROLE_PERMISSIONS = {
+    "personnel.read",
+    "personnel.write",
+    "personnel.export",
+    "personnel.planning",
+}
+
 CONTEXTS = {"student", "parent", "teacher"}
 
 

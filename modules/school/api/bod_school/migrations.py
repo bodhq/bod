@@ -661,3 +661,26 @@ def registry_scope_and_result_revisions(connection: Connection) -> None:
 
 
 UPGRADES += (registry_scope_and_result_revisions,)
+
+
+def personnel(connection: Connection) -> None:
+    for name in ("school_workplaces", "school_employments"):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+    connection.execute(
+        text("""
+        CREATE OR REPLACE FUNCTION bod_guard_employment() RETURNS trigger
+        LANGUAGE plpgsql AS $$ BEGIN
+        RAISE EXCEPTION 'Employment changes require a correction'
+        USING ERRCODE = '23514'; END $$
+    """)
+    )
+    connection.execute(
+        text("""
+        CREATE OR REPLACE TRIGGER school_employment_history
+        BEFORE UPDATE OR DELETE ON school_employments
+        FOR EACH ROW EXECUTE FUNCTION bod_guard_employment()
+    """)
+    )
+
+
+UPGRADES += (personnel,)

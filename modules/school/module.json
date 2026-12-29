@@ -5,6 +5,7 @@
   "requires": [],
   "routers": [
     "routes.people",
+    "routes.personnel",
     "routes.parent_access",
     "routes.identity",
     "routes.teacher_qualifications",
@@ -26,6 +27,8 @@
   ],
   "tables": [
     "school_person_roles",
+    "school_workplaces",
+    "school_employments",
     "school_years",
     "study_fields",
     "specializations",
@@ -67,6 +70,10 @@
     "registry_ministry_receipts"
   ],
   "permissions": {
+    "personnel.read": "Číst pracovní vztahy a historii oprav",
+    "personnel.write": "Evidovat a opravovat pracovní vztahy",
+    "personnel.export": "Exportovat souhrny pracovních vztahů",
+    "personnel.planning": "Číst rozsah výuky pro plánování",
     "school.identity.verify": "Ověřovat identifikační údaje a zastoupení žáků",
     "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
     "school.manage": "Spravovat evidenci školy, tříd a skupin",

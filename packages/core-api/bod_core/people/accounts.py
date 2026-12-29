@@ -90,6 +90,13 @@ class AccountIssueResult(DomainRead):
     people: list[AccountIssued]
 
 
+def protected_role_permissions() -> set[str]:
+    permissions = ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+    for adapter in role_scopes():
+        permissions.update(getattr(adapter, "PROTECTED_ROLE_PERMISSIONS", ()))
+    return permissions
+
+
 def allowed_roles(
     current: DomainService,
     actor: AccessContext,
@@ -101,10 +108,9 @@ def allowed_roles(
         return {key: codes for key in identities}
     if "accounts.roles.assign" not in actor.permissions:
         return {key: set() for key in identities}
+    restricted = protected_role_permissions()
     protected = {
-        row["role_code"]
-        for row in permissions
-        if row["permission_code"] in ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+        row["role_code"] for row in permissions if row["permission_code"] in restricted
     }
     available = codes - protected
     results = batch_hook_results("people.account_roles", current.repo, identities)
@@ -428,8 +434,9 @@ def apply_assign_account_roles(
             for code in current.access.repo.role_codes(user.id)
         )
     )
-    if "roles.manage" not in fresh.permissions and protected & (
-        ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+    if (
+        "roles.manage" not in fresh.permissions
+        and protected & protected_role_permissions()
     ):
         conflicts.append("privileged_account_forbidden")
     if conflicts:
