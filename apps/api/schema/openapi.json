@@ -45770,6 +45770,13 @@
               }
             ]
           },
+          "enrollments": {
+            "items": {
+              "$ref": "#/components/schemas/StudentEnrollmentContext"
+            },
+            "title": "Enrollments",
+            "type": "array"
+          },
           "groups": {
             "items": {
               "$ref": "#/components/schemas/ClassContextGroup"
@@ -45834,6 +45841,7 @@
           "on_date",
           "registry_link_accessible",
           "enrollment",
+          "enrollments",
           "groups",
           "authorized_contacts"
         ],

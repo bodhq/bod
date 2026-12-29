@@ -99,6 +99,18 @@ def test_independent_studies_survive_rollover_and_export(
     assert {
         (classes[row["class_id"]], row["study_field_id"]) for row in rows
     } == expected
+    for school_year, day, names in [
+        (year, "2026-09-01", ["1.A", "1.B"]),
+        (target["id"], "2027-09-01", ["2.A", "2.B"]),
+    ]:
+        context = api.get(
+            f"/api/v1/school/students/{pupil}/context",
+            params={"school_year_id": school_year, "on_date": day},
+        )
+        assert context.status_code == 200, context.text
+        assert context.json()["enrollment"] is None
+        assert [row["class_name"] for row in context.json()["enrollments"]] == names
+        assert len(context.json()["groups"]) == 2
     if engine.dialect.name == "postgresql":
         target_file = tmp_path / "studies.sqlite3"
         with Session(engine) as db:
