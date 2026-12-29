@@ -6,9 +6,11 @@ Run with pytest -s. No connection to the configured application database.
 import json
 import os
 import secrets
+import shutil
 import sqlite3
 import subprocess
-from contextlib import closing, contextmanager
+import tarfile
+from contextlib import ExitStack, closing, contextmanager
 from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
@@ -39,6 +41,9 @@ from server.scripts.maintain_records import audit_retention_preview
 from sqlalchemy import URL
 from sqlmodel import Session, create_engine
 
+from deploy.manager.backup import Backup
+from deploy.manager.installation import Installation
+from deploy.manager.scheduled_backup import Archive
 from tests.api.core.test_privileged_access import (
     AUTH,
     PASSWORD,
@@ -72,6 +77,12 @@ def postgres():
             "-e",
             "POSTGRES_PASSWORD",
             "postgres:16-alpine",
+            "-c",
+            "log_min_messages=fatal",
+            "-c",
+            "log_min_error_statement=panic",
+            "-c",
+            "log_parameter_max_length_on_error=0",
         ],
         env={**os.environ, "POSTGRES_PASSWORD": password},
         text=True,
@@ -128,13 +139,13 @@ def bind(monkeypatch, engine):
 
 @pytest.fixture
 def source():
-    with postgres() as instance:
-        yield instance
+    with ExitStack() as stack:
+        yield *stack.enter_context(postgres()), stack.close
 
 
 @pytest.fixture
 def engine(source, monkeypatch, isolated_limiter):
-    current, _ = source
+    current, _, _ = source
     migrate(current)
     bind(monkeypatch, current)
     monkeypatch.setattr(main, "init_db", lambda: None)
@@ -367,42 +378,111 @@ def portable(engine, path):
         return path
 
 
-def archive(folder):
-    # A new empty local repository with an independent, ephemeral key.
-    env = {
-        "PATH": os.environ["PATH"],
-        "HOME": str(folder),
-        "RESTIC_PASSWORD": secrets.token_urlsafe(32),
-    }
+class LocalInstallation(Installation):
+    """Use the package backup code with a temporary DB and a local media tree."""
 
-    def run(*args):
-        subprocess.run(
-            ["restic", "--no-cache", "-r", str(folder / "repo"), *args],
-            cwd=folder,
-            env=env,
-            check=True,
-            stdout=subprocess.DEVNULL,
+    def __init__(self, root, container):
+        super().__init__(root)
+        self.container = container
+        runtime = root / "runtime"
+        runtime.mkdir()
+        self.config.write_text("BOD_PROJECT=drill\n")
+        self.images.write_text(f"API_IMAGE=local-drill\nBOD_RUNTIME={runtime}\n")
+        (root / "release.json").write_text(
+            json.dumps({"drill": True, "version": settings.version})
         )
+        for name in ("Caddyfile", "compose.yml"):
+            shutil.copyfile(Path("deploy") / name, root / name)
+        shutil.copyfile("apps/api/schema/openapi.json", runtime / "openapi.json")
 
-    run("init")
-    run("backup", "bundle")
-    run("check", "--read-data")
-    started = monotonic()
-    run("restore", "latest", "--target", "recovery", "--verify")
-    return started
+    def backup(self, destination):
+        backup = Backup(destination)
+        runtime = backup.prepare(self, offline=False)
+        backup.capture(self, runtime, offline=False)
+
+    def compose(self, *args, stdout):
+        if args[:3] == ("exec", "-T", "db"):
+            subprocess.run(
+                [
+                    "docker",
+                    "exec",
+                    self.container,
+                    "pg_dump",
+                    "-Fc",
+                    "-U",
+                    "postgres",
+                    "postgres",
+                ],
+                stdout=stdout,
+                check=True,
+            )
+        else:
+            assert args[0] == "run" and args[-3:] == ("-czf", "-", ".")
+            with tarfile.open(fileobj=stdout, mode="w:gz") as archive:
+                archive.add(self.root / "media", arcname=".")
+
+
+def recover_after_loss(root, source, live, monkeypatch):
+    engine, container, stop = source
+    installation = LocalInstallation(Path(live.name), container)
+    password = root / "archive.key"
+    password.write_text(secrets.token_urlsafe(32))
+    password.chmod(0o600)
+    repo = root / "repo"
+    with monkeypatch.context() as env:
+        for name in list(os.environ):
+            if name.startswith("RESTIC_"):
+                env.delenv(name)
+        env.setenv("RESTIC_PASSWORD_FILE", str(password))
+        env.setenv("RESTIC_REPOSITORY", str(repo))
+        archive = Archive(installation)
+        archive.run("init")
+        with pytest.raises(ValueError):
+            archive.health(1)
+        engine.dispose()
+        snapshot_started = monotonic()
+        archive.capture(keep=2)
+        archive.health(1)
+        archive.run("check", "--read-data")
+        snapshot = archive.read()["verified"][0]
+        # Hold the selected snapshot ID independently of the lost local status.
+        started = monotonic()
+        stop()
+        live.cleanup()
+        assert not installation.root.exists()
+        assert (
+            subprocess.run(
+                ["docker", "inspect", container], capture_output=True
+            ).returncode
+            != 0
+        )
+        recovered = root / "recovery"
+        archive.run("restore", snapshot, "--target", str(recovered), "--verify")
+    config, sealed = Backup(recovered).validate(max_age_hours=1)
+    assert sealed and config["BOD_PROJECT"] == "drill"
+    for kind in ("runtime", "media"):
+        with tarfile.open(recovered / f"{kind}.tar.gz") as bundle:
+            bundle.extractall(recovered / kind, filter="data")
+    assert (recovered / "runtime/openapi.json").read_bytes() == Path(
+        "apps/api/schema/openapi.json"
+    ).read_bytes()
+    return snapshot_started, started, recovered
 
 
 @pytest.mark.parametrize("variant", [1, 2])
 def test_restore(
     variant, source, engine, api, teacher, student, school_admin, clients, monkeypatch
 ):
-    with TemporaryDirectory() as work, TestClient(main.app, headers=HEADERS) as other:
+    live = TemporaryDirectory()
+    with (
+        TemporaryDirectory() as work,
+        live,
+        TestClient(main.app, headers=HEADERS) as other,
+    ):
         root = Path(work)
-        bundle = root / "bundle"
-        bundle.mkdir()
         register = root / "receipts.json"
         monkeypatch.setattr(settings, "audit_receipts_file", register)
-        monkeypatch.setattr(settings, "media_root", bundle / "media")
+        monkeypatch.setattr(settings, "media_root", Path(live.name) / "media")
         key = root / "outside-backup.key"
         key.write_text(settings.credential_encryption_key.get_secret_value())
         reviewer = clients("admin", password=PASSWORD)
@@ -432,28 +512,12 @@ def test_restore(
         with Session(engine) as db:
             baseline = recovery_inventory(db)
             assert baseline["ok"]
-        snapshot_started = monotonic()
-        with (bundle / "backup.dump").open("wb") as target:
-            subprocess.run(
-                [
-                    "docker",
-                    "exec",
-                    source[1],
-                    "pg_dump",
-                    "-Fc",
-                    "-U",
-                    "postgres",
-                    "postgres",
-                ],
-                stdout=target,
-                check=True,
-            )
-        engine.dispose()
         monkeypatch.setattr(settings, "credential_encryption_key", None)
-        started = archive(root)
-        recovered = root / "recovery" / "bundle"
+        snapshot_started, started, recovered = recover_after_loss(
+            root, source, live, monkeypatch
+        )
         with postgres() as (target, name):
-            with (recovered / "backup.dump").open("rb") as dump:
+            with (recovered / "database.dump").open("rb") as dump:
                 subprocess.run(
                     [
                         "docker",
