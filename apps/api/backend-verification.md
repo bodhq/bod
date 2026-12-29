@@ -250,3 +250,23 @@ Před nasazením postupujte podle oddílu o migraci a návratu výše. Na komple
 | Import 600 osob s vydáním 500 účtů, počty dotazů, přenosný export a přístup k médiím |     13 |          0 |
 
 Sady se překrývají. TestClient upozornil na budoucí změnu podpory httpx. Ruff ověřil 55 změněných souborů Pythonu a mypy 519 zdrojových souborů. Prošla kontrola OpenAPI a v oddělené kopii i `pnpm gen:api`. Schéma bylo shodné s verzí ve větvi. Vygenerovaný klient zůstal mimo pracovní větev. Nasazení na školní server neproběhlo.
+
+## Kontrola vrácení výuky a přenosu do revize `fdf48ec7`
+
+### Opravy po závěrečné kontrole
+
+- **Vrácení mimořádné hodiny** (`d2978756`). Před opravou vracel PostgreSQL při vrácení přes kalendář 409 a SQLite při vývozu mimořádné hodiny do ICS 422. Modul rozvrhu má nově revizi 23. PostgreSQL dovolí přechod ze zrušené hodiny zpět na publikovanou v transakci vrácení konkrétního aktivního dopadu, který hodinu obsahuje. Přímý pokus o změnu stavu bez této vazby test odmítl. Po vrácení dostane nový příkaz se starým náhledem 409. Opakování původního příkazu zachová výsledek. Ve stejném odběru i exportu ICS zůstalo UID, během odpadnutí přibyl příznak zrušení a po vrácení zmizel.
+- **Oznámení** (`afb74662`). U běžné hodiny se před akcí, po odpadnutí a po vrácení shodovala data denního i týdenního rozvrhu žáka, přehledu výuky učitele, změn v suplování a oznámení. U mimořádné hodiny používá API typ `timetable.lesson_changed` se zdrojem `timetable_extra_lessons`. Učitel, žák a oprávněný rodič obdrželi v aplikaci každou ze tří změn právě jednou. Náhled ani opakování příkazu nepřidaly další zprávy. Oznámení po expiraci přístupu rodiče zmizela. Dodatečné přidělení práva jinému rodiči mu starší oznámení nezpřístupnilo. Ověření se týká schránky API. Doručení na fyzické zařízení a zobrazení ve webu vyžadují propojenou instalaci.
+- **Přenosný export** (`fdf48ec7`). Tabulka `calendar_impact_lessons` propojuje přes `impact_id` rozhodnutí v `timetable_calendar_impacts` s běžnou nebo mimořádnou hodinou. Export obsahuje identifikátory a časy akcí, sérií a výskytů a historii rozhodnutí o mimořádných hodinách. Po vrácení společné akce byly v SQLite dohledatelné obě hodiny. Test kontroluje v celém souboru nepřítomnost soukromého textu akce, důvodů a poznámek z původního záznamu. U nepřipojených souborů zůstávají technická metadata, název je prázdný a obsah se nepřenáší.
+
+### Ověření migrace
+
+Na odděleném PostgreSQL 16 vznikla databáze s modulem rozvrhu z `873d4cb1` v revizi 22, testovacím účtem a souborem. Po dvou spuštěních aktuální migrace byla v `bod_modules` revize 23 a databáze používala novou kontrolu vrácení. Následoval `pg_dump -Fc`, kopie médií a `pg_restore` do druhé databáze. Po migraci cíle a spuštění `check_restore --compare` se shodovaly počty ve 183 tabulkách, 76 otisků a kontrola médií. Před nasazením zálohujte databázi, konfiguraci a média. Při návratu ke staršímu kódu použijte konzistentní kopii z doby před migrací a postup výše.
+
+### Výsledky posledního běhu
+
+Na revizi `fdf48ec7` prošlo 92 z 92 integračních a 52 z 52 deploy testů bez přeskočení. Samostatně prošlo všech 41 případů kalendáře, přístupů, oznámení a třídnice, 5 testů exportu a 48 kontrol bez značek PostgreSQL a Redis včetně personalistiky, účtů a převodu roku. Sady se překrývají. TestClient upozornil na budoucí změnu podpory httpx. Prošel Ruff nad 59 soubory Pythonu změněnými vůči developu, mypy nad 519 zdrojovými soubory i kontrola OpenAPI. Veřejné schéma API se při této kontrole nezměnilo.
+
+Při opakování N06 na stejném stroji a se stejnou zátěží proběhlo bez generátoru i s restartem po 360 požadavcích bez chyby. Bez generátoru dosáhl p95 rozvrhu, docházky a odevzdání postupně 75,4 ms, 74,7 ms a 69,0 ms. Při restartu byly hodnoty 87,6 ms, 89,0 ms a 70,9 ms. Druhý pokus se dokončil po čekání 37 ms a výpočtu 2 574 ms. Maximum RSS procesu testu bylo v obou případech 336,2 MiB, u potomka 199,8 MiB.
+
+Při 1, 100 i 500 účtech použil náhled 22 SELECT a potvrzení 29 SELECT. Vydání trvalo postupně 0,251 s, 3,290 s a 15,392 s. Výsledky jsou místní měření na fiktivních datech.
