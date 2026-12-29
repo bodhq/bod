@@ -46,11 +46,10 @@ from tests.api.core.test_privileged_access import (
     restrict,
 )
 from tests.api.factories.accounts import login
-from tests.api.factories.registry import command, preview_and_import
+from tests.api.factories.registry import command, preview_and_import, register
 from tests.api.factories.timetable import publish, setup_plan
 from tests.api.modules.school.test_person_imports import family_records
 from tests.api.modules.school.test_rollover_destinations import (
-    confirm,
     next_year,
     request_for,
 )
@@ -200,6 +199,47 @@ def retention(engine, operator, reviewer, register):
 def prepare_roster(api, teacher, student, clients, variant):
     plan = setup_plan(api, teacher, student)
     publish(api, plan)
+    organization = post(
+        api,
+        "registry/organizations",
+        command(name="Testovací organizace", red_izo="987654321", founder="Test"),
+    )
+    institution = post(
+        api,
+        "registry/institutions",
+        command(
+            organization_id=organization["id"],
+            name="Testovací škola",
+            izo="123456789",
+            kind="ss",
+            activity_codes=["SS"],
+        ),
+    )
+    identity = register(api, student)
+    admission = dict(
+        student_id=identity["id"],
+        institution_id=institution["id"],
+        event_type="started",
+        field_code="7941K401",
+        form_code="10",
+        reason_code="A",
+    )
+    old = post(
+        api,
+        "registry/study-events",
+        command(**admission, effective_on="2026-09-02", source_reference="fixture"),
+    )
+    post(
+        api,
+        "registry/study-events",
+        command(
+            **admission,
+            effective_on="2026-09-01",
+            corrects_event_id=old["id"],
+            expected_corrected_revision=old["revision"],
+            correction_reason="Datum",
+        ),
+    )
     preview_and_import(api, family_records())
     csv = dict(
         source="staff",
@@ -261,10 +301,33 @@ def prepare_roster(api, teacher, student, clients, variant):
     request = request_for(
         plan, target, copy_groups=True, copy_teaching_assignments=True
     )
-    roll = post(api, "school/year-rollovers/previews", request)
-    assert confirm(api, roll)["student_count"] == 1
-    assert entry in api.get("/api/v1/school/class-enrollments").json()
-    return plan["cls"]["id"]
+    roll, competing = [
+        post(api, "school/year-rollovers/previews", request) for _ in range(2)
+    ]
+    assert roll["id"] != competing["id"]
+    path = "/api/v1/school/year-rollovers/"
+    payload = command(expected_revision=roll["revision"])
+    saved = api.post(path + roll["id"] + "/confirm", json=payload)
+    assert saved.status_code == 200 and saved.json()["student_count"] == 1
+
+    def verify_rollover():
+        # Replay the winning command and retry the competing copy after recovery.
+        assert (
+            api.post(path + roll["id"] + "/confirm", json=payload).json()
+            == saved.json()
+        )
+        blocked = api.post(
+            path + competing["id"] + "/confirm",
+            json=command(expected_revision=competing["revision"]),
+        )
+        assert blocked.status_code == 409
+        assert blocked.json()["error"]["reason"] == "stale_rollover_preview"
+        assert entry in api.get("/api/v1/school/class-enrollments").json()
+        plans = api.get("/api/v1/timetable/teaching-plans").json()
+        assert sum(row["school_year_id"] == target["id"] for row in plans) == 1
+
+    verify_rollover()
+    return plan["cls"]["id"], verify_rollover
 
 
 def attach(engine, actor, identity, variant):
@@ -358,7 +421,9 @@ def test_restore(
             "profile.self.update",
         }
         expected = restrict(school_admin, removed)
-        identity = prepare_roster(api, teacher, student, clients, variant)
+        identity, verify_rollover = prepare_roster(
+            api, teacher, student, clients, variant
+        )
         attach(engine, teacher.actor_id, identity, variant)
         old, held, audit = retention(
             engine, school_admin.actor_id, reviewer.actor_id, register
@@ -424,6 +489,7 @@ def test_restore(
             comparison = compare(before, portable(target, root / "after.sqlite3"))
             assert comparison["matches"], comparison
             seconds = round(monotonic() - started, 2)
+            verify_rollover()
             for client in (school_admin, other):
                 assert_restricted(client, expected, role_path, revision, choice)
             monkeypatch.setattr(settings, "require_privileged_mfa", True)
