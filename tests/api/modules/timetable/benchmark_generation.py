@@ -15,6 +15,7 @@ from bod_school.models import (
     SchoolPersonRole,
     SchoolYears,
     Subjects,
+    TeachingGroupMemberships,
     TeachingGroups,
 )
 from bod_timetable.cycles import mondays
@@ -41,8 +42,39 @@ def uid(key):
     return uuid5(NAMESPACE_URL, f"bod:benchmark:v1:{key}")
 
 
-def school(engine, actor, count):
+def weekly_plan(i, count, expanded):
+    """Yield subject, group, teacher, room and (day, slot) pairs."""
+    if not expanded:
+        for j in range(4):
+            yield j, i, (i + j) % count, i, [(day, 2 * j) for day in range(1, 5)]
+        return
+    # In each trio, two classes have 20 common + 12 split periods,
+    # the third has 22 common + 11 split periods. All require 44 teacher hours.
+    longer = i % 3 == 2
+    for j, slot in enumerate((3, 4, 6, 7)):
+        teacher = (i + j) % count + (j % 2) * count
+        yield j, i, teacher, i, [(day, slot) for day in range(1, 6)]
+    if longer:
+        yield 4, i, i, i, [(3, 2), (4, 2)]
+    for half in range(2):
+        group = count + i * 2 + half
+        room = i + count * half
+        for slot in (0, 1, 2):
+            days = range(1, 6) if slot < 2 else range(1, 2 if longer else 3)
+            teacher = (i + slot) % count + half * count
+            yield (
+                5 + slot + half * 3,
+                group,
+                teacher,
+                room,
+                [(day, slot) for day in days],
+            )
+
+
+def school(engine, actor, count, *, expanded=False):
     """Same teacher rotation, timetable and room identifiers on every run."""
+    pupils = 24 if expanded else 1
+    staff = 2 * count if expanded else count
     with Session(engine) as db:
 
         def save(rows):
@@ -117,13 +149,13 @@ def school(engine, actor, count):
                     start_time=time(8 + i),
                     end_time=time(8 + i, 45),
                 )
-                for i in range(7)
+                for i in range(8 if expanded else 7)
             ]
         )
         roles = [
             (uid(f"{role}{i}"), role)
-            for i in range(count)
-            for role in ("teacher", "student")
+            for role, size in (("teacher", staff), ("student", pupils * count))
+            for i in range(size)
         ]
         save(
             [
@@ -152,12 +184,12 @@ def school(engine, actor, count):
             [
                 ClassEnrollments(
                     id=uid(f"enrollment{i}"),
-                    class_id=uid(f"class{i}"),
+                    class_id=uid(f"class{i // pupils}"),
                     student_id=uid(f"student{i}"),
                     valid_from=start,
                     valid_to=end,
                 )
-                for i in range(count)
+                for i in range(count * pupils)
             ]
         )
         save(
@@ -172,59 +204,80 @@ def school(engine, actor, count):
                 for i in range(count)
             ]
         )
+        if expanded:
+            save(
+                [
+                    TeachingGroups(
+                        id=uid(f"group{j}"),
+                        school_year_id=year.id,
+                        name=f"G{j}",
+                        membership_mode="explicit",
+                    )
+                    for j in range(count, count * 3)
+                ]
+            )
+            save(
+                [
+                    TeachingGroupMemberships(
+                        id=uid(f"member{i}"),
+                        group_id=uid(f"group{count + i // 12}"),
+                        student_id=uid(f"student{i}"),
+                        valid_from=start,
+                        valid_to=end,
+                        origin="manual",
+                    )
+                    for i in range(count * pupils)
+                ]
+            )
         save(
             [
                 Rooms(
                     id=uid(f"room{i}"), code=f"R{i}", capacity=30, room_type_code="STD"
                 )
-                for i in range(count)
+                for i in range(staff)
             ]
         )
         save(
             [
                 Subjects(id=uid(f"subject{j}"), code=f"S{j}", name=f"Subject {j}")
-                for j in range(4)
+                for j in range(11 if expanded else 4)
             ]
         )
-        pairs = [(i, j) for i in range(count) for j in range(4)]
-        save(
-            [
-                TeachingAssignments(
-                    id=uid(f"a{i}-{j}"),
-                    teaching_plan_id=plan.id,
-                    group_id=uid(f"group{i}"),
-                    subject_id=uid(f"subject{j}"),
-                    teacher_id=uid(f"teacher{(i + j) % count}"),
+        assignments, loads, entries = [], [], []
+        for i in range(count):
+            for j, group, teacher, room, terms in weekly_plan(i, count, expanded):
+                assignment = uid(f"a{i}-{j}")
+                assignments.append(
+                    TeachingAssignments(
+                        id=assignment,
+                        teaching_plan_id=plan.id,
+                        group_id=uid(f"group{group}"),
+                        subject_id=uid(f"subject{j}"),
+                        teacher_id=uid(f"teacher{teacher}"),
+                    )
                 )
-                for i, j in pairs
-            ]
-        )
-        save(
-            [
-                TeachingAssignmentWeeks(
-                    teaching_assignment_id=uid(f"a{i}-{j}"),
-                    cycle_week_id=week.id,
-                    periods=4,
+                loads.append(
+                    TeachingAssignmentWeeks(
+                        teaching_assignment_id=assignment,
+                        cycle_week_id=week.id,
+                        periods=len(terms),
+                    )
                 )
-                for i, j in pairs
-            ]
-        )
-        # Each class has a valid but deliberately gapped schedule to improve.
-        save(
-            [
-                TimetableEntries(
-                    id=uid(f"e{i}-{j}-{day}"),
-                    timetable_version_id=version.id,
-                    teaching_assignment_id=uid(f"a{i}-{j}"),
-                    cycle_week_id=week.id,
-                    day_of_week=day,
-                    time_slot_id=uid(f"slot{2 * j}"),
-                    room_id=uid(f"room{i}"),
-                )
-                for i, j in pairs
-                for day in range(1, 5)
-            ]
-        )
+                for day, slot in terms:
+                    entries.append(
+                        TimetableEntries(
+                            id=uid(f"e{i}-{j}-{day}"),
+                            timetable_version_id=version.id,
+                            teaching_assignment_id=assignment,
+                            cycle_week_id=week.id,
+                            day_of_week=day,
+                            time_slot_id=uid(f"slot{slot}"),
+                            room_id=uid(f"room{room}"),
+                        )
+                    )
+        save(assignments)
+        save(loads)
+        save(entries)
         db.commit()
     schema = engine.get_execution_options()["schema_translate_map"][None]
     engine.url = engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
@@ -264,12 +317,15 @@ def generate(api, engine, base, limit):
 @pytest.mark.usefixtures("manual_generation_worker")
 @pytest.mark.parametrize("engine", ["fresh"], indirect=True)
 @pytest.mark.parametrize(("count", "limit"), [(3, 20), (12, 20), (42, 60)])
-def test_generation_quality(api, engine, count, limit):
-    base = school(engine, api.actor_id, count)
+@pytest.mark.parametrize("expanded", [False, True], ids=["compact", "expanded"])
+def test_generation_quality(api, engine, count, limit, expanded):
+    base = school(engine, api.actor_id, count, expanded=expanded)
     url, row, duration = generate(api, engine, base, limit)
     run = row["run"]
     summary = dict(
         classes=count,
+        students=count * (24 if expanded else 1),
+        teachers=count * (2 if expanded else 1),
         seconds=duration,
         limit=limit,
         status=run["status"],
@@ -291,7 +347,9 @@ def test_generation_quality(api, engine, count, limit):
     assert row["result"] and row["result"]["complete"]
     assert summary["before"]["soft_penalty"] > 0
     assert summary["after"]["soft_penalty"] <= summary["before"]["soft_penalty"]
-    assert summary["errors"] == 0 and summary["placed"] == 16 * count
+    assert (
+        summary["errors"] == 0 and summary["placed"] == (44 if expanded else 16) * count
+    )
 
 
 @pytest.mark.postgres
