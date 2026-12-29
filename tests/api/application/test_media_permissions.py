@@ -105,11 +105,15 @@ def test_upload_requires_configured_scanner_even_for_plain_text(api, monkeypatch
 def test_unlinked_diagnostic_file_expires_for_uploader_and_never_opens_for_others(
     api, teacher, engine, monkeypatch
 ):
+    import sys
     from datetime import timedelta
     from uuid import UUID
 
+    from bod_core.config import settings
     from bod_core.media import service
     from bod_core.media.models import MediaFile
+    from bod_core.media.storage import MediaStorage
+    from server.scripts import maintain_records
     from sqlmodel import Session
 
     uploaded = upload(api, data=b"synthetic-diagnostics")
@@ -126,3 +130,17 @@ def test_unlinked_diagnostic_file_expires_for_uploader_and_never_opens_for_other
     monkeypatch.setattr(service, "utcnow", lambda: service.instant(end))
     assert api.get(path).status_code == 403
     assert api.get(path + "/preview").status_code == 403
+
+    with Session(engine) as db:
+        key = db.get(MediaFile, identity).storage_key
+    file = MediaStorage(settings.media_root).path(key)
+    assert file.read_bytes() == b"synthetic-diagnostics"
+    monkeypatch.setattr(sys, "argv", ["maintain_records"])
+    monkeypatch.setattr(maintain_records, "engine", engine)
+    monkeypatch.setattr(
+        maintain_records, "utcnow", lambda: service.instant(end) + timedelta(seconds=1)
+    )
+    maintain_records.main()
+    assert not file.exists()
+    with Session(engine) as db:
+        assert db.get(MediaFile, identity) is None

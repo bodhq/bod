@@ -416,3 +416,47 @@ def test_missing_source_coverage_is_not_zero_impact(api, teacher, student):
     assert missing["source_total"] == 0
     assert missing["timetable_coverage"] == "incomplete"
     assert missing["uncovered_group_ids"] == [data["group"]["id"]]
+
+
+def test_apply_cannot_switch_to_another_valid_lesson(
+    api, teacher, student, monkeypatch
+):
+    monkeypatch.setattr(impact, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC))
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    event = post(
+        api,
+        "school-calendar/events",
+        {
+            "command_id": str(uuid4()),
+            "title": "Kurz",
+            "target_group_ids": [data["group"]["id"]],
+            "starts_at": "2027-01-05T07:00:00+01:00",
+            "ends_at": "2027-01-12T10:00:00+01:00",
+        },
+    )
+    base = f"/api/v1/timetable/calendar-events/{event['id']}/teaching-impact"
+    preview = api.get(base).json()
+    first, second = [
+        {k: row[k] for k in ("timetable_entry_id", "scheduled_date")}
+        for row in preview["lessons"]
+    ]
+    request = dict(
+        expected_impact_revision=preview["impact_revision"],
+        lessons=[first],
+        reason="Kurz",
+    )
+    selected = api.post(base + "/preview", json=request).json()
+    assert selected["confirmation_available"]
+    for token in ({}, {"expected_selection_revision": selected["selection_revision"]}):
+        changed = api.post(
+            base + "/apply",
+            json=request | token | dict(command_id=str(uuid4()), lessons=[second]),
+        )
+        assert changed.status_code == 409, changed.text
+        assert (
+            changed.json()["error"]["reason"]
+            == "calendar_teaching_impact_selection_stale"
+        )
+    assert api.get(base).json()["impact_revision"] == preview["impact_revision"]
+    assert api.get("/api/v1/timetable/lesson-changes").json() == []
