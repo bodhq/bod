@@ -100,3 +100,29 @@ def test_upload_requires_configured_scanner_even_for_plain_text(api, monkeypatch
     )
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "MEDIA_SCAN_UNAVAILABLE"
+
+
+def test_unlinked_diagnostic_file_expires_for_uploader_and_never_opens_for_others(
+    api, teacher, engine, monkeypatch
+):
+    from datetime import timedelta
+    from uuid import UUID
+
+    from bod_core.media import service
+    from bod_core.media.models import MediaFile
+    from sqlmodel import Session
+
+    uploaded = upload(api, data=b"synthetic-diagnostics")
+    assert uploaded.status_code == 201
+    identity = UUID(uploaded.json()["id"])
+    with Session(engine) as db:
+        end = db.get(MediaFile, identity).expires_at
+    path = "/api/v1/media/files/" + str(identity)
+    monkeypatch.setattr(
+        service, "utcnow", lambda: service.instant(end) - timedelta(seconds=1)
+    )
+    assert api.get(path).status_code == 200
+    assert teacher.get(path).status_code == 403
+    monkeypatch.setattr(service, "utcnow", lambda: service.instant(end))
+    assert api.get(path).status_code == 403
+    assert api.get(path + "/preview").status_code == 403
