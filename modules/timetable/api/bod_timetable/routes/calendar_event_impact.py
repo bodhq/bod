@@ -84,11 +84,13 @@ def preview_selected_impact(
                 "Podklady akce nebo výuky se změnily.",
                 current_revision=preview.impact_revision,
             )
+        selection = selected_revision(payload, preview.impact_revision)
         write = ApplyTeachingImpact.model_validate(
             payload.model_dump(exclude={"expected_impact_revision"})
             | {
                 "command_id": uuid4(),
                 "expected_impact_revision": preview.impact_revision,
+                "expected_selection_revision": selection,
             }
         )
         error = preview_validation(
@@ -98,7 +100,7 @@ def preview_selected_impact(
         preview.selection_checked = True
         preview.selected_lessons = payload.lessons
         preview.selected_extra_lesson_ids = payload.extra_lesson_ids
-        preview.selection_revision = selected_revision(payload, preview.impact_revision)
+        preview.selection_revision = selection
         preview.confirmation_available = error is None
         if error is None:
             selected = {

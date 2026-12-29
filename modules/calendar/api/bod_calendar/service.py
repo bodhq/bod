@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -92,6 +92,29 @@ def validate(payload: CreateEvent) -> None:
             and payload.ends_at.astimezone(zone).time() == time.min,
             "Celodenní událost začíná a končí o místní půlnoci; konec je výlučný.",
         )
+
+
+def check_source_day(
+    repo: DomainRepository, teaching: dict[str, Any] | None, group_ids: list[UUID]
+) -> None:
+    if not teaching or not teaching.get("source_date"):
+        return
+    day = date.fromisoformat(teaching["source_date"])
+    groups = repo.table("teaching_groups")
+    years = repo.table("school_years")
+    covered = (
+        select(groups.c.id)
+        .join(years, groups.c.school_year_id == years.c.id)
+        .where(
+            groups.c.id.in_(group_ids), years.c.starts_on <= day, day < years.c.ends_on
+        )
+    )
+    require(
+        set(repo.db.scalars(covered)) == set(group_ids),
+        "Zdrojový den musí patřit do školního roku všech cílových skupin.",
+        reason="calendar_source_date_outside_school_year",
+        context={"field": "source_date"},
+    )
 
 
 def checked_teaching(

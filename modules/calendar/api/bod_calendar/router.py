@@ -36,7 +36,14 @@ from .schemas import (
     EventRead,
     PublishEvent,
 )
-from .service import checked_teaching, editable, event_audience, validate, view
+from .service import (
+    check_source_day,
+    checked_teaching,
+    editable,
+    event_audience,
+    validate,
+    view,
+)
 
 router = domain_router("/school-calendar", "school calendar")
 
@@ -177,13 +184,17 @@ def create(
                 payload.starts_at,
                 payload.timezone,
             )
+            teaching = (
+                checked_teaching(current.repo, fresh, payload.teaching)
+                if payload.teaching
+                else None
+            )
+            check_source_day(current.repo, teaching, payload.target_group_ids)
             entity = SchoolEvent(
                 **payload.model_dump(
                     exclude={"command_id", "target_group_ids", "publish", "teaching"}
                 ),
-                teaching=checked_teaching(current.repo, fresh, payload.teaching)
-                if payload.teaching
-                else None,
+                teaching=teaching,
                 target_group_ids=list(map(str, payload.target_group_ids)),
                 recipient_ids=sorted(map(str, recipients)),
                 organizer_id=fresh.user.id,
@@ -638,6 +649,12 @@ def change(
                     )
                 entity.teaching = checked_teaching(
                     current.repo, fresh, payload.teaching
+                )
+            if payload.teaching is not None or payload.target_group_ids is not None:
+                check_source_day(
+                    current.repo,
+                    entity.teaching,
+                    [UUID(i) for i in entity.target_group_ids],
                 )
             for key, value in payload.model_dump(
                 exclude={

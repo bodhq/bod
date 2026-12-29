@@ -400,16 +400,22 @@ def test_export_preserves_reverted_calendar_links_without_private_snapshots(
     base = f"timetable/calendar-events/{event['id']}/teaching-impact"
     preview = api.get("/api/v1/" + base).json()
     lesson = preview["lessons"][0]
+    selection = {
+        "expected_impact_revision": preview["impact_revision"],
+        "lessons": [
+            {key: lesson[key] for key in ("timetable_entry_id", "scheduled_date")}
+        ],
+        "extra_lesson_ids": [identity],
+        "reason": private,
+    }
+    checked = api.post("/api/v1/" + base + "/preview", json=selection)
+    assert checked.status_code == 200, checked.text
     applied = post(
         api,
         base + "/apply",
         command(
-            expected_impact_revision=preview["impact_revision"],
-            lessons=[
-                {key: lesson[key] for key in ("timetable_entry_id", "scheduled_date")}
-            ],
-            extra_lesson_ids=[identity],
-            reason=private,
+            **selection,
+            expected_selection_revision=checked.json()["selection_revision"],
         ),
     )
     undo = api.post(

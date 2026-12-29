@@ -130,6 +130,7 @@ def test_specific_occurrence_preview_and_apply_preserve_base_and_other_dates(
     before = counts(engine)
     preview, selection = verified_selection(operator, event, first["id"])
     assert counts(engine) == before
+    assert preview["attendance_access"] == "restricted"
     assert preview["target_scope"] == "occurrence"
     assert preview["occurrence_id"] == first["id"]
     assert preview["event_title"] == "Projektový den"

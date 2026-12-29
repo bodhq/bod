@@ -66,6 +66,11 @@ def test_event_impact_cancel_and_revert_teaching(
     assert selection.json()["lessons"][0]["disposition"] == "cancel"
     assert selection.json()["cancellation_count"] == 1
     assert selection.json()["preserved_count"] == 0
+    missing = api.post(base + "/apply", json=command)
+    assert missing.status_code == 409, missing.text
+    assert (
+        missing.json()["error"]["reason"] == "calendar_teaching_impact_selection_stale"
+    )
     command["expected_selection_revision"] = selection.json()["selection_revision"]
     schedule_url = "/api/v1/timetable/schedule"
     dates = {"date_from": "2026-09-01", "date_to": "2026-09-02"}
@@ -353,6 +358,14 @@ def test_information_cannot_cancel_and_saturday_only_previews_source(
         "teaching": {"mode": "extra_day"},
     }
     assert api.post(events, json=saturday).status_code == 422
+    for day in ("2024-01-01", "2027-07-01"):
+        saturday["teaching"]["source_date"] = day
+        invalid = api.post(events, json=saturday)
+        assert invalid.status_code == 422, invalid.text
+        assert (
+            invalid.json()["error"]["reason"]
+            == "calendar_source_date_outside_school_year"
+        )
     saturday["teaching"]["source_date"] = "2026-09-01"
     result = api.post(events, json=saturday)
     assert result.status_code == 201, result.text
@@ -373,3 +386,33 @@ def test_information_cannot_cancel_and_saturday_only_previews_source(
         )
         == 1
     )
+
+    assert projected["outcome"] == "no_lessons"
+
+
+def test_missing_source_coverage_is_not_zero_impact(api, teacher, student):
+    data = setup_plan(api, teacher, student)
+    changed = api.patch(
+        "/api/v1/timetable/timetable-versions/" + data["version"]["id"],
+        json={"valid_from": "2026-09-02"},
+    )
+    assert changed.status_code == 200, changed.text
+    publish(api, data)
+    event = post(
+        api,
+        "school-calendar/events",
+        {
+            "command_id": str(uuid4()),
+            "title": "Sobotní výuka",
+            "target_group_ids": [data["group"]["id"]],
+            "starts_at": "2026-09-05T08:00:00+02:00",
+            "ends_at": "2026-09-05T09:00:00+02:00",
+            "teaching": {"mode": "extra_day", "source_date": "2026-09-01"},
+        },
+    )
+    target = f"/api/v1/timetable/calendar-events/{event['id']}/teaching-impact"
+    missing = api.get(target).json()
+    assert missing["outcome"] == "unavailable"
+    assert missing["source_total"] == 0
+    assert missing["timetable_coverage"] == "incomplete"
+    assert missing["uncovered_group_ids"] == [data["group"]["id"]]

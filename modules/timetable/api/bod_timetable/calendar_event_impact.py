@@ -335,9 +335,11 @@ def calculate_impact(
         and row["status"] in {"published", "archived"}
         and not row.get("is_fully_replaced", False)
     ]
+    coverage_days: set[date] = set()
     source: list[SourceLesson] = []
     if context.get("source_date"):
         source_day = date.fromisoformat(context["source_date"])
+        coverage_days.add(source_day)
         source = [
             SourceLesson.model_validate(row)
             for row in resolved_lessons(
@@ -477,7 +479,6 @@ def calculate_impact(
         *lessons,
         *extras,
     ]
-    coverage_days: set[date] = set()
     event_zone = school_zone(current.repo)
     first_day = start.astimezone(event_zone).date()
     last_day = (end - timedelta(microseconds=1)).astimezone(event_zone).date()
@@ -689,7 +690,8 @@ def calculate_impact(
         attendance_access="unavailable"
         if "classbook" not in definitions
         else "restricted"
-        if any(item.restricted for item in attendance)
+        if not (fresh.permissions & {"classbook.manage", "attendance.mark"})
+        or any(item.restricted for item in attendance)
         else "available",
         reservation_access="unavailable"
         if "reservations" not in definitions
@@ -851,6 +853,11 @@ def persist_selected_impact(
                 "Mimořádná výuka již má zápis v třídnici.",
                 reason="calendar_teaching_impact_classbook_conflict",
             )
+    if payload.expected_selection_revision is None:
+        reject(
+            "calendar_teaching_impact_selection_stale",
+            "Před potvrzením ověřte výběr hodin v náhledu.",
+        )
     changes = []
     old_by_occurrence: dict[UUID, dict[str, Any] | None] = {}
     requested: list[LessonChangesCreate] = []
