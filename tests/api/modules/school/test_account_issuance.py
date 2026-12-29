@@ -1190,3 +1190,61 @@ def test_email_delivery_rechecks_pending_invitation_before_sending(
     )
     assert result.status_code == 204
     assert api.get(paths[2]).json()["status"] == "used"
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_account_import_honors_invitation_cutover(
+    api, clerk, engine, monkeypatch, anonymous_client
+):
+    from bod_core.config import settings
+
+    payload = dict(
+        source="migration",
+        rows=[dict(external_id="s", username="new.student")],
+        parents=[dict(external_id="p", username="new.parent")],
+        parent_links=[
+            dict(
+                parent_external_id="p",
+                student_external_id="s",
+                relationship="parent",
+                access_from="2026-09-01",
+                can_read=True,
+                can_request_excuse=False,
+                adult_consent=False,
+                grant_source="fixture",
+            )
+        ],
+    )
+    monkeypatch.setattr(settings, "require_account_invitations", False)
+    preview = post(api, "school/imports/previews", payload)
+    assert preview["can_confirm"]
+    monkeypatch.setattr(settings, "require_account_invitations", True)
+    stale = api.post(
+        f"/api/v1/school/imports/{preview['id']}/confirm",
+        json=dict(command_id=str(uuid4()), expected_revision=preview["revision"]),
+    )
+    assert (
+        stale.status_code == 409
+        and stale.json()["error"]["reason"] == "stale_import_preview"
+    )
+    result, _ = preview_and_import(api, payload)
+    for key, role in (("rows", "student"), ("parents", "parent")):
+        row = result[key][0]
+        with Session(engine) as db:
+            user = db.get(User, UUID(row["user_id"]))
+            assert not user.is_active and user.activation_pending
+        issued = issue_and_activate(
+            clerk, anonymous_client, row["person_id"], f"new.{role}", [role]
+        )
+        assert issued["account_id"] == row["user_id"] and not issued["created_account"]
+        anonymous_client.cookies.clear()
+    replay, _ = preview_and_import(api, payload)
+    assert all(not replay[key][0]["created_account"] for key in ("rows", "parents"))
+    with Session(engine) as db:
+        for key in ("rows", "parents"):
+            user = db.get(User, UUID(result[key][0]["user_id"]))
+            assert user.is_active and not user.activation_pending

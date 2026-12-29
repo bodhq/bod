@@ -4,6 +4,7 @@ from uuid import UUID, uuid5
 
 from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
+from bod_core.config import settings
 from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.service import require
 from bod_core.domain.workflows import audit
@@ -531,6 +532,8 @@ def import_revision(
             )
         }
         base = digest({"base": base, **related})
+    if request.get("mode") != "records" and settings.require_account_invitations:
+        base = digest([base, "pending_accounts"])
     return digest([base, profile, request])
 
 
@@ -775,6 +778,8 @@ def apply_import_plan(
                 username=row.username,
                 first_name=row.first_name,
                 last_name=row.last_name,
+                is_active=not settings.require_account_invitations,
+                activation_pending=settings.require_account_invitations,
                 hashed_password=DUMMY_PASSWORD_HASH
                 if validation_only
                 else hash_password(generate_password()),
@@ -883,6 +888,8 @@ def apply_import_plan(
                 username=parent_row.username,
                 first_name=parent_row.first_name,
                 last_name=parent_row.last_name,
+                is_active=not settings.require_account_invitations,
+                activation_pending=settings.require_account_invitations,
                 hashed_password=DUMMY_PASSWORD_HASH
                 if validation_only
                 else hash_password(generate_password()),
