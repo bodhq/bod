@@ -396,3 +396,65 @@ def test_independent_export_and_period_reconciliation(staff, clients, engine):
         db.delete(db.get(RolePermission, ("personnel_exporter", "personnel.export")))
         db.commit()
     assert exporter.get(url + "/export-preview", params=day).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_migration_impact_counts_only_current_teacher_contracts(staff, engine, teacher):
+    from datetime import date
+
+    from bod_school.models import SchoolPersonRole
+    from server.scripts.personnel_impact import impact
+
+    hr, values, workplace = staff
+    as_of = date.fromisoformat(values["valid_from"])
+    with Session(engine) as db:
+        db.add(SchoolPersonRole(person_id=UUID(values["person_id"]), role="teacher"))
+        db.commit()
+        original = impact(db, as_of)
+        assert original["active_teachers"] == 2
+        assert original["teachers_without_account"] == 1
+        assert original["estimated_minutes_for_unmatched_teachers"] is None
+        assert original["teachers_without_current_employment"] == 2
+    saved = post(hr, "school/personnel/employments", command(**values))
+    post(
+        hr,
+        "school/personnel/employments",
+        command(
+            **(
+                values
+                | dict(reference="other", workplace_id=workplace, teaching_periods=0)
+            )
+        ),
+    )
+    post(
+        hr,
+        "school/personnel/employments",
+        command(
+            **(
+                values
+                | dict(
+                    teaching_periods=0,
+                    corrects_id=saved["id"],
+                    expected_revision=saved["revision"],
+                    correction_reason="Oprava rozsahu výuky",
+                )
+            )
+        ),
+    )
+    with Session(engine) as db:
+        now = impact(db, as_of, 7)
+        assert now["current_relationships"] == 2
+        assert now["teachers_with_current_employment"] == 1
+        assert now["employed_teachers_without_teaching_periods"] == 1
+        assert now["estimated_minutes_for_unmatched_teachers"] == 7
+        assert values["person_id"] not in str(now)
+        assert (
+            impact(db, date.fromisoformat(values["valid_to"]))[
+                "teachers_without_current_employment"
+            ]
+            == 2
+        )
