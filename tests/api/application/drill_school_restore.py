@@ -38,7 +38,12 @@ from server.scripts.maintain_records import audit_retention_preview
 from sqlalchemy import URL
 from sqlmodel import Session, create_engine
 
-from tests.api.core.test_privileged_access import AUTH, PASSWORD, restrict
+from tests.api.core.test_privileged_access import (
+    AUTH,
+    PASSWORD,
+    assert_restricted,
+    restrict,
+)
 from tests.api.factories.accounts import login
 from tests.api.factories.registry import command, preview_and_import
 from tests.api.factories.timetable import publish, setup_plan
@@ -338,7 +343,15 @@ def test_restore(
         register = root / "receipts.json"
         monkeypatch.setattr(settings, "audit_receipts_file", register)
         monkeypatch.setattr(settings, "media_root", bundle / "media")
-        reviewer = clients("admin")
+        key = root / "outside-backup.key"
+        key.write_text(settings.credential_encryption_key.get_secret_value())
+        reviewer = clients("admin", password=PASSWORD)
+        enrollment = reviewer.post(AUTH + "mfa/enroll", json={"password": PASSWORD})
+        assert enrollment.status_code == 200
+        factor = pyotp.parse_uri(enrollment.json()["provisioning_uri"])
+        role_path = f"/api/v1/accounts/{school_admin.actor_id}/roles"
+        revision = school_admin.get(role_path).json()["revision"]
+        choice = {"people": [{"person_id": str(uuid4()), "username": "demo-test"}]}
         assert login(other, "root", PASSWORD).status_code == 200
         removed = {
             "people.manage",
@@ -357,6 +370,7 @@ def test_restore(
         with Session(engine) as db:
             baseline = recovery_inventory(db)
             assert baseline["ok"]
+        snapshot_started = monotonic()
         with (bundle / "backup.dump").open("wb") as target:
             subprocess.run(
                 [
@@ -372,6 +386,8 @@ def test_restore(
                 stdout=target,
                 check=True,
             )
+        engine.dispose()
+        monkeypatch.setattr(settings, "credential_encryption_key", None)
         started = archive(root)
         recovered = root / "recovery" / "bundle"
         with postgres() as (target, name):
@@ -393,6 +409,9 @@ def test_restore(
                     check=True,
                 )
             monkeypatch.setattr(settings, "media_root", recovered / "media")
+            monkeypatch.setattr(
+                settings, "credential_encryption_key", SecretStr(key.read_text())
+            )
             bind(monkeypatch, target)
             for _ in range(2):
                 migrate(target)
@@ -408,14 +427,7 @@ def test_restore(
             assert portable(target, root / "after.sqlite3") == before
             seconds = round(monotonic() - started, 2)
             for client in (school_admin, other):
-                me = client.get(AUTH + "me").json()
-                assert set(me["permissions"]) == expected
-                for route in [
-                    "people",
-                    "accounts/issued-batches",
-                    f"accounts/{me['id']}/roles",
-                ]:
-                    assert client.get("/api/v1/" + route).status_code == 403
+                assert_restricted(client, expected, role_path, revision, choice)
             monkeypatch.setattr(settings, "require_privileged_mfa", True)
             assert school_admin.get(AUTH + "me").json()["mfa_setup_required"]
             setup = school_admin.post(AUTH + "mfa/enroll", json={"password": PASSWORD})
@@ -428,6 +440,13 @@ def test_restore(
             for client in (school_admin, other):
                 assert client.get(AUTH + "me").status_code == 401
             assert reviewer.get(AUTH + "me").status_code == 200
+            assert (
+                reviewer.post(
+                    AUTH + "mfa/confirm",
+                    json={"password": PASSWORD, "otp": factor.now()},
+                ).status_code
+                == 200
+            )
             assert (
                 school_admin.post(
                     AUTH + "login",
@@ -444,6 +463,7 @@ def test_restore(
                 json.dumps(
                     dict(
                         school=variant,
+                        snapshot_age_seconds=round(started - snapshot_started, 2),
                         restore_and_compare_seconds=seconds,
                         verified_tables=len(restored["inventory"]["links"]),
                         export_tables=len(before[1]),
