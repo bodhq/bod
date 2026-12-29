@@ -116,3 +116,72 @@ def test_docker_json_file_checks_whole_log_message(logs):
     entry["log"] = line.rstrip() + " private=synthetic\n"
     collector.write_text(json.dumps(entry) + "\n")
     assert not compare(*logs, as_of=NOW, max_age=AGE)["sample_matches"]
+
+
+def test_follow_up_checks_every_copy_and_rejects_retimestamped_ids(
+    logs, tmp_path, monkeypatch, capsys
+):
+    api, collector = logs
+    later = tmp_path / "later"
+    backup = tmp_path / "backup"
+    current = record(NOW + AGE)
+    later.write_text(current)
+    backup.write_text(current)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "check_log_delivery",
+            "--api",
+            str(api),
+            "--collector",
+            str(collector),
+            "--as-of",
+            NOW.isoformat(),
+            "--max-age-hours",
+            "24",
+            "--follow-up",
+            str(later),
+            "--follow-up",
+            str(backup),
+            "--follow-up-at",
+            (NOW + AGE).isoformat(),
+        ],
+    )
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)["retention_sample_passed"]
+    backup.write_text(
+        current
+        + api.read_text().replace(
+            (NOW - timedelta(hours=1)).isoformat(), (NOW + AGE).isoformat()
+        )
+    )
+    assert main() == 1
+    output = capsys.readouterr().out
+    assert "request_id" not in output
+    report = json.loads(output)
+    assert report["sample_matches"] and not report["retention_sample_passed"]
+    assert report["retained_sample_records"] == 1
+    for invalid in (
+        "",
+        current + record(NOW),
+        current + record(NOW + AGE + AGE),
+        current + "service=api broken",
+    ):
+        backup.write_text(invalid)
+        assert main() == 1
+        assert not json.loads(capsys.readouterr().out)["retention_sample_passed"]
+
+
+def test_follow_up_needs_independent_files_and_full_age(logs, tmp_path):
+    later = tmp_path / "later"
+    later.write_text(record(NOW + AGE))
+    for files, when in [
+        ([later], None),
+        (None, NOW + AGE),
+        ([later], NOW),
+        ([later, later], NOW + AGE),
+        ([logs[0]], NOW + AGE),
+    ]:
+        with pytest.raises(ValueError):
+            compare(*logs, as_of=NOW, max_age=AGE, follow_up=files, follow_up_at=when)
