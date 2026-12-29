@@ -188,3 +188,52 @@ def test_restore_detects_changed_grade_and_revision(api, teacher, student, engin
                 assert before["counts"] == after["counts"]
                 assert before["links"][name] != after["links"][name]
                 sp.rollback()
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+@pytest.mark.parametrize(
+    ("table", "statement"),
+    [
+        ("classes", "UPDATE classes SET class_teacher_id = NULL"),
+        ("classes", "UPDATE classes SET name = '1.B'"),
+        ("school_years", "UPDATE school_years SET name = 'Jiný rok'"),
+        ("school_years", "UPDATE school_years SET ends_on = ends_on + 1"),
+    ],
+    ids=["class-teacher", "class-name", "year-name", "year-end"],
+)
+def test_restore_comparison_rejects_school_edits_at_equal_counts(
+    api, teacher, student, engine, tmp_path, monkeypatch, capsys, table, statement
+):
+    import json
+    import sys
+
+    from bod_core.modules import definitions
+    from server.scripts import check_restore
+    from sqlalchemy import text
+
+    from tests.api.factories.timetable import publish, setup_plan
+
+    publish(api, setup_plan(api, teacher, student))
+    monkeypatch.setattr(check_restore, "engine", engine)
+
+    def run(*args, expected):
+        monkeypatch.setattr(sys, "argv", ["check_restore", *args])
+        with pytest.raises(SystemExit) as result:
+            check_restore.main()
+        report = json.loads(capsys.readouterr().out)
+        assert result.value.code == expected
+        return report
+
+    baseline = tmp_path / "source.json"
+    source = run(expected=0)
+    assert set(definitions["school"]["tables"]) <= source["inventory"]["links"].keys()
+    baseline.write_text(json.dumps(source), encoding="utf-8")
+    assert run("--compare", str(baseline), expected=0)["ok"]
+    with engine.begin() as conn:
+        assert conn.execute(text(statement)).rowcount == 1
+    changed = run("--compare", str(baseline), expected=1)
+    assert not changed["ok"]
+    assert changed["changed_counts"] == []
+    assert changed["changed_sections"] == ["links"]
+    assert changed["changed_links"] == [table]

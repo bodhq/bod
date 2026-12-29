@@ -38,18 +38,6 @@ LINKS = {
     ),
     "user_roles": "",
     "role_permissions": "",
-    "school_person_roles": "",
-    "role_school_scopes": "school_role_code",
-    "school_import_identities": "person_id user_id",
-    "registry_students": "person_id linked_user_id",
-    "class_enrollments": "student_id class_id valid_from valid_to",
-    "teaching_group_memberships": "student_id group_id valid_from valid_to",
-    "parent_students": "",
-    "student_access_contexts": "adulthood_on",
-    "parent_access_grants": (
-        "parent_id student_id school_year_id access_from access_until record_from "
-        "record_to can_read can_request_excuse adult_consent relationship revoked_at"
-    ),
     "timetable_read_grants": (
         "user_id group_id valid_from valid_to starts_at ends_at revoked_at"
     ),
@@ -71,9 +59,10 @@ def link_fingerprints(db: Session) -> dict[str, str]:
     result = {}
     # Include the entire history and encrypted report payload, not just row counts.
     links = dict(LINKS)
-    links.update(dict.fromkeys(definitions.get("grading", {}).get("tables", ()), "*"))
+    for module in ("school", "grading"):
+        links.update(dict.fromkeys(definitions.get(module, {}).get("tables", ()), "*"))
     for name in SQLModel.metadata.tables:
-        if name.startswith(("registry_", "calendar_", "timetable_")) or name in {
+        if name.startswith(("calendar_", "timetable_")) or name in {
             "school_events",
             "school_event_series",
             "school_event_occurrences",
@@ -89,17 +78,11 @@ def link_fingerprints(db: Session) -> dict[str, str]:
             "assignment_versions",
             "submission_revisions",
             "school_assignments",
-            "retired_class_enrollments",
-            "retired_group_memberships",
-            "school_workplaces",
-            "school_employments",
             "lesson_changes",
             "lesson_occurrences",
             "timetable_versions",
             "classbook_entries",
-            "class_enrollments",
             "teaching_plan_calendar_days",
-            "teaching_group_memberships",
             "media_files",
             "media_links",
             "messages",
