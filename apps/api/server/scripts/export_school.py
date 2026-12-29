@@ -23,11 +23,13 @@ from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import (
     Column,
+    ColumnElement,
     Connection,
     LargeBinary,
     MetaData,
     Table,
     Text,
+    case,
     create_engine,
     inspect,
     select,
@@ -110,6 +112,24 @@ FIELDS = {
         "id lesson_occurrence_id change_type replacement_teacher_id room_changed "
         "replacement_room_id replacement_date replacement_time_slot_id"
     ),
+    "school_events": (
+        "id organizer_id starts_at ends_at all_day timezone status "
+        "created_at updated_at"
+    ),
+    "school_event_series": (
+        "id event_id starts_at ends_at timezone repeat_count status excluded_dates "
+        "created_by created_at updated_at"
+    ),
+    "school_event_occurrences": (
+        "id event_id series_id series_position is_exception starts_at ends_at status "
+        "created_by created_at updated_at"
+    ),
+    "timetable_calendar_impacts": (
+        "id event_id occurrence_id status created_by created_at reverted_by reverted_at"
+    ),
+    "timetable_extra_lesson_decisions": (
+        "id extra_lesson_id actor_id decision created_at"
+    ),
     "timetable_extra_lessons": (
         "id school_year_id group_id subject_id teacher_id room_id starts_at ends_at "
         "status created_by created_at decided_by decided_at"
@@ -148,7 +168,14 @@ def copy_table(db: Session, target: Connection, name: str) -> dict[str, Any]:
         *(Column(field, Text, primary_key=field in keys) for field in fields),
     )
     table.create(target)
-    query = select(*(source.c[field] for field in fields)).order_by(*source.primary_key)
+    columns: dict[str, ColumnElement[Any]] = {
+        field: source.c[field] for field in fields
+    }
+    if name == "media_files":
+        links = SQLModel.metadata.tables["media_links"].c
+        linked = select(links.file_id).where(links.file_id == source.c.id).exists()
+        columns["filename"] = case((linked, source.c.filename)).label("filename")
+    query = select(*columns.values()).order_by(*source.primary_key)
     count = 0
     for part in (
         db.execute(query.execution_options(yield_per=500)).mappings().partitions(500)
@@ -164,6 +191,44 @@ def copy_table(db: Session, target: Connection, name: str) -> dict[str, Any]:
             key.parent.name: key.target_fullname
             for key in source.foreign_keys
             if key.parent.name in fields
+        },
+    }
+
+
+def copy_impact_lessons(db: Session, target: Connection) -> dict[str, Any]:
+    """Retain the affected records even when undo has deleted a lesson change."""
+    impacts = SQLModel.metadata.tables["timetable_calendar_impacts"].c
+    keys = ["impact_id", "position"]
+    fields = [*keys, "lesson_occurrence_id", "extra_lesson_id"]
+    table = Table(
+        "calendar_impact_lessons",
+        MetaData(),
+        *(Column(field, Text, primary_key=field in keys) for field in fields),
+    )
+    table.create(target)
+    count = 0
+    references = {"lesson": "lesson_occurrence_id", "extra_lesson": "extra_lesson_id"}
+    query = select(impacts.id, impacts.changes).order_by(impacts.id)
+    for identity, changes in db.execute(query.execution_options(yield_per=100)):
+        rows = []
+        for position, change in enumerate(changes):
+            row: dict[str, str | None] = dict.fromkeys(fields)
+            row["impact_id"] = str(identity)
+            row["position"] = str(position)
+            row[references[change["kind"]]] = str(change["record_id"])
+            rows.append(row)
+        if rows:
+            target.execute(table.insert(), rows)
+            count += len(rows)
+    return {
+        "rows": count,
+        "primary_key": keys,
+        "fields": fields,
+        "source_table": "timetable_calendar_impacts",
+        "references": {
+            "impact_id": "timetable_calendar_impacts.id",
+            "lesson_occurrence_id": "lesson_occurrences.id",
+            "extra_lesson_id": "timetable_extra_lessons.id",
         },
     }
 
@@ -305,6 +370,14 @@ def export_school(
                 }
                 if "teaching_plan_calendar_days" in included:
                     tables["calendar_batch_history"] = copy_calendar_history(db, target)
+                if "timetable_calendar_impacts" in included:
+                    tables["calendar_impact_lessons"] = copy_impact_lessons(db, target)
+                    refs = tables["timetable_calendar_impacts"]["references"]
+                    if "school_events" in included:
+                        refs.update(
+                            event_id="school_events.id",
+                            occurrence_id="school_event_occurrences.id",
+                        )
                 if include_attachments:
                     tables["attachment_contents"] = copy_attachments(db, target)
                 manifest = {
@@ -321,6 +394,9 @@ def export_school(
                     "values": "UTF-8, ISO 8601 dates, JSON arrays/booleans, SQL NULL",
                     "exceptions": [
                         "Credentials and sessions omitted.",
+                        "Event text, recipients, decision notes and raw change "
+                        "snapshots omitted.",
+                        "Unlinked file names omitted.",
                         "Classbook notes, topics, absence reasons and raw retirement "
                         "snapshots omitted.",
                         "Unlinked file contents omitted."

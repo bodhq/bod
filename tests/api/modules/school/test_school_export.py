@@ -119,7 +119,7 @@ def test_attachment_content_is_verified_and_published_atomically(
             file = MediaFile(
                 uploaded_by=teacher.actor_id,
                 storage_key=key if linked else storage.write(b"private"),
-                filename="sample.txt",
+                filename="sample.txt" if linked else "private-diagnostic-name.txt",
                 content_type="text/plain",
                 size_bytes=len(content),
                 sha256=sha256(content).hexdigest(),
@@ -155,6 +155,11 @@ def test_attachment_content_is_verified_and_published_atomically(
         assert copy.execute(
             "SELECT count(*) FROM media_links WHERE file_id=?", (linked_id,)
         ).fetchone() == (2,)
+
+        assert copy.execute(
+            "SELECT filename FROM media_files WHERE id=?", (linked_id,)
+        ).fetchone() == ("sample.txt",)
+    assert b"private-diagnostic-name" not in target.read_bytes()
 
     failed = tmp_path / "failed.sqlite3"
     path = storage.path(key)
@@ -340,3 +345,96 @@ def test_rollover_export_keeps_signed_attendance_in_source_year(
                     f'ON a."{field}"=b."{column}" WHERE a."{field}" IS NOT NULL '
                     f'AND b."{column}" IS NULL LIMIT 1'
                 ).fetchone(), (table, field)
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_export_preserves_reverted_calendar_links_without_private_snapshots(
+    api, teacher, student, engine, tmp_path, monkeypatch
+):
+    from datetime import UTC, datetime
+
+    from bod_timetable import calendar_event_impact
+    from bod_timetable.routes import calendar_event_impact as routes
+    from bod_timetable.routes import extra_lessons
+
+    from tests.api.support.http import post
+
+    for module in (calendar_event_impact, routes, extra_lessons):
+        monkeypatch.setattr(module, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC))
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    cycle = f"/api/v1/timetable/teaching-plans/{data['plan']['id']}/cycle"
+    private = "private-calendar-sentinel"
+    extra = post(
+        api,
+        "timetable/extra-lesson-requests",
+        command(
+            expected_revision=api.get(cycle).json()["revision"],
+            group_id=data["group"]["id"],
+            subject_id=data["subject"]["id"],
+            teacher_id=str(teacher.actor_id),
+            starts_at="2026-09-01T12:00:00+02:00",
+            ends_at="2026-09-01T12:45:00+02:00",
+            note=private,
+        ),
+    )
+    identity = extra["request"]["id"]
+    published = api.post(
+        f"/api/v1/timetable/extra-lesson-requests/{identity}/decision",
+        json=command(
+            expected_revision=extra["revision"], decision="publish", note=private
+        ),
+    )
+    assert published.status_code == 200, published.text
+    event = post(
+        api,
+        "school-calendar/events",
+        command(
+            title=private,
+            starts_at="2026-09-01T07:00:00+02:00",
+            ends_at="2026-09-01T13:00:00+02:00",
+            target_group_ids=[data["group"]["id"]],
+        ),
+    )
+    base = f"timetable/calendar-events/{event['id']}/teaching-impact"
+    preview = api.get("/api/v1/" + base).json()
+    lesson = preview["lessons"][0]
+    applied = post(
+        api,
+        base + "/apply",
+        command(
+            expected_impact_revision=preview["impact_revision"],
+            lessons=[
+                {key: lesson[key] for key in ("timetable_entry_id", "scheduled_date")}
+            ],
+            extra_lesson_ids=[identity],
+            reason=private,
+        ),
+    )
+    undo = api.post(
+        f"/api/v1/{base}/{applied['id']}/revert", json=command(reason=private)
+    )
+    assert undo.status_code == 200, undo.text
+    target = tmp_path / "calendar.sqlite3"
+    with Session(engine) as db:
+        export_school(db, target)
+    assert private.encode() not in target.read_bytes()
+    with closing(sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)) as copy:
+        rows = copy.execute("""
+            SELECT i.status, e.id, o.timetable_entry_id, x.id
+            FROM calendar_impact_lessons l
+            JOIN timetable_calendar_impacts i ON i.id=l.impact_id
+            JOIN school_events e ON i.event_id=e.id
+            LEFT JOIN lesson_occurrences o ON o.id=l.lesson_occurrence_id
+            LEFT JOIN timetable_extra_lessons x ON x.id=l.extra_lesson_id
+        """).fetchall()
+        assert set(rows) == {
+            ("reverted", event["id"], lesson["timetable_entry_id"], None),
+            ("reverted", event["id"], None, identity),
+        }
+        assert copy.execute(
+            "SELECT decision FROM timetable_extra_lesson_decisions "
+            "WHERE extra_lesson_id=? ORDER BY decision",
+            (identity,),
+        ).fetchall() == [("cancel",), ("publish",), ("publish",)]
