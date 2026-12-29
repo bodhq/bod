@@ -1,0 +1,88 @@
+import json
+import sys
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from server.scripts.check_log_delivery import compare, main
+
+NOW = datetime(2026, 12, 29, tzinfo=UTC)
+AGE = timedelta(hours=24)
+
+
+def record(when, operation="summary"):
+    return (
+        f"{when.isoformat()} service=api operation={operation} "
+        f"status=500 request_id={uuid4().hex}\n"
+    )
+
+
+@pytest.fixture
+def logs(tmp_path):
+    api = tmp_path / "api.log"
+    collector = tmp_path / "collector.log"
+    line = record(NOW - timedelta(hours=1))
+    api.write_text(line)
+    collector.write_text("collector | " + line)
+    return api, collector
+
+
+def test_collector_can_have_more_history_but_old_records_fail(logs):
+    api, collector = logs
+    collector.write_text(
+        record(NOW - AGE + timedelta(seconds=1)) + collector.read_text()
+    )
+    report = compare(*logs, as_of=NOW, max_age=AGE)
+    assert report["sample_matches"]
+    assert report["matched"] == 1 and report["collector_records"] == 2
+    collector.write_text(record(NOW - AGE) + collector.read_text())
+    report = compare(*logs, as_of=NOW, max_age=AGE)
+    assert not report["sample_matches"] and report["expired_in_collector"] == 1
+    with pytest.raises(ValueError):
+        compare(api, api, as_of=NOW, max_age=AGE)
+    with pytest.raises(ValueError):
+        compare(*logs, as_of=NOW.replace(tzinfo=None), max_age=AGE)
+
+
+@pytest.mark.parametrize("case", ["empty", "probe", "future", "malformed", "duplicate"])
+def test_insufficient_evidence_cannot_pass(logs, case):
+    line = logs[0].read_text()
+    value = {
+        "empty": "",
+        "probe": record(NOW, "diagnostics_probe"),
+        "future": record(NOW + timedelta(seconds=1)),
+        "malformed": line + "service=api operation=broken",
+        "duplicate": line * 2,
+    }[case]
+    for path in logs:
+        path.write_text(value)
+    assert not compare(*logs, as_of=NOW, max_age=AGE)["sample_matches"]
+
+
+def test_cli_exposes_counts_only(logs, monkeypatch, capsys):
+    api, collector = logs
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "check_log_delivery",
+            "--api",
+            str(api),
+            "--collector",
+            str(collector),
+            "--as-of",
+            NOW.isoformat(),
+            "--max-age-hours",
+            "24",
+        ],
+    )
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out)["matched"] == 1
+    collector.write_text(api.read_text().replace("summary", "private-value"))
+    assert main() == 1
+    output = capsys.readouterr().out
+    assert "private-value" not in output and "request_id" not in output
+    assert json.loads(output)["metadata_mismatches"] == 1
+    collector.write_text("")
+    assert main() == 1
+    assert json.loads(capsys.readouterr().out)["missing"] == 1
