@@ -33,6 +33,7 @@ from server import main
 from server.audit_receipts import verify_register
 from server.scripts.audit_maintenance import Approval, batch, inventory
 from server.scripts.check_restore import inventory as recovery_inventory
+from server.scripts.compare_school_exports import compare
 from server.scripts.export_school import export_school
 from server.scripts.maintain_records import audit_retention_preview
 from sqlalchemy import URL
@@ -299,12 +300,8 @@ def portable(engine, path):
         manifest = json.loads(
             copy.execute("SELECT document FROM manifest").fetchone()[0]
         )
-        del manifest["generated_at"]
         assert manifest["tables"]["attachment_contents"]["rows"] == 1
-        return manifest, {
-            name: sorted(copy.execute(f'SELECT * FROM "{name}"'), key=repr)
-            for name in manifest["tables"]
-        }
+        return path
 
 
 def archive(folder):
@@ -424,7 +421,8 @@ def test_restore(
                     db.get(AuditEvent, old) is None
                     and db.get(AuditEvent, held) is not None
                 )
-            assert portable(target, root / "after.sqlite3") == before
+            comparison = compare(before, portable(target, root / "after.sqlite3"))
+            assert comparison["matches"], comparison
             seconds = round(monotonic() - started, 2)
             for client in (school_admin, other):
                 assert_restricted(client, expected, role_path, revision, choice)
@@ -466,7 +464,7 @@ def test_restore(
                         snapshot_age_seconds=round(started - snapshot_started, 2),
                         restore_and_compare_seconds=seconds,
                         verified_tables=len(restored["inventory"]["links"]),
-                        export_tables=len(before[1]),
+                        export_tables=comparison["compared_tables"],
                         through_login_seconds=round(monotonic() - started, 2),
                     )
                 ),

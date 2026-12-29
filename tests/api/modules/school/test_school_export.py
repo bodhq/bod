@@ -7,6 +7,7 @@ from hashlib import sha256
 import pytest
 from bod_core.media.models import MediaFile
 from bod_core.users.models import utcnow
+from server.scripts.compare_school_exports import compare
 from server.scripts.export_school import export_school
 from sqlmodel import Session
 
@@ -160,6 +161,25 @@ def test_attachment_content_is_verified_and_published_atomically(
             "SELECT filename FROM media_files WHERE id=?", (linked_id,)
         ).fetchone() == ("sample.txt",)
     assert b"private-diagnostic-name" not in target.read_bytes()
+
+    other = tmp_path / "other.sqlite3"
+    with Session(engine) as db:
+        export_school(db, other, include_attachments=True)
+    assert compare(target, other)["matches"]
+    with pytest.raises(ValueError):
+        compare(target, target)
+    with closing(sqlite3.connect(other)) as copy:
+        copy.execute("UPDATE attachment_contents SET content=?", (b"changed",))
+        copy.execute("UPDATE users SET username=?", ("private-change",))
+        copy.commit()
+    report = compare(target, other)
+    assert not report["matches"] and report["manifest_matches"]
+    assert report["changed_tables"] == ["attachment_contents", "users"]
+    assert "private-change" not in json.dumps(report)
+    with closing(sqlite3.connect(other)) as copy:
+        copy.execute("DROP TABLE attachment_contents")
+    with pytest.raises(ValueError, match="Incomplete"):
+        compare(target, other)
 
     failed = tmp_path / "failed.sqlite3"
     path = storage.path(key)
