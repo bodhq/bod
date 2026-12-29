@@ -313,3 +313,17 @@ Před pilotem musí provozovatel doložit přístup, příjemce, vlastníka, ča
 ### Výsledek ověření
 
 Po úpravě detailu žáka na `e58353b8` prošlo 96 z 96 integračních testů na oddělených PostgreSQL a Redis a 52 z 52 testů nasazení. Žádný se nepřeskočil. Integrační sada ohlásila tři varování. Při cíleném běhu upozornil TestClient na budoucí změnu podpory httpx. Dva další regresní scénáře z `802e5672` pro záměnu hodin a fyzické odstranění přílohy prošly na SQLite i PostgreSQL. Prošly také Ruff nad 71 změněnými soubory Pythonu, mypy nad 521 zdrojovými soubory, kontrola OpenAPI a v dočasné kopii generování klienta příkazem `pnpm gen:api`.
+
+### Přejímka skutečného sběru AUD-110
+
+**Stav k 29. 12. 2026 zůstává otevřený.** V dostupném prostředí byly jen místní kontejnery. Chybí produkční výpisy, schválené lhůty a záznamy o odstranění starších kopií.
+
+Pro kontrolu bez vyvolání chyby použijte na zabezpečeném místě dva nezávislé výpisy jedné instalace. První obsahuje existující chyby API, druhý odpovídající výstup sběrače včetně jeho nejstarších dostupných záznamů. Zahrňte i období před hranicí uchování. Export omezený jen na schválené období by skryl případné překročení lhůty. Zachovejte původní řádek API s časem, službou, operací, stavem a stejným pseudonymizovaným ID v obou souborech. Ostatní obsah před předáním odstraňte. Výpisy nepatří do repozitáře.
+
+```sh
+python -m server.scripts.check_log_delivery \
+  --api "$API_LOG" --collector "$COLLECTOR_LOG" \
+  --as-of "$EXPORT_TIME" --max-age-hours "$APPROVED_HOURS"
+```
+
+`EXPORT_TIME` je společný čas uzávěrky v ISO 8601 s časovým posunem. `APPROVED_HOURS` je schválená maximální doba uchování ve sběrači v celých hodinách. Kontrola používá čas původní události a vypisuje pouze počty. Prázdný vzorek ani záznamy testovací sondy neprojdou. `sample_matches` vyjadřuje shodu v předložených výpisech. Pro přejímku přiložte i účinnou konfiguraci uchování, rozsah exportu, seznam příjemců a oprávněných rolí a důkaz o odstranění po uplynutí lhůty pro indexy, repliky a archivy. U každé vrstvy zaznamenejte vlastníka a schválené výjimky.
