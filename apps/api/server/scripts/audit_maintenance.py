@@ -161,6 +161,8 @@ def batch(
         "revision": revision,
         "action": approval.action,
         "count": len(selected),
+        # Bind the affected rows to the external register without copying payloads.
+        "event_fingerprints": [digest(["audit", uid]) for uid, _, _ in selected],
         "approver_id": str(approval.approver_id),
     }
     receipt_digest = digest([approval.batch_id, receipt])

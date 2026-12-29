@@ -194,6 +194,11 @@ def test_approved_retention_and_minimization(
         db.expire_all()
         assert db.get(AuditEvent, old).before_data == {"is_active": True}
         assert inventory(db)["needs_minimization"]["user.updated"] == 1
+        db.get(AuditEvent, old).before_data = {"email": "restored-private-data"}
+        db.flush()
+        with pytest.raises(ValueError):
+            verify_register(db, register)
+        db.rollback()
         assert check_receipts(db, [result["receipt_digest"]])
         verify_register(db, register)
         with pytest.raises(ValueError, match="registru"):
@@ -240,6 +245,19 @@ def test_approved_retention_and_minimization(
         register.write_text(json.dumps([first, second_digest]))
         assert batch(db, removal, revision)["deleted"] == 1
         db.commit()
+        verify_register(db, register)
+        db.add(
+            AuditEvent(
+                id=old,
+                operation="updated",
+                event_code="user.updated",
+                entity_type="users",
+            )
+        )
+        db.flush()
+        with pytest.raises(ValueError):
+            verify_register(db, register)
+        db.rollback()
         verify_register(db, register)
         register.write_text(json.dumps([first]))
         with pytest.raises(ValueError):

@@ -99,3 +99,40 @@ def test_recovery_drill_measures_age_and_inventory_without_assuming_school_targe
         )
     with pytest.raises(ValueError):
         RecoveryDrill(recovery_point_at=point, incident_at=incident, rto_seconds=-1)
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_restore_detects_edit_to_signed_attendance_at_same_counts(
+    api, teacher, student, engine
+):
+    from sqlalchemy import text
+
+    from tests.api.factories.classbook import make_lesson, mark
+
+    _, entry = make_lesson(api, teacher, student)
+    assert (
+        mark(teacher, entry, student, status="late", late_minutes=5).status_code == 200
+    )
+    assert (
+        teacher.post(
+            "/api/v1/classbook/classbook-entries/" + entry["id"] + "/sign"
+        ).status_code
+        == 200
+    )
+    with Session(engine) as db:
+        before = snapshot(db)["inventory"]
+        assert {
+            "attendance_records",
+            "school_event_occurrences",
+            "resource_reservations",
+            "retired_class_enrollments",
+        } <= before["links"].keys()
+        db.execute(text("UPDATE attendance_records SET late_minutes=6"))
+        after = snapshot(db)["inventory"]
+        assert before["counts"] == after["counts"]
+        assert (
+            before["links"]["attendance_records"]
+            != after["links"]["attendance_records"]
+        )
+        db.rollback()
