@@ -796,6 +796,7 @@ def test_settings_and_registry_share_pending_invitations(
 
     monkeypatch.setattr(settings, "smtp_host", "mail.invalid")
     monkeypatch.setattr(settings, "smtp_sender", "school@example.org")
+    monkeypatch.setattr(settings, "require_account_invitations", True)
     settings_path = "/api/v1/admin/users/issue"
     registry_path = "/api/v1/accounts/issue"
     people = [

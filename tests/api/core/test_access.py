@@ -558,3 +558,24 @@ def test_admin_can_delete_user_after_password_change_preserving_audit(admin, db_
             assert event is not None
             assert event.actor_user_id is None
             assert event.entity_id == str(user_id)
+
+
+def test_invitation_cutover_keeps_previously_issued_passwords(admin, monkeypatch):
+    earlier = issue(admin, "before.cutover")
+    monkeypatch.setattr(settings, "require_account_invitations", True)
+    path = "/api/v1/admin/users"
+    before = admin.get(path).json()
+    payload = {"username": "after.cutover", "role_codes": ["student"]}
+    for suffix, body in [
+        ("", payload),
+        ("/generate", {"users": [payload, {"role_codes": ["teacher"]}]}),
+    ]:
+        response = admin.post(path + suffix, json=body)
+        assert response.status_code == 409
+        assert response.json()["error"]["reason"] == "account_invitation_required"
+        assert "temporary_password" not in response.text
+    assert admin.get(path).json() == before
+    with TestClient(app, headers=HEADERS) as user:
+        sign_in(user, earlier)
+        complete_password(user, earlier)
+        assert user.get("/api/v1/auth/me").json()["must_change_password"] is False

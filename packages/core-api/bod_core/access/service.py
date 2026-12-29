@@ -277,6 +277,12 @@ class AccessService:
         self, actor: AccessContext, payloads: list[UserCreate]
     ) -> list[IssuedAccount]:
         actor = self.manage(actor, "users.manage")
+        if settings.require_account_invitations:
+            raise AccessError(
+                "conflict",
+                "Vyber osobu a před vydáním pozvánky ověř náhled.",
+                reason="account_invitation_required",
+            )
         issued = []
         for payload in payloads:
             roles = set(payload.role_codes)

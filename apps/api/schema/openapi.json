@@ -65022,6 +65022,8 @@
         ]
       },
       "post": {
+        "deprecated": true,
+        "description": "Star\u0161\u00ed vyd\u00e1n\u00ed do\u010dasn\u00e9ho hesla. V re\u017eimu REQUIRE_ACCOUNT_INVITATIONS vrac\u00ed 409 account_invitation_required. Pro jednu i v\u00edce osob pou\u017eij /admin/users/issue-preview a /admin/users/issue.",
         "operationId": "create_user_api_v1_admin_users_post",
         "parameters": [
           {
@@ -65193,6 +65195,8 @@
     },
     "/api/v1/admin/users/generate": {
       "post": {
+        "deprecated": true,
+        "description": "Star\u0161\u00ed vyd\u00e1n\u00ed do\u010dasn\u00e9ho hesla. V re\u017eimu REQUIRE_ACCOUNT_INVITATIONS vrac\u00ed 409 account_invitation_required. Pro jednu i v\u00edce osob pou\u017eij /admin/users/issue-preview a /admin/users/issue.",
         "operationId": "generate_users_api_v1_admin_users_generate_post",
         "parameters": [
           {

@@ -75,7 +75,20 @@ def users(
     return service.list_users(context, page.offset, page.limit)
 
 
-@admin_router.post("/users", response_model=IssuedAccount, status_code=201)
+LEGACY_ISSUANCE = (
+    "Starší vydání dočasného hesla. V režimu REQUIRE_ACCOUNT_INVITATIONS "
+    "vrací 409 account_invitation_required. Pro jednu i více osob použij "
+    "/admin/users/issue-preview a /admin/users/issue."
+)
+
+
+@admin_router.post(
+    "/users",
+    response_model=IssuedAccount,
+    status_code=201,
+    deprecated=True,
+    description=LEGACY_ISSUANCE,
+)
 def create_user(
     payload: UserCreate, context: UsersManager, service: ServiceDep
 ) -> IssuedAccount:
@@ -83,7 +96,11 @@ def create_user(
 
 
 @admin_router.post(
-    "/users/generate", response_model=list[IssuedAccount], status_code=201
+    "/users/generate",
+    response_model=list[IssuedAccount],
+    status_code=201,
+    deprecated=True,
+    description=LEGACY_ISSUANCE,
 )
 def generate_users(
     payload: BatchCreate, context: UsersManager, service: ServiceDep
