@@ -290,3 +290,93 @@ def test_extra_lesson_link_audits_reference_only(
             )
         ).one()
         assert event.after_data == {"extra_lesson_id": identifier}
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_calendar_extra_lesson_cancel_and_restore(
+    api, teacher, student, lesson_setup, engine, monkeypatch
+):
+    from bod_timetable import calendar_event_impact as impact
+    from bod_timetable.routes import calendar_event_impact as routes
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    from tests.api.modules.timetable.test_calendar_history import export, subscribe
+
+    for module in (impact, routes):
+        monkeypatch.setattr(module, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC))
+    data = lesson_setup
+    context = post(api, "timetable/extra-lesson-requests", proposal(data, teacher))
+    identity = context["request"]["id"]
+    path = f"/api/v1/timetable/extra-lesson-requests/{identity}"
+    published = api.post(
+        path + "/decision",
+        json=dict(
+            command_id=str(uuid4()),
+            expected_revision=context["revision"],
+            decision="publish",
+        ),
+    )
+    assert published.status_code == 200, published.text
+    event = post(
+        api,
+        "school-calendar/events",
+        dict(
+            command_id=str(uuid4()),
+            title="Kurz",
+            starts_at="2026-09-10T11:00:00+02:00",
+            ends_at="2026-09-10T13:00:00+02:00",
+            target_group_ids=[data["group"]["id"]],
+            teaching={"mode": "teaching_change", "activity": "course"},
+        ),
+    )
+    base = f"/api/v1/timetable/calendar-events/{event['id']}/teaching-impact"
+    dates = dict(date_from="2026-09-10", date_to="2026-09-11")
+    public = "/api/v1/timetable/extra-lessons"
+    original = export(teacher, dates)
+    feed = subscribe(teacher, monkeypatch)
+    assert original[0] in feed().text
+    choice = dict(extra_lesson_ids=[identity], reason="Kurz")
+    preview = api.post(base + "/preview", json=choice)
+    assert preview.status_code == 200, preview.text
+    selected = preview.json()
+    assert selected["confirmation_available"], selected
+    assert selected["extra_lessons"][0]["disposition"] == "cancel"
+    assert selected["preserved_count"] == 0
+    assert student.get(public, params=dates).json()[0]["id"] == identity
+    payload = choice | dict(
+        command_id=str(uuid4()),
+        expected_impact_revision=selected["impact_revision"],
+        expected_selection_revision=selected["selection_revision"],
+    )
+    applied = api.post(base + "/apply", json=payload)
+    assert applied.status_code == 201, applied.text
+    assert api.post(base + "/apply", json=payload).json() == applied.json()
+    assert student.get(public, params=dates).json() == []
+    assert export(teacher, dates) == [*original, "STATUS:CANCELLED"]
+    assert "STATUS:CANCELLED" in feed().text
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn, pytest.raises(IntegrityError):
+            conn.execute(
+                text(
+                    "UPDATE timetable_extra_lessons SET status='published' WHERE id=:id"
+                ),
+                {"id": identity},
+            )
+    undo = f"{base}/{applied.json()['id']}/revert"
+    revert = dict(command_id=str(uuid4()), reason="Změna programu")
+    restored = api.post(undo, json=revert)
+    assert restored.status_code == 200, restored.text
+    assert api.post(undo, json=revert).json() == restored.json()
+    stale = payload | dict(command_id=str(uuid4()))
+    assert api.post(base + "/apply", json=stale).status_code == 409
+    assert student.get(public, params=dates).json()[0]["id"] == identity
+    assert export(teacher, dates) == original
+    assert "STATUS:CANCELLED" not in feed().text
+    assert original[0] in feed().text
+    history = api.get(path + "/context").json()["history"]
+    assert sorted(r["decision"] for r in history) == ["cancel", "publish", "publish"]

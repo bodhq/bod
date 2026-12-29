@@ -10,7 +10,7 @@ from bod_core.modules import definitions
 from bod_core.operations.service import execute, preview_validation, reject
 from bod_core.users.models import utcnow
 from fastapi import Query
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from ..actions import service
 from ..calendar_event_impact import (
@@ -208,6 +208,15 @@ def revert_event_teaching_impact(
 
     def action(fresh: AccessContext) -> dict[str, Any]:
         authorized_event(current, fresh, event_id)
+        decision = current.repo.entity(CalendarTeachingImpact, {"id": impact_id})
+        require(
+            decision.event_id == event_id,
+            "Dopad nepatří k vybrané akci.",
+            reason="calendar_teaching_impact_event_mismatch",
+        )
+        extras = [item for item in decision.changes if item["kind"] == "extra_lesson"]
+        if extras:
+            current.access.require(fresh, "timetable.extra.review")
 
         def apply() -> dict[str, Any]:
             from ..extra_lessons import extra_findings
@@ -220,18 +229,11 @@ def revert_event_teaching_impact(
             from ..schemas import LessonChangesCreate
             from ..service import TimetableService
 
-            decision = current.repo.entity(CalendarTeachingImpact, {"id": impact_id})
-            before_decision = decision.model_dump(mode="json")
             require(
-                decision.event_id == event_id and decision.status == "applied",
+                decision.status == "applied",
                 "Dopad již není aktivní.",
                 reason="calendar_teaching_impact_not_active",
             )
-            extras = [
-                item for item in decision.changes if item["kind"] == "extra_lesson"
-            ]
-            if extras:
-                current.access.require(fresh, "timetable.extra.review")
             changes_service = TimetableService(
                 current.repo.db,
                 next(item for item in RESOURCES if item.name == "lesson_changes"),
@@ -306,12 +308,20 @@ def revert_event_teaching_impact(
                     current.repo.flush()
                     changes_service.audit(fresh, change_entity, "updated", current_row)
                     written.append((change_entity.model_dump(), current_row))
+            if extras and session.get_bind().dialect.name == "postgresql":
+                session.execute(
+                    text(
+                        "SELECT set_config('bod.reverting_calendar_impact', :id, true)"
+                    ),
+                    {"id": str(decision.id)},
+                )
             for item in extras:
                 identity = UUID(str(item["record_id"]))
                 extra_entity = current.repo.entity(
                     ExtraLessonRequests, {"id": identity}
                 )
                 old = extra_entity.model_dump()
+                current.user_role(extra_entity.teacher_id, "teacher")
                 findings = extra_findings(
                     PlanningSnapshot(current.repo), old | {"status": "published"}
                 )
@@ -360,9 +370,12 @@ def revert_event_teaching_impact(
                 "timetable.calendar_impact_reverted",
                 "timetable_calendar_impacts",
                 str(decision.id),
-                before=before_decision,
-                after=decision.model_dump(mode="json")
-                | {"revert_reason": payload.reason},
+                before={"status": "applied"},
+                after={
+                    "status": "reverted",
+                    "event_id": event_id,
+                    "revert_reason": payload.reason,
+                },
                 operation="updated",
             )
             return TeachingImpactDecision.model_validate(

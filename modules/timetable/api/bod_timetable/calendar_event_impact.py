@@ -639,18 +639,26 @@ def calculate_impact(
         blockers.append("calendar_teaching_impact_coverage_incomplete")
     if "timetable.substitute" not in fresh.permissions:
         blockers.append("calendar_teaching_impact_permission")
-    if current.repo.rows(
-        "timetable_calendar_impacts",
-        event_id=event_id,
-        occurrence_id=occurrence_id,
-        status="applied",
-    ):
+    impacts = current.repo.table("timetable_calendar_impacts")
+    decisions = (
+        current.repo.db.execute(
+            select(impacts.c.id, impacts.c.status)
+            .where(
+                impacts.c.event_id == event_id, impacts.c.occurrence_id == occurrence_id
+            )
+            .order_by(impacts.c.id)
+        )
+        .tuples()
+        .all()
+    )
+    if any(status == "applied" for _, status in decisions):
         blockers.append("calendar_teaching_impact_already_applied")
     if not any(not row.selection_blockers for row in all_lessons):
         blockers.append("calendar_teaching_impact_no_applicable_lessons")
     revision = digest(
         {
             "event": base_event,
+            "decisions": [tuple(row) for row in decisions],
             "source": [row.model_dump(mode="json") for row in source],
             "actor": fresh.user.id,
             "substitutions": [dict(change) for change in substitutions],
