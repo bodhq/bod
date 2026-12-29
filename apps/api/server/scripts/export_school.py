@@ -57,6 +57,12 @@ FIELDS = {
         "id student_id registry_student_id class_id valid_from valid_to "
         "study_field_id specialization_id"
     ),
+    "retired_class_enrollments": (
+        "id enrollment_id student_id class_id effective_on retired_by retired_at"
+    ),
+    "retired_group_memberships": (
+        "id membership_id student_id group_id effective_on retired_by retired_at"
+    ),
     "parent_students": "parent_id student_id",
     "parent_access_grants": (
         "id parent_id student_id school_year_id relationship access_from access_until "
@@ -103,6 +109,20 @@ FIELDS = {
     "lesson_changes": (
         "id lesson_occurrence_id change_type replacement_teacher_id room_changed "
         "replacement_room_id replacement_date replacement_time_slot_id"
+    ),
+    "timetable_extra_lessons": (
+        "id school_year_id group_id subject_id teacher_id room_id starts_at ends_at "
+        "status created_by created_at decided_by decided_at"
+    ),
+    "classbook_entries": (
+        "id lesson_occurrence_id extra_lesson_id group_id subject_id actual_teacher_id "
+        "actual_room_id starts_at ends_at status signed_by signed_at "
+        "created_at updated_at"
+    ),
+    "classbook_participants": "classbook_entry_id student_id",
+    "attendance_records": (
+        "id classbook_entry_id student_id status late_minutes missed_minutes "
+        "is_excused recorded_by recorded_at updated_at"
     ),
     "media_files": "id filename content_type size_bytes sha256 expires_at",
     "media_links": "id file_id source_type source_id",
@@ -301,6 +321,8 @@ def export_school(
                     "values": "UTF-8, ISO 8601 dates, JSON arrays/booleans, SQL NULL",
                     "exceptions": [
                         "Credentials and sessions omitted.",
+                        "Classbook notes, topics, absence reasons and raw retirement "
+                        "snapshots omitted.",
                         "Unlinked file contents omitted."
                         if include_attachments
                         else "File contents omitted.",

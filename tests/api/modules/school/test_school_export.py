@@ -241,3 +241,102 @@ def test_export_preserves_active_and_reverted_calendar_provenance(
                 "true",
             )
         ]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_rollover_export_keeps_signed_attendance_in_source_year(
+    api, teacher, student, engine, tmp_path
+):
+    from tests.api.factories.classbook import mark
+    from tests.api.modules.school.test_rollover_destinations import (
+        confirm,
+        next_year,
+        request_for,
+    )
+    from tests.api.support.http import post
+
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    occurrence = post(
+        api,
+        "timetable/lesson-occurrences",
+        dict(timetable_entry_id=data["entries"][0]["id"], scheduled_date="2026-09-01"),
+    )
+    lesson = post(
+        teacher,
+        "classbook/lessons",
+        dict(
+            lesson_occurrence_id=occurrence["id"],
+            group_id=data["group"]["id"],
+            subject_id=data["subject"]["id"],
+            actual_teacher_id=str(teacher.actor_id),
+            starts_at="2026-09-01T08:00:00+02:00",
+            ends_at="2026-09-01T08:45:00+02:00",
+            topic="Test",
+            note="private-note-sentinel",
+        ),
+    )
+    assert (
+        mark(teacher, lesson, student, status="late", late_minutes=7).status_code == 200
+    )
+    assert (
+        teacher.post(
+            "/api/v1/classbook/classbook-entries/" + lesson["id"] + "/sign"
+        ).status_code
+        == 200
+    )
+    before = api.get("/api/v1/classbook/attendance-records").json()
+    target = next_year(api)
+    request = request_for(
+        data, target, copy_groups=True, copy_teaching_assignments=True
+    )
+    plan = post(api, "school/year-rollovers/previews", request)
+    assert plan["can_confirm"], plan["blocking_issues"]
+    assert confirm(api, plan)["student_count"] == 1
+    assert api.get("/api/v1/classbook/attendance-records").json() == before
+    path = tmp_path / "after.sqlite3"
+    with Session(engine) as db:
+        export_school(db, path)
+    assert b"private-note-sentinel" not in path.read_bytes()
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as copy:
+        assert copy.execute("""
+            SELECT g.school_year_id, e.status,e.signed_by,a.student_id,a.late_minutes
+            FROM attendance_records a
+            JOIN classbook_entries e ON e.id=a.classbook_entry_id
+            JOIN teaching_groups g ON e.group_id=g.id
+            JOIN lesson_occurrences o ON o.id=e.lesson_occurrence_id
+        """).fetchall() == [
+            (
+                data["year"]["id"],
+                "signed",
+                str(teacher.actor_id),
+                str(student.actor_id),
+                "7",
+            )
+        ]
+        assert copy.execute(
+            """
+            SELECT c.school_year_id FROM class_enrollments e
+            JOIN classes c ON c.id=e.class_id
+            WHERE e.student_id=? ORDER BY e.valid_from
+        """,
+            (str(student.actor_id),),
+        ).fetchall() == [(data["year"]["id"],), (target["id"],)]
+        manifest = json.loads(
+            copy.execute("SELECT document FROM manifest").fetchone()[0]
+        )
+        for table, meta in manifest["tables"].items():
+            assert (
+                copy.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0]
+                == meta["rows"]
+            )
+            for field, reference in meta["references"].items():
+                parent, column = reference.split(".")
+                if parent not in manifest["tables"]:
+                    continue
+                assert not copy.execute(
+                    f'SELECT 1 FROM "{table}" a LEFT JOIN "{parent}" b '
+                    f'ON a."{field}"=b."{column}" WHERE a."{field}" IS NOT NULL '
+                    f'AND b."{column}" IS NULL LIMIT 1'
+                ).fetchone(), (table, field)
