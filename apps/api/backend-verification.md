@@ -316,7 +316,11 @@ Po úpravě detailu žáka na `e58353b8` prošlo 96 z 96 integračních testů n
 
 ### Přejímka skutečného sběru AUD-110
 
-**Stav k 29. 12. 2026 zůstává otevřený.** V dostupném prostředí byly jen místní kontejnery. Chybí produkční výpisy, schválené lhůty a záznamy o odstranění starších kopií.
+**Backend je připravený. Produkční přejímka čeká na první nasazení.** K 29. 12. 2026 produkční instalace se sběrem logů ještě neexistuje. Před nasazením určete pro každou vrstvu vlastníka, příjemce, oprávněné role a schválenou dobu uchování včetně starších kopií.
+
+Obě kontroly od revize `0fdd4f63` přijímají chybové záznamy API se stavem 500 nebo 503 v prostém textu i v poli `log` formátu Docker `json-file`. Odmítnou další obsah za ID požadavku, včetně připojených SQL parametrů. Při zkoušce prošlo 28 testů diagnostiky, doručení a přístupu k přílohám.
+
+Po nasazení ověřte doručení na existujících záznamech. Testovací sondu v produkci nespouštějte. Po uplynutí schválené lhůty vyhledejte stejné záznamy ve sběrači a jeho kopiích. Zaznamenejte čas kontroly, rozsah hledání, výsledek a případné schválené výjimky. Samotné stáří nejstaršího záznamu ve výpisu neprokazuje, že proběhlo mazání.
 
 Pro kontrolu bez vyvolání chyby použijte na zabezpečeném místě dva nezávislé výpisy jedné instalace. První obsahuje existující chyby API, druhý odpovídající výstup sběrače včetně jeho nejstarších dostupných záznamů. Zahrňte i období před hranicí uchování. Export omezený jen na schválené období by skryl případné překročení lhůty. Zachovejte původní řádek API s časem, službou, operací, stavem a stejným pseudonymizovaným ID v obou souborech. Ostatní obsah před předáním odstraňte. Výpisy nepatří do repozitáře.
 
