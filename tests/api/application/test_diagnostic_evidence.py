@@ -51,3 +51,10 @@ def test_probe_checks_collection_and_age(sample):
     assert "collector_missing" in check()
     logs["collector"] = logs["api"]
     assert check() == ["collector_same_file"]
+
+
+def test_probe_rejects_unexpected_data_after_request_id(sample):
+    check, logs, _, _ = sample
+    collector = logs["collector"]
+    collector.write_text(collector.read_text().replace("\n", " sql_params=extra\n", 1))
+    assert "collector_invalid_record" in check()

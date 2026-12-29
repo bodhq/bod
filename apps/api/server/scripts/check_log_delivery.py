@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .check_diagnostics import RECORD
+from .check_diagnostics import failure_record
 
 
 def compare(
@@ -24,8 +24,8 @@ def compare(
             for line in stream:
                 if "service=api" not in line:
                     continue
-                match = RECORD.search(line)
-                if not match or line.count("service=api") != 1:
+                match = failure_record(line)
+                if not match:
                     malformed += 1
                     continue
                 instant = datetime.fromisoformat(match["time"])

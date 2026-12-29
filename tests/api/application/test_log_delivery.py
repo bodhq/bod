@@ -86,3 +86,33 @@ def test_cli_exposes_counts_only(logs, monkeypatch, capsys):
     collector.write_text("")
     assert main() == 1
     assert json.loads(capsys.readouterr().out)["missing"] == 1
+
+
+@pytest.mark.parametrize("suffix", ["-2", " sql_params=synthetic_school_data"])
+def test_delivery_rejects_modified_request_id_or_extra_payload(logs, suffix):
+    api, collector = logs
+    collector.write_text(api.read_text().rstrip() + suffix + "\n")
+    report = compare(*logs, as_of=NOW, max_age=AGE)
+    assert not report["sample_matches"]
+    assert report["invalid_records"] == 1
+    assert "synthetic_school_data" not in json.dumps(report)
+
+
+def test_matching_success_responses_do_not_prove_error_delivery(logs):
+    for path in logs:
+        path.write_text(path.read_text().replace("status=500", "status=200"))
+    report = compare(*logs, as_of=NOW, max_age=AGE)
+    assert not report["sample_matches"]
+    assert report["invalid_records"] == 2
+
+
+def test_docker_json_file_checks_whole_log_message(logs):
+    api, collector = logs
+    line = api.read_text().replace("status=500", "status=503")
+    api.write_text(line)
+    entry = {"log": line, "stream": "stderr", "time": NOW.isoformat()}
+    collector.write_text(json.dumps(entry) + "\n")
+    assert compare(*logs, as_of=NOW, max_age=AGE)["sample_matches"]
+    entry["log"] = line.rstrip() + " private=synthetic\n"
+    collector.write_text(json.dumps(entry) + "\n")
+    assert not compare(*logs, as_of=NOW, max_age=AGE)["sample_matches"]

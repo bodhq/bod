@@ -16,9 +16,25 @@ class Evidence(BaseModel):
 
 RECORD = re.compile(
     r"(?P<time>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)) "
-    r"service=api operation=(?P<operation>\S+) status=(?P<status>\d{3}) "
-    r"request_id=(?P<id>[0-9a-f]{32})\b"
+    r"service=api operation=(?P<operation>\S+) status=(?P<status>500|503) "
+    r"request_id=(?P<id>[0-9a-f]{32})[ \t]*\r?\n?\Z"
 )
+
+
+def failure_record(line: str) -> re.Match[str] | None:
+    """Allow a collector prefix, but require the API message to end at its ID."""
+    if line.count("service=api") != 1:
+        return None
+    if line.lstrip().startswith("{"):
+        # Docker json-file wraps the original message in the log field.
+        try:
+            envelope = json.loads(line)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(envelope, dict) or not isinstance(envelope.get("log"), str):
+            return None
+        line = envelope["log"]
+    return RECORD.search(line)
 
 
 def verify(
@@ -54,9 +70,9 @@ def verify(
                     errors.add(layer + "_leak")
                 if layer == "database":
                     continue
-                match = RECORD.search(line)
+                match = failure_record(line)
                 if not match:
-                    if "service=api operation=" in line:
+                    if "service=api" in line:
                         errors.add(layer + "_invalid_record")
                     continue
                 recorded = datetime.fromisoformat(match["time"])
