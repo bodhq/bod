@@ -780,3 +780,67 @@ def test_legacy_replay_cannot_confirm_an_invalid_code_or_transition(registry, en
             == 409
         )
     assert client.get(BASE, params=scope).json() == before
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_complete_records_apply_to_departure_admission_and_corrections(
+    registry, monkeypatch
+):
+    from bod_core.config import settings
+
+    client = registry["clerk"]
+    scope = study_scope(registry)
+    before = client.get(BASE, params=scope).json()
+    monkeypatch.setattr(settings, "require_complete_study_events", True)
+
+    def rejected(event, expected):
+        batch = dict(**scope, version=1, events=[event])
+        preview = client.post(BASE + "/import-preview", json=batch).json()
+        assert not preview["confirmation_available"]
+        assert (
+            client.post(
+                BASE + "/import",
+                json=batch | command(expected_revision=preview["revision"]),
+            ).status_code
+            == 409
+        )
+        response = client.post(BASE, json=command(**scope, **event))
+        assert response.status_code == 422
+        codes = response.json()["error"]["context"]["codes"]
+        assert codes == preview["rows"][0]["codes"]
+        assert {k for k, v in codes.items() if v != "valid"} == expected
+
+    for kind in ("ended", "transfer_out"):
+        departure = dict(
+            event_type=kind, effective_on="2026-09-10", source_reference="out"
+        )
+        rejected(departure, {"reason_code"})
+    assert client.get(BASE, params=scope).json() == before
+    saved = post(
+        client, "registry/study-events", command(**scope, **departure, reason_code="1")
+    )
+    correction = command(
+        **scope,
+        **departure,
+        corrects_event_id=saved["id"],
+        expected_corrected_revision=saved["revision"],
+        correction_reason="Oprava",
+    )
+    current = client.get(BASE, params=scope).json()
+    assert current[:-1] == before and current[-1]["id"] == saved["id"]
+    assert client.post(BASE, json=correction).status_code == 422
+    assert client.get(BASE, params=scope).json() == current
+    for kind in ("started", "transfer_in"):
+        admission = dict(
+            event_type=kind, effective_on="2026-09-11", source_reference="in"
+        )
+        rejected(admission, {"reason_code", "form_code", "field_code"})
+    accepted = command(
+        **scope, **admission, reason_code="A", field_code="7941K81", form_code="22"
+    )
+    assert client.post(BASE, json=accepted).status_code == 201
+    assert len(client.get(BASE, params=scope).json()) == 3

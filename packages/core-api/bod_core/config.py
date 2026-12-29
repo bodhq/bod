@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     credential_encryption_key: SecretStr | None = None
     require_privileged_mfa: bool = False
     require_account_invitations: bool = False
+    require_complete_study_events: bool = False
     community_view_file: Path | None = None
     community_visibility_file: Path | None = None
     community_worker_directory: Path | None = None

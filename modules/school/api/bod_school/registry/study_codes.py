@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Protocol
 
+from bod_core.config import settings
 from bod_core.operations.service import digest
 
 ADMISSIONS = {"started", "transfer_in"}
@@ -36,18 +37,15 @@ class CodedEvent(Protocol):
 def check_codes(
     event: CodedEvent, *, importing: bool
 ) -> dict[str, Literal["missing", "unknown", "valid"]]:
-    """Imports additionally require complete admission and departure metadata."""
+    """Existing partial records remain readable when the school tightens input rules."""
+    complete = importing or settings.require_complete_study_events
     kind = event.event_type
     catalogs = {}
-    if (importing and kind in ADMISSIONS) or kind == "form_changed" or event.form_code:
+    if (complete and kind in ADMISSIONS) or kind == "form_changed" or event.form_code:
         catalogs["form_code"] = "RAFS"
-    if (
-        (importing and kind in ADMISSIONS)
-        or kind == "field_changed"
-        or event.field_code
-    ):
+    if (complete and kind in ADMISSIONS) or kind == "field_changed" or event.field_code:
         catalogs["field_code"] = "RASO"
-    if importing or event.reason_code:
+    if complete or event.reason_code:
         if kind in DEPARTURES:
             catalogs["reason_code"] = "RAUV"
         elif kind in ADMISSIONS:
