@@ -238,7 +238,7 @@ python -m pytest --no-cov -q -s tests/api/modules/timetable/benchmark_day_start.
 
 V testu tvoří 0,25 a 0,50 na prvním pracovišti a 0,25 na druhém jeden celý úvazek a jednu osobu za organizaci. Různé jednotky zůstávají oddělené. Porovnání přes `/summary/compare` vrací rozdíly bez přičtení druhého zdroje. Oprava vyžaduje `corrects_id`, `expected_revision` a `correction_reason`. Starý souhrn po opravě vrací při exportu 409. Test `11e5a12a` na PostgreSQL ověřil, že po dobu výpočtu drží export sdílený zámek oprávnění. Jakmile proběhne odebrání práva, stejný požadavek skončí 403.
 
-Před nasazením postupujte podle oddílu o migraci a návratu výše. Na kompletní instalaci po migraci ověřte v `bod_modules` revizi 35 pro Školu a 6 pro kalendář. Vzniknou dvě tabulky `school_workplaces` a `school_employments`, ochrana historie pracovních vztahů proti přepisu v PostgreSQL a volitelný sloupec `school_events.teaching`. Ze stávajících učitelů se automaticky vytvoří nula pracovních vztahů. Nové účty ani personální role se hromadně nepřidělují. Před importem potvrďte odpovědnost za úplnost zdroje a přidělte práva konkrétním rolím. Při návratu ověřte také mezitím provedené opravy a nezávislý registr údržby auditu.
+Před nasazením postupujte podle oddílu o migraci a návratu výše. Na kompletní instalaci po migraci ověřte v `bod_modules` revizi 36 pro Školu a 6 pro kalendář. Vzniknou dvě tabulky `school_workplaces` a `school_employments`, ochrana historie pracovních vztahů proti přepisu v PostgreSQL a volitelný sloupec `school_events.teaching`. Ze stávajících učitelů se automaticky vytvoří nula pracovních vztahů. Nové účty ani personální role se hromadně nepřidělují. Před importem potvrďte odpovědnost za úplnost zdroje a přidělte práva konkrétním rolím. Při návratu ověřte také mezitím provedené opravy a nezávislý registr údržby auditu.
 
 ### Kontrola poslední změny kódu `11e5a12a`
 
@@ -270,3 +270,46 @@ Na revizi `fdf48ec7` prošlo 92 z 92 integračních a 52 z 52 deploy testů bez 
 Při opakování N06 na stejném stroji a se stejnou zátěží proběhlo bez generátoru i s restartem po 360 požadavcích bez chyby. Bez generátoru dosáhl p95 rozvrhu, docházky a odevzdání postupně 75,4 ms, 74,7 ms a 69,0 ms. Při restartu byly hodnoty 87,6 ms, 89,0 ms a 70,9 ms. Druhý pokus se dokončil po čekání 37 ms a výpočtu 2 574 ms. Maximum RSS procesu testu bylo v obou případech 336,2 MiB, u potomka 199,8 MiB.
 
 Při 1, 100 i 500 účtech použil náhled 22 SELECT a potvrzení 29 SELECT. Vydání trvalo postupně 0,251 s, 3,290 s a 15,392 s. Výsledky jsou místní měření na fiktivních datech.
+
+## Doplnění pěti bodů z kontroly 29. 12. 2026
+
+### Kalendář a obnova
+
+- Před potvrzením výběru hodin volejte `POST …/teaching-impact/preview`. Pro nový zápis pošlete do `/apply` stejný výběr, důvod, revizi dopadu a `expected_selection_revision` z náhledu. Při záměně 5. a 12. ledna vrátil server 409 se starou revizí výběru i bez ní. Ani jednu hodinu nezrušil. Zdroj mimo školní rok cílových skupin vrací 422. Chybějící zveřejněná verze pro zdrojový den vede k `unavailable`. Při nulovém dopadu zůstává bez práv k docházce stav `restricted`.
+- Kontrola obnovy zahrnuje všechny sloupce tabulek instalovaného hodnocení. Test na PostgreSQL zvlášť změnil známku a obsah její revize. Při stejných počtech řádků se v obou případech změnil odpovídající otisk. Po samostatné zkoušce `pg_dump -Fc` a `pg_restore` čisté instalace do jiné databáze se shodovalo 183 počtů a 91 otisků. Obě strany porovnejte stejnou verzí `check_restore`. Starší protokol neobsahuje otisky hodnocení.
+
+### Převod roku a personalistika
+
+Migrace Školy na revizi 36 mění v PostgreSQL omezení překryvu zařazení a vytváří rozsah UUID `bod_study_field_range`. Připravte zálohu a čas na přestavbu indexů tabulky `class_enrollments`. Souběžně lze evidovat dvě různé třídy s různými vyplněnými obory. Chybějící obor koliduje se všemi obory. Výjimka při převodu více studií vyžaduje `source_class_id`. Sloučení obou studií do jedné třídy je chybou. Náhled vypisuje jednotlivá zařazení, výsledek počítá postupující osoby jednou. V detailu žáka je celé pole `enrollments`. Původní `enrollment` má hodnotu jen při jediném zařazení. Test ověřil oba roky a skupiny, opakování příkazu i čtyři vazby na třídy a obory v přenosném SQLite.
+
+Pod `/api/v1/school/personnel/summary` přibyly tři operace.
+
+- `GET /export-preview` vyžaduje `personnel.export`. Vrací organizaci, datum a revizi pro auditovaný `POST /export`. Samotné právo exportu neotevírá čtení historie či běžného souhrnu.
+- `GET /period` vyžaduje `personnel.read`. Vrací součty mezi změnami platnosti vztahů, včetně nulových úseků. Zadejte organizaci, počátek včetně a konec výlučně. Limit je 1 000 úseků.
+- `POST /period/compare` používá stejné právo, období, `expected_revision` a pole `periods` z druhého zdroje. Rozlišuje chybějící úsek a dodané nulové součty. Porovnává organizaci a pracoviště i při různém rozdělení období. Překryv či přesah vrací 422, zastaralá revize 409.
+
+### Provozní zkouška AUD-110
+
+V oddělené síti Dockeru běžely PostgreSQL 16, Redis, skutečná aplikace na Uvicornu a samostatný testovací sběrač přijímající proud `docker logs --follow`. Python 3.12 použil závislosti z `uv.lock`. Bylo vypnuté doručování i přístupový log. Databáze měla `log_min_messages=fatal`, `log_min_error_statement=panic` a `log_parameter_max_length_on_error=0`. Zkouška použila `json-file` s rotací 3 × 10 MB. Timeout SQL vyvolal 503, výjimka 500. Obě odpovědi měly nové ID. Čas, služba, operace, stav a ID se shodovaly mezi API a sběračem. Testovací hodnoty z cesty, dotazu, hlaviček, těla a parametru SQL se v kontrolovaných výstupech neobjevily.
+
+Pro opakování spusťte výhradně v jednorázové testovací instalaci bez vnějšího přístupu a s prázdným pracovním adresářem `BOD_DISPOSABLE_PROBE=1 python -m tests.api.support.diagnostics_probe` s dostupnými balíčky repozitáře. Příkaz spouští aplikaci včetně migrací, používá smyčku localhost a zapisuje `evidence.json`. Testovací cesta se do běžného API neregistruje. Uložte samostatné výpisy služeb v UTF-8 a ověřte je příkazem
+
+```sh
+python -m server.scripts.check_diagnostics --evidence evidence.json \
+  --api api.log --database db.log --collector collector.log --max-age-hours 1
+```
+
+Hodina byla mez stáří vzorku API při zkoušce. Kontrola odhalí starý záznam v dodaných výpisech. Samotná rotace podle velikosti dobu uchování nezaručuje.
+
+| Vrstva zkoušky      | Čtenář a příjemce                                                   | Vlastník a odstranění kopií                                                                                      |
+| ------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| API a Docker        | Správce testovací instalace, izolovaný sběrač                       | Správce testu odstraní po běhu kontejnery i výpisy.                                                              |
+| PostgreSQL          | Správce testovací databáze a místní kontrola výpisu                 | Správce testu odstraní po porovnání zdroj, obnovený cíl a archiv.                                                |
+| Sběrač              | Správce testu a místní kontrola shody                               | Správce testu po kontrole odstraní sběrač a výstup.                                                              |
+| Nepřipojená příloha | Pouze nahrávající po dobu 24 hodin, bez předání v přenosném exportu | Správce spouští `server.scripts.maintain_records`. Po expiraci test ověřil odebrání přístupu, záznamu i souboru. |
+
+Před pilotem musí provozovatel doložit přístup, příjemce, vlastníka, časovou lhůtu a odstranění starších kopií v reálném centrálním sběru a zálohách. Tato zkouška nepokrývala produkční infrastrukturu, Caddy, web ani CI.
+
+### Výsledek ověření
+
+Po úpravě detailu žáka na `e58353b8` prošlo 96 z 96 integračních testů na oddělených PostgreSQL a Redis a 52 z 52 testů nasazení. Žádný se nepřeskočil. Integrační sada ohlásila tři varování. Při cíleném běhu upozornil TestClient na budoucí změnu podpory httpx. Dva další regresní scénáře z `802e5672` pro záměnu hodin a fyzické odstranění přílohy prošly na SQLite i PostgreSQL. Prošly také Ruff nad 71 změněnými soubory Pythonu, mypy nad 521 zdrojovými soubory, kontrola OpenAPI a v dočasné kopii generování klienta příkazem `pnpm gen:api`.
