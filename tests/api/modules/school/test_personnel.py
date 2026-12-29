@@ -247,3 +247,39 @@ def test_school_issuer_cannot_delegate_personnel_role(clerk, clients):
     )
     assert response.status_code == 200, response.text
     assert "role_not_delegable" in response.json()["rows"][0]["conflicts"]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_role_change_serializes_with_personnel_export(staff, engine, monkeypatch):
+    from bod_core.access.repository import AccessRepository
+    from bod_school.routes import personnel
+    from sqlalchemy.exc import OperationalError
+
+    hr, values, _ = staff
+    query = dict(organization_id=values["organization_id"], as_of=values["valid_from"])
+    post(hr, "school/personnel/employments", command(**values))
+    preview = hr.get(BASE + "/summary", params=query).json()
+    payload = query | dict(expected_revision=preview["revision"])
+    checked = personnel.checked_summary
+    calls = []
+
+    def during_export(repo, request):
+        with Session(engine) as concurrent:
+            concurrent.execute(text("SET LOCAL lock_timeout='250ms'"))
+            with pytest.raises(OperationalError) as caught:
+                AccessRepository(concurrent).lock_management()
+            assert caught.value.orig.sqlstate == "55P03"
+            concurrent.rollback()
+        calls.append(request.expected_revision)
+        return checked(repo, request)
+
+    monkeypatch.setattr(personnel, "checked_summary", during_export)
+    url = BASE + "/summary/export"
+    assert hr.post(url, json=payload).json() == preview
+    with Session(engine) as db:
+        AccessRepository(db).lock_management()
+        db.delete(db.get(RolePermission, ("personnel_officer", "personnel.export")))
+        db.commit()
+    assert hr.post(url, json=payload).status_code == 403
+    assert calls == [preview["revision"]]
