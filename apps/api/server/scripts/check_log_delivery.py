@@ -8,28 +8,12 @@ from pathlib import Path
 from .check_diagnostics import failure_record
 
 
-def compare(
+def _delivery(
     api: Path,
     collector: Path,
-    *,
     as_of: datetime,
     max_age: timedelta,
-    follow_up: list[Path] | None = None,
-    follow_up_at: datetime | None = None,
-) -> dict[str, int | bool]:
-    """The collector can cover a longer period than the rotated source log."""
-    if as_of.utcoffset() is None or max_age <= timedelta(0) or api.samefile(collector):
-        raise ValueError("Invalid sources or observation window")
-    if bool(follow_up) != (follow_up_at is not None):
-        raise ValueError("Both follow-up time and exports are required")
-    if follow_up_at is not None and (
-        follow_up_at.utcoffset() is None or follow_up_at - as_of < max_age
-    ):
-        raise ValueError("The original sample has not fully expired")
-    sources = [api, collector, *(follow_up or [])]
-    for index, source in enumerate(sources[2:], start=2):
-        if any(source.samefile(previous) for previous in sources[:index]):
-            raise ValueError("Repeated export")
+) -> tuple[dict[str, int | bool], set[str]]:
     cutoff = as_of - max_age
     expected: dict[str, tuple[datetime, str, str]] = {}
     delivered: set[str] = set()
@@ -85,6 +69,37 @@ def compare(
         "metadata_mismatches": mismatches,
     }
 
+    return result, delivered
+
+
+def compare(
+    api: Path,
+    collector: Path,
+    *,
+    as_of: datetime,
+    max_age: timedelta,
+    follow_up: list[Path] | None = None,
+    follow_up_at: datetime | None = None,
+    follow_up_api: Path | None = None,
+) -> dict[str, int | bool]:
+    """The collector can cover a longer period than the rotated source log."""
+    if as_of.utcoffset() is None or max_age <= timedelta(0) or api.samefile(collector):
+        raise ValueError("Invalid sources or observation window")
+    if bool(follow_up) != (follow_up_at is not None):
+        raise ValueError("Both follow-up time and exports are required")
+    if follow_up_at is not None and (
+        follow_up_at.utcoffset() is None or follow_up_at - as_of < max_age
+    ):
+        raise ValueError("The original sample has not fully expired")
+    sources = [api, collector, *(follow_up or [])]
+    if follow_up_api is not None:
+        if not follow_up:
+            raise ValueError("A later API sample needs matching collector copies")
+        sources.append(follow_up_api)
+    for index, source in enumerate(sources[2:], start=2):
+        if any(source.samefile(previous) for previous in sources[:index]):
+            raise ValueError("Repeated export")
+    result, delivered = _delivery(api, collector, as_of, max_age)
     if follow_up and follow_up_at is not None:
         retained = expired_later = invalid_later = empty_sources = 0
         for source in follow_up:
@@ -114,9 +129,20 @@ def compare(
             expired_at_follow_up=expired_later,
             invalid_at_follow_up=invalid_later,
             sources_without_recent_records=empty_sources,
-            retention_sample_passed=delivered_ok
+            retention_sample_passed=bool(result["sample_matches"])
             and not any((retained, expired_later, invalid_later, empty_sources)),
         )
+        if follow_up_api is not None:
+            # Fresh but unrelated traffic does not establish that the same
+            # installation still delivers to each of the supplied copies.
+            mismatched = 0
+            for source in follow_up:
+                later, _ = _delivery(follow_up_api, source, follow_up_at, max_age)
+                if not later["sample_matches"]:
+                    mismatched += 1
+            result["sources_without_matching_api_sample"] = mismatched
+            if mismatched:
+                result["retention_sample_passed"] = False
     return result
 
 
@@ -137,6 +163,11 @@ def main() -> int:
     parser.add_argument(
         "--follow-up-at", help="Common follow-up timestamp with UTC offset"
     )
+    parser.add_argument(
+        "--follow-up-api",
+        type=Path,
+        help="Verify a fresh API sample in every later collector export",
+    )
     args = parser.parse_args()
     try:
         report = compare(
@@ -145,6 +176,7 @@ def main() -> int:
             as_of=datetime.fromisoformat(args.as_of),
             max_age=timedelta(hours=args.max_age_hours),
             follow_up=args.follow_up,
+            follow_up_api=args.follow_up_api,
             follow_up_at=datetime.fromisoformat(args.follow_up_at)
             if args.follow_up_at is not None
             else None,

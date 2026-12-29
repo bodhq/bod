@@ -185,3 +185,35 @@ def test_follow_up_needs_independent_files_and_full_age(logs, tmp_path):
     ]:
         with pytest.raises(ValueError):
             compare(*logs, as_of=NOW, max_age=AGE, follow_up=files, follow_up_at=when)
+
+
+def test_follow_up_can_prove_the_same_school_is_still_delivering(logs, tmp_path):
+    api = tmp_path / "later-api"
+    copies = [tmp_path / "primary", tmp_path / "replica"]
+    fresh = record(NOW + AGE)
+    api.write_text(fresh)
+    for copy in copies:
+        copy.write_text(fresh)
+    options = dict(
+        as_of=NOW,
+        max_age=AGE,
+        follow_up_at=NOW + AGE,
+        follow_up=copies,
+        follow_up_api=api,
+    )
+    assert compare(*logs, **options)["retention_sample_passed"]
+    for unrelated in (
+        record(NOW + AGE),
+        fresh.replace("status=500", "status=503"),
+        fresh + fresh,
+    ):
+        copies[1].write_text(unrelated)
+        result = compare(*logs, **options)
+        assert not result["retention_sample_passed"]
+        assert result["sources_without_matching_api_sample"] == 1
+        assert result["sources_without_recent_records"] == 0
+        assert "request_id" not in json.dumps(result)
+    with pytest.raises(ValueError):
+        compare(*logs, **(options | {"follow_up_api": copies[0]}))
+    with pytest.raises(ValueError):
+        compare(*logs, as_of=NOW, max_age=AGE, follow_up_api=api)
