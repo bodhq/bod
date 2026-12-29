@@ -339,3 +339,86 @@ Od revize `dfb733b5` počítá `server.scripts.check_restore` otisky ze všech s
 **Před zálohou vytvořte nový výchozí protokol na zdroji.** Zdroj i obnovenou kopii kontrolujte stejnou verzí nástroje a se stejnou sadou modulů. Protokol z `00cb0803` postrádá 14 otisků. I při nezměněných datech proto nová kontrola proti němu skončí kódem 1. Pokud máte pouze starší protokol, nelze z něj zpětně doložit shodu nově zahrnutých údajů.
 
 Po `pg_dump -Fc` a `pg_restore` do druhé databáze vrátilo `--compare` pro nezměněnou kopii kód 0. Při odebrání třídního učitele nebo přejmenování třídy označilo v `changed_links` tabulku `classes`. Při změně názvu nebo konce školního roku označilo `school_years`. Každý zásah skončil kódem 1 s prázdným `changed_counts`. Současnou změnu obou tabulek nástroj ohlásil v jednom výsledku.
+
+## Dotažení předávky po revizi `69713e2b`
+
+### Nastavení matriky a přístupů
+
+- **AUD-018 a AUD-021** (`7e468b72`). Na rozhodnutí matrikářky čeká povinnost uvádět důvody nástupu a odchodu. Výchozí režim se zachovává. Po schválení lze nastavit `REQUIRE_COMPLETE_STUDY_EVENTS=true`. Pro ruční nástup a přestup do školy pak platí stejné povinné kódy oboru, formy a důvodu jako u importu. Ukončení a přestup ze školy vyžadují důvod. Platí také pro opravy. Chybějící údaje v dosavadní historii se nedoplňují odhadem. Obě varianty prošly na SQLite a PostgreSQL.
+- **AUD-005 a AUD-112** (`16652c5a`, `940276d9`). Správce před přepnutím připraví klíč `CREDENTIAL_ENCRYPTION_KEY`, předání kódu a případně SMTP. Eliáš převede Nastavení a demo na postup s náhledem výše. Do té doby zůstávají staré cesty dostupné a v OpenAPI mají označení `deprecated`. Po nastavení `REQUIRE_ACCOUNT_INVITATIONS=true` vrátí oprávněnému uživateli oba starší vstupy `POST /admin/users` a `POST /admin/users/generate` stav 409 s důvodem `account_invitation_required`. Starší školní import zakládá účty včetně rodičů jako neaktivní a čekající na vydání pozvánky. Nový režim zneplatní rozpracovaný náhled tohoto importu. Založení prvního správce, dokončení změny už vydaného dočasného hesla a obnova hesla zůstávají dostupné. Aktivace končí odpovědí 204.
+- Obě volby jsou ve výchozím stavu vypnuté. Všechny procesy instalace musí používat stejnou konfiguraci. Při změně restartujte procesy a obnovte náhledy. Pro návrat nastavte příslušnou volbu na `false`. Již čekajícím účtům vydejte pozvánku. Návrat nastavení je automaticky neaktivuje. Tyto změny po `69713e2b` nepřidávají databázovou migraci.
+
+### Obnova a přenos dat
+
+**AUD-012, AUD-111, AUD-112, N01 až N04, K23 a K29** (`a3cd01a9`, `d4562e43`, `5c054d55`, `b38858eb`, `036bc1ee`). Pro kontrolu je potřeba stejná verze zdroje, cíle a nástroje. Vytvořte nový výchozí protokol před zálohou. Kontrola obsahu nově zahrnuje tabulky všech instalovaných agend. V úplné zkušební instalaci tak vzniklo 165 otisků namísto dřívějších 105. Změnu úvazku nebo zvonění zachytí i při stejném počtu řádků. Tajemství přihlašování se do protokolu nevypisují.
+
+Při zkoušce dvou fiktivních škol měly CSV různé pořadí sloupců. Po odvolání vadného importu se nepodařilo starý náhled potvrdit. Opakování opraveného importu zachovalo identitu. Ověřili jsme rodinné vazby, jmenovce, opravenou studijní událost, nového prváka a dva náhledy převodu roku. Před obnovou i po ní vítězný příkaz vrátil stejný výsledek, druhý plán dostal 409 a vznikla jediná kopie výukového plánu.
+
+Zkouška vytvořila pro každý zdroj čistý cíl v jiném kontejneru. Použila `pg_dump -Fc`, média, Restic 0.20.0 s kontrolou dat, `restore --verify`, `pg_restore` a dvojí spuštění migrací. Klíč MFA a registr schválených vyřazení zůstaly oddělené od archivu v rámci stejného testovacího hostitele. Obnova zachovala výjimku z vyřazení, vyřazený záznam chyběl a vlastní schválení bylo odmítnuto. V obou relacích skončilo čtení i zápis bez odebraných práv stavem 403. Po potvrzení OTP dostaly původní relace 401 a nové přihlášení uspělo. Druhý správce dokončil registraci MFA zahájenou před zálohou.
+
+| Škola | Od začátku zálohy do zahájení obnovy | Obnova včetně porovnání | Od zahájení obnovy po přihlášení | Shodné tabulky exportu |
+| ----- | -----------------------------------: | ----------------------: | -------------------------------: | ---------------------: |
+| 1     |                               4,10 s |                 11,67 s |                          13,84 s |                     55 |
+| 2     |                               4,04 s |                  4,00 s |                           4,85 s |                     55 |
+
+Časy zahrnují souběh dalších testů. Provozní odstávku, ztrátu hostitele a splnění RPO a RTO posoudí správce po schválení cílů školou. Potřebuje samostatné úložiště, nezávislou správu klíčů, plánovač a ověřené doručení výstrah. Čas obsluhy dvou skutečných škol zůstává k měření.
+
+```sh
+python -m pytest --no-cov -q -s tests/api/application/drill_school_restore.py
+DATABASE_URL=sqlite:// python -m server.scripts.compare_school_exports "$BEFORE" "$AFTER"
+```
+
+První příkaz vyžaduje místní Docker s obrazem `postgres:16-alpine` a Restic v cestě. Druhý příkaz je samostatná kontrola pro druhého správce. Předejte mu dva nezávislé soubory formátu `bod-school-1` ze stejného okamžiku. Nástroj čte SQLite jen pro čtení. Porovná manifest kromě času vytvoření, sloupce, klíče a obsah včetně přiložených souborů po řádcích. Kód 0 značí shodu, 1 rozdíly, 2 neplatný vstup. Změněné jméno účtu a stejně velká změněná příloha se projevily jen názvy tabulek `users` a `attachment_contents`. Druhý správce ověří účel a rozsah exportu se školou. Extrakt nezahrnuje například přihlašovací údaje, známky ani pracovní vztahy. Obsah připojených souborů vyžaduje při exportu `--include-attachments`.
+
+### N05 a AUD-110
+
+V `3b204909` přibyla kontrola dopadu personalistiky na aktivní učitele celé instalace. Na izolované PostgreSQL kopii ji spusťte k rozhodnému dni. Volitelný parametr `--minutes-per-review` vyplňte podle vzorku práce personalisty. Odhad násobí tento čas počtem učitelů bez platného vztahu. Bez údaje o čase vrátí `null`. Zvlášť jsou uvedení učitelé bez účtu a učitelé s platným vztahem bez hodin výuky. Skript žádný vztah nezakládá. Personalista potvrdí úplnost a náklady migrace.
+
+```sh
+python -m server.scripts.personnel_impact --as-of 2026-09-01
+```
+
+Od `97f9e3a9` lze doplnit kontrolu doručení o pozdější výpisy sběrače a každé jeho kopie. Použijte stejnou pseudonymizaci jako při první kontrole. Čas druhé kontroly musí být alespoň o celou schválenou dobu uchování později.
+
+```sh
+python -m server.scripts.check_log_delivery \
+  --api "$API_LOG" --collector "$COLLECTOR_LOG" \
+  --as-of "$EXPORT_TIME" --max-age-hours "$APPROVED_HOURS" \
+  --follow-up-at "$LATER_TIME" --follow-up "$LATER_LOG" --follow-up "$LATER_COPY"
+```
+
+Každý pozdější výpis musí obsahovat čerstvý vzorek chyb API. Přetrvávající původní ID, prošlý záznam nebo prázdný zdroj zabrání kladnému výsledku `retention_sample_passed`. Kontrola platí pro předložené výpisy. Produkční sběr, rozsah kopií a skutečné mazání musí doložit provozovatel po nasazení.
+
+### Rozvrh, rodina a souběh změn
+
+- **AUD-040, AUD-041, AUD-075, K11 a K19** (`0b1e8701`). Rodič s rozdílnými ID osoby a účtu měl dvě děti s odlišnými lhůtami. Po migraci byla v exportu i odběru jen správného dítěte učebna uvedená pouze kódem. Zrušení zachovalo UID hodiny a vrátilo `STATUS:CANCELLED`. V den konce oprávnění vrátil odběr i export 403 a odběr druhého dítěte dále fungoval. Změnu suplujícího po migraci ověřuje další případ v `test_calendar_history.py`. Eliáš s rodinou ověří chování reálného klienta ICS včetně jeho mezipaměti.
+- **K07 a AUD-112** (`6e8d7bac`). V `test_timetable_operations.py` si dva rozvrháři ve stejné revizi vybrali jednu volnou učebnu pro různé části souběžného bloku. Potvrzení na PostgreSQL vrátila 200 a 409. Opakování vítězného příkazu vrátilo stejný výsledek. Po odnětí práva dostalo opakování i vrácení 403. Zůstalo jediné umístění ve dvou hodinách stejné skupiny. Žák neměl přístup k návrhu. Obnova návrhu po konfliktu ve webu a viditelnost otevřené karty po odnětí práva patří do společné přejímky.
+- **AUD-116**. Backendový náhled, dávka a vrácení mají samostatné scénáře. Dokud klient posílá každý den samostatně, výpadek mezi dvěma HTTP požadavky může ponechat část výběru uloženou. Eliáš převede klienta na dávku a ověří pohledy po změně i vrácení.
+
+### N06 a K07 na PostgreSQL
+
+Běhy `fce1b10d` a `b8382492` použily Apple M2 s osmi jádry a 8 GiB paměti. Docker měl 4 CPU a 3 043 840 000 bajtů paměti. Lokální obrazy PostgreSQL 16.16 a Redis 7.4.12 měly zkrácené identifikátory `f2f98726820d` a `8da19c7399dc`. Testy vyžadují prázdné jednorázové služby v `TEST_POSTGRES_URL` a `TEST_REDIS_URL` a vypnuté skutečné doručování.
+
+```sh
+python -m pytest --no-cov -q -s tests/api/modules/timetable/benchmark_day_start.py
+python -m pytest --no-cov -q -s tests/api/modules/timetable/benchmark_generation.py
+```
+
+Šest klientů FastAPI nad jednou třídou, jedním učitelem a jedním žákem provedlo v každé variantě 240 čtení rozvrhu, 60 zápisů docházky a 60 odevzdání úkolu.
+
+| Varianta               | Rozvrh p95 | Docházka p95 | Odevzdání p95 | Chyby | Maximum RSS procesu testu |
+| ---------------------- | ---------: | -----------: | ------------: | ----: | ------------------------: |
+| Bez generátoru         |   137,4 ms |     131,4 ms |      121,3 ms | 0/360 |                 300,4 MiB |
+| Po restartu generátoru |   241,3 ms |     231,9 ms |      225,4 ms | 0/360 |                 300,4 MiB |
+
+Samostatný proces byl ukončen po převzetí úlohy před spuštěním řešiče. Skutečné čekání na vypršení rezervace trvalo 30,512 s. Druhý pokus po restartu přes API čekal ve frontě 102 ms a trval 3 837 ms při limitu 10 s. Maximum RSS potomků činilo 185 MiB. Jde o kumulativní maxima procesů. Výsledek nezahrnuje síť a provoz celé školy. Při souběžném restartu uspěl jediný příkaz, druhý dostal 409. Opakování vítězného příkazu nezahájilo třetí pokus.
+
+Samostatná zkouška kvality má na každou třídu jednoho učitele a jednoho žáka, čtyři předměty, čtyři výukové dny a stabilní identifikátory. Váhy jsou 3 pro okna, 2 pro pozdní konce a 1 pro přesuny. Vstupní rozvrh i výsledek používají tytéž osoby, úvazky a místnosti. Původní datové sady z předávky nebyly k dispozici. Výsledky nelze porovnávat s původními penalizacemi.
+
+| Třídy | Limit / celkový čas výpočtu | Ukončení  | Umístěno | Penalizace před → po | Neznámé časy přesunů | Neověřené kvalifikace |
+| ----: | --------------------------- | --------- | -------: | -------------------: | -------------------: | --------------------: |
+|     3 | 20 / 6,12 s                 | dokončeno |       48 |           13 050 → 0 |                    0 |                    48 |
+|    12 | 20 / 22,72 s                | limit     |      192 |       52 200 → 4 656 |                  107 |                   192 |
+|    42 | 60 / 73,03 s                | limit     |      672 |     182 700 → 17 254 |                  380 |                   672 |
+
+Všechny tři výpočty skončily bez povinných chyb. Počet učitelů i žáků nad limitem oken klesl na nulu. U 42 tříd zůstaly pozdní konce čtyřem učitelům a čtyřem žákům. U 12 a 42 tříd se přesuny týkaly všech učitelů a žáků. Rozvrhář doplní kvalifikace a časy přesunů. Čas celé operace zahrnuje i přípravu a kontrolu výsledku mimo limit řešiče. Samostatný běh s limitem 1 s skončil po 4,90 s s důvodem `time_limit`. Pokračování proběhlo druhým pokusem a převzetí po změně podkladů dostalo 409.
