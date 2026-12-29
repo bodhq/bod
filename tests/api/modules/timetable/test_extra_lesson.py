@@ -298,21 +298,58 @@ def test_extra_lesson_link_audits_reference_only(
     indirect=True,
 )
 def test_calendar_extra_lesson_cancel_and_restore(
-    api, teacher, student, lesson_setup, engine, monkeypatch
+    api, teacher, student, lesson_setup, engine, monkeypatch, clients
 ):
+    from datetime import date
+
+    import bod_school.parent_access as parent_access
     from bod_timetable import calendar_event_impact as impact
     from bod_timetable.routes import calendar_event_impact as routes
     from sqlalchemy import text
     from sqlalchemy.exc import IntegrityError
 
+    from tests.api.factories.authorization import grant_read
     from tests.api.modules.timetable.test_calendar_history import export, subscribe
+
+    other = clients("student", {"profile.self.read"})
+    clients("teacher", {"profile.self.read"})
+    parent = clients("parent", {"profile.self.read", "timetable.read"})
+    late_parent = clients("parent")
+    for guardian in (parent, late_parent):
+        post(
+            api,
+            "school/parent-students",
+            dict(parent_id=str(guardian.actor_id), student_id=str(student.actor_id)),
+        )
+    monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 9, 1))
+    grant_read(api, parent, student, access_until="2026-09-11")
 
     for module in (impact, routes):
         monkeypatch.setattr(module, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC))
     data = lesson_setup
+    cycle = f"/api/v1/timetable/teaching-plans/{data['plan']['id']}/cycle"
+    data["revision"] = api.get(cycle).json()["revision"]
     context = post(api, "timetable/extra-lesson-requests", proposal(data, teacher))
     identity = context["request"]["id"]
     path = f"/api/v1/timetable/extra-lesson-requests/{identity}"
+
+    def notices(client):
+        response = client.get("/api/v1/notifications")
+        assert response.status_code == 200, response.text
+        items = [
+            item for item in response.json()["items"] if item["source_id"] == identity
+        ]
+        for item in items:
+            assert item["event_type"] == "timetable.lesson_changed"
+            assert item["source_type"] == "timetable_extra_lessons"
+            assert set(item["parameters"]) == {
+                "extra_lesson_id",
+                "scheduled_date",
+                "change_type",
+            }
+        return [item["parameters"]["change_type"] for item in items]
+
+    assert notices(student) == []
     published = api.post(
         path + "/decision",
         json=dict(
@@ -347,6 +384,7 @@ def test_calendar_extra_lesson_cancel_and_restore(
     assert selected["confirmation_available"], selected
     assert selected["extra_lessons"][0]["disposition"] == "cancel"
     assert selected["preserved_count"] == 0
+    assert notices(student) == notices(teacher) == notices(parent) == ["published"]
     assert student.get(public, params=dates).json()[0]["id"] == identity
     payload = choice | dict(
         command_id=str(uuid4()),
@@ -358,6 +396,7 @@ def test_calendar_extra_lesson_cancel_and_restore(
     assert api.post(base + "/apply", json=payload).json() == applied.json()
     assert student.get(public, params=dates).json() == []
     assert export(teacher, dates) == [*original, "STATUS:CANCELLED"]
+    assert notices(student) == notices(parent) == ["cancelled", "published"]
     assert "STATUS:CANCELLED" in feed().text
     if engine.dialect.name == "postgresql":
         with engine.begin() as conn, pytest.raises(IntegrityError):
@@ -380,3 +419,14 @@ def test_calendar_extra_lesson_cancel_and_restore(
     assert original[0] in feed().text
     history = api.get(path + "/context").json()["history"]
     assert sorted(r["decision"] for r in history) == ["cancel", "publish", "publish"]
+    assert (
+        notices(student)
+        == notices(parent)
+        == notices(teacher)
+        == ["published", "cancelled", "published"]
+    )
+    assert notices(other) == []
+    grant_read(api, late_parent, student)
+    assert notices(late_parent) == []
+    monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 9, 11))
+    assert notices(parent) == []

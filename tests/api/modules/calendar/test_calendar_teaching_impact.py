@@ -4,11 +4,18 @@ from uuid import uuid4
 import bod_timetable.calendar_event_impact as impact
 
 from tests.api.factories.timetable import publish, setup_plan
-from tests.api.modules.timetable.test_calendar_history import export, subscribe
+from tests.api.modules.timetable.test_calendar_history import (
+    export,
+    subscribe,
+    teaching,
+)
 from tests.api.support.http import post
 
 
-def test_event_impact_cancel_and_revert_teaching(api, teacher, student, monkeypatch):
+def test_event_impact_cancel_and_revert_teaching(
+    api, teacher, student, monkeypatch, clients
+):
+    clients("student", {"profile.self.read"})
     monkeypatch.setattr(impact, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC))
     data = setup_plan(api, teacher, student)
     publish(api, data)
@@ -62,7 +69,26 @@ def test_event_impact_cancel_and_revert_teaching(api, teacher, student, monkeypa
     command["expected_selection_revision"] = selection.json()["selection_revision"]
     schedule_url = "/api/v1/timetable/schedule"
     dates = {"date_from": "2026-09-01", "date_to": "2026-09-02"}
-    assert len(student.get(schedule_url, params=dates).json()) == 1
+    week = {"date_from": "2026-08-31", "date_to": "2026-09-07"}
+
+    def verify_views(status, changes):
+        for period in (dates, week):
+            lessons = student.get(schedule_url, params=period).json()
+            assert len(lessons) == int(status == "current")
+            assert teaching(teacher, period) == [status]
+        response = student.get("/api/v1/notifications")
+        assert response.status_code == 200
+        assert [
+            row["parameters"]["change_type"]
+            for row in response.json()["items"]
+            if row["event_type"] == "timetable.lesson_changed"
+        ] == changes
+        records = api.get("/api/v1/timetable/lesson-changes").json()
+        assert [row["change_type"] for row in records] == (
+            ["cancelled"] if status == "cancelled" else []
+        )
+
+    verify_views("current", [])
     assert student.post(base + "/apply", json=command).status_code == 403
     stale = command | {"command_id": str(uuid4()), "expected_impact_revision": "0" * 64}
     assert api.post(base + "/apply", json=stale).status_code == 409
@@ -80,7 +106,7 @@ def test_event_impact_cancel_and_revert_teaching(api, teacher, student, monkeypa
     result = applied.json()
     assert result["status"] == "applied"
     assert result["changes"][0]["kind"] == "lesson"
-    assert student.get(schedule_url, params=dates).json() == []
+    verify_views("cancelled", ["cancelled"])
     assert export(teacher) == [*original, "STATUS:CANCELLED"]
     assert original[0] + "\r\n" in feed().text
     assert "STATUS:CANCELLED" in feed().text
@@ -104,7 +130,7 @@ def test_event_impact_cancel_and_revert_teaching(api, teacher, student, monkeypa
     assert reverted.json()["status"] == "reverted"
     assert export(teacher) == original
     assert "STATUS:CANCELLED" not in feed().text
-    assert len(student.get(schedule_url, params=dates).json()) == 1
+    verify_views("current", [None, "cancelled"])
     assert api.get(base + "/decisions").json()[0]["status"] == "reverted"
     updated = api.patch(event_url, json=change)
     assert updated.status_code == 200, updated.text
