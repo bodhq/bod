@@ -31,63 +31,26 @@ LINKS = {
         "purpose lawful_basis source recipients retention_days retention_rule "
         "reviewed_by reviewed_at"
     ),
-    "persons": "redirected_to_id is_active",
+    "persons": "*",
     "users": (
-        "person_id is_active activation_pending must_change_password "
+        "person_id username is_active activation_pending must_change_password "
         "avatar_kind avatar_url avatar_style_version"
     ),
-    "user_roles": "",
-    "role_permissions": "",
-    "timetable_read_grants": (
-        "user_id group_id valid_from valid_to starts_at ends_at revoked_at"
-    ),
-    "classbook_teacher_delegations": (
-        "class_id delegate_id starts_at ends_at can_decide can_view_reason revoked_at"
-    ),
-    "timetable_calendar_subscriptions": "owner_id student_id role_code revoked_at",
-    "timetable_lesson_change_history": (
-        "lesson_occurrence_id changed_at previous_teacher_id next_teacher_id "
-        "previous_date previous_time_slot_id cancelled"
-    ),
-    "timetable_calendar_archives": "cutoff previous_end",
-    "media_links": "file_id source_type source_id",
-    "media_files": "uploaded_by size_bytes sha256",
+    "roles": "*",
+    "user_roles": "*",
+    "role_permissions": "*",
+    "media_links": "*",
+    "media_files": "*",
 }
 
 
 def link_fingerprints(db: Session) -> dict[str, str]:
     result = {}
-    # Include the entire history and encrypted report payload, not just row counts.
+    # Use the installed manifests so new agenda tables cannot silently lose
+    # coverage. Core authentication secrets stay outside this inventory.
     links = dict(LINKS)
-    for module in ("school", "grading"):
-        links.update(dict.fromkeys(definitions.get(module, {}).get("tables", ()), "*"))
-    for name in SQLModel.metadata.tables:
-        if name.startswith(("calendar_", "timetable_")) or name in {
-            "school_events",
-            "school_event_series",
-            "school_event_occurrences",
-            "reservation_series",
-            "resource_reservations",
-            "attendance_records",
-            "classbook_participants",
-            "classbook_period_snapshots",
-            "absence_excuse_items",
-            "absence_excuse_requests",
-            "assignment_submissions",
-            "assignment_attempts",
-            "assignment_versions",
-            "submission_revisions",
-            "school_assignments",
-            "lesson_changes",
-            "lesson_occurrences",
-            "timetable_versions",
-            "classbook_entries",
-            "teaching_plan_calendar_days",
-            "media_files",
-            "media_links",
-            "messages",
-        }:
-            links[name] = "*"
+    for definition in definitions.values():
+        links.update(dict.fromkeys(definition["tables"], "*"))
     for name, fields in links.items():
         table = SQLModel.metadata.tables.get(name)
         if table is None:

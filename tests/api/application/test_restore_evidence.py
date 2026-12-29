@@ -237,3 +237,33 @@ def test_restore_comparison_rejects_school_edits_at_equal_counts(
     assert changed["changed_counts"] == []
     assert changed["changed_sections"] == ["links"]
     assert changed["changed_links"] == [table]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_restore_includes_every_installed_agenda_and_teacher_identity(
+    engine, api, teacher, student
+):
+    from bod_core.modules import definitions
+    from sqlalchemy import text
+
+    from tests.api.factories.timetable import setup_plan
+
+    setup_plan(api, teacher, student)
+    with Session(engine) as db:
+        before = snapshot(db)["inventory"]
+        assert {
+            name for definition in definitions.values() for name in definition["tables"]
+        } <= before["links"].keys()
+        db.execute(
+            text("UPDATE persons SET last_name='Modified' WHERE id=:uid"),
+            {"uid": teacher.actor_id},
+        )
+        db.execute(text("UPDATE teaching_assignment_weeks SET periods=periods+1"))
+        db.execute(text("UPDATE time_slots SET end_time='08:46'"))
+        after = snapshot(db)["inventory"]
+        assert before["counts"] == after["counts"]
+        changed = {
+            key for key, old in before["links"].items() if old != after["links"][key]
+        }
+        assert changed == {"persons", "teaching_assignment_weeks", "time_slots"}
