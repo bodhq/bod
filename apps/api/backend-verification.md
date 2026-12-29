@@ -150,3 +150,103 @@ Sady se překrývají. Testy API upozorňují na budoucí změnu podpory httpx v
 - **Starší odpovědi v aktivitách** (`dcbd0ad7`, návaznost na `2e7abf87`). Na PostgreSQL prošlo všech 15 testů obnovy aktivit a výsledků. Čtyři nové případy prošly také na SQLite. Testy používají fiktivní záznamy ve starším formátu vložené přímo do databáze. Opakované odevzdání uloženého pokusu zachovalo odpověď, jeden bod u kvízu a prázdné hodnocení u ankety. V živém režimu se správnost a 100 bodů kvízu ukázaly až po odhalení výsledku. Anketa zůstala bez hodnocení. Samostatnou anketu dnes zakládají Formuláře. Filip zopakuje kontrolu před rozšířením typů otázek.
 
 V závěrečném běhu do revize `dcbd0ad7` prošlo 90 z 90 případů bez přeskočení. Devět souborů ze zadání mělo dohromady 77 případů, dalších 13 je v `test_calendar_batches.py`. Samostatná sada 51 testů účtů, přihlašování a oprávnění prošla také bez přeskočení. Sady se překrývají. TestClient upozornil na budoucí změnu podpory httpx. Ruff ověřil všech 31 změněných souborů Pythonu a mypy 517 zdrojových souborů. Od revize `632dfe33` se nezměnilo schéma API ani migrace. Celé sady integration a deploy se po posledních úpravách neopakovaly.
+
+## Doplnění backendu 29. 12. 2026
+
+### Kalendář po zveřejnění výuky
+
+V revizích `eb990fb4` a `2173695e` přijímá `POST /api/v1/school-calendar/events` a změna události volitelný objekt `teaching`. Režim `mode` rozlišuje informaci, volno, změnu výuky a mimořádný den. Pole `activity` rozlišuje ředitelské volno, exkurzi, kurz, výlet, maturitu a ostatní události. U starších událostí zůstává hodnota prázdná. Škola a pracoviště upřesňují místo akce, výběr žáků dál určují `target_group_ids` podle členství v den výuky. Správce kalendáře může uvést doprovod a místnosti. Veřejná část popisu události jejich identifikátory neobsahuje.
+
+Příklad sobotní akce používá zástupné identifikátory příkazu a skupiny.
+
+```json
+{
+  "command_id": "45235cbb-7918-4451-bd85-a6600b6574c9",
+  "title": "Sobotní výuka",
+  "starts_at": "2026-09-05T08:00:00+02:00",
+  "ends_at": "2026-09-05T09:00:00+02:00",
+  "target_group_ids": ["36031f9b-0fa3-4380-a46c-ee5f14d628aa"],
+  "teaching": { "mode": "extra_day", "source_date": "2026-09-01" }
+}
+```
+
+Po odpovědi 201 použijte `GET /api/v1/timetable/calendar-events/{event_id}/teaching-impact`. Pro výskyt předejte `occurrence_id`. Výřez odpovědi 200 na testovacím plánu ukazuje jednu zdrojovou hodinu a prázdnou sobotu.
+
+```json
+{
+  "teaching_mode": "extra_day",
+  "source_date": "2026-09-01",
+  "source_total": 1,
+  "total": 0,
+  "extra_total": 0,
+  "cancellation_count": 0,
+  "confirmation_available": false
+}
+```
+
+`source_lessons` identifikuje verzi zveřejněného rozvrhu, položku, původní den a skutečný čas po změnách. Přehled zdrojů sám hodiny nekopíruje. Informační akce i mimořádný den blokují rušení. U volna a změn výuky ověřte `outcome`, pokrytí rozvrhem, práva k rezervacím a docházce, kolize a zachované hodiny. Pouhá kolize doprovodu či místnosti ani účast části skupiny neopravňuje zrušit cizí hodinu.
+
+K náhledu výběru odešlete na `/preview` pod cestou dopadu pole `expected_impact_revision`, `lessons` s dvojicemi `timetable_entry_id` a `scheduled_date`, případně `extra_lesson_ids` a důvod `reason`. Do `/apply` přidejte nový `command_id` a `expected_selection_revision` z ověřeného výběru. Po 409 načtěte nový náhled. Vrácení přes `/{decision_id}/revert` potřebuje vlastní příkaz a důvod.
+
+V testu žák viděl postupně jednu, žádnou a opět jednu hodinu. Učiteli zůstalo v exportu i odběru ICS stejné UID, během odpadnutí se objevilo `STATUS:CANCELLED`. Nevznikla absence. Podpis třídnice zablokoval zrušení, změna poznámky v suplování zneplatnila náhled. Kontrola vzhledu jednotlivých pohledů a doručení oznámení rodině patří do propojené instalace.
+
+### Vydávání účtů a zátěž N06
+
+Měření obou scénářů níže pochází z revize `11e5a12a`, bez souběžného běhu jiných testovacích sad. Od změny `dec3d8fa` se osoby, role a existující účty ověřují po dávkách. Každý účet dál používá vlastní náhodné heslo a původní nastavení hashování. Jedna dávka využívá nejvýše dvě vlákna pro výpočet hesel. Počty SELECT se vztahují k měřenému požadavku.
+
+| Účty | SELECT v náhledu |  Náhled | SELECT při vydání |   Vydání |
+| ---: | ---------------: | ------: | ----------------: | -------: |
+|    1 |               22 | 0,173 s |                29 |  0,107 s |
+|  100 |               22 | 0,022 s |                29 |  2,970 s |
+|  500 |               22 | 0,052 s |                29 | 15,919 s |
+
+Při 500 účtech klesl počet čtení oproti měření `dd9eb566` z 2 524 na 29. Časy pocházejí z jednotlivých běhů na sdíleném počítači.
+
+N06 v `a430d84b` používá šest souběžných klientů FastAPI nad jednou fiktivní třídou, učitelem a žákem. Každá varianta zahrnuje 240 čtení rozvrhu, 60 zápisů minut zpoždění a 60 odevzdání úkolu. Měření běželo na Apple M2 s osmi jádry a 8 GiB paměti. Docker měl 4 CPU a 3 043 840 000 bajtů paměti. Použity byly PostgreSQL 16.16 a Redis 7.4.12 se stejnými otisky obrazů jako v předchozí zkoušce obnovy.
+
+| Varianta               | Rozvrh p95 | Docházka p95 | Odevzdání p95 | Chyby | Maximum RSS procesu testu |
+| ---------------------- | ---------: | -----------: | ------------: | ----: | ------------------------: |
+| Bez generátoru         |    75,5 ms |      67,3 ms |       69,8 ms | 0/360 |                 301,5 MiB |
+| S restartem generátoru |    77,3 ms |      74,0 ms |       69,2 ms | 0/360 |                 308,3 MiB |
+
+Po simulovaném výpadku pracovníka zestárnutím posledního hlášení byl běh označen jako přerušený. Od restartu přes API do převzetí uplynulo 34 ms. Druhý pokus dokončil celý výpočet za 3 041 ms při limitu 10 s. Maximum RSS potomka bylo 185,8 MiB. Zveřejněný rozvrh se nezměnil. Maxima RSS jsou kumulativní hodnoty procesů. Měření nepokrývá síť, proxy, paměť databáze ani provoz celé školy.
+
+Obě měření spusťte v připraveném prostředí s jednorázovými `TEST_POSTGRES_URL` a `TEST_REDIS_URL` a s vypnutým SMTP.
+
+```sh
+BOD_MEASURE_ISSUANCE=1 python -m pytest --no-cov -q -s tests/api/modules/school/test_account_batch_queries.py
+python -m pytest --no-cov -q -s tests/api/modules/timetable/benchmark_day_start.py
+```
+
+### Obnova, diagnostika a přenos
+
+- **Historie a obnova** (`7da2332c`). Na dvou jednorázových databázích proběhl celý `pg_dump -Fc`, kopie médií a `pg_restore`. Po dvou migracích cíle prošlo `python -m server.scripts.check_restore --compare zdroj.json`. Původní JSON vznikl stejnou verzí příkazu bez `--compare`. Počty ve 183 tabulkách, 76 otisků a kontrola médií se shodovaly. V datech byla jedna příloha, koncept akce a dvě verze pracovního vztahu osoby bez účtu. Na cíli změna režimu akce při zachování počtu řádků změnila pouze otisk `school_events`. Po vrácení transakce se inventura opět shodovala. Samostatný test zachytil změnu minut v podepsané třídnici při stejném počtu řádků.
+- **Ochrana vyřazených údajů.** Nová potvrzení údržby obsahují otisky identifikátorů událostí. S nezávislým registrem lze po částečné obnově zjistit i návrat vyřazeného řádku nebo původního obsahu po minimalizaci. Starší potvrzení umožňují kontrolu na úrovni dávky. Registr musí správce držet mimo zálohu. Zkouška nezahrnovala ztrátu hostitele ani provozní cíle RPO a RTO.
+- **Diagnostika** (`d01cc5d9`). Přes místní HTTP na Uvicornu se společnými obsluhami chyb a filtry API vrátila chyba SQL stav 503 a neočekávaná výjimka 500. V odpovědích a zachycených výstupech nebyly značky z URL, hlaviček, těla a parametrů SQL. Log zachoval službu, operaci, výsledek a serverové ID požadavku. Samostatný test médií ověřil čtení nepřipojeného souboru výhradně nahrávajícím a stav 403 pro obsah i náhled od okamžiku expirace. Zkouška nepokrývá fyzické odstranění po expiraci. Čtenáře, příjemce, dobu uchování a likvidaci starších kopií provozních logů musí potvrdit správce instalace. Caddy, Docker a centrální sběr jsou mimo tento test.
+- **Převod roku a přenositelnost** (`c01357e2`). Po opakování převodu zachoval přenosný soubor SQLite podepsanou hodinu, účastníky a sedm minut zpoždění pouze v původním roce. Kontrolní soukromá poznámka v souboru chyběla. Export zahrnuje i vybraná pole mimořádných hodin a historii ukončených členství. Pro plnou obnovu použijte databázovou zálohu a média. Souhrny personalistiky mají samostatný export.
+
+### Personalistika a nasazení
+
+`78e70807` přidává pod `/api/v1/school/personnel` pracoviště instituce, pracovní vztahy osob a souhrny k datu. Zaměstnavatelem je organizace instituce. Osoba může být bez účtu a mít více vztahů. Identitu vztahu určuje organizace, zdroj a reference. Platnost začíná včetně `valid_from` a končí před `valid_to`. Bez konce je vztah časově neomezený. Rozsah má nejvýše čtyři desetinná místa a jednotku `fte` nebo `hours_per_week`. Hodiny výuky jsou samostatné pole `teaching_periods` s výchozí nulou. Kvalifikace dál vede Škola.
+
+| Právo                | Rozsah                                                                 |
+| -------------------- | ---------------------------------------------------------------------- |
+| `personnel.read`     | Pracoviště, historie vztahů osoby, souhrn a porovnání s druhým zdrojem |
+| `personnel.write`    | Založení pracoviště, zápis vztahu a nová verze opravy s důvodem        |
+| `personnel.planning` | Osoba, pracoviště, platnost a kladný počet hodin pro plánování         |
+| `personnel.export`   | Samostatně auditovaný export souhrnu s ověřením revize                 |
+
+V testu tvoří 0,25 a 0,50 na prvním pracovišti a 0,25 na druhém jeden celý úvazek a jednu osobu za organizaci. Různé jednotky zůstávají oddělené. Porovnání přes `/summary/compare` vrací rozdíly bez přičtení druhého zdroje. Oprava vyžaduje `corrects_id`, `expected_revision` a `correction_reason`. Starý souhrn po opravě vrací při exportu 409. Test `11e5a12a` na PostgreSQL ověřil, že po dobu výpočtu drží export sdílený zámek oprávnění. Jakmile proběhne odebrání práva, stejný požadavek skončí 403.
+
+Před nasazením postupujte podle oddílu o migraci a návratu výše. Na kompletní instalaci po migraci ověřte v `bod_modules` revizi 35 pro Školu a 6 pro kalendář. Vzniknou dvě tabulky `school_workplaces` a `school_employments`, ochrana historie pracovních vztahů proti přepisu v PostgreSQL a volitelný sloupec `school_events.teaching`. Ze stávajících učitelů se automaticky vytvoří nula pracovních vztahů. Nové účty ani personální role se hromadně nepřidělují. Před importem potvrďte odpovědnost za úplnost zdroje a přidělte práva konkrétním rolím. Při návratu ověřte také mezitím provedené opravy a nezávislý registr údržby auditu.
+
+### Kontrola poslední změny kódu `11e5a12a`
+
+| Sada                                                                                 | Prošlo | Přeskočeno |
+| ------------------------------------------------------------------------------------ | -----: | ---------: |
+| `scripts/run python3 scripts/checks.py unit --suite integration`                     |     90 |          0 |
+| `scripts/run python3 scripts/checks.py unit --suite deploy` s Resticem 0.20.0        |     52 |          0 |
+| Devět souborů ze zadání, dopady akcí do výuky a personalistika                       |     89 |          0 |
+| Import 600 osob s vydáním 500 účtů, počty dotazů, přenosný export a přístup k médiím |     13 |          0 |
+
+Sady se překrývají. TestClient upozornil na budoucí změnu podpory httpx. Ruff ověřil 55 změněných souborů Pythonu a mypy 519 zdrojových souborů. Prošla kontrola OpenAPI a v oddělené kopii i `pnpm gen:api`. Schéma bylo shodné s verzí ve větvi. Vygenerovaný klient zůstal mimo pracovní větev. Nasazení na školní server neproběhlo.
