@@ -304,7 +304,9 @@ it("shows a failed overview and retries it without falling back to global collec
     }),
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
-  expect(await screen.findByRole("alert")).toHaveTextContent("Přehled je nedostupný");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Vnitřní chyba serveru.");
+  expect(alert).not.toHaveTextContent("Přehled je nedostupný");
   fireEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }));
   expect(await screen.findByRole("table", { name: "Sestavení rozvrhu" })).toBeVisible();
   expect(attempts).toBe(2);
