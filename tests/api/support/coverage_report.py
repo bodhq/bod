@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from coverage import Coverage, CoverageData
 
-from scripts.coverage_policy import MAIN_MINIMUM, main_required
+from scripts.quality.coverage_policy import MAIN_MINIMUM, main_required
 from tests.api.support.partition import selection_id
 
 

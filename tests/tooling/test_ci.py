@@ -119,7 +119,7 @@ class ScopeTests(unittest.TestCase):
 
     def test_shared_inputs_and_unavailable_base_keep_all_suites(self):
         for path in [
-            "scripts/checks.json",
+            "scripts/quality/messages.json",
             "uv.lock",
             "tests/api/conftest.py",
             "modules/removed/module.json",
@@ -150,7 +150,7 @@ class ScopeTests(unittest.TestCase):
             "pnpm-lock.yaml",
             "uv.lock",
             "scripts/packages.py",
-            "scripts/wheels.py",
+            "scripts/release/wheels.py",
             "scripts/build.py",
             "deploy/manager/images.py",
             "deploy/manager/artifacts.py",
@@ -201,7 +201,7 @@ class ScopeTests(unittest.TestCase):
         for path, expected in [
             ("docs/assets/banner.svg", {"docs"}),
             ("apps/docs/package.json", {"docs"}),
-            ("scripts/release-modules.jq", {"release_notes"}),
+            ("scripts/release/modules.jq", {"release_notes"}),
             ("deploy/VERSION", {"api", "deploy_tests", "installer_check"}),
             ("deploy/install.sh", {"api", "deploy_tests", "installer_check"}),
             (
@@ -213,7 +213,7 @@ class ScopeTests(unittest.TestCase):
             ("deploy/Dockerfile", {"api", "deploy_tests", "installer_check"}),
             (".dockerignore", {"api_image", "installer_check"}),
             (
-                "scripts/checks.json",
+                "scripts/quality/messages.json",
                 {"api", "api_tests", "deploy_tests", "tooling_tests", "web"},
             ),
         ]:

@@ -20,7 +20,7 @@ from deploy.manager.images import INSTALLER_IMAGES, SERVICE_IMAGES
 from deploy.manager.platforms import ARCHITECTURES, host_architecture, installer_name
 from scripts import build as builder
 from scripts.checks import MESSAGES, OperationError, operation
-from scripts.wheels import bundle
+from scripts.release.wheels import bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 

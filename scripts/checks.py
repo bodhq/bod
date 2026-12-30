@@ -20,14 +20,16 @@ from typing import IO
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts import check_reports
-from scripts.coverage_policy import MAIN_MINIMUM, main_required
+from scripts.quality import reports as check_reports
+from scripts.quality.coverage_policy import MAIN_MINIMUM, main_required
 
 UV = ["uv", "run", "--locked", "--all-packages"]
 PNPM = ["corepack", "pnpm"]
 
 
-CATALOG = json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))
+CATALOG = json.loads(
+    (Path(__file__).parent / "quality/messages.json").read_text(encoding="utf-8")
+)
 MESSAGES: dict[str, str] = CATALOG["en" if os.getenv("BOD_LANG") == "en" else "cs"]
 
 

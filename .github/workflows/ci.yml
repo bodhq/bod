@@ -57,7 +57,7 @@ jobs:
         if: steps.scope.outputs.release_notes == 'true'
         shell: bash
         run: |
-          python3 -m scripts.packages preview | jq -er -f scripts/release-modules.jq > /dev/null
+          python3 -m scripts.packages preview | jq -er -f scripts/release/modules.jq > /dev/null
   api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
@@ -761,7 +761,7 @@ jobs:
         run: scripts/run python3 -m scripts.packages assemble --version "$VERSION"
       - name: Create the draft with the catalog inventory
         run: |
-          jq -er -f scripts/release-modules.jq dist/release.json > dist/modules.md
+          jq -er -f scripts/release/modules.jq dist/release.json > dist/modules.md
           gh release create "$VERSION" dist/verified-installers/* \
             dist/release.json dist/sbom.tar.gz --draft --verify-tag --generate-notes \
             --notes "$(cat dist/modules.md)"

@@ -13,7 +13,7 @@ from deploy.manager.images import INSTALLER_IMAGES
 from deploy.manager.platforms import ARCHITECTURES, installer_name
 from deploy.manager.self_update import version_number
 from scripts.commit_conventions import validate_message
-from scripts.coverage_policy import main_required
+from scripts.quality.coverage_policy import main_required
 
 
 def metadata() -> None:
@@ -85,10 +85,10 @@ class ChangeSet:
         return self.touches(
             "scripts/run",
             "scripts/ci.py",
-            "scripts/coverage_policy.py",
+            "scripts/quality/coverage_policy.py",
             "scripts/build.py",
             "scripts/packages.py",
-            "scripts/wheels.py",
+            "scripts/release/wheels.py",
             "LICENSE",
             ".github/actions/setup-env/",
             ".github/workflows/ci.yml",
@@ -187,7 +187,9 @@ class ChangeSet:
         tooling = self.tooling_changed()
         # spoustec a katalog cte kontrola API i webu, ne sestaveni balicku
         checks = self.touches(
-            "scripts/checks.py", "scripts/checks.json", "scripts/check_reports.py"
+            "scripts/checks.py",
+            "scripts/quality/messages.json",
+            "scripts/quality/reports.py",
         )
         removed = self.removed_module()
         # u izolovane zmeny nastroju nebo instalace nespoustime databazove sluzby
@@ -229,7 +231,7 @@ class ChangeSet:
             "release": release,
             "build_packages": bool(packages),
             "release_notes": bool(packages)
-            or self.touches("scripts/release-modules.jq"),
+            or self.touches("scripts/release/modules.jq"),
             **build_matrices(packages, release),
         }
 

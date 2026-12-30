@@ -8,8 +8,8 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from scripts.check_reports import MAX_DIAGNOSTICS, records
 from scripts.checks import MESSAGES, PNPM, operation, safe_text
+from scripts.quality.reports import MAX_DIAGNOSTICS, records
 
 WEB = (*PNPM, "--filter", "@bod/web", "build")
 MODULES = (*PNPM, "--filter", "./modules/*/web", "build")

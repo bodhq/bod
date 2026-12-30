@@ -8,7 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from scripts import check_reports, checks
+from scripts import checks
+from scripts.quality import reports as check_reports
 
 
 class ReportTests(unittest.TestCase):

@@ -40,7 +40,7 @@ použijte následující příkazy v Bashi s Pythonem 3.11 nebo novějším a jq
 ```bash
 set -eo pipefail
 BOD_RELEASE=true BOD_VERSION="$(cat deploy/VERSION)" python3 -m scripts.ci scope
-python3 -m scripts.packages preview | jq -er -f scripts/release-modules.jq
+python3 -m scripts.packages preview | jq -er -f scripts/release/modules.jq
 ```
 
 První příkaz ověří verzi instalátoru a vypíše plán sestavení. Druhý
@@ -96,7 +96,7 @@ a školní PDF nástroje nesestavují aplikaci. Úprava názvu PR spustí jen kr
 workflow `pull-request.yml`, nerestartuje rozběhnuté kontroly kódu.
 Tento postup ověří pravidla commitů a výběr úloh bez instalace závislostí API.
 Celá sada nástrojů má vlastní krok v úloze `api`. Samotná změna katalogu hlášení
-`scripts/checks.json` vyvolá kontroly API a webu bez sestavení obrazů a balíčků.
+`scripts/quality/messages.json` vyvolá kontroly API a webu bez sestavení obrazů a balíčků.
 Úprava manifestu agendy ověří sestavení všech balíčků kvůli sdílení modulů.
 
 Spouštěč `scripts/checks.py` hlásí začátek a výsledek kontroly na standardní
@@ -206,7 +206,7 @@ scripts/run python3 scripts/checks.py unit --suite integration
 
 Pro PR do `main`, frontu sloučení do této větve, běh na `main` a značky
 vydání `v*` musí projít všechny tři kontroly i při úpravě samotné dokumentace.
-[Společné minimum](../../../scripts/coverage_policy.py) vyhodnocuje CI pro každou sadu zvlášť.
+[Společné minimum](../../../scripts/quality/coverage_policy.py) vyhodnocuje CI pro každou sadu zvlášť.
 
 | Sada | Podmínka pro main                  | Co kontroluje                                                                                                                                      |
 | ---- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -462,7 +462,7 @@ Ověření původu přes GitHub se provádí samostatně.
 
 Do poznámek návrhu přidá CI tabulku agend z přiloženého katalogu.
 Stejnou tabulku zobrazíte z kořene repozitáře příkazem
-`jq -er -f scripts/release-modules.jq dist/release.json`.
+`jq -er -f scripts/release/modules.jq dist/release.json`.
 Při ručním převzetí ještě
 ověřte stažení pro konkrétní server, instalaci z binárky a
 [obnovu v odděleném prostředí](../operations/deployment.md#zkouška-obnovy).
