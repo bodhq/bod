@@ -5,6 +5,9 @@ import type {
   ScheduleLesson,
   SubstitutionPreview,
 } from "@bod/api-client";
+import type { TargetPeriod } from "../lessons/model";
+
+import { localInstant } from "@bod/core";
 
 export function compareRequest(context: ChangeRequestContext, changes: LessonChangesCreate[]) {
   const before = new Map(context.before.map((row) => [row.lesson_occurrence_id, row]));
@@ -88,11 +91,35 @@ export function requestPreviewMatches(
   });
 }
 
+// The API returns instants. A move across a DST boundary must keep the school bell time.
+function matchesTarget(
+  lesson: ScheduleLesson,
+  change: LessonChangesCreate,
+  result: Record<string, unknown>,
+  period?: TargetPeriod,
+) {
+  if (period && period.id !== change.replacement_time_slot_id) return false;
+  const { starts_at, ends_at } = result;
+  if (
+    typeof starts_at !== "string" ||
+    typeof ends_at !== "string" ||
+    !Number.isFinite(Date.parse(starts_at)) ||
+    !Number.isFinite(Date.parse(ends_at))
+  )
+    return false;
+  const start = localInstant(lesson.starts_at);
+  const day = change.replacement_date ?? start.slice(0, 10);
+  const from = period?.from ?? start.slice(-5);
+  const to = period?.to ?? localInstant(lesson.ends_at).slice(-5);
+  return localInstant(starts_at) === `${day}T${from}` && localInstant(ends_at) === `${day}T${to}`;
+}
+
 // Validate the selection captured before preview, even if the schedule has since refetched.
 export function directPreviewMatches(
   changes: LessonChangesCreate[],
   original: ScheduleLesson[],
   preview: SubstitutionPreview,
+  targetPeriod?: TargetPeriod,
 ) {
   const count = changes.length;
   if (
@@ -123,6 +150,7 @@ export function directPreviewMatches(
     if (result.change_type !== change.change_type) return false;
     if (change.change_type === "cancelled") return true;
     return (
+      matchesTarget(lesson, change, result, targetPeriod) &&
       result.teacher_id === (change.replacement_teacher_id ?? lesson.teacher_id) &&
       result.room_id ===
         (change.room_changed ? (change.replacement_room_id ?? null) : lesson.room_id)

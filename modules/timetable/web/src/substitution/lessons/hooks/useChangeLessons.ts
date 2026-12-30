@@ -139,7 +139,9 @@ export function useChangeLessons({
         slots.map((slot) => [slot.id, t("daily.slotTime", periodTime(slot))]),
       ),
     };
+    const target = slots.find((slot) => slot.id === values.slot);
     model.setDraft({
+      targetPeriod: target && { id: target.id, ...periodTime(target) },
       changes,
       names,
       original: lessons.map((lesson, i) => ({

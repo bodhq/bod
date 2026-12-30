@@ -3,6 +3,7 @@ import type {
   LessonChangesCreate,
   ScheduleLesson,
 } from "@bod/api-client/types.gen";
+import type { TargetPeriod } from "../lessons/model";
 
 import {
   Badge,
@@ -49,6 +50,7 @@ export function SubstitutionReview({
   changes,
   lessons,
   original = lessons,
+  targetPeriod,
   onClose,
   onSaved,
   onEdit,
@@ -59,6 +61,7 @@ export function SubstitutionReview({
   changes: LessonChangesCreate[];
   lessons: ScheduleLesson[];
   original?: ScheduleLesson[];
+  targetPeriod?: TargetPeriod;
   onClose: () => void;
   onSaved: () => void;
   onEdit?: (additional?: ScheduleLesson[]) => Promise<void>;
@@ -118,7 +121,7 @@ export function SubstitutionReview({
     preview.isSuccess &&
     preview.fetchStatus === "idle" &&
     !blocked &&
-    !directPreviewMatches(changes, original, preview.data);
+    !directPreviewMatches(changes, original, preview.data, targetPeriod);
   const canApply =
     !directMismatch &&
     preview.isSuccess &&

@@ -20,7 +20,10 @@ export type LessonSelection = {
   originalNotes?: Record<string, string>;
 };
 
+export type TargetPeriod = { id: string; from: string; to: string };
+
 export type SubstitutionDraft = {
+  targetPeriod?: TargetPeriod;
   changes: LessonChangesCreate[];
   names: Record<string, Record<string, string>>;
   original: ScheduleLesson[];

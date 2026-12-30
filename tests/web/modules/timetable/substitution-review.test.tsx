@@ -181,3 +181,44 @@ it("retains the command after a lost response and ignores repeated clicks during
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
   expect(apply).toHaveBeenCalledTimes(2);
 });
+
+it("validates the target day and both bells in school time across a DST change", () => {
+  const change: LessonChangesCreate = {
+    lesson_occurrence_id: "lesson",
+    change_type: "modified",
+    replacement_date: "2026-11-02",
+    replacement_time_slot_id: "next",
+  };
+  const after = { ...lesson, starts_at: "2026-11-02T08:00:00Z", ends_at: "2026-11-02T08:45:00Z" };
+  const preview: SubstitutionPreview = {
+    before: [{ ...lesson }],
+    after: [after],
+    can_apply: true,
+    revision: "r1",
+    expires_at: new Date(Date.now() + 900000).toISOString(),
+    issues: [],
+    affected_teacher_ids: [],
+    affected_student_ids: [],
+  };
+  const slot = { id: "next", from: "09:00", to: "09:45" };
+  const matches = () => directPreviewMatches([change], [lesson], preview, slot);
+  expect(matches()).toBe(true);
+  for (const override of [
+    { starts_at: "2026-11-03T08:00:00Z" },
+    { starts_at: "2026-11-02T07:00:00Z" },
+    { ends_at: "2026-11-02T08:40:00Z" },
+    { ends_at: "invalid" },
+  ]) {
+    preview.after = [{ ...after, ...override }];
+    expect(matches()).toBe(false);
+  }
+  preview.after = [after];
+  expect(directPreviewMatches([change], [lesson], preview, { ...slot, id: "other" })).toBe(false);
+  expect(directPreviewMatches([change], [lesson], preview)).toBe(false);
+  preview.after = [
+    { ...after, starts_at: "2026-11-02T07:00:00Z", ends_at: "2026-11-02T07:45:00Z" },
+  ];
+  expect(
+    directPreviewMatches([{ ...change, replacement_time_slot_id: null }], [lesson], preview),
+  ).toBe(true);
+});
