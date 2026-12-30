@@ -67,3 +67,19 @@ it("does not use inherited object properties as error translations", () => {
   expect(error.message).toBe("Neočekávaná chyba při komunikaci se serverem.");
   expect(error).toMatchObject({ code: "constructor" });
 });
+
+it.each([
+  { detail: "internal diagnostics" },
+  { error: { code: "UPSTREAM_ERROR", message: "internal diagnostics" } },
+  { detail: [{ msg: "internal diagnostics" }] },
+])("keeps server diagnostics out of the visible message for %o", (payload) => {
+  const error = parseApiError(payload, 503);
+  expect(error.message).toBe(parseApiError({ error: { code: "INTERNAL_SERVER_ERROR" } }).message);
+  expect(error.status).toBe(503);
+});
+
+it("retains actionable client errors and localized availability messages", () => {
+  expect(parseApiError({ detail: "Neplatná učebna" }, 400).message).toBe("Neplatná učebna");
+  const db = { error: { code: "DATABASE_UNAVAILABLE", message: "internal diagnostics" } };
+  expect(parseApiError(db, 503).message).toBe(parseApiError(db).message);
+});

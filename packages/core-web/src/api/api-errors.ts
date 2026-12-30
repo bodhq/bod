@@ -66,7 +66,10 @@ function makeApiError(
     value.error && typeof value.error === "object"
       ? (value.error as Record<string, unknown>)
       : value;
-  if (detail.reason === "account_activation_required")
+  // Unexpected server failures may include internal diagnostics in the response.
+  if (status && status >= 500 && typeof message === "string")
+    message = () => translated("INTERNAL_SERVER_ERROR");
+  else if (detail.reason === "account_activation_required")
     message = () => i18n.t("profile.activationRequired");
   const result = Object.assign(
     new Error(
