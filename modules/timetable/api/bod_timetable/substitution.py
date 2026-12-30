@@ -101,6 +101,33 @@ def lesson_summary(lesson: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _replacement(
+    change: LessonChangesCreate, old: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    data = change.values_for_write(old)
+    # Poslední odvolaná náhrada vrátí výuku k předloze. Prázdná nová
+    # změna nebo obnova zrušené hodiny tímto způsobem přípustná není.
+    if (
+        old
+        and old["change_type"] == change.change_type == "modified"
+        and old["room_changed"]
+        and "room_changed" in change.model_fields_set
+        and not data["room_changed"]
+        and not any(
+            data[key]
+            for key in (
+                "replacement_room_id",
+                "replacement_teacher_id",
+                "replacement_date",
+                "replacement_time_slot_id",
+            )
+        )
+    ):
+        require(not change.note, "Při odstranění změny nelze uložit novou poznámku.")
+        return None
+    return data
+
+
 def substitution_state(
     current: TimetableService,
     snapshot: PlanningSnapshot,
@@ -125,7 +152,9 @@ def substitution_state(
     pending = []
     for change in changes:
         old = existing.get(change.lesson_occurrence_id)
-        data = change.values_for_write(old)
+        data = _replacement(change, old)
+        if data is None:
+            continue
         validator.validate_change(data, old, check_dependencies=False)
         pending.append(
             (
@@ -257,7 +286,7 @@ def persist_changes(
         if item.source_type == "classbook_entries"
         and item.disposition == "update_draft"
     }
-    validated: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
+    validated: list[tuple[dict[str, Any] | None, dict[str, Any] | None]] = []
     setattr(changes_service.repo, "_batch_classbook_updates", mutable_classbook)  # noqa: B010
     try:
         for change in payload.changes:
@@ -265,7 +294,12 @@ def persist_changes(
                 "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
             )
             old = old_rows[0] if old_rows else None
-            data = change.values_for_write(old)
+            data = _replacement(change, old)
+            if data is None:
+                assert old is not None
+                changes_service.validate_delete(old, fresh)
+                validated.append((None, old))
+                continue
             # validace prevadi nahradni slot na zvoneni cilove verze
             changes_service.validate_change(data, old)
             validated.append((data, old))
@@ -285,6 +319,14 @@ def persist_changes(
     result = []
     written = []
     for data, old in validated:
+        if data is None:
+            assert old is not None
+            previous = current.repo.entity(LessonChanges, {"id": old["id"]})
+            changes_service.audit(fresh, previous, "deleted", old)
+            current.repo.remove(previous)
+            current.repo.flush()
+            written.append((None, old))
+            continue
         entity = (
             current.repo.entity(LessonChanges, {"id": old["id"]})
             if old
