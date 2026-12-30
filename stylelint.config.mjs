@@ -16,27 +16,52 @@ export default {
         "packages/core-web/src/**/*.css",
         "modules/*/web/src/**/*.css",
       ],
+
       rules: {
+        "declaration-property-value-allowed-list": {
+          "font-weight": ["normal", "inherit", "200 800", "/^var\\(--/"],
+          "font-family": [
+            "inherit",
+            "monospace",
+            "emoji, sans-serif",
+            '"Plus Jakarta Sans"',
+            "/^var\\(--/",
+          ],
+        },
+        "color-named": [
+          "never",
+          { ignoreFunctions: ["color-mix"], ignoreProperties: ["/mask/", "--drawer-ramp"] },
+        ],
+        "color-no-hex": true,
         "declaration-property-value-disallowed-list": {
           "/^border(?:-[a-z]+-[a-z]+)?-radius$/": [
             "/(?:^|[\\s/(,])(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)(?:px|rem|em)\\b/i",
           ],
           "/^(?:(?:column-|row-)?gap|(?:padding|margin|inset)(?:-[a-z-]+)?|top|bottom|left|right|font-size|line-height|letter-spacing)$/":
             ["/(?:^|[\\s/(,])-?(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)px\\b/i"],
+          "/^(?:(?:column-|row-)?gap|(?:padding|margin)(?:-[a-z-]+)?)$/": [
+            "/^(?!.*(?:clamp|min|max)\\().*?(?:^|[\\s/(,])-?(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)rem\\b/i",
+          ],
           "/^transition(?:-property)?$/": ["/\\ball\\b/i"],
           "/^transition(?:-delay|-duration)?$/": [
             "/(?:^|[\\s,(])-?(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)m?s\\b/i",
           ],
+          "font-size": ["/^[0-9.]+rem$/i"],
           "text-transform": ["capitalize"],
           "/^(?:color|background(?:-color)?|border-color|outline-color|fill|stroke)$/": [
-            "/^(?:#[a-f0-9]{3,8}\\b|(?:rgba?|hsla?|oklch|oklab)\\()/i",
+            "/^(?:rgba?|hsla?|oklch|oklab)\\(/i",
           ],
         },
       },
     },
+    { files: ["**/*print*.css"], rules: { "declaration-property-value-allowed-list": null } },
     {
       files: ["packages/core-web/src/ui/styles/tokens.css"],
-      rules: { "declaration-property-value-disallowed-list": null },
+      rules: {
+        "declaration-property-value-disallowed-list": null,
+        "color-no-hex": null,
+        "color-named": null,
+      },
     },
   ],
 };

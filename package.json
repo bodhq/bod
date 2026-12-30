@@ -42,6 +42,8 @@
     "format:web": "biome check --write --linter-enabled=false . && node scripts/lint/layout.mjs --write",
     "format:python": "scripts/run uv run --locked --all-packages ruff check --select I --fix . && scripts/run uv run --locked --all-packages ruff format .",
     "format:docs": "prettier --write \"**/*.{md,yml,yaml}\"",
+    "test:visual": "pnpm lint:css && scripts/run pnpm --filter @bod/e2e run test visual-rules.spec.ts visual-tokens.spec.ts settings-layout.spec.ts accessibility.spec.ts --reporter=line",
+    "test:spacing": "scripts/run pnpm --filter @bod/e2e run test visual-rules.spec.ts settings-layout.spec.ts --reporter=line --grep spacing",
     "test:e2e": "scripts/run pnpm --filter @bod/e2e run test",
     "test:load": "scripts/run uv run --locked --all-packages python -m tests.deploy.load",
     "test:deployment": "scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke",

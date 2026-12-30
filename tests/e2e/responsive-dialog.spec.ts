@@ -27,11 +27,19 @@ test("detail dialog stays usable when a narrow layout hides its trigger", async 
         side,
       );
   await expect.poll(() => edge("footer")).toBe(true);
+  // A backdrop filter on the mask clips the gradient in Chromium.
+  const transition = (side: "header" | "footer") =>
+    dialog.locator(`.dialog-${side}`).evaluate((el, side) => {
+      const style = getComputedStyle(el, side === "header" ? "::after" : "::before");
+      return [style.maskImage.includes("linear-gradient"), style.backdropFilter];
+    }, side);
+  await expect.poll(() => transition("footer")).toEqual([true, "none"]);
   await expect.poll(() => edge("header")).toBe(false);
   await body.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
   await expect.poll(() => edge("header")).toBe(true);
+  await expect.poll(() => transition("header")).toEqual([true, "none"]);
   await expect.poll(() => edge("footer")).toBe(false);
   await body.evaluate((el) => {
     el.scrollTop = 0;

@@ -37,6 +37,7 @@ const findings = auditCss(styles, sources);
 const labels = {
   copy: "Shodné deklarace",
   similar: "Podobné deklarace",
+  spacing: "Pevná mezera v rozložení místo mezery podle hustoty",
   radius: "Pevný poloměr v pixelech",
   primitive: "Vzhled sdíleného prvku v modulu",
   unreferenced: "Třída bez zjevného použití",

@@ -390,6 +390,41 @@ scripts/run uv run --all-packages python -m scripts.packages build school
 Lint a typy mají vlastní příkazy. `pnpm test` spouští jednotkové sady,
 `pnpm test:e2e` scénáře prohlížeče. `pnpm build` sestaví produkční frontend.
 
+Příkaz `pnpm test:visual` spouští Stylelint, vizuální pravidla Playwrightu,
+kontrolu tokenů a nastavení i testy přístupnosti přes axe. Stylelint kontroluje
+zdrojové CSS webu, jádra a modulů včetně pravidel pro barvy a typografii.
+Výjimky pro masky, tisk a definice tokenů jsou ve `stylelint.config.mjs`.
+Prohlížeč porovnává velikost, tloušťku, rodinu a barvu vykresleného textu
+s hodnotami motivu. U karet měří také hrany obsahu, včetně začátku textu
+ve vnořených řádcích. Karty natažené do společné výšky mohou mít dole
+volné místo. Kontrola palety neposuzuje význam barvy. Axe ověřuje
+přístupnost veřejných formulářů ve světlém a tmavém režimu.
+
+Rozestupy ověří `pnpm test:spacing`. Playwright měří vykreslené prvky v šířkách
+390 a 1440 px s tolerancí půl pixelu. Veřejné stránky, galerie, náhled oznámení
+s testovacími daty a všechny ukázky v `apps/web/tests/*.tsx` a
+`modules/*/web/tests/*.tsx` běží i bez účtu. Novou ukázku exportujte jako
+výchozí React komponentu. Pravidla jsou v `tests/e2e/visual-scan.ts`.
+
+Navigace obou úrovní, samostatné přepínače a filtry sdílejí okraj
+`--track-inset` (6 px). U vnořeného přepínače zajišťuje okraj rodič.
+Kontrola navigace měří všechny čtyři vzdálenosti mezi hranami, u přepínačů
+započítává také rámeček. Mezi navigací, nadpisem a obsahem drží stránka
+`--layout-gap`. Nadpis už nepřidává další horní odsazení.
+
+U viditelných flexboxů a gridů se dvěma a více dětskými prvky se kontrolují
+vypočtené mezery v pixelech proti stupnici motivu. V navigaci, nabídkách
+a výběrových seznamech test navíc měří svislou vzdálenost mezi řádky,
+které se na šířku překrývají alespoň z 90 %. Filtry a seznam pod nimi
+tvoří jednu řadu s mezerami `--nav-gap` (6 px), i když jsou v různých obalech.
+
+Pro průchod přihlášenou aplikací nastavte `BOD_DEMO_STORAGE_STATE` na cestu
+k soukromé relaci Playwrightu mimo repozitář a spusťte stejný příkaz nad lokálním
+demem. Bez relace Playwright tuto část označí jako přeskočenou. Test sleduje
+odkazy navigace dostupné dané roli a otevírá náhled oznámení. Stavy dostupné
+jen po dalších akcích vyžadují scénář nebo ukázku. Vizuální měření se nezapočítávají
+do pokrytí řádků webu ani příkazů API.
+
 Instalátory sestavuje `scripts/run python3 -m scripts.packages installer --arch arm64 --libc musl`
 (nebo `amd64` a `gnu`). Docker dodá sestavovací toolchain; výsledky patří do
 `dist`. Školní správce používá hotový binární instalátor.

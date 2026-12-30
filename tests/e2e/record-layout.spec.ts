@@ -256,3 +256,38 @@ test("scroll fades stay inside the journal frame", async ({ page }) => {
   });
   await expect(content).not.toHaveAttribute("data-fade-bottom", "");
 });
+
+test("the module fade leaves the sticky journal outline intact", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await example(page, "modules/classbook/web/tests/JournalExample.tsx");
+  const frame = page.locator(".journal-context");
+  await frame.evaluate(async (panel) => {
+    await document.fonts.ready;
+    const journal = panel.closest(".lesson-journal");
+    const detail = journal?.querySelector("output");
+    if (!journal || !detail) throw new Error("Missing journal detail");
+    const main = document.createElement("main");
+    main.className = "app-main";
+    main.style.cssText = "position:fixed;inset:0";
+    const bar = document.createElement("header");
+    bar.className = "module-topbar";
+    bar.textContent = "Deník výuky";
+    journal.before(main);
+    main.append(bar, journal);
+    main.style.setProperty("--module-bar-height", `${bar.offsetHeight}px`);
+    detail.style.height = "160vh";
+    main.scrollTop = 100;
+  });
+  const main = page.locator(".app-main:has(.journal-context)").last();
+  await expect(frame).toHaveCSS("position", "sticky");
+  const box = await frame.boundingBox();
+  if (!box) throw new Error("Missing journal");
+  const clip = { ...box, x: box.x + 40, width: box.width - 80, height: 24 };
+  const before = await page.screenshot({ clip });
+  await main.evaluate((element) => element.setAttribute("data-fade-top", ""));
+  const mask = await main
+    .locator(".module-topbar")
+    .evaluate((bar) => getComputedStyle(bar, "::after").maskImage);
+  expect(mask).toContain("gradient");
+  expect((await page.screenshot({ clip })).equals(before)).toBe(true);
+});

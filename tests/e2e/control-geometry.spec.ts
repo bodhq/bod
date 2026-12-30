@@ -390,12 +390,14 @@ test("a short tap completes both strokes without delaying the click", async ({ p
 
 test("entry cards and preference controls share their corner centers", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("**/api/**", (route) =>
-    route.request().url().endsWith("/auth/methods")
-      ? route.fulfill({
-          json: { origin: new URL(route.request().url()).origin, school: true, email: true },
-        })
-      : route.fulfill({ status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } }),
+  await page.route(
+    (url) => url.pathname.startsWith("/api/"),
+    (route) =>
+      route.request().url().endsWith("/auth/methods")
+        ? route.fulfill({
+            json: { origin: new URL(route.request().url()).origin, school: true, email: true },
+          })
+        : route.fulfill({ status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } }),
   );
   for (const path of ["/login", "/activate", "/password-reset"]) {
     await page.goto(path);
@@ -475,7 +477,10 @@ test("entry cards and preference controls share their corner centers", async ({ 
 
 test("pending and disabled actions keep their geometry and interrupt cleanly", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: {} }));
+  await page.route(
+    (url) => url.pathname.startsWith("/api/"),
+    (route) => route.fulfill({ status: 401, json: {} }),
+  );
   await page.goto("/login");
   const button = page.locator('.login-fields button[type="submit"]');
   await button.waitFor();

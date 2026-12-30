@@ -165,3 +165,127 @@ test("pointer hotspots and native scrollbar preferences", async ({ page }) => {
   for (const [width] of probe.scrollbar) expect(["auto", ""]).toContain(width);
   expect(["auto", ""]).toContain(probe.scrollbar[1]?.[1]);
 });
+
+test("cursor follows a drag across controls and recovers after interruptions", async ({ page }) => {
+  await example(page, "apps/web/tests/VisualWorkspace.tsx", "?cursor-test");
+  const source = page.getByText("Zdroj", { exact: true });
+  await source.waitFor();
+  await page.waitForSelector("html[data-cursors-ready]");
+  await page.evaluate(() => {
+    document.documentElement.dataset.cursor = "bod";
+  });
+  const field = page.getByLabel("Text", { exact: true });
+  const busy = page.getByText("Čekání", { exact: true });
+  const blocked = page.getByText("Zákaz", { exact: true });
+  const target = page.getByText("Cíl", { exact: true });
+  async function check(node: typeof source, state: string) {
+    await expect
+      .poll(() =>
+        node.evaluate((el) => {
+          const css = getComputedStyle(el).cursor;
+          return [css.includes("data:image/png"), css.split(",").at(-1)?.trim()];
+        }),
+      )
+      .toEqual([true, state]);
+  }
+  await check(source, "grab");
+  await check(field, "text");
+  await check(busy, "progress");
+  await check(blocked, "pointer");
+  for (const end of [
+    "Escape",
+    "blur",
+    "pointercancel",
+    "lostpointercapture",
+    "pointermove",
+    "pagehide",
+    "drop",
+  ]) {
+    await source.hover();
+    await source.evaluate((el) =>
+      el.addEventListener(
+        "pointerdown",
+        (e) => {
+          el.dataset.id = String((e as PointerEvent).pointerId);
+        },
+        { once: true },
+      ),
+    );
+    await page.mouse.down();
+    await field.hover();
+    await check(field, "grabbing");
+    await blocked.hover();
+    await check(blocked, "not-allowed");
+    await busy.hover();
+    await check(busy, "grabbing");
+    await target.hover();
+    await check(target, "grabbing");
+    if (end === "Escape") await page.keyboard.press(end);
+    else if (end !== "drop")
+      await source.evaluate((el, type) => {
+        window.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: Number(el.dataset.id),
+            pointerType: "mouse",
+            buttons: 0,
+          }),
+        );
+      }, end);
+    if (end !== "drop") await check(target, "pointer");
+    await page.mouse.up();
+    await check(field, "text");
+    await expect(page.locator(".ui-drag-preview")).toHaveCount(0);
+  }
+  await expect(page.getByText("Hotovo", { exact: true })).toBeVisible();
+  for (const mode of ["system", "contrast", "bod"]) {
+    await page.evaluate((mode) => {
+      const root = document.documentElement;
+      root.dataset.cursor = mode === "system" ? "system" : "bod";
+      root.dataset.highContrast = String(mode === "contrast");
+    }, mode);
+    expect(
+      await field.evaluate((el) => getComputedStyle(el).cursor.includes("data:image/png")),
+    ).toBe(mode === "bod");
+  }
+});
+
+test("cursor palette stays complete when decoding fails or themes change rapidly", async ({
+  page,
+}) => {
+  await page.waitForSelector("html[data-cursors-ready]");
+  const result = await page.evaluate(async () => {
+    const root = document.documentElement;
+    root.dataset.cursor = "bod";
+    const snapshot = () =>
+      Array.from(root.style)
+        .filter((k) => k.startsWith("--cursor-") && k.endsWith("-image"))
+        .map((k) => root.style.getPropertyValue(k));
+    const previous = snapshot();
+    const decode = HTMLImageElement.prototype.decode;
+    const tick = () => new Promise(requestAnimationFrame);
+    const accent = root.dataset.accent === "pink" ? "cyan" : "pink";
+    let failed = false;
+    try {
+      HTMLImageElement.prototype.decode = function () {
+        if (!failed && this.src.startsWith("data:image/png")) {
+          failed = true;
+          return Promise.reject(new Error("test"));
+        }
+        return decode.call(this);
+      };
+      root.dataset.accent = accent;
+      await tick();
+      await tick();
+      const intact = snapshot().every((v, i) => previous[i] === v);
+      HTMLImageElement.prototype.decode = decode;
+      root.dataset.accent = "purple";
+      await Promise.resolve();
+      root.dataset.accent = accent;
+      for (let i = 0; i < 60 && snapshot()[0] === previous[0]; i++) await tick();
+      return { failed, intact, updated: snapshot().filter((v, i) => v !== previous[i]).length };
+    } finally {
+      HTMLImageElement.prototype.decode = decode;
+    }
+  });
+  expect(result).toEqual({ failed: true, intact: true, updated: 9 });
+});

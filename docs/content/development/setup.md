@@ -80,6 +80,15 @@ Pro oběd mezi hodinami a odpolední výuku použijte `scripts/demo --afternoon`
 Druhá škola běží na [127.0.0.1:3101](http://127.0.0.1:3101) a ukládá
 stav i heslo do `~/bod-demo-afternoon`. Původní škola zůstane beze změny.
 
+Pokud už běží databáze a Redis připravené odpolední školy a samostatný
+Vite na portu 3101, spustí `scripts/demo --afternoon --api-only` pouze API
+na portu 8000 pro výchozí proxy Vite. Příkaz zachová data i běžící web.
+Pro samostatné Vite na portu 3000 spusťte místo toho
+`scripts/demo --afternoon --api-only --web-port 3000`. Běžné vývojové API
+používá jinou databázi, ve které ukázkové účty nemusí existovat.
+API spouštějte přes modul Uvicornu. Při spuštění přes `python -` nedokáže
+samostatný proces generátoru rozvrhu načíst vstupní soubor.
+
 První příprava trvá několik minut. Přístupové údaje a stav zůstanou v
 `~/bod-demo` mimo repozitář. Heslo ukázkových účtů najdete v souboru
 `~/bod-demo/password`. Nepoužívejte skutečná školní data. Všechny účty
@@ -291,6 +300,8 @@ krok se stejnou konfigurací. Kontroly v CI mají [vlastní výběr sad](release
 | `gen:client`, `gen:api`                             | Obnoví klienta z uloženého schématu. Druhá varianta předtím spustí také export OpenAPI.                                                                                                                    |
 | `lint`, `format`, `typecheck`                       | Kontrola pravidel, zápis formátování do souborů, případně vygenerování klienta a kontrola typů. Formátování mění pracovní strom.                                                                           |
 | `test`, `test:e2e`                                  | První obnoví klienta a spustí jednotkové sady. Druhý spustí samostatné scénáře v prohlížeči. Požadavky na služby a fiktivní data uvádí [testování](testing.md).                                            |
+| `test:visual`, `test:spacing`                       | První ověří CSS, vzhled, nastavení a přístupnost v prohlížeči. Druhý vybere scénáře pro rozestupy.                                                                                                         |
+| `lint:css`, `audit:css`                             | Oba spustí Stylelint a kontrolu stylů. Druhý vypíše všechny nálezy k revizi.                                                                                                                               |
 | `test:deployment`, `test:load`                      | Zkouška instalace v dočasných projektech Dockeru a samostatný zátěžový scénář. Obojí spouštějte na izolovaném stroji s dostatkem místa.                                                                    |
 | `build:web`, `build:api`, `build`                   | Sestavení webu, místního obrazu Dockeru `bod-api:local` nebo kontrola smlouvy API s vygenerováním klienta a sestavením webu. Obraz API se při souhrnném sestavení nevytváří.                               |
 | `catalog:check`                                     | Node ověří místní přehled komunitních modulů. Do školní instalace nic nepřidává.                                                                                                                           |

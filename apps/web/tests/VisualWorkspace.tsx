@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog, standaloneLabel } from "@bod/core";
+import { Badge, Button, Dialog, standaloneLabel, usePointerDrag } from "@bod/core";
 import { useState } from "react";
 
 import "../../../modules/communication/web/src/conversations/rows.css";
@@ -24,6 +24,7 @@ const tools = ["Paleta", "Náhled", "Rozvrh", "Podklady", "Zvonění", "Den"] as
 export default function VisualWorkspace() {
   const [active, setActive] = useState("");
   const close = () => setActive("");
+  if (location.search.includes("cursor-test")) return <CursorTest />;
   if (location.search.includes("forms-loading")) return <FormsLoadingView />;
   return (
     <main className="ui-stack">
@@ -86,6 +87,32 @@ export default function VisualWorkspace() {
           <div className="permanent-sheet">{subjects[0]}</div>
         </Dialog>
       )}
+    </main>
+  );
+}
+
+function CursorTest() {
+  const drag = usePointerDrag();
+  const [placed, setPlaced] = useState(false);
+  return (
+    <main className="ui-stack">
+      <button
+        type="button"
+        data-drag-source
+        onPointerDown={(event) => drag.start(event, {}, "Přesun")}
+      >
+        Zdroj
+      </button>
+      <input aria-label="Text" />
+      <button type="button" disabled aria-busy="true">
+        Čekání
+      </button>
+      <button type="button" ref={drag.target(() => ({ problem: "Nelze" }))}>
+        Zákaz
+      </button>
+      <button type="button" ref={drag.target(() => ({ onPlace: () => setPlaced(true) }))}>
+        {placed ? "Hotovo" : "Cíl"}
+      </button>
     </main>
   );
 }

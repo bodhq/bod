@@ -49,6 +49,11 @@ test("layout, type and transitions use shared values", async () => {
     "padding: calc(var(--gap) + 2px)",
     "letter-spacing: -0.5px",
     "font-size: 15px",
+    "font-size: 1.1rem",
+    "font-weight: 713",
+    "font-family: Arial",
+    "border: thin solid coral",
+    "background-image: linear-gradient(var(--surface), #ffeedd)",
     "line-height: 20px",
     "transition: all var(--duration)",
     "transition: opacity .2s linear",
@@ -170,4 +175,25 @@ test("CSS inventory also reports fixed radii outside the UI lint scope", () => {
     auditCss(styles, ["one two three"]).map((f) => f.kind),
     ["radius"],
   );
+});
+
+test("spacing tokens apply to new modules, shared components and app styles", async () => {
+  const code = [
+    ".one { gap: .75rem; }",
+    ".two { padding-inline: 0 1rem; }",
+    ".three { margin-block-start: -0.5rem; }",
+    ".four { gap: var(--section-gap); padding: 0 var(--menu-inset); }",
+  ].join("\n");
+  for (const file of [
+    "apps/web/src/app.css",
+    "packages/core-web/src/ui/demo.css",
+    "modules/new/web/src/demo.css",
+  ]) {
+    const result = await inspect(code, file);
+    assert.deepEqual(
+      result.results[0].warnings.map(({ line }) => line),
+      [1, 2, 3],
+      file,
+    );
+  }
 });

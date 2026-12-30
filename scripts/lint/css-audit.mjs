@@ -56,6 +56,16 @@ export function auditCss(styles, sources) {
   const dynamicPrefixes = [...prefixes];
   for (const [file, text] of styles) {
     const root = postcss.parse(text, { from: file });
+    if (/^(apps\/web\/src|modules\/[^/]+\/web\/src|packages\/core-web\/src)\//.test(file)) {
+      root.walkDecls(/^(?:column-|row-)?gap$/, (decl) => {
+        if (
+          !decl.value.includes("clamp(") &&
+          /(?:^|\s)var\(--bod-space-(?:3|4|6)\)/.test(decl.value)
+        ) {
+          report("spacing", { at: `${file}:${decl.source.start.line}` });
+        }
+      });
+    }
     root.walkDecls(/^border(?:-[a-z]+-[a-z]+)?-radius$/, (decl) => {
       if (/^(?:[0-9]*[.])?[0-9]+px\b/.test(decl.value) && parseFloat(decl.value) > 0) {
         report("radius", { at: `${file}:${decl.source.start.line}` });

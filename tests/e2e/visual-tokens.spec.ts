@@ -8,6 +8,8 @@ const densities = {
 };
 
 const typography = {
+  display: 64,
+  hero: 96,
   page: 32,
   title: 26,
   section: 20,
@@ -25,7 +27,7 @@ const durations = {
   control: 170,
   surface: 220,
   spatial: 300,
-  sidebar: 300,
+  sidebar: 380,
   scene: 480,
 };
 
@@ -51,6 +53,18 @@ test("visual rules · independent dimensions and type scale", async ({ page }) =
           if (!(Math.abs(actual - expected) < 0.1))
             errors.push(`${label} expected ${expected}px, measured ${actual}px`);
         }
+        const theme = getComputedStyle(root);
+        for (const [name, value] of Object.entries({
+          regular: 400,
+          medium: 500,
+          semibold: 600,
+          strong: 660,
+          bold: 720,
+          leading: 1.55,
+        })) {
+          const key = `--bod-type-${name}`;
+          check(key, Number.parseFloat(theme.getPropertyValue(key)), value);
+        }
         for (const [density, sizes] of Object.entries(densities)) {
           const control = sizes[4];
           if (!control) throw new Error("Missing control size");
@@ -61,12 +75,12 @@ test("visual rules · independent dimensions and type scale", async ({ page }) =
             const lengths: Record<string, number> = {
               ...Object.fromEntries(names.map((name, i) => [name, sizes[i]])),
               "track-inset": 6,
-              "menu-inset": 6,
+              "menu-inset": 12,
               "control-gap": 8,
               "radius-control": radius,
               "radius-track": radius + 6,
               "radius-group": radius + 6,
-              "radius-menu": radius + 7,
+              "radius-menu": radius + 13,
               ...Object.fromEntries(
                 Object.entries(typography).map(([name, value]) => [`bod-type-${name}`, value]),
               ),
@@ -145,5 +159,36 @@ test("visual rules · motion durations and both reduced motion paths", async ({ 
         else expect(Math.max(...layer.durations), label).toBeGreaterThan(0);
       }
     }
+  }
+});
+
+test("entry fields and submit actions share the related spacing at every density", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 757 });
+  await page.goto("/login");
+  const fields = page.locator("form .login-credentials");
+  await expect(fields.locator("input")).toHaveCount(2);
+  for (const [density, [, related]] of Object.entries(densities)) {
+    const gaps = await fields.evaluate((group, density) => {
+      document.documentElement.dataset.density = density;
+      const [username, password] = group.children;
+      const submit = group.nextElementSibling;
+      if (!username || !password || !submit) throw new Error("Missing credentials");
+      const labelGap = (field: Element) => {
+        const label = field.querySelector("label");
+        const input = field.querySelector("input");
+        if (!label || !input) throw new Error("Missing field");
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        return input.getBoundingClientRect().top - text.getBoundingClientRect().bottom;
+      };
+      return [
+        labelGap(username) - labelGap(password),
+        password.getBoundingClientRect().top - username.getBoundingClientRect().bottom,
+        submit.getBoundingClientRect().top - password.getBoundingClientRect().bottom,
+      ];
+    }, density);
+    expect(gaps, density).toEqual([0, related, related]);
   }
 });

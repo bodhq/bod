@@ -195,3 +195,50 @@ test("current and next lessons remain unique while searching and recover after a
   await expect(page.locator("output[data-step]")).toHaveText("Fyzika");
   await expect(page.locator(".schedule-results")).toBeHidden();
 });
+
+test("week distributes spare height around a taller day and keeps scrolled cells readable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 800 });
+  const week = page.locator(".timetable-week");
+  await expect(week.locator("tbody tr")).toHaveCount(2);
+  await week.evaluate((area) => {
+    const body = area.querySelector("tbody");
+    const day = body?.rows[1];
+    if (!body || !day) throw new Error("Missing weekday");
+    while (body.rows.length < 5) body.append(day.cloneNode(true));
+    area.style.setProperty("--day-count", "5");
+    // Reserve room for a wrapped change notice on one day.
+    day.cells[1]?.style.setProperty("height", "10rem");
+  });
+  const overflow = () => week.evaluate((area) => area.scrollHeight - area.clientHeight);
+  await expect.poll(overflow).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1180, height: 420 });
+  await expect.poll(overflow).toBeGreaterThan(1);
+  await week.evaluate((area) => area.scrollTo({ top: area.scrollHeight, behavior: "instant" }));
+  await expect.poll(() => week.evaluate((area) => area.scrollTop)).toBeGreaterThan(0);
+  await expect(week).toHaveCSS("mask-image", "none");
+  await expect
+    .poll(() =>
+      week.evaluate((area) => {
+        const header = area.querySelector("thead th")?.getBoundingClientRect();
+        const last = area.querySelector("tbody tr:last-child")?.getBoundingClientRect();
+        const box = area.getBoundingClientRect();
+        return (
+          !!header && !!last && Math.abs(header.top - box.top) < 1 && last.bottom <= box.bottom + 1
+        );
+      }),
+    )
+    .toBe(true);
+  await week.evaluate((area) => area.scrollTo({ top: 0, behavior: "instant" }));
+  await expect
+    .poll(() =>
+      week.evaluate((area) => {
+        const heading = area.querySelector("thead th")?.getBoundingClientRect();
+        const first = area.querySelector("tbody tr")?.getBoundingClientRect();
+        if (!heading || !first) throw new Error("Missing week header or first day");
+        return first.top - heading.bottom;
+      }),
+    )
+    .toBeGreaterThan(0);
+});

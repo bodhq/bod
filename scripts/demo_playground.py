@@ -21,7 +21,7 @@ from serve_modules import Assets, ModuleServer
 
 
 # Oddělená ukázka zachová zveřejněné rozvrhy původní školy.
-def afternoon_requested():
+def demo_options():
     parser = ArgumentParser(
         prog="scripts/demo", description=__doc__, allow_abbrev=False
     )
@@ -30,14 +30,32 @@ def afternoon_requested():
         action="store_true",
         help="Spustit samostatnou školu s obědem a odpolední výukou na portu 3101.",
     )
-    return parser.parse_args().afternoon
+    parser.add_argument(
+        "--api-only",
+        action="store_true",
+        help="Spustit jen API existující ukázky na portu 8000.",
+    )
+    parser.add_argument(
+        "--web-port",
+        type=int,
+        help="Port místního webu, také pro samostatné Vite s --api-only.",
+    )
+    options = parser.parse_args()
+    if options.web_port is not None and not 1 <= options.web_port <= 65535:
+        parser.error("Port webu musí být v rozsahu 1 až 65535.")
+    return options
 
 
-AFTERNOON = __name__ == "__main__" and afternoon_requested()
+OPTIONS = (
+    demo_options()
+    if __name__ == "__main__"
+    else Namespace(afternoon=False, api_only=False, web_port=None)
+)
+AFTERNOON = OPTIONS.afternoon
 PROJECT = "bod-demo-afternoon" if AFTERNOON else "bod-demo"
 HOME = Path.home() / PROJECT
-WEB_PORT = 3101 if AFTERNOON else 3100
-API_PORT = 8101 if AFTERNOON else 8100
+WEB_PORT = OPTIONS.web_port or (3101 if AFTERNOON else 3100)
+API_PORT = 8000 if OPTIONS.api_only else (8101 if AFTERNOON else 8100)
 ASSETS_PORT = 8181 if AFTERNOON else 8180
 DB_PORT = 55435 if AFTERNOON else 55434
 REDIS_PORT = 56381 if AFTERNOON else 56380
@@ -204,6 +222,10 @@ def main():
     HOME.mkdir(mode=0o700, exist_ok=True)
     federated = os.environ.get("BOD_FEDERATED") == "1"
     ports = (WEB_PORT, API_PORT, ASSETS_PORT) if federated else (WEB_PORT, API_PORT)
+    if OPTIONS.api_only:
+        if not (HOME / "ready").exists():
+            raise DemoError("Nejprve připrav ukázkovou školu pomocí scripts/demo.")
+        ports = (API_PORT,)
     for port in ports:
         with socket.socket() as probe:
             if probe.connect_ex(("127.0.0.1", port)) == 0:
@@ -217,13 +239,26 @@ def main():
         SESSION_COOKIE_NAME="bod_afternoon_session"
         if AFTERNOON
         else "bod_demo_session",
-        ALLOWED_ORIGINS=json.dumps([WEB, f"http://localhost:{WEB_PORT}", URL]),
+        ALLOWED_ORIGINS=json.dumps([f"http://localhost:{WEB_PORT}", WEB, URL]),
         MEDIA_ROOT=str(HOME / "media"),
         SMTP_HOST="",
         PUSH_ENABLED="false",
         BOD_MODULE_ASSETS_URL=f"http://127.0.0.1:{ASSETS_PORT}",
         BOD_API_URL=URL,
     )
+    api_command = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "server.main:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(API_PORT),
+        "--no-access-log",
+    ]
+    if OPTIONS.api_only:
+        os.execv(sys.executable, api_command)
     subprocess.run(
         [
             "docker",
@@ -252,21 +287,7 @@ def main():
             )
             Thread(target=assets.serve_forever, daemon=True).start()
             stack.callback(assets.shutdown)
-        api = launch(
-            stack,
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "server.main:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(API_PORT),
-                "--no-access-log",
-            ],
-            URL,
-        )
+        api = launch(stack, api_command, URL)
         activities_ready = HOME / "activity-roles-v1"
         if not (HOME / "ready").exists():
             bootstrap()

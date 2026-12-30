@@ -107,3 +107,34 @@ test("single-line controls match the visible face of a segmented field", async (
   });
   expect(box).toEqual({ grew: true, fits: true });
 });
+
+test("entry glass follows the bottom of a landscape viewport while scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 757 });
+  await page.goto("/login");
+  await page.locator("form input").first().waitFor();
+  const glass = page.locator(".login-glass");
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    for (const height of [757, 380, 870]) {
+      await page.setViewportSize({ width: 1180, height });
+      for (const y of [0, 100]) {
+        await page.evaluate((offset) => window.scrollTo(0, offset), y);
+        await expect
+          .poll(() =>
+            glass.evaluate((el) => {
+              const art = el.querySelector("canvas") ?? el;
+              return Math.abs(art.getBoundingClientRect().bottom - innerHeight);
+            }),
+          )
+          .toBeLessThan(1);
+      }
+      // Samotný rozměr vrstvy neodhalí oříznuté vykreslení v prohlížeči.
+      const strip = (x: number) =>
+        page.screenshot({
+          clip: { x, y: height - 2, width: 100, height: 2 },
+        });
+      const background = await strip(1050);
+      await expect.poll(async () => (await strip(0)).equals(background)).toBe(false);
+    }
+  }
+});
