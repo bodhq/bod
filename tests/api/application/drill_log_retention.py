@@ -4,69 +4,18 @@ import json
 import os
 import subprocess
 import sys
-from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Timer
 from time import monotonic, sleep
 
-from redis import Redis
-from redis.exceptions import RedisError
 from server.scripts.check_diagnostics import Evidence, failure_record, verify
 
 from tests.api.application.drill_school_restore import postgres
+from tests.api.support.disposable_redis import redis_server
 
 TTL = 5
-
-
-@contextmanager
-def collector():
-    container = subprocess.check_output(
-        [
-            "docker",
-            "run",
-            "--rm",
-            "-d",
-            "-p",
-            "127.0.0.1::6379",
-            "redis:7-alpine",
-            "--appendonly",
-            "no",
-            "--save",
-            "",
-        ],
-        text=True,
-    ).strip()
-    try:
-        port = (
-            subprocess.check_output(
-                ["docker", "port", container, "6379/tcp"], text=True
-            )
-            .strip()
-            .rsplit(":", 1)[1]
-        )
-        with Redis(
-            host="127.0.0.1",
-            port=int(port),
-            decode_responses=True,
-            socket_timeout=2,
-            socket_connect_timeout=2,
-        ) as client:
-            for _ in range(30):
-                try:
-                    if client.ping():
-                        break
-                except RedisError:
-                    sleep(0.2)
-            else:
-                raise RuntimeError("Local collector unavailable")
-            assert client.dbsize() == 0
-            yield client
-    finally:
-        subprocess.run(
-            ["docker", "stop", container], check=True, stdout=subprocess.DEVNULL
-        )
 
 
 def probe(folder, engine, container, stores):
@@ -135,8 +84,8 @@ def test_live_expiry():
     with (
         TemporaryDirectory() as work,
         postgres() as (engine, container),
-        collector() as first,
-        collector() as second,
+        redis_server() as first,
+        redis_server() as second,
     ):
         root = Path(work)
         stores = (first, second)

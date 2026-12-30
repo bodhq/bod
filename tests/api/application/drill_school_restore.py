@@ -469,6 +469,26 @@ def recover_after_loss(root, source, live, monkeypatch):
     return snapshot_started, started, recovered
 
 
+def restore_database(recovered, name):
+    with (recovered / "database.dump").open("rb") as dump:
+        subprocess.run(
+            [
+                "docker",
+                "exec",
+                "-i",
+                name,
+                "pg_restore",
+                "-U",
+                "postgres",
+                "--exit-on-error",
+                "-d",
+                "postgres",
+            ],
+            stdin=dump,
+            check=True,
+        )
+
+
 @pytest.mark.parametrize("variant", [1, 2])
 def test_restore(
     variant, source, engine, api, teacher, student, school_admin, clients, monkeypatch
@@ -517,23 +537,7 @@ def test_restore(
             root, source, live, monkeypatch
         )
         with postgres() as (target, name):
-            with (recovered / "database.dump").open("rb") as dump:
-                subprocess.run(
-                    [
-                        "docker",
-                        "exec",
-                        "-i",
-                        name,
-                        "pg_restore",
-                        "-U",
-                        "postgres",
-                        "--exit-on-error",
-                        "-d",
-                        "postgres",
-                    ],
-                    stdin=dump,
-                    check=True,
-                )
+            restore_database(recovered, name)
             monkeypatch.setattr(settings, "media_root", recovered / "media")
             monkeypatch.setattr(
                 settings, "credential_encryption_key", SecretStr(key.read_text())
