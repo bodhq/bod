@@ -248,6 +248,7 @@ function SubstitutionSection({
       {m.draft && (
         <SubstitutionReview
           changes={m.draft.changes}
+          original={m.draft.original}
           names={m.draft.names}
           onEdit={m.reviseDraft}
           lessons={lessons}

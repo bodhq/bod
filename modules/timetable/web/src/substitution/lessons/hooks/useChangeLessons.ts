@@ -139,7 +139,16 @@ export function useChangeLessons({
         slots.map((slot) => [slot.id, t("daily.slotTime", periodTime(slot))]),
       ),
     };
-    model.setDraft({ changes, names, original: lessons, originalNotes: notes, values });
+    model.setDraft({
+      changes,
+      names,
+      original: lessons.map((lesson, i) => ({
+        ...lesson,
+        lesson_occurrence_id: ids[i] ?? lesson.lesson_occurrence_id,
+      })),
+      originalNotes: notes,
+      values,
+    });
   };
   return {
     first,

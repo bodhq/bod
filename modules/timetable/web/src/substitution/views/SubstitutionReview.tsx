@@ -36,13 +36,18 @@ import { SubstitutionFindings } from "../lessons/components/SubstitutionFindings
 import { incompleteBlocks, remainingBlock } from "../lessons/model";
 import { blockingReasons } from "../reasons";
 import { requestLimits } from "../requests/api";
-import { requestPreviewChanges, requestPreviewMatches } from "../requests/comparison";
+import {
+  directPreviewMatches,
+  requestPreviewChanges,
+  requestPreviewMatches,
+} from "../requests/comparison";
 import { RequestComparison } from "../requests/components/RequestChangeSummary";
 import { requestComparison } from "../requests/queries";
 
 export function SubstitutionReview({
   changes,
   lessons,
+  original = lessons,
   onClose,
   onSaved,
   onEdit,
@@ -52,6 +57,7 @@ export function SubstitutionReview({
 }: {
   changes: LessonChangesCreate[];
   lessons: ScheduleLesson[];
+  original?: ScheduleLesson[];
   onClose: () => void;
   onSaved: () => void;
   onEdit?: (additional?: ScheduleLesson[]) => Promise<void>;
@@ -116,7 +122,14 @@ export function SubstitutionReview({
     preview.isSuccess &&
     preview.fetchStatus === "idle" &&
     !requestPreviewMatches(comparison, preview.data);
+  const directMismatch =
+    !request &&
+    preview.isSuccess &&
+    preview.fetchStatus === "idle" &&
+    !blocked &&
+    !directPreviewMatches(changes, original, preview.data);
   const canApply =
+    !directMismatch &&
     preview.isSuccess &&
     preview.fetchStatus === "idle" &&
     preview.data.can_apply &&
@@ -182,6 +195,7 @@ export function SubstitutionReview({
     >
       <Stack>
         {stale && !request && <p role="alert">{t("substitute.stale")}</p>}
+        {directMismatch && !stale && <p role="alert">{t("commands.changed")}</p>}
         {expired && !stale && <p role="alert">{t("commands.expired")}</p>}
         {blocked && (
           <SubstitutionBlockers
@@ -301,7 +315,7 @@ export function SubstitutionReview({
             }
             submitLabel={t(
               revise
-                ? stale
+                ? stale || directMismatch
                   ? "commands.reload"
                   : "substitute.edit"
                 : request

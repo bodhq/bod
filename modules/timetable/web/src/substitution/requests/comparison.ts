@@ -2,6 +2,7 @@ import type {
   ChangeRequestContext,
   LessonChangesCreate,
   RequestLessonView,
+  ScheduleLesson,
   SubstitutionPreview,
 } from "@bod/api-client";
 
@@ -54,7 +55,10 @@ export function requestPreviewChanges(changes: LessonChangesCreate[]): LessonCha
   });
 }
 
-function matchesLesson(actual: Record<string, unknown> | undefined, expected: RequestLessonView) {
+function matchesLesson(
+  actual: Record<string, unknown> | undefined,
+  expected: RequestLessonView | ScheduleLesson,
+) {
   return (
     !!actual &&
     actual.change_type === expected.change_type &&
@@ -81,5 +85,47 @@ export function requestPreviewMatches(
     if (!matchesLesson(before.get(id), current)) return false;
     const result = after.get(id);
     return proposed ? matchesLesson(result, proposed) : result?.change_type === "cancelled";
+  });
+}
+
+// Validate the selection captured before preview, even if the schedule has since refetched.
+export function directPreviewMatches(
+  changes: LessonChangesCreate[],
+  original: ScheduleLesson[],
+  preview: SubstitutionPreview,
+) {
+  const count = changes.length;
+  if (
+    !count ||
+    preview.before.length !== count ||
+    preview.after.length !== count ||
+    new Set(changes.map((change) => change.lesson_occurrence_id)).size !== count
+  )
+    return false;
+  const selected = new Map(original.map((row) => [row.lesson_occurrence_id, row]));
+  const before = new Map(preview.before.map((row) => [row.lesson_occurrence_id, row]));
+  const after = new Map(preview.after.map((row) => [row.lesson_occurrence_id, row]));
+  return changes.every((change) => {
+    const id = change.lesson_occurrence_id;
+    const lesson = selected.get(id);
+    const result = after.get(id);
+    if (!lesson || !result || !matchesLesson(before.get(id), lesson)) return false;
+    for (const row of [before.get(id), result]) {
+      if (
+        row?.timetable_entry_id !== lesson.timetable_entry_id ||
+        row?.timetable_version_id !== lesson.timetable_version_id ||
+        row?.scheduled_date !== lesson.scheduled_date ||
+        row?.group_id !== lesson.group_id ||
+        row?.subject_id !== lesson.subject_id
+      )
+        return false;
+    }
+    if (result.change_type !== change.change_type) return false;
+    if (change.change_type === "cancelled") return true;
+    return (
+      result.teacher_id === (change.replacement_teacher_id ?? lesson.teacher_id) &&
+      result.room_id ===
+        (change.room_changed ? (change.replacement_room_id ?? null) : lesson.room_id)
+    );
   });
 }
