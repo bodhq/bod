@@ -139,7 +139,7 @@ class PlanningSnapshot(DomainRepository):
         history = source.table("timetable_lesson_change_history")
         count = source.db.scalar(select(func.count()).select_from(history))
         if count:
-            self.data["lesson_change_count"] = [{"count": count}]
+            self.data["timetable_lesson_change_history"] = [{"count": count}]
         if "classbook_entries" in self.data:
             self.data["classbook_entries"] = [
                 {

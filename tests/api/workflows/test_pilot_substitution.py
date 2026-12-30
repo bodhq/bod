@@ -199,3 +199,138 @@ def test_retry_stale_preview_and_revoke_open_session(
         applied[0] | {(first.actor_id, UUID(reset["command_id"]))},
         applied[1] | {(first.actor_id, "deleted")},
     )
+
+
+def test_snapshot_after_room_reset_is_readable(api, teacher, student, engine):
+    from bod_core.domain.repository import DomainRepository
+    from bod_timetable.comparison import frozen_snapshot
+    from bod_timetable.repository import PlanningSnapshot
+    from fastapi.encoders import jsonable_encoder
+
+    before, rooms = prepare(api, teacher, student)
+    for room in (rooms[1], None):
+        command = preview(api, before[0], room)
+        reply = api.post(BATCH, json=command)
+        assert reply.status_code == 200, reply.text
+        with Session(engine) as db:
+            repo = DomainRepository(db)
+            snapshot = PlanningSnapshot(repo)
+            restored = frozen_snapshot(repo, jsonable_encoder(snapshot.data))
+            assert (
+                restored.revision() == snapshot.revision() == reply.json()["revision"]
+            )
+
+
+def test_signed_classbook_blocks_room_reset(api, teacher, student, engine):
+    before, rooms = prepare(api, teacher, student)
+    lesson = before[0]
+    moved = api.post(BATCH, json=preview(api, lesson, rooms[1]))
+    assert moved.status_code == 200, moved.text
+    original = schedule(student)
+    pending = preview(api, lesson, None)
+    entry = post(
+        teacher,
+        "classbook/lessons",
+        dict(
+            lesson_occurrence_id=lesson["lesson_occurrence_id"],
+            actual_room_id=rooms[1],
+            actual_teacher_id=lesson["teacher_id"],
+            group_id=lesson["group_id"],
+            subject_id=lesson["subject_id"],
+            starts_at=lesson["starts_at"],
+            ends_at=lesson["ends_at"],
+            topic="Test",
+        ),
+    )
+    signed = teacher.post(
+        "/api/v1/classbook/classbook-entries/" + entry["id"] + "/sign"
+    )
+    assert signed.status_code == 200, signed.text
+    history = evidence(engine, lesson)
+    stale = api.post(BATCH, json=pending)
+    assert (
+        stale.status_code == 409 and stale.json()["error"]["reason"] == "stale_revision"
+    )
+    body = selection(lesson, None)
+    plan = api.post(PREVIEW, json=body).json()
+    assert (
+        not plan["can_apply"]
+        and "agenda_requires_correction" in plan["blocking_reasons"]
+    )
+    denied = api.post(
+        BATCH,
+        json=body | dict(command_id=str(uuid4()), expected_revision=plan["revision"]),
+    )
+    assert (
+        denied.status_code == 409
+        and denied.json()["error"]["reason"] == "substitution_invalid"
+    )
+    assert schedule(student) == original and evidence(engine, lesson) == history
+    saved = teacher.get("/api/v1/classbook/lessons/" + entry["id"]).json()["lesson"]
+    assert saved["actual_room_id"] == rooms[1] and saved["status"] == "signed"
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_concurrent_room_claims_recheck_occupied_room(
+    api, teacher, student, clients, engine
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from tests.api.factories.timetable import parallel_plan
+
+    data = parallel_plan(api, teacher, student, clients)
+    free = make_room(api, "FREE")["id"]
+    publish(api, data)
+    actors = [clients("planner_a", RIGHTS), clients("planner_b", RIGHTS)]
+    lessons = []
+    for entry in data["parallel_entries"][0:4:2]:
+        occurrence = post(
+            api,
+            "timetable/lesson-occurrences",
+            dict(timetable_entry_id=entry["id"], scheduled_date=WINDOW["date_from"]),
+        )
+        lessons.append({"lesson_occurrence_id": occurrence["id"]})
+    plans = [
+        preview(actor, lesson, free)
+        for actor, lesson in zip(actors, lessons, strict=True)
+    ]
+    assert plans[0]["expected_revision"] == plans[1]["expected_revision"]
+    start = Barrier(2, timeout=10)
+
+    def submit(index):
+        start.wait()
+        return actors[index].post(BATCH, json=plans[index])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(submit, range(2)))
+    assert sorted(reply.status_code for reply in replies) == [200, 409]
+    winner = next(
+        i for i, response in enumerate(replies) if response.status_code == 200
+    )
+    loser = 1 - winner
+    assert replies[loser].json()["error"]["reason"] == "stale_revision"
+    expected = evidence(engine, lessons[winner])
+    assert expected == (
+        {(actors[winner].actor_id, UUID(plans[winner]["command_id"]))},
+        {(actors[winner].actor_id, "created")},
+    )
+    collision = actors[loser].post(PREVIEW, json=selection(lessons[loser], free))
+    assert collision.status_code == 200, collision.text
+    blocked = collision.json()
+    assert not blocked["can_apply"] and "room_collision" in blocked["blocking_reasons"]
+    denied = actors[loser].post(
+        BATCH,
+        json=plans[loser]
+        | dict(expected_revision=blocked["revision"], command_id=str(uuid4())),
+    )
+    assert (
+        denied.status_code == 409
+        and denied.json()["error"]["reason"] == "substitution_invalid"
+    )
+    assert evidence(engine, lessons[winner]) == expected
+    rows = [row for row in schedule(api) if row["room_id"] == free]
+    assert [row["lesson_occurrence_id"] for row in rows] == [
+        lessons[winner]["lesson_occurrence_id"]
+    ]
