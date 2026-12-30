@@ -4,6 +4,32 @@ Stav k 30. 12. 2026 na větvi `fix/registry-study-events`. Výchozí revize je `
 
 **Před pilotem** musí škola schválit pravidla a rozsah pilotu. Správce ověří instalaci, nezávislou obnovu a mazání logů. Eliáš s Filipem projdou vydání přístupů, změnu práv a opravu výuky v propojené aplikaci. Produkční instalace zatím není k dispozici. Původní počet otevřených nálezů se tímto souhrnem nemění.
 
+## Závěrečné ověření
+
+Závěrečné sady používají kód z `52b0f074`. Pozdější commity mění pouze dokumentaci. V přehledu je všech 74 ID včetně jednotlivých čísel uvnitř rozsahů auditu. Posledních osm úkolů má backendový důkaz. Otevřené společné kroky uvádějí tabulky níže.
+
+| Sada                                          | Prošlo | Selhalo | Přeskočeno | Výsledek                                           |
+| --------------------------------------------- | -----: | ------: | ---------: | -------------------------------------------------- |
+| Místní API bez PostgreSQL a Redisu            |  1 057 |       0 |          0 | Pokrytí 81,14 %, 43 193 příkazů, 8 146 nepokrytých |
+| Integrace na PostgreSQL a Redisu              |    118 |       0 |          0 | Dvě oddělené databáze, bez měření pokrytí          |
+| Místní nasazení                               |     52 |       0 |          0 | Prošla sada deploy                                 |
+| Samostatné zkoušky obnovy, izolace a uchování |      4 |       0 |          0 | Dvě školy, izolace při obnově a dvě kopie logů     |
+
+Místní a integrační sada uvedly po třech varováních. Samostatná zkouška uvedla jedno. V místním protokolu a při obnově šlo o budoucí změnu podpory httpx v TestClientu. Zkoušky generátoru jsou uvedené zvlášť. Prošly také kontroly OpenAPI, mypy nad 526 zdrojovými soubory a Ruff včetně formátování nad 110 změněnými soubory Pythonu.
+
+Opakování obnovy s posledním kódem trvalo včetně srovnání obsahu 8,09 a 4,77 s. Od odebrání zdroje po přihlášení správce uplynulo 10,51 a 6,92 s. Oprava účtu prošla v obou případech. Při oddělené zkoušce izolace proběhlo ve druhé škole 65 kontrol a celkem čtyři exporty. Obě testovací kopie logů byly prázdné po 5,15 s od posledního zápisu a přijaly nové události. Pět sekund je výhradně zkušební hodnota.
+
+V dočasné kopii `52b0f074` s Node.js 22.23.5 a pnpm 9.0.0 prošlo `pnpm gen:api`. Výsledek OpenAPI byl bajtově shodný s verzovaným souborem. Typy i validace Zod obsahovaly `rejected_candidates`. Generované soubory klienta se do pracovní větve nepřenesly.
+
+Pro zopakování použijte připravené prostředí backendu s vypnutým SMTP. První příkaz spusťte bez připojených testovacích služeb. Pro druhý nastavte `TEST_POSTGRES_URL` a `TEST_REDIS_URL` na jednorázové služby podle úlohy integration. Poslední příkaz si vytvoří vlastní dočasné kontejnery a vyžaduje místní Restic.
+
+```sh
+python -m pytest -m 'not postgres and not redis' --cov-report=term:skip-covered tests/api
+scripts/run python3 scripts/checks.py unit --suite integration
+scripts/run python3 scripts/checks.py unit --suite deploy
+python -m pytest --no-cov -q -s tests/api/application/drill_school_restore.py tests/api/application/drill_school_isolation.py tests/api/application/drill_log_retention.py
+```
+
 ### Jak číst výsledky
 
 - `API` označuje místní testy nad fiktivními daty s Pythonem 3.12.2. SQLite a testy označené pro PostgreSQL 16.16 nebo Redis 7.4.12 mají samostatné běhy. Názvy testů odkazují na soubory v `tests/api`. Kde není uvedený samostatný commit, jde o ověření existující funkce na `52b0f074`.
@@ -128,4 +154,4 @@ Výchozí rozdíl `git diff 67e32c57 52b0f074` zahrnoval 114 souborů, 23 523 p�
 | 41 souborů Pythonu v testech   | Osm výskytů adres používalo místní smyčku nebo dokumentační adresu. Šest výskytů e-mailů bylo na `example.org`. Devět shod se týkalo testovacích hesel, klíče úložiště nebo klíče pro odstranění duplicit. Kalendářní data, fiktivní jména, počty osob a limity patří ke scénářům.                         |
 | Protokol ověření               | Kontrola našla ukázkové identifikátory, data a místní adresu. Zkoušky jsou popsané souhrnně. Další změny zahrňte do společné kontroly konečného rozdílu PR.                                                                                                                                                |
 
-V rozsahu této kontroly nebylo potřeba změnit nastavení. Kontrola vzorů nedokazuje nepřítomnost všech možných citlivých hodnot. Nasazení, web a demo byly mimo změny této větve.
+Po doplnění obou dokumentů kontrola zahrnula 115 změněných souborů oproti `67e32c57`. V rozsahu této kontroly nebylo potřeba změnit nastavení. Kontrola vzorů nedokazuje nepřítomnost všech možných citlivých hodnot. Nasazení, web a demo byly mimo změny této větve.
