@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { resolve } from "node:path";
 
@@ -10,11 +10,21 @@ export async function example(page: Page, source: string, search = "") {
     (url) => url.pathname.startsWith("/api/"),
     (route) => route.abort(),
   );
-  await page.route("**/src/application/Application.tsx*", (route) =>
+  await loadExample(page, `/__examples__${search}`, `/@fs${fixture}`);
+}
+
+// Keep interception stable while Vite loads parallel dependencies.
+export async function loadExample(page: Page, url: string, entry: string) {
+  const pattern = "**/src/application/Application.tsx*";
+  const serve = (route: Route) =>
     route.fulfill({
       contentType: "text/javascript",
-      body: `import "/src/application/i18n/index.ts"; export {default as Application} from ${JSON.stringify(`/@fs${fixture}`)}; document.documentElement.dataset.exampleLoaded = "true"`,
-    }),
-  );
-  await page.goto(`/__examples__${search}`);
+      body: `import "/src/application/i18n/index.ts"; export {default as Application} from ${JSON.stringify(entry)}; document.documentElement.dataset.exampleLoaded = "true"`,
+    });
+  await page.route(pattern, serve);
+  try {
+    return await page.goto(url);
+  } finally {
+    await page.unroute(pattern, serve);
+  }
 }

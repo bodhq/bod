@@ -2,12 +2,13 @@ import { expect, test } from "@playwright/test";
 
 import { accentOptions } from "../../../packages/core-web/src/ui/styles/accents";
 import { contrast } from "../support/contrast";
+import { openControls } from "../support/controls";
 
 test("semantic colors stay readable across themes, accents and contrast settings", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   await page.locator(".ui-form-grid").first().waitFor();
   const checks = await page.evaluate((accents) => {
     const root = document.documentElement;

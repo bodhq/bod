@@ -1,8 +1,8 @@
 @layer components {
-  .gallery {
-    --gallery-gutter: clamp(var(--bod-space-4), 5vw, 5rem);
-    --gallery-gap: var(--section-gap);
-    padding: var(--bod-space-4) max(var(--gallery-gutter), (100% - 75rem) / 2) var(--bod-space-12);
+  .specimen {
+    --specimen-gutter: clamp(var(--bod-space-4), 5vw, 5rem);
+    --specimen-gap: var(--section-gap);
+    padding: var(--bod-space-4) max(var(--specimen-gutter), (100% - 75rem) / 2) var(--bod-space-12);
     position: relative;
     isolation: isolate;
     overflow-x: clip;
@@ -10,8 +10,8 @@
     background: var(--theme-surface-0);
   }
 
-  .gallery-identity,
-  .gallery-bar {
+  .specimen-identity,
+  .specimen-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -19,27 +19,27 @@
     gap: var(--bod-space-2);
   }
 
-  .gallery-logo {
+  .specimen-logo {
     width: auto;
     height: 1.75rem;
   }
 
-  .gallery-wordmark {
+  .specimen-wordmark {
     padding-inline-start: var(--bod-space-3);
     font-weight: var(--bod-type-medium);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
   }
 
-  .gallery-cover {
+  .specimen-cover {
     padding-block: clamp(var(--bod-space-8), 5vw, var(--bod-space-16));
   }
 
-  .gallery-copy {
+  .specimen-copy {
     width: 65%;
   }
 
-  .gallery-copy h1::after {
+  .specimen-copy h1::after {
     content: "";
     display: inline-block;
     width: 0.13em;
@@ -49,13 +49,13 @@
     background: var(--color-brand-accessible);
   }
 
-  .gallery-copy .panel-header[data-variant="intro"] .panel-description {
+  .specimen-copy .panel-header[data-variant="intro"] .panel-description {
     margin-top: var(--bod-space-3);
     font-size: var(--bod-type-emphasis);
     max-width: 39ch;
   }
 
-  .gallery-glass {
+  .specimen-glass {
     position: absolute;
     z-index: -1;
     inset: 0 0 auto auto;
@@ -65,35 +65,35 @@
     mask-image: radial-gradient(ellipse 96% 62% at bottom left, black 44%, transparent);
   }
 
-  .gallery-identity .ui-navigation-button:where(:not(:hover, :active)) {
+  .specimen-identity .ui-navigation-button:where(:not(:hover, :active)) {
     background: var(--surface-elevated);
   }
 
-  .gallery-dial {
+  .specimen-dial {
     display: grid;
     place-items: center;
   }
 
-  .gallery-bar {
+  .specimen-bar {
     padding-block: var(--bod-space-3);
-    margin-block-end: var(--gallery-gap);
+    margin-block-end: var(--specimen-gap);
   }
 
-  .gallery-sections {
+  .specimen-sections {
     --navigation-selected: var(--surface-navigation-active);
     --navigation-edge: var(--surface-navigation-edge);
     flex: 1;
     min-width: 0;
   }
 
-  .gallery-workspace {
+  .specimen-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--gallery-gap);
+    gap: var(--specimen-gap);
     align-items: start;
   }
 
-  .gallery-workspace > aside {
+  .specimen-workspace > aside {
     container: settings / inline-size;
     min-width: 0;
     background: var(--theme-surface-0);
@@ -101,33 +101,33 @@
   }
 
   @media (min-width: 58rem) {
-    .gallery-workspace[data-settings="true"] {
+    .specimen-workspace[data-settings="true"] {
       grid-template-columns: minmax(0, 1fr) 20rem;
     }
 
-    .gallery-specimens {
+    .specimen-content {
       grid-area: 1 / 1;
     }
 
-    .gallery-workspace > aside {
+    .specimen-workspace > aside {
       grid-area: 1 / 2;
     }
   }
 
   @media (max-width: 48rem) {
-    .gallery-wordmark {
+    .specimen-wordmark {
       display: none;
     }
 
-    .gallery-sections {
+    .specimen-sections {
       flex-basis: 7rem;
     }
 
-    .gallery-glass {
+    .specimen-glass {
       inline-size: 52vw;
     }
 
-    .gallery-copy {
+    .specimen-copy {
       width: 80%;
     }
   }

@@ -15,7 +15,7 @@ import {
 import { useState } from "react";
 
 export function FieldExamples({ states }: { states: boolean }) {
-  const { t } = useTranslation("gallery");
+  const { t } = useTranslation("specimen");
   const [day, setDay] = useState("");
   const [period, setPeriod] = useState({ from: "", to: "" });
   const [limit, setLimit] = useState(16);

@@ -21,20 +21,22 @@ Webové agendy importují komponenty z [veřejného rozhraní `@bod/core`](../..
 Než vytvoříte vlastní ovládací prvek, projděte [knihovnu komponent](../../../packages/core-web/src/ui/).
 Pravidla školní agendy, překlady a volání API zůstávají u vlastníka obrazovky.
 
-## Galerie komponent
+## Ověření komponent
 
-Spusťte vývojový server příkazem `pnpm web:dev` a otevřete
-[galerii rozhraní](http://localhost:3000/app/dev/ui). Obsahuje skutečné
-ovladače, ukázku stejného obsahu v kartě a volném panelu i navigaci
-s přepínáním pohledů a průchodem kroky. V části Záznamy můžete porovnat
-odkaz na sekci, řádek otevírající detail, rozbalení na místě a výběr v tabulce.
+Spusťte `pnpm web:dev` a ve druhém terminálu
+`pnpm --filter @bod/e2e exec playwright test visual-foundations.spec.ts --headed`.
+Playwright načte skutečné ovladače s ukázkovými daty z `apps/web/tests/controls`.
+Přes `openControls(page)` otevřete pole formuláře. Druhým argumentem můžete
+vybrat panely (`/surfaces`), navigaci (`/navigation`) nebo záznamy (`/records`).
+Vzorky používají poskytovatele a styly aplikace. Vstup nahrazuje Playwright
+jen při konkrétním načtení stránky.
 
 Při změně kategorie ponechte okolní rozložení v klidu. Změnu vyznačte
 na aktivní volbě. Pro přechod do jiné sekce použijte `SectionLink`, pro
 zobrazení obsahu na místě použijte `DisclosureSummary` uvnitř `details`.
 
 V náhledu můžete dočasně změnit motiv, akcent, zaoblení,
-hustotu a omezení pohybu. Galerie se do produkčního sestavení nezahrnuje.
+hustotu a omezení pohybu. Vzorky se do produkčního sestavení nezahrnují.
 
 Při úpravě společného prvku porovnejte jeho varianty vedle sebe.
 Zkontrolujte i ovládání klávesnicí, dlouhé názvy a zobrazení na úzké
@@ -369,7 +371,7 @@ Stylelint v CSS komponent zachytí nenulové hodnoty v px u mezer, odsazení, po
 
 `visual-tokens.spec.ts` porovnává vypočtené hodnoty s nezávislou stupnicí. Při šířkách 320, 400 a 1280 px střídá hustotu a zaoblení. Měří také skutečný vstup. Zvlášť ověřuje časování a vypnutí přechodů tlačítka včetně jeho vrstev podle systému i nastavení aplikace. Při selhání zkontrolujte nejprve zdroj odchylky. Referenční hodnoty měňte jen při vědomé změně pravidla.
 
-Sady `visual-school` a `visual-workspace` načítají přes Playwright izolované stavy komponent ve vývojové galerii s fiktivními daty. U nového scénáře popište výchozí stav, uživatelský krok a měřitelný výsledek. Před měřením klidové polohy počkejte na konkrétní rozložení nebo dokončení vstupní animace. Při kontrole skoků během pohybu měřte i průběh přechodu.
+Sady `visual-school` a `visual-workspace` načítají přes Playwright izolované stavy komponent s fiktivními daty. U nového scénáře popište výchozí stav, uživatelský krok a měřitelný výsledek. Před měřením klidové polohy počkejte na konkrétní rozložení nebo dokončení vstupní animace. Při kontrole skoků během pohybu měřte i průběh přechodu.
 
 Pro zopakování části CI ve WebKitu použijte `pnpm --filter @bod/e2e exec playwright install webkit` a potom `BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test --project=webkit-ui --reporter=line`. Výpis uvádí i očekávané a skutečné hodnoty.
 
@@ -381,7 +383,7 @@ Na lokální demo škole projde `demo-edges` vstupní obrazovky dostupné v navi
 
 ### Porovnání snímků
 
-`visual-pixels.spec.ts` snímá celou galerii ovladačů, ploch, záznamů a navigace ve třech šířkách. Při pevném čase a omezeném pohybu musí každý motiv po návratu vykreslit stejné pixely. Test při rozdílu vypíše počet pixelů a souřadnice obdélníku nebo změnu rozměrů. Obrázky porovnává v paměti. Trvalou změnu společnou všem přepnutím taková kontrola sama neodhalí.
+`visual-pixels.spec.ts` snímá sadu ovladačů, ploch, záznamů a navigace ve třech šířkách. Při pevném čase a omezeném pohybu musí každý motiv po návratu vykreslit stejné pixely. Test při rozdílu vypíše počet pixelů a souřadnice obdélníku nebo změnu rozměrů. Obrázky porovnává v paměti. Trvalou změnu společnou všem přepnutím taková kontrola sama neodhalí.
 
 Pro porovnání dvou revizí spusťte druhý místní web s ověřenou verzí na jiném portu. Například `BOD_UI_REFERENCE=http://localhost:3001 BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test visual-pixels --reporter=line` porovná oba weby ve stejném prohlížeči a se stejnými písmy. Používejte pouze syntetické příklady. Záměrnou změnu posuďte na obou verzích před přijetím nové předlohy.
 

@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
+
 test("filter rows keep their edges with wrapped labels and changing density", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const grid = page.locator('.ui-form-grid[data-layout="filters"]');
   await grid.waitFor();
-  const settings = page.locator('button[aria-controls="gallery-settings"]');
+  const settings = page.locator('button[aria-controls="specimen-settings"]');
   if ((await settings.getAttribute("aria-expanded")) === "true") await settings.click();
   await page.evaluate(() => document.fonts.ready);
   await grid
@@ -66,7 +68,7 @@ test("filter rows keep their edges with wrapped labels and changing density", as
 test("unlabelled search and long options share the panel inset at large type", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const toolbar = page.locator(".ui-panel-toolbar:has(input[type=search])");
   await toolbar.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -96,7 +98,7 @@ test("unlabelled search and long options share the panel inset at large type", a
 test("searchable filter recovers from no matches without moving the trigger", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const trigger = page.locator('.ui-form-grid[data-layout="filters"] .ui-control').first();
   await trigger.press("Enter");
   const popup = page.locator(".ui-select-popup");
@@ -134,7 +136,7 @@ test("searchable filter recovers from no matches without moving the trigger", as
 
 test("search and filter track share a centre with the card corners", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce", contrast: "no-preference" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const toolbar = page.locator(".ui-panel-toolbar:has(input[type=search])");
   await toolbar.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -197,7 +199,7 @@ test("filter selects, date and time share the search geometry and retain focus c
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce", contrast: "no-preference" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const grid = page.locator('.ui-form-grid[data-layout="filters"]');
   await grid.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -236,7 +238,7 @@ test("standalone and combined filters use the same visible inset and safe label 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const standalone = page.locator('.ui-panel > .ui-choice-group[data-variant="filter"]');
   await standalone.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -269,7 +271,7 @@ test("standalone and combined filters use the same visible inset and safe label 
 
 test("four statuses align with their fields and wrap in pairs on phones", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const grid = page.locator('.ui-form-grid[data-layout="filters"]');
   await grid.waitFor();
   await page.evaluate(() => document.fonts.ready);

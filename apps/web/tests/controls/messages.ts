@@ -51,7 +51,7 @@ const cs = {
   chooseGroup: "Vyberte výukovou skupinu.",
   choosePeriod: "Určete období výuky.",
   reviewGroup: "Zkontrolujte skupinu a období.",
-  galleryTitle: "Galerie rozhraní",
+  sampleTitle: "Ukázky ovladačů",
   note: "Změny vzhledu platí jen v tomto náhledu.",
   customize: "Přizpůsobit",
   corners: "Zaoblení",
@@ -93,7 +93,7 @@ const cs = {
   day: "Den",
   filters: "Filtry",
   motion: "Omezit pohyb",
-  section: "Sekce galerie",
+  section: "Sekce ukázky",
 };
 const en: MessageShape<typeof cs> = {
   system: "Design system",
@@ -146,7 +146,7 @@ const en: MessageShape<typeof cs> = {
   chooseGroup: "Choose a teaching group.",
   choosePeriod: "Select the teaching period.",
   reviewGroup: "Review the group and period.",
-  galleryTitle: "Interface gallery",
+  sampleTitle: "Control samples",
   note: "Appearance changes apply only to this preview.",
   customize: "Customize",
   corners: "Corners",
@@ -188,11 +188,11 @@ const en: MessageShape<typeof cs> = {
   day: "Day",
   filters: "Filters",
   motion: "Reduce motion",
-  section: "Gallery section",
+  section: "Sample section",
 };
 declare module "@bod/core" {
   interface TranslationCatalogs {
-    gallery: typeof cs;
+    specimen: typeof cs;
   }
 }
-registerTranslations("gallery", { cs, en });
+registerTranslations("specimen", { cs, en });

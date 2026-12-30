@@ -9,7 +9,7 @@ export async function capture(target: Locator, theme: string) {
     root.classList.toggle("light", theme === "light");
     root.style.colorScheme = theme;
     // document.images nezahrnuje sklo nacitane z CSS az po prepnuti motivu
-    const glass = document.querySelector(".gallery-glass");
+    const glass = document.querySelector(".specimen-glass");
     if (glass) {
       const background = getComputedStyle(glass).backgroundImage;
       const url = background.match(/^url\(["']?(.+?)["']?\)$/)?.[1];
@@ -23,7 +23,7 @@ export async function capture(target: Locator, theme: string) {
   return target.screenshot({ animations: "disabled", caret: "hide" });
 }
 
-// dvojice se ulozi pouze na vyzadani v mistni diagnostice galerie
+// dvojice se ulozi pouze na vyzadani v mistni diagnostice ukázky
 async function review(expected: Buffer, actual: Buffer, label: string) {
   if (process.env.CI || process.env.BOD_E2E_DIAGNOSTICS !== "1") return;
   const figures = [expected, actual].map(

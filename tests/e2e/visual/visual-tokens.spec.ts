@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
+
 // ocekavane rozmery jsou nezavisle na implementaci, aby test odhalil i posun cele stupnice
 const densities = {
   compact: [4, 6, 8, 12, 44],
@@ -32,7 +34,7 @@ const durations = {
 };
 
 test("visual rules · independent dimensions and type scale", async ({ page }) => {
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   const field = page.locator(".ui-form-grid input.ui-control").first();
   await field.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -115,7 +117,7 @@ test("visual rules · independent dimensions and type scale", async ({ page }) =
 });
 
 test("visual rules · motion durations and both reduced motion paths", async ({ page }) => {
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   const action = page.locator(".ui-button").first();
   await action.waitFor();
   for (const reducedMotion of ["no-preference", "reduce"] as const) {

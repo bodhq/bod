@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 
 export function StepExamples() {
-  const { t } = useTranslation("gallery");
+  const { t } = useTranslation("specimen");
   const [current, setCurrent] = useState(0);
   const steps = [t("group"), t("period"), t("preview")];
   const last = current === steps.length - 1;

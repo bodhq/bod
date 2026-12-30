@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
 import { example } from "../support/visual-example";
 import { inspectSpacing, rules, scan, settle } from "../support/visual-scan";
 
@@ -113,7 +114,7 @@ for (const [sample, route, selector] of [
 ] as const) {
   test(`visual rules · ${sample}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(`/app/dev/ui/${route}`);
+    await openControls(page, `/${route}`);
     await page.locator(selector).first().waitFor();
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 400, 1280]) {
@@ -125,7 +126,7 @@ for (const [sample, route, selector] of [
 
 test("status icons and labels stay together at double size", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/records");
+  await openControls(page, "/records");
   const badge = page.locator('.ui-record-row h3 > .ui-badge[data-kind="status"]').first();
   await badge.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -530,7 +531,7 @@ for (const rule of rules) {
   });
 }
 
-// Include new gallery fixtures automatically, also when CI has no demo session.
+// Include new specimen fixtures automatically, also when CI has no demo session.
 const examples = globSync(["apps/web/tests/*.tsx", "modules/*/web/tests/*.tsx"], {
   cwd: resolve(__dirname, "../../.."),
 }).sort();

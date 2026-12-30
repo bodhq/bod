@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
+
 test.use({ hasTouch: true });
 
 for (const locale of ["cs", "en"]) {
   test(`multiple selection keeps its position at the limit (${locale})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript((lang) => localStorage.setItem("bod-login-language", lang), locale);
-    await page.goto("/app/dev/ui");
+    await openControls(page);
     const picker = page.locator("fieldset:has(.ui-picker-options)");
     await expect(picker).toHaveAccessibleName(
       locale === "cs" ? "Výukové skupiny" : "Teaching groups",

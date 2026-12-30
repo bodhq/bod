@@ -32,14 +32,15 @@ import {
 import { useState } from "react";
 import { useMatch } from "react-router";
 
-import "../../i18n/gallery";
-import { FieldExamples } from "../components/FieldExamples";
-import { GalleryClock } from "../components/GalleryClock";
-import { GalleryMasthead } from "../components/GalleryMasthead";
-import { RecordExamples } from "../components/RecordExamples";
-import { StepExamples } from "../components/StepExamples";
-import "../gallery.css";
-import { usePreviewAppearance } from "../hooks/usePreviewAppearance";
+import { AppearanceSample } from "./AppearanceSample";
+import { ClockSample } from "./ClockSample";
+import { FieldExamples } from "./FieldExamples";
+import "./messages";
+import { RecordExamples } from "./RecordExamples";
+import { controlsPath as base } from "./route";
+import { StepExamples } from "./StepExamples";
+import "./specimen.css";
+import { usePreviewAppearance } from "./usePreviewAppearance";
 
 const noticeExamples = [
   ["success", "savedExample"],
@@ -47,10 +48,9 @@ const noticeExamples = [
   ["warning", "skippedExample"],
   ["error", "failedExample"],
 ] as const;
-const base = "/app/dev/ui";
 
-export default function GalleryView() {
-  const { t } = useTranslation("gallery");
+export default function ControlSamples() {
+  const { t } = useTranslation("specimen");
   const section = useMatch(`${base}/:section`)?.params.section;
   const [preview, setPreview, reset] = usePreviewAppearance();
   const [settingsOpen, setSettingsOpen] = useState(
@@ -85,15 +85,15 @@ export default function GalleryView() {
   );
   const show = <Button onClick={() => setOpen(true)}>{t("preview")}</Button>;
   return (
-    <main className="gallery">
-      <GalleryMasthead
+    <main className="specimen">
+      <AppearanceSample
         dark={preview.theme === "dark"}
         onToggle={() =>
           setPreview({ ...preview, theme: preview.theme === "dark" ? "light" : "dark" })
         }
       />
-      <div className="gallery-bar">
-        <div className="gallery-sections">
+      <div className="specimen-bar">
+        <div className="specimen-sections">
           <SubNavigation
             label={t("section")}
             showTitle={false}
@@ -114,15 +114,15 @@ export default function GalleryView() {
           size="default"
           disclosure
           aria-expanded={settingsOpen}
-          aria-controls="gallery-settings"
+          aria-controls="specimen-settings"
           onClick={() => setSettingsOpen(!settingsOpen)}
         >
           <Settings2 aria-hidden="true" />
           {t("customize")}
         </NavigationButton>
       </div>
-      <div className="gallery-workspace" data-settings={settingsOpen}>
-        <aside id="gallery-settings" hidden={!settingsOpen}>
+      <div className="specimen-workspace" data-settings={settingsOpen}>
+        <aside id="specimen-settings" hidden={!settingsOpen}>
           <Panel surface="card" stack>
             <PanelHeader
               title={t("appearance")}
@@ -162,7 +162,7 @@ export default function GalleryView() {
             <SupportingText>{t("note")}</SupportingText>
           </Panel>
         </aside>
-        <Stack className="gallery-specimens">
+        <Stack className="specimen-content">
           {section === "records" ? (
             <RecordExamples
               navigationHref={`${base}/navigation`}
@@ -175,7 +175,7 @@ export default function GalleryView() {
             <ContentColumns layout="paired">
               <Panel surface="card" stack>
                 <PanelHeader title={t("long")} description={t("groupHint")} />
-                <GalleryClock />
+                <ClockSample />
                 <PanelToolbar actions={show}>{selection}</PanelToolbar>
               </Panel>
               <Panel stack>

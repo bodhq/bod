@@ -1,17 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
+
 test("single-line controls match the visible face of a segmented field", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const track = page.locator(".ui-choice-group[data-segmented]").last();
   await track.waitFor();
   const markup = await track.evaluate((el) => el.outerHTML);
 
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   await page.locator(".ui-switch").first().waitFor();
   await page.evaluate(async (markup) => {
     await document.fonts.ready;
-    // merime jednoradkove prvky bez vlivu zalomeni textu v uzkem sloupci galerie
+    // merime jednoradkove prvky bez vlivu zalomeni textu v uzkem sloupci ukázky
     const sample = document.createElement("div");
     sample.id = "size-sample";
     sample.inert = true;

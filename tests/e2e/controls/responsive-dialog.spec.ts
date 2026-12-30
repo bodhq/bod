@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
 import { example } from "../support/visual-example";
 
 test("detail dialog stays usable when a narrow layout hides its trigger", async ({ page }) => {
@@ -398,7 +399,7 @@ test("long text fields hint at hidden lines without masking the editing caret", 
 
 test("horizontal filters keep scroll hints out of high contrast modes", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce", contrast: "no-preference" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const strip = page.locator(".ui-choice-strip").first();
   await strip.evaluate((el) => {
     el.style.maxWidth = "16rem";

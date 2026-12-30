@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
 import { example } from "../support/visual-example";
 
 for (const width of [320, 400, 1280]) {
   test(`record layout and keyboard actions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/app/dev/ui/records");
+    await openControls(page, "/records");
     const table = page.locator(".ui-data-table").first();
     await table.waitFor();
     await page.evaluate(async () => {

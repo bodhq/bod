@@ -401,7 +401,7 @@ volné místo. Kontrola palety neposuzuje význam barvy. Axe ověřuje
 přístupnost veřejných formulářů ve světlém a tmavém režimu.
 
 Rozestupy ověří `pnpm test:spacing`. Playwright měří vykreslené prvky v šířkách
-390 a 1440 px s tolerancí půl pixelu. Veřejné stránky, galerie, náhled oznámení
+390 a 1440 px s tolerancí půl pixelu. Veřejné stránky, vzorky ovladačů, náhled oznámení
 s testovacími daty a všechny ukázky v `apps/web/tests/*.tsx` a
 `modules/*/web/tests/*.tsx` běží i bez účtu. Novou ukázku exportujte jako
 výchozí React komponentu. Pravidla jsou v `tests/e2e/support/visual-scan.ts`.

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { accountPaths } from "../../../packages/core-web/src/account/navigation";
 import { authPaths } from "../../../packages/core-web/src/auth/routes";
+import { controlsPath, openControls } from "./controls";
 
 export const rules = ["spacing", "field-gap", "document-width"] as const;
 type Rule = (typeof rules)[number];
@@ -557,11 +558,11 @@ export async function settle(page: Page, width: number) {
 }
 
 export async function scan(page: Page, rule: Rule, authenticated: boolean) {
-  const gallery = "/app/dev/ui";
+  const specimen = controlsPath;
   const routes = new Set<string>(
     authenticated
       ? [authPaths.home, authPaths.security, accountPaths.notifications]
-      : [authPaths.login, authPaths.activate, authPaths.reset, gallery],
+      : [authPaths.login, authPaths.activate, authPaths.reset, specimen],
   );
   let checked = 0;
   let matched = 0;
@@ -572,14 +573,16 @@ export async function scan(page: Page, rule: Rule, authenticated: boolean) {
     const id = [route.pathname, ...route.searchParams.keys()].join(" ");
     await test.step(id, async () => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      const response = await page.goto(path);
+      const response = path.startsWith(specimen)
+        ? await openControls(page, path.slice(specimen.length))
+        : await page.goto(path);
       expect(response?.ok(), id).toBe(true);
       const main = page
         .locator(
           authenticated
             ? "main.app-main"
-            : path.startsWith(gallery)
-              ? ".gallery-specimens"
+            : path.startsWith(specimen)
+              ? ".specimen-content"
               : ".login-main form",
         )
         .first();
@@ -590,19 +593,24 @@ export async function scan(page: Page, rule: Rule, authenticated: boolean) {
         id,
       ).toHaveCount(0, { timeout: 15000 });
       expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
-      const links = await page.evaluate(() => {
-        return [
-          ...document.querySelectorAll<HTMLAnchorElement>("nav a[href], [role=navigation] a[href]"),
-        ].flatMap((a) => {
-          const url = new URL(a.href);
-          if (url.origin !== location.origin || url.hash || !url.pathname.startsWith("/app/"))
-            return [];
-          url.searchParams.sort();
-          return [url.pathname + url.search];
-        });
-      });
+      const links = await page.evaluate(
+        (prefix) => {
+          return [
+            ...document.querySelectorAll<HTMLAnchorElement>(
+              "nav a[href], [role=navigation] a[href]",
+            ),
+          ].flatMap((a) => {
+            const url = new URL(a.href);
+            if (url.origin !== location.origin || url.hash || !url.pathname.startsWith(prefix))
+              return [];
+            url.searchParams.sort();
+            return [url.pathname + url.search];
+          });
+        },
+        authenticated ? "/app/" : specimen,
+      );
       for (const link of links)
-        if (authenticated || link.startsWith(`${gallery}/`)) routes.add(link);
+        if (authenticated || link.startsWith(`${specimen}/`)) routes.add(link);
       let hits = 0;
       for (const width of [1440, 390]) {
         await settle(page, width);
@@ -624,7 +632,7 @@ export async function scan(page: Page, rule: Rule, authenticated: boolean) {
     });
   }
   if (authenticated) expect(routes.size, "Missing application navigation").toBeGreaterThan(3);
-  else expect(routes.size, "Missing gallery navigation").toBeGreaterThan(4);
+  else expect(routes.size, "Missing specimen navigation").toBeGreaterThan(4);
   console.log(`${rule}: ${routes.size} routes, ${matched} applicable, ${checked} checks`);
   expect(checked, rule).toBeGreaterThan(0);
 }

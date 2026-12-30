@@ -32,7 +32,7 @@ export function RecordExamples({
   navigationHref: string;
   openGroup: (id: string) => void;
 }) {
-  const { t } = useTranslation("gallery");
+  const { t } = useTranslation("specimen");
   const [selected, setSelected] = useState(firstGroup.id);
   const group = groups.find((row) => row.id === selected) ?? firstGroup;
   return (

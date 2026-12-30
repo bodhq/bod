@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
 import { inspectSpacing } from "../support/visual-scan";
 
 test("type, spacing and icon axes follow independent preferences", async ({ page }) => {
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   const grid = page.locator(".ui-form-grid").first();
   await grid.locator(".ui-search-control > svg").first().waitFor();
   await page.evaluate(async () => {
@@ -24,7 +25,7 @@ test("type, spacing and icon axes follow independent preferences", async ({ page
       const label = field?.querySelector("label");
       if (!title || !section || !field || !search || !input || !label)
         throw new Error("Missing foundation sample");
-      const icon = document.querySelector(".gallery-identity svg.lucide[width='18']");
+      const icon = document.querySelector(".specimen-identity svg.lucide[width='18']");
       if (!icon) throw new Error("Missing toolbar glyph");
       const original = label.textContent;
       const sample = document.createElement("div");
@@ -101,7 +102,7 @@ test("type, spacing and icon axes follow independent preferences", async ({ page
 });
 
 test("menu corners share an axis and interrupted motion leaves no open layer", async ({ page }) => {
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   const trigger = page.locator(".ui-form-grid button.ui-control").first();
   await trigger.waitFor();
   const menu = page.locator(".ui-select-popup").first();
@@ -169,7 +170,7 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
 
 test("data marks follow corners and keep short labels intact at double type", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui/records");
+  await openControls(page, "/records");
   const row = page.locator(".visual-bar-row").first();
   await row.waitFor();
   await page.evaluate(async () => {

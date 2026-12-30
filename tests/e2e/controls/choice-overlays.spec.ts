@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { openControls } from "../support/controls";
+
 test("range picker keeps whole dates and a reachable action across type sizes", async ({
   page,
 }) => {
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   const trigger = page.locator(".ui-date-range-control").last();
   await trigger.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -63,7 +65,7 @@ test("segmented filters and views share a track and recover from rapid changes",
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const groups = page.locator(".ui-choice-group[data-segmented]");
   await expect(groups).toHaveCount(2);
   const surfaces = await groups.evaluateAll((nodes) =>
@@ -105,7 +107,7 @@ test("switch, checkbox, layered dialog and toast remain usable on a narrow phone
 }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   const toggle = page.getByRole("switch", { name: "Ukázat stavy" });
   await toggle.press("Space");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -136,7 +138,7 @@ test("switch, checkbox, layered dialog and toast remain usable on a narrow phone
 
 test("clock keeps two-digit choices legible at double type size", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/app/dev/ui/navigation");
+  await openControls(page, "/navigation");
   const trigger = page.locator(".ui-date-range-control").last();
   await trigger.waitFor();
   await page.evaluate(() => {
@@ -171,7 +173,7 @@ test("an existing toast stays anchored throughout dialog motion", async ({ page 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 840 });
-    await page.goto("/app/dev/ui");
+    await openControls(page);
     await page.getByRole("button", { name: "Informace", exact: true }).click();
     const toast = page.locator(".ui-toast");
     await expect(toast).toHaveCSS("opacity", "1");
@@ -217,7 +219,7 @@ test("action rows fill narrow panels and labelled filters align with search", as
     ["", ".ui-panel-toolbar:has(.ui-button)"],
     ["/navigation", ".ui-panel-toolbar:has(input[type=search])"],
   ] as const) {
-    await page.goto(`/app/dev/ui${route}`);
+    await openControls(page, route);
     const toolbar = page.locator(selector);
     await toolbar.waitFor();
     await page.evaluate(() => document.fonts.ready);
@@ -266,7 +268,7 @@ test("date, range and clock actions share both edges with the footer", async ({ 
     ["", 1, ".ui-date-range-presets button"],
     ["/navigation", 1, ".ui-clock .ui-choice"],
   ] as const) {
-    await page.goto(`/app/dev/ui${route}`);
+    await openControls(page, route);
     const trigger = page.locator(".ui-date-range-control").nth(index);
     await trigger.waitFor();
     await page.evaluate(() => document.fonts.ready);
@@ -359,7 +361,7 @@ test("corner close targets and glyphs share the corner centre of their overlay",
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   const dates = page.locator(".ui-date-range-control");
   await dates.first().waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -426,7 +428,7 @@ test("corner close targets and glyphs share the corner centre of their overlay",
 
 test("toast icons follow the status palette independently of the accent", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   for (const [name, type, tone] of [
     ["Hotovo", "success", "success"],
     ["Informace", "info", "info"],
@@ -456,7 +458,7 @@ test("toast icons follow the status palette independently of the accent", async 
 test("dialog fades follow overflow and respect increased contrast", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.emulateMedia({ reducedMotion: "reduce", contrast: "no-preference" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   await page.getByRole("button", { name: "Otevřít náhled" }).click();
   const dialog = page.locator("dialog[open]");
   const content = dialog.locator(":scope > .dialog-content");

@@ -1,6 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 
 import { contrast } from "../support/contrast";
+import { openControls } from "../support/controls";
 import { openLoginForMeasurement } from "../support/login-layout";
 
 async function measure(control: Locator) {
@@ -31,7 +32,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`fields share geometry and active surface in ${theme} mode`, async ({ page }) => {
     test.setTimeout(90000);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    await page.goto("/app/dev/ui");
+    await openControls(page);
     const fields = page.locator(".ui-form-grid");
     const controls = [
       fields.locator('input.ui-control:not([type="search"])').first(),
@@ -134,9 +135,9 @@ for (const theme of ["light", "dark"] as const) {
 test("field icons share the text edge and password actions keep their target", async ({ page }) => {
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const route of ["/app/dev/ui", "/login"]) {
-    await page.goto(route);
-    const login = route === "/login";
+  for (const login of [false, true]) {
+    if (login) await page.goto("/login");
+    else await openControls(page);
     const area = page.locator(login ? ".ui-password-control" : "body").first();
     await (login ? area : area.locator(".ui-form-grid .ui-date-range-control").first()).waitFor();
     await page.evaluate(() => document.fonts.ready);
@@ -192,7 +193,7 @@ test("field icons share the text edge and password actions keep their target", a
         }
         return errors;
       }, login);
-      expect(failures, `${route} ${width}`).toEqual([]);
+      expect(failures, `${login ? "login" : "controls"} ${width}`).toEqual([]);
     }
     if (login) {
       const field = area.locator("input");
@@ -210,7 +211,7 @@ test("field icons share the text edge and password actions keep their target", a
 
 test("labels, hints and validation keep the same rhythm when copy wraps", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/dev/ui");
+  await openControls(page);
   await page.getByRole("switch", { name: "Ukázat stavy" }).click();
   const input = page.getByRole("textbox", { name: "Název skupiny" });
   const group = page.locator(".ui-field").filter({ has: input });
