@@ -101,3 +101,45 @@ def test_generation_worker_acceptance_and_published_student_schedule(
     )
     assert response.status_code == 200, response.text
     assert len(response.json()) == 4
+
+
+def test_compaction_moves_parallel_slots_without_mutating_the_source():
+    from types import SimpleNamespace
+
+    from bod_timetable.generation.refinement import _compact_days
+
+    slots = [uuid4() for _ in range(5)]
+    week = uuid4()
+    builder = SimpleNamespace(
+        fixed=[], slots=[{"id": s} for s in slots], checkpoint=lambda: None
+    )
+    state = SimpleNamespace(
+        builder=builder,
+        lunch_rules={},
+        preferences=[],
+        rules=[("minimize_gaps", 1, {})],
+        unavailable={(week, 2, ("teacher", uuid4())): 2},
+    )
+    entries = [
+        dict(
+            cycle_week_id=week, day_of_week=day, time_slot_id=slots[i], room_id=uuid4()
+        )
+        for day in (1, 2)
+        for i in (0, 3, 3, 4)
+    ]
+    before = [row.copy() for row in entries]
+    moved = _compact_days(state, entries)
+    assert [row["time_slot_id"] for row in moved[:4]] == [
+        slots[i] for i in (0, 1, 1, 2)
+    ]
+    assert moved[4:] == before[4:]
+    assert [row["room_id"] for row in moved] == [row["room_id"] for row in before]
+    assert before == entries
+    state.lunch_rules = {"lunch": True}
+    assert _compact_days(state, entries) == before
+    state.lunch_rules = {}
+    builder.fixed = [entries[1]]
+    assert _compact_days(state, entries) == before
+    builder.fixed = []
+    state.preferences = [("teacher_time", 1, {})]
+    assert _compact_days(state, entries) == before

@@ -20,6 +20,58 @@ EMPTY = -1
 CONTINUATION = -2
 
 
+def _compact_days(
+    state: Construction, entries: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Remove shared empty slots before refining individual groups.
+
+    Move whole columns together so parallel classes, split groups, consecutive
+    blocks and room sequences stay aligned. The solver validates the full result.
+    """
+    if (
+        state.builder.fixed
+        or state.lunch_rules
+        or any(
+            code in {"teacher_time", "teaching_time"}
+            for code, _, _ in state.preferences
+        )
+        or not any(
+            code in {"minimize_gaps", "avoid_late_ends"} for code, _, _ in state.rules
+        )
+    ):
+        return entries
+    slots = [slot["id"] for slot in state.builder.slots]
+    order = {slot: i for i, slot in enumerate(slots)}
+    occupied: dict[tuple[UUID, int], set[UUID]] = defaultdict(set)
+    blocked = {
+        (week, day) for (week, day, _), mask in state.unavailable.items() if mask
+    }
+    for row in entries:
+        if row["time_slot_id"] not in order:
+            return entries
+        occupied[row["cycle_week_id"], row["day_of_week"]].add(row["time_slot_id"])
+    shifts: dict[tuple[UUID, int, UUID], UUID] = {}
+    for (week, day), used in occupied.items():
+        state.builder.checkpoint()
+        if (week, day) in blocked:
+            continue
+        for index, slot in enumerate(sorted(used, key=order.__getitem__)):
+            if slot != slots[index]:
+                shifts[week, day, slot] = slots[index]
+    if not shifts:
+        return entries
+    return [
+        row
+        | {
+            "time_slot_id": shifts.get(
+                (row["cycle_week_id"], row["day_of_week"], row["time_slot_id"]),
+                row["time_slot_id"],
+            )
+        }
+        for row in entries
+    ]
+
+
 def _placements(
     state: Construction, entries: list[dict[str, Any]]
 ) -> dict[int, Placement] | None:
@@ -409,7 +461,19 @@ def _class_week(
         for slot, i in enumerate(row):
             if i < 0:
                 continue
-            rooms = state.rooms(blocks[i], day, slot)
+            # Keep the original room assignment when possible. Removing an
+            # entire group temporarily also removes its room-use statistics.
+            rooms: dict[tuple[UUID, int], UUID | None] | None = original[i].rooms
+            if any(
+                room is None
+                or (
+                    state.busy[week, day, ("room", room)]
+                    | state.unavailable[week, day, ("room", room)]
+                )
+                & (1 << (slot + offset))
+                for (_, offset), room in rooms.items()
+            ):
+                rooms = state.rooms(blocks[i], day, slot)
             if rooms and None not in rooms.values():
                 selected[i] = Placement(day, slot, rooms)
     changed = False
@@ -430,7 +494,7 @@ def refine(
         return None
     if not state.preferences:
         return None
-    placed = _placements(state, entries)
+    placed = _placements(state, _compact_days(state, entries))
     if not placed:
         return None
 
