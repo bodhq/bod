@@ -10,35 +10,56 @@ import {
 
 import { type ModuleTarget, moduleLink } from "./module-links";
 
-const eventKeys = {
-  "school.correction_updated": "correctionUpdated",
-  "timetable.lesson_changed": "lessonChanged",
-  "classbook.excuse_submitted": "excuseSubmitted",
-  "classbook.excuse_decided": "excuseDecided",
-  "forms.published": "formPublished",
-  "forms.closed": "formClosed",
-  "forms.deadline_extended": "formExtended",
-  "forms.archived": "formArchived",
-  "classbook.absence_reminder": "absenceReminder",
-  "communication.announcement": "announcement",
-  "communication.direct": "directMessage",
-  "communication.team_invited": "teamInvitation",
-  "communication.thread_reply": "threadReply",
-  "communication.mentioned": "mentioned",
-  "assignments.published": "assignmentPublished",
-  "assignments.updated": "assignmentUpdated",
-  "assignments.withdrawn": "assignmentWithdrawn",
-  "assignments.archived": "assignmentArchived",
-  "assignments.returned": "assignmentReturned",
-  "assignments.feedback": "assignmentFeedback",
-  "activities.published": "activityPublished",
-  "calendar.event_created": "eventCreated",
-  "calendar.event_published": "eventPublished",
-  "calendar.event_changed": "eventChanged",
-  "calendar.event_cancelled": "eventCancelled",
-  "calendar.audience_removed": "eventAudienceRemoved",
-  "calendar.occurrence_changed": "eventOccurrenceChanged",
-} as const;
+// NotificationRead exposes an open parameters map. Each emitting module owns its identity field.
+function fromSource(source: string, identity: string | null) {
+  return <T extends string>(titleKey: T) => ({ titleKey, source, identity });
+}
+const schoolIdentityRequests = fromSource("school_identity_requests", null);
+const lessonOccurrences = fromSource("lesson_occurrences", "lesson_occurrence_id");
+const absenceExcuseRequests = fromSource("absence_excuse_requests", "request_id");
+const formVersions = fromSource("form_versions", "version_id");
+const attendanceRecords = fromSource("attendance_records", "attendance_record_id");
+const messages = fromSource("messages", "message_id");
+const communicationTeams = fromSource("communication_teams", "team_id");
+const schoolAssignments = fromSource("school_assignments", "assignment_id");
+const assignmentSubmissions = fromSource("assignment_submissions", "submission_id");
+const activityVersions = fromSource("activity_versions", "version_id");
+const schoolEvents = fromSource("school_events", "event_id");
+const schoolEventOccurrences = fromSource("school_event_occurrences", "occurrence_id");
+
+const events = {
+  "school.correction_updated": schoolIdentityRequests("correctionUpdated"),
+  "timetable.lesson_changed": lessonOccurrences("lessonChanged"),
+  "classbook.excuse_submitted": absenceExcuseRequests("excuseSubmitted"),
+  "classbook.excuse_decided": absenceExcuseRequests("excuseDecided"),
+  "forms.published": formVersions("formPublished"),
+  "forms.closed": formVersions("formClosed"),
+  "forms.deadline_extended": formVersions("formExtended"),
+  "forms.archived": formVersions("formArchived"),
+  "classbook.absence_reminder": attendanceRecords("absenceReminder"),
+  "communication.announcement": messages("announcement"),
+  "communication.direct": messages("directMessage"),
+  "communication.team_invited": communicationTeams("teamInvitation"),
+  "communication.thread_reply": messages("threadReply"),
+  "communication.mentioned": messages("mentioned"),
+  "assignments.published": schoolAssignments("assignmentPublished"),
+  "assignments.updated": schoolAssignments("assignmentUpdated"),
+  "assignments.withdrawn": schoolAssignments("assignmentWithdrawn"),
+  "assignments.archived": schoolAssignments("assignmentArchived"),
+  "assignments.returned": assignmentSubmissions("assignmentReturned"),
+  "assignments.feedback": assignmentSubmissions("assignmentFeedback"),
+  "activities.published": activityVersions("activityPublished"),
+  "calendar.event_created": schoolEvents("eventCreated"),
+  "calendar.event_published": schoolEvents("eventPublished"),
+  "calendar.event_changed": schoolEvents("eventChanged"),
+  "calendar.event_cancelled": schoolEvents("eventCancelled"),
+  "calendar.audience_removed": schoolEvents("eventAudienceRemoved"),
+  "calendar.occurrence_changed": schoolEventOccurrences("eventOccurrenceChanged"),
+};
+
+function eventDefinition(type: string) {
+  return Object.hasOwn(events, type) ? events[type as keyof typeof events] : undefined;
+}
 
 function category(eventType: string) {
   const area = eventType.split(".")[0];
@@ -67,10 +88,21 @@ export function notificationPresentation(
       return group && i18n.t(group.labelKey);
     },
     title: (eventType) => {
-      const key = eventKeys[eventType as keyof typeof eventKeys];
+      const key = eventDefinition(eventType)?.titleKey;
       return key ? i18n.t(`application:notification.${key}`) : i18n.t("core:notifications.generic");
     },
     href: (type, id, parameters = {}, eventType) => {
+      if (!id.trim()) return undefined;
+      // Work items have no event envelope and only carry a source type and an ID.
+      if (eventType !== undefined) {
+        const event = eventDefinition(eventType);
+        if (
+          !event ||
+          event.source !== type ||
+          (event.identity && parameters[event.identity] !== id)
+        )
+          return undefined;
+      }
       const link = (module: string, query?: string) => moduleLink(available, module, query);
       const identity = encodeURIComponent(id);
       if (type === "school_identity_requests") return link("school");
@@ -95,10 +127,15 @@ export function notificationPresentation(
         return link("assignments", `assignment=${identity}`);
       if (
         (type === "assignment_submissions" || type === "assignment_attempts") &&
-        typeof parameters.assignment_id === "string"
+        typeof parameters.assignment_id === "string" &&
+        parameters.assignment_id.trim()
       )
         return link("assignments", `assignment=${encodeURIComponent(parameters.assignment_id)}`);
-      if (type === "messages" && typeof parameters.conversation_id === "string")
+      if (
+        type === "messages" &&
+        typeof parameters.conversation_id === "string" &&
+        parameters.conversation_id.trim()
+      )
         return link(
           "communication",
           `conversation=${encodeURIComponent(parameters.conversation_id)}&message=${identity}`,
