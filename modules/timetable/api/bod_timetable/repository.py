@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
 from bod_school.repository import RosterSnapshot
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 from sqlmodel import SQLModel
 
 from .calendar_history import PreviousTerm
@@ -136,10 +136,12 @@ class PlanningSnapshot(DomainRepository):
         }
         # Po přesunu a jeho odvolání jsou výjimky opět stejné, staré
         # náhledy ale nesmějí být potvrditelné. Historie přežije i rotaci auditu.
+        # Před migrací historie zná model tabulku, ale stará databáze ji ještě nemá.
         history = source.table("timetable_lesson_change_history")
-        count = source.db.scalar(select(func.count()).select_from(history))
-        if count:
-            self.data["timetable_lesson_change_history"] = [{"count": count}]
+        if inspect(source.db.connection()).has_table(history.name):
+            count = source.db.scalar(select(func.count()).select_from(history))
+            if count:
+                self.data[history.name] = [{"count": count}]
         if "classbook_entries" in self.data:
             self.data["classbook_entries"] = [
                 {
