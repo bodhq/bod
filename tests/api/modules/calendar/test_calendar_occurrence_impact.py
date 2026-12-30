@@ -391,3 +391,203 @@ def test_move_preview_is_read_only(event_setup):
     assert response.json()["applied"] is False
     assert response.json()["reservation_decision"] == "permission_required"
     assert operator.get(url).json() == before
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_trip_move_and_single_cancellation(
+    api, teacher, student, clients, engine, monkeypatch
+):
+    from datetime import UTC, date, datetime
+
+    from bod_calendar.routes import occurrences, series
+    from bod_core.domain.service import instant
+    from bod_school import parent_access
+    from bod_timetable import calendar_event_impact
+
+    from tests.api.factories.authorization import grant_read
+    from tests.api.factories.classbook import mark
+
+    for module in (occurrences, series, calendar_event_impact):
+        monkeypatch.setattr(module, "utcnow", lambda: datetime(2026, 12, 1, tzinfo=UTC))
+    monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 12, 1))
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    parent = clients("parent", {"calendar.read", "profile.self.read", "timetable.read"})
+    other = clients("parent")
+    post(
+        api,
+        "school/parent-students",
+        dict(parent_id=str(parent.actor_id), student_id=str(student.actor_id)),
+    )
+    grant_read(api, parent, student)
+
+    def period(day):
+        return dict(
+            starts_at=f"2027-01-{day:02d}T08:00:00+01:00",
+            ends_at=f"2027-01-{day:02d}T08:45:00+01:00",
+        )
+
+    post(api, "rooms/room-types", dict(code="STD", name="Třída"))
+    room = post(api, "rooms", dict(code="B12", room_type_code="STD", capacity=30))
+    resource = post(
+        api,
+        "reservations/resources",
+        dict(command_id=str(uuid4()), name="B12", kind="room", room_id=room["id"]),
+    )
+    event = post(
+        api,
+        "school-calendar/events",
+        dict(
+            command_id=str(uuid4()),
+            title="Výlet",
+            **period(5),
+            target_group_ids=[data["group"]["id"]],
+            teaching=dict(
+                mode="teaching_change", activity="trip", room_ids=[room["id"]]
+            ),
+        ),
+    )
+    base = "school-calendar/events/" + event["id"]
+    post(
+        api,
+        base + "/series",
+        dict(command_id=str(uuid4()), repeat_count=2, **period(12)),
+    )
+    path = "/api/v1/" + base + "/occurrences"
+    first, second = api.get(path).json()
+    reservations = "/api/v1/reservations/"
+    availability = reservations + "resources/" + resource["id"] + "/availability"
+
+    def reserve(row, day):
+        return post(
+            api,
+            "reservations",
+            dict(
+                command_id=str(uuid4()),
+                resource_id=resource["id"],
+                event_occurrence_id=row["id"],
+                purpose="Výlet",
+                **period(day),
+            ),
+        )
+
+    original = reserve(first, 12)
+    cancelled = reserve(second, 19)
+
+    def check_schedule(expected, occupied):
+        dates = dict(date_from="2027-01-05", date_to="2027-01-27")
+        for client in (student, teacher):
+            response = client.get("/api/v1/timetable/schedule", params=dates)
+            assert response.status_code == 200, response.text
+            assert {int(r["scheduled_date"][-2:]) for r in response.json()} == expected
+        for day in (12, 19, 26):
+            slot = api.get(availability, params=period(day)).json()
+            assert slot["verified"] and slot["available"] == (day not in occupied)
+        assert api.get("/api/v1/classbook/attendance-records").json() == []
+
+    def notices(client):
+        inbox = client.get("/api/v1/notifications")
+        assert inbox.status_code == 200, inbox.text
+        return [
+            r["parameters"]["occurrence_id"]
+            for r in inbox.json()["items"]
+            if r["event_type"] == "calendar.occurrence_changed"
+            and r["parameters"]["event_id"] == event["id"]
+        ]
+
+    before = notices(parent)
+    check_schedule({5, 12, 19, 26}, {12, 19})
+    preview = api.post(
+        "/api/v1/timetable/calendar-events/" + event["id"] + "/move-preview",
+        json=period(26) | dict(occurrence_id=first["id"]),
+    )
+    assert preview.status_code == 200, preview.text
+    (move,) = preview.json()["reservation_moves"]
+    assert move["can_move"] and move["reservation_id"] == original["id"]
+    assert move["revision"] == original["revision"]
+    assert notices(parent) == before
+    check_schedule({5, 12, 19, 26}, {12, 19})
+    change = (
+        command(first) | period(26) | dict(status="scheduled", reason="Změna termínu")
+    )
+    moved = api.patch(path + "/" + first["id"], json=change)
+    assert moved.status_code == 200, moved.text
+    assert api.patch(path + "/" + first["id"], json=change).json() == moved.json()
+    booking = api.patch(
+        reservations + original["id"],
+        json=command(original)
+        | dict(
+            starts_at=move["proposed_start"],
+            ends_at=move["proposed_end"],
+            purpose="Výlet",
+        ),
+    )
+    assert booking.status_code == 200, booking.text
+    assert booking.json()["event_occurrence_id"] == first["id"]
+    assert booking.json()["resource_id"] == resource["id"]
+    for field, value in period(26).items():
+        assert instant(
+            datetime.fromisoformat(booking.json()[field])
+        ) == datetime.fromisoformat(value)
+    check_schedule({5, 12, 19, 26}, {19, 26})
+    decisions = {}
+    for row in (moved.json(), second):
+        plan, selection = verified_selection(api, event, row["id"])
+        assert plan["activity"] == "trip" and plan["room_ids"] == [room["id"]]
+        decisions[row["id"]] = apply_selection(api, event, plan, selection)
+    check_schedule({5, 12}, {19, 26})
+    cancel = (
+        command(second) | period(19) | dict(status="cancelled", reason="Zrušení výletu")
+    )
+    endpoint = path + "/" + second["id"]
+    blocked = api.patch(endpoint, json=cancel)
+    assert (
+        blocked.status_code == 422
+        and blocked.json()["error"]["reason"] == "calendar_teaching_impact_active"
+    )
+    undo = api.post(
+        impact_path(event) + "/" + decisions[second["id"]]["id"] + "/revert",
+        json=dict(command_id=str(uuid4()), reason="Návrat výuky"),
+    )
+    assert undo.status_code == 200, undo.text
+    released = api.post(
+        reservations + cancelled["id"] + "/cancel", json=command(cancelled)
+    )
+    assert released.status_code == 200 and released.json()["status"] == "cancelled"
+    result = api.patch(endpoint, json=cancel)
+    assert result.status_code == 200, result.text
+    assert api.patch(endpoint, json=cancel).json() == result.json()
+    check_schedule({5, 12, 19}, {26})
+    assert notices(parent) == [second["id"], first["id"], *before]
+    assert not notices(other)
+    visible = {row["id"]: row for row in parent.get(path).json()}
+    assert visible[first["id"]]["status"] == "scheduled"
+    assert instant(
+        datetime.fromisoformat(visible[first["id"]]["starts_at"])
+    ) == datetime.fromisoformat(period(26)["starts_at"])
+    assert visible[second["id"]]["status"] == "cancelled"
+    (lesson,) = student.get(
+        "/api/v1/timetable/schedule",
+        params=dict(date_from="2027-01-19", date_to="2027-01-20"),
+    ).json()
+    assert lesson["lesson_occurrence_id"]
+    entry = post(
+        teacher,
+        "classbook/lessons",
+        dict(
+            **period(19),
+            group_id=data["group"]["id"],
+            subject_id=data["subject"]["id"],
+            actual_teacher_id=str(teacher.actor_id),
+            lesson_occurrence_id=lesson["lesson_occurrence_id"],
+            topic="Matematika",
+        ),
+    )
+    marked = mark(teacher, entry, student, status="late", late_minutes=5)
+    assert marked.status_code == 200, marked.text
+    (record,) = api.get("/api/v1/classbook/attendance-records").json()
+    assert record["classbook_entry_id"] == entry["id"] and record["late_minutes"] == 5
