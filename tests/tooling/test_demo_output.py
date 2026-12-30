@@ -4,7 +4,7 @@ from email.message import Message
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from scripts.demo_school import Api, DemoError
+from scripts.playground.school import Api, DemoError
 
 
 class DemoOutput(unittest.TestCase):

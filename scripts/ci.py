@@ -99,7 +99,7 @@ class ChangeSet:
             ".python-version",
             "uv.lock",
             "pyproject.toml",
-            "scripts/demo_school.py",
+            "scripts/playground/",
             "apps/api/",
             "packages/core-api/",
             "packages/module-kit/",

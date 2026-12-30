@@ -127,7 +127,7 @@ nastavte na jiné heslo o délce 12 až 128 znaků. Datum zvolte v aktuálním
 školním roce tak, aby do něj patřily i dva předchozí týdny výuky.
 
 ```sh
-python3 scripts/demo_school.py --url http://localhost:3000 \
+python3 scripts/playground/school.py --url http://localhost:3000 \
   --credentials "$HOME/bod-demo/admin.json" \
   --state "$HOME/bod-demo/state.json" --date RRRR-MM-DD
 ```

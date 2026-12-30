@@ -15,9 +15,9 @@ from pathlib import Path
 from threading import Thread
 from zoneinfo import ZoneInfo
 
-from demo_scenarios import populate
-from demo_school import Api, DemoError, DemoSchool
-from serve_modules import Assets, ModuleServer
+from scripts.playground.scenarios import populate
+from scripts.playground.school import Api, DemoError, DemoSchool
+from scripts.serve_modules import Assets, ModuleServer
 
 
 # Oddělená ukázka zachová zveřejněné rozvrhy původní školy.
@@ -147,7 +147,7 @@ def seed():
 
 
 WEB = f"http://127.0.0.1:{WEB_PORT}"
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DATABASE = f"postgresql+psycopg://bod:bod@127.0.0.1:{DB_PORT}/bod"
 
 

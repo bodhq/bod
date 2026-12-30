@@ -10,9 +10,9 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "modules/timetable/web/src/preparation/calendar/czech-terms.json"
-BASELINE = ROOT / "scripts/school-calendar-sources.json"
+BASELINE = Path(__file__).with_name("sources.json")
 MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -92,7 +92,7 @@ def inspect_source(key, url, groups):
     if key.isdigit():
         if not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
             raise ValueError("Chybí platný soubor PDF")
-        from school_calendar_pdf import read_schedule
+        from pdf_reader import read_schedule
 
         return {
             "pdf": digest(data),
