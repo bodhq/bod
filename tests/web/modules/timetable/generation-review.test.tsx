@@ -80,19 +80,22 @@ it("counts a move once even when the solver rekeys the unchanged placement", () 
     teachers: 1,
   });
   expect(comparisonIssue(data)).toBeNull();
-  data.after.entries[0].cycle_week_id = "B";
+  const [entry] = data.after.entries;
+  const [workload] = data.after.workloads;
+  if (!entry || !workload) throw new Error("Incomplete preview fixture");
+  entry.cycle_week_id = "B";
   expect(generationImpact(data)).toMatchObject({ changed: 0, removed: 1, added: 1 });
-  data.after.entries[0].room_id = null;
+  entry.room_id = null;
   expect(comparisonIssue(data)).toBe("generator.incompleteRooms");
   data.before.workloads = [];
   expect(comparisonIssue(data)).toBe("generator.incompleteBaseline");
-  data.after.workloads[0].remaining_periods = 1;
+  workload.remaining_periods = 1;
   expect(comparisonIssue(data)).toBe("generator.incompleteCandidate");
 });
 
 it("resolves room transfer direction from time and counts each person only once", () => {
   const data = preview();
-  data.after.entries = data.before.entries;
+  data.after.entries = data.before.entries.map((entry) => ({ ...entry }));
   const finding = { code: "room_transfer", entry_ids: ["b", "a"], student_ids: ["u", "v"] };
   data.issues = [
     finding,
@@ -106,9 +109,13 @@ it("resolves room transfer direction from time and counts each person only once"
     students: new Set(["u", "v"]),
     teachers: new Set(["t"]),
   });
-  data.after.entries[1] = { ...data.after.entries[1], day_of_week: 2 };
+  const entry = data.after.entries[1];
+  const issue = data.issues[0];
+  if (!entry || !issue) throw new Error("Incomplete transfer fixture");
+  entry.day_of_week = 2;
   expect(transferPairs(data)).toBeNull();
-  data.issues[0].entry_ids = ["a"];
+  entry.day_of_week = second.day_of_week;
+  issue.entry_ids = ["a"];
   expect(transferPairs(data)).toBeNull();
 });
 
