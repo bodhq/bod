@@ -597,3 +597,25 @@ Na revizi `14557786` s Pythonem 3.12.2 prošlo 1 165 testů API. Místní sada b
 Při jednom dřívějším souběhu se zátěžovým měřením na stejné databázi vrátilo založení školního roku během přípravy K24 chybu HTTP 503. Příčina se nepotvrdila. Samostatné opakování i závěrečná integrační sada prošly. Pro opakování měření použijte oddělené databáze.
 
 Prošly kontrola backendového schématu OpenAPI, Ruff včetně formátování nad 11 změněnými soubory Pythonu a mypy nad 526 soubory. K08 rozšiřuje odpověď API, aktualizované schéma je v `apps/api/schema/openapi.json`. Webový klient zůstal mimo rozsah změn. Žádná z úprav nevyžaduje migraci databáze.
+
+## Opakování menších zadání K07 po úpravě generátoru
+
+Dne 30. 12. 2026 proběhly na `56560494` dva výpočty se změnami řešiče `0d0f6d11` a `8e10d171`. Na stejném stroji a obrazech jako v N06 jsme použili rozšířená fiktivní zadání s dělenou výukou z `fc685fbc`. Příprava dat se od tohoto commitu liší jen podmínkou při nastavování databázového schématu. Oba běhy dosáhly skutečného limitu 20 s a oba umístily všechny hodiny bez povinných chyb.
+
+| Počet tříd | Žáci / učitelé | Hodiny | Penalizace vstupu | Výsledek dříve | Výsledek nyní | Celá operace |
+| ---------: | -------------: | -----: | ----------------: | -------------: | ------------: | -----------: |
+|          3 |         72 / 6 |    132 |           129 968 |         35 889 |        31 670 |      22,42 s |
+|         12 |       288 / 24 |    528 |           519 872 |        177 395 |       135 024 |      24,16 s |
+
+| Počet tříd | Nad limitem oken U / Ž | Pozdní konce U / Ž | S přesunem U / Ž | Dvojice s přesunem | Penalizace oken / konců |
+| ---------: | ---------------------: | -----------------: | ---------------: | -----------------: | ----------------------: |
+|          3 |                  5 / 0 |             6 / 72 |           6 / 60 |                 76 |          1 185 / 20 982 |
+|         12 |                 13 / 0 |           23 / 288 |         24 / 204 |                328 |          4 017 / 89 036 |
+
+U znamená učitele a Ž žáky. Proti předchozím výsledkům klesla celková penalizace o 11,8 % a 23,9 %. Ve třech třídách přibylo devět dvojic s přesunem (67 → 76), ve dvanácti jich devět ubylo (337 → 328). Každý žák měl alespoň jeden pozdní konec. U všech přesunů scházely skutečné časy a u všech hodin ověřené kvalifikace. Rozvrhář posoudí kompromisy po doplnění těchto údajů.
+
+Jde o jediný běh na velikost. U většího zadání běžela ke konci i příprava obnovy na stejném hostiteli. Čas celé operace zahrnuje i režii mimo limit řešiče. Výběr vynechal pět případů pro jiné velikosti, menší model a restart. Předchozí výsledek pro 42 tříd je uveden výše.
+
+```sh
+python -m pytest --no-cov -q -s tests/api/modules/timetable/benchmark_generation.py -k 'expanded and not 42'
+```
