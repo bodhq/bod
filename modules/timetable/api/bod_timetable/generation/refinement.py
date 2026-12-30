@@ -471,7 +471,7 @@ def _class_week(
                     | state.unavailable[week, day, ("room", room)]
                 )
                 & (1 << (slot + offset))
-                for (_, offset), room in rooms.items()
+                for (_, offset), room in original[i].rooms.items()
             ):
                 rooms = state.rooms(blocks[i], day, slot)
             if rooms and None not in rooms.values():
