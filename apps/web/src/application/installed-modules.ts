@@ -81,6 +81,9 @@ export async function loadModules(
   }
   if (!catalog.modules.length)
     return { modules: [], failures: [], extensions: {}, publicApis: new Map() };
+  // Registrace vzdálených modulů i mapa veřejných API vyžadují jednoznačného vlastníka.
+  if (new Set(catalog.modules.map((item) => item.id)).size !== catalog.modules.length)
+    throw new ModuleLoadError("catalog");
   const load = prepareRemotes(catalog);
   const publicApis = new Map<string, unknown>();
   const definitions = new Map<string, ModuleDefinition>();
