@@ -1,7 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 
-import { contrast } from "./contrast";
-import { openLoginForMeasurement } from "./login-layout";
+import { contrast } from "./support/contrast";
+import { openLoginForMeasurement } from "./support/login-layout";
 
 async function measure(control: Locator) {
   const style = await control.evaluate((element) => {

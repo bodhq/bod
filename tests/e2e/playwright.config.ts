@@ -35,10 +35,10 @@ export default defineConfig({
     ? "list"
     : diagnostics
       ? [
-          ["./check-reporter.ts"],
+          ["./support/check-reporter.ts"],
           ["html", { outputFolder: path.join(directory, "report"), open: "never" }],
         ]
-      : [["./check-reporter.ts"]],
+      : [["./support/check-reporter.ts"]],
   use: {
     baseURL,
     ignoreHTTPSErrors: process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === "1",

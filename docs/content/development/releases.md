@@ -404,7 +404,7 @@ Rozestupy ověří `pnpm test:spacing`. Playwright měří vykreslené prvky v �
 390 a 1440 px s tolerancí půl pixelu. Veřejné stránky, galerie, náhled oznámení
 s testovacími daty a všechny ukázky v `apps/web/tests/*.tsx` a
 `modules/*/web/tests/*.tsx` běží i bez účtu. Novou ukázku exportujte jako
-výchozí React komponentu. Pravidla jsou v `tests/e2e/visual-scan.ts`.
+výchozí React komponentu. Pravidla jsou v `tests/e2e/support/visual-scan.ts`.
 
 Navigace obou úrovní, samostatné přepínače a filtry sdílejí okraj
 `--track-inset` (6 px). U vnořeného přepínače zajišťuje okraj rodič.

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { example } from "./visual-example";
+import { example } from "./support/visual-example";
 
 for (const width of [320, 400, 1280]) {
   test(`record layout and keyboard actions at ${width}px`, async ({ page }) => {

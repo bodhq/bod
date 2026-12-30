@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { example } from "./visual-example";
+import { example } from "./support/visual-example";
 
 test.use({ timezoneId: "Europe/Prague" });
 test.beforeEach(async ({ page }) => {

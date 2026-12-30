@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { example } from "./visual-example";
+import { example } from "./support/visual-example";
 
 test("detail dialog stays usable when a narrow layout hides its trigger", async ({ page }) => {
   const errors: string[] = [];

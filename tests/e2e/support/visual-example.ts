@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 // pouze testovaci prohlizec nahradi vstup aplikace, zdroje nejsou v produkcnim sestaveni.
 export async function example(page: Page, source: string, search = "") {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const fixture = resolve(__dirname, "../..", source).replaceAll("\\", "/");
+  const fixture = resolve(__dirname, "../../..", source).replaceAll("\\", "/");
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
     (route) => route.abort(),

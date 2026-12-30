@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openLoginForMeasurement } from "./login-layout";
+import { openLoginForMeasurement } from "./support/login-layout";
 
 test.use({ colorScheme: "light" });
 

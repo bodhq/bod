@@ -3,7 +3,7 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase } from "@playwri
 import { appendFileSync } from "node:fs";
 import { basename } from "node:path";
 
-import catalog from "../../scripts/checks.json";
+import catalog from "../../../scripts/checks.json";
 
 const messages = process.env.BOD_LANG === "en" ? catalog.en : catalog.cs;
 const limit = 100;

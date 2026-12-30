@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { capture, compare } from "./visual-capture";
+import { capture, compare } from "./support/visual-capture";
 
 const fixtures = {
   "": ".ui-form-grid",

@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { example } from "./visual-example";
-import { inspectSpacing, rules, scan, settle } from "./visual-scan";
+import { example } from "./support/visual-example";
+import { inspectSpacing, rules, scan, settle } from "./support/visual-scan";
 
 // porovnavame hotovou geometrii po aplikaci motivu, vcetne skutecne hrany rodice
 async function measure(page: Page, sample: "records" | "steps") {

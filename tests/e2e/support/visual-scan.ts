@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { accountPaths } from "../../packages/core-web/src/account/navigation";
-import { authPaths } from "../../packages/core-web/src/auth/routes";
+import { accountPaths } from "../../../packages/core-web/src/account/navigation";
+import { authPaths } from "../../../packages/core-web/src/auth/routes";
 
 export const rules = ["spacing", "field-gap", "document-width"] as const;
 type Rule = (typeof rules)[number];
