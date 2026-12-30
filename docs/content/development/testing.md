@@ -195,6 +195,28 @@ opakování je uveden zvlášť. Při běžném spuštění se nevytváří HTML
 ani záznam průchodu. Playwright po dokončení jednotlivých scénářů zahodí
 jejich přílohy. Příkaz `pnpm test:e2e --list` pouze vypíše scénáře.
 
+### Ztracená odpověď při suplování
+
+Pouze v jednorázové české ukázkové škole spusťte samostatný scénář.
+Přesune výuku žáka do volné místnosti a po úspěšném zápisu přeruší odpověď.
+Ověří opakování příkazu dvojklikem a vrátí původní učebnu. Historie změn
+zůstane uložená. Po chybě může zůstat i přesunutá hodina.
+
+Mimo repozitář připravte soukromý soubor JSON s poli `origin` (místní HTTP
+adresa s portem), `date` (školní den ve formátu YYYY-MM-DD) a objekty
+`admin` a `student`. Každý účet obsahuje `username` a `password`. Správce
+musí vidět souběžnou výuku i volnou místnost. Žák potřebuje alespoň jednu
+nezměněnou hodinu v daný den.
+
+```sh
+node tests/e2e/scenarios/substitution-retry.cjs --disposable "$ACCESS_FILE" chromium
+node tests/e2e/scenarios/substitution-retry.cjs --disposable "$ACCESS_FILE" webkit
+```
+
+Po kontrole odstraňte soubor s účty i dočasnou školu.
+
+### Diagnostika průchodů
+
 Podrobnosti zapínejte jen místně na fiktivních datech. V CI tato volba
 zůstává vypnutá.
 
