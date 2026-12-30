@@ -519,3 +519,81 @@ Na Pythonu 3.12.2 prošlo na aplikačním kódu `3e4da046` všech 111 integračn
 Mimo běžnou sadu prošly tři rozšířené a tři menší scénáře generátoru i restart po dosažení limitu se zamítnutím zastaralého převzetí. Na `723758da` prošly všechny čtyři samostatné zkoušky obnovy, izolace a logování. Běhy byly bez měření pokrytí. TestClient upozornil na budoucí změnu podpory httpx.
 
 Prošly kontrola OpenAPI, mypy nad 525 soubory a Ruff nad 16 změněnými soubory Pythonu od `d272d898`. Tyto změny nevyžadují migraci schématu ani regeneraci klienta. Při návratu ke kódu `d272d898` se dříve uložené koncepty zachovají, přehled práce ale znovu přestane zohledňovat jejich stav. Klient, demo a konfigurace nasazení se neměnily.
+
+## Šest následných kontrol před pilotem
+
+### K08 · Důvody vyřazení při suplování
+
+Od `2cc66a87` přidává `POST /api/v1/timetable/substitution-recommendations` pole `rejected_candidates`. Identifikátor `candidate_id` patří osobě učitele nebo místnosti podle `kind`. Pole `reasons` obsahuje jedinečné kódy blokujících důvodů. Příklad zkrácené odpovědi pro učitele s evidovanou chybějící kvalifikací je níže.
+
+```json
+{
+  "rejected_candidates": [
+    {
+      "candidate_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "teacher",
+      "reasons": ["teacher_not_qualified"]
+    }
+  ],
+  "rejection_counts": { "teacher_not_qualified": 1 }
+}
+```
+
+Souhrn se počítá přímo z jednotlivých vyřazení. `limit` zkracuje jen seznam doporučení. Do vyřazení nepatří vhodné alternativy mimo limit výstupu ani neprověření kandidáti po zastavení hledání. Test `test_extra_lesson.py` ověřil při hledání místnosti i vynechání neveřejného důvodu její nedostupnosti. Rozsah oprávnění zůstal stejný. Eliáš může zobrazit důvody podle ID. Databáze se nemění, při návratu na starší API pole chybí.
+
+### K01 · Izolace chyby databázového schématu
+
+Správce může od `100720e8` použít `python -m server.scripts.module_status` se stejnou konfigurací modulů jako API. Nástroj čte verze, porovná očekávané a uložené revize, zkontroluje existenci tabulek a spustí čtení sloupců bez vrácení řádků. Pro každou agendu použije samostatný návratový bod v transakci pouze pro čtení. Vypíše také nedostupné závislosti. Návratový kód 0 znamená úspěch, 1 neshodu v některé části a 2 selhání přístupu k databázi.
+
+V `test_module_status.py` na dočasném PostgreSQL přestal během provozu existovat očekávaný sloupec úkolů. API odmítlo jejich čtení bez výpisu SQL. Pouze Úkoly hlásily `schema_unreadable`. Žák dál viděl stejnou výuku a správce založil a načetl předmět. Po vrácení sloupce se čtení úkolů obnovilo. Při samostatném výpadku tabulky místností diagnostika rozlišila přímou příčinu u Učeben a závislosti Rozvrhu a Třídnice. Test neověřuje selhání společné databáze nebo importu balíčku při startu.
+
+### K24 · Přesun hodiny do jiné místnosti
+
+V `11edd108` prošel scénář `tests/api/workflows/test_room_change.py` na SQLite i PostgreSQL. Náhled ohlásil aktualizaci konceptu třídnice a nic nezapsal. Po jediném příkazu se změnila učebna v rozvrhu učitele i žáka, v třídnici a v dostupnosti obou rezervačních zdrojů. Původní učebna se uvolnila. Čas, skutečný učitel, výskyt a téma zůstaly zachované. Opakování téhož příkazu vrátilo stejnou odpověď, ponechalo stejný koncept a jedinou změnu hodiny. Test používá budoucí koncept bez docházky. Ochrana podepsané třídnice zůstává zapnutá.
+
+### K07 · Porovnání stejného velkého zadání
+
+Při úpravě návrhu se nejprve posunou společně celé sloupce výuky přes volné hodiny. Zachová se pořadí hodin a souběhy. Tento krok se vynechá u pevných hodin, obědových pravidel, časových preferencí a ve dnech s evidovanou nedostupností. Lokální přesun ponechá původní místnost, pokud je stále volná. Řešič nadále kontroluje celý návrh před přijetím zlepšení. Změny jsou v `0d0f6d11` a `8e10d171`.
+
+| Ukazatel po výpočtu             | Původní postup | Upravený postup |
+| ------------------------------- | -------------: | --------------: |
+| Umístěné hodiny / povinné chyby |      1 848 / 0 |       1 848 / 0 |
+| Penalizace celkem               |        583 107 |         470 515 |
+| Učitelé / žáci nad limitem oken |        62 / 36 |         49 / 24 |
+| Učitelé / žáci s pozdním koncem |     83 / 1 008 |      82 / 1 008 |
+| Penalizace pozdních konců       |        353 684 |         308 502 |
+| Učitelé / žáci s přesunem       |       84 / 996 |        84 / 744 |
+| Dvojice hodin s přesunem        |          1 178 |           1 095 |
+| Čas celé operace                |        63,04 s |         63,03 s |
+
+Oba běhy použily stejných 42 fiktivních tříd, shodné váhy, výchozí penalizaci 1 819 552 a skutečný limit řešiče 60 sekund. Jde o jeden pár běhů. Při pěti dnech a pěti hodinách denně končících do 13 hodin se do tohoto času nevejde všech 32 až 33 hodin žáka. Kvalifikace zůstala neověřená u 1 848 hodin a doba přechodu u 1 095 dvojic. Rozvrhář doplní skutečné podklady a posoudí přijatelnost konců výuky.
+
+Přímá regrese `7fc01b93` spouští řešič nad třemi třídami se 132 hodinami. Zastaví ho až po místním hledání při přechodu do další fáze. Porovná ověřený výsledek s výchozím skóre, zkontroluje počty a povinné chyby, pokles penalizace oken a zachování revize zdroje. Samostatný test pokrývá ve stejném dni dvě souběžné hodiny, omezení, zamčený vstup a obědovou přestávku.
+
+### N06 · Začátek vyučování ve 42 třídách
+
+V `14557786` má škola 1 008 žáků, 84 učitelů, 1 848 hodin týdně a dělenou výuku. Publikovaný týden začal 1. září 2026. Generátor upravoval samostatnou kopii. V každé třídě tři žáci načetli úterní rozvrh, čtvrtý odevzdal práci a učitel mu zapsal pět minut zpoždění. Deset klientů FastAPI střídalo 210 relací. Současně pracovalo šest klientů s rozvrhy, dva s docházkou a dva s úkoly. Každá varianta dostala vlastní čisté schéma a shodný soubor úloh.
+
+| Varianta                  | Rozvrh p95 | Docházka p95 | Odevzdání p95 |   Chyby | Maximum RSS procesu testu |
+| ------------------------- | ---------: | -----------: | ------------: | ------: | ------------------------: |
+| Bez generátoru            | 1 523,2 ms |     918,0 ms |      818,8 ms | 0 / 210 |                 339,6 MiB |
+| S generátorem po restartu | 2 079,4 ms |   1 569,6 ms |    1 680,3 ms | 0 / 210 |                 502,4 MiB |
+
+První pracovník skončil po převzetí úlohy. Do uvolnění úlohy uplynulo 30,408 s. Po restartu přes API čekal druhý pokus 321 ms na převzetí. Výpočet včetně režie trval 37,344 s při limitu řešiče 30 s. Úloha skončila úplným výsledkem. Maximum RSS potomků činilo 485,3 MiB. Hodnoty RSS jsou kumulativní maxima. S během pracovníka se překrylo všech 126 čtení, 42 zápisů docházky a 42 odevzdání. Test porovnal každý rozvrh s očekávanými hodinami v publikované verzi. V databázi zkontroloval přesné vazby žáků na hodiny a úkoly, minuty zpoždění a čísla pokusů.
+
+Měření proběhlo na Apple M2 s osmi jádry a 8 GiB paměti. Docker měl 4 CPU a 3 043 840 000 bajtů paměti. Použité obrazy byly PostgreSQL 16.16 (`f2f98726820d`) a Redis 7.4.12 (`8da19c7399dc`). Časy nezahrnují fyzickou síť a klientská zařízení. Jde o jeden běh každé varianty. Provozovatel ověří přijatelnou odezvu s vybavením pilotní školy.
+
+Obě měření spusťte na prázdných jednorázových službách v `TEST_POSTGRES_URL` a `TEST_REDIS_URL` s vypnutým skutečným doručováním. U N06 lze zkrátit zkoušku nastavením `BOD_BENCHMARK_CLASSES` na 3 nebo 12. Výchozí hodnota je 42.
+
+```sh
+python -m pytest --no-cov -q -s tests/api/modules/timetable/benchmark_generation.py -k 'expanded and 42'
+python -m pytest --no-cov -q -s tests/api/modules/timetable/benchmark_school_start.py
+```
+
+### Úplné ověření backendu 30. 12. 2026
+
+Na revizi `14557786` s Pythonem 3.12.2 prošlo 1 165 testů API. Místní sada bez PostgreSQL a Redisu měla 1 052 úspěšných testů a pokrytí 80,85 % (43 188 příkazů, z toho 8 272 nepokrytých). Samostatná integrační sada na PostgreSQL 16 a Redisu 7 měla 113 úspěšných testů a běžela bez měření pokrytí. Obě sady uvedly po třech varováních. Místní varování se týkala budoucí změny podpory httpx v TestClientu. Prošlo také všech 52 testů nasazení. Žádná ze tří sad nepřeskočila žádný test.
+
+Při jednom dřívějším souběhu se zátěžovým měřením na stejné databázi vrátilo založení školního roku během přípravy K24 chybu HTTP 503. Příčina se nepotvrdila. Samostatné opakování i závěrečná integrační sada prošly. Pro opakování měření použijte oddělené databáze.
+
+Prošly kontrola backendového schématu OpenAPI, Ruff včetně formátování nad 11 změněnými soubory Pythonu a mypy nad 526 soubory. K08 rozšiřuje odpověď API, aktualizované schéma je v `apps/api/schema/openapi.json`. Webový klient zůstal mimo rozsah změn. Žádná z úprav nevyžaduje migraci databáze.
