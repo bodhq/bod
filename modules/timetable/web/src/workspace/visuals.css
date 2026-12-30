@@ -3,7 +3,7 @@
     .responsive-navigation-links:has(> .nav-list[data-orientation="horizontal"]) {
     inline-size: fit-content;
     max-inline-size: 100%;
-    padding: var(--menu-inset);
+    padding: var(--track-inset);
     border-radius: var(--radius-track);
     background: var(--surface-elevated);
     box-shadow: var(--surface-outline);

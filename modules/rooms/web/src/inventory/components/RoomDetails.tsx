@@ -1,3 +1,4 @@
+import type { Period } from "../../availability/components/RoomPeriod";
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import {
@@ -34,7 +35,7 @@ type Model = Pick<
   | "locationFor"
 >;
 
-export function RoomDetails({ model }: { model: Model }) {
+export function RoomDetails({ model, initialPeriod }: { model: Model; initialPeriod?: Period }) {
   const { t } = useTranslation("rooms");
   const [layoutOpen, setLayoutOpen] = useState(false);
   const refresh = useWorkspaceRefresh();
@@ -45,7 +46,6 @@ export function RoomDetails({ model }: { model: Model }) {
     <section className="ui-stack">
       <div className="ui-detail-heading">
         <ValueGroup>
-          <ValueText kind="code">{String(selected.code)}</ValueText>
           <ValueText kind="room">{typeName(selected.room_type_code)}</ValueText>
           <ValueText kind="group">
             {t("room.capacity", { count: Number(selected.capacity) })}
@@ -125,7 +125,7 @@ export function RoomDetails({ model }: { model: Model }) {
         <RoomAssignments key={String(selected.id)} room={selected} groups />
       ) : (
         <ContentColumns layout="paired" key={String(selected.id)}>
-          <RoomCheck room={selected} />
+          <RoomCheck room={selected} initialPeriod={initialPeriod} />
           <RoomAssignments room={selected} />
         </ContentColumns>
       )}

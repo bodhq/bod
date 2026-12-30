@@ -46,6 +46,8 @@ export const cs = {
   purpose: "Účel rezervace",
   unverified: "Dostupnost není plně ověřena",
   cancelHint: "{{purpose}}, {{resource}}, {{date}}. Zrušením se kapacita uvolní pro ostatní.",
+  scheduleHint: "Vyberte termín a otevřete podrobnosti rezervace.",
+  catalogHint: "Přehled učeben a vybavení dostupných k rezervaci.",
   pageTitle: "Rezervace",
   status: "Stav",
 } as const;
@@ -95,6 +97,8 @@ export const en = {
   purpose: "Purpose",
   unverified: "Availability is not fully verified",
   cancelHint: "{{purpose}}, {{resource}}, {{date}}. Cancelling frees capacity for others.",
+  scheduleHint: "Select a date and open a booking for details.",
+  catalogHint: "Browse rooms and equipment available for booking.",
   pageTitle: "Reservations",
   status: "Status",
 } satisfies MessageShape<typeof cs>;

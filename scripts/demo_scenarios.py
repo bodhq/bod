@@ -179,6 +179,18 @@ def populate(school):
                     publish(key, author, "grading/grades", grade)
         print(f"{name}  Úkoly, formuláře, komunikace, kalendář a známky", flush=True)
 
+    for i in (0, 3):
+        room = school.objects[f"room:{i}"]
+        post(
+            f"resource:room:{i}",
+            admin,
+            "reservations/resources",
+            kind="room",
+            room_id=room["id"],
+            name=f"{room['code']} – {room['name']}",
+            capacity=1,
+        )
+
     for i, title in enumerate(
         ("Školní tablety", "Dataprojektor", "Robotické stavebnice")
     ):

@@ -18,6 +18,7 @@ import {
   monthRange,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   RowActions,
@@ -180,28 +181,28 @@ export function ReservationSchedule({
   );
   return (
     <Panel stack>
-      <PanelHeader
-        variant="page"
-        title={title}
+      <PanelHeader variant="page" title={title} description={t("scheduleHint")} />
+      <PanelToolbar
         actions={
           can("reservations.use") && (
             <CreateButton onClick={() => book(selected)}>{t("newReservation")}</CreateButton>
           )
         }
-      />
-      <ChoiceGroup
-        variant="filter"
-        layout="grid"
-        label={t("period")}
-        value={monthly ? "month" : "all"}
-        onChange={(value) => {
-          setMode(value);
-        }}
-        options={[
-          { value: "month", label: t("calendar") },
-          { value: "all", label: t("fullList") },
-        ]}
-      />
+      >
+        <ChoiceGroup
+          variant="filter"
+          layout="grid"
+          label={t("period")}
+          value={monthly ? "month" : "all"}
+          onChange={(value) => {
+            setMode(value);
+          }}
+          options={[
+            { value: "month", label: t("calendar") },
+            { value: "all", label: t("fullList") },
+          ]}
+        />
+      </PanelToolbar>
       {actions.isError && <ErrorState error={actions.error} />}
       {monthly ? (
         <AgendaMonth

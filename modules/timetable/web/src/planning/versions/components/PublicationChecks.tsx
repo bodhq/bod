@@ -13,6 +13,7 @@ import {
   NavigationLink,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   rowLabel,
   SupportingText,
@@ -390,70 +391,70 @@ export function PublicationChecks({
             )
           ) : complete && !historical && !hasDiagnostics && model.publicationReady ? (
             t("review.clear")
-          ) : undefined
-        }
-        actions={
-          <>
-            {published && from && model.can("timetable.read") && (
-              <NavigationLink href={`/app/timetable?view=schedule&den=${encodeURIComponent(from)}`}>
-                {t("review.openWeek")}
-              </NavigationLink>
-            )}
-            {!dismissible && onEdit && (
-              <BackButton iconOnly label={t("studio.backToTimetable")} onClick={onEdit} />
-            )}
-            {needsPeriod && model.writable && (
-              <Button onClick={() => model.setEditingVersion(true)}>
-                {t("publication.setPeriod")}
-              </Button>
-            )}
-            {!needsPeriod &&
-              !dismissible &&
-              !overlap &&
-              complete &&
-              model.publicationReady &&
-              model.writable &&
-              model.can("timetable.publish") && (
-                <Button onClick={model.publish}>{t("studio.publish")}</Button>
-              )}
-            {!needsPeriod && complete && overlap && model.writable && (
-              <Button variant="secondary" onClick={() => model.setEditingVersion(true)}>
-                {t("studio.versionSettings")}
-              </Button>
-            )}
-            {!needsPeriod &&
-              model.can("timetable.publish") &&
-              model.writable &&
-              model.data.overview &&
-              complete &&
-              overlap && <ReplacePublishedButton overview={model.data.overview} />}
-            <NavigationButton
-              size="icon"
-              title={t("review.repeat")}
-              aria-label={t("review.repeat")}
-              disabled={!model.canDiagnose || diagnostics.isFetching}
-              onClick={() => {
-                if (model.canDiagnose) {
-                  setView("");
-                  void model.check();
-                }
-              }}
-            >
-              <RefreshCw size={18} aria-hidden="true" />
-            </NavigationButton>
-            {dismissible && (
-              <NavigationButton
-                size="icon"
-                title={t("review.close")}
-                aria-label={t("review.close")}
-                onClick={() => model.setShowChecks(false)}
-              >
-                <X size={18} aria-hidden="true" />
-              </NavigationButton>
-            )}
-          </>
+          ) : dismissible ? undefined : (
+            t("publication.checkHint")
+          )
         }
       />
+      <PanelToolbar>
+        {published && from && model.can("timetable.read") && (
+          <NavigationLink href={`/app/timetable?view=schedule&den=${encodeURIComponent(from)}`}>
+            {t("review.openWeek")}
+          </NavigationLink>
+        )}
+        {!dismissible && onEdit && (
+          <BackButton iconOnly label={t("studio.backToTimetable")} onClick={onEdit} />
+        )}
+        {needsPeriod && model.writable && (
+          <Button onClick={() => model.setEditingVersion(true)}>
+            {t("publication.setPeriod")}
+          </Button>
+        )}
+        {!needsPeriod &&
+          !dismissible &&
+          !overlap &&
+          complete &&
+          model.publicationReady &&
+          model.writable &&
+          model.can("timetable.publish") && (
+            <Button onClick={model.publish}>{t("studio.publish")}</Button>
+          )}
+        {!needsPeriod && complete && overlap && model.writable && (
+          <Button variant="secondary" onClick={() => model.setEditingVersion(true)}>
+            {t("studio.versionSettings")}
+          </Button>
+        )}
+        {!needsPeriod &&
+          model.can("timetable.publish") &&
+          model.writable &&
+          model.data.overview &&
+          complete &&
+          overlap && <ReplacePublishedButton overview={model.data.overview} />}
+        <NavigationButton
+          size="icon"
+          title={t("review.repeat")}
+          aria-label={t("review.repeat")}
+          disabled={!model.canDiagnose || diagnostics.isFetching}
+          onClick={() => {
+            if (model.canDiagnose) {
+              setView("");
+              void model.check();
+            }
+          }}
+        >
+          <RefreshCw size={18} aria-hidden="true" />
+        </NavigationButton>
+        {dismissible && (
+          <NavigationButton
+            size="icon"
+            title={t("review.close")}
+            aria-label={t("review.close")}
+            onClick={() => model.setShowChecks(false)}
+          >
+            <X size={18} aria-hidden="true" />
+          </NavigationButton>
+        )}
+      </PanelToolbar>
       {!dismissible && !historical && from && !needsPeriod && (
         <Panel surface="card" stack="compact">
           <ValueGroup>

@@ -549,7 +549,11 @@ export function TimetableAnalysis({
   );
   return embedded ? (
     <Panel stack>
-      <PanelHeader variant="page" title={t("analysis.open")} />
+      <PanelHeader
+        variant="page"
+        title={t("analysis.open")}
+        description={t("analysis.description")}
+      />
       {content}
     </Panel>
   ) : (

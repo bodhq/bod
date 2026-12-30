@@ -99,27 +99,12 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
       <Panel stack="compact">
         <PanelHeader
           variant="page"
-          actions={
-            !locked &&
-            year && (
-              <>
-                {agenda.supported && (
-                  <Button
-                    variant="secondary"
-                    disabled={pending}
-                    onClick={() => setAddingDaysOff("auto")}
-                  >
-                    {moduleI18n.t("timetable:month.holidays")}
-                  </Button>
-                )}
-                <CreateButton disabled={pending} onClick={() => setAddingDaysOff("manual")}>
-                  {moduleI18n.t("timetable:daysOff.title")}
-                </CreateButton>
-              </>
-            )
-          }
           title={moduleI18n.t("timetable:planner.step.calendar")}
-          description={!locked && moduleI18n.t("timetable:month.edit")}
+          description={
+            locked
+              ? moduleI18n.t("timetable:planner.calendarHint")
+              : moduleI18n.t("timetable:month.edit")
+          }
         />
         <div className="month-layout">
           <div className="ui-stack" data-compact="true">
@@ -152,6 +137,22 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
                   <ChevronRight size={18} aria-hidden="true" />
                 </NavigationButton>
               </div>
+              {!locked && year && (
+                <>
+                  {agenda.supported && (
+                    <Button
+                      variant="secondary"
+                      disabled={pending}
+                      onClick={() => setAddingDaysOff("auto")}
+                    >
+                      {moduleI18n.t("timetable:month.holidays")}
+                    </Button>
+                  )}
+                  <CreateButton disabled={pending} onClick={() => setAddingDaysOff("manual")}>
+                    {moduleI18n.t("timetable:daysOff.title")}
+                  </CreateButton>
+                </>
+              )}
               {!locked && calendarAction && (
                 <Button
                   variant="secondary"

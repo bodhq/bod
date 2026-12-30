@@ -12,6 +12,13 @@
     min-width: 0;
   }
 
+  /* Tři stavy s počty se na telefonu neskládají do dvou nestejných řádků. */
+  @container segments (width < 23rem) {
+    .route-destinations .ui-choice-group[data-layout="wrap"] > .ui-choice {
+      min-inline-size: 100%;
+    }
+  }
+
   .route-identity {
     display: grid;
     width: 100%;
@@ -50,7 +57,7 @@
 
   .route-line {
     display: flex;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     width: 100%;
     align-items: center;
     justify-content: space-between;

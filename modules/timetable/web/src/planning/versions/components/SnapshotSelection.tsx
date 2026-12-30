@@ -10,6 +10,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   Select,
   schoolTimeZone,
   standaloneLabel,
@@ -124,8 +125,10 @@ export function SnapshotSelection({
                     })
                   : undefined
               }
-              actions={!m.currentBefore && capture(m.a.data.length ? "after" : "before")}
             />
+            <PanelToolbar>
+              {!m.currentBefore && capture(m.a.data.length ? "after" : "before")}
+            </PanelToolbar>
             <ValueText>
               {t(
                 !can("timetable.edit")
@@ -142,10 +145,10 @@ export function SnapshotSelection({
       ) : (
         <>
           {same && (
-            <PanelHeader
-              title={m.aOverview.data?.version.name ?? t("snapshots.same")}
-              actions={capture("after")}
-            />
+            <>
+              <PanelHeader title={m.aOverview.data?.version.name ?? t("snapshots.same")} />
+              <PanelToolbar>{capture("after")}</PanelToolbar>
+            </>
           )}
           <ContentColumns layout="paired">
             {(

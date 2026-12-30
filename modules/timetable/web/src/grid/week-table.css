@@ -139,7 +139,7 @@
   }
 
   .timetable-grid td > .timetable-cell-content:has(.timetable-lesson) {
-    margin-inline: calc(var(--menu-inset) / 2);
+    margin-inline: calc(var(--track-inset) / 2);
   }
 
   .timetable-grid td[data-continued] > .timetable-cell-content:has(.timetable-lesson) {

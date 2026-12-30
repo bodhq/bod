@@ -18,6 +18,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordDialog,
   type Row,
   SaveBar,
@@ -189,6 +190,27 @@ export function TeachingLoads({
     groups: new Set(rows.map((row) => row.group_id)).size,
     teachers: new Set(rows.map((row) => row.teacher_id)).size,
   });
+  const actions = (
+    <>
+      {editable && !!weeks.length && !!assignments.length && (
+        <Button
+          variant="secondary"
+          disabled={!!drafts.count || !rows.length}
+          onClick={() => setBatchPlan(planId)}
+        >
+          {t("workload.batch")}
+        </Button>
+      )}
+      {editable && groupsAvailable && (assignments.length > 0 || filtered) ? (
+        <CreateButton onClick={() => setEditor({})}>{t("loads.add")}</CreateButton>
+      ) : undefined}
+      <NavigationButton size="default" aria-haspopup="dialog" onClick={() => toggleTools(true)}>
+        <Settings2 size={16} aria-hidden="true" />
+        {t("loads.tools")}
+      </NavigationButton>
+    </>
+  );
+
   return (
     <Panel stack="compact">
       {overlay}
@@ -196,30 +218,6 @@ export function TeachingLoads({
         variant="page"
         title={t("loads.title")}
         description={assignments.length ? summary : t("loads.description")}
-        actions={
-          <>
-            <NavigationButton
-              size="default"
-              aria-haspopup="dialog"
-              onClick={() => toggleTools(true)}
-            >
-              <Settings2 size={16} aria-hidden="true" />
-              {t("loads.tools")}
-            </NavigationButton>
-            {editable && !!weeks.length && !!assignments.length && (
-              <Button
-                variant="secondary"
-                disabled={!!drafts.count || !rows.length}
-                onClick={() => setBatchPlan(planId)}
-              >
-                {t("workload.batch")}
-              </Button>
-            )}
-            {editable && groupsAvailable && (assignments.length > 0 || filtered) ? (
-              <CreateButton onClick={() => setEditor({})}>{t("loads.add")}</CreateButton>
-            ) : undefined}
-          </>
-        }
       />
       {focused ? (
         <ValueText emphasis tone="info">
@@ -255,10 +253,16 @@ export function TeachingLoads({
           </Stack>
         </Dialog>
       )}
-      {!focused && (assignments.length > 0 || filtered) && <TeachingLoadFilters model={model} />}
-      {focused && (
-        <ClearFiltersButton onClick={clearFilters}>{t("loads.showAll")}</ClearFiltersButton>
+      {!focused && (assignments.length > 0 || filtered) ? (
+        <TeachingLoadFilters model={model} actions={actions} />
+      ) : (
+        <PanelToolbar actions={actions}>
+          {focused && (
+            <ClearFiltersButton onClick={clearFilters}>{t("loads.showAll")}</ClearFiltersButton>
+          )}
+        </PanelToolbar>
       )}
+
       {!weeks.length && <ValueText tone="warning">{t("loads.noWeeks")}</ValueText>}
       {!groupsAvailable && !!assignments.length && (
         <ValueText tone="warning">{t("planner.groupsUnavailable")}</ValueText>

@@ -150,14 +150,14 @@ export function ReservationsView() {
               )
             }
             getKey={(item) => item.id}
-            className="booking-catalog"
+            className="ui-catalog booking-catalog"
           >
             {(item) =>
               item.status === "loading" ? (
                 <PendingResource />
               ) : (
                 <li>
-                  <Panel className="booking-resource">
+                  <Panel surface="card" className="booking-resource">
                     <PanelHeader
                       level="h3"
                       title={item.data.name}

@@ -14,13 +14,14 @@ import {
   workspaceKey,
 } from "@bod/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { getSchoolReadiness } from "../../analysis/api";
 import { versionQueries } from "../../versions/queries";
 import { generationApi } from "../api";
+import { GenerationConfirmation } from "../components/GenerationConfirmation";
 import { generationInputProblems } from "../inputs";
 import { generationImpact, generationReviewState, generationRisks } from "../review";
 import { generationActive } from "../status";
@@ -100,14 +101,20 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
   );
   const weekTotals = model.weeks.map((week) => {
     const rows = workloads.filter((row) => row.cycle_week_id === week.id);
+    const known =
+      rows.length === selectedCount && rows.every((row) => row.required_periods != null);
     return {
       id: String(week.id),
+      remaining: known
+        ? rows.reduce(
+            (total, row) =>
+              total + Math.max(0, (row.required_periods ?? 0) - row.scheduled_periods),
+            0,
+          )
+        : null,
       code: String(week.code),
       placed: rows.reduce((total, row) => total + row.scheduled_periods, 0),
-      required:
-        rows.length === selectedCount && rows.every((row) => row.required_periods != null)
-          ? rows.reduce((total, row) => total + (row.required_periods ?? 0), 0)
-          : null,
+      required: known ? rows.reduce((total, row) => total + (row.required_periods ?? 0), 0) : null,
     };
   });
   const readiness = useQuery({
@@ -368,13 +375,14 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         const key = `analysis.${code}`;
         return key in analysisCs ? t(key as "analysis.otherFinding") : t("analysis.otherFinding");
       });
+      const missingRooms = acceptance?.quality_history?.at(-1)?.missing_rooms ?? 0;
       confirm({
         title: t("generator.accept"),
-        description: t("generator.acceptDescription", {
-          impact: t("generator.acceptImpact", {
-            version: String(model.version.name ?? ""),
-            ...impact,
-          }),
+        description: t("generator.targetDraft", { version: String(model.version.name ?? "") }),
+        details: createElement(GenerationConfirmation, {
+          impact,
+          missingRooms,
+          warning: unknown,
           conditions:
             unknown && riskNames.length
               ? t("generator.acceptRiskConditions", { risks: riskNames.join(", ") })
@@ -386,7 +394,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
                       : "generator.acceptHint",
                 ),
         }),
-        tone: unknown ? "warning" : undefined,
+        tone: unknown || missingRooms > 0 ? "warning" : undefined,
         confirmLabel: t("generator.accept"),
         onConfirm: send,
       });

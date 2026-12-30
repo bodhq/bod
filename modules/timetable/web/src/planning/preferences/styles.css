@@ -55,7 +55,7 @@
 
 .planner-rule-visual {
   display: grid;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   min-inline-size: 0;
 }
 
@@ -113,7 +113,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   min-inline-size: 0;
 }
 

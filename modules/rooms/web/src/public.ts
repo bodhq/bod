@@ -11,6 +11,7 @@ declare module "@bod/core" {
 
 export interface RoomBookingProps {
   available: boolean;
+  showUnavailableReason?: boolean;
   interval: { starts_at: string; ends_at: string } | null;
   onSaved: () => void;
   children: (action?: (roomId: string) => ReactNode) => ReactNode;

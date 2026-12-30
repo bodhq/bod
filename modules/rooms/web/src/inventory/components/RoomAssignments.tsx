@@ -12,6 +12,7 @@ import {
   localInstant,
   Panel,
   PanelHeader,
+  PanelToolbar,
   patchRow,
   RecordDialog,
   RowActions,
@@ -137,8 +138,8 @@ export function RoomAssignments({ room, groups = false }: { room: Row; groups?: 
       <PanelHeader
         icon={groups ? <Users aria-hidden="true" /> : <CalendarOff aria-hidden="true" />}
         title={t(groups ? "detail.groups" : "check.blocks")}
-        actions={entries.length ? add : undefined}
       />
+      <PanelToolbar>{entries.length ? add : undefined}</PanelToolbar>
       {query.isLoading ? (
         <LoadingState />
       ) : query.isError ? (

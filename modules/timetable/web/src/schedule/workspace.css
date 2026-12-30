@@ -180,7 +180,7 @@
   .schedule-validity {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--bod-space-1) var(--bod-space-3);
+    gap: var(--bod-space-1) var(--group-gap);
     flex-basis: 100%;
     overflow-wrap: anywhere;
   }
@@ -201,7 +201,7 @@
 
   .schedule-next-day.ui-navigation-button {
     text-align: start;
-    gap: var(--bod-space-4);
+    gap: var(--content-gap);
   }
 
   .schedule-next-day > span {

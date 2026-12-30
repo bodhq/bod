@@ -20,10 +20,8 @@ import {
   textMatcher,
   useConfirm,
   useTranslation,
-  ValueGroup,
-  ValueText,
 } from "@bod/core";
-import { Download, Plus, Settings2, Undo2, Upload, X } from "lucide-react";
+import { Download, Plus, SearchX, Settings2, Undo2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -57,18 +55,26 @@ export function SchoolPlanEditor({
   const { plan } = setup;
   const disabled = setup.save.submittedAt > 0;
   const locations = planLocations(plan);
-  const unplaced = rooms.filter((room) => !locations.has(room.id));
-  const matchesRoom = textMatcher(search);
-  const matches = unplaced.filter((room) => matchesRoom(room.code, room.name));
-  const visible = matches.slice(0, limit);
+  const needle = search.trim();
+  const matchesRoom = textMatcher(needle);
+  const filtered = needle ? rooms.filter((room) => matchesRoom(room.code, room.name)) : rooms;
+  const matchingIds = new Set(filtered.map((room) => room.id));
+  const hiddenCount = selected.filter((id) => !matchingIds.has(id)).length;
+  const matches = filtered.filter((room) => !locations.has(room.id));
+  const showPlan = !needle || selected.length > 0 || filtered.length > matches.length;
+  const selectedIds = new Set(selected);
+  const visible = matches.filter((room, index) => index < limit || selectedIds.has(room.id));
   const select = (id: string) =>
     setSelected((previous) =>
       previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
     );
+  const changesFloor = (ids: string[], floorId: string | null) =>
+    ids.some((id) => (locations.get(id)?.floor.id ?? null) !== floorId);
   const move = (floorId: string | null, draggedId?: string) => {
     if (disabled) return;
     const ids = draggedId && !selected.includes(draggedId) ? [draggedId] : selected;
-    if (!ids.length || ids.some((id) => !rooms.some((room) => room.id === id))) return;
+    if (!changesFloor(ids, floorId) || ids.some((id) => !rooms.some((room) => room.id === id)))
+      return;
     setup.changePlan(placeRooms(plan, ids, floorId));
     setSelected([]);
     setDestination("");
@@ -129,7 +135,13 @@ export function SchoolPlanEditor({
         <div className="page-actions">
           {selected.length > 0 && view !== "links" ? (
             <>
-              <Button disabled={disabled} onClick={() => setPlacing(true)}>
+              <Button
+                disabled={disabled}
+                onClick={() => {
+                  setDestination("");
+                  setPlacing(true);
+                }}
+              >
                 {t("plan.openPlacement", { count: selected.length })}
               </Button>
               <NavigationButton
@@ -170,7 +182,10 @@ export function SchoolPlanEditor({
           <NavigationButton
             aria-label={t("plan.options")}
             title={t("plan.options")}
-            onClick={() => setOptionsOpen(true)}
+            onClick={() => {
+              setError("");
+              setOptionsOpen(true);
+            }}
           >
             <Settings2 aria-hidden="true" />
           </NavigationButton>
@@ -180,9 +195,15 @@ export function SchoolPlanEditor({
         createPortal(
           <Dialog open title={t("plan.placeTitle")} onClose={() => setPlacing(false)}>
             <section className="ui-stack" aria-label={t("plan.selection")}>
-              <ValueGroup>
-                <ValueText>{t("plan.selectedCount", { count: selected.length })}</ValueText>
-              </ValueGroup>
+              <DetailSection title={t("plan.selectedCount", { count: selected.length })}>
+                <ul className="school-plan-selection">
+                  {rooms
+                    .filter((room) => selectedIds.has(room.id))
+                    .map((room) => (
+                      <li key={room.id}>{room.code}</li>
+                    ))}
+                </ul>
+              </DetailSection>
               <Stack>
                 <Select
                   searchable
@@ -193,31 +214,36 @@ export function SchoolPlanEditor({
                 >
                   <option value="">{t("plan.chooseFloor")}</option>
                   {plan.buildings.flatMap((building) =>
-                    building.floors.map((floor) => (
-                      <option data-category={building.name} key={floor.id} value={floor.id}>
-                        {t("plan.floorLocation", { building: building.name, floor: floor.name })}
-                      </option>
-                    )),
+                    building.floors
+                      .filter((floor) => changesFloor(selected, floor.id))
+                      .map((floor) => (
+                        <option data-category={building.name} key={floor.id} value={floor.id}>
+                          {t("plan.floorLocation", { building: building.name, floor: floor.name })}
+                        </option>
+                      )),
                   )}
-                  <option value="unplaced">{t("plan.unplace")}</option>
+                  {changesFloor(selected, null) && (
+                    <option value="unplaced">{t("plan.unplace")}</option>
+                  )}
                 </Select>
               </Stack>
               <DialogActions>
-                <CancelButton onClick={() => setPlacing(false)}>
-                  {coreT("common.cancel")}
-                </CancelButton>
-                <Button
-                  disabled={disabled || !destination}
-                  onClick={() => move(destination === "unplaced" ? null : destination)}
-                >
-                  {t("plan.applyPlacement")}
-                </Button>
+                <div className="page-actions">
+                  <CancelButton onClick={() => setPlacing(false)}>
+                    {coreT("common.cancel")}
+                  </CancelButton>
+                  <Button
+                    disabled={disabled || !destination}
+                    onClick={() => move(destination === "unplaced" ? null : destination)}
+                  >
+                    {t("plan.applyPlacement")}
+                  </Button>
+                </div>
               </DialogActions>
             </section>
           </Dialog>,
           document.body,
         )}
-      {error && <ErrorState title={t("plan.importFailed")} message={error} />}
       {setup.localNotice && <p role="status">{setup.localNotice}</p>}
       {view === "links" ? (
         <BuildingLinks
@@ -230,14 +256,33 @@ export function SchoolPlanEditor({
         <EmptyState title={t("plan.emptyTitle")} description={t("plan.emptyHint")} />
       ) : (
         <>
-          {unplaced.length > 0 && (
-            <DetailSection title={t("plan.unplacedCount", { count: unplaced.length })}>
+          {needle && (
+            <div className="school-plan-results">
+              <span role="status">
+                {filtered.length
+                  ? t("plan.foundCount", { count: filtered.length })
+                  : t("overview.noMatch")}
+                {hiddenCount > 0 && (
+                  <strong>{t("plan.hiddenCount", { count: hiddenCount })}</strong>
+                )}
+              </span>
+              <NavigationButton
+                aria-label={t("plan.clearSearch")}
+                title={t("plan.clearSearch")}
+                onClick={() => setSearch("")}
+              >
+                <SearchX aria-hidden="true" />
+              </NavigationButton>
+            </div>
+          )}
+          {matches.length > 0 && (
+            <DetailSection title={t("plan.unplacedCount", { count: matches.length })}>
               <Stack>
                 <p>{t("plan.assignHint")}</p>
                 <NavigationButton
                   size="default"
                   aria-label={t("plan.selectMatches")}
-                  disabled={disabled || !matches.length}
+                  disabled={disabled}
                   onClick={() =>
                     setSelected((previous) => [
                       ...new Set([...previous, ...matches.map((room) => room.id)]),
@@ -261,21 +306,20 @@ export function SchoolPlanEditor({
                     />
                   ))}
                 </div>
-                {!matches.length && <p>{t("plan.noMatches")}</p>}
                 <LoadMore
-                  loaded={limit}
-                  hasMore={limit < matches.length}
-                  onLoad={() => setLimit(limit + 12)}
+                  loaded={visible.length}
+                  hasMore={visible.length < matches.length}
+                  onLoad={() => setLimit(visible.length + 12)}
                 />
               </Stack>
             </DetailSection>
           )}
-          {view === "list" ? (
+          {!showPlan ? null : view === "list" ? (
             <SchoolPlanList
               plan={plan}
-              rooms={rooms}
+              rooms={filtered}
               selected={selected}
-              search={search}
+              search={needle}
               disabled={disabled}
               onSelect={select}
               onMove={move}
@@ -287,8 +331,9 @@ export function SchoolPlanEditor({
               <SchoolCanvas
                 plan={plan}
                 rooms={rooms}
+                matchingIds={matchingIds}
                 selected={selected}
-                search={search}
+                search={needle}
                 disabled={disabled}
                 onSelect={select}
                 onMove={move}
@@ -310,8 +355,15 @@ export function SchoolPlanEditor({
             setup.importPlan(await chosen.text());
             setError("");
             setSelected([]);
+            setDestination("");
+            setSearch("");
+            setOptionsOpen(false);
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : t("plan.invalidFile"));
+            setError(
+              cause instanceof Error && cause.name === "Error"
+                ? cause.message
+                : t("plan.invalidFile"),
+            );
           }
         }}
       />
@@ -337,6 +389,7 @@ export function SchoolPlanEditor({
                   {t("plan.import")}
                 </Button>
               </div>
+              {error && <ErrorState title={t("plan.importFailed")} message={error} />}
               <p>{t("plan.storageHint")}</p>
             </Stack>
           </Dialog>,

@@ -57,6 +57,31 @@ function footprint(room: Row, floor: Floor) {
   };
 }
 
+export function RoomIdentity({ room, name }: { room: Row; name: string }) {
+  const { t } = useTranslation("rooms");
+  const seats = t("room.capacity", { count: Number(room.capacity) });
+  return (
+    <>
+      <span className="room-identity">
+        <strong>{String(room.code)}</strong>
+        {name && <span>{name}</span>}
+        {room.is_active === false && (
+          <Badge kind="status" tone="neutral">
+            {t("directory.inactive")}
+          </Badge>
+        )}
+      </span>
+      <Tooltip label={seats}>
+        <span className="room-seats">
+          <Users size={16} aria-hidden="true" />
+          {String(room.capacity)}
+        </span>
+      </Tooltip>
+      <ChevronRight size={16} aria-hidden="true" />
+    </>
+  );
+}
+
 function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
   const { t } = useTranslation("rooms");
   const [highlight, setHighlight] = useState<Row | null>(null);
@@ -111,30 +136,14 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
         )}
         <ul className="room-directory">
           {floor.matches.map((room) => {
-            const code = String(room.code);
             const result = model.results?.get(String(room.id));
             const name = String(room.name || model.typeName(room.room_type_code));
             const seats = t("room.capacity", { count: Number(room.capacity) });
-            const inactive = room.is_active === false;
+
             return (
               <li key={String(room.id)} data-highlight={highlight === room || undefined}>
                 <NavigationButton size="default" aria-description={seats} {...events(room)}>
-                  <span className="room-identity">
-                    <strong>{code}</strong>
-                    <span>{name}</span>
-                    {inactive && (
-                      <Badge kind="status" tone="neutral">
-                        {t("directory.inactive")}
-                      </Badge>
-                    )}
-                  </span>
-                  <Tooltip label={seats}>
-                    <span className="room-seats">
-                      <Users size={16} aria-hidden="true" />
-                      {String(room.capacity)}
-                    </span>
-                  </Tooltip>
-                  <ChevronRight size={16} aria-hidden="true" />
+                  <RoomIdentity room={room} name={name} />
                 </NavigationButton>
                 {result && (
                   <div className="room-slot">
@@ -179,7 +188,7 @@ export function RoomList({ model }: { model: Model }) {
   return (
     <Stack>
       {model.directory.map((area) => (
-        <Panel className="room-building" key={area.id}>
+        <Panel surface="card" className="room-building" key={area.id}>
           <PanelHeader
             title={area.name}
             icon={area.code ? <Building2 aria-hidden="true" /> : <DoorOpen aria-hidden="true" />}

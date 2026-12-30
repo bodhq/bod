@@ -16,11 +16,12 @@ import {
   SupportingText,
   useSchoolClock,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { Activity } from "lucide-react";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
-import { comparisonIssue } from "../review";
+import { comparisonIssue, generationRisks } from "../review";
 import { generationActive, generationStatus } from "../status";
 import "./progress.css";
 import { QualityHistory } from "./QualityHistory";
@@ -28,6 +29,47 @@ import { QualityHistory } from "./QualityHistory";
 type Label = {
   [K in keyof typeof analysisCs]: (typeof analysisCs)[K] extends `${string}{{${string}` ? never : K;
 }[keyof typeof analysisCs];
+
+function rankedPenalties(result: GenerationResult) {
+  const totals = new Map<string, number>();
+  for (const component of result.score_breakdown)
+    totals.set(component.code, (totals.get(component.code) ?? 0) + component.penalty);
+  return [...totals]
+    .map(([code, penalty]) => ({ code, penalty }))
+    .filter((row) => row.penalty > 0)
+    .sort((a, b) => b.penalty - a.penalty);
+}
+
+export function ProposalAdvice({ result }: { result: GenerationResult }) {
+  const { t } = useTranslation("timetable");
+  if (!result.complete) return null;
+  const missing = result.quality_history?.at(-1)?.missing_rooms;
+  const issues = [...(result.issues ?? []), ...(result.acceptance_warnings ?? [])];
+  const risks = generationRisks(issues);
+  if (missing || issues.some((issue) => issue.code === "room_missing"))
+    return <SupportingText tone="warning">{t("generator.reviewRoomsFirst")}</SupportingText>;
+  if (
+    !result.verification_complete ||
+    result.confirmation_required ||
+    risks.errors.length > 0 ||
+    risks.unknown.length > 0
+  )
+    return <SupportingText tone="warning">{t("generator.reviewFirst")}</SupportingText>;
+  if (result.soft_penalty === 0)
+    return <SupportingText>{t("generator.reviewZero")}</SupportingText>;
+  const driver = rankedPenalties(result)[0];
+  const key = `analysis.${driver?.code}`;
+  return (
+    <Stack spacing="label">
+      {driver && key in analysisCs && (
+        <strong>{t("generator.reviewDriver", { rule: t(key as Label) })}</strong>
+      )}
+      <SupportingText>
+        {t(result.optimality_proven ? "generator.reviewOptimal" : "generator.reviewTradeoff")}
+      </SupportingText>
+    </Stack>
+  );
+}
 
 export function GenerationDiagnostics({
   result,
@@ -43,13 +85,7 @@ export function GenerationDiagnostics({
     maximumFractionDigits: 1,
   });
   const stats = result.search_statistics;
-  const totals = new Map<string, number>();
-  for (const component of result.score_breakdown)
-    totals.set(component.code, (totals.get(component.code) ?? 0) + component.penalty);
-  const rows = [...totals]
-    .map(([code, penalty]) => ({ code, penalty }))
-    .filter((row) => row.penalty > 0)
-    .sort((a, b) => b.penalty - a.penalty);
+  const rows = rankedPenalties(result);
   return (
     <Stack>
       <DetailList
@@ -180,7 +216,8 @@ export function GenerationProgress({
   run,
   result,
   changes,
-}: ProgressProps & { changes?: GenerationPlacementChanges | null }) {
+  stale = false,
+}: ProgressProps & { stale?: boolean; changes?: GenerationPlacementChanges | null }) {
   const { t } = useTranslation("timetable");
   const active = generationActive(run);
   const history = result?.quality_history ?? [];
@@ -210,20 +247,22 @@ export function GenerationProgress({
             now={run.finished_at ? Date.parse(run.finished_at) : null}
           />
         )}
-        {points.length > 0 && <QualityHistory points={points} active={active} />}
+        {points.length > 1 && <QualityHistory points={points} active={active} />}
       </div>
-      {active && result?.complete && (changes || !result.verification_complete) && (
+      {!stale &&
+        !run.accepted_at &&
+        !(active && run.cancel_requested) &&
+        result?.complete &&
+        ((run.status === "running" &&
+          !result.blocking_reasons?.some((reason) => reason !== "run_not_succeeded")) ||
+          (!active && result.can_accept)) && <ProposalAdvice result={result} />}
+      {active && result?.complete && changes && (
         <div className="generation-proposal">
-          {changes && (
-            <strong>
-              {changes.changed || changes.added || changes.removed
-                ? t("generator.changedRecords", { ...changes })
-                : t("generator.noPlacementChanges")}
-            </strong>
-          )}
-          {!result.verification_complete && (
-            <SupportingText tone="warning">{t("generator.reviewNeeded")}</SupportingText>
-          )}
+          <strong>
+            {changes.changed || changes.added || changes.removed
+              ? t("generator.changedRecords", { ...changes })
+              : t("generator.noPlacementChanges")}
+          </strong>
         </div>
       )}
     </Panel>
@@ -278,6 +317,33 @@ function ProgressDetails({ run, result, now }: ProgressProps & { now: number | n
         </div>
       )}
       <dl className="generation-metrics">
+        {placed != null && required != null && required > 0 && (
+          <div>
+            <dt>{t("generator.placedLabel")}</dt>
+            <dd>
+              {t("generator.placedValue", { placed, required })}
+              {placed < required && (
+                <ProgressMeter label={t("generator.placedLabel")} value={placed} max={required} />
+              )}
+            </dd>
+          </div>
+        )}
+        {placed != null && required != null && required > 0 && (
+          <div>
+            <dt>{t("generator.remainingPeriods")}</dt>
+            <dd>{Math.max(0, required - placed)}</dd>
+          </div>
+        )}
+        {!!missing && (
+          <div>
+            <dt>{t("generator.missingRooms")}</dt>
+            <dd>
+              <ValueText tone="warning" emphasis>
+                {missing}
+              </ValueText>
+            </dd>
+          </div>
+        )}
         {started && now && (
           <div>
             <dt>
@@ -301,24 +367,13 @@ function ProgressDetails({ run, result, now }: ProgressProps & { now: number | n
             </dd>
           </div>
         )}
-        {placed != null && required != null && required > 0 && (
-          <div>
-            <dt>{t("generator.placedLabel")}</dt>
-            <dd>
-              {t("generator.placedValue", { placed, required })}
-              {placed < required && (
-                <ProgressMeter label={t("generator.placedLabel")} value={placed} max={required} />
-              )}
-            </dd>
-          </div>
-        )}
         {active && !queued && !result?.complete && run.evaluated_nodes > 0 && (
           <div>
             <dt>{t("generator.branches")}</dt>
             <dd>{run.evaluated_nodes.toLocaleString(i18n.resolvedLanguage)}</dd>
           </div>
         )}
-        {result?.complete && (result.quality_history?.length ?? 0) > 1 && (
+        {result?.complete && (result.quality_history?.length ?? 0) > 0 && (
           <div>
             <dt>{t("generator.bestScore")}</dt>
             <dd>{result.soft_penalty.toLocaleString(i18n.resolvedLanguage)}</dd>
@@ -348,12 +403,6 @@ function ProgressDetails({ run, result, now }: ProgressProps & { now: number | n
                 <DateText value={lastChange} includeTime />
               )}
             </dd>
-          </div>
-        )}
-        {!!missing && (
-          <div>
-            <dt>{t("generator.missingRooms")}</dt>
-            <dd>{missing}</dd>
           </div>
         )}
       </dl>

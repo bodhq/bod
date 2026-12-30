@@ -62,6 +62,7 @@ export function PlacementInspector({
     >
       <Stack>
         <Stack spacing="related">
+          {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
           <PlacementTerms
             model={model}
             rows={[inspected]}
@@ -84,7 +85,6 @@ export function PlacementInspector({
             }
           />
         </Stack>
-        {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
         {linked.size > 1 && (
           <SupportingText>{t("placement.linkedCount", { count: linked.size })}</SupportingText>
         )}

@@ -102,6 +102,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
         <PanelHeader
           variant="page"
           title={t("planner.category.preferences")}
+          description={t("planner.category.preferencesHint")}
           actions={
             <ValueText>
               {t("priority.visual.activeCount", {

@@ -7,6 +7,7 @@ import {
   i18n as moduleI18n,
   Panel,
   PanelHeader,
+  PanelToolbar,
   Select,
   SupportingText,
   useAuthStore,
@@ -14,14 +15,16 @@ import {
   ValueText,
 } from "@bod/core";
 import { ArrowRight, Map as MapIcon, Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import { compileSchoolPlan, schoolPlanFromLayouts } from "../../floor-plans/school-plan";
 import { useRoomTransfers } from "../hooks/useRoomTransfers";
 import "../styles.css";
-import { transferCoverage } from "../transfer-draft";
+import { projectTransfers, transferCoverage } from "../transfer-draft";
 import { DistanceModelDialog } from "./DistanceModelDialog";
 import { TransferOverview } from "./TransferCoverage";
 import { TransferDetails } from "./TransferDetails";
+import { TransferMatrix } from "./TransferMatrix";
 import { TransferSetup } from "./TransferSetup";
 
 type SetupMode = "new" | "existing" | null;
@@ -36,6 +39,11 @@ export function RoomTransfers({ overview }: { overview: boolean }) {
   const [startTarget, setStartTarget] = useState<string>();
   const [startRoomId, setStartRoomId] = useState<string>();
   const { model, rooms, models, locked, mutation } = editor;
+  const preview = useMemo(() => {
+    if (model || editor.loading || editor.error || !editor.allowed || rooms.length < 2) return [];
+    const plan = schoolPlanFromLayouts(editor.buildingLayouts);
+    return projectTransfers("draft", [], compileSchoolPlan(plan, "draft", [], false));
+  }, [editor.buildingLayouts, model, editor.loading, editor.error, editor.allowed, rooms.length]);
   if (!editor.allowed)
     return <EmptyState title={moduleI18n.t("rooms:copy.youDoNotHavePermissionToManage")} />;
   if (editor.loading)
@@ -80,31 +88,41 @@ export function RoomTransfers({ overview }: { overview: boolean }) {
     >
       <PanelHeader
         variant="page"
-        title={model?.name ?? moduleI18n.t("rooms:copy.roomTransfers")}
-        actions={
-          model && !locked ? (
-            <Button onClick={() => openSetup("existing")}>
-              <MapIcon aria-hidden="true" />
-              {moduleI18n.t("rooms:plan.inspect")}
-            </Button>
-          ) : undefined
+        title={
+          model?.name ??
+          moduleI18n.t(overview ? "rooms:copy.roomTransfers" : "rooms:verified.relative")
         }
         description={moduleI18n.t("rooms:routes.relativeHint")}
       />
       {!model ? (
-        <EmptyState
-          icon={<MapIcon size={28} />}
-          title={moduleI18n.t("rooms:copy.buildTheSchoolPlan")}
-          description={moduleI18n.t("rooms:copy.placeRoomsInBuildingsAndFloorsArea")}
-          action={
+        <Panel surface="card" stack>
+          <PanelHeader
+            title={moduleI18n.t("rooms:matrix.preview", { count: preview.length, total: possible })}
+            description={moduleI18n.t(overview ? "rooms:matrix.previewHint" : "rooms:matrix.hint")}
+          />
+          <PanelToolbar align="end">
+            {overview && (
+              <ButtonLink
+                variant="secondary"
+                href="/app/rooms?evidence=room_distance_models&transferView=times"
+              >
+                {moduleI18n.t("rooms:verified.title")}
+              </ButtonLink>
+            )}
             <Button onClick={() => openSetup("new")}>
+              <MapIcon aria-hidden="true" />
               {moduleI18n.t("rooms:copy.setUpTransfers")}
             </Button>
-          }
-        />
+          </PanelToolbar>
+          <TransferMatrix
+            rooms={rooms}
+            connections={preview}
+            onEdit={(from, to) => openSetup("new", from, to)}
+          />
+        </Panel>
       ) : (
         <>
-          <div className="transfer-model-bar">
+          <PanelToolbar>
             {models.length > 1 ? (
               <Select
                 label={moduleI18n.t("rooms:copy.transferSettings")}
@@ -132,7 +150,7 @@ export function RoomTransfers({ overview }: { overview: boolean }) {
                 value1: possible,
               })}
             </ValueText>
-            <div className="page-actions transfer-model-actions">
+            <div className="ui-field-actions">
               {!locked && (
                 <Button
                   variant="secondary"
@@ -149,8 +167,14 @@ export function RoomTransfers({ overview }: { overview: boolean }) {
               >
                 <Plus size={16} /> {moduleI18n.t("rooms:copy.newSettings")}
               </Button>
+              {!locked && (
+                <Button onClick={() => openSetup("existing")}>
+                  <MapIcon aria-hidden="true" />
+                  {moduleI18n.t("rooms:plan.inspect")}
+                </Button>
+              )}
             </div>
-          </div>
+          </PanelToolbar>
           {overview ? (
             <TransferOverview
               key={model.id}

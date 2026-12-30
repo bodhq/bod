@@ -17,7 +17,15 @@ import {
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronUp,
+  CircleSlash,
+  ClockArrowUp,
+  DoorOpen,
+  Pencil,
+} from "lucide-react";
 import { useState } from "react";
 
 import { teacherSurname } from "../names";
@@ -43,6 +51,8 @@ type LessonProps = {
   description?: string;
   dimmed?: boolean;
   status?: string;
+  agendaNotice?: ReactNode;
+  changes?: { teacher: boolean; room: boolean; time: boolean };
   drag?: (event: PointerEvent<HTMLButtonElement>) => void;
   dragging?: boolean;
   detail?: ReactNode;
@@ -130,12 +140,24 @@ export function TimetableLesson({
   description,
   dimmed,
   status,
+  agendaNotice,
+  changes,
   drag,
   dragging,
   detail,
 }: LessonProps) {
   const { t } = useTranslation("timetable");
 
+  const changedTeacher = changes?.teacher && teacher && !hideTeacher;
+  const changedRoom = changes?.room && room && !hideRoom;
+  const changeLabel = cancelled ? t("board.cancelled") : status;
+  const ChangeIcon = cancelled
+    ? CircleSlash
+    : changes?.time
+      ? ClockArrowUp
+      : changes && !changes.room && !changes.teacher
+        ? Pencil
+        : undefined;
   const surname = teacher ? teacherSurname(teacher) : undefined;
   const content = pending ? (
     <>
@@ -154,6 +176,15 @@ export function TimetableLesson({
         {selectLabel ?? t(onSelect ? "copy.selectLesson" : "copy.lessonDetails")}
       </span>
       <span className="timetable-lesson-subject">
+        {ChangeIcon && (
+          <ChangeIcon className="timetable-change-icon" size={16} aria-hidden="true" />
+        )}
+        {changes?.teacher && !changedTeacher && (
+          <ArrowLeftRight className="timetable-change-icon" size={16} aria-hidden="true" />
+        )}
+        {changes?.room && !changedRoom && (
+          <DoorOpen className="timetable-change-icon" size={16} aria-hidden="true" />
+        )}
         <strong className={code ? "timetable-lesson-code" : undefined}>{code || title}</strong>
         {code && code !== title && <span className="timetable-lesson-name">{title}</span>}
       </span>
@@ -180,29 +211,48 @@ export function TimetableLesson({
             </span>
           </ValueText>
         )}
-        {room && !hideRoom && (
+        {room && !hideRoom && !(agendaNotice && changedRoom) && (
           <ValueText
             className="timetable-context-room"
-            title={moduleI18n.t("timetable:copy.room2", { value0: room })}
+            title={
+              changedRoom
+                ? `${t("board.roomChange")} · ${room}`
+                : moduleI18n.t("timetable:copy.room2", { value0: room })
+            }
           >
+            {changedRoom && (
+              <DoorOpen className="timetable-change-icon" size={14} aria-hidden="true" />
+            )}
             <span className="timetable-context-label">{room}</span>
           </ValueText>
         )}
-        {teacher && !hideTeacher && (
+        {teacher && !hideTeacher && !(agendaNotice && changedTeacher) && (
           <ValueText
             className="timetable-lesson-teacher"
-            title={moduleI18n.t("timetable:copy.teacher", { value0: teacher })}
+            title={
+              changedTeacher
+                ? `${t("board.teacherChange")} · ${teacher}`
+                : moduleI18n.t("timetable:copy.teacher", { value0: teacher })
+            }
           >
+            {changedTeacher && (
+              <ArrowLeftRight className="timetable-change-icon" size={14} aria-hidden="true" />
+            )}
             <span className="timetable-teacher-name">{surname}</span>
           </ValueText>
         )}
-        {status && (
-          <ValueText className="timetable-lesson-status" tone="info">
+        {status && !agendaNotice && (
+          <ValueText
+            className={
+              changes ? "timetable-lesson-status timetable-change-label" : "timetable-lesson-status"
+            }
+            tone="info"
+          >
             {status}
           </ValueText>
         )}
-        {cancelled && (
-          <ValueText className="timetable-lesson-status" tone="warning">
+        {cancelled && !agendaNotice && (
+          <ValueText className="timetable-lesson-status timetable-change-label" tone="warning">
             {t("board.cancelled")}
           </ValueText>
         )}
@@ -217,6 +267,7 @@ export function TimetableLesson({
           </ValueText>
         )}
       </ValueGroup>
+      {agendaNotice}
     </>
   );
   const selectButton = (ref?: Ref<HTMLButtonElement>, controls?: string) => (
@@ -279,7 +330,9 @@ export function TimetableLesson({
           trigger={(props) => (
             <Tooltip
               side="bottom"
-              label={warning ?? [title, !hideTeacher && teacher].filter(Boolean).join(", ")}
+              label={[title, !hideTeacher && teacher, changeLabel, warning]
+                .filter(Boolean)
+                .join(" · ")}
             >
               <button
                 {...props}

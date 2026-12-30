@@ -1,7 +1,7 @@
 @layer components {
   .school-plan-editor {
     min-width: 0;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     container-type: inline-size;
   }
 
@@ -23,8 +23,24 @@
     margin-inline-start: auto;
   }
 
+  @container (width < 38rem) {
+    .school-plan-tools > .page-actions {
+      inline-size: 100%;
+      justify-content: end;
+      flex-wrap: nowrap;
+      gap: var(--menu-inset);
+    }
+
+    .school-plan-tools > .page-actions > button:first-child:not(.ui-navigation-button) {
+      min-width: 0;
+      flex: 1 1 auto;
+      padding-inline: var(--menu-inset);
+      white-space: normal;
+    }
+  }
+
   .school-canvas-shell {
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--theme-border-subtle);
     border-radius: var(--radius-panel);
     overflow: clip;
   }
@@ -61,7 +77,9 @@
     cursor: var(--cursor-grab, grab);
     touch-action: none;
     height: clamp(29rem, calc(100dvh - 26rem), 45rem);
-    background: var(--color-surface-200);
+    background-color: var(--color-surface-200);
+    background-image: radial-gradient(circle, var(--theme-border-strong) 1px, transparent 1px);
+    background-size: var(--bod-space-4) var(--bod-space-4);
     overscroll-behavior: contain;
   }
 
@@ -83,7 +101,7 @@
   .school-building {
     position: absolute;
     background: var(--color-surface-100);
-    border: 1px solid var(--color-border);
+    box-shadow: var(--surface-outline);
     border-radius: var(--radius-panel);
     cursor: var(--cursor-arrow, default);
     overflow-wrap: anywhere;
@@ -97,7 +115,7 @@
   }
 
   .school-building > header {
-    padding: var(--bod-space-2) var(--bod-space-1);
+    padding: var(--bod-space-2) var(--bod-space-3);
   }
 
   .school-floor-heading > div:first-child {
@@ -111,13 +129,13 @@
   }
 
   .school-building h4 {
-    font-size: var(--bod-type-body);
+    font-size: var(--bod-type-section);
     font-weight: var(--bod-type-strong);
     letter-spacing: var(--bod-tracking-heading);
   }
 
   .school-building h5 {
-    font-size: var(--bod-type-small);
+    font-size: var(--bod-type-body);
     font-weight: var(--bod-type-semibold);
   }
 
@@ -127,6 +145,7 @@
   }
 
   .school-floor {
+    border-block-start: 1px solid var(--theme-border-subtle);
     padding: var(--bod-space-1) var(--bod-space-3) var(--bod-space-2);
   }
 
@@ -142,15 +161,28 @@
     cursor: var(--cursor-grab, grab);
   }
 
+  .school-room-chip[aria-pressed="false"]:not(:hover) {
+    background: var(--color-surface-200);
+    color: var(--color-text-primary);
+  }
+
   .school-room-chip-label {
     min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .school-plan-selection {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+    gap: var(--bod-space-2);
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
 
   .school-room-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: var(--bod-space-2) var(--bod-space-4);
+    gap: var(--bod-space-2) var(--content-gap);
     min-width: 0;
   }
 
@@ -176,15 +208,34 @@
   .school-canvas-shell[data-compact="true"] .school-canvas-world {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--bod-space-4);
+    gap: var(--content-gap);
   }
 
   .school-canvas-shell[data-compact="true"] .school-building {
     position: static;
   }
 
-  .school-canvas-shell[data-compact="true"] .school-building header {
-    padding-inline: var(--bod-space-3);
+  .school-plan-results {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--bod-space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+  }
+
+  .school-plan-results [role="status"] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .school-plan-results strong {
+    display: block;
+    color: var(--color-text-primary);
+  }
+
+  .school-plan-results button {
+    margin-inline-start: auto;
   }
 
   @container (max-width: 38rem) {

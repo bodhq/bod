@@ -15,6 +15,7 @@ import {
   i18n as moduleI18n,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordDialog,
   RecordRow,
@@ -108,10 +109,9 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
   return (
     <section className="ui-stack">
       <Panel as="div" stack>
-        <PanelHeader
-          title={t("bells.lessons")}
-          actions={
-            !readOnly &&
+        <PanelHeader title={t("bells.lessons")} />
+        <PanelToolbar>
+          {!readOnly &&
             query.isSuccess &&
             !!slots.length &&
             (started ? (
@@ -128,9 +128,8 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
               <CreateButton variant="secondary" onClick={add}>
                 {t("copy.addOnePeriod")}
               </CreateButton>
-            ))
-          }
-        />
+            ))}
+        </PanelToolbar>
         {query.isSuccess && slots.length > 0 && <BellDay slots={slots} />}
         <div className="timetable-board" data-workspace>
           <div className="bell-agenda">

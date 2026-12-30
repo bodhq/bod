@@ -10,6 +10,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  ProgressMeter,
   SelectionButton,
   usePermissions,
   useTranslation,
@@ -60,7 +61,8 @@ function TransferDirectory() {
   const missing = m.total - m.saved;
 
   return (
-    <Panel>
+    <Panel stack>
+      <PanelHeader variant="page" title={t("verified.title")} description={t("matrix.timesHint")} />
       <RouteDirectory rooms={m.directory} origin={origin} onChange={m.setOrigin} disabled={m.batch}>
         {m.times.error ? (
           <ErrorState error={m.times.error} onRetry={() => m.times.refetch()} />
@@ -68,20 +70,28 @@ function TransferDirectory() {
           <LoadingState />
         ) : (
           <>
-            <div className="route-search ui-filter-surface">
-              <Input
-                type="search"
-                label={t("routes.workspace", { room: origin.code })}
-                placeholder={t("verified.search")}
-                value={m.search}
-                onChange={(e) => m.filter(e.target.value)}
-              />
-              {!m.batch && missing > 1 && (
-                <Button variant="secondary" onClick={m.start}>
-                  <ListChecks aria-hidden="true" />
-                  {t("routes.batch")}
-                </Button>
-              )}
+            <div className="ui-stack" data-compact="true">
+              <div className="route-search ui-filter-surface">
+                <Input
+                  type="search"
+                  label={t("routes.workspace", { room: origin.code })}
+                  placeholder={t("verified.search")}
+                  value={m.search}
+                  onChange={(e) => m.filter(e.target.value)}
+                />
+                {!m.batch && missing > 1 && (
+                  <Button variant="secondary" onClick={m.start}>
+                    <ListChecks aria-hidden="true" />
+                    {t("routes.batch")}
+                  </Button>
+                )}
+              </div>
+              <div className="route-summary route-progress">
+                <strong>
+                  {t("matrix.progress", { room: origin.code, saved: m.saved, total: m.total })}
+                </strong>
+                <ProgressMeter max={m.total} value={m.saved} label={t("verified.title")} />
+              </div>
             </div>
             {m.batch ? (
               <PanelHeader

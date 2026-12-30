@@ -80,7 +80,9 @@ export const cs = {
   "swap.group": "Přetáhněte hodinu přímo na vybranou skupinu.",
   "review.worseFit": "Po změně bude rozvrh hůř odpovídat nastaveným preferencím.",
   "review.betterFit": "Po změně bude rozvrh lépe odpovídat nastaveným preferencím.",
-  "review.sameFit": "Celkové hodnocení podle preferencí se nezmění.",
+  "review.endsLater": "Výuka končí v {{actual}}, preferovaný konec je v {{preferred}}.",
+  "review.preferenceDetails": "Koho se to týká a kdy",
+  "review.placementPreferences": "Nesplněné preference u tohoto umístění",
   "review.preferenceScope": "Preference celé varianty",
   "review.preferenceScopeHint": "Některé preference mohly být nesplněné už před touto změnou.",
   "placement.currentRoomNotSuitable": "{{name}}: současná učebna nevyhovuje podmínkám úvazku",
@@ -126,8 +128,7 @@ export const cs = {
   "studio.movingTitle": "Přesun hodiny",
   "studio.movingHint":
     "Vyberte nový čas. Náhled ukáže výsledek kontroly. Rozvrh se změní až po potvrzení.",
-  "studio.inspectorHint":
-    "Úprava nebo přesun se nejdřív zkontroluje. Změnu uložíte až potvrzením náhledu.",
+  "studio.inspectorHint": "Před uložením uvidíte dopad změny.",
   "studio.completeBacklog": "Pro přesun nebo výměnu vyberte hodinu v rozvrhu.",
   "assembly.morning": "Ráno",
   "assembly.afternoon": "Později",
@@ -349,7 +350,9 @@ export const en = {
   "swap.group": "Drop the lesson directly on the selected group.",
   "review.worseFit": "The timetable will match the configured preferences less closely.",
   "review.betterFit": "The timetable will match the configured preferences more closely.",
-  "review.sameFit": "The overall preference score will stay the same.",
+  "review.endsLater": "Classes end at {{actual}}, the preferred end is {{preferred}}.",
+  "review.preferenceDetails": "Who is affected and when",
+  "review.placementPreferences": "Unmet preferences for this placement",
   "review.preferenceScope": "Preferences across the timetable",
   "review.preferenceScopeHint": "Some preferences may already have been unmet before this change.",
   "placement.currentRoomNotSuitable":
@@ -395,8 +398,7 @@ export const en = {
   "studio.movingTitle": "Move a lesson",
   "studio.movingHint":
     "Choose a new time. The preview shows the results of the checks. Confirm the change to save it.",
-  "studio.inspectorHint":
-    "Edits and moves are checked first. Confirm the preview to save a change.",
+  "studio.inspectorHint": "Review the impact before saving.",
   "studio.completeBacklog": "Select a lesson in the timetable to move or swap it.",
   "assembly.morning": "Morning",
   "assembly.afternoon": "Later",

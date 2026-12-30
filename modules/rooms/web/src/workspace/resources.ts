@@ -46,6 +46,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("rooms:copy.floors");
     },
+    get description() {
+      return moduleI18n.t("rooms:copy.floorsHint");
+    },
     get createLabel() {
       return moduleI18n.t("rooms:copy.newFloor");
     },
@@ -199,6 +202,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("rooms:copy.homeRooms");
     },
+    get description() {
+      return moduleI18n.t("rooms:copy.homeRoomsHint");
+    },
     get createLabel() {
       return moduleI18n.t("rooms:copy.assignGroup");
     },
@@ -226,6 +232,9 @@ export const resources: ResourceDefinition[] = [
     module: "rooms",
     get title() {
       return moduleI18n.t("rooms:copy.transferModels");
+    },
+    get description() {
+      return moduleI18n.t("rooms:copy.transferModelsHint");
     },
     get createLabel() {
       return moduleI18n.t("rooms:copy.newTransferModel");
@@ -262,6 +271,9 @@ export const resources: ResourceDefinition[] = [
     module: "rooms",
     get title() {
       return moduleI18n.t("rooms:copy.roomTransfers");
+    },
+    get description() {
+      return moduleI18n.t("rooms:copy.roomTransfersHint");
     },
     get createLabel() {
       return moduleI18n.t("rooms:copy.connectRooms");
@@ -304,6 +316,9 @@ export const resources: ResourceDefinition[] = [
     module: "rooms",
     get title() {
       return moduleI18n.t("rooms:copy.roomUnavailability");
+    },
+    get description() {
+      return moduleI18n.t("rooms:copy.roomUnavailabilityHint");
     },
     get createLabel() {
       return moduleI18n.t("rooms:copy.addUnavailability");

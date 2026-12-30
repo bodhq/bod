@@ -3,6 +3,7 @@ import type { MessageShape } from "@bod/core";
 export const cs = {
   "publication.setPeriod": "Nastavit platnost",
   "publication.periodFirst": "Nejprve nastavte platnost rozvrhu",
+  "publication.checkHint": "Kontrola ověřuje, zda lze rozvrh vydat pro vybrané období.",
   "publication.periodHint":
     "Zvolte začátek ve školním roce. Konec můžete nechat prázdný. Po uložení se kolize přepočítají. Rozvrh zůstane návrhem.",
   "publication.provisional": "Předběžné nálezy před nastavením platnosti",
@@ -180,6 +181,8 @@ export const cs = {
 export const en = {
   "publication.setPeriod": "Set validity dates",
   "publication.periodFirst": "Set the timetable dates first",
+  "publication.checkHint":
+    "This check determines whether the timetable can be published for the selected period.",
   "publication.periodHint":
     "Choose a start date within the school year. The end date is optional. Saving recalculates conflicts and keeps the timetable in draft.",
   "publication.provisional": "Preliminary findings before setting the dates",

@@ -24,7 +24,6 @@
     padding: 0;
     overflow: auto;
     overscroll-behavior-inline: contain;
-    --scroll-heading-height: var(--week-heading, 0px);
     scroll-padding-block: calc(var(--week-heading, 0px) + var(--bod-space-1)) var(--bod-space-3);
     scroll-padding-inline-start: var(--day-axis);
     scroll-snap-type: x proximity;
@@ -63,15 +62,36 @@
     .timetable-board[data-workspace] .timetable-week {
       --week-bottom: max(var(--shell-inset), var(--bod-safe-bottom));
       --row-space: calc(
-        (var(--week-height) - var(--week-heading, 4.25rem) - 3 * var(--menu-inset)) /
+        (var(--week-height) - var(--week-heading, 4.25rem) - 3 * var(--track-inset)) /
         max(1, var(--day-count)) -
-        var(--menu-inset)
+        var(--track-inset)
       );
       --period-limit: clamp(6.25rem, var(--row-space) / 0.875, 8.25rem);
     }
 
+    /* Delší změna nebo suplování si vezme místo z ostatních řádků.
+       Tabulka roste nad výšku okna až při nedostatku místa pro obsah. */
+    .timetable-board[data-workspace] .timetable-grid {
+      --period-height: max(
+        var(--bod-layout-touch) +
+        2 *
+        var(--content-gap),
+        var(--row-space) -
+        clamp(0px, 8rem - var(--row-space), var(--section-gap))
+      );
+    }
+
+    .timetable-board[data-workspace] .timetable-grid tbody th {
+      padding-block: var(--track-inset);
+    }
+
+    .timetable-board[data-workspace] .timetable-grid td > .timetable-cell-content {
+      height: auto;
+      min-block-size: 100%;
+    }
+
     .timetable-board[data-workspace] .timetable-grid .timetable-lesson-content {
-      padding-block: var(--menu-inset);
+      padding-block: var(--bod-space-1);
     }
   }
 
@@ -225,11 +245,11 @@
   .timetable-board:is([data-workspace], [data-compact]) .timetable-week {
     --week-surface: var(--theme-surface-100);
     background: var(--week-surface);
-    border-radius: calc(var(--radius-group) + var(--menu-inset));
+    border-radius: calc(var(--radius-group) + var(--track-inset));
   }
 
   .timetable-board:is([data-workspace], [data-compact]) .timetable-grid {
-    border-spacing: 0 var(--menu-inset);
+    border-spacing: 0 var(--track-inset);
   }
 
   .timetable-board:is([data-workspace], [data-compact]) .timetable-grid :is(th, th:first-child) {
@@ -237,7 +257,7 @@
   }
 
   .timetable-board:is([data-workspace], [data-compact]) .timetable-grid thead th {
-    box-shadow: 0 calc(-1 * var(--menu-inset)) var(--week-surface);
+    box-shadow: 0 calc(-1 * var(--track-inset)) var(--week-surface);
   }
 
   .timetable-period-axis {

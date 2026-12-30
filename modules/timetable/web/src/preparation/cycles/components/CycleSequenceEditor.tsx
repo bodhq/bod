@@ -11,6 +11,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordDialog,
   RecordRow,
   Stack,
@@ -266,18 +267,18 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
         <PanelHeader
           title={t("cycle.weekTypes")}
           description={weeks.length === 1 && !locked ? t("cycle.secondHint") : undefined}
-          actions={
-            !locked && (
-              <Button
-                variant="secondary"
-                disabled={studio.pending || (dirty && !valid)}
-                onClick={() => setEditor({})}
-              >
-                {t(weeks.length === 1 ? "cycle.second" : "copy.newWeekType")}
-              </Button>
-            )
-          }
         />
+        <PanelToolbar>
+          {!locked && (
+            <Button
+              variant="secondary"
+              disabled={studio.pending || (dirty && !valid)}
+              onClick={() => setEditor({})}
+            >
+              {t(weeks.length === 1 ? "cycle.second" : "copy.newWeekType")}
+            </Button>
+          )}
+        </PanelToolbar>
         {dirty && <SupportingText>{t("cycle.saveTypeHint")}</SupportingText>}
         <ul className="ui-plain-list">
           {weeks.map((week) => (

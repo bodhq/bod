@@ -1,6 +1,16 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "matrix.title": "Matice cest",
+  "matrix.hint": "Vyberte cestu v tabulce. Řádek určuje výchozí učebnu, sloupec cíl.",
+  "matrix.quick": "Změnit náročnost v návrhu",
+  "matrix.precise": "Přesná hodnota a další cíle",
+  "matrix.preview": "Návrh podle rozmístění učeben · {{count}} z {{total}} směrů",
+  "matrix.previewHint": "Vyberte cestu k úpravě. Návrh se uloží až po kontrole.",
+  "matrix.timesHint":
+    "Vyberte výchozí učebnu a doplňte naměřené časy. Každý směr se ukládá zvlášť.",
+  "matrix.progress": "Změřeno z {{room}} · {{saved}} z {{total}}",
+  "matrix.step": "Krok {{step}} ze 2 · {{name}}",
   "review.layout": "Rozmístění školy",
   "review.buildings": "Budov: {{count}}",
   "review.floors": "Pater: {{count}}",
@@ -26,6 +36,8 @@ export const cs = {
   "review.changedHint":
     "Uložené hodnoty se přepíšou jen na trasách, kde úprava plánu změnila vypočtenou náročnost. Chybějící trasy se doplní. Výjimky v tomto plánu mají přednost.",
   "review.unchanged": "Náročnost žádné trasy se nezmění.",
+  "review.search": "Hledat změny podle učebny",
+  "review.noMatches": "Pro tuto učebnu nejsou žádné změny.",
   "review.changes": "Konkrétní změny ({{count}})",
   "review.route": "Z {{from}} do {{to}}",
   "review.before": "Před: {{value}}",
@@ -116,6 +128,16 @@ export const cs = {
 } as const;
 
 export const en = {
+  "matrix.title": "Route matrix",
+  "matrix.hint": "Choose a cell. Rows are starting rooms and columns are destinations.",
+  "matrix.quick": "Change cost in draft",
+  "matrix.precise": "Exact value and more destinations",
+  "matrix.preview": "Draft based on room locations · {{count}} of {{total}} directions",
+  "matrix.previewHint": "Select a route to edit. The draft is saved only after review.",
+  "matrix.timesHint":
+    "Choose a starting room and enter measured travel times. Each direction is recorded separately.",
+  "matrix.progress": "Measured from {{room}} · {{saved}} of {{total}}",
+  "matrix.step": "Step {{step}} of 2 · {{name}}",
   "review.layout": "School layout",
   "review.buildings": "Buildings: {{count}}",
   "review.floors": "Floors: {{count}}",
@@ -141,6 +163,8 @@ export const en = {
   "review.changedHint":
     "Replace saved costs only where this edit changed the calculated cost. Fill missing routes and keep this plan’s exceptions.",
   "review.unchanged": "No route costs will change.",
+  "review.search": "Find changes by room",
+  "review.noMatches": "No changes for this room.",
   "review.changes": "Individual changes ({{count}})",
   "review.route": "From {{from}} to {{to}}",
   "review.before": "Before: {{value}}",

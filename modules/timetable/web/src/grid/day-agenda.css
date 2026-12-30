@@ -13,7 +13,7 @@
     --axis-marker: 1.75rem;
     --axis-gap: var(--bod-space-3);
     --axis-clock: 3.5rem;
-    --agenda-inset: var(--menu-inset);
+    --agenda-inset: var(--track-inset);
     background: var(--theme-surface-100);
     border-radius: calc(var(--radius-group) + var(--agenda-inset));
     flex: none;

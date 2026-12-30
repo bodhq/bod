@@ -2,13 +2,7 @@ import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { SchoolPlan } from "../school-plan";
 import type { SchoolAreaTarget } from "./SchoolAreaDialog";
 
-import {
-  ActionDropdown,
-  MenuAction,
-  NavigationButton,
-  textMatcher,
-  useTranslation,
-} from "@bod/core";
+import { ActionDropdown, MenuAction, NavigationButton, useTranslation } from "@bod/core";
 import {
   ArrowDownToLine,
   Ellipsis,
@@ -101,6 +95,7 @@ function AreaMenu({
 export function SchoolCanvas({
   plan,
   rooms,
+  matchingIds,
   selected,
   search,
   disabled,
@@ -112,6 +107,7 @@ export function SchoolCanvas({
 }: {
   plan: SchoolPlan;
   rooms: RoomsRead[];
+  matchingIds: ReadonlySet<string>;
   selected: string[];
   search: string;
   disabled: boolean;
@@ -147,12 +143,38 @@ export function SchoolCanvas({
   const hintId = useId();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [preview, setPreview] = useState<{ id: string; x: number; y: number } | null>(null);
-  const drag = useRef<{ id: string; x: number; y: number; startX: number; startY: number } | null>(
-    null,
-  );
-  const matchesRoom = textMatcher(search);
-  const match = search.trim() ? rooms.filter((r) => matchesRoom(r.code, r.name)) : [];
-  const result = match.length === 1 ? match[0]?.id : undefined;
+  const drag = useRef<{
+    pointer: number;
+    id: string;
+    x: number;
+    y: number;
+    startX: number;
+    startY: number;
+  } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const reset = () => {
+      panStart.current = null;
+      drag.current = null;
+      setPanning(false);
+      setPreview(null);
+    };
+    window.addEventListener("blur", reset, { signal });
+    window.addEventListener("pagehide", reset, { signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) reset();
+      },
+      { signal },
+    );
+    return () => controller.abort();
+  }, []);
+  const result = search && matchingIds.size === 1 ? matchingIds.values().next().value : undefined;
+  const selectedIds = new Set(selected);
+  const narrowResults = compact && search && !selected.length;
+
   const revealed = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (revealed.current === result) return;
@@ -256,7 +278,12 @@ export function SchoolCanvas({
           if (start?.pointer === event.pointerId)
             setPan(start.left + event.clientX - start.x, start.top + event.clientY - start.y);
         }}
-        onLostPointerCapture={() => {
+        onLostPointerCapture={(event) => {
+          if (drag.current?.pointer === event.pointerId) {
+            drag.current = null;
+            setPreview(null);
+          }
+          if (panStart.current?.pointer !== event.pointerId) return;
           panStart.current = null;
           setPanning(false);
         }}
@@ -280,224 +307,241 @@ export function SchoolCanvas({
             compact ? undefined : { transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }
           }
         >
-          {buildings.map((building) => (
-            <section
-              key={building.id}
-              ref={(element) => {
-                if (element) elements.current.set(building.id, element);
-                else elements.current.delete(building.id);
-              }}
-              className="school-building"
-              style={
-                compact ? undefined : { left: building.x, top: building.y, width: buildingWidth }
-              }
-              aria-label={t("copy.building2", { value0: building.name })}
-            >
-              <header>
-                {!compact && (
-                  <NavigationButton
-                    className="school-building-handle"
-                    disabled={disabled}
-                    aria-label={t("copy.moveBuilding", { value0: building.name })}
-                    onKeyDown={(event) => {
-                      const delta: Record<string, [number, number]> = {
-                        ArrowLeft: [-20, 0],
-                        ArrowRight: [20, 0],
-                        ArrowUp: [0, -20],
-                        ArrowDown: [0, 20],
-                      };
-                      const movement = delta[event.key];
-                      if (!movement) return;
-                      event.preventDefault();
-                      setPan(pan.x, pan.y);
-                      onChange({
-                        ...plan,
-                        buildings: plan.buildings.map((item) =>
-                          item.id === building.id
-                            ? {
-                                ...item,
-                                x: Math.min(20000, Math.max(24, item.x + movement[0])),
-                                y: Math.min(20000, Math.max(100, item.y + movement[1])),
-                              }
-                            : item,
-                        ),
-                      });
-                    }}
-                    onPointerDown={(event) => {
-                      if (event.button !== 0) return;
-                      event.preventDefault();
-                      setPan(pan.x, pan.y);
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      drag.current = {
-                        id: building.id,
-                        x: building.x,
-                        y: building.y,
-                        startX: event.clientX,
-                        startY: event.clientY,
-                      };
-                    }}
-                    onPointerMove={(event) => {
-                      const item = drag.current;
-                      if (item?.id === building.id)
-                        setPreview({
-                          id: item.id,
-                          x: Math.min(
-                            20000,
-                            Math.max(24, item.x + (event.clientX - item.startX) / zoom),
-                          ),
-                          y: Math.min(
-                            20000,
-                            Math.max(100, item.y + (event.clientY - item.startY) / zoom),
-                          ),
-                        });
-                    }}
-                    onPointerUp={() => {
-                      const item = preview;
-                      if (item?.id === building.id)
+          {buildings
+            .filter(
+              (building) =>
+                !narrowResults ||
+                building.floors.some((floor) => floor.roomIds.some((id) => matchingIds.has(id))),
+            )
+            .map((building) => (
+              <section
+                key={building.id}
+                ref={(element) => {
+                  if (element) elements.current.set(building.id, element);
+                  else elements.current.delete(building.id);
+                }}
+                className="school-building"
+                style={
+                  compact ? undefined : { left: building.x, top: building.y, width: buildingWidth }
+                }
+                aria-label={t("copy.building2", { value0: building.name })}
+              >
+                <header>
+                  <div>
+                    <h4>{building.name}</h4>
+                    <p>{t("plan.betweenFloors", { cost: displayCost(building.betweenFloors) })}</p>
+                  </div>
+                  {!compact && (
+                    <NavigationButton
+                      className="school-building-handle"
+                      disabled={disabled}
+                      aria-label={t("copy.moveBuilding", { value0: building.name })}
+                      onKeyDown={(event) => {
+                        const delta: Record<string, [number, number]> = {
+                          ArrowLeft: [-20, 0],
+                          ArrowRight: [20, 0],
+                          ArrowUp: [0, -20],
+                          ArrowDown: [0, 20],
+                        };
+                        const movement = delta[event.key];
+                        if (!movement) return;
+                        event.preventDefault();
+                        setPan(pan.x, pan.y);
                         onChange({
                           ...plan,
-                          buildings: plan.buildings.map((building) =>
-                            building.id === item.id
-                              ? { ...building, x: item.x, y: item.y }
-                              : building,
+                          buildings: plan.buildings.map((item) =>
+                            item.id === building.id
+                              ? {
+                                  ...item,
+                                  x: Math.min(20000, Math.max(24, item.x + movement[0])),
+                                  y: Math.min(20000, Math.max(100, item.y + movement[1])),
+                                }
+                              : item,
                           ),
                         });
-                      drag.current = null;
-                      setPreview(null);
-                    }}
-                    onPointerCancel={() => {
-                      drag.current = null;
-                      setPreview(null);
-                    }}
-                  >
-                    <GripVertical aria-hidden="true" />
-                  </NavigationButton>
-                )}
-                <div>
-                  <h4>{building.name}</h4>
-                  <p>{t("plan.betweenFloors", { cost: displayCost(building.betweenFloors) })}</p>
-                </div>
-                <AreaMenu
-                  name={building.name}
-                  disabled={disabled}
-                  editLabel={t("plan.editBuilding")}
-                  removeLabel={t("plan.removeBuilding")}
-                  edit={() => onEdit({ kind: "building", id: building.id })}
-                  addFloor={
-                    building.floors.length < 25
-                      ? () => onEdit({ kind: "floor", buildingId: building.id })
-                      : undefined
-                  }
-                  remove={() => onRemove(building.id)}
-                />
-              </header>
-              <div className="school-floors">
-                {[...building.floors]
-                  .sort((a, b) => (b.number ?? 0) - (a.number ?? 0))
-                  .map((floor) => (
-                    <section
-                      key={floor.id}
-                      className="school-floor"
-                      aria-label={t("copy.label", {
-                        value0: building.name,
-                        value1: floor.name,
-                      })}
-                      onDragOver={(event) => {
-                        if (
-                          !disabled &&
-                          event.dataTransfer.types.includes("application/x-bod-school-room")
-                        ) {
-                          event.preventDefault();
-                          event.dataTransfer.dropEffect = "move";
-                        }
                       }}
-                      onDrop={(event) => {
+                      onPointerDown={(event) => {
+                        if (event.button !== 0) return;
                         event.preventDefault();
-                        const id = event.dataTransfer.getData("application/x-bod-school-room");
-                        if (byId.has(id)) onMove(floor.id, id);
+                        setPan(pan.x, pan.y);
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        drag.current = {
+                          pointer: event.pointerId,
+                          id: building.id,
+                          x: building.x,
+                          y: building.y,
+                          startX: event.clientX,
+                          startY: event.clientY,
+                        };
+                      }}
+                      onPointerMove={(event) => {
+                        const item = drag.current;
+                        if (item?.id === building.id && item.pointer === event.pointerId)
+                          setPreview({
+                            id: item.id,
+                            x: Math.min(
+                              20000,
+                              Math.max(24, item.x + (event.clientX - item.startX) / zoom),
+                            ),
+                            y: Math.min(
+                              20000,
+                              Math.max(100, item.y + (event.clientY - item.startY) / zoom),
+                            ),
+                          });
+                      }}
+                      onPointerUp={(event) => {
+                        if (drag.current?.pointer !== event.pointerId) return;
+                        const item = preview;
+                        if (item?.id === building.id)
+                          onChange({
+                            ...plan,
+                            buildings: plan.buildings.map((building) =>
+                              building.id === item.id
+                                ? { ...building, x: item.x, y: item.y }
+                                : building,
+                            ),
+                          });
+                        drag.current = null;
+                        setPreview(null);
+                      }}
+                      onPointerCancel={(event) => {
+                        if (drag.current?.pointer !== event.pointerId) return;
+                        drag.current = null;
+                        setPreview(null);
                       }}
                     >
-                      <div className="school-floor-heading">
-                        <div>
-                          <h5>{floor.name}</h5>
-                          <p>{t("plan.sameFloor", { cost: displayCost(floor.cost) })}</p>
-                        </div>
-                        {selected.some((id) => !floor.roomIds.includes(id)) && (
-                          <NavigationButton
-                            disabled={disabled}
-                            aria-label={t("plan.placeOn", {
-                              count: selected.length,
-                              building: building.name,
-                              floor: floor.name,
-                            })}
-                            title={t("plan.placeHere", { count: selected.length })}
-                            onClick={() => onMove(floor.id)}
-                          >
-                            <ArrowDownToLine aria-hidden="true" />
-                          </NavigationButton>
-                        )}
-                        <AreaMenu
-                          name={`${building.name}, ${floor.name}`}
-                          disabled={disabled}
-                          editLabel={t("plan.floorRule")}
-                          removeLabel={t("plan.removeFloor")}
-                          edit={() =>
-                            onEdit({ kind: "floor", buildingId: building.id, id: floor.id })
-                          }
-                          remove={
-                            building.floors.length > 1
-                              ? () => onRemove(building.id, floor.id)
-                              : undefined
-                          }
-                        />
-                      </div>
-                      <div className="school-room-chips">
-                        {(search
-                          ? floor.roomIds.filter((id) => {
-                              const room = byId.get(id);
-                              return room && matchesRoom(room.code, room.name);
-                            })
-                          : expanded.has(floor.id)
-                            ? floor.roomIds
-                            : floor.roomIds.slice(0, 12)
-                        ).map((id) => {
-                          const room = byId.get(id);
-                          return room ? (
-                            <SchoolRoomChip
-                              key={id}
-                              room={room}
-                              selected={selected.includes(id)}
-                              disabled={disabled}
-                              onSelect={() => onSelect(id)}
-                            />
-                          ) : null;
-                        })}
-                      </div>
-                      {!search && floor.roomIds.length > 12 && (
-                        <NavigationButton
-                          size="default"
-                          onClick={() =>
-                            setExpanded((previous) => {
-                              const next = new Set(previous);
-                              if (next.has(floor.id)) next.delete(floor.id);
-                              else next.add(floor.id);
-                              return next;
-                            })
-                          }
+                      <GripVertical aria-hidden="true" />
+                    </NavigationButton>
+                  )}
+                  <AreaMenu
+                    name={building.name}
+                    disabled={disabled}
+                    editLabel={t("plan.editBuilding")}
+                    removeLabel={t("plan.removeBuilding")}
+                    edit={() => onEdit({ kind: "building", id: building.id })}
+                    addFloor={
+                      building.floors.length < 25
+                        ? () => onEdit({ kind: "floor", buildingId: building.id })
+                        : undefined
+                    }
+                    remove={() => onRemove(building.id)}
+                  />
+                </header>
+                <div className="school-floors">
+                  {building.floors
+                    .filter(
+                      (floor) => !narrowResults || floor.roomIds.some((id) => matchingIds.has(id)),
+                    )
+                    .sort((a, b) => (b.number ?? 0) - (a.number ?? 0))
+                    .map((floor) => {
+                      const collapsed = floor.roomIds.filter(
+                        (id, index) => index < 12 || selectedIds.has(id),
+                      );
+                      const hidden = floor.roomIds.length - collapsed.length;
+                      const visible = search
+                        ? floor.roomIds.filter((id) => matchingIds.has(id))
+                        : expanded.has(floor.id)
+                          ? floor.roomIds
+                          : collapsed;
+                      return (
+                        <section
+                          key={floor.id}
+                          className="school-floor"
+                          aria-label={t("copy.label", {
+                            value0: building.name,
+                            value1: floor.name,
+                          })}
+                          onDragOver={(event) => {
+                            if (
+                              !disabled &&
+                              event.dataTransfer.types.includes("application/x-bod-school-room")
+                            ) {
+                              event.preventDefault();
+                              event.dataTransfer.dropEffect = "move";
+                            }
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault();
+                            const id = event.dataTransfer.getData("application/x-bod-school-room");
+                            if (byId.has(id)) onMove(floor.id, id);
+                          }}
                         >
-                          {expanded.has(floor.id)
-                            ? t("copy.showLess")
-                            : t("copy.moreRooms", {
-                                value0: floor.roomIds.length - 12,
-                              })}
-                        </NavigationButton>
-                      )}
-                      {!floor.roomIds.length && <p>{t("copy.dropRoomsHere")}</p>}
-                    </section>
-                  ))}
-              </div>
-            </section>
-          ))}
+                          <div className="school-floor-heading">
+                            <div>
+                              <h5>{floor.name}</h5>
+                              <p>{t("plan.sameFloor", { cost: displayCost(floor.cost) })}</p>
+                            </div>
+                            {selected.some((id) => !floor.roomIds.includes(id)) && (
+                              <NavigationButton
+                                disabled={disabled}
+                                aria-label={t("plan.placeOn", {
+                                  count: selected.length,
+                                  building: building.name,
+                                  floor: floor.name,
+                                })}
+                                title={t("plan.placeHere", { count: selected.length })}
+                                onClick={() => onMove(floor.id)}
+                              >
+                                <ArrowDownToLine aria-hidden="true" />
+                              </NavigationButton>
+                            )}
+                            <AreaMenu
+                              name={`${building.name}, ${floor.name}`}
+                              disabled={disabled}
+                              editLabel={t("plan.floorRule")}
+                              removeLabel={t("plan.removeFloor")}
+                              edit={() =>
+                                onEdit({ kind: "floor", buildingId: building.id, id: floor.id })
+                              }
+                              remove={
+                                building.floors.length > 1
+                                  ? () => onRemove(building.id, floor.id)
+                                  : undefined
+                              }
+                            />
+                          </div>
+                          <div className="school-room-chips">
+                            {visible.map((id) => {
+                              const room = byId.get(id);
+                              return room ? (
+                                <SchoolRoomChip
+                                  key={id}
+                                  room={room}
+                                  selected={selectedIds.has(id)}
+                                  disabled={disabled}
+                                  onSelect={() => onSelect(id)}
+                                />
+                              ) : null;
+                            })}
+                          </div>
+                          {!search && hidden > 0 && (
+                            <NavigationButton
+                              size="default"
+                              onClick={() =>
+                                setExpanded((previous) => {
+                                  const next = new Set(previous);
+                                  if (next.has(floor.id)) next.delete(floor.id);
+                                  else next.add(floor.id);
+                                  return next;
+                                })
+                              }
+                            >
+                              {expanded.has(floor.id)
+                                ? t("copy.showLess")
+                                : t("copy.moreRooms", {
+                                    value0: hidden,
+                                  })}
+                            </NavigationButton>
+                          )}
+                          {!floor.roomIds.length && (
+                            <p>{t(compact ? "plan.emptyFloor" : "copy.dropRoomsHere")}</p>
+                          )}
+                        </section>
+                      );
+                    })}
+                </div>
+              </section>
+            ))}
         </div>
       </section>
     </div>

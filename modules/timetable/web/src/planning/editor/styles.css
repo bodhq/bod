@@ -56,7 +56,6 @@
   container: planning / inline-size;
   flex: 1;
   min-block-size: 0;
-  gap: var(--content-gap);
 }
 
 .planner-context-row {
@@ -215,24 +214,13 @@
   }
 }
 
-@container planning (width < 33rem) {
-  .planner-scope:not([data-cycle]) {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .planner-scope:not([data-cycle]) > :first-child {
-    grid-column: 1 / -1;
-  }
+.planner-scope[data-narrow] {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-@container planning (width < 22rem) {
-  .planner-scope[data-cycle] {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .planner-scope[data-cycle] > :nth-child(-n + 2) {
-    grid-column: 1 / -1;
-  }
+.planner-scope[data-narrow] > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
 }
 
 .planner-progress-heading {
@@ -350,23 +338,65 @@
     background-color: var(--field-surface);
   }
 
-  .planner-context-switch > span {
-    flex: 1;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: start;
-  }
-
-  .planner-context-selectors {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
   .planner-context-switch[aria-expanded="false"] + .planner-context-selectors {
     display: none;
   }
+
+  .planner-context-row:has(.planner-context-switch[aria-expanded="true"]),
+  .planner-context-row[data-narrow] {
+    grid-template-columns: var(--field-size) minmax(0, 1fr);
+    column-gap: var(--track-inset);
+  }
+
+  .planner-header .planner-context-switch[aria-expanded="true"],
+  .planner-context-row[data-narrow] .planner-context-switch.ui-navigation-button {
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  /* Vyber nahradi souhrn ve stejnem radku, bez druhe vrstvy odsazeni. */
+  .planner-context-row:not([data-narrow]) .planner-context-selectors {
+    padding: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  .planner-context-row:not([data-narrow]) > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .planner-context-row[data-narrow] .planner-context-selectors {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.planner-context-path,
+.planner-context-path > span {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--track-inset);
+  color: var(--color-text-secondary);
+}
+
+.planner-context-path {
+  flex: 1;
+}
+
+.planner-context-path > span:first-child:not(:only-child),
+.planner-context-path svg {
+  flex: none;
+}
+
+.planner-context-path > span > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.planner-context-path > span:last-child > span {
+  color: var(--color-text-primary);
 }
 
 .planner-edit-actions {
@@ -500,7 +530,7 @@
   gap: var(--bod-space-2);
 }
 
-.planner-workbench[data-pane="calendar"] .planner-side-content,
+.planner-workbench[data-pane="calendar"] .planner-side,
 .planner-workbench[data-pane="work"] .planner-canvas-pane {
   display: none;
 }
@@ -520,7 +550,7 @@
 .planner-placement-tools {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   align-items: end;
   min-inline-size: 0;
   container-type: inline-size;
@@ -676,6 +706,8 @@
   }
 }
 
-.planner-editor[data-canvas-only] .planner-workbench[data-pane] .planner-side {
+.planner-editor[data-canvas-only]
+  .planner-workbench[data-pane]
+  :is(.planner-side, .planner-pane-switch) {
   display: none;
 }

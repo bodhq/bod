@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from ..lunch import LunchParameters, select_lunch
+from ..lunch import LunchParameters, lunch_distance, select_lunch
 from ..preferences import late_end_units
 from .model import Period, TimetableModel, seconds
 from .objective import preference_rules
@@ -429,11 +429,24 @@ class Construction:
         return Placement(day, slot, rooms) if rooms is not None else None
 
     def _best(self, block: Block) -> Placement | None:
-        def rank(choice: Placement) -> tuple[int, float, int, float, int, int]:
+        def rank(choice: Placement) -> tuple[int, float, int, float, int, int, int]:
             mask = ((1 << block.length) - 1) << choice.slot
+            lunch_cost = 0
+            for resource in block.lunches:
+                occupied = self.busy[block.week, choice.day, resource] | mask
+                for rule in self.lunch_rules[resource]:
+                    pause = self.lunch(occupied, rule)
+                    if (
+                        pause
+                        and self.ends[occupied.bit_length() - 1] > pause[1]
+                        and self.starts[(occupied & -occupied).bit_length() - 1]
+                        < pause[0]
+                    ):
+                        lunch_cost += lunch_distance(pause[0] / 60, rule)
             return (
                 sum(room is None for room in choice.rooms.values()),
                 *self.score(block, choice.day, mask),
+                lunch_cost,
                 choice.slot,
                 choice.day,
             )

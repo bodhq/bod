@@ -26,7 +26,6 @@ import {
   ValueText,
 } from "@bod/core";
 import { PlanningGroups } from "@bod/school";
-import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 
 import { ReadGrantsButton } from "../../access/views/ReadGrants";
@@ -60,7 +59,6 @@ export function PlannerWorkspace({
   const can = usePermissions();
   const scope = useRecordScope();
   const [workspace] = useQueryValue("workspace", "manual");
-  const [contextOpen, setContextOpen] = useState(false);
   const [batchPlan, setBatchPlan] = useState("");
   const {
     hasSchoolYear,
@@ -254,33 +252,16 @@ export function PlannerWorkspace({
             </div>
           )}
 
-          <PlannerNavigation step={step} activePlanId={activePlanId} version={version} go={go}>
-            <NavigationButton
-              className="planner-context-switch"
-              menuChevron
-              size="default"
-              title={t("studio.planNavigation")}
-              aria-controls="planner-context-selectors"
-              aria-expanded={contextOpen}
-              onClick={() => setContextOpen((value) => !value)}
-            >
-              <FolderOpen aria-hidden="true" size={18} />
-              <span>
-                {[
-                  scope?.interval.label,
-                  plan && rowLabel(plan),
-                  isDraftArea && version && rowLabel(version),
-                ]
-                  .filter(Boolean)
-                  .join(", ") || t("studio.planNavigation")}
-              </span>
-            </NavigationButton>
-            <div
-              className="planner-context-selectors ui-filter-surface"
-              id="planner-context-selectors"
-            >
-              {contextSelectors}
-            </div>
+          <PlannerNavigation
+            step={step}
+            activePlanId={activePlanId}
+            version={version}
+            go={go}
+            yearLabel={scope?.interval.label}
+            planLabel={plan ? rowLabel(plan) : undefined}
+            versionLabel={isDraftArea ? versionTitle : undefined}
+          >
+            {contextSelectors}
           </PlannerNavigation>
           {plans.isError && <ErrorState error={plans.error} onRetry={plans.refetch} />}
           {(isDraftArea || (step === "prepare" && !!plan?.frozen_at)) && versions.isError && (

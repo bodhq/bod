@@ -76,8 +76,7 @@ export function SubstitutionLessons({
       {toolbar(
         fallback === undefined ? (
           <ChoiceGroup
-            stretch={false}
-            layout="scroll"
+            layout={mode === "focus" ? "scroll" : "grid"}
             variant="filter"
             label={t("substitute.filter")}
             value={mode}

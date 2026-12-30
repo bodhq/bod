@@ -26,7 +26,7 @@ export function ReservationsLoadingView() {
       ) : (
         <Stack>
           <ResourceCatalogHeader showFilters />
-          <ul className="booking-catalog">
+          <ul className="ui-catalog booking-catalog">
             <PendingResource />
             <PendingResource />
             <PendingResource />

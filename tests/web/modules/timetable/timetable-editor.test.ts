@@ -1,6 +1,11 @@
 import { groupMembers, sharedStudents } from "@modules/school/groups/membership";
 import "@modules/timetable/i18n";
-import { assignmentProgress, entryConflicts } from "@modules/timetable/planning/editor/model";
+import {
+  assignmentProgress,
+  canComparePreferences,
+  entryConflicts,
+  suggestedTerms,
+} from "@modules/timetable/planning/editor/model";
 import { expect, it } from "vitest";
 
 const assignments = [
@@ -161,4 +166,51 @@ it("does not claim student collisions without membership access", () => {
       { ...context, membershipAvailable: false },
     ),
   ).toEqual([]);
+});
+
+it("compares preferences only for the same lessons across a fully scheduled cycle", () => {
+  const workloads = ["A", "B"].map((cycle_week_id) => ({
+    teaching_assignment_id: "math",
+    cycle_week_id,
+    required_periods: 1,
+    scheduled_periods: 1,
+    remaining_periods: 0,
+  }));
+  const weeks = [{ id: "A" }, { id: "B" }];
+  const move = { kind: "changed" as const, before: entry, after: { ...entry, day_of_week: 2 } };
+  const math = [assignments[0]];
+  expect(canComparePreferences([{ kind: "added", after: entry }], math, weeks, workloads)).toBe(
+    false,
+  );
+  expect(canComparePreferences([{ kind: "removed", before: entry }], math, weeks, workloads)).toBe(
+    false,
+  );
+  expect(canComparePreferences([move], math, weeks, workloads.slice(0, 1))).toBe(false);
+  expect(canComparePreferences([move], assignments, weeks, workloads)).toBe(false);
+  expect(canComparePreferences([move], math, weeks, workloads)).toBe(true);
+  expect(
+    canComparePreferences(
+      [{ ...move, after: { ...entry, room_id: null } }],
+      math,
+      weeks,
+      workloads,
+    ),
+  ).toBe(false);
+  for (const remaining of [1, -1]) {
+    expect(
+      canComparePreferences([move], math, weeks, [
+        workloads[0],
+        { ...workloads[1], remaining_periods: remaining, scheduled_periods: 1 - remaining },
+      ]),
+    ).toBe(false);
+  }
+});
+
+it("shows only recommended terms without removing retained lessons from the request", () => {
+  const retained = { day_of_week: 1, time_slot_id: "first", room_id: "lab" };
+  const added = { ...retained, day_of_week: 2 };
+  const scope = { teaching_assignment_id: "math", cycle_week_id: "A", terms: [retained, added] };
+  expect(suggestedTerms(scope, [entry])).toEqual([added]);
+  expect(suggestedTerms({ ...scope, cycle_week_id: "B" }, [entry])).toEqual([retained, added]);
+  expect(scope.terms).toEqual([retained, added]);
 });

@@ -10,6 +10,7 @@ import {
   LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Select,
   Textarea,
@@ -28,23 +29,18 @@ export function RoomEquipment({ roomId }: { roomId: string }) {
   const [catalogue, setCatalogue] = useState(false);
   return (
     <Panel>
-      <PanelHeader
-        title={t("equipment.title")}
-        description={t("equipment.hint")}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setCatalogue(true)}>
-              {t("equipment.types")}
-            </Button>
-            <Button
-              disabled={!types.data?.some((type) => type.is_active)}
-              onClick={() => setEditing({})}
-            >
-              {t("equipment.add")}
-            </Button>
-          </>
-        }
-      />
+      <PanelHeader title={t("equipment.title")} description={t("equipment.hint")} />
+      <PanelToolbar>
+        <Button variant="secondary" onClick={() => setCatalogue(true)}>
+          {t("equipment.types")}
+        </Button>
+        <Button
+          disabled={!types.data?.some((type) => type.is_active)}
+          onClick={() => setEditing({})}
+        >
+          {t("equipment.add")}
+        </Button>
+      </PanelToolbar>
       {types.isPending || list.isPending ? (
         <LoadingState />
       ) : types.isError || list.isError ? (

@@ -1,6 +1,7 @@
 import type { LessonDetailProps } from "./LessonDetailContext";
 
 import {
+  Badge,
   DetailList,
   DetailPopover,
   dateLabel,
@@ -10,7 +11,7 @@ import {
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 
 import { lessonChanges } from "../entities";
 import { useClassbookLessonDetail } from "./LessonDetailContext";
@@ -55,27 +56,30 @@ function LessonSummaryWithChanges({ lesson, schedule, targets }: LessonDetailPro
   );
 }
 
-function interval(start: string, end: string) {
+function interval(start: string, end: string, short: boolean) {
+  if (short && schoolDay(start) === schoolDay(end)) return `${timeLabel(start)}–${timeLabel(end)}`;
   const finish = schoolDay(start) === schoolDay(end) ? timeLabel(end) : dateLabel(end, true);
   return `${dateLabel(start, true)}–${finish}`;
 }
 
-// pro zmeny konkretni hodiny, puvodni termin ponech citelny.
-export function ScheduleLessonChanges({
-  lesson,
-  schedule,
-}: Pick<LessonDetailProps, "lesson" | "schedule">) {
+type ChangeProps = Pick<LessonDetailProps, "lesson" | "schedule">;
+
+// Den a detail sdileji i pravidla pro skryte puvodni udaje.
+function useLessonChanges({ lesson, schedule }: ChangeProps, agenda = false) {
   const { t } = useTranslation("timetable");
+  if (lesson.change_type === "cancelled") return [];
   const change = lessonChanges(lesson);
+  const short = agenda && schoolDay(lesson.original_starts_at) === schoolDay(lesson.starts_at);
   const items = [];
   if (change.time)
     items.push({
       key: "time",
+      badge: t("board.timeChange"),
       kind: "time" as const,
       unknown: undefined,
       label: t("detail.time"),
-      before: interval(lesson.original_starts_at, lesson.original_ends_at),
-      after: interval(lesson.starts_at, lesson.ends_at),
+      before: interval(lesson.original_starts_at, lesson.original_ends_at, short),
+      after: interval(lesson.starts_at, lesson.ends_at, short),
     });
   if (change.teacher) {
     // pri vyslovnem null neodvozujeme skryte jmeno z jine hodiny
@@ -87,6 +91,7 @@ export function ScheduleLessonChanges({
           )?.teacher_name;
     items.push({
       key: "teacher",
+      badge: t("board.teacherChange"),
       kind: "person" as const,
       label: t("detail.teacher"),
       before: typeof before === "string" ? before : undefined,
@@ -108,6 +113,7 @@ export function ScheduleLessonChanges({
         : previous?.room_code || previous?.room_name;
     items.push({
       key: "room",
+      badge: t("board.roomChange"),
       kind: "room" as const,
       label: t("detail.room"),
       before: lesson.original_room_id
@@ -119,6 +125,47 @@ export function ScheduleLessonChanges({
       after: lesson.room_code || lesson.room_name || t("detail.noRoom"),
     });
   }
+  return items;
+}
+
+export function AgendaChanges(props: ChangeProps) {
+  const { t } = useTranslation("timetable");
+  const items = useLessonChanges(props, true);
+  if (props.lesson.change_type === "cancelled")
+    return (
+      <Badge kind="status" tone="warning">
+        {t("detail.cancelled")}
+      </Badge>
+    );
+  if (!items.length)
+    return (
+      <Badge kind="status" tone="info">
+        {t("detail.modified")}
+      </Badge>
+    );
+  return items.map(({ key, badge, before, after }) => (
+    <span key={key} className="timetable-agenda-change">
+      <Badge kind="status" tone="info">
+        {badge}
+      </Badge>
+      <span className="timetable-agenda-values">
+        {before && (
+          <span className="timetable-agenda-before">
+            <span className="sr-only">{t("detail.previous", { value: before })}</span>
+            <span aria-hidden="true">{before}</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </span>
+        )}
+        <span className="sr-only">{t("detail.now", { value: after })}</span>
+        <span aria-hidden="true">{after}</span>
+      </span>
+    </span>
+  ));
+}
+
+export function ScheduleLessonChanges(props: ChangeProps) {
+  const { t } = useTranslation("timetable");
+  const items = useLessonChanges(props);
   if (!items.length) return null;
   return (
     <DetailList

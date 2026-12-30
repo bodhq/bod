@@ -35,7 +35,7 @@ export function GenerationRuleSummary({
     <Stack>
       {onEdit && (
         <DialogActions>
-          <div className="page-actions">
+          <div className="form-actions">
             <Button variant="secondary" onClick={onEdit}>
               {t("generator.editRules")}
             </Button>

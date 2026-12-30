@@ -33,6 +33,7 @@ export function PreparationOverview({
         variant="page"
         actionLayout="fixed"
         title={t("planner.incomplete")}
+        description={t("planner.incompleteHint")}
         actions={<TimetableGuide compact />}
       />
       {summary}

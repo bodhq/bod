@@ -15,6 +15,7 @@ import { ScheduleLessonSummary } from "../src/schedule/components/ScheduleLesson
 import "../src/schedule/workspace.css";
 import { phases, steps } from "../src/workspace/planner-navigation";
 import "../src/workspace/visuals.css";
+import { anchor, lesson } from "./lesson";
 
 const copy = {
   bells: "Test bells",
@@ -29,35 +30,6 @@ const copy = {
   tuesday: "Úterý",
   export: "Export",
 };
-const anchor = "2026-09-07";
-const starts = `${anchor}T08:00:00+02:00`;
-const ends = `${anchor}T08:45:00+02:00`;
-const lesson = {
-  starts_at: starts,
-  ends_at: ends,
-  scheduled_date: anchor,
-  original_starts_at: starts,
-  original_ends_at: ends,
-  change_type: "modified" as const,
-  teacher_id: "teacher",
-  original_teacher_id: "teacher",
-  teacher_name: "Test Teacher",
-  group_name: "1.A",
-  group_id: "group",
-  room_id: "new",
-  room_name: "204",
-  room_code: "204",
-  original_room_id: "old",
-  original_room_name: "108",
-  subject_name: "Matematika",
-  subject_code: "MAT",
-  subject_id: "math",
-  lesson_occurrence_id: "lesson",
-  timetable_entry_id: "entry",
-  timetable_version_id: "plan",
-  unresolved_reasons: [],
-};
-
 const periods = [
   { id: "1", start: "08:00", end: "08:45", position: 1 },
   { id: "2", start: "08:55", end: "09:40", position: 2 },
@@ -79,7 +51,9 @@ export default function VisualExamples() {
         data-steps={JSON.stringify(steps.map((s) => s.id))}
       />
       <LockedPlanNotice onPrepare={setStep} />
-      <output data-step={step}>{step}</output>
+      <output hidden={!step} data-step={step}>
+        {step}
+      </output>
       <PreparationOverview onPrepare={setStep} />
       <CyclePreview
         model={{

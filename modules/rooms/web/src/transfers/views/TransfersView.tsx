@@ -23,6 +23,7 @@ export function TransfersView() {
   return (
     <Stack>
       <SubNavigation
+        showTitle={false}
         label={t("verified.navigation")}
         items={sections.map(({ id, title, icon }) => {
           const query = new URLSearchParams(params);

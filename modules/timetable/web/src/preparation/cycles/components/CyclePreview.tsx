@@ -42,7 +42,7 @@ export function CyclePreview({
         variant="page"
         title={heading}
         actions={actions}
-        description={empty ? undefined : t("copy.arrangeTheRepeatingSequenceAndChooseThe")}
+        description={t("copy.arrangeTheRepeatingSequenceAndChooseThe")}
       />
     );
   const start = week ? monday(lookup) : anchor;

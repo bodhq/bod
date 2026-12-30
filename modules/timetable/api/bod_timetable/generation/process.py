@@ -263,6 +263,13 @@ def execute_process(
             reason,
             error_context,
         )
+    if not stop.is_set() and not cancelled.is_set():
+        logger.error(
+            "Generation worker exited without result: run_id=%s exitcode=%s nodes=%s",
+            run_id,
+            process.exitcode,
+            nodes,
+        )
     return (
         "interrupted" if stop.is_set() or not cancelled.is_set() else "cancelled",
         GenerationResult.model_validate(best) if best else None,

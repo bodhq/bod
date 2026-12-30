@@ -267,43 +267,13 @@ export function PlanningIssues({
                 })),
               ]}
             />
-            {issue.code === "consecutive_substitution" &&
-              issue.required_consecutive_periods != null &&
-              issue.actual_consecutive_periods != null && (
-                <p>
-                  {t("analysis.consecutiveLength", {
-                    required: issue.required_consecutive_periods,
-                    actual: issue.actual_consecutive_periods,
-                  })}
-                </p>
-              )}
             {explain && index === 0 && (issue.gap_intervals?.length || issue.actual_end) ? (
               <p>{t("analysis.firstOccurrenceTimes")}</p>
             ) : null}
             {issue.gap_intervals?.some((gap) => gap.overlaps_lunch_window) && issue.teacher_id && (
               <p>{t("analysis.possibleTeacherLunch")}</p>
             )}
-            {issue.code === "consecutive_substitution" &&
-              issue.required_consecutive_periods != null &&
-              issue.actual_consecutive_periods != null && (
-                <p>
-                  {t("analysis.consecutiveLength", {
-                    required: issue.required_consecutive_periods,
-                    actual: issue.actual_consecutive_periods,
-                  })}
-                </p>
-              )}
             {explain && index === 0 && issue.code === "gaps" && <p>{t("analysis.gapAdvice")}</p>}
-            {issue.code === "consecutive_substitution" &&
-              issue.required_consecutive_periods != null &&
-              issue.actual_consecutive_periods != null && (
-                <p>
-                  {t("analysis.consecutiveLength", {
-                    required: issue.required_consecutive_periods,
-                    actual: issue.actual_consecutive_periods,
-                  })}
-                </p>
-              )}
             {explain && index === 0 && issue.code === "late_end" && (
               <p>{t("analysis.lateEndAdvice")}</p>
             )}

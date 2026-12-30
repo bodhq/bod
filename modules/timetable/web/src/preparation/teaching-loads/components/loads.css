@@ -4,10 +4,26 @@
     min-inline-size: 0;
   }
 
+  .load-controls,
   .load-filters {
     display: grid;
+    gap: var(--track-inset);
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
+  }
+
+  .load-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--track-inset);
+  }
+
+  @container load-filter (width < 38rem) {
+    .load-actions > * {
+      flex: 1 1 max-content;
+      max-inline-size: 100%;
+    }
   }
 
   @container load-filter (min-width: 38rem) {
@@ -19,6 +35,25 @@
   @container load-filter (min-width: 64rem) {
     .load-filters {
       grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(21rem, 1.6fr);
+    }
+  }
+
+  @container load-filter (width >= 60rem) {
+    .load-controls:has(> .load-actions) {
+      display: flex;
+      flex-wrap: wrap;
+
+      & > .load-filters {
+        display: contents;
+      }
+
+      & .ui-field {
+        flex: 1 1 calc((100% - 2 * var(--track-inset)) / 3);
+      }
+
+      & .load-status {
+        flex: 1 1 20rem;
+      }
     }
   }
 

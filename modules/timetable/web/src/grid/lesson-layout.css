@@ -35,6 +35,44 @@
     color: var(--color-text-secondary);
   }
 
+  /* V tydnu znacka patri k udaji. V agende cteme cely popis. */
+  .timetable-change-icon {
+    display: none;
+  }
+
+  .timetable-grid .timetable-change-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .timetable-grid :is(.timetable-lesson-subject, .ui-value-text):has(> .timetable-change-icon) {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-1);
+  }
+
+  .timetable-grid .timetable-cell-stack:not([data-split]) :has(> .timetable-change-icon) {
+    justify-content: center;
+  }
+
+  .timetable-grid .timetable-change-icon {
+    display: block;
+    flex: none;
+    color: var(--status-info);
+  }
+
+  .timetable-grid .ui-value-text:has(> .timetable-change-icon) {
+    color: var(--status-info);
+    font-weight: var(--bod-type-semibold);
+  }
+
+  .timetable-grid [data-cancelled] .timetable-change-icon {
+    color: var(--status-warning);
+  }
+
   .timetable-grid .timetable-more[data-size] {
     align-self: center;
     font-size: var(--bod-type-caption);

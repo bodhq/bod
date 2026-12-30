@@ -11,6 +11,7 @@ export const cs = {
   "eventImpact.blocked": "Nelze přesunout, volná kapacita {{count}}",
   "eventImpact.unknown": "Dostupnost vyžaduje ověření",
   "eventImpact.ok": "Lze přesunout, volná kapacita {{count}}",
+  "booking.roomNotListed": "Tato učebna není v nabídce rezervací.",
   "booking.roomGone": "Tuto učebnu už nelze rezervovat. Vraťte se k výsledkům a vyberte jinou.",
   "booking.wholeRoom": "Učebna se rezervuje jako celek.",
   "booking.booked": "Rezervace byla vytvořena.",
@@ -106,6 +107,7 @@ export const en = {
   "eventImpact.blocked": "Cannot move, available capacity {{count}}",
   "eventImpact.unknown": "Availability requires review",
   "eventImpact.ok": "Can move, available capacity {{count}}",
+  "booking.roomNotListed": "This classroom is not listed for booking.",
   "booking.roomGone":
     "This room is no longer available for booking. Return to the results to choose another room.",
   "booking.wholeRoom": "Rooms are reserved as a whole.",

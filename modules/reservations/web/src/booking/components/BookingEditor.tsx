@@ -166,7 +166,7 @@ export function BookingEditor({
       : (resources.data ?? []).filter((row) => row.id === values.resource_id || supply.has(row.id));
   return (
     <CommandForm
-      size="wide"
+      size={initialInterval && !showSeries ? "standard" : "wide"}
       recoverable
       errorKey={JSON.stringify([showSeries, values.resource_id, interval, values.quantity])}
       title={
@@ -267,7 +267,7 @@ export function BookingEditor({
             <p role="alert">{t("booking.intervalHint")}</p>
           )}
           {!reservation && (
-            <DetailSection title={t("booking.series")}>
+            <>
               <Checkbox
                 ref={repeatControl}
                 label={t("booking.checkSeries")}
@@ -291,7 +291,7 @@ export function BookingEditor({
                   {!seriesBody && <p>{t("booking.seriesInterval")}</p>}
                 </>
               )}
-            </DetailSection>
+            </>
           )}
         </Stack>
         <Stack>

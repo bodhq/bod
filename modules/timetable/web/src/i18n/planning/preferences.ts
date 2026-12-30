@@ -119,7 +119,10 @@ export const cs = {
   "priority.field.group_id": "Skupina",
   "priority.field.room_id": "Preferovaná učebna",
   "priority.lunchTimingHint":
-    "Celá délka oběda se musí vejít mezi zadané časy. Počítá se i volno během přestávek, ale čas před otevřením jídelny se nezapočítává. Nejde o počet volných vyučovacích hodin.",
+    "Celý oběd se musí vejít do zadaného intervalu. Když volno začne v 10:55 a jídelna otevře v 11:00, počítá se až čas od 11:00. Z více vhodných pauz mezi hodinami má přednost ta, při které je oběd nejblíž středu intervalu.",
+  "priority.lunchOverlap":
+    "Pro tento oběd musí zůstat volná celá hodina {{from}}–{{to}}. Čas před {{start}} se do oběda nepočítá.",
+  "priority.lunchAfter": "Povolit oběd až od {{time}}",
   "priority.lunchEarliest": "Nejdřívější možný oběd",
   "priority.lunchInterval": "{{start}} až {{end}}",
   "priority.lunchExampleHint":
@@ -134,7 +137,7 @@ export const cs = {
   "priority.allClasses": "Všechny třídy",
   "priority.lunchRequired": "Závazné pravidlo",
   "priority.field.duration_minutes": "Souvislý čas na oběd (min)",
-  "priority.field.window_start": "Oběd je dostupný od",
+  "priority.field.window_start": "Oběd smí začít od",
   "priority.field.window_end": "Oběd musí skončit do",
   "priority.discardTitle": "Zahodit změny preference?",
   "priority.discardDescription": "Změny této preference ještě nejsou uložené.",
@@ -312,7 +315,10 @@ export const en = {
   "priority.field.group_id": "Group",
   "priority.field.room_id": "Preferred room",
   "priority.lunchTimingHint":
-    "The entire lunch duration must fit within these times. Free time during breaks counts, but time before the canteen opens does not. This is not a count of free lesson periods.",
+    "Lunch must fit entirely within this window. If a break starts at 10:55 and the canteen opens at 11:00, only time from 11:00 counts. When several breaks between lessons work, the one that puts lunch closest to the middle of the window is preferred.",
+  "priority.lunchOverlap":
+    "The entire {{from}}–{{to}} period must be free for this example. Time before {{start}} does not count towards lunch.",
+  "priority.lunchAfter": "Allow lunch only from {{time}}",
   "priority.lunchEarliest": "Earliest possible lunch",
   "priority.lunchInterval": "{{start}} to {{end}}",
   "priority.lunchExampleHint":
@@ -327,7 +333,7 @@ export const en = {
   "priority.allClasses": "All classes",
   "priority.lunchRequired": "Required constraint",
   "priority.field.duration_minutes": "Continuous lunch time (min)",
-  "priority.field.window_start": "Lunch is available from",
+  "priority.field.window_start": "Earliest lunch start",
   "priority.field.window_end": "Lunch must finish by",
   "priority.discardTitle": "Discard preference changes?",
   "priority.discardDescription": "The changes to this preference have not been saved.",

@@ -58,7 +58,7 @@ export function GenerationSetup({
       <PanelHeader
         variant="page"
         title={t("generator.open")}
-        description={model.writable ? t("generator.simpleHint") : undefined}
+        description={model.writable ? t("generator.simpleHint") : t("generator.previewHint")}
         actions={
           <InfoButton label={t("generator.rulesTitle")} onClick={() => setRulesOpen(true)} />
         }
@@ -169,7 +169,7 @@ export function GenerationSetup({
                 <SupportingText>{t("generator.assignments")}</SupportingText>
                 <ValueText emphasis>{m.selectedCount}</ValueText>
               </div>
-              {m.weekTotals.map(({ id, code, placed, required }) => {
+              {m.weekTotals.map(({ id, code, placed, required, remaining }) => {
                 const label =
                   m.weekTotals.length > 1 ? t("loads.week", { code }) : t("generator.placedLabel");
                 return (
@@ -179,11 +179,17 @@ export function GenerationSetup({
                       <ValueText emphasis>
                         {required === null
                           ? t("studio.unknownHours")
-                          : t("studio.weekProgress", { placed, required })}
+                          : t("generator.placedValue", { placed, required })}
                       </ValueText>
                     </div>
                     {required !== null && required > 0 && (
-                      <ProgressMeter label={label} value={placed} max={required} />
+                      <>
+                        <ProgressMeter label={label} value={placed} max={required} />
+                        <div className="generation-coverage">
+                          <SupportingText>{t("generator.remainingPeriods")}</SupportingText>
+                          <ValueText emphasis>{remaining}</ValueText>
+                        </div>
+                      </>
                     )}
                   </Stack>
                 );

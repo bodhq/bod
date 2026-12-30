@@ -4,6 +4,7 @@ import {
   DateRangePicker,
   EmptyState,
   ErrorState,
+  Input,
   LoadingState,
   MasterDetail,
   NavigationButton,
@@ -15,7 +16,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { History } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { substitutionLessonKey } from "../../lessons/model";
 import { RequestHistory } from "../components/RequestHistory";
@@ -42,6 +43,8 @@ export function TeacherRequests({
     if (target) setSelected(target);
     setFocus("", {}, { replace: true });
   }, [focus, setFocus, m.lessons, selected, m.schedule.isSuccess]);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
   const [history, setHistory] = useState(false);
   const [draft, setDraft] = useState({ dirty: false, pending: false });
   const dirty = !!selected && draft.dirty;
@@ -58,7 +61,11 @@ export function TeacherRequests({
   const key = selected ? substitutionLessonKey(selected) : undefined;
   return (
     <Stack>
-      <PanelHeader variant="page" title={t("substitute.proposals")} />
+      <PanelHeader
+        variant="page"
+        title={t("substitute.proposals")}
+        description={t("substitute.proposalsHint")}
+      />
       <MasterDetail
         active={history}
         navigation={
@@ -86,11 +93,21 @@ export function TeacherRequests({
                 onChange={(value) =>
                   guard(() => {
                     close();
+                    setSearch("");
                     onPeriodChange(value);
                   })
                 }
                 error={m.valid ? undefined : t("daily.invalidPeriod")}
               />
+              {m.valid && m.schedule.isSuccess && m.lessons.length > 0 && (
+                <Input
+                  ref={searchRef}
+                  type="search"
+                  label={t("requests.search")}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              )}
             </div>
             {!m.valid ? null : m.schedule.isLoading ? (
               <LoadingState>{t("review.loading")}</LoadingState>
@@ -102,6 +119,9 @@ export function TeacherRequests({
               <RequestLessons
                 key={`${period.from}:${period.to}`}
                 lessons={m.lessons}
+                search={search}
+                searchRef={searchRef}
+                onClear={() => setSearch("")}
                 active={key}
                 disabled={pending}
                 onSelect={(lesson) => {

@@ -13,6 +13,7 @@ import {
   LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Stack,
   useRecordCatalog,
@@ -170,50 +171,48 @@ export function VersionComparison({
                   )}
                 </div>
               )}
-              <PanelHeader
-                title={t("snapshots.people")}
-                actions={
-                  <Button
-                    variant="secondary"
-                    disabled={!result.differences.length}
-                    onClick={() =>
-                      downloadCsv(
-                        "bod-timetable-comparison.csv",
-                        [
-                          t("compare.record"),
-                          t("snapshots.assigned"),
-                          t("snapshots.beforeTime"),
-                          t("snapshots.afterTime"),
-                          t("compare.type"),
-                          t("snapshots.fields"),
-                          t("compare.before"),
-                          t("compare.after"),
-                        ],
-                        result.differences.flatMap((row) =>
-                          fields(row).map((field) => [
-                            title(row),
-                            assignmentName(
-                              String(
-                                row.after?.teaching_assignment_id ??
-                                  row.before?.teaching_assignment_id ??
-                                  "",
-                              ),
+              <PanelHeader title={t("snapshots.people")} />
+              <PanelToolbar>
+                <Button
+                  variant="secondary"
+                  disabled={!result.differences.length}
+                  onClick={() =>
+                    downloadCsv(
+                      "bod-timetable-comparison.csv",
+                      [
+                        t("compare.record"),
+                        t("snapshots.assigned"),
+                        t("snapshots.beforeTime"),
+                        t("snapshots.afterTime"),
+                        t("compare.type"),
+                        t("snapshots.fields"),
+                        t("compare.before"),
+                        t("compare.after"),
+                      ],
+                      result.differences.flatMap((row) =>
+                        fields(row).map((field) => [
+                          title(row),
+                          assignmentName(
+                            String(
+                              row.after?.teaching_assignment_id ??
+                                row.before?.teaching_assignment_id ??
+                                "",
                             ),
-                            entryTime(row, "before"),
-                            entryTime(row, "after"),
-                            t(`compare.${row.kind}`),
-                            label(row.entity_type, field),
-                            value(row, field, "before"),
-                            value(row, field, "after"),
-                          ]),
-                        ),
-                      )
-                    }
-                  >
-                    {t("commands.exportPage")}
-                  </Button>
-                }
-              />
+                          ),
+                          entryTime(row, "before"),
+                          entryTime(row, "after"),
+                          t(`compare.${row.kind}`),
+                          label(row.entity_type, field),
+                          value(row, field, "before"),
+                          value(row, field, "after"),
+                        ]),
+                      ),
+                    )
+                  }
+                >
+                  {t("commands.exportPage")}
+                </Button>
+              </PanelToolbar>
               <DetailList
                 layout="metrics"
                 items={[

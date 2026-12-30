@@ -1,6 +1,7 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "extra.titleHint": "Hodiny mimo běžný rozvrh a stav jejich schválení.",
   "extra.title": "Mimořádná výuka",
   "extra.create": "Navrhnout mimořádnou výuku",
   "extra.approvalHint":
@@ -47,6 +48,7 @@ export const cs = {
 } as const;
 
 export const en = {
+  "extra.titleHint": "Lessons outside the regular timetable and their approval status.",
   "extra.title": "Extra teaching",
   "extra.create": "Propose extra teaching",
   "extra.approvalHint":

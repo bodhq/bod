@@ -139,7 +139,9 @@ export function PlacementDialog({
           ? t(existing ? "placement.editInWeek" : "placement.addInWeek", { code: weekLabel })
           : t(existing ? "studio.editLesson" : "placement.title")
       }
-      description={assignment ? label(assignment) : t("placement.description")}
+      description={
+        !assignment ? t("placement.description") : existing ? label(assignment) : undefined
+      }
       onClose={close}
     >
       <form
@@ -172,21 +174,22 @@ export function PlacementDialog({
           </Select>
         )}
         {!existing && assignmentId && (
-          <p role="status">
-            <ValueText tone={over || progress.required === null ? "warning" : "neutral"}>
-              {progress.required === null
-                ? t("studio.unknownHours")
-                : over
-                  ? t("placement.overHours", {
-                      placed: progress.placed + added,
-                      required: progress.required,
-                    })
-                  : t("studio.weekProgress", {
-                      placed: progress.placed,
-                      required: progress.required,
-                    })}
-            </ValueText>
-          </p>
+          <SupportingText
+            role="status"
+            tone={over || progress.required === null ? "warning" : "muted"}
+          >
+            {progress.required === null
+              ? t("studio.unknownHours")
+              : over
+                ? t("placement.overHours", {
+                    placed: progress.placed + added,
+                    required: progress.required,
+                  })
+                : t("studio.weekProgress", {
+                    placed: progress.placed,
+                    required: progress.required,
+                  })}
+          </SupportingText>
         )}
         {edit.rows.length > 1 && (
           <p role="status">

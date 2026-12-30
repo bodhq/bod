@@ -124,6 +124,32 @@ def test_soft_preferences_are_weighted_read_only_and_respect_zero_weight(
     publish(api, data)  # Soft preferences never block deliberate planning choices.
 
 
+def test_filling_a_gap_can_improve_an_incomplete_plan(api, teacher, student):
+    data = setup_plan(api, teacher, student)
+    patch(
+        api,
+        "timetable/timetable-versions/" + data["version"]["id"],
+        {"valid_to": "2026-09-10"},
+    )
+    middle = slot(api, data, 2, "08:55", "09:40")
+    late = slot(api, data, 3, "10:00", "10:45")
+    patch(
+        api,
+        f"timetable/teaching-assignment-weeks/{data['assignment']['id']}/{data['weeks'][0]['id']}",
+        {"periods": 4},
+    )
+    preference(api, data, "minimize_gaps", {"scope": "teacher"}, 3)
+    place(api, data, 2, late)
+    before = diagnostics(api, data)
+    assert any(issue["code"] == "gaps" for issue in before["issues"])
+
+    place(api, data, 2, middle)
+    after = diagnostics(api, data)
+    assert not any(issue["code"] == "gaps" for issue in after["issues"])
+    assert any(issue["code"] == "workload_mismatch" for issue in after["issues"])
+    assert after["soft_penalty"] < before["soft_penalty"]
+
+
 def test_normal_break_is_not_a_gap_and_cancelled_lessons_are_not_scored(
     api, teacher, student
 ):

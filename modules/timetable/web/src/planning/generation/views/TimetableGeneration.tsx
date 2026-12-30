@@ -12,6 +12,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   Stack,
   SupportingText,
   useTranslation,
@@ -38,6 +39,7 @@ import {
   generationDescription,
   generationFailureMessage,
   generationStatus,
+  needsGenerationReview,
 } from "../status";
 
 export function TimetableGeneration({
@@ -143,95 +145,97 @@ export function TimetableGeneration({
               icon={
                 active ? (
                   <LoaderCircle className="motion-safe:animate-spin" size={20} />
-                ) : stale || !result?.complete ? (
+                ) : stale || !result?.complete || (!applied && needsGenerationReview(result)) ? (
                   <CircleAlert size={20} />
                 ) : (
                   <CalendarCheck2 size={20} />
                 )
               }
-              description={description && t(description)}
-              actions={
-                !applied && (
-                  <>
-                    {(active || stale) && result && (
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          setInspecting(showPreview ? undefined : { id: inspectionId })
-                        }
-                      >
-                        {t(
-                          showPreview
-                            ? active
-                              ? "generator.viewProgress"
-                              : "generator.hidePreview"
-                            : "generator.previewLessons",
-                        )}
-                      </Button>
-                    )}
-                    {active ? (
-                      <Button
-                        variant={
-                          !stale && result?.complete && run.status === "running"
-                            ? "primary"
-                            : "secondary"
-                        }
-                        isLoading={m.control.isPending && m.control.variables?.action === "cancel"}
-                        disabled={
-                          pending || run.cancel_requested || !model.writable || m.result.isError
-                        }
-                        onClick={() => m.act("cancel")}
-                      >
-                        {t(
-                          !stale && result?.complete && run.status === "running"
-                            ? "generator.finish"
-                            : "generator.cancel",
-                        )}
-                      </Button>
-                    ) : (
-                      model.writable && (
-                        <>
-                          {!stale && result?.can_accept && (
-                            <Button
-                              isLoading={
-                                m.control.isPending && m.control.variables?.action === "accept"
-                              }
-                              disabled={
-                                pending || m.result.isError || m.result.isFetching || !m.canAccept
-                              }
-                              onClick={() => m.act("accept")}
-                            >
-                              {t("generator.accept")}
-                            </Button>
-                          )}
-                          <Button
-                            variant={stale ? "primary" : "secondary"}
-                            disabled={pending}
-                            onClick={fresh}
-                          >
-                            {t("generator.new")}
-                          </Button>
-                          {resumable && !m.activeRun && (
-                            <Button
-                              variant={result?.can_accept ? "secondary" : "primary"}
-                              isLoading={
-                                m.control.isPending && m.control.variables?.action === "restart"
-                              }
-                              disabled={pending || m.result.isError}
-                              onClick={() => m.act("restart")}
-                            >
-                              {t(
-                                result?.complete ? "generator.keepImproving" : "generator.restart",
-                              )}
-                            </Button>
-                          )}
-                        </>
-                      )
-                    )}
-                  </>
+              description={
+                description ? (
+                  t(description)
+                ) : (
+                  <DateText value={run.started_at ?? run.created_at} includeTime />
                 )
               }
             />
+            <PanelToolbar>
+              {!applied && (
+                <>
+                  {(active || stale) && result && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setInspecting(showPreview ? undefined : { id: inspectionId })}
+                    >
+                      {t(
+                        showPreview
+                          ? active
+                            ? "generator.viewProgress"
+                            : "generator.hidePreview"
+                          : "generator.previewLessons",
+                      )}
+                    </Button>
+                  )}
+                  {active ? (
+                    <Button
+                      variant={
+                        !stale && result?.complete && run.status === "running"
+                          ? "primary"
+                          : "secondary"
+                      }
+                      isLoading={m.control.isPending && m.control.variables?.action === "cancel"}
+                      disabled={
+                        pending || run.cancel_requested || !model.writable || m.result.isError
+                      }
+                      onClick={() => m.act("cancel")}
+                    >
+                      {t(
+                        !stale && result?.complete && run.status === "running"
+                          ? "generator.finish"
+                          : "generator.cancel",
+                      )}
+                    </Button>
+                  ) : (
+                    model.writable && (
+                      <>
+                        {!stale && result?.can_accept && (
+                          <Button
+                            isLoading={
+                              m.control.isPending && m.control.variables?.action === "accept"
+                            }
+                            disabled={
+                              pending || m.result.isError || m.result.isFetching || !m.canAccept
+                            }
+                            onClick={() => m.act("accept")}
+                          >
+                            {t("generator.accept")}
+                          </Button>
+                        )}
+                        <Button
+                          variant={stale ? "primary" : "secondary"}
+                          disabled={pending}
+                          onClick={fresh}
+                        >
+                          {t("generator.new")}
+                        </Button>
+                        {resumable && !m.activeRun && (
+                          <Button
+                            variant={result?.can_accept ? "secondary" : "primary"}
+                            isLoading={
+                              m.control.isPending && m.control.variables?.action === "restart"
+                            }
+                            disabled={pending || m.result.isError}
+                            onClick={() => m.act("restart")}
+                          >
+                            {t(result?.complete ? "generator.keepImproving" : "generator.restart")}
+                          </Button>
+                        )}
+                      </>
+                    )
+                  )}
+                </>
+              )}
+            </PanelToolbar>
             {applied ? (
               <InlineNotice
                 kind="ready"
@@ -257,7 +261,13 @@ export function TimetableGeneration({
               <>
                 {stale && (
                   <SupportingText tone="warning">
-                    {t(active ? "generator.runStale" : "generator.previewStale")}
+                    {t(
+                      active
+                        ? "generator.runStale"
+                        : result
+                          ? "generator.previewStale"
+                          : "generator.staleWithoutProposal",
+                    )}
                   </SupportingText>
                 )}
                 {!model.writable && !active && (
@@ -313,7 +323,7 @@ export function TimetableGeneration({
                               : "generator.timedOutHint"
                             : run.status === "cancelled"
                               ? "generator.cancelledHint"
-                              : "generator.error.worker_stopped",
+                              : failureKey,
                       )}
                     </p>
                   )}
@@ -347,7 +357,7 @@ export function TimetableGeneration({
                 }
               />
             )}
-            <GenerationProgress run={run} result={result} changes={changes} />
+            <GenerationProgress stale={stale} run={run} result={result} changes={changes} />
           </>
         )
       )}

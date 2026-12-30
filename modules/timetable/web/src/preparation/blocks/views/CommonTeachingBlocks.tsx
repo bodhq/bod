@@ -71,6 +71,9 @@ export function CommonTeachingBlocks({
           variant="page"
           title={t("planner.step.blocks")}
           description={t("blocks.optional")}
+        />
+        <PanelToolbar
+          align="end"
           actions={
             !readOnly &&
             m.plan.assignments.length >= 2 && (
@@ -84,36 +87,37 @@ export function CommonTeachingBlocks({
               </CreateButton>
             )
           }
-        />
-        {m.weeks.length > 1 &&
-          (m.weeks.length <= 4 ? (
-            <ChoiceGroup
-              label={t("planner.blocksWeek")}
-              variant="filter"
-              layout="scroll"
-              value={String(m.week.id)}
-              onChange={m.setWeekId}
-              disabled={m.open.isPending}
-              options={m.weeks.map((week) => ({
-                value: String(week.id),
-                label: t("loads.week", { code: String(week.code) }),
-              }))}
-            />
-          ) : (
-            <Select
-              disabled={m.open.isPending}
-              label={t("planner.blocksWeek")}
-              value={String(m.week.id)}
-              fieldWidth="standard"
-              onValueChange={m.setWeekId}
-            >
-              {m.weeks.map((week) => (
-                <option key={String(week.id)} value={String(week.id)}>
-                  {String(week.code)}
-                </option>
-              ))}
-            </Select>
-          ))}
+        >
+          {m.weeks.length > 1 &&
+            (m.weeks.length <= 4 ? (
+              <ChoiceGroup
+                label={t("planner.blocksWeek")}
+                variant="filter"
+                layout="scroll"
+                value={String(m.week.id)}
+                onChange={m.setWeekId}
+                disabled={m.open.isPending}
+                options={m.weeks.map((week) => ({
+                  value: String(week.id),
+                  label: t("loads.week", { code: String(week.code) }),
+                }))}
+              />
+            ) : (
+              <Select
+                disabled={m.open.isPending}
+                label={t("planner.blocksWeek")}
+                value={String(m.week.id)}
+                fieldWidth="standard"
+                onValueChange={m.setWeekId}
+              >
+                {m.weeks.map((week) => (
+                  <option key={String(week.id)} value={String(week.id)}>
+                    {String(week.code)}
+                  </option>
+                ))}
+              </Select>
+            ))}
+        </PanelToolbar>
         {m.open.isError && <ErrorState error={m.open.error} />}
         {m.remove.isError && <ErrorState error={m.remove.error} />}
         {!m.blocks.length ? (

@@ -21,6 +21,7 @@ export const cs = {
   "daily.staleRequest":
     "Od podání se podklady změnily. Tento požadavek nelze schválit. Změnu zadejte znovu nad aktuální výukou, nebo požadavek zamítněte.",
   "daily.description": "Změny konkrétních termínů výuky, náhrady a nepřítomnosti vyučujících.",
+  "daily.lessonsHint": "Vyberte den a zkontrolujte změny u jednotlivých hodin.",
   "daily.lessons": "Hodiny a změny",
   "daily.absences": "Nepřítomnosti učitelů",
   "daily.absencesUnavailable": "Nepřítomnosti pro tuto roli nejsou dostupné",
@@ -151,6 +152,7 @@ export const en = {
   "daily.staleRequest":
     "The timetable has changed since submission. This request cannot be approved. Enter the change again using the current lessons, or reject the request.",
   "daily.description": "Changes to dated lessons, substitutions and teacher absences.",
+  "daily.lessonsHint": "Choose a day to review changes to individual lessons.",
   "daily.lessons": "Lessons and changes",
   "daily.absences": "Teacher absences",
   "daily.absencesUnavailable": "Teacher absences are unavailable for this role",

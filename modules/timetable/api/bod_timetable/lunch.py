@@ -92,14 +92,25 @@ def select_lunch(
         )
     ]
     # obed mezi vyukou ma prednost pred pauzou pred prvni nebo po posledni hodine
-    return next(
+    return min(
         (
             interval
             for interval in available
             if any(end <= interval[0] for _, end in occupied)
             and any(start >= interval[1] for start, _ in occupied)
         ),
-        available[0] if available else None,
+        key=lambda interval: lunch_distance(interval[0], parameters),
+        default=available[0] if available else None,
+    )
+
+
+def lunch_distance(start: float, parameters: LunchParameters) -> int:
+    # Twice the distance in seconds, so ties keep the earlier break.
+    return abs(
+        2 * round(start * 60)
+        + parameters.duration_minutes * 60
+        - round(minutes(parameters.window_start) * 60)
+        - round(minutes(parameters.window_end) * 60)
     )
 
 

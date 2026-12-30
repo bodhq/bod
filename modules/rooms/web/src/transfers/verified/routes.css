@@ -10,7 +10,7 @@
   .route-clock {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
   }
 
   .route-context {

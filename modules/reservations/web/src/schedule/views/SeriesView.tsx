@@ -12,6 +12,7 @@ import {
   LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   schoolDay,
@@ -38,8 +39,11 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
       <PanelHeader
         variant="page"
         title={t("booking.series")}
-        actions={canBook && <Button onClick={book}>{t("booking.createSeries")}</Button>}
+        description={t("booking.seriesHint")}
       />
+      <PanelToolbar>
+        {canBook && <Button onClick={book}>{t("booking.createSeries")}</Button>}
+      </PanelToolbar>
       <AsyncList
         state={queryContent(list, (rows) => rows)}
         onRetry={() => list.refetch()}

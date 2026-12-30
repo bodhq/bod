@@ -3,14 +3,13 @@ import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import {
   DateText,
   DayPages,
-  EmptyState,
-  Input,
   ItemTitle,
+  NoResults,
   PaneItem,
   SelectionList,
   useTranslation,
 } from "@bod/core";
-import { useMemo, useState } from "react";
+import { type RefObject, useMemo } from "react";
 
 import { lessonMatcher } from "../../../schedule/entities";
 import { LessonTime } from "../../lessons/components/LessonTime";
@@ -20,17 +19,22 @@ const startTime = (lesson: ScheduleLesson) => lesson.starts_at;
 
 export function RequestLessons({
   lessons,
+  search,
+  searchRef,
+  onClear,
   active,
   disabled,
   onSelect,
 }: {
   lessons: ScheduleLesson[];
+  search: string;
+  searchRef: RefObject<HTMLInputElement | null>;
+  onClear: () => void;
   active?: string;
   disabled: boolean;
   onSelect: (lesson: ScheduleLesson) => void;
 }) {
   const { t } = useTranslation("timetable");
-  const [search, setSearch] = useState("");
   const visible = useMemo(() => {
     return lessons
       .filter(lessonMatcher(search))
@@ -38,15 +42,14 @@ export function RequestLessons({
   }, [lessons, search]);
   return (
     <>
-      <Input
-        type="search"
-        label={t("requests.search")}
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value);
-        }}
-      />
-      {!visible.length && <EmptyState title={t("requests.noMatch")} />}
+      {!visible.length && (
+        <NoResults
+          title={t("requests.noMatch")}
+          clearLabel={t("requests.clearSearch")}
+          onClear={onClear}
+          searchRef={searchRef}
+        />
+      )}
       <DayPages key={search} items={visible} instant={startTime} label={t("requests.new")}>
         {(day, items) => (
           <section key={day} className="ui-stack" data-compact="true">

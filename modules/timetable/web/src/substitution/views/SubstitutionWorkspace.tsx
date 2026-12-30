@@ -104,7 +104,11 @@ function SubstitutionSection({
         ))}
       {m.section === "lessons" && m.can("timetable.substitute") && (
         <Stack>
-          <PanelHeader variant="page" title={t("daily.lessons")} />
+          <PanelHeader
+            variant="page"
+            title={t("daily.lessons")}
+            description={t("daily.lessonsHint")}
+          />
           {returnToAbsence && m.can("timetable.read") && (
             <div className="page-actions">
               <NavigationButton size="default" onClick={returnToAbsence}>
@@ -129,7 +133,7 @@ function SubstitutionSection({
                       type="search"
                       fieldWidth="standard"
                       aria-label={t("substitute.search")}
-                      placeholder={t("substitute.search")}
+                      placeholder={t("substitute.findLesson")}
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
                     />
@@ -177,7 +181,11 @@ function SubstitutionSection({
       )}
       {m.section === "requests" && m.can("timetable.substitute") && (
         <Panel stack>
-          <PanelHeader variant="page" title={t("substitute.proposals")} />
+          <PanelHeader
+            variant="page"
+            title={t("substitute.proposals")}
+            description={t("substitute.proposalsHint")}
+          />
           {m.proposals.isPending ? (
             <LoadingState>{t("review.loading")}</LoadingState>
           ) : m.proposals.isError ? (

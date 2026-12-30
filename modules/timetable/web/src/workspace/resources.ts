@@ -77,6 +77,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.assignments");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.assignmentsHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.assignTeaching");
     },
@@ -228,6 +231,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.weekCalendar");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.weekCalendarHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.setTeachingWeek");
     },
@@ -262,6 +268,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.dayExceptions");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.dayExceptionsHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.editTeachingDay");
     },
@@ -292,6 +301,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.weeklyRequirements");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.weeklyRequirementsHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.setPeriodCount");
@@ -330,6 +342,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.teachingBlocks");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.teachingBlocksHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.newSharedBlock");
     },
@@ -357,6 +372,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.blockMembership");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.blockMembershipHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addTeachingToBlock");
@@ -467,6 +485,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.periods");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.periodsHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addATeachingPeriod");
     },
@@ -498,6 +519,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.timetableVersions");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.timetableVersionsHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.newTimetableDraft");
@@ -581,6 +605,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.timetableEntries");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.timetableEntriesHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.placeLesson");
     },
@@ -653,6 +680,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.timetablePreferences");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.timetablePreferencesHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addTimetablePreference");
     },
@@ -693,6 +723,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.lessonOccurrences");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.lessonOccurrencesHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addLessonOccurrence");
     },
@@ -718,6 +751,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.substitutions");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.substitutionsHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.changeLesson");

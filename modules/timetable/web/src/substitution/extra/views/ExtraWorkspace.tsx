@@ -9,6 +9,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   useAuthUser,
   usePagedRows,
@@ -42,22 +43,21 @@ export function ExtraWorkspace() {
   );
   return (
     <Panel stack>
-      <PanelHeader
-        variant="page"
-        title={t("extra.title")}
-        description={t("extra.approvalHint")}
-        actions={
-          can("timetable.extra.request") ? (
-            <CreateButton onClick={() => setCreating(true)}>{t("extra.create")}</CreateButton>
-          ) : undefined
-        }
-      />
+      <PanelHeader variant="page" title={t("extra.title")} description={t("extra.titleHint")} />
+      <PanelToolbar>
+        {can("timetable.extra.request") ? (
+          <CreateButton onClick={() => setCreating(true)}>{t("extra.create")}</CreateButton>
+        ) : undefined}
+      </PanelToolbar>
       {list.isPending ? (
         <LoadingState />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={list.refetch} />
       ) : !list.data.length ? (
-        <EmptyState title={t("extra.empty")} />
+        <EmptyState
+          title={t("extra.empty")}
+          description={can("timetable.extra.request") ? t("extra.approvalHint") : undefined}
+        />
       ) : (
         <>
           <ul className="ui-plain-list">

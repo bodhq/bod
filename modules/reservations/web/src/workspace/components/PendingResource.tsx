@@ -5,7 +5,7 @@ export function PendingResource() {
   const can = usePermissions();
   return (
     <li>
-      <Panel className="booking-resource">
+      <Panel surface="card" className="booking-resource">
         <PanelHeader
           level="h3"
           title={<Skeleton variant="title" />}

@@ -111,7 +111,7 @@ export function GenerationHistory({
                     disabled={pending || active}
                     onClick={() => onOpen(row.id)}
                   >
-                    {t("generator.openRun")}
+                    {t(row.has_result ? "generator.openRun" : "generator.openHistory")}
                   </Button>
                 )
               }

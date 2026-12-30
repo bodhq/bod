@@ -35,7 +35,9 @@ export function ResourceCatalogHeader({
       <PanelHeader
         variant="page"
         title={t("chooseResource")}
-        description={canBook ? t("resourceHint") : undefined}
+        description={canBook ? t("resourceHint") : t("catalogHint")}
+      />
+      <PanelToolbar
         actions={
           <>
             {can("reservations.manage") && (
@@ -50,33 +52,34 @@ export function ResourceCatalogHeader({
             )}
           </>
         }
-      />
-      {showFilters && (
-        <PanelToolbar>
-          <Input
-            ref={searchRef}
-            type="search"
-            fieldWidth="standard"
-            aria-label={t("resourceSearch")}
-            placeholder={t("resourceSearch")}
-            value={query}
-            onChange={(event) => setQuery(event.target.value, {}, { replace: true })}
-          />
-          <ChoiceGroup
-            label={t("kind")}
-            value={kind}
-            onChange={setKind}
-            variant="filter"
-            layout="grid"
-            options={["all", "room", "equipment"].map((item) => ({
-              value: item,
-              label: t(
-                item === "room" ? "room" : item === "equipment" ? "equipment" : "allResources",
-              ),
-            }))}
-          />
-        </PanelToolbar>
-      )}
+      >
+        {showFilters && (
+          <>
+            <Input
+              ref={searchRef}
+              type="search"
+              fieldWidth="standard"
+              aria-label={t("resourceSearch")}
+              placeholder={t("resourceSearch")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value, {}, { replace: true })}
+            />
+            <ChoiceGroup
+              label={t("kind")}
+              value={kind}
+              onChange={setKind}
+              variant="filter"
+              layout="grid"
+              options={["all", "room", "equipment"].map((item) => ({
+                value: item,
+                label: t(
+                  item === "room" ? "room" : item === "equipment" ? "equipment" : "allResources",
+                ),
+              }))}
+            />
+          </>
+        )}
+      </PanelToolbar>
     </Panel>
   );
 }

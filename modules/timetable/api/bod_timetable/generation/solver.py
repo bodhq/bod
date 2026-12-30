@@ -652,7 +652,7 @@ def solve(
         )
 
         last_gain: float
-        incumbent: float | None
+        incumbent: tuple[float | None, float | None]
         stalled: bool
 
         def checkpoint() -> None:
@@ -663,8 +663,8 @@ def solve(
             if best_native is None or best_native <= (proven_bound or 0):
                 return
             now = monotonic()
-            if incumbent != best_native:
-                last_gain, incumbent = now, best_native
+            if incumbent != (best_native, proven_bound):
+                last_gain, incumbent = now, (best_native, proven_bound)
             patience = max(12.0, len(compiled.periods) / 25, verification_seconds * 4)
             if now - last_gain < patience * (cycle + 1):
                 return
@@ -686,25 +686,18 @@ def solve(
                     # nechame cas na domenovou kontrolu posledniho cekajiciho navrhu
                     remaining -= min(remaining / 4, verification_seconds * 1.25)
                 solver.parameters.max_time_in_seconds = max(0.001, remaining)
-            solver.parameters.num_workers = solver_workers()
+            solver.parameters.num_workers = solver_workers(
+                global_search=phase == "optimization"
+            )
             if phase == "seed":
                 # pouze doplnime pomocne promenne, dalsi hledani ma opet volne hodiny
                 solver.parameters.num_workers = 1
                 solver.parameters.fix_variables_to_their_hinted_value = True
                 solver.parameters.stop_after_first_solution = True
-            elif (
-                phase == "optimization"
-                and solver.parameters.num_workers >= 4
-                and len(compiled.model.proto.solution_hint.vars)
-                == len(compiled.model.proto.variables)
-                and compiled.costs
-            ):
-                # pri uplne napovede nechame jeden globalni vyhledavac pro meze
-                # a zbytek kapacity pro opravy okoli soucasneho rozvrhu
-                solver.parameters.num_full_subsolvers = 1
+            elif phase == "optimization" and solver.parameters.max_time_in_seconds < 5:
+                # For longer runs keep CP-SAT's portfolio and bound workers intact.
                 solver.parameters.cp_model_probing_level = 0
                 solver.parameters.max_presolve_iterations = 1
-                solver.parameters.symmetry_level = 0
             solver.parameters.random_seed = (search_seed + cycle) % 2147483647
             if phase == "optimization" and payload.time_limit_seconds is None:
                 solver.parameters.max_deterministic_time = max(0.001, effort_left)
@@ -811,6 +804,16 @@ def solve(
                             on_solution(candidate, evaluated_nodes)
                     return True
 
+                def accept_repair(self, repair: cp_model.CpSolver) -> bool:
+                    check()
+                    valid = self.consider(
+                        self.compiled.entries(repair),
+                        repair.objective_value,
+                        {v.index: repair.value(v) for v in self.compiled.decisions},
+                        nodes,  # noqa: B023 - read the running count after each repair
+                    )
+                    return valid and verified_is_best
+
                 def flush(self) -> None:
                     if self.pending is not None:
                         check()
@@ -861,7 +864,7 @@ def solve(
             # pri stagnaci ponechame dost casu na presolve a overeni navrhu
             stalled = False
             last_gain = monotonic()
-            incumbent = best_native
+            incumbent = (best_native, proven_bound)
 
             with controlled_search(solver, checkpoint):
                 try:
@@ -923,29 +926,20 @@ def solve(
                         )
                     ):
                         report_phase("local_search", cycle + 1)
+
                         local = improve_neighborhoods(
                             compiled,
                             completed_hint,
                             best_native,
                             record_nodes,
-                            remaining_time * 0.4
+                            remaining_time * (0.35 if cycle else 0.2)
                             if remaining_time is not None
                             else None,
                             cycle,
+                            candidate_handler.accept_repair,
                         )
                         if local is not None:
-                            check()
-                            report_phase("validating", cycle + 1)
-                            valid = candidate_handler.consider(
-                                compiled.entries(local),
-                                local.objective_value,
-                                {v.index: local.value(v) for v in compiled.decisions},
-                                nodes,
-                            )
-                            if valid and verified_is_best:
-                                compiled.hint_values(
-                                    list(local.response_proto.solution)
-                                )
+                            compiled.hint_values(list(local.response_proto.solution))
                 continue
             if rejected is not None:
                 compiled.model.proto.clear_solution_hint()

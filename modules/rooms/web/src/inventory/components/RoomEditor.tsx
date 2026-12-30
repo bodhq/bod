@@ -118,30 +118,30 @@ export function RoomEditor({
           else save.mutate(null);
         }}
       >
-        <section
-          className="room-editor-preview"
-          aria-label={moduleI18n.t("rooms:copy.roomPreview")}
-        >
-          <div>
-            <p className="font-semibold">
-              {name.trim() || code.trim() || moduleI18n.t("rooms:copy.newRoom")}
-            </p>
-            <p className="text-sm text-(--color-text-secondary)">
-              {selectedType ? rowLabel(selectedType) : moduleI18n.t("rooms:copy.chooseARoomType")}
-            </p>
-          </div>
-          <span className="flex items-center gap-2">
-            <Users size={20} aria-hidden="true" />
-            {Number.isInteger(Number(capacity)) && Number(capacity) > 0
-              ? moduleI18n.t("rooms:copy.seats", { value0: capacity })
-              : moduleI18n.t("rooms:copy.capacityNotProvided")}
-          </span>
-          <Badge kind="status" tone={active ? "success" : "neutral"}>
-            {active
-              ? moduleI18n.t("rooms:copy.inService")
-              : moduleI18n.t("rooms:copy.outOfService")}
-          </Badge>
-        </section>
+        {initial && (
+          <section
+            className="room-editor-preview"
+            aria-label={moduleI18n.t("rooms:copy.roomPreview")}
+          >
+            <div>
+              <p className="font-semibold">{name.trim() || code.trim() || rowLabel(initial)}</p>
+              <p className="text-sm text-(--color-text-secondary)">
+                {selectedType ? rowLabel(selectedType) : moduleI18n.t("rooms:copy.chooseARoomType")}
+              </p>
+            </div>
+            <span className="flex items-center gap-2">
+              <Users size={20} aria-hidden="true" />
+              {Number.isInteger(Number(capacity)) && Number(capacity) > 0
+                ? moduleI18n.t("rooms:copy.seats", { value0: capacity })
+                : moduleI18n.t("rooms:copy.capacityNotProvided")}
+            </span>
+            <Badge kind="status" tone={active ? "success" : "neutral"}>
+              {active
+                ? moduleI18n.t("rooms:copy.inService")
+                : moduleI18n.t("rooms:copy.outOfService")}
+            </Badge>
+          </section>
+        )}
         <FormGrid>
           <Input
             label={moduleI18n.t("rooms:copy.code")}

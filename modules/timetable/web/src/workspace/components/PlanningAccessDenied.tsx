@@ -2,6 +2,7 @@ import {
   Dialog,
   ErrorState,
   refreshAuthUser,
+  Stack,
   toast,
   useAuthStore,
   useTranslation,
@@ -43,8 +44,10 @@ export function PlanningAccessDenied({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open title={t("commands.denied")} onClose={onClose} showCancel>
-      <p role="alert">{t("commands.deniedHint")}</p>
-      {failure != null && <ErrorState error={failure} />}
+      <Stack spacing="compact">
+        <p role="alert">{t("commands.deniedHint")}</p>
+        {failure != null && <ErrorState error={failure} />}
+      </Stack>
     </Dialog>
   );
 }

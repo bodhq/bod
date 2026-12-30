@@ -49,6 +49,7 @@ import { scheduleQueries } from "../queries";
 import "../workspace.css";
 import { LessonContext } from "./LessonContext";
 import { NextTeachingDay } from "./NextTeachingDay";
+import { AgendaChanges } from "./ScheduleLessonDetail";
 import { lunchPeriod, ScheduleLunch, scheduleLunchIntervals } from "./ScheduleLunch";
 import { ScheduleToolbar } from "./ScheduleToolbar";
 import { WeekChanges } from "./WeekChanges";
@@ -225,18 +226,17 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const className = selected?.kind === "class" ? selected.name : personalClass;
   const lessonStatus = (lesson: BoardLesson) => {
     if ("id" in lesson) return t("extra.title");
+    if (lesson.change_type !== "modified") return;
     const changes = lessonChanges(lesson);
-    return lesson.change_type === "modified"
-      ? t(
-          changes.teacher
-            ? "board.teacherChange"
-            : changes.room
-              ? "board.roomChange"
-              : changes.time
-                ? "board.timeChange"
-                : "board.change",
-        )
-      : undefined;
+    return (
+      [
+        changes.teacher && t("board.teacherChange"),
+        changes.room && t("board.roomChange"),
+        changes.time && t("board.timeChange"),
+      ]
+        .filter(Boolean)
+        .join(" · ") || t("board.change")
+    );
   };
   const lessonProps = (lesson: BoardLesson): CellLesson => {
     const common: CellLesson = {
@@ -260,6 +260,12 @@ export function ScheduleBoard({ model }: { model: Model }) {
     return {
       ...common,
       code: lesson.subject_code,
+      changes: lesson.change_type === "modified" ? lessonChanges(lesson) : undefined,
+      agendaNotice:
+        model.view === "day" &&
+        (lesson.change_type === "modified" || lesson.change_type === "cancelled") ? (
+          <AgendaChanges lesson={lesson} schedule={lessons} />
+        ) : undefined,
       cancelled: lesson.change_type === "cancelled",
       status: lessonStatus(lesson),
       detail: (

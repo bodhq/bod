@@ -13,13 +13,25 @@ import { useState } from "react";
 
 import { roomReason } from "../../i18n/availability";
 import { type RoomSearch, useRoomAvailability } from "../api";
-import { currentPeriod, RoomPeriod, roomInterval, useRoomBooking } from "./RoomPeriod";
+import { currentPeriod, type Period, RoomPeriod, roomInterval, useRoomBooking } from "./RoomPeriod";
 
-export function RoomCheck({ room }: { room: Row }) {
+function roomScope(period: Period, code: string) {
+  const interval = roomInterval(period);
+  return interval && { ...interval, q: code, available_only: false };
+}
+
+export function RoomCheck({ room, initialPeriod }: { room: Row; initialPeriod?: Period }) {
   const { t } = useTranslation("rooms");
   const Booking = useRoomBooking();
-  const [period, setPeriod] = useState(() => currentPeriod());
-  const [scope, setScope] = useState<RoomSearch | null>(null);
+  const [period, setPeriod] = useState(() => initialPeriod ?? currentPeriod());
+  const [scope, setScope] = useState<RoomSearch | null>(() => {
+    if (!initialPeriod || room.is_active === false) return null;
+    try {
+      return roomScope(initialPeriod, String(room.code));
+    } catch {
+      return null;
+    }
+  });
   const [error, setError] = useState<unknown>(null);
   const results = useRoomAvailability(scope, true);
   const match = results.data?.find((item) => item.id === room.id);
@@ -31,6 +43,7 @@ export function RoomCheck({ room }: { room: Row }) {
     );
   return (
     <Booking
+      showUnavailableReason
       interval={scope}
       available={!results.isFetching && !results.isError && match?.status === "available"}
       onSaved={() => void results.refetch()}
@@ -43,10 +56,9 @@ export function RoomCheck({ room }: { room: Row }) {
             onSubmit={(event) => {
               event.preventDefault();
               try {
-                const interval = roomInterval(period);
-                if (!interval) throw new Error(t("finder.invalidPeriod"));
-                const next = { ...interval, q: String(room.code), available_only: false };
-                if (scope?.starts_at === interval.starts_at && scope.ends_at === interval.ends_at)
+                const next = roomScope(period, String(room.code));
+                if (!next) throw new Error(t("finder.invalidPeriod"));
+                if (scope?.starts_at === next.starts_at && scope.ends_at === next.ends_at)
                   void results.refetch();
                 else setScope(next);
                 setError(null);
@@ -65,7 +77,11 @@ export function RoomCheck({ room }: { room: Row }) {
             />
             {error != null && <ErrorState error={error} />}
             <div className="page-actions">
-              <Button type="submit" isLoading={results.isFetching}>
+              <Button
+                variant={scope ? "secondary" : "primary"}
+                type="submit"
+                isLoading={results.isFetching}
+              >
                 {t("check.submit")}
               </Button>
             </div>

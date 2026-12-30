@@ -92,31 +92,26 @@ export function SchoolAreaDialog({
       : onClose();
   const named = target.kind === "building" || target.kind === "floor";
   let valid = true;
-  let floorNumber = initialNumber;
-  try {
-    relativeCost(value);
-  } catch {
-    valid = false;
-  }
-  if (target.kind === "floor") {
-    floorNumber = Number(number);
-    if (
-      !Number.isInteger(floorNumber) ||
-      building?.floors.some((item) => item.id !== target.id && item.number === floorNumber)
-    )
-      valid = false;
-  }
+  const floorNumber = Number(number);
+  const duplicateFloor =
+    target.kind === "floor" &&
+    number.trim() !== "" &&
+    building?.floors.some((item) => item.id !== target.id && item.number === floorNumber);
   const buildingCode = code.trim();
-  if (
+  const duplicateCode =
     target.kind === "building" &&
-    (!buildingCode ||
-      buildingCode.length > 30 ||
-      plan.buildings.some(
-        (item) =>
-          item.id !== target.id &&
-          item.code.toLocaleUpperCase("cs") === buildingCode.toLocaleUpperCase("cs"),
-      ))
+    buildingCode !== "" &&
+    plan.buildings.some(
+      (item) =>
+        item.id !== target.id &&
+        item.code.toLocaleUpperCase("cs") === buildingCode.toLocaleUpperCase("cs"),
+    );
+  if (
+    target.kind === "floor" &&
+    (!number.trim() || !Number.isSafeInteger(floorNumber) || duplicateFloor)
   )
+    valid = false;
+  if (target.kind === "building" && (!buildingCode || buildingCode.length > 30 || duplicateCode))
     valid = false;
   const title =
     target.kind === "building"
@@ -246,6 +241,7 @@ export function SchoolAreaDialog({
                 required
                 maxLength={30}
                 value={code}
+                error={duplicateCode ? t("copy.buildingCodesMustBeUnique") : undefined}
                 onChange={(event) => setCode(event.target.value)}
               />
             ) : (
@@ -255,6 +251,7 @@ export function SchoolAreaDialog({
                 step={1}
                 required
                 value={number}
+                error={duplicateFloor ? t("copy.floorNumbersMustBeUniqueWithinA") : undefined}
                 onChange={(event) => setNumber(event.target.value)}
               />
             )}

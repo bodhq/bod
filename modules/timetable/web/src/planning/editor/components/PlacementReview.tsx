@@ -4,7 +4,6 @@ import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 import {
   Badge,
   DateText,
-  DetailHeader,
   DetailList,
   DetailSection,
   Dialog,
@@ -17,6 +16,7 @@ import {
   SupportingText,
   useTranslation,
   useWorkspaceRefresh,
+  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
@@ -35,9 +35,11 @@ import {
   isPreferenceFinding,
 } from "../../analysis/findings";
 import { placementApi } from "../api";
+import { canComparePreferences } from "../model";
 import { placementChanges } from "../placements";
 import { PlacementConflict } from "./PlacementConflict";
 import { PlacementRoomSelect } from "./PlacementRoomSelect";
+import { PlacementSummary } from "./PlacementSummary";
 import { PlacementTerms } from "./PlacementTerms";
 import { PlacementTime } from "./PlacementTime";
 
@@ -126,7 +128,6 @@ export function PlacementReview({
     new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 }).format(value);
   const changes = preview.data ? placementChanges(preview.data.before, preview.data.after) : [];
   const blocking = preview.data?.issues.filter((issue) => issue.severity === "error") ?? [];
-  const reasons = [...new Set(blocking.map((issue) => t(findingTitleKey(issue))))];
   const affectedStudents = new Set(blocking.flatMap((issue) => issue.student_ids ?? [])).size;
   const needsPreview = !preview.data || expired;
   const blocked = !needsPreview && (!preview.data?.can_apply || !changes.length);
@@ -139,6 +140,36 @@ export function PlacementReview({
   );
   const preferences = preview.data?.issues.filter(isPreferenceFinding) ?? [];
 
+  const comparable =
+    preview.data?.can_apply &&
+    !expired &&
+    canComparePreferences(changes, model.assignments, model.weeks, model.data.workloads);
+  const changedIds = new Set(
+    changes.map((change) => change.after?.id ?? change.after?.entry_id).filter(Boolean),
+  );
+  const touchesPlacement = (issue: (typeof preferences)[number]) =>
+    issue.entry_ids?.some((id) => changedIds.has(id));
+  const affected = preferences.filter(touchesPlacement);
+  const otherPreferences = preferences.filter((issue) => !touchesPlacement(issue));
+  const preferenceReasons = Array.from(
+    new Set(
+      affected.map((issue) => {
+        if (issue.code === "late_end" && issue.actual_end && issue.preferred_end) {
+          const actual = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+            timeZone: issue.timezone ?? "UTC",
+          }).format(new Date(issue.actual_end));
+          return t("review.endsLater", {
+            actual,
+            preferred: issue.preferred_end.slice(0, 5),
+          });
+        }
+        return t(findingTitleKey(issue));
+      }),
+    ),
+  );
   const penaltyDelta = preview.data
     ? preview.data.soft_penalty_after - preview.data.soft_penalty_before
     : 0;
@@ -153,6 +184,7 @@ export function PlacementReview({
   return (
     <Dialog
       dismissOnBackdrop={false}
+      initialFocus="title"
       open
       title={t(swapCount ? "swap.review" : "commands.previewTitle")}
       description={
@@ -162,7 +194,7 @@ export function PlacementReview({
       }
       onClose={onClose}
       busy={apply.isPending}
-      size="wide"
+      size="standard"
     >
       <Stack>
         {checking ? (
@@ -172,38 +204,34 @@ export function PlacementReview({
         ) : preview.data ? (
           <>
             <div className="ui-stack" data-spacing="related" role="status">
-              <DetailHeader
-                title={t(
-                  expired
-                    ? "commands.expired"
-                    : !changes.length
-                      ? "commands.emptyPreview"
+              <ValueGroup>
+                <Badge
+                  kind="status"
+                  tone={
+                    expired || !changes.length
+                      ? "warning"
                       : preview.data.can_apply
-                        ? "review.readyToApply"
-                        : "review.blocked",
-                )}
-                status={
-                  changes.length > 0 ? (
-                    <ValueText>{t("review.changeCount", { count: changes.length })}</ValueText>
-                  ) : undefined
-                }
-              />
-              {reasons.map((reason) => (
-                <ValueText key={reason} tone="danger">
-                  {reason}
-                </ValueText>
-              ))}
-              {!expired && preview.data.can_apply && changes.length > 0 && (
-                <ValueText
-                  tone={penaltyDelta > 0 ? "warning" : penaltyDelta < 0 ? "success" : "neutral"}
+                        ? "success"
+                        : "danger"
+                  }
                 >
                   {t(
-                    penaltyDelta > 0
-                      ? "review.worseFit"
-                      : penaltyDelta < 0
-                        ? "review.betterFit"
-                        : "review.sameFit",
+                    expired
+                      ? "commands.expired"
+                      : !changes.length
+                        ? "commands.emptyPreview"
+                        : preview.data.can_apply
+                          ? "review.readyToApply"
+                          : "review.blocked",
                   )}
+                </Badge>
+                {changes.length > 1 && (
+                  <ValueText>{t("review.changeCount", { count: changes.length })}</ValueText>
+                )}
+              </ValueGroup>
+              {comparable && penaltyDelta !== 0 && (
+                <ValueText tone={penaltyDelta > 0 ? "warning" : "success"}>
+                  {t(penaltyDelta > 0 ? "review.worseFit" : "review.betterFit")}
                 </ValueText>
               )}
             </div>
@@ -218,84 +246,53 @@ export function PlacementReview({
                 <PlanningIssues issues={blocking} context={issueContext} />
               </DetailSection>
             )}
-            <ul className="ui-plain-list" aria-label={t("review.changes")}>
-              {changes.map((change) => {
-                const row = change.after ?? change.before ?? {};
-                const assignment = model.assignments.find(
-                  (item) => item.id === row.teaching_assignment_id,
-                );
-                return (
-                  <RecordRow
-                    key={JSON.stringify(change)}
-                    title={assignment ? model.label(assignment) : t("commands.assignment")}
-                    metadata={
-                      <>
-                        {change.kind !== "changed" && (
-                          <Badge
-                            kind="status"
-                            tone={change.kind === "removed" ? "warning" : "info"}
-                          >
-                            {t(`review.change.${change.kind}`)}
-                          </Badge>
-                        )}
-                        {assignment && (
-                          <ValueText>
-                            {model.name(assignment.teacher_id, "users", t("studio.teacher"))}
-                          </ValueText>
-                        )}
-                        {model.weeks.length > 1 && (
-                          <ValueText kind="week">
-                            {t("loads.week", {
-                              code: String(
-                                model.weeks.find((week) => week.id === row.cycle_week_id)?.code ??
-                                  "?",
-                              ),
-                            })}
-                          </ValueText>
-                        )}
-                      </>
-                    }
-                  >
-                    {change.before && change.after ? (
-                      <DetailList
-                        layout="columns"
-                        items={[
-                          {
-                            key: "before",
-                            label: t("commands.before"),
-                            value: <PlacementTerms model={model} rows={[change.before]} />,
-                          },
-                          {
-                            key: "after",
-                            label: t("commands.after"),
-                            value: <PlacementTerms model={model} rows={[change.after]} />,
-                          },
-                        ]}
-                      />
-                    ) : (
-                      <PlacementTerms model={model} rows={[row]} />
-                    )}
-                  </RecordRow>
-                );
-              })}
-            </ul>
-            {!!warnings.length && (
-              <DetailSection title={t("review.warningCount", { count: warnings.length })}>
-                <PlanningIssues issues={warnings} context={issueContext} />
+            {!!changes.length && (
+              <ul className="ui-stack" aria-label={t("review.changes")}>
+                {changes.map((change) => (
+                  <PlacementSummary key={JSON.stringify(change)} change={change} model={model} />
+                ))}
+              </ul>
+            )}
+            {!!affected.length && (
+              <DetailSection title={t("review.placementPreferences")}>
+                {preferenceReasons.map((reason) => (
+                  <ValueText key={reason} tone="warning">
+                    {reason}
+                  </ValueText>
+                ))}
+                <details>
+                  <DisclosureSummary>{t("review.preferenceDetails")}</DisclosureSummary>
+                  <PlanningIssues issues={affected} context={issueContext} explain={false} />
+                </details>
               </DetailSection>
             )}
-            {!!preferences.length && (
-              <DetailSection title={t("review.preferenceScope")}>
-                <SupportingText>{t("review.preferenceScopeHint")}</SupportingText>
-                <PlanningIssues issues={preferences} context={issueContext} />
+            {(!!warnings.length || !!preview.data.unsupported_rules.length) && (
+              <DetailSection title={t("review.alsoCheck")}>
+                {[...new Set(warnings.map((issue) => t(findingTitleKey(issue))))].map((title) => (
+                  <ValueText key={title} tone="warning">
+                    {title}
+                  </ValueText>
+                ))}
+                {!!preview.data.unsupported_rules.length && (
+                  <SupportingText>
+                    {t("review.uncheckedCount", { count: preview.data.unsupported_rules.length })}
+                  </SupportingText>
+                )}
               </DetailSection>
-            )}
-            {!!preview.data.unsupported_rules.length && (
-              <PlanningRules unsupported={preview.data.unsupported_rules} />
             )}
             <details>
               <DisclosureSummary>{t("review.fullImpact")}</DisclosureSummary>
               <Stack>
+                {!!warnings.length && <PlanningIssues issues={warnings} context={issueContext} />}
+                {!!preview.data.unsupported_rules.length && (
+                  <PlanningRules unsupported={preview.data.unsupported_rules} />
+                )}
+                {!!otherPreferences.length && (
+                  <DetailSection title={t("review.preferenceScope")}>
+                    <SupportingText>{t("review.preferenceScopeHint")}</SupportingText>
+                    <PlanningIssues issues={otherPreferences} context={issueContext} />
+                  </DetailSection>
+                )}
                 <DetailList
                   items={[
                     {
@@ -311,12 +308,14 @@ export function PlacementReview({
                     students: preview.data.affected_student_ids.length,
                   })}
                 </p>
-                <p>
-                  {t("commands.penalty", {
-                    before: number(preview.data.soft_penalty_before),
-                    after: number(preview.data.soft_penalty_after),
-                  })}
-                </p>
+                {comparable && (
+                  <p>
+                    {t("commands.penalty", {
+                      before: number(preview.data.soft_penalty_before),
+                      after: number(preview.data.soft_penalty_after),
+                    })}
+                  </p>
+                )}
                 <ul className="ui-plain-list">
                   {draft.map((scope) => (
                     <RecordRow

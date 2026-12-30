@@ -15,6 +15,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   personIdFor,
   RecordRow,
   Stack,
@@ -236,7 +237,8 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
     </Dialog>
   ) : (
     <Panel stack>
-      <PanelHeader variant="page" {...heading} actions={actions} />
+      <PanelHeader variant="page" {...heading} />
+      <PanelToolbar>{actions}</PanelToolbar>
       {content}
     </Panel>
   );

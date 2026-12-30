@@ -99,14 +99,13 @@ export const cs = {
     "Návrh ještě nemá všechny dotace správně rozmístěné. Tyto počty proto nevyjadřují zlepšení proti původnímu rozvrhu.",
   "generator.incompleteBaseline":
     "Původní rozvrh nemá všechny dotace správně rozmístěné, proto počty s návrhem neporovnáváme.",
-  "generator.historyHint":
-    "Otevřete předchozí návrh a jeho kontrolu. Samotné otevření nezmění rozvrh.",
+  "generator.historyHint": "Prohlížení dřívějších běhů nezmění rozvrh.",
   "generator.openRun": "Otevřít návrh",
-  "generator.currentRun": "Otevřený návrh",
+  "generator.currentRun": "Otevřený běh",
+  "generator.openHistory": "Otevřít běh",
   "generator.impactGroupsMore": "Dotčené skupiny: {{names}} a další. Celkem skupin: {{count}}.",
   "generator.acceptRiskConditions":
     "Potvrzujete kontrolu těchto neověřených podmínek: {{risks}}. Zveřejnění je samostatný krok.",
-  "generator.acceptDescription": "{{impact}} {{conditions}}",
   "generator.readinessTitle": "Připravenost návrhu",
   "generator.notReady": "Návrh zatím nelze převzít.",
   "generator.reviewNeeded": "Před převzetím potřebujete ověřit některé podmínky.",
@@ -137,8 +136,6 @@ export const cs = {
   "generator.noPlacementChanges": "Časy ani učebny se proti výchozímu rozvrhu nemění.",
   "generator.publishSeparate": "Zveřejnění rozvrhu pro žáky a učitele je samostatný krok.",
   "generator.allFindings": "Všechny nálezy",
-  "generator.acceptImpact":
-    "Uložíte celý návrh do pracovní varianty „{{version}}“. Upravená rozmístění: {{changed}}. Doplněné hodiny: {{added}}. Odebrané hodiny: {{removed}}.",
   "generator.acceptPreferencesHint":
     "Některá přání zůstávají nesplněná. Zveřejnění rozvrhu je samostatný krok.",
   "generator.optimizing": "Vylepšování rozvrhu",
@@ -150,8 +147,17 @@ export const cs = {
   "generator.firstPoint": "První návrh",
   "generator.latestPoint": "Nejnovější návrh",
   "generator.pointPosition": "Návrh {{index}} z {{count}}",
-  "generator.noPenalty":
-    "Všechny hodiny mají učebnu a penalizace je nulová. Můžete ukončit hledání a zkontrolovat návrh.",
+  "generator.reviewRoomsFirst":
+    "Nejdřív doplňte chybějící učebny. Samotné umístění všech hodin nestačí.",
+  "generator.reviewFirst":
+    "Před převzetím projděte upozornění v náhledu. Skóre preferencí tyto kontroly nezahrnuje.",
+  "generator.reviewZero":
+    "Všechny hodiny jsou umístěné bez penalizace. Další hledání už skóre nezlepší. V náhledu zkontrolujte obědy a změny oproti původnímu rozvrhu.",
+  "generator.reviewDriver": "Nejvíc bodů stojí pravidlo „{{rule}}“.",
+  "generator.reviewOptimal":
+    "Pro nastavené váhy už lepší skóre není možné. Pokud vám kompromis nevyhovuje, upravte pravidla.",
+  "generator.reviewTradeoff":
+    "Zkontrolujte dotčené hodiny a obědy. Pokud třídám a učitelům vyhovují, nemusíte čekat na nulovou penalizaci.",
   "generator.lowerBetter": "Nižší penalizace znamená lepší splnění preferencí.",
   "generator.phase.queued": "Čeká na spuštění",
   "generator.phase.unknown": "Sestavování rozvrhu",
@@ -226,6 +232,8 @@ export const cs = {
   "generator.continueReview": "Pokračovat ke kontrole a zveřejnění",
   "generator.reviewResult": "Kontrola návrhu",
   "generator.placedLabel": "Rozmístěné hodiny",
+  "generator.remainingPeriods": "Zbývá umístit",
+  "generator.staleWithoutProposal": "Z tohoto běhu není k dispozici žádný návrh.",
   "generator.placedValue": "{{placed}} z {{required}}",
   "generator.preferenceScore": "Penalizace preferencí",
   "generator.verificationLabel": "Rozsah ověření",
@@ -311,6 +319,8 @@ export const cs = {
     "Generátor narazil na vnitřní chybu serveru. Rozvrh se nezměnil. Je potřeba oprava generátoru od správce systému.",
   "generator.error.invalid_inputs":
     "Generátor nemohl použít zadané podklady. Zkontrolujte úvazky, dotace, skupiny a kalendář výuky.",
+  "generator.error.worker_process_exited":
+    "Výpočet nečekaně skončil. Rozvrh se nezměnil. Spusťte sestavení znovu. Pokud se chyba opakuje, předejte správci identifikátor běhu.",
   "generator.error.worker_stopped":
     "Server přerušil sestavování. Po obnovení služby lze pokračovat novým pokusem.",
   "generator.error.unknown":
@@ -344,6 +354,7 @@ export const cs = {
     "Sestavování dosáhlo časového limitu. Není tím prokázáno, že rozvrh nemá řešení.",
   "generator.cancelledHint": "Sestavování bylo zastaveno. Rozvrh se nezměnil.",
   "generator.alreadyApplied": "Výsledek byl převzat do této varianty.",
+  "generator.previewHint": "Přehled pravidel a hodin pro automatické sestavení rozvrhu.",
   "generator.open": "Sestavit automaticky",
   "generator.hint":
     "Generátor připraví návrh nad aktuálními podklady. Do rozvrhu se zapíše až po potvrzení. Pro bezpečné porovnání pracujte v kopii varianty.",
@@ -367,6 +378,8 @@ export const cs = {
   "generator.queued": "Čeká na zpracování",
   "generator.running": "Probíhá sestavení",
   "generator.succeeded": "Návrh je připravený",
+  "generator.checkProposal": "Návrh vyžaduje kontrolu",
+  "generator.roomsWarning": "Hodiny bez učebny: {{count}}.",
   "generator.infeasible": "Výběr nemá přípustné řešení",
   "generator.timed_out": "Dosažen časový limit",
   "generator.cancelled": "Zastaveno",
@@ -478,14 +491,13 @@ export const en = {
     "The candidate does not yet match all required workloads. These counts therefore do not indicate an improvement over the original timetable.",
   "generator.incompleteBaseline":
     "The original timetable does not match all required workloads, so its counts are not compared with the candidate.",
-  "generator.historyHint":
-    "Open a previous candidate and its checks. Opening it does not change the timetable.",
+  "generator.historyHint": "Viewing previous runs does not change the timetable.",
   "generator.openRun": "Open candidate",
-  "generator.currentRun": "Current candidate",
+  "generator.currentRun": "Current run",
+  "generator.openHistory": "Open run",
   "generator.impactGroupsMore": "Affected groups: {{names}} and others. Total groups: {{count}}.",
   "generator.acceptRiskConditions":
     "You confirm reviewing these unverified conditions: {{risks}}. Publishing is a separate step.",
-  "generator.acceptDescription": "{{impact}} {{conditions}}",
   "generator.readinessTitle": "Candidate readiness",
   "generator.notReady": "This candidate cannot be applied yet.",
   "generator.reviewNeeded": "Some conditions need your review before applying.",
@@ -516,8 +528,6 @@ export const en = {
   "generator.publishSeparate":
     "Publishing the timetable for students and teachers is a separate step.",
   "generator.allFindings": "All findings",
-  "generator.acceptImpact":
-    "Save the entire candidate to draft “{{version}}”. Changed placements: {{changed}}. Added lessons: {{added}}. Removed lessons: {{removed}}.",
   "generator.acceptPreferencesHint":
     "Some preferences remain unmet. Publishing is a separate step.",
   "generator.optimizing": "Improving the timetable",
@@ -529,8 +539,17 @@ export const en = {
   "generator.firstPoint": "First proposal",
   "generator.latestPoint": "Latest proposal",
   "generator.pointPosition": "Proposal {{index}} of {{count}}",
-  "generator.noPenalty":
-    "All lessons have rooms and the penalty is zero. You can finish the search and review the proposal.",
+  "generator.reviewRoomsFirst":
+    "Assign missing rooms first. Placing all periods is only part of the check.",
+  "generator.reviewFirst":
+    "Review the warnings in the preview before applying. Preference scores do not cover these checks.",
+  "generator.reviewZero":
+    "All periods are placed with zero penalty. Searching longer cannot improve the score. Check lunches and changes to the original timetable in the preview.",
+  "generator.reviewDriver": "Largest penalty contribution from “{{rule}}”.",
+  "generator.reviewOptimal":
+    "The score is optimal for the current weights. Adjust the rules if the trade-off is unsuitable.",
+  "generator.reviewTradeoff":
+    "Check affected periods and lunches. If they work for classes and teachers, you do not need to wait for zero penalty.",
   "generator.lowerBetter": "Lower penalties mean a better fit to weighted preferences.",
   "generator.phase.queued": "Waiting to start",
   "generator.phase.unknown": "Building the timetable",
@@ -606,6 +625,8 @@ export const en = {
   "generator.continueReview": "Continue to validation and publication",
   "generator.reviewResult": "Review proposal",
   "generator.placedLabel": "Placed periods",
+  "generator.remainingPeriods": "Periods left to place",
+  "generator.staleWithoutProposal": "No proposal is available from this run.",
   "generator.placedValue": "{{placed}} of {{required}}",
   "generator.preferenceScore": "Preference penalty",
   "generator.verificationLabel": "Verification coverage",
@@ -692,6 +713,8 @@ export const en = {
     "The generator encountered an internal server error. The timetable was not changed. A system administrator needs to repair the generator.",
   "generator.error.invalid_inputs":
     "The generator could not use these inputs. Check assignments, workloads, groups and the teaching calendar.",
+  "generator.error.worker_process_exited":
+    "Generation stopped unexpectedly. Your timetable is unchanged. Try again. If this happens again, give the run ID to your administrator.",
   "generator.error.worker_stopped":
     "The server interrupted generation. Retry after the service is restored.",
   "generator.error.unknown":
@@ -724,6 +747,7 @@ export const en = {
     "Generation reached the time limit. This does not prove that no solution exists.",
   "generator.cancelledHint": "Generation was stopped. The timetable was not changed.",
   "generator.alreadyApplied": "The result was applied to this version.",
+  "generator.previewHint": "Review the rules and lessons for automatic scheduling.",
   "generator.open": "Build automatically",
   "generator.hint":
     "The generator prepares a candidate from current inputs. It changes the timetable only after confirmation. Use a copy of the version to compare safely.",
@@ -747,6 +771,8 @@ export const en = {
   "generator.queued": "Queued",
   "generator.running": "Generating",
   "generator.succeeded": "Proposal ready",
+  "generator.checkProposal": "Review required",
+  "generator.roomsWarning": "Lessons without a room: {{count}}.",
   "generator.infeasible": "No feasible timetable for this selection",
   "generator.timed_out": "Time limit reached",
   "generator.cancelled": "Stopped",

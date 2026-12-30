@@ -5,6 +5,7 @@ import {
   Checkbox,
   ChoicePicker,
   Dialog,
+  DialogActions,
   dateLabel,
   EmptyState,
   ErrorState,
@@ -21,20 +22,28 @@ import {
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { useEquipmentTypes } from "../../equipment/api";
 import { BuildingSelector } from "../../inventory/components/BuildingSelector";
 import { RoomList } from "../../inventory/components/RoomList";
 import { type RoomSearch, useRoomAvailability } from "../api";
-import { currentPeriod, RoomPeriod, roomInterval, useRoomBooking } from "../components/RoomPeriod";
+import {
+  currentPeriod,
+  type Period,
+  RoomPeriod,
+  roomInterval,
+  useRoomBooking,
+} from "../components/RoomPeriod";
 
 export function RoomFinder({
   model,
   initial,
+  renderDetail,
   onClose,
 }: {
   model: ReturnType<typeof useRoomStudio>;
+  renderDetail: (period?: Period) => ReactNode;
   initial: { q: string; type: string; capacity: string };
   onClose: () => void;
 }) {
@@ -61,7 +70,7 @@ export function RoomFinder({
     setFilters(next);
     setError(null);
   };
-  return (
+  const finder = (
     <Booking
       available={
         !query.isError &&
@@ -95,19 +104,19 @@ export function RoomFinder({
         >
           <Stack>
             {scope && (
-              <div className="page-actions">
-                <Button variant="secondary" onClick={() => setScope(null)}>
-                  {t("finder.adjust")}
-                </Button>
-              </div>
+              <DialogActions>
+                <div className="page-actions">
+                  <Button variant="secondary" onClick={() => setScope(null)}>
+                    {t("finder.adjust")}
+                  </Button>
+                </div>
+              </DialogActions>
             )}
             {locations.length > 1 && (
               <BuildingSelector
                 locations={locations}
                 building={building}
-                setBuilding={(value) => {
-                  setBuilding(value);
-                }}
+                setBuilding={setBuilding}
               />
             )}
             {!scope && (
@@ -266,5 +275,11 @@ export function RoomFinder({
         </Dialog>
       )}
     </Booking>
+  );
+  return (
+    <>
+      {finder}
+      {renderDetail(scope ? { starts: v.starts, ends: v.ends } : undefined)}
+    </>
   );
 }

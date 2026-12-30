@@ -393,6 +393,27 @@ export function TimetableEditor({
                 : "calendar"
           }
         >
+          {(studio.visibleAssignments.length > 0 || swap.active) && (
+            <div className="planner-pane-switch" ref={paneSwitch}>
+              <ChoiceGroup
+                variant="filter"
+                stretch
+                label={t("studio.canvas")}
+                value={pane}
+                onChange={setPane}
+                options={[
+                  { value: "calendar", label: t("studio.calendarPane") },
+                  {
+                    value: "work",
+                    label:
+                      writable && studio.remaining > 0
+                        ? t("studio.pendingPane", { count: studio.remaining })
+                        : t(writable ? "studio.assignmentPane" : "studio.viewPane"),
+                  },
+                ]}
+              />
+            </div>
+          )}
           <Panel
             scrollable="pane"
             className="planner-side ui-context-pane ui-stack"
@@ -401,27 +422,6 @@ export function TimetableEditor({
             padded={false}
             inert={screen.active && !screen.panel}
           >
-            {(studio.visibleAssignments.length > 0 || swap.active) && (
-              <div className="planner-pane-switch" ref={paneSwitch}>
-                <ChoiceGroup
-                  variant="filter"
-                  stretch
-                  label={t("studio.canvas")}
-                  value={pane}
-                  onChange={setPane}
-                  options={[
-                    { value: "calendar", label: t("studio.calendarPane") },
-                    {
-                      value: "work",
-                      label:
-                        writable && studio.remaining > 0
-                          ? t("studio.pendingPane", { count: studio.remaining })
-                          : t(writable ? "studio.assignmentPane" : "studio.viewPane"),
-                    },
-                  ]}
-                />
-              </div>
-            )}
             <div className="planner-side-content ui-stack" data-compact>
               {!!studio.visibleAssignments.length && !studio.selected && !swap.active && (
                 <EditorProgress

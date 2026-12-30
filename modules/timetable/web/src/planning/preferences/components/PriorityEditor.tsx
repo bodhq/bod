@@ -27,6 +27,7 @@ import { useId, useState } from "react";
 
 import { dayName } from "../daily-ends";
 import { usePriorityEditor } from "../hooks/usePriorityEditor";
+import { lunchMinutes, lunchOverlap } from "../lunch-example";
 import { DailyEndEditor } from "./DailyEndEditor";
 import { RuleVisual } from "./RuleVisual";
 
@@ -153,12 +154,6 @@ export function PriorityEditor({
     </Select>
   );
   const days = parameters.preferred_days as number[] | undefined;
-  const lunchMinutes = (value: unknown) => {
-    const [hour = Number.NaN, minute = Number.NaN] = String(value ?? "")
-      .split(":")
-      .map(Number);
-    return hour * 60 + minute;
-  };
   const invalidWindow =
     (code === "lunch_break" &&
       !(
@@ -177,6 +172,7 @@ export function PriorityEditor({
     !invalidWindow &&
     Number.isInteger(lunchDuration) &&
     lunchDuration > 0;
+  const overlap = showLunchExample ? lunchOverlap(slots, lunchStart, lunchEnd) : undefined;
   const lunchTime = (minutes: number) =>
     new Intl.DateTimeFormat(i18n.resolvedLanguage, {
       hour: "2-digit",
@@ -286,7 +282,15 @@ export function PriorityEditor({
               {showLunchExample && (
                 <SettingRow
                   title={t("priority.lunchEarliest")}
-                  description={t("priority.lunchExampleHint")}
+                  description={
+                    overlap
+                      ? t("priority.lunchOverlap", {
+                          from: lunchTime(overlap.from),
+                          to: lunchTime(overlap.to),
+                          start: lunchTime(lunchStart),
+                        })
+                      : t("priority.lunchExampleHint")
+                  }
                 >
                   <strong>
                     {t("priority.lunchInterval", {
@@ -296,6 +300,25 @@ export function PriorityEditor({
                   </strong>
                 </SettingRow>
               )}
+              {overlap &&
+                overlap.to + lunchDuration <= lunchMinutes(parameters.window_end) &&
+                version.status === "draft" && (
+                  <div className="page-actions">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={save.isPending}
+                      onClick={() =>
+                        change(
+                          "window_start",
+                          `${String(Math.floor(overlap.to / 60)).padStart(2, "0")}:${String(overlap.to % 60).padStart(2, "0")}`,
+                        )
+                      }
+                    >
+                      {t("priority.lunchAfter", { time: lunchTime(overlap.to) })}
+                    </Button>
+                  </div>
+                )}
             </Stack>
           )}
           {code !== "lunch_break" && "scope" in parameters && (
