@@ -18,6 +18,7 @@ import { Dialog } from "../../ui/overlays/Dialog";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 import { previewTable } from "../delimited";
 import { useAttachmentPreview } from "../hooks/useAttachments";
+import { readTextPreview } from "../text-preview";
 import {
   isMediaImage,
   isMediaSource,
@@ -453,20 +454,14 @@ function LocalText({ file, type }: { file: File; type: string }) {
   const [content, setContent] = useState<ReactNode>(<LoadingState />);
   useEffect(() => {
     let disposed = false;
-    void file
-      .slice(0, 32004)
-      .text()
-      .then(
-        (text) => {
-          if (!disposed)
-            setContent(
-              <TextPreview type={type} text={text.slice(0, 8000)} truncated={text.length > 8000} />,
-            );
-        },
-        (error) => {
-          if (!disposed) setContent(<ErrorState error={error} />);
-        },
-      );
+    void readTextPreview(file).then(
+      (preview) => {
+        if (!disposed) setContent(<TextPreview type={type} {...preview} />);
+      },
+      (error) => {
+        if (!disposed) setContent(<ErrorState error={error} />);
+      },
+    );
     return () => {
       disposed = true;
     };
