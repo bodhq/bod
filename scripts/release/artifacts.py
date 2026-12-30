@@ -17,7 +17,7 @@ from deploy.manager.files import checksum
 from deploy.manager.images import INSTALLER_IMAGES, SERVICE_IMAGES
 from deploy.manager.platforms import ARCHITECTURES, installer_name
 from scripts import build as builder
-from scripts.checks import MESSAGES, OperationError
+from scripts.quality.runner import MESSAGES, OperationError
 from scripts.release.wheels import bundle
 
 ROOT = Path(__file__).resolve().parents[2]

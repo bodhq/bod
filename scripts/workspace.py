@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.checks import SUITES, UV
+from scripts.quality.runner import SUITES, UV
 
 ROOT = Path(__file__).resolve().parents[1]
 PNPM = ("pnpm", "--silent", "run")

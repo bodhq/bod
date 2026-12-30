@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import checks, ci
+from scripts.quality.runner import suite_environment
 
 
 def select(*paths, target="develop"):
@@ -151,6 +152,7 @@ class ScopeTests(unittest.TestCase):
             "uv.lock",
             "scripts/packages.py",
             "scripts/release/artifacts.py",
+            "scripts/quality/runner.py",
             "scripts/release/wheels.py",
             "scripts/build.py",
             "deploy/manager/images.py",
@@ -317,12 +319,12 @@ class SuiteSelectionTests(unittest.TestCase):
             self.assertEqual(
                 run.call_args.args[-2:], ("-m", "not postgres and not redis")
             )
-            self.assertEqual(checks.suite_environment("api.tests"), {})
+            self.assertEqual(suite_environment("api.tests"), {})
             checks.unit(True, False, "integration")
             self.assertEqual(
                 run.call_args.args[-3:], ("-m", "postgres or redis", "--no-cov")
             )
-            self.assertEqual(checks.suite_environment("integration.tests"), services)
+            self.assertEqual(suite_environment("integration.tests"), services)
 
     def test_invalid_switch_cannot_silently_disable_checks(self):
         with (

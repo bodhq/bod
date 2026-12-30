@@ -8,7 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from scripts import checks
+from scripts.checks import infra
+from scripts.quality import runner as checks
 
 
 class CheckOutputTests(unittest.TestCase):
@@ -159,7 +160,7 @@ class CheckOutputTests(unittest.TestCase):
             patch("scripts.checks.subprocess.run") as execute,
         ):
             execute.return_value.returncode = 0
-            checks.infra()
+            infra()
         (compose,) = [
             call
             for call in execute.call_args_list

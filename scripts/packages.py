@@ -8,7 +8,7 @@ import tomllib
 
 from deploy.manager.images import INSTALLER_IMAGES
 from deploy.manager.platforms import ARCHITECTURES, host_architecture
-from scripts.checks import MESSAGES, OperationError, operation
+from scripts.quality.runner import MESSAGES, OperationError, operation
 from scripts.release.artifacts import (
     ROOT,
     assemble,

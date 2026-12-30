@@ -86,6 +86,7 @@ class ChangeSet:
             "scripts/run",
             "scripts/ci.py",
             "scripts/quality/coverage_policy.py",
+            "scripts/quality/runner.py",
             "scripts/build.py",
             "scripts/packages.py",
             "scripts/release/artifacts.py",

@@ -32,12 +32,18 @@ rozvrhu. Podrobný postup, hranice kontrol a mapa implementace jsou v
 | `modules/<agenda>/module.json` | Identita, závislosti, oprávnění a vlastnictví tabulek         |
 | `deploy`                       | Compose, Caddy, instalátor a OCI transport                    |
 | `scripts`                      | Vstupní příkazy pro vývoj, sestavení, kontroly a CI          |
-| `scripts/quality`              | Politika pokrytí, čtení výsledků a sdílené texty kontrol     |
+| `scripts/quality`              | Spouštění kontrol, zpracování výsledků a limity pokrytí      |
 | `scripts/lint`                 | Statická pravidla pro zdroje, styly a strukturu              |
 | `scripts/release`              | Balíčky, obrazy, instalátory a katalog vydání                  |
 | `scripts/playground`           | Ukázková škola, účty a scénáře nad syntetickými daty         |
 | `scripts/school_calendar`      | Kontrola školního kalendáře, zdroje a závislosti čtečky PDF |
 | `tests`                        | Stávající kontroly API, webu, prohlížeče a provozu            |
+
+Nový příkaz zapojte přes existující vstup v `scripts`. Implementaci uložte
+podle účelu do příslušného podadresáře. V `scripts/ci.py` zkontrolujte,
+které úlohy používají nový soubor, a jejich výběr ověřte v
+`tests/tooling/test_ci.py`. Rozdělení scénářů a testovacích dat popisuje
+[testování](testing.md).
 
 Jádro funguje bez školních modulů. Přihlášení, účet, oprávnění ani obecné
 ovládací prvky nejsou doinstalovatelné agendy. `application` skládá moduly;
