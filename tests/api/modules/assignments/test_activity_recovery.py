@@ -360,3 +360,88 @@ class TestStoredAnswers:
         assert revealed["own_answer"] == "2"
         assert revealed["own_correct"] is (True if kind == "quiz" else None)
         assert revealed["own_game_points"] == (100 if kind == "quiz" else None)
+
+    @pytest.mark.parametrize(
+        "engine",
+        ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+        indirect=True,
+    )
+    def test_live_reconnect_after_lost_answer(
+        self, activity_setup, student, engine, kind
+    ):
+        import httpx
+        from fastapi.testclient import TestClient
+        from server.main import app
+
+        from tests.api.support.http import HEADERS
+
+        version = self.publish(activity_setup, kind, "live")
+        author, _, _ = activity_setup
+        live = post(
+            author, "activities/live", dict(command_id=str(uuid4()), version_id=version)
+        )
+        path = "/api/v1/activities/live/" + live["id"]
+        join = dict(command_id=str(uuid4()))
+        assert student.post(path + "/join", json=join).json() == {"joined": True}
+        opened = author.post(
+            path + "/control",
+            json=command(live) | dict(action="open", duration_seconds=300),
+        ).json()
+        payload = dict(
+            command_id=str(uuid4()), question_index=opened["question_index"], answer="2"
+        )
+
+        def disconnect(response):
+            assert response.status_code == 201
+            raise httpx.ReadError("Simulated lost receipt", request=response.request)
+
+        with TestClient(app, headers=HEADERS) as interrupted:
+            interrupted.cookies.update(student.cookies)
+            interrupted.event_hooks["response"].append(disconnect)
+            with pytest.raises(httpx.ReadError, match="lost receipt"):
+                interrupted.post(path + "/answers", json=payload)
+
+        with TestClient(app, headers=HEADERS) as resumed:
+            resumed.cookies.update(student.cookies)
+            state = resumed.get(path).json()
+            assert state["version_id"] == version
+            assert state["question_index"] == payload["question_index"]
+            assert state["own_answer"] == "2" and state["own_correct"] is None
+            for request in (join, dict(command_id=str(uuid4()))):
+                assert resumed.post(path + "/join", json=request).json() == {
+                    "joined": True
+                }
+            receipt = resumed.post(path + "/answers", json=payload)
+            assert receipt.status_code == 201 and receipt.json()["accepted"]
+            collision = resumed.post(path + "/answers", json=payload | {"answer": "3"})
+            assert collision.status_code == 409
+            duplicate = resumed.post(
+                path + "/answers", json=payload | dict(command_id=str(uuid4()))
+            )
+            assert duplicate.status_code == 422
+            host = author.get(path + "/host").json()
+            assert host["participant_count"] == host["response_count"] == 1
+            closed = author.post(
+                path + "/control", json=command(opened) | dict(action="close")
+            ).json()
+            assert (
+                author.post(
+                    path + "/control", json=command(closed) | dict(action="reveal")
+                ).status_code
+                == 200
+            )
+            assert (
+                resumed.post(path + "/answers", json=payload).json() == receipt.json()
+            )
+            result = resumed.get(path).json()
+            assert result["own_answer"] == "2"
+            assert result["own_correct"] is (True if kind == "quiz" else None)
+        with Session(engine) as db:
+            participant = db.exec(select(LiveParticipant)).one()
+            answer = db.exec(select(LiveAnswer)).one()
+            assert answer.student_id == participant.student_id == student.actor_id
+            assert answer.session_id == participant.session_id == UUID(live["id"])
+            assert instant(answer.received_at) == datetime.fromisoformat(
+                receipt.json()["received_at"]
+            )
+            assert not db.exec(select(ActivityAttempt)).all()
