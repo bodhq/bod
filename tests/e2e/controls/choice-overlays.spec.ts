@@ -76,7 +76,9 @@ test("segmented filters and views share a track and recover from rapid changes",
       const inset = parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
       const radius = parseFloat(getComputedStyle(option).borderTopLeftRadius);
       return {
-        surface: [css.backgroundColor, radius, css.columnGap, css.boxShadow],
+        surface: [css.backgroundColor, radius, css.columnGap],
+        outline: css.boxShadow,
+        gap: parseFloat(css.columnGap),
         inset,
         radiusDelta: parseFloat(css.borderTopLeftRadius) - radius,
         embedded: !!el.closest(".ui-panel-toolbar, .ui-filter-surface"),
@@ -85,7 +87,8 @@ test("segmented filters and views share a track and recover from rapid changes",
   );
   expect(surfaces[0]?.surface).toEqual(surfaces[1]?.surface);
   for (const track of surfaces) {
-    expect(track.inset).toBe(track.embedded ? 0 : 6);
+    expect(track.outline === "none").toBe(track.embedded);
+    expect(track.inset).toBe(track.embedded ? 0 : track.gap);
     expect(track.radiusDelta).toBe(track.inset);
   }
   const group = groups.last();
@@ -302,9 +305,14 @@ test("date, range and clock actions share both edges with the footer", async ({ 
             current.top === before.top ? current.left - before.right : current.top - before.bottom,
           );
         }
-        return { inset, gaps, between: parseFloat(css.rowGap) };
+        const ruler = document.createElement("span");
+        ruler.style.cssText = "position:absolute;width:var(--menu-inset)";
+        el.append(ruler);
+        const expected = ruler.getBoundingClientRect().width;
+        ruler.remove();
+        return { inset, gaps, expected, between: parseFloat(css.rowGap) };
       }, selector);
-      expect(spacing.inset).toBe(6);
+      expect(spacing.inset).toBe(spacing.expected);
       expect(spacing.between).toBe(spacing.inset);
       expect(spacing.gaps.length).toBeGreaterThan(0);
       for (const gap of spacing.gaps) expect(Math.abs(gap - spacing.inset)).toBeLessThan(1);

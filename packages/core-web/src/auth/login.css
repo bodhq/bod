@@ -285,6 +285,10 @@
   }
 
   @media (max-height: 38rem) {
+    .login-preferences.ui-control-surface {
+      --surface-inset: var(--track-inset);
+    }
+
     /* stejna mezera na vsech stranach urcuje i polomer karty */
     .login-main > .ui-panel.login-panel {
       --panel-padding: var(--bod-space-3);

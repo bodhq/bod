@@ -1,13 +1,4 @@
-import {
-  Button,
-  ChoiceGroup,
-  CreateButton,
-  Dialog,
-  DialogActions,
-  MasterDetail,
-  PanelHeader,
-  ViewSwitcher,
-} from "@bod/core";
+import { Button, ChoiceGroup, Dialog, DialogActions, MasterDetail, ViewSwitcher } from "@bod/core";
 import { useState } from "react";
 
 export default function ResponsiveDialog() {
@@ -30,8 +21,6 @@ export default function ResponsiveDialog() {
         <Button>Další akce</Button>
       </Dialog>
     );
-  if (location.search === "?create")
-    return <PanelHeader title="Třídy" actions={<CreateButton>Nová třída</CreateButton>} />;
   return (
     <MasterDetail active={false} navigation={<Button>Seznam</Button>}>
       <Button onClick={() => setOpen(true)}>Otevřít kartu</Button>

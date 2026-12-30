@@ -183,6 +183,10 @@
     .ui-view-filters > .ui-panel-toolbar {
       --view-width: 20rem;
 
+      &:has(> .ui-choice-group + .ui-field:last-child) > .ui-choice-group[data-segmented] {
+        flex: 0 0 var(--view-width);
+      }
+
       &:has(> .ui-choice-group:only-child) {
         max-inline-size: calc(var(--view-width) + 2 * var(--surface-inset));
       }

@@ -255,7 +255,7 @@
   }
 
   /* mesic a rok sdileji radek. u kratkeho radku uvolni misto sipky */
-  @container date-picker (width >= 17rem) {
+  @container date-picker (width >= 16rem) {
     .ui-calendar-navigation > button:first-child {
       justify-self: start;
     }
@@ -271,7 +271,18 @@
     color: var(--color-text-primary);
   }
 
-  @container date-picker (width < 17rem) {
+  @container date-picker (16rem <= width < 20rem) {
+    .ui-calendar-navigation,
+    .ui-calendar-navigation .ui-select-control {
+      gap: var(--track-inset);
+    }
+
+    .ui-calendar-navigation .ui-select-control {
+      padding-inline: var(--bod-space-1);
+    }
+  }
+
+  @container date-picker (width < 16rem) {
     .ui-calendar-navigation {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     }

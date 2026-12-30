@@ -267,9 +267,9 @@ test("date and search pickers animate within their available space", async ({ pa
 test("the compact create hint closes when the button expands", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 320, height: 600 });
-  await example(page, "apps/web/tests/ResponsiveDialog.tsx", "?create");
-  const button = page.getByRole("button", { name: "Nová třída" });
+  await page.setViewportSize({ width: 400, height: 600 });
+  await example(page, "apps/web/tests/HeaderActionsExample.tsx");
+  const button = page.getByRole("button", { name: /Přidat událost|Add event/ });
   await expect(button.locator(".button-content > span")).toBeHidden();
   await button.focus();
   await expect(page.getByRole("tooltip")).toBeVisible();
