@@ -15,6 +15,7 @@ import {
 
 import { JournalHeader } from "../../journal/components/JournalHeader";
 import { ClassbookNavigation } from "../components/ClassbookNavigation";
+import { useExcuseScope } from "../hooks/useExcuseScope";
 import { classbookViews } from "../navigation";
 import "../styles.css";
 
@@ -27,7 +28,9 @@ export function ClassbookLoadingView() {
   const day = isSchoolDate(selectedDay) ? selectedDay : today();
   const role = user?.active_context ?? user?.active_role;
   const personal = ["student", "parent"].includes(role ?? "");
-  const views = classbookViews(can, role);
+  const scoped = role === "teacher" && can("attendance.excuse") && !can("classbook.manage");
+  const access = useExcuseScope(scoped);
+  const views = classbookViews(can, role, scoped ? access.data?.scope : undefined);
   const current =
     views.find((item) => item.id === (view === "attendance" ? "excuses" : view)) ?? views[0];
   const navigation =

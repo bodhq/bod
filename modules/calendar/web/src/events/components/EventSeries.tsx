@@ -177,6 +177,7 @@ function SeriesForm({
       recoverable
       title={t(cancel ? "events.cancelSeries" : series ? "events.editSeries" : "events.addSeries")}
       submitTone={cancel ? "danger" : undefined}
+      feedback={cancel ? "cancelled" : "saved"}
       submitLabel={cancel ? t("events.cancelSeries") : undefined}
       values={values}
       onClose={onClose}

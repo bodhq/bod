@@ -110,6 +110,7 @@ export function AccountRow({
                       ),
                       confirmLabel: t(account.is_active ? "access.deactivate" : "access.activate"),
                       tone: account.is_active ? "warning" : "success",
+                      feedback: "saved",
                       onConfirm: () =>
                         updateAccount.mutateAsync({
                           account,

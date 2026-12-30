@@ -8,7 +8,6 @@ import {
   CreateButton,
   DataTable,
   DatePicker,
-  DateText,
   dateLabel,
   EmptyState,
   ErrorState,
@@ -18,12 +17,11 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
-  SelectionButton,
   toast,
+  useAuthUser,
   usePermissions,
   useQueryValue,
   useTranslation,
-  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { Plus } from "lucide-react";
@@ -36,12 +34,17 @@ import {
   GradeWeightValue,
   useGradeLabel,
 } from "../../assessments/components/GradeWeight";
+import { GradePreview } from "../../gradebook/components/GradePreview";
 import { BookCourse } from "../../teaching/components/BookCourse";
 import { type GradePeriod, useTeachingBook } from "../../teaching/hooks/useTeachingBook";
+import { DraftPublication } from "../components/DraftPublication";
 import { GradeEntry } from "../components/GradeEntry";
 import { GradeForm } from "../components/GradeForms";
+import { PeriodAverage } from "../components/PeriodAverage";
 
 type Entry = { student: string; weight: string; initialMark?: string; period?: GradePeriod };
+
+import { RosterProgress } from "../../workspace/components/RosterProgress";
 
 export function TeacherBook({
   grades,
@@ -72,12 +75,34 @@ export function TeacherBook({
   const [entry, setEntry] = useState<Entry | null>(null);
   const [savedFor, setSavedFor] = useState("");
   const book = useRef<HTMLElement>(null);
-  const [, setArea] = useQueryValue("area");
+  const [, setAssessment] = useQueryValue("assessment");
   const [, select] = useQueryValue("grade");
+  const user = useAuthUser();
   const canWrite = can("grading.write");
   const enabled = canWrite && model.ready;
   const busy = canWrite && !!entry;
   const dates = model.dates;
+  const drafts = visible
+    .filter(
+      (g) =>
+        g.status === "draft" &&
+        rows.includes(g.student_id) &&
+        (g.created_by === user?.id || can("grading.manage")),
+    )
+    .map((grade) => ({ grade, name: studentLabel(grade.student_id) }));
+  const averages = new Map<string, Map<string, GradeRead>>();
+  for (const grade of model.courseGrades) {
+    if (grade.status !== "published") continue;
+    const periods = averages.get(grade.student_id) ?? new Map<string, GradeRead>();
+    periods.set(`${grade.period_from}:${grade.period_to}`, grade);
+    averages.set(grade.student_id, periods);
+  }
+  const multiplePeriods =
+    new Set(
+      model.courseGrades
+        .filter((g) => g.status === "published")
+        .map((g) => `${g.period_from}:${g.period_to}`),
+    ).size > 1;
   const firstUngraded = model.ungraded[0];
   const eligible = (id: string) => enabled && model.members.has(id);
   const next = entry && enabled ? model.nextUngraded(entry.student) : undefined;
@@ -95,41 +120,45 @@ export function TeacherBook({
         ?.focus(),
     );
   }
-  if (create === "shared")
-    return (
-      <AssessmentForm
-        initial={{ group, subject, date: day, period }}
-        onClose={() => setCreate(null)}
-        onSaved={(assessment) =>
-          setArea("assessments", {
-            assessment: assessment.id,
-            group: assessment.group_id,
-            subject: assessment.subject_id,
-            grade: "",
-            gradeTools: "",
-          })
-        }
-      />
-    );
-  if (create === "single" && canWrite)
-    return (
-      <GradeForm
-        initialGroup={group}
-        initialSubject={subject}
-        initialDate={day}
-        initialPeriod={period}
-        initialStudent={model.student || (model.search && rows.length === 1 ? rows[0] : "")}
-        onClose={() => setCreate(null)}
-      />
-    );
   return (
     <Panel className="grading-teacher">
+      {create === "shared" && (
+        <AssessmentForm
+          initial={{ group, subject, date: day, period }}
+          onClose={() => setCreate(null)}
+          onSaved={(assessment) => {
+            setCreate(null);
+            setAssessment(assessment.id, {
+              group: assessment.group_id,
+              subject: assessment.subject_id,
+              grade: "",
+              gradeTools: "",
+            });
+          }}
+        />
+      )}
+      {create === "single" && canWrite && (
+        <GradeForm
+          initialGroup={group}
+          initialSubject={subject}
+          initialDate={day}
+          initialPeriod={period}
+          initialStudent={model.student || (model.search && rows.length === 1 ? rows[0] : "")}
+          onClose={() => setCreate(null)}
+        />
+      )}
+
       <PanelHeader
         variant="page"
         title={t("gradebook")}
-        description={!canWrite && can("grading.manage") ? t("manageGradesOnly") : undefined}
+        description={
+          canWrite
+            ? enabled && <span className="grading-caption">{t("quickKeys")}</span>
+            : t("manageGradesOnly")
+        }
         actions={
           <>
+            {canWrite && <DraftPublication drafts={drafts} disabled={busy} />}
             {canWrite && (
               <Button
                 variant="secondary"
@@ -141,6 +170,7 @@ export function TeacherBook({
               </Button>
             )}
             <CreateButton
+              variant={canWrite && drafts.length ? "secondary" : "primary"}
               disabled={busy || (teacher && !choice)}
               onClick={() => setCreate("shared")}
             >
@@ -169,27 +199,25 @@ export function TeacherBook({
           value={model.search}
           onChange={(e) => model.setSearch(e.target.value)}
         />
-        <ChoiceGroup
-          variant="filter"
-          layout="grid"
-          label={t("status")}
-          disabled={busy}
-          value={view}
-          onChange={(value) => model.setView(value, { grade: "" })}
-          options={[
-            { value: "all", label: t("allGrades") },
-            { value: "current", label: t("currentGrades") },
-            { value: "draft", label: t("draft") },
-            { value: "withdrawn", label: t("withdrawnGrades") },
-          ]}
-        />
       </FormGrid>
-      {model.student ? (
+      <ChoiceGroup
+        variant="filter"
+        layout="grid"
+        label={t("status")}
+        disabled={busy}
+        value={view}
+        onChange={(value) => model.setView(value, { grade: "" })}
+        options={[
+          { value: "all", label: t("allGrades") },
+          { value: "current", label: t("currentGrades") },
+          { value: "draft", label: t("draft") },
+          { value: "withdrawn", label: t("withdrawnGrades") },
+        ]}
+      />
+      {model.student && (
         <ClearFiltersButton disabled={busy} onClick={model.clearStudent}>
           {t("resetStudents")}
         </ClearFiltersButton>
-      ) : (
-        enabled && <span className="grading-caption">{t("quickKeys")}</span>
       )}
       {teacher && model.choices.isError ? (
         <ErrorState error={model.choices.error} onRetry={model.choices.refetch} />
@@ -212,18 +240,14 @@ export function TeacherBook({
       ) : (
         <>
           {enabled && model.rosterSize > 0 && (
-            <div className="grading-toolbar">
-              <ValueGroup>
-                <ValueText kind="date">
-                  <DateText value={day} />
-                </ValueText>
-                <ValueText>
-                  {t("dayProgress", {
-                    done: model.rosterSize - model.ungraded.length,
-                    total: model.rosterSize,
-                  })}
-                </ValueText>
-              </ValueGroup>
+            <RosterProgress
+              done={model.rosterSize - model.ungraded.length}
+              total={model.rosterSize}
+              label={t("dayProgress", {
+                done: model.rosterSize - model.ungraded.length,
+                total: model.rosterSize,
+              })}
+            >
               {firstUngraded && (
                 <Button
                   variant="secondary"
@@ -233,10 +257,18 @@ export function TeacherBook({
                   {t("gradeNext", { name: studentLabel(firstUngraded) })}
                 </Button>
               )}
-            </div>
+            </RosterProgress>
           )}
           {teacher && !choice && <p role="status">{t("historicalTeaching")}</p>}
+          {averages.size > 0 && (
+            <small className="grading-caption">
+              {t(teacher ? "averageScopeTeaching" : "averageScopeBook")}
+            </small>
+          )}
           <section
+            data-entry={rows.some(eligible) || undefined}
+            data-averages={averages.size > 0 || undefined}
+            data-sparse={dates.length <= 2 || undefined}
             aria-label={t("gradebook")}
             className="grading-book"
             ref={book}
@@ -289,49 +321,39 @@ export function TeacherBook({
                         {model.handle(row.id) != null && (
                           <small>{String(model.handle(row.id))}</small>
                         )}
-                      </span>{" "}
-                      {eligible(row.id) && (
-                        <NavigationButton
-                          disabled={busy}
-                          data-student={row.id}
-                          aria-label={t("newGradeOnDate", {
-                            name: studentLabel(row.id),
-                            date: dateLabel(day),
-                          })}
-                          title={t("newGradeForStudent", { name: studentLabel(row.id) })}
-                          onKeyDown={(event) => {
-                            if (
-                              event.altKey ||
-                              event.ctrlKey ||
-                              event.metaKey ||
-                              event.nativeEvent.isComposing
-                            )
-                              return;
-                            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                              const buttons = book.current?.querySelectorAll<HTMLButtonElement>(
-                                "button[data-student]:enabled",
-                              );
-                              if (!buttons) return;
-                              const current = Array.from(buttons).indexOf(event.currentTarget);
-                              const target =
-                                buttons[current + (event.key === "ArrowDown" ? 1 : -1)];
-                              if (target) {
-                                event.preventDefault();
-                                target.focus();
-                              }
-                            } else if (/^[1-5]$/.test(event.key)) {
-                              event.preventDefault();
-                              openEntry(row.id, event.key);
-                            }
-                          }}
-                          onClick={() => openEntry(row.id)}
-                        >
-                          <Plus size={17} aria-hidden="true" />
-                        </NavigationButton>
-                      )}
+                      </span>
                     </div>
                   ),
                 },
+                ...(averages.size
+                  ? [
+                      {
+                        key: "average",
+                        label: t("weightedAverage"),
+                        numeric: true,
+                        render: ({ id }: { id: string }) => {
+                          const periods = averages.get(id);
+                          return periods ? (
+                            [...periods.values()].map((grade) => (
+                              <PeriodAverage
+                                key={grade.id}
+                                grade={grade}
+                                records={grades}
+                                student={studentLabel(id)}
+                                disabled={busy}
+                                showPeriod={multiplePeriods}
+                              />
+                            ))
+                          ) : (
+                            <small title={t("noPublishedMark")}>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">{t("noPublishedMark")}</span>
+                            </small>
+                          );
+                        },
+                      },
+                    ]
+                  : []),
                 ...dates.map((date) => ({
                   key: date,
                   label: dateLabel(date),
@@ -352,18 +374,20 @@ export function TeacherBook({
                             .filter(Boolean)
                             .join(", ");
                           return (
-                            <SelectionButton
-                              variant="quiet"
-                              selected={false}
+                            <GradePreview
+                              variant="row"
+                              grade={grade}
+                              student={studentLabel(row.id)}
                               disabled={busy}
                               key={grade.id}
                               aria-description={[studentLabel(row.id), description].join(", ")}
-                              title={[description, grade.comment].filter(Boolean).join(", ")}
-                              onClick={() => select(grade.id, { group, subject })}
+                              onOpen={() => select(grade.id, { group, subject })}
                               contentClassName="grading-mark"
                             >
                               <span className="grading-score">
-                                <strong>{grade.value}</strong>
+                                <strong data-withdrawn={grade.status === "withdrawn" || undefined}>
+                                  {grade.value}
+                                </strong>
                                 <small>
                                   <GradeWeightValue
                                     weight={grade.weight}
@@ -371,18 +395,69 @@ export function TeacherBook({
                                   />
                                 </small>
                               </span>
+                              {dates.length <= 2 && grade.assessment_title && (
+                                <span className="grading-mark-note">{grade.assessment_title}</span>
+                              )}
                               {grade.status !== "published" && (
                                 <Badge kind="status" variant="plain">
                                   {t(grade.status)}
                                 </Badge>
                               )}
-                            </SelectionButton>
+                            </GradePreview>
                           );
                         })}
                       </div>
                     );
                   },
                 })),
+                ...(rows.some(eligible)
+                  ? [
+                      {
+                        key: "add",
+                        label: t("newGrade"),
+                        render: (row: { id: string }) =>
+                          eligible(row.id) ? (
+                            <NavigationButton
+                              disabled={busy}
+                              data-student={row.id}
+                              aria-label={t("newGradeOnDate", {
+                                name: studentLabel(row.id),
+                                date: dateLabel(day),
+                              })}
+                              title={t("newGradeForStudent", { name: studentLabel(row.id) })}
+                              onKeyDown={(event) => {
+                                if (
+                                  event.altKey ||
+                                  event.ctrlKey ||
+                                  event.metaKey ||
+                                  event.nativeEvent.isComposing
+                                )
+                                  return;
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                  const buttons = book.current?.querySelectorAll<HTMLButtonElement>(
+                                    "button[data-student]:enabled",
+                                  );
+                                  if (!buttons) return;
+                                  const current = Array.from(buttons).indexOf(event.currentTarget);
+                                  const target =
+                                    buttons[current + (event.key === "ArrowDown" ? 1 : -1)];
+                                  if (target) {
+                                    event.preventDefault();
+                                    target.focus();
+                                  }
+                                } else if (/^[1-5]$/.test(event.key)) {
+                                  event.preventDefault();
+                                  openEntry(row.id, event.key);
+                                }
+                              }}
+                              onClick={() => openEntry(row.id)}
+                            >
+                              <Plus size={17} aria-hidden="true" />
+                            </NavigationButton>
+                          ) : null,
+                      },
+                    ]
+                  : []),
               ]}
             />
           </section>

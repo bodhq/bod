@@ -91,9 +91,7 @@ export function useProfileSettings() {
       syncUser(data);
       setValues(profileValues(data));
       setDirty(false);
-      toast.success(t("profile.saved"));
     },
-    onError: (error: Error) => toast.error(error.message),
   });
   const uploadAvatar = useMutation({
     onMutate: () => useAuthStore.getState().sessionVersion,
@@ -110,7 +108,6 @@ export function useProfileSettings() {
       syncUser(data);
       toast.success(t("profile.photoChanged"));
     },
-    onError: (error: Error) => toast.error(error.message),
   });
   const deleteAvatar = useMutation({
     onMutate: () => useAuthStore.getState().sessionVersion,
@@ -124,7 +121,6 @@ export function useProfileSettings() {
       syncUser(data);
       toast.success(t("profile.photoRemoved"));
     },
-    onError: (error: Error) => toast.error(error.message),
   });
   const switchRole = useSwitchRole();
   const setField = (field: keyof ProfileValues, value: string) => {

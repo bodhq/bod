@@ -127,6 +127,7 @@ function TimeForm({
   if (!target) return null;
   return (
     <CommandForm
+      feedback={false}
       presentation="dialog"
       recoverable
       title={batch ? t("routes.shared") : t("plan.routeName", { from: from.code, to: target.code })}
@@ -147,7 +148,8 @@ function TimeForm({
       }}
       onSaved={(result) => {
         const { saved, skipped } = result as { saved: number; skipped: number };
-        toast.success(t(skipped ? "routes.skipped" : "routes.saved", { saved, skipped }));
+        if (skipped) toast.warning(t("routes.skipped", { saved, skipped }));
+        else toast.success(t("routes.saved", { saved, skipped }));
         onSaved();
       }}
     >
@@ -300,6 +302,7 @@ function TimeForm({
                 }),
                 destructive: true,
                 confirmLabel: t("verified.remove"),
+                feedback: "removed",
                 onConfirm: async () => {
                   setRemoving(true);
                   try {

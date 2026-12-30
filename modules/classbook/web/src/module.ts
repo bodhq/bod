@@ -34,5 +34,5 @@ export const definition: ModuleDefinition = {
   resources,
   workflows,
   breadcrumbs: classbookBreadcrumbs,
-  canAccess: (can, role) => classbookViews(can, role).length > 0,
+  canAccess: (can, role) => classbookViews(can, role, "own").length > 0,
 };

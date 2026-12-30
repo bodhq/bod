@@ -1,13 +1,16 @@
 import { textMatcher, useAuthUser, usePermissions, useQueryValue } from "@bod/core";
 
 import { useForms } from "../api";
+import { formFilters } from "../filters";
 
 export function useFormLibrary() {
-  const canWrite = usePermissions()("forms.write");
+  const can = usePermissions();
+  const canWrite = can("forms.write");
   const user = useAuthUser();
   const query = useForms();
   const [search, setSearch] = useQueryValue("search");
-  const [filter, setFilter] = useQueryValue("filter", canWrite ? "managed" : "inbox");
+  const [requested, setFilter] = useQueryValue("filter");
+  const filter = formFilters(can).resolve(requested);
   const matchesText = textMatcher(search);
   const rows = (query.data ?? [])
     .filter(

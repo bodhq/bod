@@ -9,6 +9,7 @@ import {
   DetailList,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   MoreRows,
@@ -150,17 +151,19 @@ function ReviewForm({
       }
     >
       <p>{t("academic.reviewHint")}</p>
-      <DatePicker
-        label={t("academic.announced")}
-        value={v.announced}
-        onChange={(announced) => set({ ...v, announced })}
-      />
-      <Input
-        maxLength={500}
-        label={t("academic.reference")}
-        value={v.reference}
-        onChange={(e) => set({ ...v, reference: e.target.value })}
-      />
+      <FormGrid>
+        <DatePicker
+          label={t("academic.announced")}
+          value={v.announced}
+          onChange={(announced) => set({ ...v, announced })}
+        />
+        <Input
+          maxLength={500}
+          label={t("academic.reference")}
+          value={v.reference}
+          onChange={(e) => set({ ...v, reference: e.target.value })}
+        />
+      </FormGrid>
       {can("users.manage") && (
         <Select
           searchable

@@ -32,6 +32,7 @@ export {
   groupScopeIds,
   sharedStudents,
 } from "./groups/membership";
+export { myRecordsQuery } from "./identity/api";
 export { RecipientPicker } from "./people/components/RecipientPicker";
 export {
   TeachingContextForm,

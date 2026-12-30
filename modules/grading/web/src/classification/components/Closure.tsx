@@ -1,15 +1,16 @@
 import type { ClassificationScope, ClosureRead } from "@bod/api-client";
 
 import {
+  BackButton,
   Button,
   ChoiceGroup,
   CommandForm,
   DataTable,
   DateText,
   DetailList,
+  Dialog,
   ErrorState,
   LoadingState,
-  NavigationButton,
   Panel,
   PanelHeader,
   Stack,
@@ -41,24 +42,17 @@ export function Closure({
   const data = preview.data;
   if (!data || preview.error)
     return (
-      <Panel>
-        <PanelHeader
-          title={t("closePeriod")}
-          actions={
-            <NavigationButton size="default" onClick={onClose}>
-              {t("back")}
-            </NavigationButton>
-          }
-        />
+      <Dialog open showCancel title={t("closePeriod")} onClose={onClose}>
         {preview.error ? (
           <ErrorState error={preview.error} onRetry={preview.refetch} />
         ) : (
           <LoadingState />
         )}
-      </Panel>
+      </Dialog>
     );
   return (
     <CommandForm
+      presentation="dialog"
       title={t("closePeriod")}
       values={reason}
       onClose={onClose}
@@ -110,11 +104,7 @@ export function ClosureDetail({ id, onClose }: { id: string; onClose: () => void
     <Panel stack>
       <PanelHeader
         title={t("closedPeriod")}
-        actions={
-          <NavigationButton size="default" onClick={onClose}>
-            {t("back")}
-          </NavigationButton>
-        }
+        actions={<BackButton onClick={onClose} label={t("back")} />}
       />
       {query.error ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
@@ -123,7 +113,7 @@ export function ClosureDetail({ id, onClose }: { id: string; onClose: () => void
       ) : (
         <>
           <DetailList
-            layout="columns"
+            layout="summary"
             items={[
               {
                 key: "date",

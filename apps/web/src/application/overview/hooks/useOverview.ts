@@ -1,12 +1,13 @@
 import { navigationTitle, useAuthUser, usePermissions, useTranslation } from "@bod/core";
+import { useContext } from "react";
 
-import { useModules } from "../../catalog";
+import { ModuleCatalog } from "../../catalog";
 import { useOverviewPreferences } from "./useOverviewPreferences";
 
 export type OverviewModel = ReturnType<typeof useOverview>;
 
 export function useOverview() {
-  const modules = useModules();
+  const { modules, hideSchool, hideExcuses } = useContext(ModuleCatalog);
   const user = useAuthUser();
   const can = usePermissions();
   const role = modules.map((module) => module.audience?.(user)).find(Boolean);
@@ -18,7 +19,7 @@ export function useOverview() {
   const schoolWeek =
     !personal && !teacher && schedule && (can("timetable.edit") || can("timetable.substitute"));
   const journal = has("classbook") && can("classbook.read");
-  const excuses = has("classbook") && can("attendance.excuse");
+  const excuses = !hideExcuses && has("classbook") && can("attendance.excuse");
   const deadlines =
     can("profile.self.read") &&
     ((has("forms") && can("forms.respond")) || (has("assignments") && can("assignments.submit")));
@@ -57,7 +58,7 @@ export function useOverview() {
   ].filter((item) => item.enabled);
   const visible = (id: string) => available.some((item) => item.id === id) && !hidden.includes(id);
   const links = modules
-    .filter((module) => module.canAccess(can, role))
+    .filter((module) => !(hideSchool && module.id === "school") && module.canAccess(can, role))
     .map((module) => ({
       ...module.navigation,
       id: module.id,

@@ -65,7 +65,7 @@ export function Evidence({ data }: { data: Record<string, unknown> | null }) {
   if (!rows.length) return <p>{t("noDecisionAverage")}</p>;
   return (
     <DetailList
-      layout="columns"
+      layout="summary"
       items={[
         {
           key: "average",

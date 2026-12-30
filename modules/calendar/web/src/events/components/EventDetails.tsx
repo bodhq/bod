@@ -33,6 +33,7 @@ import {
 import { useState } from "react";
 
 import { eventInterval, useEventOccurrences } from "../api";
+import { useEventEditor } from "../hooks/useEventEditor";
 import { useEventActions } from "../hooks/useEvents";
 import { EventPublish } from "./EventPublish";
 import { EventRegistration } from "./EventRegistration";
@@ -61,6 +62,7 @@ function EventWorkspace({
   const user = useAuthUser();
   const editable =
     can("calendar.manage") || (can("calendar.write") && event.organizer_id === user?.id);
+  const editor = useEventEditor();
   const canWrite = editable && can("calendar.write");
   const occurrences = useEventOccurrences(event.id);
   const [publish, setPublish] = useState(false);
@@ -113,7 +115,7 @@ function EventWorkspace({
               <NavigationButton size="default" onClick={() => navigate(onClose)}>
                 {t("events.back")}
               </NavigationButton>
-              {canWrite && !event.occurrence_id && (
+              {editor && canWrite && !event.occurrence_id && (
                 <Button variant="secondary" onClick={() => navigate(onEdit)}>
                   {t("edit")}
                 </Button>

@@ -156,6 +156,7 @@ export function ShareDialog({
     );
   return (
     <CommandForm
+      feedback={false}
       recoverable
       presentation="dialog"
       title={target ? target.label : t("references.share")}

@@ -25,15 +25,5 @@ export const definition: ModuleDefinition = {
   },
   resources: [],
   workflows: [],
-  canAccess: (can) =>
-    [
-      "grading.read",
-      "grading.write",
-      "grading.manage",
-      "grading.classification.decide",
-      "grading.classification.close",
-      "grading.classification.correct",
-      "grading.policy.approve",
-      "grading.policy.override",
-    ].some(can),
+  canAccess: (can) => gradingAreas(can).items.length > 0,
 };

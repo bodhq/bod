@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useCallback, useContext, useRef, useStat
 
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../feedback/ErrorState";
+import { type ActionFeedback, useActionFeedback } from "../feedback/useActionFeedback";
 import { FormActions } from "../forms/FormActions";
 import { Dialog } from "./Dialog";
 
@@ -14,6 +15,7 @@ interface Confirmation {
   confirmLabel: string;
   destructive?: boolean;
   tone?: ButtonProps["tone"];
+  feedback?: ActionFeedback;
   onConfirm: () => unknown;
   onCancel?: () => void;
 }
@@ -23,6 +25,7 @@ const ConfirmContext = createContext<((options: Confirmation) => void) | null>(n
 // pro sdilene potvrzovani v koreni aplikace, nevytvarej instanci pro kazdou akci.
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const notify = useActionFeedback();
   const [request, setRequest] = useState<Confirmation | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +70,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             setBusy(true);
             try {
               await request.onConfirm();
+              notify(request.feedback ?? false);
               active.current = false;
               setRequest(null);
             } catch (cause) {

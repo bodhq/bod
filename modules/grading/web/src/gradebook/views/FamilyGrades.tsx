@@ -3,8 +3,10 @@ import type { GradeRead } from "@bod/api-client";
 import {
   BackButton,
   ChoiceGroup,
+  ClearFiltersButton,
   DateRangePicker,
   DateText,
+  DetailPopover,
   dateLabel,
   EmptyState,
   ErrorState,
@@ -15,7 +17,6 @@ import {
   Panel,
   PanelHeader,
   personIdFor,
-  SelectionButton,
   SelectionList,
   Skeleton,
   Tooltip,
@@ -34,6 +35,8 @@ import {
   useGradeLabel,
 } from "../../assessments/components/GradeWeight";
 import { lastPeriodDay } from "../../assessments/period";
+import { GradePreview } from "../../gradebook/components/GradePreview";
+import { AverageBreakdown } from "../components/AverageBreakdown";
 
 type Report = { id: string; name: string; period: string; latest: GradeRead; marks: GradeRead[] };
 
@@ -85,7 +88,15 @@ function GradeSeries({ marks }: { marks: GradeRead[] }) {
   );
 }
 
-function SubjectResults({ report, back }: { report: Report; back: () => void }) {
+function SubjectResults({
+  report,
+  back,
+  records,
+}: {
+  report: Report;
+  back: () => void;
+  records: GradeRead[];
+}) {
   const { t, i18n } = useTranslation("grading");
   const [, select] = useQueryValue("grade");
   const label = useGradeLabel();
@@ -101,7 +112,7 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
       </div>
       <PanelHeader title={report.name} description={report.period} />
       {published && (
-        <div className="grading-overview">
+        <Panel surface="card" className="grading-overview">
           <div className="grading-summary">
             <span>{t("weightedAverage")}</span>
             {average.isPending ? (
@@ -120,20 +131,41 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
                 <small>{t("periodTotal", { count: average.data.contributions.length })}</small>
               </>
             )}
+            {average.isSuccess && (
+              <DetailPopover
+                title={t("weightedAverage")}
+                trigger={(props) => (
+                  <NavigationButton {...props} size="default">
+                    {t("averageDetail")}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </NavigationButton>
+                )}
+              >
+                <AverageBreakdown grade={first} records={records} />
+              </DetailPopover>
+            )}
+          </div>
+          <div className="grading-summary">
+            <span>{t("lastGrade")}</span>
+            <strong>{first.value}</strong>
+            <small>
+              <DateText value={first.graded_on} />
+            </small>
           </div>
           {average.isSuccess && (
             <GradeSeries marks={report.marks.filter((g) => counted.has(g.id))} />
           )}
-        </div>
+        </Panel>
       )}
+      <PanelHeader title={t("gradeHistory")} />
       <div className="grading-results">
         {report.marks.map((g) => (
-          <SelectionButton
+          <GradePreview
             variant="row"
-            selected={false}
+            grade={g}
             key={g.id}
             contentClassName="grading-result"
-            onClick={() => select(g.id)}
+            onOpen={() => select(g.id, { subject: g.subject_id, term: report.id })}
           >
             <span className="grading-result-value">{g.value}</span>
             <span className="grading-copy">
@@ -145,7 +177,13 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
                   <span>{label(g.value, g.scale_values?.[g.value])}</span>
                 )}
                 {excluded(g) && g.scale_values?.[g.value] != null && (
-                  <span>{t("outsideAverage")}</span>
+                  <span>
+                    {t(
+                      average.data?.exclusions?.[g.id] === "replaced"
+                        ? "replacedMark"
+                        : "outsideAverage",
+                    )}
+                  </span>
                 )}
                 {!published && t("withdrawn")}
               </small>
@@ -156,7 +194,7 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
               unmapped={excluded(g) || !published || g.scale_values?.[g.value] == null}
             />
             <ChevronRight size={16} aria-hidden="true" />
-          </SelectionButton>
+          </GradePreview>
         ))}
       </div>
     </Panel>
@@ -237,9 +275,9 @@ export function FamilyGrades({
         />
       </div>
       {(from || to) && (
-        <NavigationButton size="default" onClick={() => setFrom("", { to: "", ...reset })}>
+        <ClearFiltersButton onClick={() => setFrom("", { to: "", ...reset })}>
           {t("clearPeriod")}
-        </NavigationButton>
+        </ClearFiltersButton>
       )}
       <SelectionList aria-label={t("allSubjects")}>
         {rows.map((row) => (
@@ -284,7 +322,7 @@ export function FamilyGrades({
     );
   return (
     <MasterDetail active={!!active} detailKey={report.id} navigation={navigation}>
-      <SubjectResults report={report} back={() => setSubject("", { term: "" })} />
+      <SubjectResults records={grades} report={report} back={() => setSubject("", { term: "" })} />
     </MasterDetail>
   );
 }

@@ -378,6 +378,7 @@ export function LessonPage({
                     description: t("copy.onlyTheOpenRecordDraftWithoutA"),
                     confirmLabel: t("copy.deleteDraft"),
                     destructive: true,
+                    feedback: "removed",
                     onConfirm: () => discard.mutateAsync(current.id),
                   })
                 }

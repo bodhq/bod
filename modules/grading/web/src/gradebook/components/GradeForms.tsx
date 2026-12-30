@@ -9,6 +9,8 @@ import {
   CommandForm,
   DatePicker,
   DateRangePicker,
+  DateText,
+  DetailHeader,
   DetailSection,
   ErrorState,
   FormGrid,
@@ -125,7 +127,9 @@ export function GradeForm({
   };
   return (
     <CommandForm
+      presentation="dialog"
       title={t("newGrade")}
+      feedback="draft"
       submitLabel={t("saveDraft")}
       values={v}
       onClose={onClose}
@@ -283,6 +287,7 @@ export function GradeForm({
       <GradeWeight value={v.weight} onChange={(weight) => set({ ...v, weight })} />
       {!customScale ? (
         <ChoiceGroup
+          layout="icons"
           label={t("value")}
           stretch={false}
           value={v.value}
@@ -370,7 +375,9 @@ export function GradeChangeForm({
   const weight = weightValue(v.weight);
   return (
     <CommandForm
+      presentation="dialog"
       title={mode === "withdraw" ? t("withdraw") : t("edit")}
+      feedback={mode === "withdraw" ? "withdrawn" : "saved"}
       submitLabel={mode === "withdraw" ? t("withdraw") : t("saveCorrection")}
       submitTone={mode === "withdraw" ? "danger" : undefined}
       values={v}
@@ -397,15 +404,23 @@ export function GradeChangeForm({
             })
       }
     >
-      <ValueGroup>
-        <strong>{grade.student_name ?? t("student")}</strong>
-        <ValueText>{grade.assessment_title ?? grade.subject_name ?? t("subject")}</ValueText>
-        <ValueText>{t("gradeValue", { value: grade.value })}</ValueText>
-      </ValueGroup>
+      <DetailHeader
+        title={grade.student_name ?? t("student")}
+        metadata={
+          <>
+            <ValueText kind="subject">
+              {grade.assessment_title ?? grade.subject_name ?? t("subject")}
+            </ValueText>
+            <ValueText>{t("gradeValue", { value: grade.value })}</ValueText>
+            <DateText value={grade.graded_on} />
+          </>
+        }
+      />
       {mode === "correct" && (
         <>
           {isStandardScale(grade.scale) ? (
             <ChoiceGroup
+              layout="icons"
               label={t("singleMark")}
               showLabel
               value={v.value}

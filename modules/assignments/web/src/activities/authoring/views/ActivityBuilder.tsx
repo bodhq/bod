@@ -90,6 +90,7 @@ export function ActivityBuilder({
     !!v.title.trim() && target.complete && !!v.due && attemptBounds.safeParse(attempts).success;
   return (
     <CommandForm
+      feedback="draft"
       recoverable
       title={t(
         previous?.status === "draft" ? "author.edit" : previous ? "author.revise" : "author.create",

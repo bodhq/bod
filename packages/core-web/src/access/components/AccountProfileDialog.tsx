@@ -24,6 +24,7 @@ import { recordQueries } from "../../records/queries";
 import { Button } from "../../ui/actions/Button";
 import { Avatar } from "../../ui/feedback/Avatar";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { Input } from "../../ui/forms/Input";
 import { DetailSection } from "../../ui/layout/Detail";
 
@@ -37,6 +38,7 @@ export function AccountProfileDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const notify = useActionFeedback();
   const fields: FieldDefinition[] = [
     {
       name: "username",
@@ -132,6 +134,7 @@ export function AccountProfileDialog({
         await model.updateAccount.mutateAsync({ account, patch: zUserPatch.parse(body) });
         if (version !== useAuthStore.getState().sessionVersion) return;
         if (useAuthStore.getState().user?.id === account.id) await refreshAuthUser(client);
+        notify("saved");
         onClose();
       }}
     >

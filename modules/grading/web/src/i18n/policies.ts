@@ -32,7 +32,7 @@ export const cs = {
   scale_value_not_allowed: "Hodnota škály není povolená.",
   policyVersion: "Verze",
   policyVersionValue: "Verze {{version}}",
-  noPolicies: "Zatím nejsou připravené návrhy pravidel.",
+  noPolicies: "Pro tento školní rok zatím nemáte návrh pravidel.",
   back: "Zpět",
 } as const;
 
@@ -68,6 +68,6 @@ export const en = {
   scale_value_not_allowed: "A scale value is not allowed.",
   policyVersion: "Version",
   policyVersionValue: "Version {{version}}",
-  noPolicies: "No policy drafts have been prepared.",
+  noPolicies: "No drafts for this school year yet.",
   back: "Back",
 } satisfies MessageShape<typeof cs>;

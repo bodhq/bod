@@ -15,6 +15,7 @@ import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
+import { useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { FormActions } from "../../ui/forms/FormActions";
 import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
@@ -69,6 +70,7 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
   const confirm = useConfirm();
   const [selected, setSelected] = useState(account.roles ?? []);
   const dirty = [...selected].sort().join("\n") !== [...base.roles].sort().join("\n");
+  const notify = useActionFeedback();
   const save = useMutation({
     mutationFn: async () => {
       if (!base.revision) {
@@ -82,7 +84,10 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
       });
       if (user?.id === account.id) await refreshAuthUser(client);
     },
-    onSuccess: onClose,
+    onSuccess: () => {
+      notify("saved");
+      onClose();
+    },
   });
   useUnsavedChanges(dirty && !save.isSuccess);
   const close = () => {

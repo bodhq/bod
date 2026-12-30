@@ -56,6 +56,7 @@ export function PublishActivity({
     <CommandForm
       recoverable
       title={t("publish")}
+      feedback="published"
       submitLabel={t("publish")}
       values={original.id}
       onClose={onClose}
@@ -85,6 +86,7 @@ export function StartLive({
     <CommandForm
       recoverable
       title={t("author.startLive")}
+      feedback={false}
       submitLabel={t("author.startLive")}
       values={options}
       onClose={onClose}

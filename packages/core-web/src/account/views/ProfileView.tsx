@@ -10,7 +10,6 @@ import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
 import { ProfileCard } from "../../ui/feedback/ProfilePreview";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
-import { toast } from "../../ui/feedback/toast";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FileInput } from "../../ui/forms/FileInput";
 import { FormActions } from "../../ui/forms/FormActions";
@@ -33,6 +32,7 @@ export default function ProfileView() {
   const language = useLanguageSettings();
   const roleLabel = useRoleLabel();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [photoError, setPhotoError] = useState<string>();
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const confirm = useConfirm();
   const model = useProfileSettings();
@@ -85,7 +85,9 @@ export default function ProfileView() {
                 onFiles={([file]) => {
                   if (!file) return;
                   const error = avatarError(file);
-                  if (error) return toast.error(error);
+                  deleteAvatar.reset();
+                  setPhotoError(error || undefined);
+                  if (error) return;
                   setPhotoFile(file);
                 }}
               />
@@ -95,13 +97,19 @@ export default function ProfileView() {
                   size="icon"
                   aria-label={t("profile.removePhoto")}
                   tone="danger"
-                  onClick={() => deleteAvatar.mutate()}
+                  onClick={() => {
+                    setPhotoError(undefined);
+                    deleteAvatar.mutate();
+                  }}
                   disabled={deleteAvatar.isPending || uploadAvatar.isPending}
                 >
                   <Trash2 className="size-4" />
                 </Button>
               )}
             </div>
+            {(photoError || deleteAvatar.isError) && (
+              <FormFeedback error={photoError ?? deleteAvatar.error} />
+            )}
           </Panel>
 
           <Section title={t("profile.information")} description={t("profile.description")}>

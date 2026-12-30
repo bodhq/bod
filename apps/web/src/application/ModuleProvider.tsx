@@ -14,6 +14,7 @@ import {
   RecoveryPage,
   SchoolConfigurationProvider,
   SecurityView,
+  useAuthStore,
   useAuthUser,
   usePathname,
   usePermissions,
@@ -21,6 +22,7 @@ import {
   useTranslation,
   WorkspaceLoading,
 } from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, Suspense, useMemo } from "react";
 import { Navigate } from "react-router";
 
@@ -63,20 +65,52 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     }),
     [definitions],
   );
-  const installed = useMemo<FrontendModule[]>(
+  const baseModules = useMemo<FrontendModule[]>(
     () => modules ?? definitions.map((definition) => ({ ...definition, pages: [] })),
     [modules, definitions],
   );
-  const moduleCatalog = useMemo(
-    () => ({ modules: installed, failures: loaded?.failures ?? [] }),
-    [installed, loaded],
-  );
-  const role = installed.map((module) => module.audience?.(user)).find(Boolean);
+  const role = baseModules.map((module) => module.audience?.(user)).find(Boolean);
   const personal = role === "student" || role === "parent";
+  const session = useAuthStore((state) => state.sessionVersion);
+  const checkClasses =
+    role === "teacher" && can("attendance.excuse") && !can("classbook.manage") && !firstPassword;
+  const scopeQuery = apis?.classbook?.excuseScopeQuery?.(session);
+  const scope = useQuery({
+    ...(scopeQuery ?? { queryKey: ["navigation", "no-classbook"] }),
+    enabled: checkClasses && !!scopeQuery,
+  }).data?.scope;
+  const recordsQuery = apis?.school?.myRecordsQuery?.();
+  const checkRecords = personal && can("profile.self.read") && !!recordsQuery && !firstPassword;
+  const records = useQuery({
+    ...(recordsQuery ?? { queryKey: ["navigation", "no-school"] }),
+    enabled: checkRecords,
+    select: (rows) => rows.length > 0,
+  });
+  const hideSchool = checkRecords && !records.isError && !records.data;
+  const installed = useMemo(
+    () =>
+      baseModules.map((module) => {
+        const scoped = apis?.classbook?.withClassbookScope;
+        return module.id === "classbook" && checkClasses && scoped ? scoped(module, scope) : module;
+      }),
+    [baseModules, apis, checkClasses, scope],
+  );
+  const moduleCatalog = useMemo(
+    () => ({
+      modules: installed,
+      failures: loaded?.failures ?? [],
+      hideSchool,
+      hideExcuses: checkClasses && scope !== "own" && scope !== "decide",
+    }),
+    [installed, loaded, hideSchool, checkClasses, scope],
+  );
   const { resources } = catalog;
   const accessible = useMemo(
-    () => installed.filter((module) => module.canAccess(can, role)),
-    [installed, can, role],
+    () =>
+      installed.filter(
+        (module) => !(module.id === "school" && hideSchool) && module.canAccess(can, role),
+      ),
+    [installed, can, role, hideSchool],
   );
   const LoadingView =
     pathname === authPaths.home && definitions.length === plugins?.modules.length

@@ -104,6 +104,7 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
                         description: t("room.removeDescription", { name: rowLabel(selected) }),
                         confirmLabel: t("room.remove"),
                         destructive: true,
+                        feedback: "removed",
                         onConfirm: async () => {
                           await removeRecord(getResource("rooms"), selected);
                           setSelectedId("", { section: "" }, { replace: true });

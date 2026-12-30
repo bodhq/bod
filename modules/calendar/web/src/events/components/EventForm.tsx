@@ -4,6 +4,7 @@ import {
   addDays,
   Checkbox,
   ChoiceGroup,
+  ChoicePicker,
   CommandForm,
   DateRangePicker,
   DateTimeRangePicker,
@@ -17,8 +18,11 @@ import {
   requireValue,
   schoolTimeZone,
   Textarea,
+  today,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
+import { useTeachingChoices } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -52,6 +56,11 @@ export function EventForm({
         values.all_day || values.ends_at.endsWith("T00:00") ? -1 : 0,
       )
     : startDay;
+  const directory = usePermissions()("school.manage");
+  const groups = useTeachingChoices(startDay || today(), !directory);
+  const names = Object.fromEntries(
+    (groups.data ?? []).map((row) => [row.group_id, row.group_name]),
+  );
   const interval = eventInterval(values.starts_at, values.ends_at);
   const audience = useQuery(
     audienceQuery(
@@ -86,6 +95,7 @@ export function EventForm({
       hasPendingChanges={review > 0}
       recoverable
       title={event ? t("edit") : t("newEvent")}
+      feedback={event ? "saved" : values.publish ? "published" : "draft"}
       submitLabel={t(event ? "saveEvent" : values.publish ? "publishNow" : "saveDraft")}
       values={values}
       onClose={onClose}
@@ -191,14 +201,34 @@ export function EventForm({
         onChange={(e) => set({ ...values, location: e.target.value })}
         maxLength={eventLimits.location}
       />
-      <RecordPicker
-        multiple
-        limit={eventLimits.groups}
-        resource="teaching_groups"
-        label={t("group")}
-        value={values.target_group_ids}
-        onChange={(target_group_ids) => set({ ...values, target_group_ids })}
-      />
+      {directory ? (
+        <RecordPicker
+          multiple
+          limit={eventLimits.groups}
+          resource="teaching_groups"
+          label={t("group")}
+          value={values.target_group_ids}
+          onChange={(target_group_ids) => set({ ...values, target_group_ids })}
+        />
+      ) : groups.isError ? (
+        <ErrorState error={groups.error} onRetry={groups.refetch} />
+      ) : groups.isPending ? (
+        <LoadingState layout="inline" />
+      ) : !Object.keys(names).length && !values.target_group_ids.length ? (
+        <p role="status">{t("noTeachingGroups")}</p>
+      ) : (
+        <ChoicePicker
+          multiple
+          label={t("group")}
+          limit={eventLimits.groups}
+          options={Object.entries(names).map(([value, label]) => ({ value, label }))}
+          selectedLabels={Object.fromEntries(
+            values.target_group_ids.map((id) => [id, names[id] ?? t("events.unknownGroup")]),
+          )}
+          value={values.target_group_ids}
+          onChange={(target_group_ids) => set({ ...values, target_group_ids })}
+        />
+      )}
       {!event && (
         <Checkbox
           label={t("events.publishOnSave")}

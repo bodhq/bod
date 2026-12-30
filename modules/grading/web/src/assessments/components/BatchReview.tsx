@@ -1,15 +1,16 @@
 import type { GradeRead, OutcomeRead } from "@bod/api-client";
 
 import {
+  BackButton,
   Button,
   DataTable,
+  Dialog,
+  DialogActions,
   ErrorState,
   LoadingState,
-  NavigationButton,
-  Panel,
-  PanelHeader,
   request,
   Stack,
+  useActionFeedback,
   useDomainCommand,
   useTranslation,
 } from "@bod/core";
@@ -40,6 +41,7 @@ export function BatchReview({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const notify = useActionFeedback();
   const { t } = useTranslation("grading");
   const paths = batchPaths[batch.kind];
   const body = batchBody(batch);
@@ -94,8 +96,14 @@ export function BatchReview({
   });
   const changed = rows.some((row) => row.stale);
   return (
-    <Panel>
-      <PanelHeader title={t("batchReview")} />
+    <Dialog
+      open
+      showCancel
+      size="wide"
+      title={t("batchReview")}
+      busy={command.isPending}
+      onClose={onClose}
+    >
       {preview.isPending ? (
         <LoadingState />
       ) : preview.isError ? (
@@ -151,33 +159,36 @@ export function BatchReview({
             {command.isError && (
               <ErrorState error={command.error} onRetry={() => void preview.refetch()} />
             )}
-            <div className="page-actions">
-              <NavigationButton size="default" disabled={command.isPending} onClick={onClose}>
-                {t("batchBack")}
-              </NavigationButton>
-              <Button
-                disabled={!data.confirmation_available || preview.isFetching || changed}
-                isLoading={command.isPending}
-                onClick={() => {
-                  void command
-                    .mutateAsync({
-                      path: `${assessmentPath}/${assessmentId}/${paths[1]}`,
-                      body: {
-                        ...body,
-                        expected_preview_revision: data.preview_revision,
-                        ...(batch.kind === "outcomes" ? { reason: batch.reason } : {}),
-                      },
-                    })
-                    .then(onSaved)
-                    .catch(() => {});
-                }}
-              >
-                {t(publication ? "publish" : "batchSave")}
-              </Button>
-            </div>
+            <DialogActions>
+              <div className="form-actions">
+                <BackButton disabled={command.isPending} onClick={onClose} label={t("batchBack")} />
+                <Button
+                  disabled={!data.confirmation_available || preview.isFetching || changed}
+                  isLoading={command.isPending}
+                  onClick={() => {
+                    void command
+                      .mutateAsync({
+                        path: `${assessmentPath}/${assessmentId}/${paths[1]}`,
+                        body: {
+                          ...body,
+                          expected_preview_revision: data.preview_revision,
+                          ...(batch.kind === "outcomes" ? { reason: batch.reason } : {}),
+                        },
+                      })
+                      .then(() => {
+                        onSaved();
+                        notify(publication ? "published" : "draft");
+                      })
+                      .catch(() => {});
+                  }}
+                >
+                  {t(publication ? "publish" : "batchSave")}
+                </Button>
+              </div>
+            </DialogActions>
           </Stack>
         )
       )}
-    </Panel>
+    </Dialog>
   );
 }

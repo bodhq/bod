@@ -183,6 +183,7 @@ export function useTeacherQualifications(initialTeacher: string, onClose: () => 
         description: t("qualifications.removeHint"),
         destructive: true,
         confirmLabel: t("qualifications.remove"),
+        feedback: "removed",
         onConfirm: () => remove.mutateAsync({ row, commandId }).then(() => {}),
       });
     },

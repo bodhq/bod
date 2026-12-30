@@ -9,10 +9,11 @@ export function gradingAreas(can: (permission: string) => boolean) {
     "grading.write",
   ].some(can);
   const policies =
-    can("grading.manage") ||
-    can("grading.policy.approve") ||
-    can("grading.policy.override") ||
-    can("grading.write");
+    can("school.manage") &&
+    (can("grading.manage") ||
+      can("grading.policy.approve") ||
+      can("grading.policy.override") ||
+      can("grading.write"));
   const book = can("grading.read") || can("grading.manage") || can("grading.write");
   return {
     book,

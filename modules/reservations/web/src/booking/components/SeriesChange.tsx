@@ -82,6 +82,7 @@ export function SeriesChange({
   };
   return (
     <CommandForm
+      feedback={false}
       title={series.resource_name}
       values={{ scope, decision, values }}
       recoverable

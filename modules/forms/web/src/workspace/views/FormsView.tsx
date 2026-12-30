@@ -21,7 +21,8 @@ import { FormLibrary } from "../../library/views/FormLibrary";
 export function FormsView() {
   const { t } = useTranslation("forms");
   const canWrite = usePermissions()("forms.write");
-  const [selected, select] = useQueryValue("form");
+  const [requested, select] = useQueryValue("form");
+  const selected = requested === "new" && !canWrite ? "" : requested;
   const detail = useFormVersion(selected);
   const close = () => select("", { formTab: "" });
   const unavailable =

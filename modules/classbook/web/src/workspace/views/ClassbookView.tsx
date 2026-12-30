@@ -1,5 +1,7 @@
 import {
   EmptyState,
+  ErrorState,
+  LoadingState,
   ModuleLayout,
   i18n as moduleI18n,
   useAuthUser,
@@ -20,6 +22,7 @@ import { ExcuseInbox } from "../../excuses/components/ExcuseInbox";
 import { OwnExcuses } from "../../excuses/components/OwnExcuses";
 import { LessonJournal } from "../../journal/components/LessonJournal";
 import { ClassbookNavigation } from "../components/ClassbookNavigation";
+import { useExcuseScope } from "../hooks/useExcuseScope";
 import { classbookViews } from "../navigation";
 import "../styles.css";
 import { ClassbookManagement } from "./ClassbookManagement";
@@ -32,7 +35,11 @@ export function ClassbookView() {
   const [dirty, setDirty] = useState(false);
   const user = useAuthUser();
   const personal = ["student", "parent"].includes(schoolRole(user) ?? "");
-  const views = classbookViews(can, schoolRole(user));
+  const role = schoolRole(user);
+  const checkScope = role === "teacher" && can("attendance.excuse") && !can("classbook.manage");
+  const access = useExcuseScope(checkScope);
+  const scope = checkScope ? access.data?.scope : undefined;
+  const views = classbookViews(can, role, scope);
   const [selected] = useQueryValue("view");
   const [student] = useQueryValue("student");
   const [absenceDay] = useQueryValue("absenceDay");
@@ -95,7 +102,16 @@ export function ClassbookView() {
         ) : undefined
       }
     >
-      {!current ? (
+      {checkScope && !access.data && access.isError && (
+        <ErrorState error={access.error} onRetry={() => access.refetch()} />
+      )}
+      {checkScope &&
+      (!views.length || ["students", "decide", "check"].includes(selected)) &&
+      !access.data ? (
+        access.isPending ? (
+          <LoadingState layout="inline" />
+        ) : null
+      ) : !current ? (
         <EmptyState
           title={
             personal
@@ -115,7 +131,7 @@ export function ClassbookView() {
             <OwnAttendance key={JSON.stringify([student, absenceDay])} onDirtyChange={setDirty} />
           )}
           {current === "excuses" && <OwnExcuses />}
-          {current === "decide" && <ExcuseInbox />}
+          {current === "decide" && <ExcuseInbox readOnly={scope === "read"} />}
           {current === "manage" && <ClassbookManagement />}
         </div>
       )}

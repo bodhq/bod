@@ -5,8 +5,7 @@
     min-width: 0;
   }
 
-  .ui-detail-heading h3,
-  .ui-detail-bar h3 {
+  .ui-detail-heading h3 {
     min-inline-size: 0;
     font-size: var(--bod-type-title);
     font-weight: var(--bod-type-bold);

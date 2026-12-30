@@ -20,7 +20,7 @@ import { useExcuseInbox } from "../hooks/useExcuseInbox";
 import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
 import { ExcuseReview } from "./ExcuseReview";
 
-export function ExcuseInbox() {
+export function ExcuseInbox({ readOnly = false }: { readOnly?: boolean } = {}) {
   const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("classbook");
   const {
@@ -36,15 +36,20 @@ export function ExcuseInbox() {
     setOffset,
   } = useExcuseInbox();
   return (
-    <section className="ui-stack" aria-label={moduleI18n.t("classbook:copy.requestsToProcess")}>
+    <section
+      className="ui-stack"
+      aria-label={t(readOnly ? "copy.excuseRequests" : "copy.requestsToProcess")}
+    >
       <Panel as="div" stack>
         <PanelHeader
           variant="page"
-          title={moduleI18n.t("classbook:copy.excuseRequestsToProcess")}
+          title={t(readOnly ? "copy.excuseRequests" : "copy.excuseRequestsToProcess")}
           description={
-            query.isSuccess
-              ? t("excuses.pendingRequests", { count: query.data.length })
-              : t("excuses.inboxDescription")
+            readOnly
+              ? t("excuses.readOnly")
+              : query.isSuccess
+                ? t("excuses.pendingRequests", { count: query.data.length })
+                : t("excuses.inboxDescription")
           }
           actions={
             <>
@@ -78,8 +83,8 @@ export function ExcuseInbox() {
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
         ) : !query.data.length ? (
           <EmptyState
-            title={moduleI18n.t("classbook:copy.youHaveNoRequestsToProcess")}
-            description={moduleI18n.t("classbook:copy.onlyRequestsYouAreAllowedToDecide")}
+            title={t(readOnly ? "excuses.noneToRead" : "copy.youHaveNoRequestsToProcess")}
+            description={readOnly ? undefined : t("copy.onlyRequestsYouAreAllowedToDecide")}
           />
         ) : !requests.length ? (
           <NoResults
@@ -95,7 +100,7 @@ export function ExcuseInbox() {
             )}
             <ul
               className="ui-plain-list"
-              aria-label={moduleI18n.t("classbook:copy.requestsToProcess")}
+              aria-label={t(readOnly ? "copy.excuseRequests" : "copy.requestsToProcess")}
             >
               {page.map((request) => (
                 <ExcuseRequestRow
@@ -110,7 +115,7 @@ export function ExcuseInbox() {
                   }
                   actions={null}
                   open={{
-                    label: moduleI18n.t("classbook:copy.processRequest2"),
+                    label: t(readOnly ? "copy.requestDetails" : "copy.processRequest2"),
                     onClick: () => setSelected(request.id),
                   }}
                 />

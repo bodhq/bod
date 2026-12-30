@@ -63,7 +63,13 @@ function ToastList({ layered }: { layered: boolean }) {
         const variant = toast.data?.variant ?? "default";
         const Icon = icons[variant];
         return (
-          <BaseToast.Root key={toast.id} toast={toast} className="ui-toast" swipeDirection="right">
+          <BaseToast.Root
+            key={toast.id}
+            toast={toast}
+            aria-description={variant === "default" ? undefined : t(`feedback.tone.${variant}`)}
+            className="ui-toast"
+            swipeDirection="right"
+          >
             <BaseToast.Content className="toast-content">
               <Icon className="ui-feedback-icon" aria-hidden="true" />
               <BaseToast.Title className="toast-message" />

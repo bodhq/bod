@@ -7,12 +7,10 @@ import {
   DateText,
   DetailList,
   DetailSection,
+  Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
-  NavigationButton,
-  Panel,
-  PanelHeader,
   RecordRow,
   Textarea,
   TextContent,
@@ -33,7 +31,7 @@ export function PolicyTerms({ policy }: { policy: Pick<ApprovedPolicyRead, "snap
   const severity = fields.severity;
   return (
     <DetailList
-      layout="columns"
+      layout="rows"
       items={[
         {
           key: "weight",
@@ -70,21 +68,13 @@ export function Approval({
   const query = useQuery(policyQueries.preview(id));
   if (query.error || !query.data)
     return (
-      <Panel>
-        <PanelHeader
-          title={t("approvePolicy")}
-          actions={
-            <NavigationButton size="default" onClick={onClose}>
-              {t("back")}
-            </NavigationButton>
-          }
-        />
+      <Dialog open showCancel title={t("approvePolicy")} onClose={onClose}>
         {query.error ? (
           <ErrorState error={query.error} onRetry={query.refetch} />
         ) : (
           <LoadingState />
         )}
-      </Panel>
+      </Dialog>
     );
   return (
     <ApprovalForm
@@ -131,20 +121,13 @@ function ApprovalForm({
   );
   if (!preview.confirmation_available)
     return (
-      <Panel stack>
-        <PanelHeader
-          title={t("approvePolicy")}
-          actions={
-            <NavigationButton size="default" onClick={onClose}>
-              {t("back")}
-            </NavigationButton>
-          }
-        />
+      <Dialog open showCancel title={t("approvePolicy")} onClose={onClose}>
         {summary}
-      </Panel>
+      </Dialog>
     );
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("approvePolicy")}
       values={values}
@@ -207,17 +190,10 @@ export function ApprovedPolicies({ year, initial }: { year: string; initial: str
       <DateText value={addDays(row.effective_to, -1)} />
     </>
   );
-  if (current) {
+  function detail(current: ApprovedPolicyRead) {
     const fields = policyFields(current);
     return (
-      <DetailSection
-        title={fields.title || subject(current)}
-        actions={
-          <NavigationButton size="default" onClick={() => select("")}>
-            {t("back")}
-          </NavigationButton>
-        }
-      >
+      <Dialog open showCancel title={fields.title || subject(current)} onClose={() => select("")}>
         <p>
           {subject(current)}, {t("policyVersionValue", { version: current.version })}
         </p>
@@ -225,7 +201,7 @@ export function ApprovedPolicies({ year, initial }: { year: string; initial: str
         <TextContent>{fields.text}</TextContent>
         <PolicyTerms policy={current} />
         <DetailList
-          layout="columns"
+          layout="rows"
           items={[
             { key: "source", label: t("policySource"), value: fields.source },
             {
@@ -246,27 +222,27 @@ export function ApprovedPolicies({ year, initial }: { year: string; initial: str
             },
           ]}
         />
-      </DetailSection>
+      </Dialog>
     );
   }
   return (
-    <ul className="ui-plain-list">
-      {query.data.map((row) => (
-        <RecordRow
-          key={row.id}
-          title={policyFields(row).title || subject(row)}
-          actions={
-            <NavigationButton size="default" onClick={() => select(row.id)}>
-              {t("open")}
-            </NavigationButton>
-          }
-        >
-          <p>
-            {subject(row)}, {t("policyVersionValue", { version: row.version })}
-          </p>
-          <p>{dates(row)}</p>
-        </RecordRow>
-      ))}
-    </ul>
+    <>
+      {" "}
+      {current && detail(current)}
+      <ul className="ui-plain-list">
+        {query.data.map((row) => (
+          <RecordRow
+            key={row.id}
+            title={policyFields(row).title || subject(row)}
+            open={{ label: t("open"), onClick: () => select(row.id) }}
+          >
+            <p>
+              {subject(row)}, {t("policyVersionValue", { version: row.version })}
+            </p>
+            <p>{dates(row)}</p>
+          </RecordRow>
+        ))}
+      </ul>
+    </>
   );
 }

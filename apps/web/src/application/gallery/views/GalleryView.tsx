@@ -41,6 +41,12 @@ import { StepExamples } from "../components/StepExamples";
 import "../gallery.css";
 import { usePreviewAppearance } from "../hooks/usePreviewAppearance";
 
+const noticeExamples = [
+  ["success", "savedExample"],
+  ["info", "groupHint"],
+  ["warning", "skippedExample"],
+  ["error", "failedExample"],
+] as const;
 const base = "/app/dev/ui";
 
 export default function GalleryView() {
@@ -297,11 +303,22 @@ export default function GalleryView() {
                   >
                     {t("clear")}
                   </Button>
-                  <NavigationButton size="default" onClick={() => toast.info(t("groupHint"))}>
-                    {t("showNotice")}
-                  </NavigationButton>
                   {states && <Button disabled>{t("disabled")}</Button>}
                   {states && <Button isLoading>{t("pending")}</Button>}
+                </PanelToolbar>
+              </Panel>
+              <Panel>
+                <PanelHeader title={t("notices")} />
+                <PanelToolbar>
+                  {noticeExamples.map(([kind, message]) => (
+                    <NavigationButton
+                      key={kind}
+                      size="default"
+                      onClick={() => toast[kind](t(message))}
+                    >
+                      {t(kind)}
+                    </NavigationButton>
+                  ))}
                 </PanelToolbar>
               </Panel>
               <FieldExamples states={states} />

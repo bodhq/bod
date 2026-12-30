@@ -149,6 +149,7 @@ export function ActivityGradeFlow({
       recoverable
       key="proposal"
       title={t("author.proposeGrade")}
+      feedback="draft"
       submitLabel={t("author.saveProposal")}
       values={v}
       onClose={onClose}

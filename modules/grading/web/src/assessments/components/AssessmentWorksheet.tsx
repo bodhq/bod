@@ -14,9 +14,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
-  ProgressMeter,
   Select,
-  SelectionButton,
   Stack,
   useAuthUser,
   useConfirm,
@@ -28,7 +26,9 @@ import { X } from "lucide-react";
 import { useState } from "react";
 
 import { GradeDetail } from "../../gradebook/components/GradeDetail";
+import { GradePreview } from "../../gradebook/components/GradePreview";
 import { useGradeIdentities } from "../../gradebook/hooks/useGradebook";
+import { RosterProgress } from "../../workspace/components/RosterProgress";
 import { type BatchRequest, useAssessmentActions, useAssessmentRoster, useOutcomes } from "../api";
 import { BatchReview } from "./BatchReview";
 import { isStandardScale, standardScale } from "./GradeWeight";
@@ -68,50 +68,6 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
   );
   const records = students.flatMap((student) => student.grades);
   const selectedGrade = records.find((item) => item.id === gradeId);
-  if (selectedGrade)
-    return (
-      <GradeDetail
-        grade={selectedGrade}
-        withinAssessment
-        records={records}
-        identity={{
-          student: names[selectedGrade.student_id] ?? t("unknownPerson"),
-          subject: roster.data?.subject_name ?? t("unknownSubject"),
-          group: roster.data?.group_name ?? t("unknownGroup"),
-          teacher: selectedGrade.teacher_name ?? undefined,
-        }}
-        onClose={() => setGradeId("")}
-      />
-    );
-  if (selectedOutcome)
-    return (
-      <OutcomeEditor
-        assessmentId={assessment.id}
-        outcome={selectedOutcome}
-        name={names[selectedOutcome.student_id] ?? t("unknownPerson")}
-        onClose={() => setSelectedOutcome(null)}
-      />
-    );
-  if (batch)
-    return (
-      <BatchReview
-        assessmentId={assessment.id}
-        batch={batch}
-        names={names}
-        grades={records}
-        outcomes={outcomes.data ?? []}
-        onClose={() => {
-          setBatch(null);
-          void roster.refetch();
-          if (editable) void outcomes.refetch();
-        }}
-        onSaved={() => {
-          setEntries({});
-          setReason("");
-          setBatch(null);
-        }}
-      />
-    );
   const existing = new Set(
     (outcomes.data ?? []).filter((row) => row.status !== "void").map((row) => row.student_id),
   );
@@ -151,6 +107,48 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
   }
   return (
     <Panel className="grading-worksheet">
+      {selectedGrade && (
+        <GradeDetail
+          grade={selectedGrade}
+          withinAssessment
+          records={records}
+          identity={{
+            student: names[selectedGrade.student_id] ?? t("unknownPerson"),
+            subject: roster.data?.subject_name ?? t("unknownSubject"),
+            group: roster.data?.group_name ?? t("unknownGroup"),
+            teacher: selectedGrade.teacher_name ?? undefined,
+          }}
+          onClose={() => setGradeId("")}
+        />
+      )}
+      {selectedOutcome && (
+        <OutcomeEditor
+          assessmentId={assessment.id}
+          outcome={selectedOutcome}
+          name={names[selectedOutcome.student_id] ?? t("unknownPerson")}
+          onClose={() => setSelectedOutcome(null)}
+        />
+      )}
+      {batch && (
+        <BatchReview
+          assessmentId={assessment.id}
+          batch={batch}
+          names={names}
+          grades={records}
+          outcomes={outcomes.data ?? []}
+          onClose={() => {
+            setBatch(null);
+            void roster.refetch();
+            if (editable) void outcomes.refetch();
+          }}
+          onSaved={() => {
+            setEntries({});
+            setReason("");
+            setBatch(null);
+          }}
+        />
+      )}
+
       <PanelHeader
         title={t("assessmentResults")}
         description={t("groupOnDate")}
@@ -209,22 +207,18 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
         ) : (
           <>
             {editable && students.length > 0 && (
-              <Stack spacing="compact">
-                <div className="ui-inline-summary">
-                  <strong aria-live="polite">{progress}</strong>
-                  <Checkbox
-                    label={t("worksheetOpen", { count: missing.length })}
-                    checked={incompleteOnly && missing.length > 0}
-                    disabled={!missing.length}
-                    onChange={(event) => setIncompleteOnly(event.target.checked)}
-                  />
-                </div>
-                <ProgressMeter
-                  label={progress}
-                  max={students.length}
-                  value={students.length - pendingCount}
+              <RosterProgress
+                label={progress}
+                done={students.length - pendingCount}
+                total={students.length}
+              >
+                <Checkbox
+                  label={t("worksheetOpen", { count: missing.length })}
+                  checked={incompleteOnly && missing.length > 0}
+                  disabled={!missing.length}
+                  onChange={(event) => setIncompleteOnly(event.target.checked)}
                 />
-              </Stack>
+              </RosterProgress>
             )}
             <DataTable
               compact
@@ -248,18 +242,19 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                       (item) => item.student_id === student.student_id && item.status !== "void",
                     );
                     return grade ? (
-                      <SelectionButton
+                      <GradePreview
                         variant="quiet"
-                        selected={false}
+                        grade={grade}
+                        student={names[student.student_id]}
                         contentClassName="grading-mark"
                         disabled={dirty}
-                        onClick={() => setGradeId(grade.id)}
+                        onOpen={() => setGradeId(grade.id)}
                       >
                         <strong>{grade.value}</strong>
                         <Badge kind="status" variant="plain">
                           {t(grade.status)}
                         </Badge>
-                      </SelectionButton>
+                      </GradePreview>
                     ) : outcome ? (
                       <Stack>
                         <p>
@@ -284,6 +279,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                                     title: t("publish"),
                                     description: t("batchPublicationHint"),
                                     confirmLabel: t("publish"),
+                                    feedback: "published",
                                     onConfirm: () => actions.publishOutcome(assessment.id, outcome),
                                   })
                                 }

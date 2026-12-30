@@ -77,3 +77,13 @@ it.each([
   );
   expect(toast.success).toHaveBeenCalledTimes(changed ? 0 : 1);
 });
+
+it("keeps a failed account creation in the form without a duplicate toast", async () => {
+  const { result } = setup();
+  const failure = new Error("Username already taken");
+  vi.mocked(createUserApiV1AdminUsersPost).mockRejectedValueOnce(failure);
+  act(() => result.current.createAccount.mutate());
+  await waitFor(() => expect(result.current.createAccount.error).toBe(failure));
+  expect(toast.error).not.toHaveBeenCalled();
+  expect(toast.success).not.toHaveBeenCalled();
+});

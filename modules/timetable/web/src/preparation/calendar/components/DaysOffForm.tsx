@@ -71,6 +71,7 @@ export function DaysOffForm({
     dates.length > 0 && dates.every((date) => !!reasonFor(date).trim()) && !plan.frozen_at;
   return (
     <CommandForm
+      feedback={false}
       presentation="dialog"
       title={t("daysOff.title")}
       values={values}

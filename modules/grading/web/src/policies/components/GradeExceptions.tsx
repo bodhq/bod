@@ -70,6 +70,7 @@ function ExceptionDetail({ id, onRevoked }: { id: string; onRevoked?: () => void
                 description: t("revokeHint"),
                 confirmLabel: t("revokeException"),
                 destructive: true,
+                feedback: "revoked",
                 onConfirm: async () => {
                   await actions.revoke(row.id, { expected_revision: row.revision });
                   onRevoked?.();
@@ -94,7 +95,7 @@ function ExceptionDetail({ id, onRevoked }: { id: string; onRevoked?: () => void
         )}
       </p>
       <DetailList
-        layout="columns"
+        layout="rows"
         items={[
           {
             key: "granted",

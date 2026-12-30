@@ -43,11 +43,9 @@ import { accountIdentityQuery } from "./useAccountIdentity";
 const isCurrentSession = (version: number | undefined) =>
   version === useAuthStore.getState().sessionVersion;
 
+// Chybu zobrazuje příslušný formulář nebo potvrzovací dialog.
 const sessionMutation = {
   onMutate: () => useAuthStore.getState().sessionVersion,
-  onError: (error: Error, _variables: unknown, version: number | undefined) => {
-    if (isCurrentSession(version)) toast.error(error.message);
-  },
 };
 
 type Section = "accounts" | "roles" | "audit";
@@ -300,8 +298,7 @@ export function useAccessManagement() {
     },
   });
   const saveRole = useMutation({
-    // formular ukazuje konflikt i chybu primo u upravovanych prav
-    onMutate: sessionMutation.onMutate,
+    ...sessionMutation,
     mutationFn: async () => {
       if (original) {
         const version = useAuthStore.getState().sessionVersion;

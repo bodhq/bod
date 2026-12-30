@@ -68,6 +68,7 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
       : undefined;
   return (
     <CommandForm
+      feedback={false}
       presentation="dialog"
       title={
         lessons.length > 1

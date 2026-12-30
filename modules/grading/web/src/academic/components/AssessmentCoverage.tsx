@@ -25,7 +25,7 @@ export function AssessmentCoverage({ assessment }: { assessment: AssessmentRead 
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : row ? (
         <DetailList
-          layout="columns"
+          layout="summary"
           items={[
             { key: "expected", label: t("academic.expected"), value: row.expected_student_count },
             { key: "graded", label: t("academic.graded"), value: row.grade_student_count },

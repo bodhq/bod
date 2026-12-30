@@ -5,6 +5,8 @@ import { createContext, useContext } from "react";
 
 export const ModuleCatalog = createContext<{
   modules: FrontendModule[];
+  hideSchool?: boolean;
+  hideExcuses?: boolean;
   failures: readonly ModuleFailure[];
 }>({ modules: [], failures: [] });
 

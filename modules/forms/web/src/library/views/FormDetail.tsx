@@ -21,6 +21,7 @@ import {
   RecordShareButton,
   Skeleton,
   Stack,
+  useActionFeedback,
   useAuthUser,
   useConfirm,
   usePermissions,
@@ -47,6 +48,7 @@ import { useFormActions, useFormExport, useMyResponse, useResponses } from "../a
 import { FormLifecycle } from "../components/FormLifecycle";
 
 export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: () => void }) {
+  const notify = useActionFeedback();
   const { t } = useTranslation("forms");
   const can = usePermissions();
   const confirm = useConfirm();
@@ -157,6 +159,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
                         description: t("withdrawResponseHint"),
                         confirmLabel: t("withdrawResponse"),
                         destructive: true,
+                        feedback: "withdrawn",
                         onConfirm: () =>
                           actions.changeResponse(form.id, mine.id, {
                             decision: "withdraw",
@@ -213,7 +216,10 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
                     onClick={() =>
                       actions
                         .publish(form.id, { expected_revision: form.revision })
-                        .then(() => setTab("responses"))
+                        .then(() => {
+                          setTab("responses");
+                          notify("published");
+                        })
                         .catch(() => {})
                     }
                   >

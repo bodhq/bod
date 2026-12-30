@@ -19,6 +19,7 @@ import {
   ValueText,
 } from "@bod/core";
 
+import { MyDelegationsButton } from "../../delegations/views/DelegationsView";
 import { DeadlinePoliciesButton } from "../../policies/components/DeadlinePolicies";
 import { deadlineFilters, reviewStates, reviewStatus } from "../attendance-review";
 import { StudentAttendance } from "../components/StudentAttendance";
@@ -61,7 +62,12 @@ export function AttendanceReviewView() {
               : undefined
           }
           actionLayout="fixed"
-          actions={<DeadlinePoliciesButton />}
+          actions={
+            <>
+              <MyDelegationsButton />
+              <DeadlinePoliciesButton />
+            </>
+          }
         />
         <FormGrid layout="filters">
           <DateRangePicker

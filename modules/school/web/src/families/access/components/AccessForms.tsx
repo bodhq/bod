@@ -252,6 +252,7 @@ export function RevokeGrantForm({
       onClose={onClose}
       disabled={!reason.trim()}
       submitTone="danger"
+      feedback="revoked"
       submitLabel={t("familyAccess.revoke")}
       onSubmit={() => actions.revoke(grant, reason.trim())}
     >

@@ -3,15 +3,17 @@ import type { PolicyDraftRead } from "@bod/api-client";
 import {
   Button,
   ChoiceGroup,
+  CreateButton,
   DateText,
   DetailList,
+  Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
   LoadMore,
-  NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordPicker,
   RecordRow,
   TextContent,
@@ -22,7 +24,10 @@ import {
   useRecordOptions,
   useReferenceNames,
   useTranslation,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
+import { Scale } from "lucide-react";
 import { useState } from "react";
 
 import { Approval, ApprovedPolicies } from "../components/Approval";
@@ -55,148 +60,167 @@ export function PoliciesView() {
   const [create, setCreate] = useState(false);
   const policy =
     manage && tab === "drafts" ? list.data?.find((row) => row.id === selected) : undefined;
-  return approval && can("grading.policy.approve") ? (
-    <Approval
-      id={approval}
-      onClose={() => setApproval("")}
-      onSaved={(id) => {
-        setApproval("", { policy: "" });
-        setTab("approved");
-        setReceipt(id);
-      }}
-    />
-  ) : create && manage ? (
-    <PolicyForm
-      previous={previous}
-      initialYear={year}
-      onClose={() => setCreate(false)}
-      onSaved={(id) => {
-        setCreate(false);
-        setYear(id, { policy: "" });
-      }}
-    />
-  ) : policy ? (
-    <Panel>
-      <PanelHeader
-        variant="page"
-        title={policy.title}
-        actions={
-          <>
-            <NavigationButton size="default" onClick={() => select("")}>
-              {t("back")}
-            </NavigationButton>
-            {can("grading.policy.approve") && (
-              <Button onClick={() => setApproval(policy.id)}>{t("approvePolicy")}</Button>
-            )}
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setPrevious(policy);
-                setCreate(true);
-              }}
-            >
-              {t("newPolicyVersion")}
-            </Button>
-          </>
-        }
-      />
-      <DetailList
-        layout="columns"
-        items={[
-          {
-            key: "subject",
-            label: t("subject"),
-            value: policy.subject_id
-              ? (names.subjects?.[policy.subject_id] ?? t("unknownSubject"))
-              : t("allSubjects"),
-          },
-          { key: "version", label: t("policyVersion"), value: policy.version },
-          { key: "source", label: t("policySource"), value: policy.source_document_reference },
-        ]}
-      />
-      <TextContent>{policy.policy_text}</TextContent>
-      <PolicyChecks policy={policy} />
-    </Panel>
-  ) : (
-    <Panel>
-      <PanelHeader
-        variant="page"
-        title={t("policies")}
-        description={t(tab === "drafts" ? "policyDraftHint" : "approvedHint")}
-        actions={
-          manage &&
-          tab === "drafts" && (
-            <Button
-              onClick={() => {
-                setPrevious(undefined);
-                setCreate(true);
-              }}
-            >
-              {t("newPolicy")}
-            </Button>
-          )
-        }
-      />
-      {manage && (
-        <ChoiceGroup
-          label={t("policies")}
-          value={tab}
-          onChange={(value) => {
-            setTab(value);
-            setReceipt("");
-            select("");
+  return (
+    <>
+      {approval && can("grading.policy.approve") ? (
+        <Approval
+          id={approval}
+          onClose={() => setApproval("")}
+          onSaved={(id) => {
+            setApproval("", { policy: "" });
+            setTab("approved");
+            setReceipt(id);
           }}
-          options={[
-            { value: "drafts", label: t("policyDrafts") },
-            { value: "approved", label: t("approvedPolicies") },
-          ]}
         />
-      )}
-      <RecordPicker
-        label={t("schoolYear")}
-        resource="school_years"
-        multiple={false}
-        value={[year].filter(Boolean)}
-        onChange={(ids) => {
-          select("");
-          setYear(ids[0] ?? "");
-        }}
-      />
-      {tab === "approved" ? (
-        <ApprovedPolicies key={year} year={year} initial={receipt} />
-      ) : !year ? (
-        <EmptyState title={t("chooseSchoolYear")} />
-      ) : list.isPending ? (
-        <LoadingState />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={list.refetch} />
-      ) : !list.data?.length ? (
-        <EmptyState title={t("noPolicies")} />
-      ) : (
-        <ul className="ui-plain-list">
-          {list.data.map((row) => (
-            <RecordRow
-              key={row.id}
-              title={row.title}
+      ) : create && manage ? (
+        <PolicyForm
+          previous={previous}
+          initialYear={year}
+          onClose={() => setCreate(false)}
+          onSaved={(id) => {
+            setCreate(false);
+            setYear(id, { policy: "" });
+          }}
+        />
+      ) : policy ? (
+        <Dialog open showCancel size="wide" title={t("policies")} onClose={() => select("")}>
+          <Panel>
+            <PanelHeader
+              variant="page"
+              title={policy.title}
               actions={
-                <NavigationButton size="default" onClick={() => select(row.id)}>
-                  {t("open")}
-                </NavigationButton>
+                <>
+                  {can("grading.policy.approve") && (
+                    <Button onClick={() => setApproval(policy.id)}>{t("approvePolicy")}</Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setPrevious(policy);
+                      setCreate(true);
+                    }}
+                  >
+                    {t("newPolicyVersion")}
+                  </Button>
+                </>
               }
-            >
-              <p>
-                {row.subject_id
-                  ? (names.subjects?.[row.subject_id] ?? t("unknownSubject"))
-                  : t("allSubjects")}
-              </p>
-              <p>{t("policyVersionValue", { version: row.version })}</p>
-              <DateText value={row.effective_from} />
-              <p>{row.source_document_reference}</p>
-            </RecordRow>
-          ))}
-        </ul>
-      )}
-      {tab === "drafts" && <LoadMore {...list.continuation} />}
-    </Panel>
+            />
+            <DetailList
+              layout="rows"
+              items={[
+                {
+                  key: "subject",
+                  label: t("subject"),
+                  value: policy.subject_id
+                    ? (names.subjects?.[policy.subject_id] ?? t("unknownSubject"))
+                    : t("allSubjects"),
+                },
+                { key: "version", label: t("policyVersion"), value: policy.version },
+                {
+                  key: "source",
+                  label: t("policySource"),
+                  value: policy.source_document_reference,
+                },
+              ]}
+            />
+            <TextContent>{policy.policy_text}</TextContent>
+            <PolicyChecks policy={policy} />
+          </Panel>
+        </Dialog>
+      ) : null}
+      <Panel>
+        <PanelHeader
+          variant="page"
+          title={t("policies")}
+          description={tab === "approved" ? t("approvedHint") : undefined}
+          actions={
+            manage &&
+            tab === "drafts" && (
+              <CreateButton
+                onClick={() => {
+                  setPrevious(undefined);
+                  setCreate(true);
+                }}
+              >
+                {t("newPolicy")}
+              </CreateButton>
+            )
+          }
+        />
+        <div className="grading-filters">
+          <PanelToolbar align="end">
+            <RecordPicker
+              label={t("schoolYear")}
+              resource="school_years"
+              multiple={false}
+              value={[year].filter(Boolean)}
+              onChange={(ids) => {
+                select("");
+                setYear(ids[0] ?? "");
+              }}
+            />
+            {manage && (
+              <ChoiceGroup
+                variant="filter"
+                stretch={false}
+                layout="grid"
+                label={t("policies")}
+                value={tab}
+                onChange={(value) => {
+                  setTab(value);
+                  setReceipt("");
+                  select("");
+                }}
+                options={[
+                  { value: "drafts", label: t("policyDrafts") },
+                  { value: "approved", label: t("approvedPolicies") },
+                ]}
+              />
+            )}
+          </PanelToolbar>
+        </div>
+        {tab === "approved" ? (
+          <ApprovedPolicies key={year} year={year} initial={receipt} />
+        ) : !year ? (
+          <EmptyState title={t("chooseSchoolYear")} />
+        ) : list.isPending ? (
+          <LoadingState />
+        ) : list.isError ? (
+          <ErrorState error={list.error} onRetry={list.refetch} />
+        ) : !list.data?.length ? (
+          <EmptyState
+            icon={<Scale size={32} />}
+            title={t("noPolicies")}
+            description={t("policyDraftHint")}
+          />
+        ) : (
+          <>
+            {" "}
+            <p className="grading-caption">{t("policyDraftHint")}</p>
+            <ul className="ui-plain-list">
+              {list.data.map((row) => (
+                <RecordRow
+                  key={row.id}
+                  title={row.title}
+                  open={{ label: t("open"), onClick: () => select(row.id) }}
+                >
+                  <ValueGroup>
+                    <ValueText kind="subject">
+                      {row.subject_id
+                        ? (names.subjects?.[row.subject_id] ?? t("unknownSubject"))
+                        : t("allSubjects")}
+                    </ValueText>
+                    <ValueText>{t("policyVersionValue", { version: row.version })}</ValueText>
+                    <DateText value={row.effective_from} />
+                  </ValueGroup>
+                  <p>{row.source_document_reference}</p>
+                </RecordRow>
+              ))}
+            </ul>
+          </>
+        )}
+        {tab === "drafts" && <LoadMore {...list.continuation} />}
+      </Panel>
+    </>
   );
 }

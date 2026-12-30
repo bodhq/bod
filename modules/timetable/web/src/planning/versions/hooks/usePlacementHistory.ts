@@ -90,6 +90,7 @@ export function usePlacementHistory(model: ReturnType<typeof useTimetableStudio>
                   hint: t("commands.undoHint"),
                 }),
                 confirmLabel: t("commands.undo"),
+                feedback: "saved",
                 onConfirm: () => undo.mutateAsync({ id: row.id, revision }),
               })
           : undefined,

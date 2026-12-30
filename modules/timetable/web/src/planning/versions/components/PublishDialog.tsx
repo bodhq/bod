@@ -12,6 +12,7 @@ import {
   NavigationButton,
   Stack,
   SupportingText,
+  useActionFeedback,
   useAuthStore,
   useTranslation,
   useWorkspaceRefresh,
@@ -41,6 +42,7 @@ export function PublishDialog({
   onClose: () => void;
   onReview: () => void;
 }) {
+  const notify = useActionFeedback();
   const { t } = useTranslation("timetable");
   const [snapshot] = useState(() => ({
     overview,
@@ -77,6 +79,7 @@ export function PublishDialog({
     onSuccess: async () => {
       await refresh();
       onClose();
+      notify("published");
     },
   });
   const stale =

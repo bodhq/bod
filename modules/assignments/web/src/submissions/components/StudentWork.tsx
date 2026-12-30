@@ -141,6 +141,7 @@ function WorkEditor({
   });
   return (
     <CommandForm
+      feedback={false}
       recoverable
       title={t("work.title")}
       values={null}

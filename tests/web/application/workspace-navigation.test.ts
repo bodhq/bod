@@ -89,3 +89,17 @@ it("keeps the decision workflow available to classbook managers with excuse perm
     classbookViews((permission) => permission === "classbook.manage").map((view) => view.id),
   ).not.toContain("decide");
 });
+
+it("requires a class or active delegation for the teacher inbox", () => {
+  const can = (permission: string) => permission === "attendance.excuse";
+  const hasInbox = (scope: "read" | "decide" | "none") =>
+    classbookViews(can, "teacher", scope).some((view) => view.id === "decide");
+  expect(hasInbox("none")).toBe(false);
+  expect(hasInbox("read")).toBe(true);
+  expect(hasInbox("decide")).toBe(true);
+  expect(classbookViews(() => false, "teacher", "decide")).toEqual([]);
+  expect(classbookViews(() => true, "parent", "decide").map((view) => view.id)).toEqual([
+    "overview",
+    "excuses",
+  ]);
+});

@@ -1,8 +1,8 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
+  BackButton,
   DetailList,
-  NavigationButton,
   Panel,
   PanelHeader,
   Stack,
@@ -53,14 +53,10 @@ export function AcademicTools({
         <PanelHeader
           variant="page"
           title={t("academic.title")}
-          actions={
-            <NavigationButton size="default" onClick={onClose}>
-              {t("academic.back")}
-            </NavigationButton>
-          }
+          actions={<BackButton onClick={onClose} label={t("academic.back")} />}
         />
         <DetailList
-          layout="columns"
+          layout="summary"
           items={[
             { key: "student", label: t("student"), value: identity.student },
             { key: "subject", label: t("subject"), value: identity.subject },

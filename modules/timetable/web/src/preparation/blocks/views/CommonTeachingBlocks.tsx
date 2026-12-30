@@ -146,6 +146,7 @@ export function CommonTeachingBlocks({
                               description: t("blocks.removeHint"),
                               confirmLabel: t("blocks.remove"),
                               destructive: true,
+                              feedback: "removed",
                               onConfirm: () => m.remove.mutateAsync(block),
                             }),
                         },

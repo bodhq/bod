@@ -73,6 +73,7 @@ function PublishDialog({ sourceId, title, lesson, close }: Props & { close: () =
   const estimate: AnnouncementPlan | LessonNoticePlan | undefined = plan.data;
   return (
     <CommandForm
+      feedback={false}
       presentation="dialog"
       title={t(lesson ? "notice.lesson" : "notice.announce")}
       values={selection}

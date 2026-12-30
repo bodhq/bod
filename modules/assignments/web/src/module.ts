@@ -23,15 +23,5 @@ export const definition: ModuleDefinition = {
   },
   resources: [],
   workflows: [],
-  canAccess: (can) =>
-    [
-      "assignments.read",
-      "assignments.write",
-      "assignments.submit",
-      "assignments.manage",
-      "activities.read",
-      "activities.respond",
-      "activities.write",
-      "activities.manage",
-    ].some(can),
+  canAccess: (can, role) => assignmentAreas(can, role === "student").items.length > 0,
 };

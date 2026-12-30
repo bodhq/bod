@@ -96,3 +96,11 @@ export function GradeWeight({
     />
   );
 }
+
+export function formatShare(weight: number, total: number, language: string) {
+  const ratio = weight / total;
+  const percent = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 2 });
+  if (ratio < 0.0001) return `< ${percent.format(0.0001)}`;
+  if (ratio > 0.9999 && weight < total) return `> ${percent.format(0.9999)}`;
+  return percent.format(ratio);
+}

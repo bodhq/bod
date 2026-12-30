@@ -6,21 +6,28 @@ import {
   apiData,
   DataTable,
   DateText,
-  DetailSection,
+  DisclosureSummary,
   ErrorState,
   LoadingState,
   Stack,
+  useAuthUser,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { formatWeight, useGradeLabel } from "./GradeWeight";
+import { formatShare, formatWeight, useGradeLabel } from "./GradeWeight";
 
-export function useGradeAverage(grade: GradeRead) {
+export function useGradeAverage(grade: GradeRead, enabled = true) {
+  const user = useAuthUser();
   return useQuery({
+    enabled,
+    staleTime: 15000,
     queryKey: [
       "grading",
       "average",
+      user?.id,
+      user?.active_context,
+      user?.active_role,
       grade.student_id,
       grade.subject_id,
       grade.period_from,
@@ -50,16 +57,7 @@ export function GradeAverage({ grade, records }: { grade: GradeRead; records: Gr
   const total = rows.reduce((sum, row) => sum + Number(row.weight), 0);
   const included = rows.some((row) => row.grade_id === grade.id);
   const numeric = grade.scale_values?.[grade.value] != null;
-  const percent = new Intl.NumberFormat(i18n.language, {
-    style: "percent",
-    maximumFractionDigits: 1,
-  });
-  function share(weight: number, sum: number) {
-    const ratio = weight / sum;
-    if (ratio < 0.001) return `< ${percent.format(0.001)}`;
-    if (ratio > 0.999 && weight < sum) return `> ${percent.format(0.999)}`;
-    return percent.format(ratio);
-  }
+  const share = (weight: number, sum: number) => formatShare(weight, sum, i18n.language);
   const sources = new Map(
     records
       .filter(
@@ -68,22 +66,31 @@ export function GradeAverage({ grade, records }: { grade: GradeRead; records: Gr
       .map((item) => [item.id, item]),
   );
   return (
-    <DetailSection title={t("weightedAverage")}>
-      {query.isPending ? (
-        <LoadingState layout="inline" />
-      ) : query.isError ? (
+    <details className="grading-computation">
+      <DisclosureSummary>
+        <span className="grading-average-summary">
+          {t("weightedAverage")}
+          {query.isError ? (
+            <span>{t("averageNotAvailable")}</span>
+          ) : query.isPending ? (
+            <LoadingState layout="inline" />
+          ) : query.data.average == null ? (
+            <span>—</span>
+          ) : (
+            <span>
+              {new Intl.NumberFormat(i18n.language, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }).format(Number(query.data.average))}
+            </span>
+          )}
+        </span>
+      </DisclosureSummary>
+      {query.isPending ? null : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : (
         <Stack>
-          {query.data.average == null ? (
-            <p>{t("noCountedGrades")}</p>
-          ) : (
-            <strong>
-              {new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
-                Number(query.data.average),
-              )}
-            </strong>
-          )}
+          {query.data.average == null && <p>{t("noCountedGrades")}</p>}
           {grade.status === "draft" && numeric && !included && (
             <p>
               {t("gradeSharePreview", {
@@ -91,7 +98,19 @@ export function GradeAverage({ grade, records }: { grade: GradeRead; records: Gr
               })}
             </p>
           )}
-          {grade.status === "published" && numeric && !included && <p>{t("gradeNotCounted")}</p>}
+          {grade.status === "published" && numeric && !included && (
+            <p>
+              {t(
+                query.data.exclusions?.[grade.id] === "replaced"
+                  ? "replacedMark"
+                  : "gradeNotCounted",
+              )}
+            </p>
+          )}
+          {rows.length > 0 && (
+            <p>{t("averageBasis", { count: rows.length, weight: formatWeight(total) })}</p>
+          )}
+          <p>{t("averageFormula")}</p>
           {query.data.scope === "authorized_teaching" && <p>{t("averageScopeTeaching")}</p>}
           {rows.length > 0 && (
             <>
@@ -143,6 +162,6 @@ export function GradeAverage({ grade, records }: { grade: GradeRead; records: Gr
           )}
         </Stack>
       )}
-    </DetailSection>
+    </details>
   );
 }

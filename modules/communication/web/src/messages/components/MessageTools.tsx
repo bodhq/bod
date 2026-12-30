@@ -245,6 +245,7 @@ export function MessageTools({
                       description: t("removeMessageHint"),
                       confirmLabel: t("removeMessage"),
                       destructive: true,
+                      feedback: "removed",
                       onConfirm: () =>
                         actions.remove(message.id, {
                           expected_revision: message.revision as string,

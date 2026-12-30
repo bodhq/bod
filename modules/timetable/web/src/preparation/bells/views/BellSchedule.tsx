@@ -196,6 +196,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                                 ),
                                 confirmLabel: moduleI18n.t("timetable:copy.remove"),
                                 destructive: true,
+                                feedback: "removed",
                                 onConfirm: async () => {
                                   await removeRecord(resource, slot);
                                 },

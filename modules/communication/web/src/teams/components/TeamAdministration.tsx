@@ -145,6 +145,7 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
                   }),
                   confirmLabel: action,
                   destructive: transfer,
+                  feedback: "saved",
                   onConfirm: async () => {
                     await actions.ownership(team.id, {
                       user_id: member.user_id,

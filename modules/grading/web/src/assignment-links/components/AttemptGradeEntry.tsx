@@ -2,9 +2,9 @@ import type { GradeRead } from "@bod/api-client";
 import type { AttemptGradingProps } from "@bod/assignments";
 
 import {
+  BackButton,
   ErrorState,
   LoadingState,
-  NavigationButton,
   Panel,
   PanelHeader,
   toast,
@@ -74,9 +74,7 @@ export function AttemptGradeEntry({
           <p>{t("attemptLinks.partial")}</p>
           <ErrorState error={link.error} onRetry={() => link.mutate(link.variables)} />
           <div className="page-actions">
-            <NavigationButton size="default" onClick={onClose}>
-              {t("attemptLinks.backToAttempt")}
-            </NavigationButton>
+            <BackButton onClick={onClose} label={t("attemptLinks.backToAttempt")} />
           </div>
         </>
       ) : !name && teaching.choices.isFetching ? (
@@ -89,9 +87,7 @@ export function AttemptGradeEntry({
             <p>{t(missing)}</p>
           )}
           <div className="page-actions">
-            <NavigationButton size="default" onClick={onClose}>
-              {t("attemptLinks.backToAttempt")}
-            </NavigationButton>
+            <BackButton onClick={onClose} label={t("attemptLinks.backToAttempt")} />
           </div>
         </>
       ) : (

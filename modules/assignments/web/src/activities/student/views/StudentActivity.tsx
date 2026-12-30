@@ -78,6 +78,7 @@ function ActivityAttempts({
   if (starting)
     return (
       <CommandForm
+        feedback={false}
         recoverable
         title={activity.title}
         values={activity.id}

@@ -73,6 +73,7 @@ function ReadGrants({
       details: <GrantDetails row={row} identify />,
       confirmLabel: t("access.revoke"),
       destructive: true,
+      feedback: "revoked",
       onConfirm: () => command.revoke(row).then(() => refresh()),
     });
   }

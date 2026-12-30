@@ -115,6 +115,7 @@ function Recipient({
               title: label,
               description: t("deadline.confirm", { student, lesson, name }),
               confirmLabel: label,
+              feedback: "sent",
               onConfirm: () => send(row.recipient_id),
             })
           }

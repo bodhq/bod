@@ -162,6 +162,7 @@ export function AttemptEditor({
         title={t("activity.submitTitle")}
         values={attempt.revision}
         onClose={() => setSubmitting(false)}
+        feedback="sent"
         submitLabel={t("activity.submit")}
         disabled={!complete}
         onSubmit={() => actions.submit(attempt.id, attempt.revision)}

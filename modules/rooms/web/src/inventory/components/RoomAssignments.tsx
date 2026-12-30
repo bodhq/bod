@@ -79,6 +79,7 @@ export function RoomAssignments({ room, groups = false }: { room: Row; groups?: 
       description: t("campus.remove", { name: label(row) }),
       confirmLabel: remove,
       destructive: true,
+      feedback: "removed",
       onConfirm: async () => {
         await removeRecord(resource, row);
       },

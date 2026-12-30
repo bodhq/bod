@@ -216,6 +216,7 @@ function FeedbackForm({
   const [expectedRevision] = useState(submission.revision);
   return (
     <CommandForm
+      feedback={false}
       recoverable
       title={t("board.feedbackFor", { number: submission.attempt })}
       values={{ feedback, returning }}

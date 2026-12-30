@@ -9,14 +9,16 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { formFilters } from "../filters";
+
 // stejny radek pri nacitani i po nem. bez modelu rezervuje misto bez aktivnich ovladacu.
 export function FormLibraryFilters({ model }: { model?: ReturnType<typeof useFormLibrary> }) {
   const { t } = useTranslation("forms");
   const can = usePermissions();
-  const canWrite = can("forms.write");
+  const filters = formFilters(can);
 
   const [search] = useQueryValue("search");
-  const [filter] = useQueryValue("filter", canWrite ? "managed" : "inbox");
+  const [filter] = useQueryValue("filter");
   return (
     <PanelToolbar>
       <Input
@@ -33,14 +35,9 @@ export function FormLibraryFilters({ model }: { model?: ReturnType<typeof useFor
         variant="filter"
         layout="grid"
         label={t("filterLabel")}
-        value={model?.filter ?? filter}
+        value={model?.filter ?? filters.resolve(filter)}
         onChange={(value) => model?.setFilter(value)}
-        options={[
-          { value: "inbox", label: t("library.toAnswer") },
-          { value: "answered", label: t("library.answered") },
-          ...(canWrite ? [{ value: "managed", label: t("library.managed") }] : []),
-          { value: "all", label: t("all") },
-        ]}
+        options={filters.options}
       />
     </PanelToolbar>
   );

@@ -154,6 +154,7 @@ def populate(school):
                 expected_revision=preview["event_revision"],
                 audience_revision=preview["audience_revision"],
             )
+        weighted_assessments(school, name, students, teacher)
         for i, student in enumerate(students):
             for j, code in enumerate(("MAT", "CJL", "AJ")):
                 author = school.clients[f"skola.ucitel{j + 1:02}"]
@@ -169,6 +170,7 @@ def populate(school):
                     period_to=year["ends_on"],
                     graded_on=str(day - timedelta(days=7 + j)),
                     scale=list("12345"),
+                    scale_values={str(n): n for n in range(1, 6)},
                     weight="1",
                     value=str(1 + (i + j) % 4),
                     comment=["Slovní úlohy", "Rozbor textu", "Minulý čas"][j],
@@ -265,3 +267,57 @@ def populate(school):
             f"communication/conversations/{chat['id']}/messages",
             body=text,
         )
+
+
+def weighted_assessments(school, name, students, teacher):
+    year = school.objects["year"]
+
+    def save(key, path, **body):
+        command = str(uuid5(NAMESPACE_URL, f"bod-demo/{year['id']}/{name}/{key}"))
+        return school.ensure(
+            f"extra:{name}:weighted:{key}",
+            f"grading/{path}",
+            dict(command_id=command, **body),
+            client=teacher,
+        )
+
+    for index, (title, kind, weight, days) in enumerate(
+        (
+            ("Lineární rovnice", "written", 3, 18),
+            ("Práce v hodině", "practical", 1, 12),
+            ("Ústní zkoušení", "oral", 2, 4),
+        )
+    ):
+        date = school.args.date - timedelta(days=days)
+        date -= timedelta(days=max(0, date.weekday() - 4))
+        fields = dict(
+            group_id=school.objects[f"group:{name}"]["id"],
+            subject_id=school.objects["subject:MAT"]["id"],
+            period_from=year["starts_on"],
+            period_to=year["ends_on"],
+            graded_on=max(year["starts_on"], date.isoformat()),
+            scale=list("12345"),
+            scale_values={str(n): n for n in range(1, 6)},
+            weight=str(weight),
+        )
+        task = save(kind, "assessments", title=title, kind=kind, **fields)
+        save(
+            f"{kind}:published",
+            f"assessments/{task['id']}/publish",
+            expected_revision=task["revision"],
+        )
+        for i, student in enumerate(students):
+            key = f"{kind}:{student}"
+            mark = save(
+                key,
+                "grades",
+                assessment_id=task["id"],
+                student_id=student,
+                value=str(1 + (i + index) % 4),
+                **fields,
+            )
+            save(
+                f"{key}:published",
+                f"grades/{mark['id']}/publish",
+                expected_revision=mark["revision"],
+            )

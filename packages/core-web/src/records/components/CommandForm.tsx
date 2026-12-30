@@ -7,7 +7,7 @@ import { useDiscardChanges } from "../../hooks/useDiscardChanges";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
-import { toast } from "../../ui/feedback/toast";
+import { type ActionFeedback, useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { TaskPage } from "../../ui/layout/TaskPage";
@@ -27,6 +27,7 @@ export function CommandForm({
   onSaved,
   children,
   submitLabel,
+  feedback = "saved",
   submitTone,
   disabled = false,
   presentation = "page",
@@ -44,6 +45,7 @@ export function CommandForm({
   children?: ReactNode;
   steps?: readonly { title: string; complete: boolean; content: ReactNode; onEnter?: () => void }[];
   submitLabel?: string;
+  feedback?: ActionFeedback;
   submitTone?: ButtonProps["tone"];
   disabled?: boolean;
   presentation?: "dialog" | "page" | "inline";
@@ -52,6 +54,7 @@ export function CommandForm({
   busy?: boolean;
 }) {
   const { t } = useTranslation();
+  const notify = useActionFeedback();
   const confirm = useConfirm();
   const attempt = useRef<(() => Promise<unknown>) | null>(null);
   const [uncertain, setUncertain] = useState(false);
@@ -136,7 +139,7 @@ export function CommandForm({
         try {
           if (onSaved) onSaved(result);
           else onClose();
-          if (submitLabel == null) toast.success(t("copy.changeSaved"));
+          notify(feedback);
         } catch (reason) {
           setError(reason);
         } finally {

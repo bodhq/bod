@@ -13,7 +13,6 @@ import {
   RecordRow,
   schoolInstant,
   usePageCommands,
-  usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
@@ -21,13 +20,14 @@ import { useState } from "react";
 import { EventDetails } from "../../events/components/EventDetails";
 import { EventForm } from "../../events/components/EventForm";
 import { EventTime } from "../../events/components/EventTime";
+import { useEventEditor } from "../../events/hooks/useEventEditor";
 import { useEvents, useMonthEvents } from "../../events/hooks/useEvents";
 import { CalendarProgram } from "../components/CalendarProgram";
 import { useCalendarPeriod } from "../hooks/useCalendarPeriod";
 
 export function CalendarView() {
   const { t } = useTranslation("calendar");
-  const can = usePermissions();
+
   const period = useCalendarPeriod();
   const { monthly, start, end, calendar, selected, range, showMonth, shift } = period;
   const monthList = useMonthEvents(start, end, monthly);
@@ -39,7 +39,7 @@ export function CalendarView() {
   );
   const [form, setForm] = useState<EventRead | "new" | null>(null);
   const [details, setDetails] = useState<EventRead | null>(null);
-  const canWrite = can("calendar.write");
+  const canWrite = useEventEditor();
   const create = canWrite && !details && !form ? () => setForm("new") : undefined;
   usePageCommands(create ? [{ id: "new-event", title: t("newEvent"), run: create }] : undefined);
   if (details)

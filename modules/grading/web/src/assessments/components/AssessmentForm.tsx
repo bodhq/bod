@@ -105,10 +105,12 @@ export function AssessmentForm({
     (!year || (from >= String(year.starts_on) && to < String(year.ends_on)));
   return (
     <CommandForm
+      presentation="dialog"
       title={assessment ? t("edit") : t("sharedAssessment")}
       values={values}
       onClose={onClose}
       onSaved={(result) => onSaved(result as AssessmentRead)}
+      feedback="draft"
       submitLabel={t("saveAndReview")}
       disabled={
         !values.title.trim() ||

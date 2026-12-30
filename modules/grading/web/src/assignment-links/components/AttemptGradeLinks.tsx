@@ -122,7 +122,7 @@ function LinkedGrade({
       }
     >
       <DetailList
-        layout="columns"
+        layout="rows"
         items={[
           { key: "date", label: t("gradedOn"), value: <DateText value={grade.graded_on} /> },
           {
@@ -246,6 +246,13 @@ function UnlinkForm({
       disabled={!reason.trim() || grade.status !== "draft"}
       onSubmit={() => send(grade, attempt, reason.trim())}
     >
+      <DetailList
+        layout="summary"
+        items={[
+          { key: "mark", label: t("value"), value: grade.value },
+          { key: "date", label: t("gradedOn"), value: <DateText value={grade.graded_on} /> },
+        ]}
+      />
       <p>{t("attemptLinks.removeHint")}</p>
       <Textarea
         required

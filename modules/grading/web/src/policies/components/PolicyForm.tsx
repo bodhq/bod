@@ -51,6 +51,7 @@ export function PolicyForm({
   }));
   return (
     <CommandForm
+      presentation="dialog"
       title={t(previous ? "newPolicyVersion" : "newPolicy")}
       values={v}
       onSaved={() => onSaved(v.year)}
@@ -112,20 +113,22 @@ export function PolicyForm({
           )}
         </FormGrid>
       )}
-      <Input
-        label={t("policyTitle")}
-        value={v.title}
-        required
-        maxLength={200}
-        onChange={(event) => set({ ...v, title: event.target.value })}
-      />
-      <Input
-        label={t("policySource")}
-        value={v.source}
-        required
-        maxLength={500}
-        onChange={(event) => set({ ...v, source: event.target.value })}
-      />
+      <FormGrid>
+        <Input
+          label={t("policyTitle")}
+          value={v.title}
+          required
+          maxLength={200}
+          onChange={(event) => set({ ...v, title: event.target.value })}
+        />
+        <Input
+          label={t("policySource")}
+          value={v.source}
+          required
+          maxLength={500}
+          onChange={(event) => set({ ...v, source: event.target.value })}
+        />
+      </FormGrid>
       <DateRangePicker
         label={t("policyEffective")}
         value={{ from: v.from, to: v.to }}

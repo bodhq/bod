@@ -48,6 +48,7 @@ export function RoomTypes({ model }: { model: Model }) {
                       description: t("types.removeDescription", { name: rowLabel(type) }),
                       confirmLabel: t("types.remove"),
                       destructive: true,
+                      feedback: "removed",
                       onConfirm: () => removeRecord(getResource("room_types"), type),
                     }),
                 },

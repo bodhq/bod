@@ -290,6 +290,7 @@ function TeamSettings({
                   : t("archiveTeamHint"),
                 confirmLabel: archiveLabel,
                 destructive: !archived,
+                feedback: archived ? "restored" : "archived",
                 onConfirm: () =>
                   archived
                     ? actions.restore(team.id, { expected_revision: team.revision ?? "" })

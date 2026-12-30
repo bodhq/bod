@@ -39,6 +39,7 @@ export function AssignmentRequestForm({
     values.to < chosen.valid_to;
   return (
     <CommandForm
+      feedback="sent"
       presentation="dialog"
       title={t("assignmentRequests.create")}
       values={values}

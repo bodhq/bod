@@ -1,8 +1,8 @@
 import {
+  BackButton,
   EmptyState,
   ErrorState,
   LoadingState,
-  NavigationButton,
   Panel,
   queryContent,
   usePermissions,
@@ -12,6 +12,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
+import { AssessmentOptions } from "../../assessments/views/AssessmentsView";
 import { AssignmentSourceContext } from "../../assignment-links/components/AssignmentSourceContext";
 import { GradebookPlaceholder } from "../components/GradebookPlaceholder";
 import { GradeDetail } from "../components/GradeDetail";
@@ -26,6 +27,7 @@ export function GradebookView() {
   const { query } = useGradebook();
   const state = queryContent(query);
   const [search, setSearch] = useState("");
+  const [assessment, setAssessment] = useQueryValue("assessment");
   const [selected, select] = useQueryValue("grade");
   const names = useReferenceNames(["users", "subjects", "teaching_groups"]);
   const grades = [...(query.data ?? [])].sort(
@@ -44,8 +46,14 @@ export function GradebookView() {
         <FamilyGrades grades={[]} pending />
       ) : state.status === "loading" ? (
         <LoadingState placeholder={<GradebookPlaceholder />} />
-      ) : selected ? (
-        current ? (
+      ) : staff ? (
+        <TeacherBook grades={grades} search={search} setSearch={setSearch} />
+      ) : (
+        <FamilyGrades grades={grades} />
+      )}
+      {state.status === "ready" &&
+        selected &&
+        (current ? (
           <GradeDetail
             key={current.id}
             grade={current}
@@ -67,19 +75,11 @@ export function GradebookView() {
           <Panel>
             <EmptyState
               title={t("gradeUnavailable")}
-              action={
-                <NavigationButton size="default" onClick={close}>
-                  {t("backToBook")}
-                </NavigationButton>
-              }
+              action={<BackButton onClick={close} label={t("backToBook")} />}
             />
           </Panel>
-        )
-      ) : staff ? (
-        <TeacherBook grades={grades} search={search} setSearch={setSearch} />
-      ) : (
-        <FamilyGrades grades={grades} />
-      )}
+        ))}
+      {assessment && <AssessmentOptions id={assessment} onClose={() => setAssessment("")} />}
       {state.status === "ready" && state.refreshError != null && (
         <ErrorState error={state.refreshError} onRetry={query.refetch} />
       )}

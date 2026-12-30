@@ -19,6 +19,7 @@ export function AbsenceNoticeForm({
       presentation="dialog"
       values={{ ...m.values, resolvedStudent: m.student }}
       onClose={onClose}
+      feedback="sent"
       submitLabel={m.t(m.uncertain ? "notice.retry" : "notice.submit")}
       disabled={m.disabled}
       onSubmit={m.submit}

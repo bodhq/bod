@@ -172,6 +172,7 @@ export function BookingEditor({
           ? t("booking.bookRoom", { name: selected.name })
           : t(reservation ? "booking.edit" : "newReservation")
       }
+      feedback={reservation ? "saved" : false}
       submitLabel={
         showSeries
           ? t("booking.reserveSeries", {

@@ -14,14 +14,40 @@ interface ToastOptions {
   duration?: number;
 }
 
+const timeouts: Record<ToastVariant, number> = {
+  default: 6000,
+  success: 5000,
+  info: 7000,
+  warning: 10000,
+  error: 0,
+};
+
+// Pri rychlem opakovani stejne akce obnov casovac posledniho oznameni.
+let last: { message: string; variant: ToastVariant; id: string; at: number } | undefined;
+export function resetFeedback() {
+  last = undefined;
+  toastManager.close();
+}
+
 function show(message: string, variant: ToastVariant, options?: ToastOptions) {
-  return toastManager.add({
+  const at = performance.now();
+  const previous =
+    last?.message === message && last.variant === variant && at - last.at < 1000
+      ? last.id
+      : undefined;
+  const id: string = toastManager.add({
+    id: previous,
     title: message,
     type: variant,
     data: { variant },
-    timeout: options?.duration ?? (variant === "error" ? 0 : 10000),
+    timeout: options?.duration ?? timeouts[variant],
     priority: variant === "error" ? "high" : "low",
+    onClose: () => {
+      if (last?.id === id) last = undefined;
+    },
   });
+  last = { message, variant, id, at };
+  return id;
 }
 
 export const toast = {

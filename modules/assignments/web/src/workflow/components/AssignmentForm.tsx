@@ -38,6 +38,7 @@ export function AssignmentForm({
   const contentValid = target.complete && !!v.title.trim() && !!v.instructions.trim();
   return (
     <CommandForm
+      feedback="draft"
       title={t("newAssignment")}
       submitLabel={t("saveDraft")}
       values={{ ...target.ids, ...v }}

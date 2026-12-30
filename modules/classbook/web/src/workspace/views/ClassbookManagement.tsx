@@ -23,7 +23,9 @@ export function ClassbookManagement() {
     { id: "attendance_records", title: t("administration.attendance"), icon: ClipboardList },
     { id: "absence_excuse_requests", title: t("administration.excuses"), icon: FileCheck },
     { id: "delegations", title: t("delegations.title"), icon: UserRoundCheck },
-    { id: "snapshots", title: t("snapshots.title"), icon: Archive },
+    ...(can("school.manage")
+      ? [{ id: "snapshots", title: t("snapshots.title"), icon: Archive }]
+      : []),
   ];
   const selected =
     items.find((item) => item.id === params.get("evidence"))?.id ?? "attendance_records";
@@ -48,8 +50,6 @@ export function ClassbookManagement() {
       />
       {selected === "delegations" ? (
         <DelegationsView />
-      ) : selected === "snapshots" && !can("school.manage") ? (
-        <SnapshotsView />
       ) : (
         <SchoolYearScope>
           {(selector) => (

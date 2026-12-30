@@ -1,6 +1,7 @@
 import type { ClassificationDraftRead, GradeRead } from "@bod/api-client";
 
 import {
+  BackButton,
   Button,
   Checkbox,
   CommandForm,
@@ -14,7 +15,6 @@ import {
   Input,
   LoadingState,
   MoreRows,
-  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
@@ -48,9 +48,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
         <PanelHeader
           title={t("academic.valueTitle", { value: selected.proposed_value })}
           actions={
-            <NavigationButton size="default" onClick={() => setSelected(null)}>
-              {t("academic.backDrafts")}
-            </NavigationButton>
+            <BackButton onClick={() => setSelected(null)} label={t("academic.backDrafts")} />
           }
         />
         <p>{t("academic.draftHint")}</p>
@@ -98,11 +96,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
             <RecordRow
               key={row.id}
               title={t("academic.valueTitle", { value: row.proposed_value })}
-              actions={
-                <NavigationButton size="default" onClick={() => setSelected(row)}>
-                  {t("academic.showSources")}
-                </NavigationButton>
-              }
+              open={{ label: t("academic.showSources"), onClick: () => setSelected(row) }}
             >
               <DateText value={row.created_at} includeTime />
               <TextContent>{row.justification}</TextContent>

@@ -48,6 +48,7 @@ export function ActivityDetail({
       title: t("author.archiveTitle", { title: activity.title }),
       description: t("author.archiveHint"),
       confirmLabel: t("author.archive"),
+      feedback: "archived",
       onConfirm: async () => {
         await actions.archive(activity.id, activity.revision);
         onClose();

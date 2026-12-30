@@ -61,6 +61,7 @@ function AccountCreationForm({
     createAccounts,
   } = model;
   const batch = parseAccountBatch(batchUsernames, selectedRole);
+  const creation = mode === "single" ? createAccount : createAccounts;
   const pending = createAccount.isPending || createAccounts.isPending;
   const dirty = !!username || !!batchUsernames || Object.values(profile).some(Boolean);
   useUnsavedChanges(dirty && !pending);
@@ -202,9 +203,7 @@ function AccountCreationForm({
             </>
           )}
         </fieldset>
-        {(createAccount.isError || createAccounts.isError) && (
-          <ErrorState error={mode === "single" ? createAccount.error : createAccounts.error} />
-        )}
+        {creation.isError && <ErrorState error={creation.error} />}
         <FormActions
           form={formId}
           onCancel={close}

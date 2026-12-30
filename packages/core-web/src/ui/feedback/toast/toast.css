@@ -45,8 +45,9 @@
     z-index: calc(3 - var(--toast-index));
     width: 100%;
     border: var(--menu-edge) solid var(--theme-border-subtle);
+    border-color: color-mix(in srgb, var(--feedback-tone) 32%, var(--theme-border-subtle));
     border-radius: var(--radius-menu);
-    background: var(--surface-elevated);
+    background: color-mix(in srgb, var(--feedback-tone) 5%, var(--surface-elevated));
     color: var(--color-text-primary);
     box-shadow: var(--shadow-overlay);
     opacity: 1;

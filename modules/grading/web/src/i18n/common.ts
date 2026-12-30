@@ -1,8 +1,28 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
-  manageGradesOnly:
-    "Můžete spravovat společná zadání. Pro zápis, opravu, zveřejnění nebo stažení jednotlivé známky potřebujete oprávnění zapisovat hodnocení.",
+  manageGradesOnly: "Zadání můžete spravovat. Jednotlivé známky máte jen ke čtení.",
+  weightedTerm: "{{value}} × {{weight}}",
+  averageDetail: "Jak se počítá",
+  withoutNumber: "Bez číselné hodnoty",
+  fullGrade: "Možnosti známky",
+  publishDrafts: "Zveřejnit koncepty ({{count}})",
+  publishSelected: "Zveřejnit vybrané ({{count}})",
+  publicationStopped: "Zveřejňování se zastavilo u žáka {{name}}.",
+  draftNotice:
+    "Známky uvidí žáci a jejich zákonní zástupci. Při chybě se zveřejňování zastaví. Už zveřejněné známky zůstanou viditelné.",
+  publishedCount: "Zveřejněné známky ({{count}})",
+  replacedMark: "Nahrazeno opravnou známkou",
+  averageBasis: "Známky: {{count}}, součet vah: {{weight}}",
+  averageScopeBook: "Průměr zahrnuje zveřejněné známky ze všech skupin předmětu za dané období.",
+  averageFormula:
+    "Každou číselnou hodnotu násobíme její váhou a součet dělíme součtem vah. Průměr je podklad pro klasifikaci.",
+  gradeHistory: "Známky ve výběru",
+  decisionProgress: "Klasifikováno {{done}} z {{total}}",
+  pendingResults: "Zbývá ({{count}})",
+  searchAssessments: "Název, skupina nebo předmět",
+  noAssessmentMatch: "Mezi načtenými zadáními není žádná shoda",
+  clearAssessmentSearch: "Zrušit filtry",
   gradeAuthorOnly:
     "Tuto známku může změnit její autor nebo správce s oprávněním zapisovat hodnocení.",
   feedbackHint: "Přidat komentář",
@@ -72,6 +92,7 @@ export const cs = {
   createdAt: "Vytvořeno",
   status: "Stav hodnocení",
   saveCorrection: "Uložit opravu",
+  noPublishedMark: "Bez zveřejněných známek",
   noGrade: "Bez hodnocení",
   gradeValue: "Hodnocení: {{value}}",
   customScale: "Použít jinou škálu hodnocení",
@@ -104,8 +125,29 @@ export const cs = {
 } as const;
 
 export const en = {
-  manageGradesOnly:
-    "You can manage shared assessments. Adding, correcting, publishing or withdrawing an individual grade requires permission to enter grades.",
+  manageGradesOnly: "You can manage assessments and view individual grades.",
+  weightedTerm: "{{value}} × {{weight}}",
+  averageDetail: "How it works",
+  withoutNumber: "No numeric value",
+  fullGrade: "Grade options",
+  publishDrafts: "Publish drafts ({{count}})",
+  publishSelected: "Publish selected ({{count}})",
+  publicationStopped: "Publishing stopped at {{name}}.",
+  draftNotice:
+    "Students and guardians will see these grades. Publishing stops on error. Already published grades remain visible.",
+  publishedCount: "Published grades ({{count}})",
+  replacedMark: "Replaced by a retake",
+  averageBasis: "Grades: {{count}}, total weight: {{weight}}",
+  averageScopeBook:
+    "Averages include published grades across groups for the same subject and period, regardless of the status filter.",
+  averageFormula:
+    "Each numeric value is multiplied by its weight. The sum is divided by the total weight. This average informs the final decision.",
+  gradeHistory: "Selected grades",
+  decisionProgress: "{{done}} of {{total}} decisions recorded",
+  pendingResults: "Remaining ({{count}})",
+  searchAssessments: "Title, group or subject",
+  noAssessmentMatch: "No matches in the loaded assessments",
+  clearAssessmentSearch: "Clear filters",
   gradeAuthorOnly:
     "Only the author or a grading manager with permission to enter grades can change this grade.",
   feedbackHint: "Add feedback",
@@ -176,6 +218,7 @@ export const en = {
   createdAt: "Created",
   status: "Assessment status",
   saveCorrection: "Save correction",
+  noPublishedMark: "No published grades",
   noGrade: "No grades",
   gradeValue: "Grade: {{value}}",
   customScale: "Use a different grading scale",

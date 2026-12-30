@@ -26,6 +26,7 @@ export function EventPublish({ event, onClose }: { event: EventRead; onClose: ()
   const stale = query.data?.event_revision !== event.revision;
   return (
     <CommandForm
+      feedback="published"
       recoverable
       title={t("events.publish")}
       submitLabel={t("events.publish")}

@@ -19,6 +19,7 @@ import {
   RecordShareButton,
   Stack,
   TextContent,
+  useActionFeedback,
   useAuthUser,
   useFormNavigation,
   usePermissions,
@@ -49,6 +50,7 @@ export function AssignmentDetail({
   assignment: AssignmentRead;
   onClose: () => void;
 }) {
+  const notify = useActionFeedback();
   const { t } = useTranslation("assignments");
   const can = usePermissions();
   const user = useAuthUser();
@@ -238,6 +240,7 @@ export function AssignmentDetail({
                       onClick={() =>
                         actions
                           .publish(assignment.id, { expected_revision: assignment.revision })
+                          .then(() => notify("published"))
                           .catch(() => {})
                       }
                     >

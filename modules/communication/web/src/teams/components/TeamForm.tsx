@@ -64,6 +64,7 @@ export function TeamForm({
         teachingMembers.length <= memberLimit;
   return (
     <CommandForm
+      feedback="created"
       title={t("newTeam")}
       values={values}
       onClose={onClose}
@@ -294,6 +295,7 @@ export function ChannelForm({
     );
   return (
     <CommandForm
+      feedback="created"
       recoverable
       title={t("createChannel")}
       values={{ name, mode, memberIds, configure }}

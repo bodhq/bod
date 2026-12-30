@@ -136,6 +136,7 @@ export function useSchoolClasses() {
       description: t("classes.removeDescription", { name: rowLabel(selected) }),
       confirmLabel: t("classes.remove"),
       destructive: true,
+      feedback: "removed",
       onConfirm: async () => {
         await removeRecord(resource, selected);
         setRecord("");

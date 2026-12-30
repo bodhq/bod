@@ -179,6 +179,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
                         definition.requires_target ? "commands.removeRule" : "priority.disableRule",
                       ),
                       destructive: true,
+                      feedback: "removed",
                       onConfirm: () => remove.mutateAsync(row),
                     })
                   }

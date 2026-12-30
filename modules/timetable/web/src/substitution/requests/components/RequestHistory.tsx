@@ -73,6 +73,7 @@ export function RequestHistory({
                           title: t("requests.withdraw"),
                           description: t("requests.withdrawHint"),
                           confirmLabel: t("requests.withdraw"),
+                          feedback: "withdrawn",
                           onConfirm: () => m.withdraw.mutateAsync(request.id),
                         })
                       }

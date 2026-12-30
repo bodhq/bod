@@ -31,6 +31,7 @@ export function FormLifecycle({ form, onClose }: { form: FormVersionRead; onClos
       title={t("manageForm")}
       values={values}
       onClose={onClose}
+      feedback={values.decision === "archive" ? "archived" : "saved"}
       submitLabel={t(
         values.decision === "close"
           ? "closeForm"

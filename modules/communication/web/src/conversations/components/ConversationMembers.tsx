@@ -99,6 +99,7 @@ export function ConversationMembers({
                         description: t("removeHint"),
                         confirmLabel: t("remove"),
                         destructive: true,
+                        feedback: "saved",
                         onConfirm: async () => {
                           await actions.member(conversation.id, {
                             user_id: item.data.user_id,

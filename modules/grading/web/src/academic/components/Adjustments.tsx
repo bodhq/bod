@@ -219,7 +219,15 @@ function RevokeForm({ row, onClose }: { row: AdjustmentRead; onClose: () => void
         actions.revoke(row.id, { expected_revision: row.revision, reason: reason.trim() })
       }
     >
-      <TextContent>{row.instructions}</TextContent>
+      <DetailList
+        items={[
+          {
+            key: "instructions",
+            label: t("academic.instructions"),
+            value: <TextContent>{row.instructions}</TextContent>,
+          },
+        ]}
+      />
       <Textarea
         required
         maxLength={1000}

@@ -96,6 +96,7 @@ function AnswersForm({
   });
   return (
     <CommandForm
+      feedback={false}
       recoverable
       title={form.title}
       values={null}

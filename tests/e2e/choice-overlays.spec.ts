@@ -126,7 +126,7 @@ test("switch, checkbox, layered dialog and toast remain usable on a narrow phone
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
-  await page.getByRole("button", { name: "Zobrazit oznámení" }).click();
+  await page.getByRole("button", { name: "Informace", exact: true }).click();
   const toast = page.locator(".ui-toast");
   await expect(toast).toBeVisible();
   expect(await toast.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -172,7 +172,7 @@ test("an existing toast stays anchored throughout dialog motion", async ({ page 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 840 });
     await page.goto("/app/dev/ui");
-    await page.getByRole("button", { name: "Zobrazit oznámení" }).click();
+    await page.getByRole("button", { name: "Informace", exact: true }).click();
     const toast = page.locator(".ui-toast");
     await expect(toast).toHaveCSS("opacity", "1");
     await toast.evaluate(async (el) => {
@@ -378,7 +378,7 @@ test("corner close targets and glyphs share the corner centre of their overlay",
       { corners, size, density },
     );
     for (const [trigger, selector] of [
-      [page.getByRole("button", { name: "Zobrazit oznámení" }), ".ui-toast"],
+      [page.getByRole("button", { name: "Informace", exact: true }), ".ui-toast"],
       [page.getByRole("button", { name: "Otevřít náhled" }), "dialog[open]"],
       [dates.first(), ".ui-date-range-popup"],
       [dates.last(), ".ui-date-range-popup"],
@@ -421,5 +421,34 @@ test("corner close targets and glyphs share the corner centre of their overlay",
       await close.click();
       await expect(overlay).toBeHidden();
     }
+  }
+});
+
+test("toast icons follow the status palette independently of the accent", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/dev/ui");
+  for (const [name, type, tone] of [
+    ["Hotovo", "success", "success"],
+    ["Informace", "info", "info"],
+    ["Upozornění", "warning", "warning"],
+    ["Chyba", "error", "destructive"],
+  ] as const) {
+    const trigger = page.getByRole("button", { name, exact: true });
+    await trigger.click();
+    const notice = page.locator(`.ui-toast[data-type="${type}"]`);
+    await expect(notice).toBeVisible();
+    if (type === "error") await page.keyboard.press("F6");
+    await expect(notice).toHaveAccessibleDescription(name);
+    const color = await notice.evaluate((el, tone) => {
+      const sample = document.createElement("span");
+      sample.style.color = `var(--status-${tone})`;
+      el.append(sample);
+      const result = getComputedStyle(sample).color;
+      sample.remove();
+      return result;
+    }, tone);
+    await expect(notice.locator(".ui-feedback-icon")).toHaveCSS("color", color);
+    await notice.getByRole("button").click();
+    await expect(notice).toBeHidden();
   }
 });

@@ -190,6 +190,7 @@ function RetakeForm({ grade, onClose }: { grade: GradeRead; onClose: () => void 
         </>
       )}
       <ChoiceGroup
+        layout="grid"
         label={t("retakeMode")}
         showLabel
         value={values.mode}
@@ -241,6 +242,7 @@ function RetakeDecision({ plan, onClose }: { plan: RetakePlanRead; onClose: () =
       values={{ cancel, reason }}
       onClose={onClose}
       submitTone={cancel ? "danger" : undefined}
+      feedback={cancel ? "cancelled" : "saved"}
       submitLabel={t(cancel ? "cancelRetake" : "applyRetake")}
       disabled={
         cancel ? !reason.trim() : !impact.isSuccess || impact.isFetching || plan.status !== "draft"
@@ -258,6 +260,13 @@ function RetakeDecision({ plan, onClose }: { plan: RetakePlanRead; onClose: () =
         })
       }
     >
+      <DetailList
+        layout="summary"
+        items={[
+          { key: "mode", label: t("retakeMode"), value: t(plan.mode) },
+          { key: "reason", label: t("reason"), value: plan.reason },
+        ]}
+      />
       {cancel ? (
         <Textarea
           label={t("reason")}
@@ -275,6 +284,7 @@ function RetakeDecision({ plan, onClose }: { plan: RetakePlanRead; onClose: () =
           ) : (
             impact.data && (
               <DetailList
+                layout="metrics"
                 items={[
                   {
                     key: "before",

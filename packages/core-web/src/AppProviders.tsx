@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 
 import { QueryProvider } from "./api/QueryProvider";
 import { AppearanceProvider } from "./appearance/components/AppearanceProvider";
+import { SessionFeedback } from "./auth/SessionFeedback";
 import { LanguageProvider } from "./i18n/components/LanguageProvider";
 import { usePointerFocus } from "./ui/hooks/usePointerFocus";
 import { ConfirmProvider } from "./ui/overlays/ConfirmProvider";
@@ -22,7 +23,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
         >
           <AppearanceProvider>
             <TooltipProvider>
-              <ConfirmProvider>{children}</ConfirmProvider>
+              <SessionFeedback>
+                <ConfirmProvider>{children}</ConfirmProvider>
+              </SessionFeedback>
             </TooltipProvider>
           </AppearanceProvider>
         </ThemeProvider>

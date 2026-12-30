@@ -139,6 +139,7 @@ export function GradeEntry({
           </small>
         </div>
         <ChoiceGroup
+          layout="icons"
           label={t("singleMark")}
           showLabel
           optionContext={name}

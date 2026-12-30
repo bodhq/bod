@@ -12,6 +12,7 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   NavigationButton,
@@ -77,7 +78,7 @@ export function DecisionHistory({
       ) : (
         <>
           <DetailList
-            layout="columns"
+            layout="rows"
             items={[
               { key: "value", label: t("decisionValue"), value: <strong>{row.value}</strong> },
               {
@@ -168,6 +169,7 @@ export function DecisionEditor({
     can(result.closure_id ? "grading.classification.correct" : "grading.classification.decide");
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(correcting ? "correctDecision" : "makeDecision", { student })}
       values={fields}
@@ -186,25 +188,28 @@ export function DecisionEditor({
       {previous && (
         <p>{t("previousDecision", { value: previous.value, version: previous.version })}</p>
       )}
-      <Input
-        label={t("decisionValue")}
-        required
-        maxLength={100}
-        value={fields.value}
-        onChange={(event) => update("value", event.target.value)}
-      />
+      <FormGrid>
+        {" "}
+        <Input
+          label={t("decisionValue")}
+          required
+          maxLength={100}
+          value={fields.value}
+          onChange={(event) => update("value", event.target.value)}
+        />
+        <Input
+          label={t("academic.reference")}
+          maxLength={1000}
+          value={fields.source_reference}
+          onChange={(event) => update("source_reference", event.target.value)}
+        />
+      </FormGrid>{" "}
       <Textarea
         required
         label={t("decisionReason")}
         maxLength={10000}
         value={fields.justification}
         onChange={(event) => update("justification", event.target.value)}
-      />
-      <Input
-        label={t("academic.reference")}
-        maxLength={1000}
-        value={fields.source_reference}
-        onChange={(event) => update("source_reference", event.target.value)}
       />
       {correcting && (
         <Textarea

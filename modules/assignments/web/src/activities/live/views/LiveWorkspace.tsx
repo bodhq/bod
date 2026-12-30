@@ -34,6 +34,7 @@ export function LiveWorkspace() {
     <div className="live-join">
       <GlassBand />
       <CommandForm
+        feedback={false}
         key={id}
         recoverable
         title={t("game.join")}

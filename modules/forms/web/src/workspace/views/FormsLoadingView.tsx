@@ -34,7 +34,8 @@ export function FormLibraryPlaceholder() {
 export function FormsLoadingView() {
   const { t } = useTranslation("forms");
   const canWrite = usePermissions()("forms.write");
-  const [selected] = useQueryValue("form");
+  const [requested] = useQueryValue("form");
+  const selected = requested === "new" && !canWrite ? "" : requested;
   return (
     <ModuleLayout title={t("pageTitle")}>
       <PanelHeader

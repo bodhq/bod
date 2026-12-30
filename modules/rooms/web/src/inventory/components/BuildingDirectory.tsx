@@ -107,6 +107,7 @@ export function BuildingDirectory() {
                   description: t("campus.remove", { name }),
                   confirmLabel: remove,
                   destructive: true,
+                  feedback: "removed",
                   onConfirm: async () => {
                     await removeRecord(getResource(kind), row);
                   },

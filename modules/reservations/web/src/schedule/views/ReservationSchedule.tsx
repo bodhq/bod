@@ -138,6 +138,7 @@ export function ReservationSchedule({
                               }),
                               confirmLabel: t("cancelRecord"),
                               destructive: true,
+                              feedback: "cancelled",
                               onConfirm: () =>
                                 actions.cancel(row.id, { expected_revision: row.revision }),
                             }),

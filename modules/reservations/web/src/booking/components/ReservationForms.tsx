@@ -7,6 +7,7 @@ import {
   Input,
   RecordPicker,
   requireValue,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
@@ -30,6 +31,7 @@ export function ResourceForm({
     is_active: resource?.is_active ?? true,
   });
   const room = values.kind === "room";
+  const canLinkRoom = usePermissions()("rooms.manage");
   const capacity = room ? 1 : values.capacity;
   return (
     <CommandForm
@@ -68,17 +70,19 @@ export function ResourceForm({
         required
         maxLength={200}
       />
-      <ChoiceGroup
-        disabled={!!resource}
-        label={t("kind")}
-        value={values.kind}
-        onChange={(kind) => set({ ...values, kind })}
-        options={[
-          { value: "equipment", label: t("equipment") },
-          { value: "room", label: t("room") },
-        ]}
-      />
-      {room && !resource && (
+      {(canLinkRoom || resource) && (
+        <ChoiceGroup
+          disabled={!!resource}
+          label={t("kind")}
+          value={values.kind}
+          onChange={(kind) => set({ ...values, kind })}
+          options={[
+            { value: "equipment", label: t("equipment") },
+            { value: "room", label: t("room") },
+          ]}
+        />
+      )}
+      {room && !resource && canLinkRoom && (
         <RecordPicker
           resource="rooms"
           label={t("room")}

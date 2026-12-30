@@ -16,6 +16,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { useEventEditor } from "../../events/hooks/useEventEditor";
 import "../../styles.css";
 
 // pri nacitani zachovej vybrane obdobi a ovladace, nahrad jen seznam udalosti.
@@ -34,7 +35,7 @@ export function CalendarProgram({
 }) {
   const { t } = useTranslation("calendar");
   const can = usePermissions();
-  const canWrite = can("calendar.write");
+  const canWrite = useEventEditor();
   const {
     calendar,
     selected,
