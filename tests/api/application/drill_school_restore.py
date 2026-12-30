@@ -50,6 +50,7 @@ from tests.api.core.test_privileged_access import (
     assert_restricted,
     restrict,
 )
+from tests.api.factories.account_repair import prepare_account_repair
 from tests.api.factories.accounts import login
 from tests.api.factories.registry import command, preview_and_import, register
 from tests.api.factories.timetable import publish, setup_plan
@@ -338,7 +339,7 @@ def prepare_roster(api, teacher, student, clients, variant):
         assert sum(row["school_year_id"] == target["id"] for row in plans) == 1
 
     verify_rollover()
-    return plan["cls"]["id"], verify_rollover
+    return plan["cls"]["id"], verify_rollover, institution["id"]
 
 
 def attach(engine, actor, identity, variant):
@@ -491,7 +492,16 @@ def restore_database(recovered, name):
 
 @pytest.mark.parametrize("variant", [1, 2])
 def test_restore(
-    variant, source, engine, api, teacher, student, school_admin, clients, monkeypatch
+    variant,
+    source,
+    engine,
+    api,
+    teacher,
+    student,
+    school_admin,
+    clients,
+    anonymous_client,
+    monkeypatch,
 ):
     live = TemporaryDirectory()
     with (
@@ -521,8 +531,26 @@ def test_restore(
             "profile.self.update",
         }
         expected = restrict(school_admin, removed)
-        identity, verify_rollover = prepare_roster(
+        identity, verify_rollover, institution_id = prepare_roster(
             api, teacher, student, clients, variant
+        )
+        verify_repair = prepare_account_repair(
+            api,
+            clients("student"),
+            engine,
+            clients(
+                "record_clerk",
+                {
+                    "school.manage",
+                    "people.manage",
+                    "accounts.issue",
+                    "accounts.roles.assign",
+                },
+            ),
+            anonymous_client,
+            monkeypatch,
+            institution_id,
+            clients,
         )
         attach(engine, teacher.actor_id, identity, variant)
         old, held, audit = retention(
@@ -560,6 +588,7 @@ def test_restore(
             verify_rollover()
             for client in (school_admin, other):
                 assert_restricted(client, expected, role_path, revision, choice)
+            verify_repair(target)
             monkeypatch.setattr(settings, "require_privileged_mfa", True)
             assert school_admin.get(AUTH + "me").json()["mfa_setup_required"]
             setup = school_admin.post(AUTH + "mfa/enroll", json={"password": PASSWORD})
@@ -591,6 +620,7 @@ def test_restore(
                 == 200
             )
             assert school_admin.get("/api/v1/people").status_code == 403
+            login_seconds = round(monotonic() - started, 2)
             print(
                 json.dumps(
                     dict(
@@ -599,7 +629,8 @@ def test_restore(
                         restore_and_compare_seconds=seconds,
                         verified_tables=len(restored["inventory"]["links"]),
                         export_tables=comparison["compared_tables"],
-                        through_login_seconds=round(monotonic() - started, 2),
+                        through_login_seconds=login_seconds,
+                        account_repair_verified=True,
                     )
                 ),
                 flush=True,
