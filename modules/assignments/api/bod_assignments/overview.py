@@ -14,7 +14,14 @@ from .schemas import (
     AssignmentProgress,
     AssignmentProgressStudent,
 )
-from .service import editable, project_submissions, view, within_submission_window
+from .service import (
+    editable,
+    own_workflow_state,
+    project_submissions,
+    submission_allowed,
+    view,
+    within_submission_window,
+)
 
 
 def assignments(
@@ -173,16 +180,13 @@ def assignments(
             is_recipient = (
                 fresh.context_type == "student" and fresh.person_id in eligible
             )
+            submission_state = own[0]["workflow_status"] if own else None
             can_submit = (
                 is_recipient
                 and "assignments.submit" in fresh.permissions
                 and row["status"] == "published"
                 and within_submission_window(row["due_at"], row["allow_late"], now)
-                and (
-                    row["allow_resubmission"]
-                    or not own
-                    or own[0]["workflow_status"] == "returned"
-                )
+                and submission_allowed(submission_state, row["allow_resubmission"])
             )
             author = authors[row["created_by"]]
             author_name = (
@@ -200,12 +204,9 @@ def assignments(
                     "author_name": author_name,
                     "own_submissions": own,
                     "can_submit": can_submit,
-                    "own_workflow_state": (
-                        "draft"
-                        if row["id"] in draft_assignment_ids
-                        else own[0]["workflow_status"]
-                        if own
-                        else "missing"
+                    "own_workflow_state": own_workflow_state(
+                        row["id"] in draft_assignment_ids,
+                        submission_state,
                     )
                     if is_recipient
                     else None,

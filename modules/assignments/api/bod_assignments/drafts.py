@@ -19,7 +19,7 @@ from .schemas import (
     AssignmentDraftRead,
     SaveAssignmentDraft,
 )
-from .service import view, within_submission_window
+from .service import submission_allowed, view, within_submission_window
 
 
 def draft_view(repo: DomainRepository, row: dict[str, Any]) -> dict[str, Any]:
@@ -98,9 +98,10 @@ def save_draft(
                 student_id=fresh.person_id,
             )
             require(
-                not submitted
-                or assignment["allow_resubmission"]
-                or submitted[0]["workflow_status"] == "returned",
+                submission_allowed(
+                    submitted[0]["workflow_status"] if submitted else None,
+                    assignment["allow_resubmission"],
+                ),
                 "Opakované odevzdání není povolené.",
                 reason="assignment_resubmission_disabled",
             )

@@ -16,6 +16,14 @@ def within_submission_window(due_at: datetime, allow_late: bool, now: datetime) 
     return allow_late or now <= instant(due_at)
 
 
+def submission_allowed(submission_state: str | None, allow_resubmission: bool) -> bool:
+    return submission_state in (None, "returned") or allow_resubmission
+
+
+def own_workflow_state(has_draft: bool, submission_state: str | None) -> str:
+    return "draft" if has_draft else submission_state or "missing"
+
+
 def editable(actor: AccessContext, row: dict[str, Any]) -> bool:
     return (
         "assignments.manage" in actor.permissions
