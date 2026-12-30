@@ -90,14 +90,21 @@ do samostatného modulu msmt. Běžné testy školy jeho instalaci nevyžadují.
 | `tests/api/architecture` | Registrace modulů a architektonické hranice            |
 | `tests/api/factories`    | Sdílené sestavení doménových dat pro API scénáře       |
 | `tests/api/support`      | Pomocné funkce pro HTTP, SQLite a náhrada Redis        |
-| `tests/api/fixtures`     | Sdílené vstupy pro opakovatelné scénáře                |
 | `tests/tooling`          | Kontrola formátu commitů a pravidel nástrojů           |
 | `tests/deploy`           | Instalátor, balíčky, aktivace, zálohy a obnova         |
 | `tests/web/core`         | Přístupy, účty, API klient, přihlášení a sdílené UI    |
 | `tests/web/architecture` | Kontrola hranic mezi jádrem, hostem a agendami         |
 | `tests/web/modules`      | Chování školních agend                                 |
 | `tests/web/application`  | Zapojení agend a společné přehledy                     |
-| `tests/e2e`              | Ovládání aplikace v prohlížeči                         |
+| `tests/web/fixtures`     | Sdílená testovací data pro Vitest                      |
+| `tests/e2e/application`  | Přihlášení, relace a chování hostitelské aplikace      |
+| `tests/e2e/controls`     | Chování a rozložení sdílených ovládacích prvků         |
+| `tests/e2e/visual`       | Vizuální pravidla a přístupnost napříč agendami        |
+| `tests/e2e/demo`         | Průchody vyžadující přihlášení do ukázkové školy       |
+| `tests/e2e/support`      | Pomůcky Playwrightu, načítání příkladů a měření        |
+| `tests/e2e/scenarios`    | Samostatné scénáře nad oddělenou školou                |
+| `apps/web/tests`         | Příklady hostitele a ovladačů pro prohlížeč            |
+| `modules/*/web/tests`    | Příklady a testovací data jedné agendy                 |
 
 Test ukládejte k vrstvě a agendě, jejíž chování ověřuje. Například scénáře
 konverzací patří do `tests/api/modules/communication`, i když pro založení
