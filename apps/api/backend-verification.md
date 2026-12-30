@@ -1,5 +1,7 @@
 # Předání backendu z 28. 12. 2026
 
+[Aktuální přehled všech 74 ID, výsledků a vlastníků](backend-handoff.md) shrnuje stav po posledních opravách. Následující protokol zachycuje postupné běhy na uvedených revizích.
+
 Výchozí revize je `develop 67e32c57`. Zkoušky používají fiktivní školu, Python 3.12.2, SQLite, PostgreSQL 16.16 a Redis 7.4.12 v oddělených službách. Skutečné doručování bylo vypnuté. Ověření nasazené školy a rozhodnutí o pilotu zůstávají na týmu a škole.
 
 ## Co bylo ověřeno
