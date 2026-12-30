@@ -137,25 +137,24 @@ export function TeachingLoads({
         }
       />
     );
-  if (editingBatch)
-    return (
-      <WorkloadBatch
-        close={() => setBatchPlan("")}
-        key={planId}
-        plan={planId}
-        assignments={drafts.count ? assignments : rows}
-        drafts={drafts.count ? drafts : undefined}
-        weeks={weeks}
-        loads={data.loads}
-        title={(row) =>
-          [
-            label(row.group_id, "teaching_groups", t("loads.group")),
-            label(row.subject_id, "subjects", t("loads.subject")),
-            teacherName(row.teacher_id),
-          ].join(" / ")
-        }
-      />
-    );
+  const overlay = editingBatch && (
+    <WorkloadBatch
+      close={() => setBatchPlan("")}
+      key={planId}
+      plan={planId}
+      assignments={drafts.count ? assignments : rows}
+      drafts={drafts.count ? drafts : undefined}
+      weeks={weeks}
+      loads={data.loads}
+      title={(row) =>
+        [
+          label(row.group_id, "teaching_groups", t("loads.group")),
+          label(row.subject_id, "subjects", t("loads.subject")),
+          teacherName(row.teacher_id),
+        ].join(" / ")
+      }
+    />
+  );
   const hourColumn = (items: Row[]): DataTableColumn<Row> => ({
     key: items.length === 1 ? String(items[0]?.id) : "hours",
     numeric: readOnly || !canEdit,
@@ -192,6 +191,7 @@ export function TeachingLoads({
   });
   return (
     <Panel stack="compact">
+      {overlay}
       <PanelHeader
         variant="page"
         title={t("loads.title")}

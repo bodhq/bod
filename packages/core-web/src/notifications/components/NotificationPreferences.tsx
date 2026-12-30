@@ -15,6 +15,7 @@ import { Input } from "../../ui/forms/Input";
 import { SwitchField } from "../../ui/forms/Switch";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { SettingsBrowser, SettingsList } from "../../ui/layout/Settings";
+import { observeScrollEdges } from "../../ui/navigation/scroll-edges";
 import { searchText } from "../../ui/search";
 import { notificationsApi } from "../api";
 import { NotificationDevices } from "./NotificationDevices";
@@ -164,7 +165,12 @@ export function NotificationPreferences() {
           />
         }
       >
-        <div className="inbox-options ui-stack" data-compact="true" key={term ? "search" : active}>
+        <div
+          ref={observeScrollEdges}
+          className="inbox-options ui-stack"
+          data-compact="true"
+          key={term ? "search" : active}
+        >
           {!preferences.isPending && !preferences.isError && (
             <p className="field-description">
               {t(canEdit ? "notifications.preferenceHint" : "notifications.preferencesReadOnly")}

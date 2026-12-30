@@ -4,7 +4,6 @@ export const cs = {
   "academic.clearSources": "Vymazat výběr podkladů",
   "academic.open": "Podklady hodnocení",
   "academic.title": "Podklady hodnocení",
-  "academic.back": "Zpět na hodnocení",
   "academic.drafts": "Návrhy klasifikace",
   "academic.adjustments": "Podpůrné pokyny",
   "academic.reviews": "Podklady přezkoumání",
@@ -22,7 +21,6 @@ export const cs = {
   "academic.noSources": "Pro tuto výuku a období nejsou dostupné zveřejněné známky",
   "academic.snapshot": "Podklady v okamžiku uložení",
   "academic.showSources": "Otevřít podklady",
-  "academic.backDrafts": "Zpět na návrhy",
   "academic.createReview": "Připravit podklad přezkoumání",
   "academic.reviewHint":
     "Pracovní podklad pro školu. Nejde o podanou žádost ani rozhodnutí; systém neověřuje oprávněnost žadatele či zpracovatele a nepočítá zákonnou lhůtu.",
@@ -62,7 +60,6 @@ export const en = {
   "academic.clearSources": "Clear supporting grades",
   "academic.open": "Assessment records",
   "academic.title": "Assessment records",
-  "academic.back": "Back to grade",
   "academic.drafts": "Classification proposals",
   "academic.adjustments": "Grading instructions",
   "academic.reviews": "Review preparation",
@@ -80,7 +77,6 @@ export const en = {
   "academic.noSources": "No published grades are available for this course and period",
   "academic.snapshot": "Supporting grades when saved",
   "academic.showSources": "Open supporting grades",
-  "academic.backDrafts": "Back to proposals",
   "academic.createReview": "Prepare a classification review record",
   "academic.reviewHint":
     "A working record for the school, not a submitted application or decision. The system does not verify applicant eligibility or assignee authority and does not calculate the legal deadline.",

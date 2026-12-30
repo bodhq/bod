@@ -2,7 +2,7 @@ import type { Row } from "@bod/core";
 import type { PointerEvent } from "react";
 import type { useTimetableStudio } from "./useTimetableStudio";
 
-import { usePointerDrag, useTranslation } from "@bod/core";
+import { usePointerDrag, useScrollEdges, useTranslation } from "@bod/core";
 import { useRef } from "react";
 
 type Studio = ReturnType<typeof useTimetableStudio>;
@@ -17,6 +17,7 @@ export function useLessonDrag(
   const { t } = useTranslation("timetable");
   const { active, start, target } = usePointerDrag<Source>();
   const notice = useRef<HTMLSpanElement>(null);
+  const noticeRef = useScrollEdges(notice);
   const revision = studio.data.overview?.revision;
   const week = studio.week?.id;
   const available = enabled && studio.writable && !studio.selected && !!revision && !!week;
@@ -69,7 +70,7 @@ export function useLessonDrag(
   return {
     entry,
     assignment,
-    notice,
+    notice: noticeRef,
     target,
     start: (event: PointerEvent<HTMLElement>, row: Row) => begin(event, "entry", row),
     startAssignment: available

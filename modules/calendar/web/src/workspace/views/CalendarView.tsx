@@ -7,7 +7,6 @@ import {
   daysInPeriod,
   EmptyState,
   LoadMore,
-  ModuleLayout,
   NavigationButton,
   queryContent,
   RecordRow,
@@ -40,41 +39,8 @@ export function CalendarView() {
   const [form, setForm] = useState<EventRead | "new" | null>(null);
   const [details, setDetails] = useState<EventRead | null>(null);
   const canWrite = useEventEditor();
-  const create = canWrite && !details && !form ? () => setForm("new") : undefined;
+  const create = canWrite ? () => setForm("new") : undefined;
   usePageCommands(create ? [{ id: "new-event", title: t("newEvent"), run: create }] : undefined);
-  if (details)
-    return (
-      <ModuleLayout
-        title={t("pageTitle")}
-        contentKey={`${details.id}:${details.occurrence_id ?? "event"}`}
-      >
-        <EventDetails
-          event={details}
-          onClose={() => {
-            setDetails(null);
-            void (monthly ? monthList : list).refetch();
-          }}
-          onEdit={() => {
-            setForm(details);
-            setDetails(null);
-          }}
-        />
-      </ModuleLayout>
-    );
-  if (form && canWrite)
-    return (
-      <ModuleLayout title={t("pageTitle")} contentKey={form === "new" ? "new" : `edit:${form.id}`}>
-        <EventForm
-          initialDay={monthly ? selected : range.from === range.to ? range.from : ""}
-          event={form === "new" ? undefined : form}
-          onClose={() => setForm(null)}
-          onSaved={(date) => {
-            setForm(null);
-            if (monthly || date < range.from || date > range.to) showMonth(date, date);
-          }}
-        />
-      </ModuleLayout>
-    );
   const source = monthly ? monthList : list;
   const entries = source.data ?? [];
   const agenda = (
@@ -121,13 +87,39 @@ export function CalendarView() {
     </AsyncList>
   );
   return (
-    <CalendarProgram
-      period={period}
-      entries={monthly ? entries.flatMap(dates) : []}
-      create={create}
-      continuation={!monthly && <LoadMore {...list.continuation} />}
-    >
-      {agenda}
-    </CalendarProgram>
+    <>
+      <CalendarProgram
+        period={period}
+        entries={monthly ? entries.flatMap(dates) : []}
+        create={create}
+        continuation={!monthly && <LoadMore {...list.continuation} />}
+      >
+        {agenda}
+      </CalendarProgram>
+      {details && (
+        <EventDetails
+          event={details}
+          onClose={() => {
+            setDetails(null);
+            void (monthly ? monthList : list).refetch();
+          }}
+          onEdit={() => {
+            setForm(details);
+          }}
+        />
+      )}
+      {form && canWrite && (
+        <EventForm
+          initialDay={monthly ? selected : range.from === range.to ? range.from : ""}
+          event={form === "new" ? undefined : form}
+          onClose={() => setForm(null)}
+          onSaved={(date) => {
+            setDetails(null);
+            setForm(null);
+            if (monthly || date < range.from || date > range.to) showMonth(date, date);
+          }}
+        />
+      )}
+    </>
   );
 }

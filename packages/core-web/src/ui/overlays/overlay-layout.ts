@@ -20,24 +20,42 @@ export function observeOverlayContent(content: HTMLElement | null) {
     revealItem(area, field && field.clientHeight <= area.clientHeight ? field : active, "vertical");
   };
   const layout = () => {
+    // Pozastavený dialog během zavírání mění rozměry. Zachovej jeho oblast posuvu.
+    if (panel instanceof HTMLDialogElement && !panel.open) return;
     if (!panel.clientHeight || getComputedStyle(header).position === "absolute") return;
     // pri nedostatku mista na pole s popiskem posouvame vsechny tri casti spolecne
     const available = panel.clientHeight - header.offsetHeight - (footer?.offsetHeight ?? 0);
     const minimum = 8 * Number.parseFloat(getComputedStyle(panel).fontSize);
-    const together = available < Math.min(content.scrollHeight, minimum);
+    const limit = panel.hasAttribute("data-scroll-all") ? available : content.clientHeight;
+    const together = available < minimum && content.scrollHeight > limit + 1;
+    if (content.classList.contains("dialog-content")) {
+      content.style.setProperty("--under-start", `${header.offsetHeight}px`);
+      content.style.setProperty("--under-end", `${footer?.offsetHeight ?? 0}px`);
+    }
     panel.toggleAttribute("data-scroll-all", together);
     revealFocus();
   };
-  const observer = new ResizeObserver(layout);
+  // Přepnutí posuvu mění i rozměry sledovaného obsahu. Zápis patří až
+  // za aktuální cyklus měření, jinak WebKit zahodí další změny velikosti.
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      layout();
+    });
+  });
   for (const element of [panel, header, footer, content]) {
     if (element) observer.observe(element, { box: "border-box" });
   }
+  layout();
   panel.addEventListener("focusin", revealFocus);
   return () => {
     panel.removeEventListener("focusin", revealFocus);
     stopPanel?.();
     stopContent?.();
     observer.disconnect();
+    cancelAnimationFrame(frame);
     panel.removeAttribute("data-scroll-all");
   };
 }

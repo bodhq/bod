@@ -1,12 +1,12 @@
 import type { ChannelCreate, ChannelRead, TeamRead } from "@bod/api-client";
 
 import {
-  CancelButton,
   Checkbox,
   ChoiceGroup,
   CommandForm,
   DatePicker,
   DetailList,
+  Dialog,
   EmptyState,
   ErrorState,
   Input,
@@ -65,6 +65,7 @@ export function TeamForm({
   return (
     <CommandForm
       feedback="created"
+      size="standard"
       title={t("newTeam")}
       values={values}
       onClose={onClose}
@@ -120,7 +121,7 @@ export function TeamForm({
           title: t("teamMembers"),
           complete: membersValid,
           content: (
-            <>
+            <Stack className="communication-team-members">
               {values.kind === "project" ? (
                 <InvitePicker
                   limit={maxSelectedMembers}
@@ -209,7 +210,7 @@ export function TeamForm({
                   )}
                 </>
               )}
-            </>
+            </Stack>
           ),
         },
         {
@@ -284,14 +285,17 @@ export function ChannelForm({
       avatar: person.avatar_url,
     }));
   const memberIds = isPrivate ? selected : [];
-  if (teams.isPending || (!team && teams.isFetching)) return <LoadingState layout="detail" />;
-  if (teams.error) return <ErrorState error={teams.error} onRetry={() => teams.refetch()} />;
-  if (!team?.can_manage || team.archived_at)
+  if (teams.isPending || teams.error || !team?.can_manage || team.archived_at)
     return (
-      <EmptyState
-        title={t("workspace.channelUnavailable")}
-        action={<CancelButton onClick={onClose}>{t("cancel")}</CancelButton>}
-      />
+      <Dialog showCancel open title={t("createChannel")} onClose={onClose}>
+        {teams.isPending || (!team && teams.isFetching) ? (
+          <LoadingState layout="detail" />
+        ) : teams.error ? (
+          <ErrorState error={teams.error} onRetry={() => teams.refetch()} />
+        ) : (
+          <EmptyState title={t("workspace.channelUnavailable")} />
+        )}
+      </Dialog>
     );
   return (
     <CommandForm

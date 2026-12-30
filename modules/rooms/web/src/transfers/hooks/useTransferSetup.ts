@@ -108,10 +108,7 @@ export function useTransferSetup(
     setLocalReady(true);
   }, [initial?.id, editor.buildingLayouts, editor.rooms]);
   const modelId = savedModel.current?.id ?? "draft";
-  const stages = initial
-    ? [t("setup.plan"), t("setup.review")]
-    : [t("setup.name"), t("setup.plan"), t("setup.review")];
-  const stage = initial ? step + 1 : step;
+  const stages = [t("setup.plan"), t("setup.review")];
   const origin = editor.rooms.find((room) => room.id === originId) ?? editor.rooms[0];
   const source = isWriting ? writingSource.current : editor.connections;
   const compiled = useMemo(
@@ -271,7 +268,6 @@ export function useTransferSetup(
   };
   return {
     step,
-    stage,
     stages,
     setStep,
     name,
@@ -360,11 +356,10 @@ export function useTransferSetup(
     persisted: !initial && !!savedModel.current,
     canContinue:
       localReady &&
-      (stage === 0
-        ? !!name.trim()
-        : (stage === 1 && !!initial && editor.connections.length > 0) ||
-          operations.length > 0 ||
-          layoutChanged ||
-          save.isError),
+      (step === 0 || !!initial || !!name.trim()) &&
+      ((step === 0 && !!initial && editor.connections.length > 0) ||
+        operations.length > 0 ||
+        layoutChanged ||
+        save.isError),
   };
 }

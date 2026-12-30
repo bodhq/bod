@@ -53,34 +53,35 @@ function ActivityAttempts({ activity }: { activity: StudentActivityRead }) {
         }}
       />
     );
-  if (starting)
-    return (
-      <CommandForm
-        feedback={false}
-        recoverable
-        title={activity.title}
-        values={activity.id}
-        onClose={() => setStarting(false)}
-        submitLabel={t("activity.start")}
-        onSubmit={() => actions.start(activity.id)}
-        onSaved={(result) => {
-          setStarting(false);
-          setRecord(result as AttemptRead);
-        }}
-      >
-        <p>{t("activity.startHint")}</p>
-        <p>
-          {t("due")}
-          {": "}
-          <DateText value={activity.due_at} includeTime />
-        </p>
-      </CommandForm>
-    );
+  const startDialog = starting && (
+    <CommandForm
+      presentation="dialog"
+      feedback={false}
+      recoverable
+      title={activity.title}
+      values={activity.id}
+      onClose={() => setStarting(false)}
+      submitLabel={t("activity.start")}
+      onSubmit={() => actions.start(activity.id)}
+      onSaved={(result) => {
+        setStarting(false);
+        setRecord(result as AttemptRead);
+      }}
+    >
+      <p>{t("activity.startHint")}</p>
+      <p>
+        {t("due")}
+        {": "}
+        <DateText value={activity.due_at} includeTime />
+      </p>
+    </CommandForm>
+  );
   const rows = query.data ?? [];
   const unfinished = rows.find((row) => row.status === "in_progress");
   const pastDue = Date.parse(activity.due_at) <= Date.now();
   return (
     <Panel stack>
+      {startDialog}
       <p>
         {t("due")}
         {": "}

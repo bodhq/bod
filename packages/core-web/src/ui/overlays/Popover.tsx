@@ -10,6 +10,7 @@ import { observeScrollEdges } from "../navigation/scroll-edges";
 import { contextAnchor, type MenuContext, releaseContext } from "./context-menu";
 import { firstControl } from "./focus";
 import { popupGeometry } from "./popup-geometry";
+import { observeSurfaceHeight } from "./surface-height";
 import { useOverlayPresence } from "./useOverlayPresence";
 
 interface TriggerProps {
@@ -77,9 +78,16 @@ export function Popover({
     const above = anchor.top - top - gap;
     // delsi seznam roluje na volne strane, aby nezakryl spoustec
     const detail = size === "detail";
+    // Dokud se spouštěč nepohne, změna délky výsledků nemění stranu nabídky.
+    const side = popup.dataset.side;
+    const space = side === "top" ? above : below;
+    const keepSide =
+      !detail &&
+      (side === "top" || side === "bottom") &&
+      space >= Math.min(160, Math.max(above, below));
     const available = Math.max(
       0,
-      detail ? bottom - top : Math.min(bottom - top, Math.max(above, below)),
+      detail ? bottom - top : Math.min(bottom - top, keepSide ? space : Math.max(above, below)),
     );
     popup.style.setProperty("--popup-available", `${available}px`);
     const width = popup.offsetWidth;
@@ -108,7 +116,9 @@ export function Popover({
           ? anchor.right - width
           : anchor.left;
     const x = Math.max(start, Math.min(left, right - width));
-    const upwards = (preferMoreSpace || below < height) && above > below;
+    const upwards = keepSide
+      ? side === "top"
+      : (preferMoreSpace || below < height) && above > below;
     // po zarovnani k okraji zustane pocatek pohybu u spoustece
     const center = anchor.left + anchor.width / 2 - x;
     const origin =
@@ -134,29 +144,31 @@ export function Popover({
     const update = () => setContext(contextAnchor(popup)?.context ?? {});
     position();
     popup.setAttribute("data-positioned", "true");
+    const stopHeight = observeSurfaceHeight(popup);
     const initial = firstControl(popup);
     initial?.focus({ preventScroll: true });
     revealItem(popup, initial ?? null, "vertical");
     popup.addEventListener("contextanchorchange", update);
-    const observer = new ResizeObserver(position);
-    observer.observe(panel.current);
-    if (button.current) observer.observe(button.current);
     return () => {
+      stopHeight();
       stopEdges?.();
       popup.removeEventListener("contextanchorchange", update);
-      observer.disconnect();
     };
-  }, [button, context, position]);
+  }, [context, position]);
   useEffect(() => {
     if (!open) return;
-    return observeViewport(position, (event) => {
-      const popup = panel.current;
-      if (!popup || (event.target instanceof Node && popup.contains(event.target))) return false;
-      if (!contextAnchor(popup)) return true;
-      popup.hidePopover();
-      return false;
-    });
-  }, [open, position]);
+    return observeViewport(
+      position,
+      (event) => {
+        const popup = panel.current;
+        if (!popup || (event.target instanceof Node && popup.contains(event.target))) return false;
+        if (!contextAnchor(popup)) return true;
+        popup.hidePopover();
+        return false;
+      },
+      [panel.current, button.current],
+    );
+  }, [button, open, position]);
   return (
     <>
       {trigger?.({ ref: button, popoverTarget: id, "aria-expanded": open, "aria-controls": id })}
@@ -176,6 +188,7 @@ export function Popover({
             returnFocus.current = releaseContext(event.currentTarget);
           } else if (!open) {
             event.currentTarget.removeAttribute("data-positioned");
+            delete event.currentTarget.dataset.side;
           }
         }}
         onToggle={(event) => {

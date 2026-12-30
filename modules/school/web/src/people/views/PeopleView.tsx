@@ -54,7 +54,7 @@ export function PeopleView() {
   const [single, open] = useState<PersonRead>();
   const [review, setReview] = useState(false);
   const query = usePageSeries(
-    (offset) => ({ ...peopleQueries.list(term.trim(), offset), enabled: !editing }),
+    (offset) => ({ ...peopleQueries.list(term.trim(), offset), enabled: true }),
     {
       size: 30,
       count: (p) => p.items.length,
@@ -66,35 +66,33 @@ export function PeopleView() {
   const visible = query.data?.items ?? [];
   const remaining = visible.filter((row) => !ids.has(row.person_id));
   const pageSelected = visible.length > 0 && remaining.length === 0;
-  if (editing)
-    return (
-      <>
-        <PersonDetails
-          key={editing}
-          id={editing}
-          onRoles={open}
-          close={() => edit("")}
-          saved={(personId) => {
-            edit(personId, {}, { replace: true });
-            select([]);
-          }}
-        />
-        {manage && single && single.id === editing && (
-          <SchoolRoles key={single.id} person={single} close={() => open(undefined)} />
-        )}
-      </>
-    );
-  if (manage && review)
-    return (
-      <RoleBatch
-        rows={selected}
-        close={() => setReview(false)}
-        saved={() => {
+  const personDialog = editing && (
+    <>
+      <PersonDetails
+        key={editing}
+        id={editing}
+        onRoles={open}
+        close={() => edit("")}
+        saved={(personId) => {
+          edit(personId, {}, { replace: true });
           select([]);
-          setReview(false);
         }}
       />
-    );
+      {manage && single && single.id === editing && (
+        <SchoolRoles key={single.id} person={single} close={() => open(undefined)} />
+      )}
+    </>
+  );
+  const roleDialog = manage && review && (
+    <RoleBatch
+      rows={selected}
+      close={() => setReview(false)}
+      saved={() => {
+        select([]);
+        setReview(false);
+      }}
+    />
+  );
   return (
     <Panel stack>
       <PanelHeader
@@ -211,6 +209,8 @@ export function PeopleView() {
         </ul>
       )}
       <LoadMore {...query.continuation} />
+      {personDialog}
+      {roleDialog}
     </Panel>
   );
 }

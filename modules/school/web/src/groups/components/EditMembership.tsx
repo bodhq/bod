@@ -21,6 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { membershipPreview, useMembershipChange } from "../api";
+import { StudentIdentifier, studentCode } from "./StudentIdentifier";
 
 type Props = {
   group: string;
@@ -62,7 +63,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
   const labelFor = (id: string) => {
     const row = students.roster.get(id);
     return row
-      ? [row.name, row.identifier].filter(Boolean).join(" / ")
+      ? [row.name, studentCode(row.identifier)].filter(Boolean).join(" / ")
       : t("selection.unavailable");
   };
   const options = Array.from(students.roster.values())
@@ -75,7 +76,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
     )
     .map((row) => ({
       value: row.id,
-      label: labelFor(row.id),
+      label: [row.name, row.identifier].filter(Boolean).join(" "),
     }));
   const selection: MembershipSelection = {
     student_ids: ids,
@@ -163,6 +164,17 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
         label={t("members.students")}
         limit={2000}
         options={options}
+        renderLabel={({ value }) => {
+          const row = students.roster.get(value);
+          return (
+            row && (
+              <span className="ui-stack" data-spacing="label">
+                <span>{row.name}</span>
+                <StudentIdentifier value={row.identifier} />
+              </span>
+            )
+          );
+        }}
         value={ids}
         onChange={select}
       />

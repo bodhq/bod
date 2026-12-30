@@ -60,29 +60,12 @@ export function PoliciesView() {
   const [create, setCreate] = useState(false);
   const policy =
     manage && tab === "drafts" ? list.data?.find((row) => row.id === selected) : undefined;
+  // Při přímém odkazu otevři detail dříve než jeho schválení.
+  const loadingDetail =
+    selected && manage && tab === "drafts" && (year ? list.isPending : years.isFetching);
   return (
     <>
-      {approval && can("grading.policy.approve") ? (
-        <Approval
-          id={approval}
-          onClose={() => setApproval("")}
-          onSaved={(id) => {
-            setApproval("", { policy: "" });
-            setTab("approved");
-            setReceipt(id);
-          }}
-        />
-      ) : create && manage ? (
-        <PolicyForm
-          previous={previous}
-          initialYear={year}
-          onClose={() => setCreate(false)}
-          onSaved={(id) => {
-            setCreate(false);
-            setYear(id, { policy: "" });
-          }}
-        />
-      ) : policy ? (
+      {policy && (
         <Dialog open showCancel size="wide" title={t("policies")} onClose={() => select("")}>
           <Panel>
             <PanelHeader
@@ -127,6 +110,27 @@ export function PoliciesView() {
             <PolicyChecks policy={policy} />
           </Panel>
         </Dialog>
+      )}
+      {approval && can("grading.policy.approve") && !loadingDetail ? (
+        <Approval
+          id={approval}
+          onClose={() => setApproval("")}
+          onSaved={(id) => {
+            setApproval("", { policy: "" });
+            setTab("approved");
+            setReceipt(id);
+          }}
+        />
+      ) : create && manage ? (
+        <PolicyForm
+          previous={previous}
+          initialYear={year}
+          onClose={() => setCreate(false)}
+          onSaved={(id) => {
+            setCreate(false);
+            setYear(id, { policy: "" });
+          }}
+        />
       ) : null}
       <Panel>
         <PanelHeader

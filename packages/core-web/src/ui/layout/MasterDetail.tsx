@@ -2,10 +2,9 @@ import type { ReactNode } from "react";
 
 import { useRef } from "react";
 
-import { observeScrollEdges } from "../navigation/scroll-edges";
+import { DialogPortalContext } from "../overlays/Dialog";
 import { usePaneNavigation } from "./hooks/usePaneNavigation";
 import { useWorkspaceHeight } from "./hooks/useWorkspaceHeight";
-import { Page } from "./Page";
 import { PanelContent, PanelHeader, PaneScroll } from "./Panel";
 
 // pro seznam s detailem, na mobilu zachovej navrat k vyberu. pro nezavisle oddily pouzij
@@ -43,7 +42,7 @@ export function MasterDetail({
   );
   return (
     <div className="ui-master-detail-shell" data-variant={variant}>
-      {workspace}
+      <DialogPortalContext.Provider value>{workspace}</DialogPortalContext.Provider>
     </div>
   );
 }
@@ -68,15 +67,6 @@ export function WorkspaceHeader({
           actionLayout={typeof title === "string" ? "inline" : "fixed"}
         />
       </PanelContent>
-    </div>
-  );
-}
-
-// pro obsah pracovni plochy s vlastnim posunem, nevkladej do nej dalsi stranku.
-export function WorkspaceDocument({ children }: { children: ReactNode }) {
-  return (
-    <div ref={observeScrollEdges} className="ui-workspace-document">
-      <Page>{children}</Page>
     </div>
   );
 }

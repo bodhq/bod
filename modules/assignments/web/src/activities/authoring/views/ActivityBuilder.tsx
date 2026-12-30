@@ -90,7 +90,7 @@ export function ActivityBuilder({
     !!v.title.trim() && target.complete && !!v.due && attemptBounds.safeParse(attempts).success;
   return (
     <CommandForm
-      presentation={previous ? "inline" : "dialog"}
+      presentation="dialog"
       feedback="draft"
       recoverable
       title={t(

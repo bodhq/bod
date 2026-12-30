@@ -8,6 +8,7 @@ import {
   ErrorState,
   FormActions,
   Input,
+  observeScrollEdges,
   Panel,
   PanelHeader,
   rowLabel,
@@ -121,6 +122,7 @@ export function ManualGroupPage({ model }: { model: Model }) {
             label={t("manual.period")}
             min={scope?.interval.start}
             max={scope ? addDays(scope.interval.end, -1) : undefined}
+            reserveErrors={[t("manual.invalidPeriod")]}
             error={from && !validPeriod ? t("manual.invalidPeriod") : undefined}
             description={
               !to && validPeriod
@@ -192,7 +194,10 @@ export function ManualGroupPage({ model }: { model: Model }) {
               <ValueText>{t("manual.memberCount", { count: chosen.length })}</ValueText>
             </ValueGroup>
             <p className="text-sm">{t("manual.reviewDescription", { name })}</p>
-            <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
+            <div
+              ref={observeScrollEdges}
+              className="grid max-h-64 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2 overflow-y-auto"
+            >
               {chosen.map((id) => (
                 <p key={id} className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere">
                   {students.roster.get(id)?.name ?? t("selection.unavailable")}

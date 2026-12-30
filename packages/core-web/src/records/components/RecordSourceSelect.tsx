@@ -63,7 +63,7 @@ function SourceOptionsList<T extends RecordSourceOption>({
   }, [valid, onChange]);
   if (!rows.length) return <EmptyState title={t("select.empty")} />;
   return (
-    <Stack spacing="compact">
+    <Stack spacing="compact" className="ui-record-source">
       {rows.length > 1 && (
         <Input
           ref={search}

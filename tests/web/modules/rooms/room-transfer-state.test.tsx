@@ -234,13 +234,19 @@ async function setupWizard(existing = false) {
 
 it("keeps different difficulty edits across rooms and steps without writing", async () => {
   const { result } = await setupWizard();
-  expect(result.current.stages).toHaveLength(3);
+  expect(result.current.stages).toHaveLength(2);
   act(() => result.current.assign(["room-1"], "1"));
   act(() => result.current.assign(["room-2"], "5"));
   act(() => result.current.setOriginId("room-1"));
   act(() => result.current.assign(["room-2"], "3"));
-  act(() => result.current.setStep(2));
+  expect(result.current.canContinue).toBe(true);
   act(() => result.current.setStep(1));
+  act(() => result.current.setName("   "));
+  expect(result.current.canContinue).toBe(false);
+  act(() => result.current.setName("Hlavní budova"));
+  expect(result.current.canContinue).toBe(true);
+  act(() => result.current.setStep(0));
+  expect(result.current.name).toBe("Hlavní budova");
   expect(result.current.edits).toHaveLength(6);
   expect(result.current.edits.map((edit) => edit.cost)).toEqual(["1", "1", "5", "5", "3", "3"]);
   expect(saveDistanceModel).not.toHaveBeenCalled();
@@ -276,7 +282,7 @@ it("resumes mixed costs after partial writes without creating another model", as
   const { result, complete } = await setupWizard();
   act(() => result.current.assign(["room-1"], "1"));
   act(() => result.current.assign(["room-2"], "5"));
-  act(() => result.current.setStep(2));
+  act(() => result.current.setStep(1));
   await act(async () => {
     await expect(result.current.save.mutateAsync()).rejects.toThrow("Přerušené");
   });

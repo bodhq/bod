@@ -65,6 +65,7 @@ export function FormBuilder({
   const valid = contentValid && deliveryValid;
   return (
     <CommandForm
+      size="wide"
       feedback="draft"
       title={editing ? t("editDraft") : previous ? t("newVersion") : t("newForm")}
       submitLabel={t("saveDraft")}

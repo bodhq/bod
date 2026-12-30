@@ -31,23 +31,29 @@ export function ResponsiveNavigation({
   const title = current || label;
   const inline = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  // pri zmene sirky zanikne portal nebo se misto spoustece objevi radek odkazu
-  const observeMenu = useCallback((menu: HTMLDivElement | null) => {
-    if (!menu) return;
-    return () => {
-      const button = trigger.current;
-      if (!menu.contains(document.activeElement) && document.activeElement !== document.body)
-        return;
-      queueMicrotask(() => {
-        if (document.activeElement !== document.body || button?.getClientRects().length) return;
-        const active = inline.current?.querySelector<HTMLElement>(
-          'a[aria-current="page"], button[aria-pressed="true"]',
-        );
-        const next = active?.getClientRects().length ? active : trigger.current;
-        next?.focus({ preventScroll: true });
-      });
-    };
+  const focusVisibleNavigation = useCallback(() => {
+    const active = inline.current?.querySelector<HTMLElement>(
+      'a[aria-current="page"], button[aria-pressed="true"]',
+    );
+    const next = active?.getClientRects().length ? active : trigger.current;
+    if (next?.getClientRects().length) next.focus({ preventScroll: true });
   }, []);
+  // pri zmene sirky zanikne portal nebo se misto spoustece objevi radek odkazu
+  const observeMenu = useCallback(
+    (menu: HTMLDivElement | null) => {
+      if (!menu) return;
+      return () => {
+        const button = trigger.current;
+        if (!menu.contains(document.activeElement) && document.activeElement !== document.body)
+          return;
+        queueMicrotask(() => {
+          if (document.activeElement !== document.body || button?.getClientRects().length) return;
+          focusVisibleNavigation();
+        });
+      };
+    },
+    [focusVisibleNavigation],
+  );
   const menu = title && (
     <Popover
       lazy
@@ -73,6 +79,18 @@ export function ResponsiveNavigation({
   return (
     <div
       className="responsive-navigation"
+      onBlurCapture={({ target, relatedTarget }) => {
+        // Kontejnerový dotaz může skrýt aktivní odkaz i spouštěč bez změny DOM.
+        if (
+          relatedTarget ||
+          target.getClientRects().length ||
+          (!trigger.current?.contains(target) && !inline.current?.contains(target))
+        )
+          return;
+        queueMicrotask(() => {
+          if (document.activeElement === document.body) focusVisibleNavigation();
+        });
+      }}
       data-in-header={mobile ? true : undefined}
       data-short={count <= 2 || undefined}
     >

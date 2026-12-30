@@ -5,6 +5,18 @@ description: Jak sestavit obrazovku agendy ze společných komponent a ověřit 
 
 # Sdílené rozhraní
 
+## Cíl pro stabilní rozložení
+
+Napříč agendami upravujeme stránky, panely, nabídky a dialogy tak, aby načtení dat,
+validace a přepnutí kroků zachovaly polohu ovládání. U průvodců používáme společný
+`StepProgress` a při změně kroku předáváme `contentKey` do `Dialog`. Krátké akce
+ponecháváme v přirozené výšce. Pro známé chyby pole použijeme `reserveErrors`.
+
+Posuvný obsah uvnitř rámu používá `observeScrollEdges` nebo `useScrollEdges`.
+Ověříme oba konce posuvu, vyprázdnění filtrovaného seznamu i fokus klávesnicí.
+Rozostření pozadí řídí sdílené styly podle pravidel v `brand/docs/interface.md`.
+Prověříme zúžené okno, delší překlady, zvětšené písmo a režim se zvýšeným kontrastem.
+
 Webové agendy importují komponenty z [veřejného rozhraní `@bod/core`](../../../packages/core-web/src/index.ts).
 Než vytvoříte vlastní ovládací prvek, projděte [knihovnu komponent](../../../packages/core-web/src/ui/).
 Pravidla školní agendy, překlady a volání API zůstávají u vlastníka obrazovky.
@@ -58,7 +70,7 @@ U specifických vizualizací začněte ve stylopisu modulu. [Komunikace](../../.
 | ------------------------------ | ------------------------------------------------------------------------------ |
 | Běžná stránka nebo nastavení   | `ModuleLayout`, `Page`, `Section`, `Panel` a `PanelHeader`                     |
 | Přehled s více sloupci         | `ModuleLayout` s variantou `wide`, případně `ContentColumns`                   |
-| Souvislá pracovní plocha       | `MasterDetail` s variantou `workspace`, `WorkspaceHeader`, `WorkspaceDocument` |
+| Souvislá pracovní plocha       | `MasterDetail` s variantou `workspace`, `WorkspaceHeader`                      |
 | Filtrování a porovnání záznamů | `PanelToolbar`, `DataTable` s popiskem a stabilním klíčem řádku                |
 | Delší postup                   | `StepProgress` a samostatný obsah kroku                                        |
 
@@ -267,12 +279,15 @@ zvýšit. V modulu nepřidávejte pevnou výšku ani posun nabídky. Nabídka
 se při nedostatku místa může otevřít nad tlačítkem a dlouhý obsah se
 posouvá uvnitř. Po zavření klávesou Escape vraťte fokus na spouštěč.
 
-Změnu jediného údaje umístěte přímo k hodnotě.
-Pro náhled detailu vedle seznamu použijte `Dialog` s `placement="end"`
-a `showCancel`. Potvrzení a krátké úpravy patří do běžného dialogu.
-Nevkládejte další dialog do otevřeného dialogu.
+Vytvoření, úpravu, detail, odpověď i hromadnou akci otevřete v popupu.
+Samostatná stránka patří agendě nebo její hlavní záložce. Platí to i pro
+přímé odkazy, klávesové příkazy, prázdné seznamy a mobilní zobrazení.
+Krátký náhled používá `DetailPopover`, práce s daty `Dialog`. Vždy zajistěte
+viditelné zavření. Délka obsahu určuje výšku, šířku volte podle rozložení.
+Víc kroků stejného úkolu patří do jednoho dialogu.
 
-Pro import, hromadné plánování a průvodce s vlastní navigací použijte `TaskPage`.
+Pro import, hromadné plánování a průvodce s vlastní navigací použijte
+`TaskPage`, který otevírá sdílený dialog velikosti `workspace`.
 Původní obrazovka zůstává připojená a zachovává filtry. Návrat na stránku
 přes `onClose` chraňte pomocí `useDiscardChanges`, odchod z agendy pomocí
 `useUnsavedChanges`. Pro návrat o krok použijte `FormActions.onBack`.
@@ -281,7 +296,8 @@ obsahu. Při psaní klíč neměňte.
 
 Pro vytvoření i úpravu jednoho záznamu použijte `RecordDialog`.
 Počet polí určuje šířku dialogu. Při úpravě předejte `editing`.
-Vlastní formulář pro jeden záznam používá `CommandForm` s `presentation="dialog"`.
+Vlastní formulář pro jeden záznam používá `CommandForm`. Dialog je výchozí.
+`presentation="inline"` patří do otevřeného dialogu nebo stálé pracovní plochy.
 Ponechte seznam, jeho filtry i spouštěč připojené. Načítání a chybu
 s možností opakování zobrazte uvnitř dialogu pomocí `placeholder`.
 Po zrušení vraťte fokus na spouštěč. Pokud uložení otevírá detail,

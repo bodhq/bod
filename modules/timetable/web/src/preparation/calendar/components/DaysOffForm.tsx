@@ -151,6 +151,7 @@ export function DaysOffForm({
               setPeriod(value);
               setProgress(null);
             }}
+            reserveErrors={[t("daysOff.invalid")]}
             error={period.from && period.to && !preview ? t("daysOff.invalid") : undefined}
           />
           <Select label={t("daysOff.preset")} value={preset} onValueChange={setPreset}>

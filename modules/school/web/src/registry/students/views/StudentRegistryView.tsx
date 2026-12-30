@@ -6,6 +6,7 @@ import {
   ChoiceGroup,
   ContentColumns,
   clampPageOffset,
+  Dialog,
   EmptyState,
   ErrorState,
   GroupCheckbox,
@@ -68,7 +69,7 @@ export function StudentRegistryView() {
   const query = usePageSeries(
     (offset) => ({
       ...registryQueries.links(search.trim(), state, offset),
-      enabled: !record,
+      enabled: true,
     }),
     {
       size: local ? Infinity : 30,
@@ -112,28 +113,27 @@ export function StudentRegistryView() {
   const candidates = unlinked.filter((row) => batch.includes(row.id));
   const allSelected = unlinked.length > 0 && candidates.length === unlinked.length;
   const reactivate = !!pending && issuing?.length === 1 && issuing[0]?.id === selected?.id;
-  if (issuing && (canIssue || reactivate))
-    return (
-      <IssueAccounts
-        reactivate={reactivate}
-        recipients={issuing.flatMap((row) =>
-          row.person_id
-            ? [
-                {
-                  person_id: row.person_id,
-                  first_name: row.first_name,
-                  last_name: row.last_name,
-                  username: reactivate ? account?.username : undefined,
-                },
-              ]
-            : [],
-        )}
-        onClose={() => {
-          setIssuing(null);
-          setBatch([]);
-        }}
-      />
-    );
+  const accounts = issuing && (canIssue || reactivate) && (
+    <IssueAccounts
+      reactivate={reactivate}
+      recipients={issuing.flatMap((row) =>
+        row.person_id
+          ? [
+              {
+                person_id: row.person_id,
+                first_name: row.first_name,
+                last_name: row.last_name,
+                username: reactivate ? account?.username : undefined,
+              },
+            ]
+          : [],
+      )}
+      onClose={() => {
+        setIssuing(null);
+        setBatch([]);
+      }}
+    />
+  );
   const start = local ? clampPageOffset(offset, visible.length, 30) : offset;
   const rows = local ? visible.slice(0, start + 30) : visible;
   const saved = (row: RegistryStudentRead) => {
@@ -142,189 +142,198 @@ export function StudentRegistryView() {
     setEditing(null);
     setRecord(row.id);
   };
-  if (creating || editing?.type === "name")
-    return (
-      <StudentForm
-        row={editing?.row}
-        onOpen={(id) => {
-          setCreating(false);
-          setRecord(id);
-        }}
-        onClose={() => {
-          setCreating(false);
-          setEditing(null);
-        }}
-        onSaved={saved}
-      />
-    );
-  if (
-    (editing?.type === "legal_name" || editing?.type === "national_id") &&
-    can("school.identity.verify") &&
-    record === editing.row.id
-  )
-    return (
-      <VerifyRecord
-        student={record}
-        name={[editing.row.first_name, editing.row.last_name].join(" ")}
-        field={editing.type}
-        close={() => setEditing(null)}
-      />
-    );
-  if (editing?.type === "repair" && canRepair && editing.row.id === record)
-    return <AccountRepair row={editing.row} onClose={() => setEditing(null)} />;
-  if (editing?.type === "account" && canLink && editing.row.id === record)
-    return <AccountLinkForm row={editing.row} onClose={() => setEditing(null)} />;
-  if (record && (!selected || detail.isError))
-    return (
-      <Panel>
-        <NavigationButton size="default" onClick={() => setRecord("")}>
-          {t("registry.back")}
-        </NavigationButton>
+  const editor = () => {
+    if (creating || editing?.type === "name")
+      return (
+        <StudentForm
+          row={editing?.row}
+          onOpen={(id) => {
+            setCreating(false);
+            setRecord(id);
+          }}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+          onSaved={saved}
+        />
+      );
+    if (
+      (editing?.type === "legal_name" || editing?.type === "national_id") &&
+      can("school.identity.verify") &&
+      record === editing.row.id
+    )
+      return (
+        <VerifyRecord
+          student={record}
+          name={[editing.row.first_name, editing.row.last_name].join(" ")}
+          field={editing.type}
+          close={() => setEditing(null)}
+        />
+      );
+    if (editing?.type === "repair" && canRepair && editing.row.id === record)
+      return <AccountRepair row={editing.row} onClose={() => setEditing(null)} />;
+    if (editing?.type === "account" && canLink && editing.row.id === record)
+      return <AccountLinkForm row={editing.row} onClose={() => setEditing(null)} />;
+    return null;
+  };
+  const profile =
+    record && (!selected || detail.isError) ? (
+      <Dialog
+        showCancel
+        open
+        size="workspace"
+        title={t("identity.details")}
+        onClose={() => setRecord("")}
+      >
         {detail.isError ? (
           <ErrorState error={detail.error} onRetry={detail.refetch} />
         ) : (
           <LoadingState />
         )}
-      </Panel>
-    );
-  if (selected)
-    return (
-      <Stack>
-        <Panel>
-          <PanelHeader
-            variant="page"
-            title={[selected.first_name, selected.last_name].join(" ")}
-            description={
-              selected.record_code ? <PersonCode code={selected.record_code} /> : undefined
-            }
-            actions={
-              <>
-                <NavigationButton size="default" onClick={() => setRecord("")}>
-                  {t("registry.back")}
-                </NavigationButton>
-                {selected.person_id && can("people.manage") && (
+      </Dialog>
+    ) : selected ? (
+      <Dialog
+        showCancel
+        open
+        size="workspace"
+        title={[selected.first_name, selected.last_name].join(" ")}
+        onClose={() => setRecord("")}
+      >
+        <Stack>
+          <Panel>
+            <PanelHeader
+              title={t("identity.details")}
+              description={
+                selected.record_code ? <PersonCode code={selected.record_code} /> : undefined
+              }
+              actions={
+                selected.person_id &&
+                can("people.manage") && (
                   <NavigationLink href={personHref(selected.person_id)}>
                     {t("people.open")}
                   </NavigationLink>
-                )}
-              </>
-            }
-          />
-        </Panel>
-        <ContentColumns layout="paired">
-          <Stack>
-            <Panel stack>
-              <PanelHeader title={t("identity.details")} />
-              <ul className="ui-plain-list">
-                <RecordRow
-                  title={t("identity.name")}
+                )
+              }
+            />
+          </Panel>
+          <ContentColumns layout="paired">
+            <Stack>
+              <Panel stack>
+                <PanelHeader title={t("identity.details")} />
+                <ul className="ui-plain-list">
+                  <RecordRow
+                    title={t("identity.name")}
+                    actions={
+                      <Button
+                        variant="secondary"
+                        disabled={!selected.revision}
+                        onClick={() => setEditing({ type: "name", row: selected })}
+                      >
+                        {t("registry.correct")}
+                      </Button>
+                    }
+                  >
+                    {[selected.first_name, selected.last_name].join(" ")}
+                  </RecordRow>
+                  {can("school.identity.verify") &&
+                    (["national_id", "legal_name"] as const).map((field) => (
+                      <RecordRow
+                        key={field}
+                        title={t(`correction.${field}`)}
+                        actions={
+                          <Button
+                            variant="secondary"
+                            onClick={() => setEditing({ type: field, row: selected })}
+                          >
+                            {t("correction.verify")}
+                          </Button>
+                        }
+                      />
+                    ))}
+                </ul>
+              </Panel>
+              <Panel stack>
+                <PanelHeader
+                  title={t("registry.account")}
                   actions={
-                    <Button
-                      variant="secondary"
-                      disabled={!selected.revision}
-                      onClick={() => setEditing({ type: "name", row: selected })}
-                    >
-                      {t("registry.correct")}
-                    </Button>
-                  }
-                >
-                  {[selected.first_name, selected.last_name].join(" ")}
-                </RecordRow>
-                {can("school.identity.verify") &&
-                  (["national_id", "legal_name"] as const).map((field) => (
-                    <RecordRow
-                      key={field}
-                      title={t(`correction.${field}`)}
-                      actions={
+                    <>
+                      {canIssue && canIssueStudentAccount(selected) && (
+                        <Button onClick={() => setIssuing([selected])}>
+                          {t("registry.issue")}
+                        </Button>
+                      )}
+                      {pending && (
+                        <Button onClick={() => setIssuing([selected])}>
+                          {t("correction.reissue")}
+                        </Button>
+                      )}
+                      {canRepair && (
                         <Button
                           variant="secondary"
-                          onClick={() => setEditing({ type: field, row: selected })}
+                          onClick={() => setEditing({ type: "repair", row: selected })}
                         >
-                          {t("correction.verify")}
+                          {t("repair.title")}
                         </Button>
-                      }
-                    />
-                  ))}
-              </ul>
-            </Panel>
-            <Panel stack>
-              <PanelHeader
-                title={t("registry.account")}
-                actions={
-                  <>
-                    {canIssue && canIssueStudentAccount(selected) && (
-                      <Button onClick={() => setIssuing([selected])}>{t("registry.issue")}</Button>
-                    )}
-                    {pending && (
-                      <Button onClick={() => setIssuing([selected])}>
-                        {t("correction.reissue")}
-                      </Button>
-                    )}
-                    {canRepair && (
-                      <Button
-                        variant="secondary"
-                        onClick={() => setEditing({ type: "repair", row: selected })}
-                      >
-                        {t("repair.title")}
-                      </Button>
-                    )}
-                    {canLink && (
-                      <Button
-                        variant="secondary"
-                        tone={selected.linked_user_id ? "danger" : undefined}
-                        disabled={!selected.revision}
-                        onClick={() => setEditing({ type: "account", row: selected })}
-                      >
-                        {t(
-                          selected.linked_user_id
-                            ? "registry.unlink"
-                            : selected.account_id
-                              ? "registry.restoreLink"
-                              : "registry.link",
-                        )}
-                      </Button>
-                    )}
-                  </>
-                }
-              />
-              <ValueText>{t(studentAccountLabel(selected))}</ValueText>
-              {hasLinkConflict(selected) && <p role="alert">{t("registry.conflictHint")}</p>}
-              {!selected.person_id && <p role="alert">{t("registry.noPerson")}</p>}
-              {unconfirmedAccount(selected) && selected.account_id && (
-                <p>{t("registry.restoreHint")}</p>
-              )}
-              {selected.account_name_status === "differs" && (
-                <p>
-                  {t("registry.accountName")} {selected.account_first_name}{" "}
-                  {selected.account_last_name}
-                </p>
-              )}
-            </Panel>
-          </Stack>
-          <Stack>
-            {can("school.manage") && (
-              <Panel stack>
-                <Memberships
-                  key={selected.id}
-                  student={selected.id}
-                  accountId={hasLinkConflict(selected) ? null : (selected.dm_user_id ?? null)}
-                  person={selected.person_id}
-                  name={[selected.first_name, selected.last_name].join(" ")}
+                      )}
+                      {canLink && (
+                        <Button
+                          variant="secondary"
+                          tone={selected.linked_user_id ? "danger" : undefined}
+                          disabled={!selected.revision}
+                          onClick={() => setEditing({ type: "account", row: selected })}
+                        >
+                          {t(
+                            selected.linked_user_id
+                              ? "registry.unlink"
+                              : selected.account_id
+                                ? "registry.restoreLink"
+                                : "registry.link",
+                          )}
+                        </Button>
+                      )}
+                    </>
+                  }
                 />
+                <ValueText>{t(studentAccountLabel(selected))}</ValueText>
+                {hasLinkConflict(selected) && <p role="alert">{t("registry.conflictHint")}</p>}
+                {!selected.person_id && <p role="alert">{t("registry.noPerson")}</p>}
+                {unconfirmedAccount(selected) && selected.account_id && (
+                  <p>{t("registry.restoreHint")}</p>
+                )}
+                {selected.account_name_status === "differs" && (
+                  <p>
+                    {t("registry.accountName")} {selected.account_first_name}{" "}
+                    {selected.account_last_name}
+                  </p>
+                )}
               </Panel>
-            )}
-            <NavigationLink
-              href={`/app/school?schoolArea=administration&adminSection=history&registryStudent=${encodeURIComponent(selected.id)}`}
-            >
-              {t("admin.studyHistory")}
-            </NavigationLink>
-          </Stack>
-        </ContentColumns>
-        {can("school.identity.verify") && (
-          <CorrectionQueue key={selected.id} student={selected.id} />
-        )}
-      </Stack>
-    );
+            </Stack>
+            <Stack>
+              {can("school.manage") && (
+                <Panel stack>
+                  <Memberships
+                    key={selected.id}
+                    student={selected.id}
+                    accountId={hasLinkConflict(selected) ? null : (selected.dm_user_id ?? null)}
+                    person={selected.person_id}
+                    name={[selected.first_name, selected.last_name].join(" ")}
+                  />
+                </Panel>
+              )}
+              <NavigationLink
+                href={`/app/school?schoolArea=administration&adminSection=history&registryStudent=${encodeURIComponent(selected.id)}`}
+              >
+                {t("admin.studyHistory")}
+              </NavigationLink>
+            </Stack>
+          </ContentColumns>
+          {can("school.identity.verify") && (
+            <CorrectionQueue key={selected.id} student={selected.id} />
+          )}
+        </Stack>
+      </Dialog>
+    ) : null;
   return (
     <Stack>
       <Panel>
@@ -470,6 +479,9 @@ export function StudentRegistryView() {
           )}
         </Stack>
       </Panel>
+      {profile}
+      {editor()}
+      {accounts}
       {importing && <ReconcileStudents onClose={() => setImporting(false)} />}
     </Stack>
   );

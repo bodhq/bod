@@ -141,6 +141,7 @@ function WorkEditor({
   });
   return (
     <CommandForm
+      presentation="inline"
       feedback={false}
       recoverable
       title={t("work.title")}

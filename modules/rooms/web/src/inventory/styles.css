@@ -3,7 +3,17 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    & > div {
+      flex: 1 1 12rem;
+      min-inline-size: 0;
+    }
+
+    & > div > p {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
     gap: var(--context-inset);
     padding-block-end: var(--context-inset);
   }
@@ -253,16 +263,5 @@
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
     overflow-wrap: anywhere;
-  }
-
-  .room-finder-criteria {
-    display: grid;
-    align-items: start;
-    gap: var(--bod-space-4);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  }
-
-  .room-finder-criteria > div {
-    min-width: 0;
   }
 }

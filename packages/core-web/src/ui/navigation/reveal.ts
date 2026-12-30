@@ -19,15 +19,19 @@ export function revealItem(
   const itemSize = (vertical ? item.height : item.width) * scale;
   // nech vyber mimo prechod na okraji, dlouhe volbe ponech celou sirku
   const padding = getComputedStyle(container);
+  const insetStart = vertical ? Math.max(0, -Number.parseFloat(padding.marginTop)) || 0 : 0;
+  const insetEnd = vertical ? Math.max(0, -Number.parseFloat(padding.marginBottom)) || 0 : 0;
   const gap = Math.min(
-    Number.parseFloat(vertical ? padding.scrollPaddingTop : padding.scrollPaddingLeft) || 0,
-    Math.max(0, Math.floor((size - itemSize) / 2)),
+    Number.parseFloat(vertical ? padding.scrollPaddingTop : padding.scrollPaddingLeft) -
+      insetStart || 0,
+    Math.max(0, Math.floor((size - insetStart - insetEnd - itemSize) / 2)),
   );
   const start =
     (vertical ? item.top - bounds.top : item.left - bounds.left) * scale -
     (vertical ? container.clientTop : container.clientLeft) -
+    insetStart -
     gap;
-  const end = start + itemSize + 2 * gap - size;
+  const end = start + itemSize + 2 * gap + insetStart + insetEnd - size;
   if ((start >= 0 && end <= 0) || (start <= 0 && end >= 0)) return;
   const delta = start < 0 ? Math.max(start, end) : Math.min(start, end);
   if (vertical) {

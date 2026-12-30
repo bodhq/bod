@@ -6,7 +6,7 @@ import { request } from "../api";
 import { useWorkspaceRefresh } from "../hooks/useWorkspaceRefresh";
 import { RecordDialog } from "./RecordDialog";
 
-// pro ohraniceny krok postupu, rozsahlou tvorbu nech na strance.
+// pro ohraniceny krok postupu, pro rozsahle postupy pouzij dialog velikosti workspace.
 export function WorkflowDialog({
   workflow,
   row = {},

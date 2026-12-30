@@ -168,20 +168,6 @@ function HostControls({
         </Button>
       </div>
     );
-  if (finishing)
-    return (
-      <CommandForm
-        recoverable
-        title={t("host.action.finish")}
-        submitTone="danger"
-        values={session.revision}
-        onClose={() => setFinishing(false)}
-        submitLabel={t("host.action.finish")}
-        onSubmit={() => send("finish")}
-      >
-        <p>{t("host.hint.finish")}</p>
-      </CommandForm>
-    );
   const next = allowed.find((action) => action !== "finish");
   return (
     <>
@@ -244,6 +230,19 @@ function HostControls({
           </>
         )}
       </div>
+      {finishing && (
+        <CommandForm
+          recoverable
+          title={t("host.action.finish")}
+          submitTone="danger"
+          values={session.revision}
+          onClose={() => setFinishing(false)}
+          submitLabel={t("host.action.finish")}
+          onSubmit={() => send("finish")}
+        >
+          <p>{t("host.hint.finish")}</p>
+        </CommandForm>
+      )}
     </>
   );
 }

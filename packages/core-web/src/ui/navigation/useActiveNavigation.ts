@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import { motionReduced } from "../motion";
 import { revealItem } from "./reveal";
-import { observeScrollEdges } from "./scroll-edges";
+import { observeScrollEdges, updateHorizontalEdges } from "./scroll-edges";
 
 type SelectionOffset = { left: number; width: number };
 
@@ -93,10 +93,7 @@ export function useActiveNavigation<T extends HTMLElement = HTMLElement>(
     const tabs = reveal === "tabs";
     // zvyrazneni okraju nevyzaduje prekresleni navigace v reactu
     const updateEdges = () => {
-      if (!tabs) return;
-      const remaining = container.scrollWidth - container.clientWidth;
-      container.toggleAttribute("data-scroll-start", container.scrollLeft > 1);
-      container.toggleAttribute("data-scroll-end", remaining - container.scrollLeft > 1);
+      if (tabs) updateHorizontalEdges(container);
     };
     // viditelnou volbu nech pod kurzorem i pri rychlem prepinani
     const show = () => {

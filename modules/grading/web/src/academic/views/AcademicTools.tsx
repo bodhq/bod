@@ -1,10 +1,8 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
-  BackButton,
   DetailList,
-  Panel,
-  PanelHeader,
+  Dialog,
   Stack,
   useAuthUser,
   usePermissions,
@@ -48,13 +46,8 @@ export function AcademicTools({
   ];
   const current = items.find((item) => item.id === area)?.id ?? items[0]?.id;
   return (
-    <Stack>
-      <Panel stack>
-        <PanelHeader
-          variant="page"
-          title={t("academic.title")}
-          actions={<BackButton onClick={onClose} label={t("academic.back")} />}
-        />
+    <Dialog open size="wide" title={t("academic.title")} onClose={onClose}>
+      <Stack>
         <DetailList
           layout="summary"
           items={[
@@ -74,14 +67,15 @@ export function AcademicTools({
           onChange={onAreaChange}
           items={items}
         />
-      </Panel>
-      {current === "drafts" ? (
-        <ClassificationDrafts key={grade.id} grade={grade} />
-      ) : current === "adjustments" ? (
-        <Adjustments key={grade.id} grade={grade} />
-      ) : current === "reviews" ? (
-        <ClassificationReviews key={grade.id} grade={grade} />
-      ) : null}
-    </Stack>
+
+        {current === "drafts" ? (
+          <ClassificationDrafts key={grade.id} grade={grade} />
+        ) : current === "adjustments" ? (
+          <Adjustments key={grade.id} grade={grade} />
+        ) : current === "reviews" ? (
+          <ClassificationReviews key={grade.id} grade={grade} />
+        ) : null}
+      </Stack>
+    </Dialog>
   );
 }

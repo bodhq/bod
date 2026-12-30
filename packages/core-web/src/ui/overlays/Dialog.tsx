@@ -20,10 +20,12 @@ import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActionsContext } from "./DialogActions";
 import { firstControl, tabStops } from "./focus";
 import { observeOverlayContent } from "./overlay-layout";
-import { registerDialog } from "./useOverlayContainer";
+import { observeSurfaceHeight } from "./surface-height";
+import { registerDialog, rememberDialogScroll } from "./useOverlayContainer";
 import { useOverlayPresence } from "./useOverlayPresence";
 
-const InsideDialog = createContext(false);
+// Vnořený dialog i detail v přepínatelném panelu musí přežít skrytí svého rodiče.
+export const DialogPortalContext = createContext(false);
 // oznameni sdili horni vrstvu, ale neprebira zavirani nabidky
 const dismissiblePopover = ":popover-open:not(.ui-toaster)";
 
@@ -74,8 +76,6 @@ function focusReturnTarget(path: HTMLElement[]) {
     (element) =>
       element.isConnected && element.getClientRects().length && !element.matches(":disabled"),
   );
-  if (document.activeElement?.closest(".ui-task-outlet") && !target?.closest(".ui-task-outlet"))
-    return;
   (target ?? document.getElementById("main-content"))?.focus({ preventScroll: true });
 }
 
@@ -126,11 +126,12 @@ export function Dialog({
   dismissOnBackdrop?: boolean;
   cancelLabel?: string;
   initialFocus?: "first-control" | "title";
+  /** Stejný prostor pro načítání i výsledný obsah. */
   size?: "compact" | "standard" | "wide" | "workspace" | "viewer";
   contentKey?: string | number;
 }) {
   const { t } = useTranslation();
-  const nested = useContext(InsideDialog);
+  const portal = useContext(DialogPortalContext);
   const ref = useRef<HTMLDialogElement>(null);
   const releasePage = useRef<(() => void) | null>(null);
   const backdropPress = useRef(false);
@@ -146,6 +147,7 @@ export function Dialog({
       if (!dialog.open) {
         backdropPress.current = false;
         rememberFocus(dialog);
+        rememberDialogScroll();
         if (
           presentation === "drawer" &&
           getComputedStyle(dialog).getPropertyValue("--drawer-layout").trim() === "page"
@@ -170,6 +172,11 @@ export function Dialog({
     if (open && ref.current?.open) return registerDialog(ref.current);
   }, [open]);
   const present = useOverlayPresence(ref, open);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (open && panel && presentation === "dialog" && placement !== "end" && size !== "viewer")
+      return observeSurfaceHeight(panel);
+  }, [open, presentation, placement, size]);
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
     const dialog = ref.current;
@@ -202,8 +209,9 @@ export function Dialog({
     // novy krok zacina nadpisem; fokus nesmi zustat na odstranene nebo zakazane akci
     titleRef.current?.focus({ preventScroll: true });
     ref.current.scrollTop = 0;
-    ref.current.querySelector<HTMLElement>(":scope > .dialog-content")?.scrollTo({ top: 0 });
-    footer?.scrollTo({ top: 0 });
+    const body = ref.current.querySelector<HTMLElement>(":scope > .dialog-content");
+    if (body) body.scrollTop = 0;
+    if (footer) footer.scrollTop = 0;
   }, [contentKey, open, footer]);
   useEffect(() => {
     const dialog = ref.current;
@@ -306,6 +314,9 @@ export function Dialog({
         }
       }}
       onCancel={(event) => {
+        // Po odebrání aktivního pole dorazí Escape jako nativní cancel.
+        // React ho přes portál předá i pozastavenému rodiči.
+        event.stopPropagation();
         event.preventDefault();
         if (!busy) onClose();
       }}
@@ -352,9 +363,9 @@ export function Dialog({
                 </p>
               )}
               <DialogActionsContext.Provider value={footer}>
-                <InsideDialog.Provider value>
+                <DialogPortalContext.Provider value>
                   <PanelContent>{children}</PanelContent>
-                </InsideDialog.Provider>
+                </DialogPortalContext.Provider>
               </DialogActionsContext.Provider>
             </section>
           )}
@@ -363,5 +374,5 @@ export function Dialog({
       )}
     </dialog>
   );
-  return nested ? createPortal(surface, document.fullscreenElement ?? document.body) : surface;
+  return portal ? createPortal(surface, document.fullscreenElement ?? document.body) : surface;
 }

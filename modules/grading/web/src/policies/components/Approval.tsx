@@ -18,7 +18,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type Ref, useRef, useState } from "react";
 
 import { formatWeight, standardScale } from "../../assessments/components/GradeWeight";
 import { ReviewIssues } from "../../classification/components/Review";
@@ -66,32 +66,41 @@ export function Approval({
 }) {
   const { t } = useTranslation("grading");
   const query = useQuery(policyQueries.preview(id));
-  if (query.error || !query.data)
-    return (
-      <Dialog open showCancel title={t("approvePolicy")} onClose={onClose}>
-        {query.error ? (
-          <ErrorState error={query.error} onRetry={query.refetch} />
-        ) : (
-          <LoadingState />
-        )}
-      </Dialog>
-    );
+  const closeForm = useRef<(() => void) | null>(null);
+  const preview = query.error ? undefined : query.data;
   return (
-    <ApprovalForm
-      key={query.data.revision}
-      preview={query.data}
-      onClose={onClose}
-      onSaved={onSaved}
-    />
+    <Dialog
+      open
+      showCancel={!preview?.confirmation_available}
+      initialFocus="title"
+      title={t("approvePolicy")}
+      onClose={() => (closeForm.current ?? onClose)()}
+    >
+      {preview ? (
+        <ApprovalForm
+          key={preview.revision}
+          preview={preview}
+          onClose={onClose}
+          closeRef={closeForm}
+          onSaved={onSaved}
+        />
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={query.refetch} />
+      ) : (
+        <LoadingState layout="detail" />
+      )}
+    </Dialog>
   );
 }
 
 function ApprovalForm({
   preview,
+  closeRef,
   onClose,
   onSaved,
 }: {
   preview: PolicyApprovalPreview;
+  closeRef: Ref<() => void>;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -119,15 +128,11 @@ function ApprovalForm({
       <ReviewIssues issues={preview.blockers.map((code) => ({ code }))} />
     </>
   );
-  if (!preview.confirmation_available)
-    return (
-      <Dialog open showCancel title={t("approvePolicy")} onClose={onClose}>
-        {summary}
-      </Dialog>
-    );
+  if (!preview.confirmation_available) return summary;
   return (
     <CommandForm
-      presentation="dialog"
+      presentation="inline"
+      closeRef={closeRef}
       recoverable
       title={t("approvePolicy")}
       values={values}

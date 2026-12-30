@@ -1,14 +1,4 @@
 @layer components {
-  .ui-task-outlet:empty,
-  .ui-task-outlet:not(:empty) ~ *,
-  .ui-task-outlet > :not(:last-child) {
-    display: none;
-  }
-
-  .ui-task-outlet:not(:empty) {
-    display: contents;
-  }
-
   .app-page {
     display: flex;
     flex-direction: column;
@@ -101,7 +91,6 @@
     --module-nav-limit: 100%;
   }
 
-  .ui-task-outlet > .app-page[tabindex="-1"]:focus,
   .module-layout-content[tabindex="-1"]:focus {
     outline: none;
   }

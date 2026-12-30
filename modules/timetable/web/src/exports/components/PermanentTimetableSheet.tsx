@@ -1,7 +1,14 @@
 import type { RefObject } from "react";
 import type { PermanentScope, PermanentSheet } from "../permanent-export";
 
-import { addDays, dateLabel, NavigationButton, standaloneLabel, useTranslation } from "@bod/core";
+import {
+  addDays,
+  dateLabel,
+  NavigationButton,
+  observeScrollEdges,
+  standaloneLabel,
+  useTranslation,
+} from "@bod/core";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 
@@ -90,6 +97,7 @@ export function PermanentTimetableSheet({
   return (
     <>
       <section
+        ref={zoomed ? observeScrollEdges : undefined}
         className="permanent-print-preview"
         data-viewer-space={!zoomed || undefined}
         data-zoomed={zoomed || undefined}

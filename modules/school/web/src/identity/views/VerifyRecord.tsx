@@ -11,12 +11,11 @@ import {
   ChoiceGroup,
   DatePicker,
   DateText,
+  Dialog,
   ErrorState,
   LoadingState,
-  NavigationButton,
-  Panel,
-  PanelHeader,
   Select,
+  useDiscardChanges,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -47,25 +46,23 @@ type Props = {
 export function VerifyRecord(props: Props) {
   const { t } = useTranslation("school");
   const query = useQuery(records.school(props.student, props.field));
+  if (query.data && !query.isError)
+    return <Decision key={query.data.revision} {...props} record={query.data} />;
   return (
-    <Panel stack>
-      <PanelHeader
-        title={props.name}
-        description={t(`correction.${props.field}`)}
-        actions={
-          <NavigationButton size="default" onClick={props.close}>
-            {t("correction.back")}
-          </NavigationButton>
-        }
-      />
+    <Dialog
+      showCancel
+      open
+      title={props.name}
+      description={t(`correction.${props.field}`)}
+      onClose={props.close}
+      size="wide"
+    >
       {query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
-      ) : !query.data ? (
-        <LoadingState />
       ) : (
-        <Decision key={query.data.revision} {...props} record={query.data} />
+        <LoadingState />
       )}
-    </Panel>
+    </Dialog>
   );
 }
 
@@ -75,7 +72,7 @@ const reasons = {
   reject: ["incorrect_proposal", "already_correct", "authority_changed"],
 } as const;
 
-function Decision({ student, item, field, record, close }: Props & { record: SchoolField }) {
+function Decision({ student, item, field, record, close, name }: Props & { record: SchoolField }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
   const command = useIdentityCommand();
@@ -118,8 +115,25 @@ function Decision({ student, item, field, record, close }: Props & { record: Sch
         close,
       );
   };
+  const cancel = useDiscardChanges(
+    action !== "approve" ||
+      verified ||
+      !!until ||
+      source !== "official_document" ||
+      JSON.stringify(data) !== JSON.stringify(emptyValue(field)),
+    command.isPending,
+    close,
+  );
   return (
-    <>
+    <Dialog
+      open
+      showCancel
+      size="wide"
+      title={name}
+      description={t(`correction.${field}`)}
+      busy={command.isPending}
+      onClose={cancel}
+    >
       <RecordSummary record={record} />
       {record.verified_at && (
         <p>
@@ -207,6 +221,6 @@ function Decision({ student, item, field, record, close }: Props & { record: Sch
           {t(item ? `correction.${action}` : "correction.save")}
         </Button>
       </div>
-    </>
+    </Dialog>
   );
 }

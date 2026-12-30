@@ -63,10 +63,24 @@
 @container preview (width < 56rem) {
   .permanent-workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(12rem, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .permanent-options {
     max-height: 40dvh;
+  }
+}
+
+/* V nízkém okně nech vedle náhledu místo i pro volby tisku. */
+@media (height < 30rem) {
+  @container preview (28rem <= width < 56rem) {
+    .permanent-workspace:has(> aside) {
+      grid-template-columns: minmax(0, 1fr) min(18rem, 48%);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .permanent-options {
+      max-height: none;
+    }
   }
 }

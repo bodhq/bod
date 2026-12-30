@@ -33,7 +33,7 @@
 .communication-context-panel .ui-workspace-header {
   padding: var(--context-inset) var(--context-inset) 0;
   border: 0;
-  background: var(--surface-context);
+  background: transparent;
 }
 
 .communication-thread-layout[data-split="true"] > .communication-context-panel {
@@ -45,7 +45,7 @@
   flex: none;
   padding: var(--bod-space-2) var(--context-inset);
   overflow-x: auto;
-  background: var(--surface-context);
+  background: transparent;
 }
 
 .communication-context-tabs .ui-choice-group {
@@ -53,8 +53,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduce-motion="true"]) :is(.communication-thread, .communication-chat-group, .communication-team > ul) {
-    transition: opacity var(--bod-motion-control), translate var(--bod-motion-control) var(--bod-easing-enter);
+  :root:not([data-reduce-motion="true"])
+    :is(.communication-thread, .communication-chat-group, .communication-team > ul) {
+    transition:
+      opacity var(--bod-motion-control),
+      translate var(--bod-motion-control) var(--bod-easing-enter);
 
     @starting-style {
       opacity: 0;

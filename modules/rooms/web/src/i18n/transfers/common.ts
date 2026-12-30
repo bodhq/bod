@@ -78,11 +78,7 @@ export const cs = {
   "cost.originalValue":
     "Uložená hodnota: {{value}}. Posuvník ukazuje nejbližší stupeň; původní hodnota zůstane zachovaná, dokud ho neposunete.",
   "cost.invalidValue": "Uložená hodnota není platná. Posuvníkem vyberte náročnost 1–10.",
-  "setup.nameTitle": "Název nastavení",
-  "setup.planTitle": "Budovy, patra a učebny",
   "setup.reviewTitle": "Kontrola před uložením",
-  "setup.nameHint": "Toto nastavení pak vyberete při přípravě rozvrhu.",
-  "setup.planHint": "Umístěte učebny do pater. U patra a budovy nastavíte náročnost přesunů.",
   "setup.reviewHint":
     "Projděte chybějící přesuny a připravené změny. Uložení potvrdíte až v tomto kroku.",
   "setup.editTransfers": "Upravit přesuny",
@@ -100,7 +96,6 @@ export const cs = {
   "setup.save": "Uložit přesuny",
   "setup.continue": "Pokračovat",
   "setup.defaultName": "Přesuny ve škole",
-  "setup.name": "Název",
   "setup.review": "Kontrola",
   "transfers.unset": "Nenastaveno",
   "transfers.origin": "Výchozí učebna",
@@ -199,11 +194,7 @@ export const en = {
     "Saved value: {{value}}. The slider shows the nearest step; the original value is preserved until you move it.",
   "cost.invalidValue":
     "The saved value is invalid. Use the slider to select a cost between 1 and 10.",
-  "setup.nameTitle": "Name this setup",
-  "setup.planTitle": "Buildings, floors and rooms",
   "setup.reviewTitle": "Review before saving",
-  "setup.nameHint": "Select this setup later when preparing the timetable.",
-  "setup.planHint": "Place rooms on their floors. Set transfer costs on each floor and building.",
   "setup.reviewHint":
     "Review missing transfers and prepared changes. Nothing is saved until you confirm this step.",
   "setup.editTransfers": "Edit transfers",
@@ -221,7 +212,6 @@ export const en = {
   "setup.save": "Save transfers",
   "setup.continue": "Continue",
   "setup.defaultName": "School transfers",
-  "setup.name": "Name",
   "setup.review": "Review",
   "transfers.unset": "Not configured",
   "transfers.origin": "Origin room",

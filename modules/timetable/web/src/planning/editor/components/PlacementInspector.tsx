@@ -120,7 +120,6 @@ export function PlacementInspector({
                         label: t("studio.editLesson"),
                         disabled: toggleLock.isPending,
                         onClick: () => {
-                          close();
                           model.setEditor({ initial: inspected, existing: inspected });
                         },
                       }

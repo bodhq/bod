@@ -42,6 +42,18 @@
     overflow-wrap: anywhere;
   }
 
+  /* Sloupce a akce vycházejí ze skutečného prostoru uvnitř okna. */
+  .dialog-content,
+  .ui-popover:is([data-size="detail"], [data-size="default"]) {
+    container-type: inline-size;
+    --page-scroll-start: 0px;
+    --module-topbar-height: 0px;
+  }
+
+  .ui-popover:not([data-size="compact"]) {
+    scrollbar-gutter: stable;
+  }
+
   /* pri hidePopover zustane nabidka viditelna jen po dobu dobehu */
   .ui-popover[data-present]:not(:popover-open) {
     display: block;
@@ -99,7 +111,6 @@
     width: min(27rem, var(--popup-width, 100vw - 2 * var(--popup-inset)));
     padding: 0;
     border-radius: var(--radius-menu);
-    scroll-padding-block-start: calc(var(--bod-layout-touch) + 2 * var(--menu-inset));
   }
 
   .ui-detail-bar {
@@ -113,7 +124,11 @@
   }
 
   @media (min-height: 32rem) {
-    .ui-detail-bar {
+    .ui-popover[data-size="detail"]:not([data-scroll-all]) {
+      scroll-padding-block-start: var(--detail-bar-height, var(--context-inset));
+    }
+
+    .ui-popover:not([data-scroll-all]) > .ui-detail-bar {
       position: sticky;
       top: 0;
       z-index: 1;
@@ -130,6 +145,18 @@
     line-height: var(--leading-title);
     text-wrap: pretty;
     padding-block: var(--bod-space-1);
+  }
+
+  /* Při zvětšení písma necháme celý název nad řadou akcí. */
+  @container (max-width: 18rem) {
+    .ui-detail-bar:has(> :nth-child(3)) {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+
+      & > h3 {
+        flex-basis: 100%;
+      }
+    }
   }
 
   .ui-detail-bar > .ui-navigation-button:last-child {

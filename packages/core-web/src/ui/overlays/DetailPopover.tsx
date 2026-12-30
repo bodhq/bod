@@ -28,6 +28,26 @@ export function DetailPopover({
   );
 }
 
+// Při zalomení nadpisu musí pod lištou zůstat prostor pro práci s detailem.
+function observeDetailBar(bar: HTMLElement | null) {
+  const panel = bar?.closest<HTMLElement>(".ui-popover");
+  if (!bar || !panel) return;
+  const measure = () => {
+    const height = bar.offsetHeight;
+    panel.style.setProperty("--detail-bar-height", `${height}px`);
+    panel.toggleAttribute("data-scroll-all", height * 2 > panel.clientHeight);
+  };
+  const observer = new ResizeObserver(measure);
+  observer.observe(bar, { box: "border-box" });
+  observer.observe(panel);
+  measure();
+  return () => {
+    observer.disconnect();
+    panel.style.removeProperty("--detail-bar-height");
+    panel.removeAttribute("data-scroll-all");
+  };
+}
+
 // spolecne zahlavi nahledu a rychlych nabidek, zavreni zustava posledni akci
 export function DetailBar({
   title,
@@ -40,7 +60,7 @@ export function DetailBar({
 }) {
   const { t } = useTranslation();
   return (
-    <header className="ui-detail-bar">
+    <header ref={observeDetailBar} className="ui-detail-bar">
       <h3>{title}</h3>
       {children}
       <NavigationButton aria-label={t("common.close")} onClick={close}>

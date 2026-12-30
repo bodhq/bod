@@ -57,6 +57,21 @@
     scroll-padding-block: var(--track-inset);
   }
 
+  /* V samostatném výběru se posouvají jen výsledky. Hledání zůstává na místě. */
+  .app-dialog:not([data-scroll-all]) > .dialog-content:has(> .ui-record-source:only-child) {
+    display: flex;
+    flex-direction: column;
+
+    & > .ui-record-source,
+    & > .ui-record-source > .ui-record-options {
+      min-block-size: 0;
+    }
+  }
+
+  .app-dialog[data-scroll-all] .ui-record-source > .ui-record-options {
+    overscroll-behavior: auto;
+  }
+
   .ui-record-options .ui-selection[data-variant="row"] {
     --choice-padding: var(--control-gap) var(--control-padding-x);
   }

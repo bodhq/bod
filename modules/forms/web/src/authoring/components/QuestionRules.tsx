@@ -43,6 +43,7 @@ export function QuestionLimits({ field, update, defaults }: Props) {
           : Math.min(optionCount, bounds[key].maxValue ?? optionCount)
       }
       step={bounds[key].isInt ? 1 : "any"}
+      reserveErrors={[t("field.bounds")]}
       error={
         field[key] != null && !bounds[key].safeParse(field[key]).success
           ? t("field.bounds")

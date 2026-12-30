@@ -224,6 +224,7 @@ export function WorkloadBatch({
   );
   return (
     <CommandForm
+      size="workspace"
       key={drafts ? preview.submittedAt : undefined}
       title={t(drafts ? "workload.preview" : "workload.batch")}
       recoverable

@@ -54,8 +54,6 @@ function DeadlinePolicies({ onClose }: { onClose: () => void }) {
   const can = usePermissions();
   const query = useDeadlinePolicies();
   const [editing, setEditing] = useState(false);
-  if (editing && query.data)
-    return <PolicyForm data={query.data} onClose={() => setEditing(false)} />;
   return (
     <Dialog
       open
@@ -66,6 +64,9 @@ function DeadlinePolicies({ onClose }: { onClose: () => void }) {
       showCancel
     >
       <Stack>
+        {editing && query.data && (
+          <PolicyForm data={query.data} onClose={() => setEditing(false)} />
+        )}
         {query.isPending ? (
           <LoadingState />
         ) : query.isError ? (

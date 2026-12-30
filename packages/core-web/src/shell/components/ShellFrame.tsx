@@ -7,7 +7,6 @@ import { Logo } from "../../ui/brand/Logo";
 import { ProfilePreview } from "../../ui/feedback/ProfilePreview";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { SearchTrigger } from "../../ui/forms/SearchControl";
-import { TaskOutlet } from "../../ui/layout/TaskPage";
 import { WorkspaceLoading } from "../../ui/layout/WorkspaceLoading";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { observeScrollEdges } from "../../ui/navigation/scroll-edges";
@@ -53,7 +52,7 @@ export function ShellFrame({
           tabIndex={placeholder ? -1 : 0}
           className="app-main"
         >
-          {placeholder ? children : <TaskOutlet>{children}</TaskOutlet>}
+          {children}
         </main>
       </div>
       {after}

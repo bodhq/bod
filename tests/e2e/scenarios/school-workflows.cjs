@@ -4,7 +4,13 @@ const path = require("node:path");
 const { default: AxeBuilder } = require("@axe-core/playwright");
 const { chromium, expect } = require("@playwright/test");
 
-const { signIn, openPage, attendanceRoster, wcagTags } = require("./workflow-helpers.cjs");
+const {
+  roomFinderLayout,
+  signIn,
+  openPage,
+  attendanceRoster,
+  wcagTags,
+} = require("./workflow-helpers.cjs");
 
 async function main() {
   const [fixtureFile, outputDirectory] = process.argv.slice(2);
@@ -84,6 +90,7 @@ async function main() {
         element.style.fontSize = "";
       });
       await page.setViewportSize({ width: 1440, height: 1050 });
+      if (target === "/app/rooms") await roomFinderLayout(page);
       console.log(`${target}: ${entry.title}; axe=${entry.violations.length}`);
     }
     await context.clearCookies();

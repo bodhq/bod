@@ -58,19 +58,19 @@ export function CorrectionQueue({ student }: { student?: string }) {
       : t("correction.reference", { id: item.student_id.slice(0, 8) });
   };
   const active = query.data?.find((row) => row.id === selected && isOpen(row));
-  if (active && !query.isError)
-    return (
-      <VerifyRecord
-        key={active.revision}
-        name={name(active)}
-        student={active.student_id}
-        item={active}
-        field={active.field}
-        close={() => open("")}
-      />
-    );
+  const overlay = active && !query.isError && (
+    <VerifyRecord
+      key={active.revision}
+      name={name(active)}
+      student={active.student_id}
+      item={active}
+      field={active.field}
+      close={() => open("")}
+    />
+  );
   return (
     <Panel stack>
+      {overlay}
       <PanelHeader
         variant={student ? "section" : "page"}
         title={t("correction.queue")}

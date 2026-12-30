@@ -1,5 +1,8 @@
 @layer components {
-  :where(.ui-master-detail-navigation > .communication-directory > .communication-directory-body, .communication-context-content) {
+  :where(
+    .ui-master-detail-navigation > .communication-directory > .communication-directory-body,
+    .communication-context-content
+  ) {
     mask-image: var(--chat-reveal, none);
   }
 }
@@ -70,7 +73,7 @@
   z-index: 2;
   justify-self: end;
   width: min(100%, 22rem);
-  background: var(--surface-elevated);
+  background: var(--surface-context);
   --chat-received: var(--field-surface);
   transform: translateX(100%);
   transition: visibility 0s var(--bod-motion-sidebar);
@@ -84,9 +87,8 @@
 
 @container (width > 22rem) {
   .communication-thread-layout[data-split="false"] > .communication-context-panel {
-    border-start-start-radius: var(--radius-context);
-    border-end-start-radius: var(--radius-context);
-    box-shadow: var(--shadow-overlay);
+    border-radius: var(--radius-context);
+    box-shadow: var(--surface-outline), var(--shadow-overlay);
   }
 }
 

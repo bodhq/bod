@@ -114,6 +114,15 @@
     }
   }
 
+  @container (max-width: 26rem) {
+    .app-dialog:has(.step-progress-wrap)
+      > .dialog-footer
+      .form-actions
+      > :is(.ui-button, .ui-navigation-button) {
+      min-block-size: calc(var(--control-size) + 1lh);
+    }
+  }
+
   @container (16rem <= width <= 26rem) {
     /* dvojice sdili radek, hlavni akce muze vyuzit misto za kratkym zrusenim */
     .form-actions:has(> .ui-button[data-submit-action]:nth-child(2 of .ui-button):last-child) {

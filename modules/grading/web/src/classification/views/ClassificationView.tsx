@@ -159,17 +159,7 @@ function CourseResults({
   const target = { ...scope, student_id: student };
   return (
     <Panel stack>
-      {receipt && canClose ? (
-        <Dialog
-          open
-          showCancel
-          size="wide"
-          title={t("closedPeriod")}
-          onClose={() => setReceipt("")}
-        >
-          <ClosureDetail id={receipt} onClose={() => setReceipt("")} />
-        </Dialog>
-      ) : closing && canClose ? (
+      {closing && canClose ? (
         <Closure
           scope={scope}
           names={names}
@@ -181,7 +171,7 @@ function CourseResults({
           }}
         />
       ) : student && who ? (
-        <Dialog open showCancel size="wide" title={who} onClose={back}>
+        <Dialog open showCancel size={current ? "wide" : "standard"} title={who} onClose={back}>
           {editing && canEdit && (
             <DecisionEditor
               scope={target}
@@ -201,6 +191,17 @@ function CourseResults({
         </Dialog>
       ) : null}
 
+      {receipt && canClose && (
+        <Dialog
+          open
+          showCancel
+          size="wide"
+          title={t("closedPeriod")}
+          onClose={() => setReceipt("")}
+        >
+          <ClosureDetail id={receipt} />
+        </Dialog>
+      )}
       <div className="grading-result-summary">
         {ids.length > 0 && !roster.isLoading && !decisions.isPending && !decisions.error ? (
           <RosterProgress

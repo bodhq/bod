@@ -90,6 +90,7 @@ export function GradeWeight({
       required
       disabled={disabled}
       value={value}
+      reserveErrors={[t("invalidWeight")]}
       error={value && !weightValue(value) ? t("invalidWeight") : undefined}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(event.target.value)}

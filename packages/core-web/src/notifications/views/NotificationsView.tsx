@@ -73,6 +73,7 @@ export function NotificationsView() {
   return (
     <ModuleLayout
       className="notification-center"
+      showTitle
       title={heading}
       navigation={navigation}
       contentKey={tab}

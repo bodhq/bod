@@ -76,78 +76,78 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
   const remaining = candidates.length - selected.length;
   const size = Number(drawSize);
   const maxSize = Math.min(eligible.size, 30);
-  if (creating)
-    return (
-      <CommandForm
-        recoverable
-        title={t("workflow.addGroup")}
-        values={{ name, selected }}
-        onClose={close}
-        disabled={stale || !name.trim() || selected.length < 2 || selected.length > 30}
-        onSubmit={() => actions.createWorkGroup(id, { name: name.trim(), student_ids: selected })}
-      >
-        <p>{t("workflow.groupsHint")}</p>
-        <div className="assignment-group-form">
-          <Input
-            required
-            maxLength={200}
-            label={t("name")}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <Input
-            type="number"
-            label={t("workflow.size")}
-            value={drawSize}
-            error={
-              size > maxSize || size < 2 || !Number.isInteger(size)
-                ? t("workflow.drawLimit", { max: maxSize })
-                : undefined
-            }
-            onChange={(event) => setDrawSize(event.target.value)}
-          />
-          <Button
-            variant="secondary"
-            disabled={
-              stale ||
-              !Number.isInteger(size) ||
-              size > maxSize ||
-              size < 2 ||
-              size <= selected.length
-            }
-            onClick={() => {
-              const pool = [...eligible].filter((id) => !selected.includes(id));
-              const next = [...selected];
-              while (next.length < size && pool.length)
-                next.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
-              select(next);
-            }}
-          >
-            {t("workflow.draw")}
-          </Button>
-        </div>
-        {stale && <p role="alert">{t("workflow.rosterChanged")}</p>}
-        {remaining === 1 && !stale && <ValueText tone="warning">{t("workflow.oneLeft")}</ValueText>}
-        {!candidates.length && !stale ? (
-          <EmptyState title={t("workflow.noStudents")} />
-        ) : (
-          <SelectionPicker
-            value={selected}
-            onChange={select}
-            limit={30}
-            bulk
-            selectedLabels={Object.fromEntries(names)}
-            label={t("workflow.members")}
-            options={candidates.map((row) => ({
-              value: row.student_id,
-              label: names.get(row.student_id) ?? t("workflow.unknownStudent"),
-            }))}
-          />
-        )}
-      </CommandForm>
-    );
+  const createDialog = creating && (
+    <CommandForm
+      recoverable
+      title={t("workflow.addGroup")}
+      values={{ name, selected }}
+      onClose={close}
+      disabled={stale || !name.trim() || selected.length < 2 || selected.length > 30}
+      onSubmit={() => actions.createWorkGroup(id, { name: name.trim(), student_ids: selected })}
+    >
+      <p>{t("workflow.groupsHint")}</p>
+      <div className="assignment-group-form">
+        <Input
+          required
+          maxLength={200}
+          label={t("name")}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Input
+          type="number"
+          label={t("workflow.size")}
+          value={drawSize}
+          error={
+            size > maxSize || size < 2 || !Number.isInteger(size)
+              ? t("workflow.drawLimit", { max: maxSize })
+              : undefined
+          }
+          onChange={(event) => setDrawSize(event.target.value)}
+        />
+        <Button
+          variant="secondary"
+          disabled={
+            stale ||
+            !Number.isInteger(size) ||
+            size > maxSize ||
+            size < 2 ||
+            size <= selected.length
+          }
+          onClick={() => {
+            const pool = [...eligible].filter((id) => !selected.includes(id));
+            const next = [...selected];
+            while (next.length < size && pool.length)
+              next.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
+            select(next);
+          }}
+        >
+          {t("workflow.draw")}
+        </Button>
+      </div>
+      {stale && <p role="alert">{t("workflow.rosterChanged")}</p>}
+      {remaining === 1 && !stale && <ValueText tone="warning">{t("workflow.oneLeft")}</ValueText>}
+      {!candidates.length && !stale ? (
+        <EmptyState title={t("workflow.noStudents")} />
+      ) : (
+        <SelectionPicker
+          value={selected}
+          onChange={select}
+          limit={30}
+          bulk
+          selectedLabels={Object.fromEntries(names)}
+          label={t("workflow.members")}
+          options={candidates.map((row) => ({
+            value: row.student_id,
+            label: names.get(row.student_id) ?? t("workflow.unknownStudent"),
+          }))}
+        />
+      )}
+    </CommandForm>
+  );
   return (
     <Panel stack>
+      {createDialog}
       <PanelHeader
         title={t("workflow.groups")}
         description={t("workflow.groupsHint")}

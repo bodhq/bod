@@ -689,6 +689,7 @@ export function TimetableEditor({
             swap.cancel();
             studio.setPlacementDraft(null);
             studio.clearSelection();
+            if (studio.inspected) studio.setInspectedId("");
           }}
         />
       )}

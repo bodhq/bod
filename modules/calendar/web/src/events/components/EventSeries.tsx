@@ -11,6 +11,7 @@ import {
   DateTimeRangePicker,
   DetailList,
   DetailSection,
+  Dialog,
   EmptyState,
   ErrorState,
   FormGrid,
@@ -36,18 +37,22 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
   const { t } = useTranslation("calendar");
   const list = useEventSeries(event.id);
   const [form, setForm] = useState<{ id: string; cancel: boolean } | "new" | null>(null);
-  if (form === "new") return <SeriesForm event={event} onClose={() => setForm(null)} />;
-  if (form)
-    return (
-      <ExistingSeries
-        event={event}
-        id={form.id}
-        cancel={form.cancel}
-        onClose={() => setForm(null)}
-      />
+  const editor =
+    form === "new" ? (
+      <SeriesForm event={event} onClose={() => setForm(null)} />
+    ) : (
+      form && (
+        <ExistingSeries
+          event={event}
+          id={form.id}
+          cancel={form.cancel}
+          onClose={() => setForm(null)}
+        />
+      )
     );
   return (
     <Panel>
+      {editor}
       <PanelHeader
         title={t("events.series")}
         description={t("events.seriesHint")}
@@ -129,17 +134,15 @@ function ExistingSeries({
   onClose: () => void;
 }) {
   const query = useQuery(seriesQuery(event.id, id));
-  if (query.isPending)
+  if (query.isPending || query.error)
     return (
-      <Panel>
-        <LoadingState />
-      </Panel>
-    );
-  if (query.error)
-    return (
-      <Panel>
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      </Panel>
+      <Dialog showCancel open title={event.title} onClose={onClose}>
+        {query.error ? (
+          <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : (
+          <LoadingState />
+        )}
+      </Dialog>
     );
   return <SeriesForm event={event} series={query.data} cancel={cancel} onClose={onClose} />;
 }

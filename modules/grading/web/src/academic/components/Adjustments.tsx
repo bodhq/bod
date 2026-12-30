@@ -52,17 +52,16 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
           (!row.subject_id || row.subject_id === grade.subject_id),
       )
     : (teaching.data ?? []);
-  if (creating && course.data)
-    return (
-      <AdjustmentForm
-        grade={grade}
-        year={course.data.school_year_id}
-        onClose={() => setCreating(false)}
-      />
-    );
   const start = clampPageOffset(offset, rows.length, 20);
   return (
     <Panel stack>
+      {creating && course.data && (
+        <AdjustmentForm
+          grade={grade}
+          year={course.data.school_year_id}
+          onClose={() => setCreating(false)}
+        />
+      )}
       <PanelHeader
         title={t("academic.adjustments")}
         actions={

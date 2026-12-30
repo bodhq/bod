@@ -10,6 +10,7 @@ import { LoadMore, type LoadMoreProps } from "../navigation/LoadMore";
 import { MenuChevron } from "../navigation/MenuChevron";
 import { observeScrollEdges } from "../navigation/scroll-edges";
 import { PopupBounds } from "../overlays/PopupBounds";
+import { observeSurfaceHeight } from "../overlays/surface-height";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 import { SearchControl } from "./SearchControl";
@@ -20,6 +21,10 @@ import {
   selectCategories,
   selectOptions,
 } from "./select-options";
+
+function bindSelectPopup(panel: HTMLDivElement | null) {
+  if (panel) return observeSurfaceHeight(panel);
+}
 
 export interface SelectProps
   extends Omit<
@@ -185,6 +190,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                   align="start"
                 >
                   <Combobox.Popup
+                    ref={bindSelectPopup}
                     className="ui-panel ui-select-popup"
                     data-categories={grouped || undefined}
                   >
@@ -246,7 +252,11 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                   align="start"
                   alignItemWithTrigger={false}
                 >
-                  <ListSelect.Popup className="ui-panel ui-select-popup" data-variant={variant}>
+                  <ListSelect.Popup
+                    ref={bindSelectPopup}
+                    className="ui-panel ui-select-popup"
+                    data-variant={variant}
+                  >
                     <ListSelect.List
                       ref={observeScrollEdges}
                       className="ui-selection-list ui-select-list"

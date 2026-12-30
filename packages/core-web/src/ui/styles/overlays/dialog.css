@@ -37,13 +37,8 @@
     background: var(--theme-overlay);
   }
 
-  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (
-      forced-colors: none
-    ) {
-    :root:not([data-high-contrast="true"])
-      .app-dialog:not(.ui-command-palette, .ui-viewer)::backdrop {
-      backdrop-filter: blur(2px);
-    }
+  .app-dialog:not(.ui-command-palette, .ui-viewer, :has(dialog[open]))::backdrop {
+    backdrop-filter: var(--filter-dialog, none);
   }
 
   .app-dialog[data-size="compact"] {
@@ -51,20 +46,20 @@
   }
 
   .app-dialog[data-size="wide"] {
-    width: min(1040px, var(--dialog-available));
+    width: min(65rem, var(--dialog-available));
   }
 
   .app-dialog[data-size="workspace"] {
-    width: min(var(--bod-layout-content), var(--dialog-available));
-    --workspace-height: calc(
-      100dvh -
-      var(--bod-safe-top) -
-      var(--bod-safe-bottom) -
-      2 *
-      var(--popup-inset)
-    );
-    height: var(--workspace-height);
-    max-height: var(--workspace-height);
+    width: min(72rem, var(--dialog-available));
+  }
+
+  @media (min-width: 64rem) {
+    .app-dialog:is([data-size="wide"], [data-size="workspace"]) {
+      --dialog-available: min(
+        90dvw,
+        calc(100dvw - var(--bod-safe-left) - var(--bod-safe-right) - 2 * var(--popup-inset))
+      );
+    }
   }
 
   .ui-detail-section-actions {
@@ -151,6 +146,10 @@
     background: var(--theme-surface-100);
   }
 
+  .app-dialog[data-presentation="dialog"]:not([data-scroll-all]) > .dialog-content {
+    flex: 1 1 auto;
+  }
+
   .dialog-content {
     min-width: 0;
     min-height: 0;
@@ -178,13 +177,14 @@
   }
 
   .app-dialog[data-presentation="dialog"]:has(> .dialog-footer:not(:empty)) > .dialog-content {
-    padding-block-end: 0;
+    padding-block-end: var(--menu-inset);
   }
 
   .dialog-footer {
     flex-shrink: 0;
     min-width: 0;
     padding: var(--dialog-padding);
+    padding-block-start: calc(var(--dialog-padding) - var(--menu-inset));
     padding-bottom: max(var(--dialog-padding), var(--bod-safe-bottom));
     background: var(--theme-surface-100);
   }

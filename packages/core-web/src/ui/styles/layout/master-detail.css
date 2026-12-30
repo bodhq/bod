@@ -150,13 +150,6 @@
     overflow-wrap: anywhere;
   }
 
-  .ui-workspace-document {
-    height: 100%;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
   @container master-detail (max-width: 56rem) {
     .ui-master-detail-compact {
       display: flex;

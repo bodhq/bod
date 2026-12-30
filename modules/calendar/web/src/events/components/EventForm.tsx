@@ -93,6 +93,7 @@ export function EventForm({
   });
   return (
     <CommandForm
+      size="wide"
       key={review}
       hasPendingChanges={review > 0}
       recoverable

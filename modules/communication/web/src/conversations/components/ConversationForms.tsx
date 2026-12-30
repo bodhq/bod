@@ -4,14 +4,14 @@ import {
   BackButton,
   Button,
   CancelButton,
+  Dialog,
   ErrorState,
   Input,
   NavigationButton,
   observeScrollEdges,
-  Panel,
   useAuthUser,
+  useDiscardChanges,
   useTranslation,
-  WorkspaceHeader,
 } from "@bod/core";
 import { ArrowRight, UsersRound } from "lucide-react";
 import { useState } from "react";
@@ -37,6 +37,7 @@ export function ConversationForm({
   const [mode, setMode] = useState<"direct" | "group">("direct");
   const [title, setTitle] = useState("");
   const [members, select] = useState<string[]>([]);
+  const close = useDiscardChanges(!!title.trim() || members.length > 0, actions.isPending, onClose);
   async function createGroup() {
     if (!members.length || actions.isPending) return;
     const origin = window.location.href;
@@ -52,30 +53,28 @@ export function ConversationForm({
     }
   }
   return (
-    <Panel surface="plain" padded={false} className="communication-directory">
-      <WorkspaceHeader
-        title={t(mode === "group" ? "people.newGroup" : "chat.friends")}
-        actions={
-          mode === "direct" && (
-            <NavigationButton
-              aria-label={t("people.createGroup")}
-              title={t("people.createGroup")}
-              size="default"
-              onClick={() => setMode("group")}
-            >
-              <UsersRound size={17} />
-              <span className="communication-create-group-label">{t("people.multiple")}</span>
-            </NavigationButton>
-          )
-        }
-        leading={
-          <BackButton
-            iconOnly
-            label={t(mode === "group" ? "chat.friends" : "backToConversations")}
-            onClick={mode === "group" ? () => setMode("direct") : () => onClose()}
-          />
-        }
-      />
+    <Dialog
+      showCancel
+      open
+      onClose={close}
+      busy={actions.isPending}
+      title={t(mode === "group" ? "people.newGroup" : "chat.friends")}
+      headerActions={
+        mode === "direct" ? (
+          <NavigationButton
+            aria-label={t("people.createGroup")}
+            title={t("people.createGroup")}
+            size="default"
+            onClick={() => setMode("group")}
+          >
+            <UsersRound size={17} />
+            <span className="communication-create-group-label">{t("people.multiple")}</span>
+          </NavigationButton>
+        ) : (
+          <BackButton iconOnly label={t("chat.friends")} onClick={() => setMode("direct")} />
+        )
+      }
+    >
       <div ref={observeScrollEdges} className="communication-directory-body communication-start">
         {mode === "direct" ? (
           <PeopleDirectory search={search} onSearch={setSearch} />
@@ -122,7 +121,7 @@ export function ConversationForm({
           </>
         )}
       </div>
-    </Panel>
+    </Dialog>
   );
 }
 
@@ -138,38 +137,41 @@ export function MemberForm({
   const { t } = useTranslation("communication");
   const [users, setUsers] = useState<string[]>([]);
   const batch = useAccessBatch({ target: "conversations", id, operation: "add", users });
+  const close = useDiscardChanges(users.length > 0, batch.pending, onClose);
   return (
-    <div ref={observeScrollEdges} className="communication-directory-body ui-stack">
-      <InvitePicker
-        exclude={exclude}
-        limit={maxSelectedMembers}
-        disabled={batch.pending}
-        value={users}
-        onChange={(ids) => {
-          batch.reset();
-          setUsers(ids);
-        }}
-      />
-      <AccessReview batch={batch} />
-      <div className="page-actions">
-        <CancelButton disabled={batch.pending} onClick={onClose}>
-          {t("cancel")}
-        </CancelButton>
-        <Button
-          disabled={!batch.ready}
-          isLoading={batch.checking || batch.pending}
-          onClick={async () => {
-            try {
-              await batch.save();
-              onClose();
-            } catch {
-              // pri chybe nechame vyber v panelu
-            }
+    <Dialog showCancel open title={t("addMember")} onClose={close} busy={batch.pending}>
+      <div className="ui-stack">
+        <InvitePicker
+          exclude={exclude}
+          limit={maxSelectedMembers}
+          disabled={batch.pending}
+          value={users}
+          onChange={(ids) => {
+            batch.reset();
+            setUsers(ids);
           }}
-        >
-          {t("people.addMembers", { count: batch.count ?? users.length })}
-        </Button>
+        />
+        <AccessReview batch={batch} />
+        <div className="page-actions">
+          <CancelButton disabled={batch.pending} onClick={close}>
+            {t("cancel")}
+          </CancelButton>
+          <Button
+            disabled={!batch.ready}
+            isLoading={batch.checking || batch.pending}
+            onClick={async () => {
+              try {
+                await batch.save();
+                onClose();
+              } catch {
+                // pri chybe nechame vyber v panelu
+              }
+            }}
+          >
+            {t("people.addMembers", { count: batch.count ?? users.length })}
+          </Button>
+        </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

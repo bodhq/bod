@@ -14,14 +14,19 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type Ref, useState } from "react";
 
 import { formApi, useFormActions } from "../../library/api";
 import { rejectedField } from "../../library/field-contract";
 import { AnswerFields } from "../components/AnswerFields";
 import { useAnswerSheet } from "../hooks/useAnswerSheet";
 
-type Props = { form: FormVersionRead; onClose: () => void; response?: ResponseRead };
+type Props = {
+  form: FormVersionRead;
+  onClose: () => void;
+  response?: ResponseRead;
+  closeRef?: Ref<() => void>;
+};
 
 export function ResponseForm(props: Props) {
   const draft = useQuery({
@@ -30,7 +35,7 @@ export function ResponseForm(props: Props) {
     enabled: !props.response,
     gcTime: 0,
   });
-  if (!props.response && draft.isPending) return <LoadingState />;
+  if (!props.response && draft.isPending) return <LoadingState layout="detail" />;
   if (!props.response && draft.isError && draft.data === undefined)
     return <ErrorState error={draft.error} onRetry={draft.refetch} />;
   return (
@@ -48,6 +53,7 @@ function AnswersForm({
   response,
   draft,
   reload,
+  closeRef,
   onClose,
 }: Props & { draft: ResponseDraftRead | null; reload: () => Promise<ResponseDraftRead | null> }) {
   const { t } = useTranslation("forms");
@@ -96,6 +102,9 @@ function AnswersForm({
   });
   return (
     <CommandForm
+      presentation={closeRef ? "inline" : "dialog"}
+      closeRef={closeRef}
+      size="wide"
       feedback={false}
       recoverable
       title={form.title}

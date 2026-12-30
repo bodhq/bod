@@ -1,8 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 
 import { Tooltip as Hint } from "@base-ui/react/tooltip";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useState } from "react";
 
+import { observeViewport } from "../layout/viewport";
 import { PopupBounds } from "./PopupBounds";
 
 type HintContent = {
@@ -31,17 +32,37 @@ function showAbovePopover(element: HTMLDivElement | null) {
 
 function TooltipLayer({ handle }: { handle: Hint.Handle<HintContent> }) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
+  const [create, setCreate] = useState<Element | null>(null);
+  // Při změně šířky se samotné plus změní na celé tlačítko. Přepočet
+  // pozice uvnitř ResizeObserver v Safari vyvolával další změnu rozměrů.
+  useLayoutEffect(() => {
+    if (!create) return;
+    const start = create.getBoundingClientRect();
+    return observeViewport(
+      () => {
+        const rect = create.getBoundingClientRect();
+        if (rect.width !== start.width || rect.x !== start.x || rect.y !== start.y) handle.close();
+      },
+      () => true,
+      [create],
+    );
+  }, [create, handle]);
   const inPopover = container?.hasAttribute("popover");
   return (
     <Hint.Root
       handle={handle}
       onOpenChangeComplete={(open) => {
-        if (!open) setContainer(null);
+        if (!open) {
+          setContainer(null);
+          setCreate(null);
+        }
       }}
       onOpenChange={(open, { trigger }) => {
         // portal v body by zustal pod otevrenym dialogem nebo nabidkou
-        if (open)
+        if (open) {
+          setCreate(trigger?.hasAttribute("data-create") ? trigger : null);
           setContainer(trigger?.closest<HTMLElement>("dialog[open], :popover-open") ?? null);
+        }
       }}
     >
       {({ payload }) => (
@@ -49,6 +70,7 @@ function TooltipLayer({ handle }: { handle: Hint.Handle<HintContent> }) {
           <PopupBounds gap={8}>
             {(bounds) => (
               <Hint.Positioner
+                disableAnchorTracking={!!create}
                 {...bounds}
                 className="ui-tooltip-positioner"
                 ref={inPopover ? showAbovePopover : undefined}

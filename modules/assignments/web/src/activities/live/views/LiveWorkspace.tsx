@@ -46,6 +46,7 @@ export function LiveWorkspace() {
         feedback={false}
         key={id}
         recoverable
+        presentation="inline"
         title={t("game.join")}
         submitLabel={t("activity.join")}
         values={id || code}

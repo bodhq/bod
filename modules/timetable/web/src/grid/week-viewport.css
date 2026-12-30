@@ -24,8 +24,9 @@
     padding: 0;
     overflow: auto;
     overscroll-behavior-inline: contain;
+    --scroll-heading-height: var(--week-heading, 0px);
+    scroll-padding-block: calc(var(--week-heading, 0px) + var(--bod-space-1)) var(--bod-space-3);
     scroll-padding-inline-start: var(--day-axis);
-    scroll-padding-block-start: calc(var(--week-heading, 0px) + var(--bod-space-1));
     scroll-snap-type: x proximity;
     isolation: isolate;
     container: week / inline-size;

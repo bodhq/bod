@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   DateRangePicker,
+  Dialog,
   EmptyState,
   ErrorState,
   FormGrid,
@@ -19,7 +20,7 @@ import {
   ValueText,
 } from "@bod/core";
 import { useQueries } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { DeadlinePoliciesButton } from "../../policies/components/DeadlinePolicies";
 import { completenessQuery, type Period, useCompleteness } from "../hooks/useCompleteness";
@@ -137,12 +138,6 @@ function SchoolOverview({
 export function CompletenessView() {
   const { t } = useTranslation("classbook");
   const model = useCompleteness();
-  const classPicker = useRef<HTMLButtonElement>(null);
-  const openClass = (id: string) => {
-    model.changeClass(id);
-    classPicker.current?.focus({ preventScroll: true });
-    classPicker.current?.scrollIntoView({ block: "center" });
-  };
   const { year, groups, selected, period, rangeError, tooLong } = model;
   const error = rangeError || (tooLong ? t("completeness.range") : undefined);
   return (
@@ -150,7 +145,7 @@ export function CompletenessView() {
       <PanelHeader
         variant="page"
         title={t("completeness.title")}
-        description={selected ? undefined : t("completeness.description")}
+        description={t("completeness.description")}
         actions={<DeadlinePoliciesButton />}
       />
       {model.failed ? (
@@ -171,7 +166,6 @@ export function CompletenessView() {
             </Select>
             <Select
               searchable
-              ref={classPicker}
               label={t("completeness.class")}
               value={selected?.id ?? ""}
               onValueChange={model.changeClass}
@@ -194,15 +188,32 @@ export function CompletenessView() {
           {!error &&
             (groups.length === 0 ? (
               <EmptyState title={t("completeness.noClasses")} />
-            ) : selected ? (
-              <ClassFindings
-                key={[selected.id, period.from, period.to].join(":")}
-                classId={selected.id}
-                period={period}
-                onBack={() => openClass("")}
-              />
             ) : (
-              <SchoolOverview key={year.id} groups={groups} period={period} onSelect={openClass} />
+              <>
+                <SchoolOverview
+                  key={year.id}
+                  groups={groups}
+                  period={period}
+                  onSelect={model.changeClass}
+                />
+                {selected && (
+                  <Dialog
+                    open
+                    showCancel
+                    size="wide"
+                    title={selected.name}
+                    onClose={() => model.changeClass("")}
+                  >
+                    <Panel stack>
+                      <ClassFindings
+                        key={[selected.id, period.from, period.to].join(":")}
+                        classId={selected.id}
+                        period={period}
+                      />
+                    </Panel>
+                  </Dialog>
+                )}
+              </>
             ))}
         </>
       )}

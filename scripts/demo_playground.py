@@ -42,6 +42,11 @@ ASSETS_PORT = 8181 if AFTERNOON else 8180
 DB_PORT = 55435 if AFTERNOON else 55434
 REDIS_PORT = 56381 if AFTERNOON else 56380
 URL = f"http://127.0.0.1:{API_PORT}"
+ACTIVITY_GRANTS = {
+    "admin": "activities.manage activities.read",
+    "teacher": "activities.write activities.read",
+    "student": "activities.read activities.respond",
+}
 GRANTS = {
     "admin": """
         school.manage rooms.manage timetable.edit timetable.publish timetable.read
@@ -67,17 +72,19 @@ GRANTS = {
 }
 
 
-def configure_roles():
+def configure_roles(grants):
     client = Api(URL)
     client.login(**json.loads((HOME / "admin.json").read_text()))
     for role in client.call("GET", "admin/roles"):
         code = role["code"]
-        if code not in GRANTS:
+        if code not in grants or set(grants[code].split()) <= set(
+            role["permission_codes"]
+        ):
             continue
         role.pop("code")
         role["expected_revision"] = role.pop("revision")
         role["permission_codes"] = sorted(
-            set(role["permission_codes"]) | set(GRANTS[code].split())
+            set(role["permission_codes"]) | set(grants[code].split())
         )
         client.call("PUT", f"admin/roles/{code}", role)
 
@@ -85,7 +92,12 @@ def configure_roles():
 def seed():
     state = HOME / "state.json"
     if not state.exists():
-        configure_roles()
+        configure_roles(
+            {
+                code: codes + " " + ACTIVITY_GRANTS.get(code, "")
+                for code, codes in GRANTS.items()
+            }
+        )
     os.environ["BOD_DEMO_PASSWORD"] = (HOME / "password").read_text().strip()
     day = (
         date.fromisoformat(json.loads(state.read_text())["date"])
@@ -250,6 +262,7 @@ def main():
             ],
             URL,
         )
+        activities_ready = HOME / "activity-roles-v1"
         if not (HOME / "ready").exists():
             bootstrap()
             seed()
@@ -264,6 +277,9 @@ def main():
                 )
             if not exists or not (HOME / "state.json").exists():
                 raise DemoError("Chybí databáze nebo stav původní ukázky.")
+            if not activities_ready.exists():
+                configure_roles(ACTIVITY_GRANTS)
+        activities_ready.touch()
         os.chdir(ROOT / "apps/web")
         os.environ["BOD_CACHE_DIR"] = str(HOME / "cache")
         web = launch(

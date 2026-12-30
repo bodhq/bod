@@ -289,6 +289,11 @@
     --menu-inset: var(--track-inset);
     --context-inset: max(var(--surface-inset-min), var(--content-gap));
     --surface-floating: var(--surface-elevated);
+    --filter-dialog: none;
+    --edge-ramp:
+      black, rgb(0 0 0 / 96%) 12.5%, rgb(0 0 0 / 84%) 25%, rgb(0 0 0 / 50%) 50%,
+      rgb(0 0 0 / 16%) 75%, rgb(0 0 0 / 4%) 87.5%, transparent;
+    --filter-edge: none;
     --filter-floating: none;
     --surface-disabled: var(--theme-surface-200);
     --opacity-disabled: 0.55;
@@ -460,6 +465,22 @@
       --surface-inset-min: var(--bod-space-4);
     }
   }
+  @supports (backdrop-filter: blur(1px)) {
+    @media (forced-colors: none) and (prefers-contrast: no-preference) {
+      :root:not([data-high-contrast="true"]) {
+        --filter-edge: blur(2px);
+        --filter-dialog: blur(4px);
+      }
+    }
+
+    /* Starší WebKit nerozpozná ani negaci dotazu na průhlednost. */
+    @media (prefers-reduced-transparency: reduce) {
+      :root:not([data-high-contrast="true"]) {
+        --filter-edge: none;
+        --filter-dialog: none;
+      }
+    }
+  }
   /* webkit muze v prekryvne vrstve propustit ostry text i pri podpore filtru */
   @supports (backdrop-filter: blur(1px)) and (not (-webkit-backdrop-filter: blur(1px))) {
     @media (forced-colors: none) and (prefers-contrast: no-preference) and (
@@ -467,7 +488,7 @@
       ) {
       :root:not([data-high-contrast="true"]) {
         --surface-floating: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
-        --filter-floating: blur(16px);
+        --filter-floating: blur(12px);
         --surface-toolbar: color-mix(in srgb, var(--theme-surface-0) 84%, transparent);
       }
     }

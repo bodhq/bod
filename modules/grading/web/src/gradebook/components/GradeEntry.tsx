@@ -160,6 +160,7 @@ export function GradeEntry({
           value={period}
           disabled={actions.isPending}
           onChange={setPeriod}
+          reserveErrors={[t("dateOutsidePeriod")]}
           error={outside ? t("dateOutsidePeriod") : undefined}
         />
         <Input

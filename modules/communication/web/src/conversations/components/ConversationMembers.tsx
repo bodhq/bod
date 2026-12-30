@@ -42,14 +42,16 @@ export function ConversationMembers({
     !readOnly &&
     conversation.kind === "group" &&
     (conversation.created_by === user?.id || can("communication.manage"));
-  if (add && editable) {
-    const exclude = new Set((conversation.participants ?? []).map((person) => person.id));
-    for (const person of members.data ?? []) exclude.add(person.user_id);
-    if (user) exclude.add(user.id);
-    return <MemberForm id={conversation.id} exclude={[...exclude]} onClose={() => setAdd(false)} />;
-  }
+
+  const exclude = new Set((conversation.participants ?? []).map((person) => person.id));
+  for (const person of members.data ?? []) exclude.add(person.user_id);
+  if (user) exclude.add(user.id);
+
   return (
     <div ref={observeScrollEdges} className="communication-directory-body">
+      {add && editable && (
+        <MemberForm id={conversation.id} exclude={[...exclude]} onClose={() => setAdd(false)} />
+      )}
       {actions.isError && <ErrorState error={actions.error} />}
       {editable && (
         <Button variant="secondary" aria-label={t("addMember")} onClick={() => setAdd(true)}>

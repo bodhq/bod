@@ -38,7 +38,6 @@ export const cs = {
   "workspace.openOriginal": "Zobrazit původní zprávu",
   "workspace.wrongThread": "Vlákno nepatří do této konverzace.",
   "workspace.wrongContext": "Zpráva nepatří do této konverzace.",
-  "workspace.backToConversation": "Zpět do konverzace",
   "workspace.teamBasics": "Základ",
   "workspace.teamReview": "Kontrola",
   "workspace.teamCreateHint": "Vznikne tým s vybranými členy. V dalším kroku přidáte první kanál.",
@@ -150,7 +149,6 @@ export const en = {
   "workspace.openOriginal": "View original message",
   "workspace.wrongThread": "This thread does not belong to this conversation.",
   "workspace.wrongContext": "This message does not belong to this conversation.",
-  "workspace.backToConversation": "Back to conversation",
   "workspace.teamBasics": "Basics",
   "workspace.teamReview": "Review",
   "workspace.teamCreateHint":

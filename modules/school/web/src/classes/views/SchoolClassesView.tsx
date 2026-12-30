@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 import {
-  BackButton,
   ClearFiltersButton,
+  Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -45,16 +45,17 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   );
   return (
     <Stack>
-      {model.selected ? (
-        <>
-          <div>
-            <BackButton label={t("classes.back")} onClick={() => model.setRecord("")} />
-          </div>
+      {model.selected && (
+        <Dialog
+          showCancel
+          open
+          size="workspace"
+          title={rowLabel(model.selected)}
+          onClose={() => model.setRecord("")}
+        >
           <Panel stack>
             <PanelHeader
-              variant="page"
-              title={rowLabel(model.selected)}
-              description={
+              title={
                 model.selected.class_teacher_id
                   ? t("classes.formTeacher", {
                       name:
@@ -93,47 +94,46 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
             initialSearch={model.rosterSearch}
             initialDay={model.matchDay}
           />
-        </>
-      ) : (
-        <ClassDirectoryPanel
-          model={model}
-          filters={filters}
-          actions={
-            <>
-              {backToPlan}
-              <BulkEnrollment />
-            </>
-          }
-        >
-          {model.students?.isError && (
-            <ErrorState error={model.students.error} onRetry={model.students.refetch} />
-          )}
-          {failed ? (
-            <ErrorState
-              error={model.classes.error ?? model.enrollments.error}
-              onRetry={() => {
-                void model.classes.refetch();
-                void model.enrollments.refetch();
-              }}
-            />
-          ) : pending || model.filtered.length ? (
-            <ClassDirectory model={model} pending={pending} />
-          ) : (
-            <EmptyState
-              title={model.search ? t("classes.noMatch") : t("classes.empty")}
-              action={
-                model.search ? (
-                  <ClearFiltersButton onClick={() => model.setSearch("")}>
-                    {t("classes.clearSearch")}
-                  </ClearFiltersButton>
-                ) : undefined
-              }
-            >
-              {!model.search && t("classes.emptyHint")}
-            </EmptyState>
-          )}
-        </ClassDirectoryPanel>
+        </Dialog>
       )}
+      <ClassDirectoryPanel
+        model={model}
+        filters={filters}
+        actions={
+          <>
+            {backToPlan}
+            <BulkEnrollment />
+          </>
+        }
+      >
+        {model.students?.isError && (
+          <ErrorState error={model.students.error} onRetry={model.students.refetch} />
+        )}
+        {failed ? (
+          <ErrorState
+            error={model.classes.error ?? model.enrollments.error}
+            onRetry={() => {
+              void model.classes.refetch();
+              void model.enrollments.refetch();
+            }}
+          />
+        ) : pending || model.filtered.length ? (
+          <ClassDirectory model={model} pending={pending} />
+        ) : (
+          <EmptyState
+            title={model.search ? t("classes.noMatch") : t("classes.empty")}
+            action={
+              model.search ? (
+                <ClearFiltersButton onClick={() => model.setSearch("")}>
+                  {t("classes.clearSearch")}
+                </ClearFiltersButton>
+              ) : undefined
+            }
+          >
+            {!model.search && t("classes.emptyHint")}
+          </EmptyState>
+        )}
+      </ClassDirectoryPanel>
       {model.editor && (
         <RecordDialog
           title={t(model.editor.id ? "classes.edit" : "classes.create")}

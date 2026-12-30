@@ -48,6 +48,7 @@ export function useDirectConversation() {
     session.composeFor = id;
     select(id, {
       pane: "chats",
+      create: "",
       team: "",
       teamView: "",
       inbox: "",

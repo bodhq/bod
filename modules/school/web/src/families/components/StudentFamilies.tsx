@@ -13,6 +13,7 @@ import {
   i18n as moduleI18n,
   NavigationButton,
   NavigationLink,
+  observeScrollEdges,
   Panel,
   PanelHeader,
   RecordRow,
@@ -60,17 +61,17 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
   const accessStudent = users.find((user) => user.id === accessId);
   const pending = directory.isPending || links.isPending;
   const failed = directory.isError || links.isError;
-  if (!failed && !pending && accessStudent && model.canManage)
-    return (
-      <FamilyAccessView
-        student={accessStudent}
-        users={users}
-        parentIds={parentsFor(accessStudent.id).map((link) => String(link.parent_id))}
-        onBack={() => setAccessId("")}
-      />
-    );
+  const accessDialog = !failed && !pending && accessStudent && model.canManage && (
+    <FamilyAccessView
+      student={accessStudent}
+      users={users}
+      parentIds={parentsFor(accessStudent.id).map((link) => String(link.parent_id))}
+      onBack={() => setAccessId("")}
+    />
+  );
   return (
     <Panel stack>
+      {accessDialog}
       <PanelHeader
         title={t("families.title")}
         description={t("families.description")}
@@ -246,6 +247,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
       )}
       {selected && (
         <Dialog
+          showCancel
           open
           title={moduleI18n.t("school:copy.label", {
             value0: t("families.parents"),
@@ -264,32 +266,37 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               value={model.parentSearch}
               onChange={(event) => model.setParentSearch(event.target.value)}
             />
-            {model.parents.map((parent) => (
-              <Checkbox
-                key={parent.id}
-                disabled={
-                  save.isPending || (!parent.is_active && !model.selectedIds.includes(parent.id))
-                }
-                checked={model.selectedIds.includes(parent.id)}
-                onChange={(event) =>
-                  model.setSelectedIds((ids) =>
-                    event.target.checked
-                      ? [...ids, parent.id]
-                      : ids.filter((id) => id !== parent.id),
-                  )
-                }
-                label={
-                  <span>
-                    <span className="block font-medium">{rowLabel(parent)}</span>
-                    <SupportingText as="span" className="block  break-all">
-                      {parent.email ?? parent.username}
-                      {!parent.is_active ? ` (${t("families.inactive")})` : ""}
-                    </SupportingText>
-                  </span>
-                }
-              />
-            ))}
-            {!model.parents.length && <EmptyState title={t("families.noParents")} />}
+            <div
+              ref={observeScrollEdges}
+              className="ui-picker-options max-h-72 space-y-1 overflow-y-auto"
+            >
+              {model.parents.map((parent) => (
+                <Checkbox
+                  key={parent.id}
+                  disabled={
+                    save.isPending || (!parent.is_active && !model.selectedIds.includes(parent.id))
+                  }
+                  checked={model.selectedIds.includes(parent.id)}
+                  onChange={(event) =>
+                    model.setSelectedIds((ids) =>
+                      event.target.checked
+                        ? [...ids, parent.id]
+                        : ids.filter((id) => id !== parent.id),
+                    )
+                  }
+                  label={
+                    <span>
+                      <span className="block font-medium">{rowLabel(parent)}</span>
+                      <SupportingText as="span" className="block break-words">
+                        {parent.email ?? parent.username}
+                        {!parent.is_active ? ` (${t("families.inactive")})` : ""}
+                      </SupportingText>
+                    </span>
+                  }
+                />
+              ))}
+              {!model.parents.length && <p role="status">{t("families.noParents")}</p>}
+            </div>
             {model.dirty &&
               (model.changes.length > 500 ? (
                 <p role="alert">{t("families.limit")}</p>

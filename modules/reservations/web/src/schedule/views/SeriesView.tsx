@@ -5,11 +5,11 @@ import {
   Badge,
   Button,
   DateText,
+  Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
   LoadMore,
-  NavigationButton,
   Panel,
   PanelHeader,
   queryContent,
@@ -30,109 +30,113 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
   const canBook = usePermissions()("reservations.use");
   const [id, select] = useQueryValue("series");
   const [occurrence, edit] = useQueryValue("occurrence");
-  const list = useReservationSeries(!id);
+  const list = useReservationSeries(true);
   const detail = useSeriesDetail(id);
-  const back = (
-    <NavigationButton size="default" onClick={() => select("", { occurrence: "" })}>
-      {t("booking.backToSeries")}
-    </NavigationButton>
+  const close = () => select("", { occurrence: "" });
+  const listPanel = (
+    <Panel stack>
+      <PanelHeader
+        variant="page"
+        title={t("booking.series")}
+        actions={canBook && <Button onClick={book}>{t("booking.createSeries")}</Button>}
+      />
+      <AsyncList
+        state={queryContent(list, (rows) => rows)}
+        onRetry={() => list.refetch()}
+        label={t("booking.series")}
+        empty={<EmptyState title={t("booking.noSeries")} />}
+        getKey={(row) => row.id}
+        className="ui-plain-list"
+      >
+        {(item) =>
+          item.status === "loading" ? (
+            <RecordRow pending />
+          ) : (
+            <SeriesSummary
+              series={item.data}
+              open={() => select(item.data.id, { occurrence: "" })}
+            />
+          )
+        }
+      </AsyncList>
+      <LoadMore {...list.continuation} />
+    </Panel>
   );
-  if (!id)
+  if (!id) return listPanel;
+  if (detail.isPending || detail.isError)
     return (
-      <Panel stack>
-        <PanelHeader
-          variant="page"
-          title={t("booking.series")}
-          actions={canBook && <Button onClick={book}>{t("booking.createSeries")}</Button>}
-        />
-        <AsyncList
-          state={queryContent(list, (rows) => rows)}
-          onRetry={() => list.refetch()}
-          label={t("booking.series")}
-          empty={<EmptyState title={t("booking.noSeries")} />}
-          getKey={(row) => row.id}
-          className="ui-plain-list"
-        >
-          {(item) =>
-            item.status === "loading" ? (
-              <RecordRow pending />
-            ) : (
-              <SeriesSummary
-                series={item.data}
-                open={() => select(item.data.id, { occurrence: "" })}
-              />
-            )
-          }
-        </AsyncList>
-        <LoadMore {...list.continuation} />
-      </Panel>
-    );
-  if (detail.isPending) return <LoadingState layout="list" />;
-  if (detail.isError)
-    return (
-      <Panel stack>
-        {back}
-        <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
-      </Panel>
+      <>
+        {listPanel}
+        <Dialog showCancel open size="wide" title={t("booking.series")} onClose={close}>
+          {detail.isError ? (
+            <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
+          ) : (
+            <LoadingState layout="list" />
+          )}
+        </Dialog>
+      </>
     );
   const series = detail.data;
   const anchor = series.reservations.find(
     (row) => row.id === occurrence && row.status === "active",
   );
-  if (anchor && series.can_manage)
-    return (
-      <SeriesChange
-        key={anchor.id}
-        room={roomIds.has(series.resource_id)}
-        series={series}
-        anchor={anchor}
-        close={() => edit("")}
-      />
-    );
   return (
-    <Panel stack>
-      <PanelHeader variant="page" title={series.resource_name} actions={back} />
-      <ul className="ui-plain-list">
-        {series.reservations.map((row) => (
-          <RecordRow
-            key={row.id}
-            title={
-              <>
-                <DateText value={row.starts_at} includeTime />
-                {" – "}
-                {schoolDay(row.starts_at) === schoolDay(row.ends_at) ? (
-                  timeLabel(row.ends_at)
+    <>
+      {listPanel}
+      <Dialog showCancel open size="wide" title={series.resource_name} onClose={close}>
+        <Panel stack>
+          {anchor && series.can_manage && (
+            <SeriesChange
+              key={anchor.id}
+              room={roomIds.has(series.resource_id)}
+              series={series}
+              anchor={anchor}
+              close={() => edit("")}
+            />
+          )}{" "}
+          <ul className="ui-plain-list">
+            {series.reservations.map((row) => (
+              <RecordRow
+                key={row.id}
+                title={
+                  <>
+                    <DateText value={row.starts_at} includeTime />
+                    {" – "}
+                    {schoolDay(row.starts_at) === schoolDay(row.ends_at) ? (
+                      timeLabel(row.ends_at)
+                    ) : (
+                      <DateText value={row.ends_at} includeTime />
+                    )}
+                  </>
+                }
+                actions={
+                  row.status === "active" &&
+                  series.can_manage && (
+                    <Button variant="secondary" onClick={() => edit(row.id)}>
+                      {t("booking.editOccurrence")}
+                    </Button>
+                  )
+                }
+              >
+                <span>{row.purpose}</span>
+                {row.quantity > 1 && <span>{t("units", { count: row.quantity })}</span>}
+                {row.status === "cancelled" ? (
+                  <Badge kind="status" tone="warning">
+                    {t("cancelled")}
+                  </Badge>
                 ) : (
-                  <DateText value={row.ends_at} includeTime />
+                  !row.availability_verified && (
+                    <Badge kind="status" tone="warning">
+                      {t("unverified")}
+                    </Badge>
+                  )
                 )}
-              </>
-            }
-            actions={
-              row.status === "active" &&
-              series.can_manage && (
-                <Button variant="secondary" onClick={() => edit(row.id)}>
-                  {t("booking.editOccurrence")}
-                </Button>
-              )
-            }
-          >
-            <span>{row.purpose}</span>
-            {row.quantity > 1 && <span>{t("units", { count: row.quantity })}</span>}
-            {row.status === "cancelled" ? (
-              <Badge kind="status" tone="warning">
-                {t("cancelled")}
-              </Badge>
-            ) : (
-              !row.availability_verified && (
-                <Badge kind="status" tone="warning">
-                  {t("unverified")}
-                </Badge>
-              )
-            )}
-          </RecordRow>
-        ))}
-      </ul>
-    </Panel>
+              </RecordRow>
+            ))}
+          </ul>
+        </Panel>
+      </Dialog>
+    </>
   );
 }
 

@@ -293,9 +293,9 @@
     }
 
     /* v nizkem okne se posouva i hlavicka a ucet. okraj panelu zustane bez masky. */
-    @media (forced-colors: none) {
-      .app-shell > .app-sidebar:not(:focus-visible, :has(:focus-visible)) {
-        --sidebar-fade: var(--bod-space-4);
+    @media (forced-colors: none) and (prefers-contrast: no-preference) {
+      :root:not([data-high-contrast="true"]) .app-shell > .app-sidebar {
+        --sidebar-fade: var(--bod-space-6);
 
         &[data-fade-top]::before,
         &[data-fade-bottom]::after {
@@ -305,7 +305,9 @@
           pointer-events: none;
           flex: none;
           block-size: var(--sidebar-fade);
-          background: linear-gradient(var(--surface-navigation), transparent);
+          background: color-mix(in srgb, var(--surface-navigation) 92%, transparent);
+          backdrop-filter: var(--filter-edge);
+          mask-image: linear-gradient(var(--edge-ramp));
         }
 
         &[data-fade-top]::before {

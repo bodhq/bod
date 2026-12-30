@@ -41,4 +41,41 @@ async function attendanceRoster(page, fixture) {
   };
 }
 
-module.exports = { signIn, openPage, attendanceRoster, wcagTags };
+async function roomFinderLayout(page) {
+  const trigger = page.getByRole("button", { name: "Najít volnou učebnu", exact: true });
+  await expect(trigger).toBeVisible();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    await trigger.click();
+    const finder = page.getByRole("dialog", { name: "Najít dostupnou učebnu" });
+    const search = finder.getByRole("searchbox", { name: "Název nebo kód učebny" });
+    await search.fill("D201");
+    const submit = finder.getByRole("button", { name: "Najít učebnu", exact: true });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    const frame = (dialog) =>
+      dialog.evaluate(async (node) => {
+        await new Promise(requestAnimationFrame);
+        await Promise.allSettled(node.getAnimations().map((animation) => animation.finished));
+        return [node.offsetTop, node.offsetHeight, node.offsetWidth];
+      });
+    const initial = await frame(finder);
+    await submit.click();
+    const results = page.getByRole("dialog", { name: "Výsledky hledání" });
+    const adjust = results.getByRole("button", { name: "Upravit hledání" });
+    await expect(adjust).toBeVisible();
+    await expect(adjust).toBeInViewport({ ratio: 1 });
+    const [top, height, resultWidth] = await frame(results);
+    expect(resultWidth).toBe(initial[2]);
+    expect(Math.abs(top * 2 + height - 760)).toBeLessThanOrEqual(2);
+    expect(top).toBeGreaterThan(0);
+    await adjust.click();
+    await expect(search).toHaveValue("D201");
+    await expect.poll(() => frame(finder)).toEqual(initial);
+    await page.keyboard.press("Escape");
+    await expect(finder).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+  await page.setViewportSize({ width: 1440, height: 1050 });
+}
+
+module.exports = { roomFinderLayout, signIn, openPage, attendanceRoster, wcagTags };

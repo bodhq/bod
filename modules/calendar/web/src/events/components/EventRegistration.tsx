@@ -48,12 +48,12 @@ function RegistrationManagement({ event }: { event: EventRead }) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<RegistrationParticipant | null>(null);
   const future = Date.parse(event.starts_at) > Date.now() && event.status !== "cancelled";
-  if (editing && query.isSuccess)
-    return (
-      <RegistrationSettings event={event} settings={query.data} onClose={() => setEditing(false)} />
-    );
+  const overlay = editing && query.isSuccess && (
+    <RegistrationSettings event={event} settings={query.data} onClose={() => setEditing(false)} />
+  );
   return (
     <Panel>
+      {overlay}
       <PanelHeader
         title={t("events.registration")}
         description={t("events.waitingHint")}
@@ -217,6 +217,7 @@ function StudentRegistration({ event, onClose }: { event: EventRead; onClose: ()
   const joined = state.my_status === "registered" || state.my_status === "waiting";
   return (
     <CommandForm
+      presentation="inline"
       key={version}
       recoverable
       title={t("events.registration")}

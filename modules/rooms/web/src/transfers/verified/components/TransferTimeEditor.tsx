@@ -46,7 +46,16 @@ export function TransferTimeEditor(props: EditorProps) {
   const reverse = useDirection(to, props.from.id, !props.batch);
   if (!props.batch && !outgoing.data)
     return (
-      <Dialog open title={t("verified.editTitle")} onClose={props.onClose} showCancel>
+      <Dialog
+        open
+        title={
+          props.targets[0]
+            ? t("plan.routeName", { from: props.from.code, to: props.targets[0].code })
+            : t("verified.editTitle")
+        }
+        onClose={props.onClose}
+        showCancel
+      >
         {outgoing.error ? (
           <ErrorState error={outgoing.error} onRetry={() => outgoing.refetch()} />
         ) : (

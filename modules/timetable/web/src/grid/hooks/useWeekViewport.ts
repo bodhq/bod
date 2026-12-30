@@ -54,6 +54,9 @@ export function useWeekViewport(position: RefObject<WeekPosition | null>, pendin
     const stopTracking = trackAxes(table, row);
     const stop = observeBarHeight(area, header, "--week-heading");
     const measure = () => {
+      const range = area.scrollHeight - area.clientHeight;
+      area.toggleAttribute("data-fade-top", range > 1 && area.scrollTop > 1);
+      area.toggleAttribute("data-fade-bottom", range > 1 && range - area.scrollTop > 1);
       const earlier = area.scrollLeft > 1;
       const later = area.scrollLeft + area.clientWidth < area.scrollWidth - 1;
       setEdges((old) =>
@@ -131,6 +134,8 @@ export function useWeekViewport(position: RefObject<WeekPosition | null>, pendin
       cancelAnimationFrame(initialFrame);
       area.removeEventListener("scroll", scroll);
       observer.disconnect();
+      area.removeAttribute("data-fade-top");
+      area.removeAttribute("data-fade-bottom");
       stopTracking();
       stop();
     };

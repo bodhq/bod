@@ -83,17 +83,13 @@ export function ReservationsView() {
   return (
     <ModuleLayout
       title={t("pageTitle")}
-      contentKey={
-        editing?.id ?? editingResource?.id ?? (create ? "new" : booking !== null ? "booking" : view)
-      }
+      contentKey={view}
       navigation={
-        overview && (
-          <ReservationNavigation
-            view={view}
-            listTitle={listTitle}
-            onChange={(next) => setView(next, { series: "", occurrence: "" })}
-          />
-        )
+        <ReservationNavigation
+          view={view}
+          listTitle={listTitle}
+          onChange={(next) => setView(next, { series: "", occurrence: "" })}
+        />
       }
     >
       {editing ? (
@@ -121,7 +117,8 @@ export function ReservationsView() {
             revealBooking(result);
           }}
         />
-      ) : view === "series" ? (
+      ) : null}
+      {view === "series" ? (
         <SeriesView
           book={() => byTime()}
           roomIds={

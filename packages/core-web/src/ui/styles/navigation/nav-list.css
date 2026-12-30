@@ -5,8 +5,8 @@
   ) {
     scroll-padding-inline: var(--scroll-edge, 0px);
 
-    @media (forced-colors: none) {
-      &:is([data-scroll-start], [data-scroll-end]):not(:has(:focus-visible)) {
+    @media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+      :root:not([data-high-contrast="true"]) &:is([data-scroll-start], [data-scroll-end]):not(:has(:focus-visible)) {
         mask-image: linear-gradient(
           to right,
           transparent,

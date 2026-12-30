@@ -9,6 +9,7 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormNavigation,
   LoadMore,
   Panel,
   PanelHeader,
@@ -30,11 +31,12 @@ import {
   ViewSwitcher,
 } from "@bod/core";
 import { ClipboardCheck, FileText, History, Users } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import { AssignmentConnections } from "../../connections/components/AssignmentConnections";
 import { ClosedDraft, StudentWork } from "../../submissions/components/StudentWork";
 import { SubmissionRoute } from "../../submissions/components/SubmissionRoute";
+import { AssignmentDialog } from "../../workspace/views/AssignmentDialog";
 import { AssignmentEditor, AssignmentStateForm } from "../components/AssignmentEditor";
 import { AssignmentProgressView } from "../components/AssignmentProgress";
 import { AssignmentVersions } from "../components/AssignmentVersions";
@@ -81,7 +83,6 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
   const visibleWork =
     !editable &&
     instructions &&
-    !selected &&
     !editing &&
     assignment.status !== "draft" &&
     can("assignments.read");
@@ -92,8 +93,10 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
     assignment.group_name ?? names.teaching_groups?.[assignment.group_id] ?? t("unknownGroup");
   const subject =
     assignment.subject_name ?? names.subjects?.[assignment.subject_id] ?? t("unknownSubject");
-  if (editing && editable)
-    return editing === "edit" ? (
+  const editor =
+    editing &&
+    editable &&
+    (editing === "edit" ? (
       <AssignmentEditor assignment={assignment} onClose={() => setEditing(null)} />
     ) : (
       <AssignmentStateForm
@@ -101,31 +104,11 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
         decision={editing}
         onClose={() => setEditing(null)}
       />
-    );
-  if (selected)
-    return (
-      <SubmissionRoute
-        assignment={assignment}
-        submissionId={selected}
-        names={names.users ?? {}}
-        editable={editable}
-        review={
-          reviewing
-            ? {
-                next: queue.next
-                  ? () => {
-                      if (queue.next) openSubmission(queue.next);
-                    }
-                  : undefined,
-                count: queue.pending,
-                recipient: queue.current,
-              }
-            : undefined
-        }
-        canReturn={editable && assignment.status === "published"}
-        onClose={() => setSelected("", { attempt: "" })}
-      />
-    );
+    ));
+  const closeSubmission = () => setSelected("", { attempt: "" });
+  // I při přímém odkazu se musí nejdřív otevřít nadřazený dialog zadání.
+  const [ready, setReady] = useState(!selected);
+  useLayoutEffect(() => setReady(true), []);
   const solving = instructions && eligible && submit;
   const closedDraft =
     instructions &&
@@ -134,6 +117,38 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
     can("assignments.submit");
   return (
     <Stack>
+      {editor}
+      {ready && selected && (
+        <FormNavigation>
+          <AssignmentDialog
+            title={assignment.title}
+            contentKey={selected}
+            onClose={closeSubmission}
+          >
+            <SubmissionRoute
+              assignment={assignment}
+              submissionId={selected}
+              names={names.users ?? {}}
+              editable={editable}
+              review={
+                reviewing
+                  ? {
+                      next: queue.next
+                        ? () => {
+                            if (queue.next) openSubmission(queue.next);
+                          }
+                        : undefined,
+                      count: queue.pending,
+                      recipient: queue.current,
+                    }
+                  : undefined
+              }
+              canReturn={editable && assignment.status === "published"}
+              onClose={closeSubmission}
+            />
+          </AssignmentDialog>
+        </FormNavigation>
+      )}
       <ContentColumns layout="paired">
         <Stack>
           <Panel stack>
@@ -281,7 +296,7 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
                   }
                   open={{
                     label: t("open"),
-                    onClick: () => navigate(() => openSubmission(item.data.id)),
+                    onClick: () => openSubmission(item.data.id),
                   }}
                 >
                   <DateText value={item.data.submitted_at} includeTime />

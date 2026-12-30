@@ -12,7 +12,6 @@ import {
   usePageCommands,
   useQueryValue,
   useTranslation,
-  WorkspaceDocument,
 } from "@bod/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { MessagesSquare, Users } from "lucide-react";
@@ -65,7 +64,7 @@ function CommunicationWorkspace() {
     setSubmittedTerm(term);
     setSearchScope("all");
   }
-  const [teamId, setTeam] = useQueryValue("team");
+  const [requestedTeam, setTeam] = useQueryValue("team");
   const [focusMessage, setFocusMessage] = useQueryValue("message");
   const directory = useChannelDirectory();
   const [teamSection] = useQueryValue("teamView");
@@ -74,7 +73,14 @@ function CommunicationWorkspace() {
     "channels",
   );
   const client = useQueryClient();
-  const [selected, select] = useQueryValue("conversation");
+  const [requestedChat, select] = useQueryValue("conversation");
+  const [creation, create] = useQueryValue("create");
+  const [target] = useQueryValue("channelTeam");
+  const [settingsTeam] = useQueryValue("settingsTeam");
+  const teamId = requestedTeam === "new" ? "" : requestedTeam;
+  const selected = ["new", "new-channel"].includes(requestedChat) ? "" : requestedChat;
+  const channelTeam = target || teamId;
+  const closeCreation = () => create("", { channelTeam: "", team: teamId, conversation: selected });
   const saved = paneValue === "saved" && !selected && !searchScope;
   function showSaved() {
     session.lastResult = undefined;
@@ -93,208 +99,237 @@ function CommunicationWorkspace() {
   const acceptConversation = (record: ConversationView) => {
     session.composeFor = record.id;
     client.setQueryData(["communication", "conversation", record.id], record);
-    openConversation(record.id);
+    select(record.id, {
+      create: "",
+      panel: "",
+      message: "",
+      thread: "",
+      search: "",
+      teamView: "",
+      team: "",
+      pane: "chats",
+    });
   };
-  const openTeam = (id: string, conversation = "", section = "") =>
+  const openTeam = (id: string, conversation = "", section = "") => {
+    if (id === "new") return create("team");
+    if (conversation === "new-channel") return create("channel", { channelTeam: id });
+    if (section && !creation && requestedChat !== "new-channel")
+      return setTeam(teamId, { teamView: section, settingsTeam: id });
     setTeam(id, {
+      create: "",
+      channelTeam: "",
       conversation,
       message: "",
       thread: "",
       search: "",
       panel: "",
       teamView: section,
+      settingsTeam: "",
     });
+  };
   const { openMessage } = useMessageNavigation(directory.channels);
   usePageCommands([
     {
       id: "new-chat",
       title: t("newConversation"),
-      run: () =>
-        select("new", {
-          pane: "chats",
-          team: "",
-          teamView: "",
-          thread: "",
-          message: "",
-          panel: "",
-          search: "",
-        }),
+      run: () => create("chat"),
     },
     { id: "saved-messages", title: t("savedMessages"), run: showSaved },
     { id: "find-messages", title: t("searchMessages"), run: () => searchMessages() },
   ]);
-  const detail = useConversation(
-    selected,
-    !!selected && selected !== "new" && selected !== "new-channel",
-  );
+  const detail = useConversation(selected, !!selected);
   const conversation = detail.data;
-  if (pane === "teams" && teamId === "new" && !(searchScope && !conversation))
-    return (
-      <WorkspaceDocument>
-        <TeamForm
-          onClose={() => openTeam("")}
-          onCreated={(team) =>
-            setTeam(team.id, { conversation: "new-channel", message: "", thread: "" })
-          }
-        />
-      </WorkspaceDocument>
-    );
-  if (
+  const empty =
     pane === "teams" &&
     !selected &&
     !searchScope &&
     !teamId &&
     !teamSection &&
     directory.teams.isSuccess &&
-    !directory.teams.data.length
-  )
-    return (
-      <div className="communication-team-start">
-        <section className="communication-home">
-          <Users aria-hidden="true" size={36} />
-          <h2>{t("teams")}</h2>
-          <p>{t("noTeams")}</p>
-          <CreateButton onClick={() => openTeam("new")}>{t("newTeam")}</CreateButton>
-        </section>
-      </div>
-    );
+    !directory.teams.data.length;
   return (
-    <MasterDetail
-      variant="workspace"
-      fill
-      active={saved || !!selected || !!searchScope || (pane === "teams" && !!teamSection)}
-      navigation={
-        pane === "teams" ? (
-          <TeamSidebar
-            directory={directory}
-            activity={new Map(activity.data?.map((item) => [item.id, item]))}
-            onSearch={searchMessages}
-            teamId={teamId}
-            section={teamSection}
-            selected={selected}
-            navigate={openTeam}
-          />
-        ) : (
-          <ConversationDirectory
-            onThread={(conversation, thread) => {
-              const channel = directory.channels.get(conversation);
-              select(conversation, {
-                message: thread,
-                thread,
-                panel: "thread",
-                search: "",
-                pane: channel ? "teams" : "chats",
-                team: channel?.team_id ?? "",
-                teamView: "",
-              });
-            }}
-            onResume={(conversation, thread) => {
-              session.composeFor = draftKey(conversation, thread);
-              select(conversation, {
-                message: "",
-                thread,
-                panel: thread ? "thread" : "",
-                search: "",
-                pane: "chats",
-                team: "",
-                teamView: "",
-              });
-            }}
-            onNotice={openMessage}
-            selected={selected}
-            channels={directory.channels}
-            onOpen={(item) => {
-              client.setQueryData(["communication", "conversation", item.id], item);
-              openConversation(item.id);
-            }}
-            onCreate={() => openConversation("new")}
-            onSearch={searchMessages}
-          />
-        )
-      }
-    >
-      {saved ? (
-        <SavedMessages onClose={showSaved} onOpen={openMessage} />
-      ) : searchScope && !conversation ? (
-        <MessageFinder
-          key={`${searchScope}:${submittedTerm}`}
-          initialQuery={searchScope === "all" ? submittedTerm : ""}
-          scope={searchScope}
-          onClose={() => setSearchScope("")}
-          onOpen={openMessage}
-        />
-      ) : pane === "teams" && selected === "new-channel" && teamId ? (
-        <WorkspaceDocument>
-          <ChannelForm
-            key={teamId}
-            teamId={teamId}
-            onClose={() => openTeam(teamId, "", teamSection)}
-            onCreated={(channel, configure) =>
-              configure
-                ? openTeam(teamId, "", channel.id)
-                : openTeam(teamId, channel.conversation_id)
-            }
-          />
-        </WorkspaceDocument>
-      ) : pane === "teams" && !selected ? (
+    <>
+      {empty ? (
+        <div className="communication-team-start">
+          <section className="communication-home">
+            <Users aria-hidden="true" size={36} />
+            <h2>{t("teams")}</h2>
+            <p>{t("noTeams")}</p>
+            <CreateButton onClick={() => openTeam("new")}>{t("newTeam")}</CreateButton>
+          </section>
+        </div>
+      ) : (
+        <MasterDetail
+          variant="workspace"
+          fill
+          active={saved || !!selected || !!searchScope}
+          navigation={
+            pane === "teams" ? (
+              <TeamSidebar
+                directory={directory}
+                activity={new Map(activity.data?.map((item) => [item.id, item]))}
+                onSearch={searchMessages}
+                teamId={teamId}
+                section={teamSection}
+                selected={selected}
+                navigate={openTeam}
+              />
+            ) : (
+              <ConversationDirectory
+                onThread={(conversation, thread) => {
+                  const channel = directory.channels.get(conversation);
+                  select(conversation, {
+                    message: thread,
+                    thread,
+                    panel: "thread",
+                    search: "",
+                    pane: channel ? "teams" : "chats",
+                    team: channel?.team_id ?? "",
+                    teamView: "",
+                  });
+                }}
+                onResume={(conversation, thread) => {
+                  session.composeFor = draftKey(conversation, thread);
+                  select(conversation, {
+                    message: "",
+                    thread,
+                    panel: thread ? "thread" : "",
+                    search: "",
+                    pane: "chats",
+                    team: "",
+                    teamView: "",
+                  });
+                }}
+                onNotice={openMessage}
+                selected={selected}
+                channels={directory.channels}
+                onOpen={(item) => {
+                  client.setQueryData(["communication", "conversation", item.id], item);
+                  openConversation(item.id);
+                }}
+                onCreate={() => create("chat")}
+                onSearch={searchMessages}
+              />
+            )
+          }
+        >
+          {saved ? (
+            <SavedMessages onClose={showSaved} onOpen={openMessage} />
+          ) : searchScope && !conversation ? (
+            <MessageFinder
+              key={`${searchScope}:${submittedTerm}`}
+              initialQuery={searchScope === "all" ? submittedTerm : ""}
+              scope={searchScope}
+              onClose={() => setSearchScope("")}
+              onOpen={openMessage}
+            />
+          ) : pane === "teams" && !selected ? (
+            <TeamWorkspace
+              section=""
+              teamId={teamId}
+              directory={directory}
+              activity={activity.data ?? []}
+              pending={activity.isLoading}
+              error={activity.error}
+              retry={() => void activity.refetch()}
+              navigate={openTeam}
+            />
+          ) : !selected ? (
+            <Panel scrollable surface="plain" className="communication-welcome">
+              <section className="communication-home">
+                <MessagesSquare aria-hidden="true" size={36} />
+                <h2>{t("chat.startTitle")}</h2>
+                <p>{t("chat.startHint")}</p>
+                <CreateButton onClick={() => create("chat")}>{t("newConversation")}</CreateButton>
+              </section>
+            </Panel>
+          ) : conversation?.kind === "group" && directory.error ? (
+            <ErrorState error={directory.error} onRetry={directory.retry} />
+          ) : conversation?.kind === "group" && directory.pending ? (
+            <Skeleton variant="block" />
+          ) : conversation ? (
+            <ConversationDetail
+              key={conversation.id}
+              conversation={conversation}
+              searchScope={searchScope}
+              initialQuery={searchScope === "all" ? submittedTerm : ""}
+              onSearch={() => setSearchScope(conversation.id)}
+              onOpenMessage={openMessage}
+              channel={directory.channels.get(conversation.id)}
+              focusMessageId={focusMessage}
+              onClearFocus={() => setFocusMessage("")}
+              onClose={() => openConversation("")}
+            />
+          ) : selected && detail.isPending ? (
+            <ConversationSkeleton />
+          ) : (
+            <Panel scrollable surface="plain" className="communication-welcome">
+              {detail.isError ? (
+                <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
+              ) : (
+                <EmptyState
+                  title={t("conversationUnavailable")}
+                  action={
+                    <NavigationButton size="default" onClick={() => openConversation("")}>
+                      {t("backToConversations")}
+                    </NavigationButton>
+                  }
+                />
+              )}
+            </Panel>
+          )}
+        </MasterDetail>
+      )}
+      {pane === "teams" && teamSection && (
         <TeamWorkspace
           section={teamSection}
-          teamId={teamId}
+          teamId={settingsTeam || teamId}
           directory={directory}
           activity={activity.data ?? []}
           pending={activity.isLoading}
           error={activity.error}
           retry={() => void activity.refetch()}
-          navigate={openTeam}
+          navigate={(id, chat, section) =>
+            chat || section
+              ? openTeam(id, chat, section)
+              : setTeam(teamId, { teamView: "", settingsTeam: "" })
+          }
         />
-      ) : !selected ? (
-        <Panel surface="plain" className="communication-welcome">
-          <section className="communication-home">
-            <MessagesSquare aria-hidden="true" size={36} />
-            <h2>{t("chat.startTitle")}</h2>
-            <p>{t("chat.startHint")}</p>
-            <CreateButton onClick={() => openConversation("new")}>
-              {t("newConversation")}
-            </CreateButton>
-          </section>
-        </Panel>
-      ) : selected === "new" ? (
-        <ConversationForm onClose={() => openConversation("")} onCreated={acceptConversation} />
-      ) : conversation?.kind === "group" && directory.error ? (
-        <ErrorState error={directory.error} onRetry={directory.retry} />
-      ) : conversation?.kind === "group" && directory.pending ? (
-        <Skeleton variant="block" />
-      ) : conversation ? (
-        <ConversationDetail
-          key={conversation.id}
-          conversation={conversation}
-          searchScope={searchScope}
-          initialQuery={searchScope === "all" ? submittedTerm : ""}
-          onSearch={() => setSearchScope(conversation.id)}
-          onOpenMessage={openMessage}
-          channel={directory.channels.get(conversation.id)}
-          focusMessageId={focusMessage}
-          onClearFocus={() => setFocusMessage("")}
-          onClose={() => openConversation("")}
-        />
-      ) : selected && detail.isPending ? (
-        <ConversationSkeleton />
-      ) : (
-        <Panel scrollable surface="plain" className="communication-welcome">
-          {detail.isError ? (
-            <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
-          ) : (
-            <EmptyState
-              title={t("conversationUnavailable")}
-              action={
-                <NavigationButton size="default" onClick={() => openConversation("")}>
-                  {t("backToConversations")}
-                </NavigationButton>
-              }
-            />
-          )}
-        </Panel>
       )}
-    </MasterDetail>
+      {pane === "teams" && (creation === "team" || requestedTeam === "new") && (
+        <TeamForm
+          onClose={closeCreation}
+          onCreated={(team) =>
+            setTeam(team.id, {
+              teamView: "",
+              conversation: "",
+              create: "channel",
+              channelTeam: team.id,
+              search: "",
+              thread: "",
+              message: "",
+              panel: "",
+            })
+          }
+        />
+      )}
+      {pane === "teams" &&
+        channelTeam &&
+        (creation === "channel" || requestedChat === "new-channel") && (
+          <ChannelForm
+            key={channelTeam}
+            teamId={channelTeam}
+            onClose={closeCreation}
+            onCreated={(channel, configure) =>
+              configure
+                ? openTeam(channelTeam, "", channel.id)
+                : openTeam(channelTeam, channel.conversation_id)
+            }
+          />
+        )}
+      {(creation === "chat" || requestedChat === "new") && (
+        <ConversationForm onClose={closeCreation} onCreated={acceptConversation} />
+      )}
+    </>
   );
 }

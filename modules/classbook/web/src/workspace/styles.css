@@ -332,11 +332,6 @@
     color: var(--color-text-primary);
   }
 
-  .classbook-back {
-    display: flex;
-    align-items: center;
-  }
-
   .journal-context .ui-progress-meter {
     inline-size: 100%;
   }

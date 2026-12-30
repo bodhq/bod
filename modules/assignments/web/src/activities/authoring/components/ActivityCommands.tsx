@@ -54,6 +54,7 @@ export function PublishActivity({
   const [original] = useState(activity);
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("publish")}
       feedback="published"
@@ -84,6 +85,7 @@ export function StartLive({
   const [options, set] = useState({ leaderboard: false, speed: false });
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("author.startLive")}
       feedback={false}

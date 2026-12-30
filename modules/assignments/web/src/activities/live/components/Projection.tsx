@@ -8,6 +8,7 @@ import {
   Logo,
   NavigationButton,
   ProgressMeter,
+  useScrollEdges,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -46,6 +47,7 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
   const session = student ?? host.session;
   const { id, status, question_index: index } = session;
   const stage = useRef<HTMLDivElement>(null);
+  const stageRef = useScrollEdges(stage);
   const [fullscreen, setFullscreen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [invitePhase, setInvitePhase] = useState("");
@@ -127,7 +129,12 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
     return () => document.removeEventListener("fullscreenchange", update);
   }, []);
   return (
-    <div className="live-stage" ref={stage} data-scene={scene} data-beat={countdown || undefined}>
+    <div
+      className="live-stage"
+      ref={stageRef}
+      data-scene={scene}
+      data-beat={countdown || undefined}
+    >
       <div className="live-light">
         <GlassStack />
       </div>

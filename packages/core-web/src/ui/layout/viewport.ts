@@ -5,7 +5,11 @@ export function viewportInsets(style: CSSStyleDeclaration | undefined, minimum: 
 }
 
 // pri pohybu list safari a klavesnice muze prijit vic udalosti v jednom snimku
-export function observeViewport(measure: () => void, onPageScroll?: (event: Event) => boolean) {
+export function observeViewport(
+  measure: () => void,
+  onPageScroll?: (event: Event) => boolean,
+  elements?: readonly (Element | null)[],
+) {
   const viewport = window.visualViewport;
   let frame = 0;
   const schedule = () => {
@@ -15,6 +19,12 @@ export function observeViewport(measure: () => void, onPageScroll?: (event: Even
       measure();
     });
   };
+  // Spouštěč, nabídka i okno mohou změnit velikost současně. Zápis rozměrů
+  // odložíme mimo cyklus ResizeObserver a sloučíme do jednoho snímku.
+  const observer = elements ? new ResizeObserver(schedule) : undefined;
+  for (const element of elements ?? []) {
+    if (element) observer?.observe(element);
+  }
   const scroll = (event: Event) => {
     if (onPageScroll?.(event)) schedule();
   };
@@ -23,6 +33,7 @@ export function observeViewport(measure: () => void, onPageScroll?: (event: Even
   viewport?.addEventListener("scroll", schedule);
   if (onPageScroll) document.addEventListener("scroll", scroll, true);
   return () => {
+    observer?.disconnect();
     cancelAnimationFrame(frame);
     window.removeEventListener("resize", schedule);
     viewport?.removeEventListener("resize", schedule);

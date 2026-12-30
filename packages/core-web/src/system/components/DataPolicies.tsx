@@ -31,20 +31,20 @@ export function DataPolicies({ canManage }: { canManage: boolean }) {
   const query = useQuery(systemQueries.policies());
   const [selected, select] = useState<PolicyRead | null>(null);
   const status = (query.error as ApiError | null)?.status;
-  if (selected && canManage && status !== 401 && status !== 403)
-    return (
-      <PolicyForm
-        key={selected.dataset}
-        policy={selected}
-        current={query.data?.find((row) => row.dataset === selected.dataset)}
-        error={query.error}
-        refreshing={query.isFetching}
-        reload={() => void query.refetch()}
-        onClose={() => select(null)}
-      />
-    );
+  const overlay = selected && canManage && status !== 401 && status !== 403 && (
+    <PolicyForm
+      key={selected.dataset}
+      policy={selected}
+      current={query.data?.find((row) => row.dataset === selected.dataset)}
+      error={query.error}
+      refreshing={query.isFetching}
+      reload={() => void query.refetch()}
+      onClose={() => select(null)}
+    />
+  );
   return (
     <Panel stack>
+      {overlay}
       <PanelHeader title={t("system.policies")} description={t("system.policiesHint")} />
       {!canManage && <p className="panel-description">{t("system.readOnly")}</p>}
       {query.isPending ? (

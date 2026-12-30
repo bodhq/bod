@@ -46,17 +46,16 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
       row.period_from === grade.period_from &&
       row.period_to === grade.period_to,
   );
-  if (creating && course.data)
-    return (
-      <ReviewForm
-        grade={grade}
-        year={course.data.school_year_id}
-        onClose={() => setCreating(false)}
-      />
-    );
   const start = clampPageOffset(offset, rows.length, 20);
   return (
     <Panel stack>
+      {creating && course.data && (
+        <ReviewForm
+          grade={grade}
+          year={course.data.school_year_id}
+          onClose={() => setCreating(false)}
+        />
+      )}
       <PanelHeader
         title={t("academic.reviews")}
         actions={

@@ -10,6 +10,7 @@ import { MenuChevron } from "../navigation/MenuChevron";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { observeOverlayContent } from "../overlays/overlay-layout";
 import { PopupBounds } from "../overlays/PopupBounds";
+import { observeSurfaceHeight } from "../overlays/surface-height";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 
 // pro datum s popiskem pole, uvnitr hotoveho Field pouzij DatePicker.
@@ -20,6 +21,7 @@ export function DatePickerField({
   compactSummary,
   description,
   error: fieldError,
+  reserveErrors,
   disabled,
   fieldWidth,
   className,
@@ -34,6 +36,7 @@ export function DatePickerField({
   hideFooter = false,
   children,
 }: FieldProps & {
+  reserveErrors?: readonly string[];
   title: string;
   summary: string;
   compactSummary?: string;
@@ -71,6 +74,15 @@ export function DatePickerField({
       ),
     [],
   );
+  const bindPopup = useCallback((node: HTMLDivElement | null) => {
+    popup.current = node;
+    if (!node) return;
+    const stop = observeSurfaceHeight(node);
+    return () => {
+      popup.current = null;
+      stop();
+    };
+  }, []);
   const previousStep = useRef(step);
   useLayoutEffect(() => {
     if (open && step !== previousStep.current && popup.current) {
@@ -86,6 +98,7 @@ export function DatePickerField({
       label={label}
       description={description}
       error={error}
+      reserveErrors={reserveErrors}
       fieldWidth={fieldWidth}
       className={className}
     >
@@ -158,7 +171,7 @@ export function DatePickerField({
                 collisionAvoidance={{ side: "shift", align: "shift" }}
               >
                 <Popover.Popup
-                  ref={popup}
+                  ref={bindPopup}
                   className="ui-panel ui-select-popup ui-date-range-popup"
                   aria-label={title}
                   data-immediate={hideFooter || undefined}

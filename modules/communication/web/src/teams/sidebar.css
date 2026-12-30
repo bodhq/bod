@@ -110,6 +110,7 @@
   scroll-padding: var(--bod-space-2);
 }
 
+.communication-team-members .communication-roster-list,
 .communication-start .communication-roster-list {
   overflow: visible;
   max-block-size: none;

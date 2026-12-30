@@ -7,11 +7,13 @@ export function AssignmentDialog({
   title,
   onClose,
   children,
+  contentKey,
   wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  contentKey?: string;
   wide?: boolean;
 }) {
   const navigate = useFormNavigation();
@@ -19,6 +21,7 @@ export function AssignmentDialog({
     <Dialog
       open
       showCancel
+      contentKey={contentKey}
       size={wide ? "workspace" : "wide"}
       title={title}
       onClose={() => navigate(onClose)}

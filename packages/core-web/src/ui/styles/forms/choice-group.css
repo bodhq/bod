@@ -42,8 +42,7 @@
 
   .ui-choice-group[data-layout="icons"] {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(var(--control-size), 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--control-size)), 1fr));
     --segment-inset: 0px;
     --choice-padding: 0;
   }

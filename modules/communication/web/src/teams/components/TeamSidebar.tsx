@@ -111,7 +111,7 @@ export function TeamSidebar({
             channels={channels}
             activity={activity}
             navigate={(id, conversation, section) => {
-              reveal();
+              if (!section && conversation !== "new-channel") reveal();
               navigate(id, conversation, section);
             }}
             selected={selected}

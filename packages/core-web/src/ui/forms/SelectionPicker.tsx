@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { PickerChoice } from "./ChoicePicker";
 
 import { useState } from "react";
@@ -17,6 +18,7 @@ interface SelectionProps {
   value: string[];
   onChange: (selection: string[]) => void;
   options: PickerChoice[];
+  renderLabel?: (choice: PickerChoice) => ReactNode;
   selectedLabels?: Record<string, string>;
   limit?: number;
   bulk?: boolean;
@@ -31,6 +33,7 @@ export function SelectionPicker({
   value,
   onChange,
   options,
+  renderLabel,
   selectedLabels,
   limit,
   bulk,
@@ -146,7 +149,7 @@ export function SelectionPicker({
             {page.map((row) => (
               <li key={row.value}>
                 <Checkbox
-                  label={row.label}
+                  label={renderLabel?.(row) ?? row.label}
                   checked={checked.has(row.value)}
                   disabled={!checked.has(row.value) && (full || !labels.has(row.value))}
                   onChange={(event) =>

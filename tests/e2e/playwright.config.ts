@@ -55,7 +55,7 @@ export default defineConfig({
             name: "webkit-ui",
             use: { ...devices["Desktop Safari"] },
             testMatch:
-              /\/(visual-workspace|visual-school|visual-pixels|visual-rules|visual-tokens|control-size|record-layout)\.spec\.ts$/,
+              /\/(visual-workspace|visual-school|visual-pixels|visual-rules|visual-tokens|control-size|record-layout|responsive-dialog)\.spec\.ts$/,
           },
         ]
       : []),

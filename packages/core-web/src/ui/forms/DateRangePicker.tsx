@@ -33,6 +33,7 @@ export function DateRangePicker({
   required,
   ...field
 }: FieldProps & {
+  reserveErrors?: readonly string[];
   value: DateRangeValue;
   onChange: (value: DateRangeValue) => void;
   disabled?: boolean;

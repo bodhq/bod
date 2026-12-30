@@ -61,14 +61,44 @@
   }
 
   /* hlavni obsah sdili posuv se zahlavim, proto zjemnime jen hranu pod nim */
-  @media (forced-colors: none) {
-    .app-main[data-fade-top]:not(:has(:focus-visible)) .module-topbar:not(:empty)::after {
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    /* Na stránce bez karet chybí lišta, která běžně nese horní přechod. */
+    :root:not([data-high-contrast="true"])
+      .app-main[data-fade-top]:not(:has(.module-topbar:not(:empty)))::before,
+    :root:not([data-high-contrast="true"]) .app-main[data-fade-bottom]::after {
+      content: "";
+      display: block;
+      position: sticky;
+      block-size: var(--bod-space-6);
+      pointer-events: none;
+      background: var(--theme-surface-0);
+      z-index: 1;
+    }
+
+    :root:not([data-high-contrast="true"])
+      .app-main[data-fade-top]:not(:has(.module-topbar:not(:empty)))::before {
+      top: 0;
+      margin-block-end: calc(-1 * var(--bod-space-6));
+      mask-image: linear-gradient(var(--edge-ramp));
+    }
+
+    :root:not([data-high-contrast="true"]) .app-main[data-fade-bottom]::after {
+      bottom: 0;
+      margin-block-start: calc(-1 * var(--bod-space-6));
+      mask-image: linear-gradient(to top, var(--edge-ramp));
+    }
+
+    :root:not([data-high-contrast="true"])
+      .app-main[data-fade-top]
+      .module-topbar:not(:empty)::after {
       content: "";
       position: absolute;
       inset: 100% 0 auto;
-      height: var(--bod-space-4);
+      height: var(--bod-space-8);
       pointer-events: none;
-      background: linear-gradient(to bottom, var(--theme-surface-0), transparent);
+      background: color-mix(in srgb, var(--theme-surface-0) 92%, transparent);
+      backdrop-filter: var(--filter-edge);
+      mask-image: linear-gradient(var(--edge-ramp));
     }
   }
 

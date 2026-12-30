@@ -194,7 +194,7 @@ export { Textarea } from "./ui/forms/Textarea";
 export { ContentColumns } from "./ui/layout/ContentColumns";
 export { FormGrid } from "./ui/layout/FormGrid";
 export { useContainerMatch } from "./ui/layout/hooks/useContainerMatch";
-export { MasterDetail, WorkspaceDocument, WorkspaceHeader } from "./ui/layout/MasterDetail";
+export { MasterDetail, WorkspaceHeader } from "./ui/layout/MasterDetail";
 export { ModuleLayout, Page, PageHeader } from "./ui/layout/Page";
 export { PaneItem } from "./ui/layout/PaneItem";
 export { ItemTitle, Panel, PanelBoundary, PanelHeader, PanelToolbar } from "./ui/layout/Panel";

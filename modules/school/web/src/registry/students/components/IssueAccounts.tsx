@@ -7,6 +7,7 @@ import {
   Checkbox,
   ChoiceGroup,
   DateText,
+  Dialog,
   ErrorState,
   FormActions,
   FormGrid,
@@ -14,7 +15,6 @@ import {
   LoadingState,
   NavigationButton,
   Panel,
-  PanelHeader,
   RecordRow,
   Select,
   Stack,
@@ -155,193 +155,203 @@ export function IssueAccounts({
   const close = useDiscardChanges(changed && !issue.data, busy, onClose);
   const [detail, setDetail] = useState<AccountIssued>();
   return (
-    <Panel stack>
-      <PanelHeader title={t(reactivate ? "correction.reissue" : "registry.issue")} />
-      <StepProgress
-        label={t("registry.issue")}
-        current={issue.data ? 2 : preview ? 1 : 0}
-        steps={[t("registry.usernames"), t("registry.reviewStep"), t("registry.activation")]}
-        completed={[!!preview, !!issue.data, false]}
-      />
-      {issue.data ? (
-        <>
-          <p role="status">
-            {t(delivery === "handoff" ? "registry.handoffHint" : "registry.sent")}
-          </p>
-          <ul className="ui-plain-list">
-            {issue.data.people.map((row) => {
-              const recipient = recipients.find((item) => item.person_id === row.person_id);
-              return (
-                <RecordRow
-                  key={row.person_id}
-                  title={
-                    recipient ? [recipient.first_name, recipient.last_name].join(" ") : row.username
-                  }
-                  actions={
-                    row.invitation_id && (
-                      <Button variant="secondary" onClick={() => setDetail(row)}>
-                        {t("registry.invitation")}
-                      </Button>
-                    )
-                  }
+    <Dialog
+      showCancel
+      open
+      size="wide"
+      title={t(reactivate ? "correction.reissue" : "registry.issue")}
+      onClose={close}
+      busy={busy}
+    >
+      <Panel stack>
+        <StepProgress
+          label={t("registry.issue")}
+          current={issue.data ? 2 : preview ? 1 : 0}
+          steps={[t("registry.usernames"), t("registry.reviewStep"), t("registry.activation")]}
+          completed={[!!preview, !!issue.data, false]}
+        />
+        {issue.data ? (
+          <>
+            <p role="status">
+              {t(delivery === "handoff" ? "registry.handoffHint" : "registry.sent")}
+            </p>
+            <ul className="ui-plain-list">
+              {issue.data.people.map((row) => {
+                const recipient = recipients.find((item) => item.person_id === row.person_id);
+                return (
+                  <RecordRow
+                    key={row.person_id}
+                    title={
+                      recipient
+                        ? [recipient.first_name, recipient.last_name].join(" ")
+                        : row.username
+                    }
+                    actions={
+                      row.invitation_id && (
+                        <Button variant="secondary" onClick={() => setDetail(row)}>
+                          {t("registry.invitation")}
+                        </Button>
+                      )
+                    }
+                  >
+                    <ValueText>{row.username}</ValueText>
+                    {detail?.person_id === row.person_id && row.invitation_id && (
+                      <Invitation
+                        key={row.invitation_id}
+                        id={row.invitation_id}
+                        onClose={() => setDetail(undefined)}
+                      />
+                    )}
+                  </RecordRow>
+                );
+              })}
+            </ul>
+            <FormActions onSubmit={onClose} submitLabel={t("registry.close")} />
+          </>
+        ) : (
+          <>
+            {reactivate ? null : roles.length > 1 ? (
+              <>
+                <p>{t("people.issueHint")}</p>
+                <Select
+                  searchable
+                  label={t("people.accountRole")}
+                  disabled={busy || !!ready}
+                  value={role}
+                  onValueChange={(value) => {
+                    chooseRole(value);
+                    setChanged(true);
+                    review.reset();
+                    issue.reset();
+                  }}
                 >
-                  <ValueText>{row.username}</ValueText>
-                  {detail?.person_id === row.person_id && row.invitation_id && (
-                    <Invitation
-                      key={row.invitation_id}
-                      id={row.invitation_id}
-                      onClose={() => setDetail(undefined)}
-                    />
-                  )}
-                </RecordRow>
-              );
-            })}
-          </ul>
-          <FormActions onSubmit={onClose} submitLabel={t("registry.close")} />
-        </>
-      ) : (
-        <>
-          {reactivate ? null : roles.length > 1 ? (
-            <>
-              <p>{t("people.issueHint")}</p>
-              <Select
-                searchable
-                label={t("people.accountRole")}
+                  <option value="">{t("people.accountRole")}</option>
+                  {roles.map((code) => (
+                    <option key={code} value={code}>
+                      {roleName(code)}
+                    </option>
+                  ))}
+                </Select>
+              </>
+            ) : role === "student" ? (
+              <p>{t("registry.issueHint")}</p>
+            ) : (
+              role && <p>{t("people.issueAs", { role: roleName(role) })}</p>
+            )}
+            {reactivate ? (
+              <p>{t("correction.activation")}</p>
+            ) : (
+              <ChoiceGroup
+                label={t("registry.delivery")}
+                value={delivery}
                 disabled={busy || !!ready}
-                value={role}
-                onValueChange={(value) => {
-                  chooseRole(value);
+                options={[
+                  { value: "handoff", label: t("registry.handoff") },
+                  { value: "email", label: t("registry.email") },
+                ]}
+                onChange={(value) => {
+                  setDelivery(value);
                   setChanged(true);
                   review.reset();
                   issue.reset();
                 }}
-              >
-                <option value="">{t("people.accountRole")}</option>
-                {roles.map((code) => (
-                  <option key={code} value={code}>
-                    {roleName(code)}
-                  </option>
-                ))}
-              </Select>
-            </>
-          ) : role === "student" ? (
-            <p>{t("registry.issueHint")}</p>
-          ) : (
-            role && <p>{t("people.issueAs", { role: roleName(role) })}</p>
-          )}
-          {reactivate ? (
-            <p>{t("correction.activation")}</p>
-          ) : (
-            <ChoiceGroup
-              label={t("registry.delivery")}
-              value={delivery}
-              disabled={busy || !!ready}
-              options={[
-                { value: "handoff", label: t("registry.handoff") },
-                { value: "email", label: t("registry.email") },
-              ]}
-              onChange={(value) => {
-                setDelivery(value);
-                setChanged(true);
-                review.reset();
+              />
+            )}
+            <FormGrid>
+              {recipients.map((row, index) => {
+                const result = review.data?.rows.get(row.person_id);
+                const conflict = result?.conflicts[0];
+                return (
+                  <Input
+                    key={row.person_id}
+                    label={[row.first_name, row.last_name].join(" ")}
+                    value={names[index] ?? ""}
+                    description={
+                      result?.masked_target
+                        ? t(
+                            result.address_source === "request"
+                              ? "correction.overrideAddress"
+                              : "correction.address",
+                            { address: result.masked_target },
+                          )
+                        : reactivate
+                          ? t("correction.username")
+                          : undefined
+                    }
+                    maxLength={64}
+                    minLength={3}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={busy || !!ready}
+                    required
+                    error={
+                      result && result.existing_account !== reactivate
+                        ? t("registry.already_linked")
+                        : conflict
+                          ? t(conflictKey(conflict))
+                          : undefined
+                    }
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setNames((old) => old.map((entry, i) => (i === index ? value : entry)));
+                      setChanged(true);
+                      verify(false);
+                      review.reset();
+                      issue.reset();
+                    }}
+                  />
+                );
+              })}
+            </FormGrid>
+            {reactivate && ready && (
+              <Checkbox
+                label={t("correction.recipient")}
+                checked={checked}
+                onChange={(event) => verify(event.target.checked)}
+              />
+            )}
+            {ready && <p role="status">{t("registry.issueReady", { count: recipients.length })}</p>}
+            {(issue.error || review.error) && <ErrorState error={issue.error ?? review.error} />}
+            <FormActions
+              onCancel={close}
+              dirty={changed}
+              pending={busy}
+              onBack={
+                ready
+                  ? () => {
+                      verify(false);
+                      review.reset();
+                      issue.reset();
+                    }
+                  : undefined
+              }
+              disabled={
+                (reactivate && !!ready && !checked) ||
+                (!role && !reactivate) ||
+                !names.length ||
+                names.some(
+                  (name) =>
+                    !zAccountChoice.shape.username.safeParse(name.trim().toLowerCase()).success,
+                )
+              }
+              submitLabel={t(
+                ready
+                  ? reactivate
+                    ? "registry.reissueConfirm"
+                    : "registry.issueConfirm"
+                  : "registry.issuePreview",
+              )}
+              onSubmit={() => {
+                if (ready) return issue.mutate();
                 issue.reset();
+                verify(false);
+                review.mutate();
               }}
             />
-          )}
-          <FormGrid>
-            {recipients.map((row, index) => {
-              const result = review.data?.rows.get(row.person_id);
-              const conflict = result?.conflicts[0];
-              return (
-                <Input
-                  key={row.person_id}
-                  label={[row.first_name, row.last_name].join(" ")}
-                  value={names[index] ?? ""}
-                  description={
-                    result?.masked_target
-                      ? t(
-                          result.address_source === "request"
-                            ? "correction.overrideAddress"
-                            : "correction.address",
-                          { address: result.masked_target },
-                        )
-                      : reactivate
-                        ? t("correction.username")
-                        : undefined
-                  }
-                  maxLength={64}
-                  minLength={3}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={busy || !!ready}
-                  required
-                  error={
-                    result && result.existing_account !== reactivate
-                      ? t("registry.already_linked")
-                      : conflict
-                        ? t(conflictKey(conflict))
-                        : undefined
-                  }
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setNames((old) => old.map((entry, i) => (i === index ? value : entry)));
-                    setChanged(true);
-                    verify(false);
-                    review.reset();
-                    issue.reset();
-                  }}
-                />
-              );
-            })}
-          </FormGrid>
-          {reactivate && ready && (
-            <Checkbox
-              label={t("correction.recipient")}
-              checked={checked}
-              onChange={(event) => verify(event.target.checked)}
-            />
-          )}
-          {ready && <p role="status">{t("registry.issueReady", { count: recipients.length })}</p>}
-          {(issue.error || review.error) && <ErrorState error={issue.error ?? review.error} />}
-          <FormActions
-            onCancel={close}
-            dirty={changed}
-            pending={busy}
-            onBack={
-              ready
-                ? () => {
-                    verify(false);
-                    review.reset();
-                    issue.reset();
-                  }
-                : undefined
-            }
-            disabled={
-              (reactivate && !!ready && !checked) ||
-              (!role && !reactivate) ||
-              !names.length ||
-              names.some(
-                (name) =>
-                  !zAccountChoice.shape.username.safeParse(name.trim().toLowerCase()).success,
-              )
-            }
-            submitLabel={t(
-              ready
-                ? reactivate
-                  ? "registry.reissueConfirm"
-                  : "registry.issueConfirm"
-                : "registry.issuePreview",
-            )}
-            onSubmit={() => {
-              if (ready) return issue.mutate();
-              issue.reset();
-              verify(false);
-              review.mutate();
-            }}
-          />
-        </>
-      )}
-    </Panel>
+          </>
+        )}
+      </Panel>
+    </Dialog>
   );
 }
 

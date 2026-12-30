@@ -1,12 +1,10 @@
 import {
   CreateButton,
-  LoadingState,
   ModuleLayout,
   Panel,
   PanelHeader,
   Skeleton,
   usePermissions,
-  useQueryValue,
   useTranslation,
 } from "@bod/core";
 
@@ -34,17 +32,15 @@ export function FormLibraryPlaceholder() {
 export function FormsLoadingView() {
   const { t } = useTranslation("forms");
   const canWrite = usePermissions()("forms.write");
-  const [requested] = useQueryValue("form");
-  const selected = requested === "new" && !canWrite ? "" : requested;
   return (
     <ModuleLayout title={t("pageTitle")}>
       <PanelHeader
         variant="page"
-        title={selected === "new" ? t("newForm") : t("pageTitle")}
-        actions={!selected && canWrite && <CreateButton disabled>{t("newForm")}</CreateButton>}
+        title={t("pageTitle")}
+        actions={canWrite && <CreateButton disabled>{t("newForm")}</CreateButton>}
       />
-      {selected ? <LoadingState layout="detail" /> : <FormLibraryFilters />}
-      {!selected && <FormLibraryPlaceholder />}
+      {<FormLibraryFilters />}
+      {<FormLibraryPlaceholder />}
     </ModuleLayout>
   );
 }

@@ -40,6 +40,7 @@ export function AssignmentEditor({
   }
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("workflow.edit")}
       values={values}
@@ -119,6 +120,7 @@ export function AssignmentStateForm({
   const [expectedRevision] = useState(assignment.revision);
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(decision === "withdraw" ? "workflow.withdraw" : "workflow.archive")}
       values={reason}

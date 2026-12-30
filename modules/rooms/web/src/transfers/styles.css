@@ -41,6 +41,26 @@
     gap: var(--bod-space-3);
   }
 
+  .transfer-setup:has(.school-canvas-shell[data-compact="false"]) {
+    min-block-size: 100%;
+
+    & :is(.transfer-setup-content, .school-plan-editor, .school-plan-map, .school-canvas-shell) {
+      display: flex;
+      flex-direction: column;
+      flex: 1 0 auto;
+    }
+
+    & .school-canvas-viewport {
+      height: auto;
+      flex: 1 0 16rem;
+    }
+
+    & .transfer-setup-nav > :first-child {
+      flex: 1 1 30rem;
+      max-width: 100%;
+    }
+  }
+
   @media (max-width: 767px) {
     .transfer-model-actions {
       margin-left: 0;

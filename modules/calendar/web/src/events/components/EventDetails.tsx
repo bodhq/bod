@@ -8,6 +8,7 @@ import {
   CommandForm,
   DateTimeRangePicker,
   DetailList,
+  Dialog,
   EmptyState,
   FormNavigation,
   IntervalText,
@@ -78,200 +79,204 @@ function EventWorkspace({
       ? "event"
       : requested;
   const navigate = useFormNavigation(impactDirty);
-  if (impactDate && canCheckTeaching && TeachingImpact)
-    return (
-      <TeachingImpact
-        key={impactDate.id}
-        event={{
-          ...event,
-          occurrence_id: impactDate.id,
-          starts_at: impactDate.starts_at,
-          ends_at: impactDate.ends_at,
-          status: impactDate.status === "cancelled" ? "cancelled" : event.status,
-        }}
-        onClose={() => setImpactDate(null)}
-        onDirtyChange={setImpactDirty}
-      />
-    );
-  if (publish && canWrite && event.status === "draft")
-    return <EventPublish event={event} onClose={onClose} />;
-  if (editing && editable)
-    return (
-      <OccurrenceForm
-        event={event}
-        occurrence={editing === "new" ? undefined : editing}
-        onClose={() => setEditing(null)}
-      />
-    );
   return (
-    <Stack>
-      <Panel stack>
-        <PanelHeader
-          variant="page"
-          title={event.title}
-          description={<EventTime event={event} />}
-          actions={
+    <Dialog showCancel open size="wide" title={event.title} onClose={() => navigate(onClose)}>
+      <Stack>
+        <Panel stack>
+          <PanelHeader
+            title={<EventTime event={event} />}
+            actions={
+              <>
+                {editor && canWrite && !event.occurrence_id && (
+                  <Button variant="secondary" onClick={() => navigate(onEdit)}>
+                    {t("edit")}
+                  </Button>
+                )}
+                {canWrite && event.status === "draft" && (
+                  <Button onClick={() => navigate(() => setPublish(true))}>
+                    {t("events.publish")}
+                  </Button>
+                )}
+              </>
+            }
+          />
+          {editable && !canWrite && <p className="panel-description">{t("events.manageOnly")}</p>}
+          <ViewSwitcher
+            label={event.title}
+            items={[
+              { id: "event", title: t("about") },
+              { id: "dates", title: t("events.occurrences") },
+              ...(editable ? [{ id: "registration", title: t("events.registration") }] : []),
+              ...(canCheckTeaching && TeachingImpact
+                ? [{ id: "teaching", title: t("teaching") }]
+                : []),
+            ]}
+            value={section}
+            onChange={(value) => {
+              if (value !== section)
+                navigate(() => {
+                  change(value);
+                  setImpactDirty(false);
+                });
+            }}
+          />
+          {section === "event" && (
             <>
-              <NavigationButton size="default" onClick={() => navigate(onClose)}>
-                {t("events.back")}
-              </NavigationButton>
-              {editor && canWrite && !event.occurrence_id && (
-                <Button variant="secondary" onClick={() => navigate(onEdit)}>
-                  {t("edit")}
-                </Button>
-              )}
-              {canWrite && event.status === "draft" && (
-                <Button onClick={() => navigate(() => setPublish(true))}>
-                  {t("events.publish")}
-                </Button>
-              )}
+              <DetailList
+                items={[
+                  ...(event.location
+                    ? [
+                        {
+                          key: "location",
+                          kind: "location" as const,
+                          label: t("location"),
+                          value: event.location,
+                        },
+                      ]
+                    : []),
+                  {
+                    key: "status",
+                    kind: "label" as const,
+                    label: t("events.status"),
+                    value: <Badge kind="status">{t(event.status)}</Badge>,
+                  },
+                  ...(event.organizer_name
+                    ? [
+                        {
+                          key: "organizer",
+                          kind: "person" as const,
+                          label: t("events.organizer"),
+                          value: event.organizer_name,
+                        },
+                      ]
+                    : []),
+                  ...((event.target_groups ?? []).length
+                    ? [
+                        {
+                          key: "groups",
+                          kind: "group" as const,
+                          label: t("group"),
+                          value: (event.target_groups ?? []).map((group) => group.name).join(", "),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+              {event.description && <TextContent>{event.description}</TextContent>}
+              <RecordAttachments
+                sourceType="school_events"
+                sourceId={event.id}
+                sourceLabel={event.title}
+                editable={canWrite}
+              />
             </>
-          }
-        />
-        {editable && !canWrite && <p className="panel-description">{t("events.manageOnly")}</p>}
-        <ViewSwitcher
-          label={event.title}
-          items={[
-            { id: "event", title: t("about") },
-            { id: "dates", title: t("events.occurrences") },
-            ...(editable ? [{ id: "registration", title: t("events.registration") }] : []),
-            ...(canCheckTeaching && TeachingImpact
-              ? [{ id: "teaching", title: t("teaching") }]
-              : []),
-          ]}
-          value={section}
-          onChange={(value) => {
-            if (value !== section)
-              navigate(() => {
-                change(value);
-                setImpactDirty(false);
-              });
-          }}
-        />
-        {section === "event" && (
+          )}
+        </Panel>
+        {section === "teaching" && canCheckTeaching && TeachingImpact && (
+          <TeachingImpact event={event} onDirtyChange={setImpactDirty} />
+        )}
+        {section === "dates" && (
           <>
-            <DetailList
-              items={[
-                ...(event.location
-                  ? [
-                      {
-                        key: "location",
-                        kind: "location" as const,
-                        label: t("location"),
-                        value: event.location,
-                      },
-                    ]
-                  : []),
-                {
-                  key: "status",
-                  kind: "label" as const,
-                  label: t("events.status"),
-                  value: <Badge kind="status">{t(event.status)}</Badge>,
-                },
-                ...(event.organizer_name
-                  ? [
-                      {
-                        key: "organizer",
-                        kind: "person" as const,
-                        label: t("events.organizer"),
-                        value: event.organizer_name,
-                      },
-                    ]
-                  : []),
-                ...((event.target_groups ?? []).length
-                  ? [
-                      {
-                        key: "groups",
-                        kind: "group" as const,
-                        label: t("group"),
-                        value: (event.target_groups ?? []).map((group) => group.name).join(", "),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-            {event.description && <TextContent>{event.description}</TextContent>}
-            <RecordAttachments
-              sourceType="school_events"
-              sourceId={event.id}
-              sourceLabel={event.title}
-              editable={canWrite}
-            />
+            <Panel>
+              <PanelHeader
+                title={t("events.occurrences")}
+                description={t("events.occurrencesHint")}
+                actions={
+                  editable &&
+                  event.status !== "cancelled" && (
+                    <Button variant="secondary" onClick={() => navigate(() => setEditing("new"))}>
+                      {t("events.addOccurrence")}
+                    </Button>
+                  )
+                }
+              />
+              <AsyncList
+                state={queryContent(occurrences)}
+                onRetry={() => occurrences.refetch()}
+                label={t("events.occurrences")}
+                empty={<EmptyState title={t("events.noOccurrences")} />}
+                getKey={(row) => row.id}
+                className="ui-plain-list"
+              >
+                {(item) =>
+                  item.status === "loading" ? (
+                    <RecordRow pending />
+                  ) : (
+                    <RecordRow
+                      title={
+                        <IntervalText
+                          start={item.data.starts_at}
+                          end={item.data.ends_at}
+                          allDayLabel={event.all_day ? t("allDay") : undefined}
+                        />
+                      }
+                      metadata={t(item.data.status === "scheduled" ? "active" : "cancelled")}
+                      actions={
+                        <>
+                          {canCheckTeaching && TeachingImpact && (
+                            <NavigationButton
+                              size="default"
+                              onClick={() => navigate(() => setImpactDate(item.data))}
+                            >
+                              {t("teaching")}
+                            </NavigationButton>
+                          )}
+                          {editable && Date.parse(item.data.starts_at) > Date.now() && (
+                            <Button
+                              variant="secondary"
+                              onClick={() => navigate(() => setEditing(item.data))}
+                            >
+                              {t("events.editOccurrence")}
+                            </Button>
+                          )}
+                        </>
+                      }
+                    />
+                  )
+                }
+              </AsyncList>
+              <LoadMore {...occurrences.continuation} />
+            </Panel>
+            {editable && <EventSeries event={event} editable={editable} />}
           </>
         )}
-      </Panel>
-      {section === "teaching" && canCheckTeaching && TeachingImpact && (
-        <TeachingImpact event={event} onDirtyChange={setImpactDirty} />
+        {(editable ? section === "registration" : section === "event") && (
+          <EventRegistration event={event} editable={editable} onClose={onClose} />
+        )}
+      </Stack>
+      {impactDate && canCheckTeaching && TeachingImpact && (
+        <Dialog
+          showCancel
+          open
+          size="wide"
+          title={event.title}
+          onClose={() => navigate(() => setImpactDate(null))}
+        >
+          <TeachingImpact
+            key={impactDate.id}
+            event={{
+              ...event,
+              occurrence_id: impactDate.id,
+              starts_at: impactDate.starts_at,
+              ends_at: impactDate.ends_at,
+              status: impactDate.status === "cancelled" ? "cancelled" : event.status,
+            }}
+            onClose={() => setImpactDate(null)}
+            onDirtyChange={setImpactDirty}
+          />
+        </Dialog>
       )}
-      {section === "dates" && (
-        <>
-          <Panel>
-            <PanelHeader
-              title={t("events.occurrences")}
-              description={t("events.occurrencesHint")}
-              actions={
-                editable &&
-                event.status !== "cancelled" && (
-                  <Button variant="secondary" onClick={() => navigate(() => setEditing("new"))}>
-                    {t("events.addOccurrence")}
-                  </Button>
-                )
-              }
-            />
-            <AsyncList
-              state={queryContent(occurrences)}
-              onRetry={() => occurrences.refetch()}
-              label={t("events.occurrences")}
-              empty={<EmptyState title={t("events.noOccurrences")} />}
-              getKey={(row) => row.id}
-              className="ui-plain-list"
-            >
-              {(item) =>
-                item.status === "loading" ? (
-                  <RecordRow pending />
-                ) : (
-                  <RecordRow
-                    title={
-                      <IntervalText
-                        start={item.data.starts_at}
-                        end={item.data.ends_at}
-                        allDayLabel={event.all_day ? t("allDay") : undefined}
-                      />
-                    }
-                    metadata={t(item.data.status === "scheduled" ? "active" : "cancelled")}
-                    actions={
-                      <>
-                        {canCheckTeaching && TeachingImpact && (
-                          <NavigationButton
-                            size="default"
-                            onClick={() => navigate(() => setImpactDate(item.data))}
-                          >
-                            {t("teaching")}
-                          </NavigationButton>
-                        )}
-                        {editable && Date.parse(item.data.starts_at) > Date.now() && (
-                          <Button
-                            variant="secondary"
-                            onClick={() => navigate(() => setEditing(item.data))}
-                          >
-                            {t("events.editOccurrence")}
-                          </Button>
-                        )}
-                      </>
-                    }
-                  />
-                )
-              }
-            </AsyncList>
-            <LoadMore {...occurrences.continuation} />
-          </Panel>
-          {editable && <EventSeries event={event} editable={editable} />}
-        </>
+      {publish && canWrite && event.status === "draft" && (
+        <EventPublish event={event} onClose={() => setPublish(false)} onPublished={onClose} />
       )}
-      {(editable ? section === "registration" : section === "event") && (
-        <EventRegistration event={event} editable={editable} onClose={onClose} />
+      {editing && editable && (
+        <OccurrenceForm
+          event={event}
+          occurrence={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
       )}
-    </Stack>
+    </Dialog>
   );
 }
 

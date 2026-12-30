@@ -21,6 +21,7 @@ import {
   useAuthUser,
   usePermissions,
   useQueryValue,
+  useScrollEdges,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -75,6 +76,7 @@ export function TeacherBook({
   const [entry, setEntry] = useState<Entry | null>(null);
   const [savedFor, setSavedFor] = useState("");
   const book = useRef<HTMLElement>(null);
+  const bookRef = useScrollEdges(book, "horizontal");
   const [, setAssessment] = useQueryValue("assessment");
   const [, select] = useQueryValue("grade");
   const user = useAuthUser();
@@ -271,7 +273,7 @@ export function TeacherBook({
             data-sparse={dates.length <= 2 || undefined}
             aria-label={t("gradebook")}
             className="grading-book"
-            ref={book}
+            ref={bookRef}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: posuvna tabulka musi jit ovladat klavesnici
             tabIndex={0}
             style={{ "--grading-columns": dates.length } as CSSProperties}

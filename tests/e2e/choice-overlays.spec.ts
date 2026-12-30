@@ -452,3 +452,35 @@ test("toast icons follow the status palette independently of the accent", async 
     await expect(notice).toBeHidden();
   }
 });
+
+test("dialog fades follow overflow and respect increased contrast", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.emulateMedia({ reducedMotion: "reduce", contrast: "no-preference" });
+  await page.goto("/app/dev/ui");
+  await page.getByRole("button", { name: "Otevřít náhled" }).click();
+  const dialog = page.locator("dialog[open]");
+  const content = dialog.locator(":scope > .dialog-content");
+  await expect(content).toBeVisible();
+  const blur = () => dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter);
+  await expect.poll(blur).toBe("blur(4px)");
+  await content.evaluate((el) => {
+    const row = document.createElement("div");
+    row.style.height = "160vh";
+    row.style.flexShrink = "0";
+    el.append(row);
+    el.scrollTop = 0;
+  });
+  await expect(content).toHaveAttribute("data-fade-bottom", "");
+  await expect(content).not.toHaveAttribute("data-fade-top", "");
+  await content.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(content).toHaveAttribute("data-fade-top", "");
+  await expect(content).not.toHaveAttribute("data-fade-bottom", "");
+  await page.emulateMedia({ contrast: "more" });
+  await expect.poll(blur).toBe("none");
+  await expect(content).toHaveCSS("mask-image", "none");
+  await content.evaluate((el) => el.lastElementChild?.remove());
+  await expect(content).not.toHaveAttribute("data-fade-top", "");
+  await expect(content).not.toHaveAttribute("data-fade-bottom", "");
+});

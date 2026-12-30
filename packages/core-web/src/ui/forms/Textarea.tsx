@@ -2,6 +2,7 @@ import type { TextareaHTMLAttributes } from "react";
 
 import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef } from "react";
 
+import { updateScrollEdges } from "../navigation/scroll-edges";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement>, FieldProps {
@@ -56,6 +57,26 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   useLayoutEffect(() => {
     resizeRef.current?.();
   }, [autoGrow, props.value]);
+  // Hodnota pole se může změnit i bez změny rozměrů nebo potomků v DOM.
+  useLayoutEffect(() => {
+    const node = control.current;
+    if (!node) return;
+    const update = () => updateScrollEdges(node);
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    node.addEventListener("scroll", update, { passive: true });
+    node.addEventListener("blur", update);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener("scroll", update);
+      node.removeEventListener("blur", update);
+    };
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: programová změna hodnoty nevyvolá input
+  useLayoutEffect(() => {
+    const node = control.current;
+    if (node && node !== document.activeElement) updateScrollEdges(node);
+  }, [props.value]);
   return (
     <Field
       id={fieldId}

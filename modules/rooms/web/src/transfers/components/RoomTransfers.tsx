@@ -26,15 +26,8 @@ import { TransferSetup } from "./TransferSetup";
 
 type SetupMode = "new" | "existing" | null;
 
-export function RoomTransfers({
-  overview,
-  setup,
-  setSetup,
-}: {
-  overview: boolean;
-  setup: SetupMode;
-  setSetup: (mode: SetupMode) => void;
-}) {
+export function RoomTransfers({ overview }: { overview: boolean }) {
+  const [setup, setSetup] = useState<SetupMode>(null);
   useModuleTranslation("rooms");
   const editor = useRoomTransfers();
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
@@ -80,17 +73,6 @@ export function RoomTransfers({
     setStartRoomId(id);
     setSetup(mode);
   };
-  if (setup)
-    return (
-      <TransferSetup
-        key={`${sessionVersion}:${setup}:${setup === "existing" ? model?.id : "new"}`}
-        editor={editor}
-        initial={setup === "existing" ? model : undefined}
-        onClose={() => setSetup(null)}
-        startRoomId={startRoomId}
-        startTarget={startTarget}
-      />
-    );
   return (
     <Panel
       className="ui-stack transfer-studio"
@@ -201,6 +183,16 @@ export function RoomTransfers({
             </p>
           )}
         </>
+      )}
+      {setup && (
+        <TransferSetup
+          key={`${sessionVersion}:${setup}:${setup === "existing" ? model?.id : "new"}`}
+          editor={editor}
+          initial={setup === "existing" ? model : undefined}
+          onClose={() => setSetup(null)}
+          startRoomId={startRoomId}
+          startTarget={startTarget}
+        />
       )}
       {rename && model && (
         <DistanceModelDialog

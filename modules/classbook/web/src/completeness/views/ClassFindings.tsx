@@ -2,7 +2,6 @@ import type { CompletenessIssue } from "@bod/api-client";
 
 import {
   addDays,
-  BackButton,
   ChoiceGroup,
   DataTable,
   DateText,
@@ -46,15 +45,7 @@ function lessonHref(row: CompletenessIssue, canReadSchedule: boolean) {
   return `/app/classbook?${query}`;
 }
 
-export function ClassFindings({
-  classId,
-  period,
-  onBack,
-}: {
-  classId: string;
-  period: Period;
-  onBack: () => void;
-}) {
+export function ClassFindings({ classId, period }: { classId: string; period: Period }) {
   const { t, i18n } = useTranslation("classbook");
   const dates = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "medium",
@@ -96,9 +87,6 @@ export function ClassFindings({
   const morePages = query.continuation.hasMore;
   return (
     <>
-      <div className="classbook-back">
-        <BackButton label={t("desk.classes")} onClick={onBack} />
-      </div>
       {data && (
         <DetailList
           layout="metrics"

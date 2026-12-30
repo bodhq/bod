@@ -4,16 +4,16 @@ import {
   Button,
   Checkbox,
   ChoicePicker,
+  Dialog,
   dateLabel,
   EmptyState,
   ErrorState,
+  FormActions,
   FormGrid,
   Input,
   LoadingState,
   LoadMore,
   NavigationButton,
-  Panel,
-  PanelHeader,
   rowLabel,
   Select,
   Stack,
@@ -21,7 +21,7 @@ import {
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useEquipmentTypes } from "../../equipment/api";
 import { BuildingSelector } from "../../inventory/components/BuildingSelector";
@@ -40,6 +40,7 @@ export function RoomFinder({
 }) {
   const { t } = useTranslation("rooms");
   const { types, locations, building, setBuilding } = model;
+  const formId = useId();
   const equipment = useEquipmentTypes();
   const Booking = useRoomBooking();
   const [v, setFilters] = useState(() => ({
@@ -75,32 +76,31 @@ export function RoomFinder({
       onSaved={() => void query.refetch()}
     >
       {(reserve) => (
-        <Stack>
-          <Panel stack>
-            <PanelHeader
-              variant="page"
-              title={t(scope ? "finder.results" : "finder.title")}
-              description={
-                scope
-                  ? t("finder.period", {
-                      from: dateLabel(scope.starts_at, true),
-                      to: dateLabel(scope.ends_at, true),
-                    })
-                  : t("finder.hint")
-              }
-              actions={
-                <>
-                  {scope && (
-                    <Button variant="secondary" onClick={() => setScope(null)}>
-                      {t("finder.adjust")}
-                    </Button>
-                  )}
-                  <NavigationButton size="default" onClick={onClose}>
-                    {t("detail.back")}
-                  </NavigationButton>
-                </>
-              }
-            />
+        <Dialog
+          open
+          showCancel
+          size="wide"
+          onClose={onClose}
+          cancelLabel={t("detail.back")}
+          contentKey={scope ? "results" : "criteria"}
+          title={t(scope ? "finder.results" : "finder.title")}
+          description={
+            scope
+              ? t("finder.period", {
+                  from: dateLabel(scope.starts_at, true),
+                  to: dateLabel(scope.ends_at, true),
+                })
+              : t("finder.hint")
+          }
+        >
+          <Stack>
+            {scope && (
+              <div className="page-actions">
+                <Button variant="secondary" onClick={() => setScope(null)}>
+                  {t("finder.adjust")}
+                </Button>
+              </div>
+            )}
             {locations.length > 1 && (
               <BuildingSelector
                 locations={locations}
@@ -112,6 +112,7 @@ export function RoomFinder({
             )}
             {!scope && (
               <form
+                id={formId}
                 className="ui-stack"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -134,82 +135,77 @@ export function RoomFinder({
                   }
                 }}
               >
-                <div className="room-finder-criteria">
-                  <Stack>
-                    <RoomPeriod value={v} onChange={(period) => set({ ...v, ...period })} />
-                  </Stack>
-                  <Stack>
-                    <FormGrid layout="filters">
-                      <Input
-                        label={t("finder.search")}
-                        value={v.q}
-                        type="search"
-                        maxLength={100}
-                        onChange={(event) => set({ ...v, q: event.target.value })}
-                      />
-                      <Input
-                        label={t("finder.capacity")}
-                        type="number"
-                        min={1}
-                        max={10000}
-                        step={1}
-                        required
-                        value={v.capacity}
-                        onChange={(event) => set({ ...v, capacity: event.target.value })}
-                      />
-                      <Select
-                        label={t("finder.type")}
-                        value={v.type}
-                        onValueChange={(type) => set({ ...v, type })}
-                      >
-                        <option value="">{t("finder.anyType")}</option>
-                        {types.map((type) => (
-                          <option key={String(type.code)} value={String(type.code)}>
-                            {rowLabel(type)}
-                          </option>
-                        ))}
-                      </Select>
-                    </FormGrid>
-                    {equipment.isError ? (
-                      <ErrorState error={equipment.error} onRetry={equipment.refetch} />
-                    ) : equipment.isPending ? (
-                      <LoadingState layout="inline" />
-                    ) : (
-                      <ChoicePicker
-                        label={t("equipment.title")}
-                        value={v.equipment}
-                        multiple
-                        onChange={(ids) => set({ ...v, equipment: ids })}
-                        options={equipment.data
-                          .filter((type) => type.is_active)
-                          .map((type) => ({ value: type.code, label: type.name }))}
-                      />
-                    )}
-                    {v.equipment.length > 0 && (
-                      <Input
-                        label={t("finder.equipmentQuantity")}
-                        type="number"
-                        min={1}
-                        max={10000}
-                        step={1}
-                        required
-                        value={v.quantity}
-                        onChange={(event) => set({ ...v, quantity: event.target.value })}
-                      />
-                    )}
-                  </Stack>
-                </div>
+                <FormGrid>
+                  <RoomPeriod value={v} onChange={(period) => set({ ...v, ...period })} />
+                  <Input
+                    label={t("finder.search")}
+                    value={v.q}
+                    type="search"
+                    maxLength={100}
+                    onChange={(event) => set({ ...v, q: event.target.value })}
+                  />
+                  <Input
+                    label={t("finder.capacity")}
+                    type="number"
+                    min={1}
+                    max={10000}
+                    step={1}
+                    required
+                    value={v.capacity}
+                    onChange={(event) => set({ ...v, capacity: event.target.value })}
+                  />
+                  <Select
+                    label={t("finder.type")}
+                    value={v.type}
+                    onValueChange={(type) => set({ ...v, type })}
+                  >
+                    <option value="">{t("finder.anyType")}</option>
+                    {types.map((type) => (
+                      <option key={String(type.code)} value={String(type.code)}>
+                        {rowLabel(type)}
+                      </option>
+                    ))}
+                  </Select>
+                </FormGrid>
+                {equipment.isError ? (
+                  <ErrorState error={equipment.error} onRetry={equipment.refetch} />
+                ) : equipment.isPending ? (
+                  <LoadingState layout="inline" />
+                ) : equipment.data.some((type) => type.is_active) || v.equipment.length ? (
+                  <ChoicePicker
+                    label={t("equipment.title")}
+                    value={v.equipment}
+                    multiple
+                    onChange={(ids) => set({ ...v, equipment: ids })}
+                    options={equipment.data
+                      .filter((type) => type.is_active)
+                      .map((type) => ({ value: type.code, label: type.name }))}
+                  />
+                ) : null}
+                {v.equipment.length > 0 && (
+                  <Input
+                    label={t("finder.equipmentQuantity")}
+                    type="number"
+                    min={1}
+                    max={10000}
+                    step={1}
+                    required
+                    value={v.quantity}
+                    onChange={(event) => set({ ...v, quantity: event.target.value })}
+                  />
+                )}
                 <Checkbox
                   label={t("finder.onlyAvailable")}
                   checked={v.available}
                   onChange={(event) => set({ ...v, available: event.target.checked })}
                 />
                 {error != null && <ErrorState error={error} />}
-                <div className="page-actions">
-                  <Button type="submit" isLoading={query.isFetching}>
-                    {t("finder.find")}
-                  </Button>
-                </div>
+                <FormActions
+                  form={formId}
+                  pending={query.isFetching}
+                  submitLabel={t("finder.find")}
+                  onCancel={onClose}
+                />
               </form>
             )}
             {scope && (
@@ -262,11 +258,12 @@ export function RoomFinder({
                 {!building && <LoadMore {...query.continuation} />}
               </>
             )}
-          </Panel>
-          {scope && !!shown.length && !query.isError && (
-            <RoomList model={{ ...model, directory: shown, results, reserve }} />
-          )}
-        </Stack>
+
+            {scope && !!shown.length && !query.isError && (
+              <RoomList model={{ ...model, directory: shown, results, reserve }} />
+            )}
+          </Stack>
+        </Dialog>
       )}
     </Booking>
   );

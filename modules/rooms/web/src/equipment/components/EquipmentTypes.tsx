@@ -23,11 +23,12 @@ export function EquipmentTypes({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("rooms");
   const query = useEquipmentTypes();
   const [editing, setEditing] = useState<EquipmentTypeRead | null | undefined>();
-  if (editing !== undefined)
-    return <EquipmentTypeForm type={editing} onClose={() => setEditing(undefined)} />;
   return (
     <Dialog open title={t("equipment.types")} onClose={onClose} showCancel>
       <Stack>
+        {editing !== undefined && (
+          <EquipmentTypeForm type={editing} onClose={() => setEditing(undefined)} />
+        )}
         <div className="page-actions">
           <Button onClick={() => setEditing(null)}>{t("equipment.newType")}</Button>
         </div>

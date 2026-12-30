@@ -201,8 +201,8 @@
     transition-behavior: allow-discrete;
   }
 
-  .app-dialog[data-presentation="dialog"]:not([data-placement="end"])[data-exiting] {
-    --overlay-offset: translateY(var(--bod-space-1)) scale(0.99);
+  .app-dialog[data-presentation="dialog"]:not([data-placement="end"], .ui-command-palette) {
+    --overlay-offset: none;
   }
 
   .ui-popover,

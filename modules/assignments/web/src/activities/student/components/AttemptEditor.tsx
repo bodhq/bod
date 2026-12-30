@@ -157,6 +157,7 @@ export function AttemptEditor({
   if (submitting)
     return (
       <CommandForm
+        presentation="inline"
         key="review"
         recoverable
         title={t("activity.submitTitle")}
@@ -174,6 +175,7 @@ export function AttemptEditor({
     );
   return (
     <CommandForm
+      presentation="inline"
       key={attempt.revision}
       recoverable
       title={activity.title}

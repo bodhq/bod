@@ -3,10 +3,10 @@ import type { useChannelDirectory } from "../api";
 
 import {
   Avatar,
-  BackButton,
   Badge,
   Button,
   CreateButton,
+  Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -19,7 +19,6 @@ import {
   Stack,
   useConfirm,
   useTranslation,
-  WorkspaceDocument,
   WorkspaceHeader,
 } from "@bod/core";
 import { Archive, ChevronRight, Hash, History, MessagesSquare, Plus, UserCog } from "lucide-react";
@@ -64,82 +63,72 @@ export function TeamWorkspace({
     team?.can_manage && !team.archived_at && channel && (channel.can_manage || channel.archived_at);
   if (section)
     return (
-      <Panel surface="plain" padded={false} className="communication-directory">
-        <WorkspaceHeader
-          title={t(
-            settings
-              ? "teamSettings"
-              : people
-                ? "teamMembers"
-                : section === "owners"
-                  ? "ownersTab"
-                  : section === "history"
-                    ? "accessHistory"
-                    : channel?.archived_at
-                      ? "archivedChannel"
-                      : "channelPermissions",
-          )}
-          leading={
-            <BackButton
-              iconOnly
-              label={t(administration || channel ? "teamSettings" : "backToTeams")}
-              onClick={() => navigate(teamId, "", administration || channel ? "settings" : "")}
-            />
-          }
-          actions={
-            settings && team?.my_role === "owner" ? (
-              <IdentityAction key={team.id} team={team} />
-            ) : editChannel && team && channel ? (
-              <>
-                <IdentityAction key={channel.id} team={team} channel={channel} />
-                <NavigationButton
-                  aria-label={t("teamGoToChannel")}
-                  title={t("teamGoToChannel")}
-                  onClick={() => navigate(teamId, channel.conversation_id)}
-                >
-                  <MessagesSquare size={18} />
-                </NavigationButton>
-              </>
-            ) : null
-          }
-        />
-        <WorkspaceDocument>
-          {settings && team?.my_role === "owner" ? (
-            <TeamSettings
-              key={team.id}
-              team={team}
-              channels={[...directory.channels.values()].filter((row) => row.team_id === teamId)}
-              navigate={navigate}
-            />
-          ) : people && team ? (
-            <TeamMembers key={team.id} team={team} />
-          ) : administration &&
-            team?.my_role === "owner" &&
-            (section === "history" || team.can_manage) ? (
-            <TeamAdministration
-              key={team.id}
-              team={team}
-              channels={[...directory.channels.values()].filter((item) => item.team_id === team.id)}
-              history={section === "history"}
-              onDone={() => navigate(teamId, "", "settings")}
-            />
-          ) : editChannel && channel?.archived_at ? (
-            <PanelHeader
-              variant="page"
-              title={channel.name}
-              description={t("archivedChannelHint")}
-            />
-          ) : channel?.can_manage && team?.can_manage && !team.archived_at ? (
-            <ChannelPermissions key={channel.id} channel={channel} teamName={team.name} />
-          ) : directory.pending ? (
-            <LoadingState layout="detail" />
-          ) : directory.error ? (
-            <ErrorState error={directory.error} onRetry={directory.retry} />
-          ) : (
-            <EmptyState title={t("workspace.channelUnavailable")} />
-          )}
-        </WorkspaceDocument>
-      </Panel>
+      <Dialog
+        showCancel
+        open
+        size="wide"
+        onClose={() => navigate(teamId, "", administration || channel ? "settings" : "")}
+        title={t(
+          settings
+            ? "teamSettings"
+            : people
+              ? "teamMembers"
+              : section === "owners"
+                ? "ownersTab"
+                : section === "history"
+                  ? "accessHistory"
+                  : channel?.archived_at
+                    ? "archivedChannel"
+                    : "channelPermissions",
+        )}
+        headerActions={
+          settings && team?.my_role === "owner" ? (
+            <IdentityAction key={team.id} team={team} />
+          ) : editChannel && team && channel ? (
+            <>
+              <IdentityAction key={channel.id} team={team} channel={channel} />
+              <NavigationButton
+                aria-label={t("teamGoToChannel")}
+                title={t("teamGoToChannel")}
+                onClick={() => navigate(teamId, channel.conversation_id)}
+              >
+                <MessagesSquare size={18} />
+              </NavigationButton>
+            </>
+          ) : null
+        }
+      >
+        {settings && team?.my_role === "owner" ? (
+          <TeamSettings
+            key={team.id}
+            team={team}
+            channels={[...directory.channels.values()].filter((row) => row.team_id === teamId)}
+            navigate={navigate}
+          />
+        ) : people && team ? (
+          <TeamMembers key={team.id} team={team} />
+        ) : administration &&
+          team?.my_role === "owner" &&
+          (section === "history" || team.can_manage) ? (
+          <TeamAdministration
+            key={team.id}
+            team={team}
+            channels={[...directory.channels.values()].filter((item) => item.team_id === team.id)}
+            history={section === "history"}
+            onDone={() => navigate(teamId, "", "settings")}
+          />
+        ) : editChannel && channel?.archived_at ? (
+          <PanelHeader variant="page" title={channel.name} description={t("archivedChannelHint")} />
+        ) : channel?.can_manage && team?.can_manage && !team.archived_at ? (
+          <ChannelPermissions key={channel.id} channel={channel} teamName={team.name} />
+        ) : directory.pending ? (
+          <LoadingState layout="detail" />
+        ) : directory.error ? (
+          <ErrorState error={directory.error} onRetry={directory.retry} />
+        ) : (
+          <EmptyState title={t("workspace.channelUnavailable")} />
+        )}
+      </Dialog>
     );
   const destination = team ?? (teams.length === 1 ? teams[0] : undefined);
   const names = new Map(teams.map((item) => [item.id, item.name]));

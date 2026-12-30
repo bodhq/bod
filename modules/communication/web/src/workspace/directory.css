@@ -85,7 +85,7 @@
 
 .communication-directory-body > .communication-conversations {
   scrollbar-gutter: stable;
-  scroll-padding-block: var(--track-inset);
+  --underlay-inset: var(--bod-space-1);
 }
 
 .communication-context-panel {

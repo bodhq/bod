@@ -74,26 +74,29 @@ export function ActivityDetail({
     edit(null);
     onChanged(value);
   };
-  if (editing === "revise")
-    return <ActivityBuilder previous={activity} onClose={() => edit(null)} onSaved={updated} />;
-  if (editing === "publish")
-    return <PublishActivity activity={activity} onClose={() => edit(null)} onSaved={updated} />;
-  if (editing === "context")
-    return <ActivityContextEditor activity={activity} onClose={() => edit(null)} />;
-  if (editing === "live")
-    return <StartLive activity={activity} onClose={() => edit(null)} onStarted={onLive} />;
-  if (grading)
-    return (
-      <ActivityGradeFlow
-        result={grading.result}
-        name={grading.name}
-        version={activity.id}
-        offset={grading.offset}
-        onClose={() => setGrading(null)}
-      />
-    );
   return (
     <Stack>
+      {grading && (
+        <ActivityGradeFlow
+          result={grading.result}
+          name={grading.name}
+          version={activity.id}
+          offset={grading.offset}
+          onClose={() => setGrading(null)}
+        />
+      )}
+      {editing === "revise" && (
+        <ActivityBuilder previous={activity} onClose={() => edit(null)} onSaved={updated} />
+      )}
+      {editing === "publish" && (
+        <PublishActivity activity={activity} onClose={() => edit(null)} onSaved={updated} />
+      )}
+      {editing === "context" && (
+        <ActivityContextEditor activity={activity} onClose={() => edit(null)} />
+      )}
+      {editing === "live" && (
+        <StartLive activity={activity} onClose={() => edit(null)} onStarted={onLive} />
+      )}
       <Panel stack>
         <PanelHeader
           title={[

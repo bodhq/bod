@@ -16,6 +16,7 @@ import {
   LoadingState,
   MoreRows,
   NavigationLink,
+  observeScrollEdges,
   Panel,
   PanelHeader,
   ProfilePreview,
@@ -398,7 +399,10 @@ export function ClassRoster({
           ) : pool.isPending ? (
             <LoadingState layout="inline" />
           ) : (
-            <div className="max-h-72 space-y-1 overflow-y-auto">
+            <div
+              ref={observeScrollEdges}
+              className="ui-picker-options max-h-72 space-y-1 overflow-y-auto"
+            >
               {candidates.map((user) => (
                 <Checkbox
                   key={user.id}

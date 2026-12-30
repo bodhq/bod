@@ -13,7 +13,15 @@ import { useQuery } from "@tanstack/react-query";
 import { audienceQuery } from "../api";
 import { useEventActions } from "../hooks/useEvents";
 
-export function EventPublish({ event, onClose }: { event: EventRead; onClose: () => void }) {
+export function EventPublish({
+  event,
+  onClose,
+  onPublished,
+}: {
+  event: EventRead;
+  onClose: () => void;
+  onPublished: () => void;
+}) {
   const { t } = useTranslation("calendar");
   const actions = useEventActions();
   const query = useQuery(
@@ -32,6 +40,7 @@ export function EventPublish({ event, onClose }: { event: EventRead; onClose: ()
       submitLabel={t("events.publish")}
       values={event.id}
       onClose={onClose}
+      onSaved={onPublished}
       disabled={!query.isSuccess || query.isFetching || stale || event.status !== "draft"}
       onSubmit={() =>
         actions.publish(event.id, {

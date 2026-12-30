@@ -1,7 +1,6 @@
 import type { ClassificationDraftRead, GradeRead } from "@bod/api-client";
 
 import {
-  BackButton,
   Button,
   Checkbox,
   CommandForm,
@@ -9,6 +8,7 @@ import {
   DataTable,
   DateText,
   DetailSection,
+  Dialog,
   EmptyState,
   ErrorState,
   GroupCheckbox,
@@ -18,6 +18,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Stack,
   Textarea,
   TextContent,
   useTranslation,
@@ -41,44 +42,44 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
       row.period_from === grade.period_from &&
       row.period_to === grade.period_to,
   );
-  if (creating) return <DraftForm grade={grade} onClose={() => setCreating(false)} />;
-  if (selected)
-    return (
-      <Panel stack>
-        <PanelHeader
-          title={t("academic.valueTitle", { value: selected.proposed_value })}
-          actions={
-            <BackButton onClick={() => setSelected(null)} label={t("academic.backDrafts")} />
-          }
-        />
-        <p>{t("academic.draftHint")}</p>
-        <TextContent>{selected.justification}</TextContent>
-        <DetailSection title={t("academic.snapshot")}>
-          <DataTable
-            label={t("academic.sources")}
-            rows={selected.source_grades}
-            getKey={(row) => String(row.id)}
-            columns={[
-              { key: "value", label: t("value"), render: (row) => String(row.value ?? "") },
-              {
-                key: "weight",
-                numeric: true,
-                label: t("weight"),
-                render: (row) => (row.weight == null ? "" : formatWeight(String(row.weight))),
-              },
-              {
-                key: "date",
-                label: t("gradedOn"),
-                render: (row) => <DateText value={String(row.graded_on ?? "")} />,
-              },
-            ]}
-          />
-        </DetailSection>
-      </Panel>
-    );
   const start = clampPageOffset(offset, rows.length, 20);
   return (
     <Panel stack>
+      {creating && <DraftForm grade={grade} onClose={() => setCreating(false)} />}
+      {selected && (
+        <Dialog
+          open
+          title={t("academic.valueTitle", { value: selected.proposed_value })}
+          onClose={() => setSelected(null)}
+        >
+          <Stack>
+            {" "}
+            <p>{t("academic.draftHint")}</p>
+            <TextContent>{selected.justification}</TextContent>
+            <DetailSection title={t("academic.snapshot")}>
+              <DataTable
+                label={t("academic.sources")}
+                rows={selected.source_grades}
+                getKey={(row) => String(row.id)}
+                columns={[
+                  { key: "value", label: t("value"), render: (row) => String(row.value ?? "") },
+                  {
+                    key: "weight",
+                    numeric: true,
+                    label: t("weight"),
+                    render: (row) => (row.weight == null ? "" : formatWeight(String(row.weight))),
+                  },
+                  {
+                    key: "date",
+                    label: t("gradedOn"),
+                    render: (row) => <DateText value={String(row.graded_on ?? "")} />,
+                  },
+                ]}
+              />
+            </DetailSection>
+          </Stack>
+        </Dialog>
+      )}
       <PanelHeader
         title={t("academic.drafts")}
         actions={<Button onClick={() => setCreating(true)}>{t("academic.createDraft")}</Button>}

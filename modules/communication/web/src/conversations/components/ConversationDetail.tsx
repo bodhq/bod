@@ -14,7 +14,7 @@ import {
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, ListTodo, Paperclip, Pin, Settings2, Users, X } from "lucide-react";
+import { ListTodo, Paperclip, Pin, Settings2, Users, X } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { useChatPreferences, useChatSession } from "../../messages/components/ChatSession";
@@ -268,22 +268,10 @@ export function ConversationDetail({
                   </span>
                 )
               }
-              leading={
-                !split && (
-                  <NavigationButton
-                    aria-label={t("workspace.backToConversation")}
-                    onClick={closePanel}
-                  >
-                    <ArrowLeft size={18} />
-                  </NavigationButton>
-                )
-              }
               actions={
-                split && (
-                  <NavigationButton aria-label={t("workspace.closeContext")} onClick={closePanel}>
-                    <X size={18} />
-                  </NavigationButton>
-                )
+                <NavigationButton aria-label={t("workspace.closeContext")} onClick={closePanel}>
+                  <X size={18} />
+                </NavigationButton>
               }
             />
             {section && (

@@ -34,16 +34,18 @@ export function AssignmentConnections({
   const [editing, edit] = useState<"lesson" | "channel" | null>(null);
   const lesson = useQuery(connectionQueries.lesson(assignment.id));
   const channel = useQuery(connectionQueries.channel(assignment.id, can("communication.use")));
-  if (editing === "lesson")
-    return <LessonConnection assignment={assignment} onClose={() => edit(null)} />;
-  if (editing === "channel")
-    return <ChannelConnection assignment={assignment} onClose={() => edit(null)} />;
   const canLink = editable && assignment.status === "draft";
   const showLesson = canLink || !!lesson.data || !!lesson.error;
   const showChannel = can("communication.use") && (canLink || !!channel.data || !!channel.error);
   if (!showLesson && !showChannel) return null;
   return (
     <Panel stack>
+      {editing === "lesson" && (
+        <LessonConnection assignment={assignment} onClose={() => edit(null)} />
+      )}
+      {editing === "channel" && (
+        <ChannelConnection assignment={assignment} onClose={() => edit(null)} />
+      )}
       <PanelHeader
         title={t("connections.title")}
         description={canLink ? t("connections.hint") : undefined}
@@ -113,6 +115,7 @@ function LessonConnection({
   const [selected, select] = useState<ScheduleLesson | null>(null);
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("connections.linkLesson")}
       values={{ selected }}
@@ -158,6 +161,7 @@ function ChannelConnection({
   const [channel, selectChannel] = useState<ChannelRead | null>(null);
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("connections.linkChannel")}
       values={{ channel }}

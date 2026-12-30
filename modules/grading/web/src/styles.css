@@ -95,6 +95,29 @@
   container: gradebook / inline-size;
   min-width: 0;
   overflow-x: auto;
+  scroll-padding-inline-end: var(--bod-space-3);
+}
+
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  :root:not([data-high-contrast="true"]) .grading-book:not(:focus-visible, :has(:focus-visible)) {
+    &[data-scroll-end] {
+      mask-image: linear-gradient(to left, transparent, black var(--bod-space-3));
+    }
+
+    /* Levý přechod začíná až za připnutým jménem a případným průměrem. */
+    @container gradebook (width > 52rem) {
+      &[data-scroll-start]:not([data-averages]) th:first-child:not(:only-child)::after,
+      &[data-scroll-start][data-averages] :is(th, td)[data-numeric]::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 100%;
+        width: var(--bod-space-3);
+        pointer-events: none;
+        background: linear-gradient(to right, var(--color-surface-100), transparent);
+      }
+    }
+  }
 }
 
 @container gradebook (width > 52rem) {

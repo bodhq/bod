@@ -90,7 +90,7 @@ export function DirectoryPane({
           )}
         </form>
         {filters}
-        <div className="communication-conversations" ref={list}>
+        <div data-underlay="" className="communication-conversations" ref={list}>
           {children}
         </div>
       </div>
