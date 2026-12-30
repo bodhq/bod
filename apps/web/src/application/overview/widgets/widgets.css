@@ -12,6 +12,7 @@
     font-variant-numeric: tabular-nums;
   }
   .overview-widget h2 {
+    font-weight: var(--bod-type-bold);
     font-size: var(--bod-type-section);
   }
   .overview-widget-all {
@@ -19,6 +20,7 @@
     gap: var(--content-gap);
   }
 
+  .overview-widget-settings small,
   .overview-widget-all small,
   .overview-widget small {
     color: var(--color-text-secondary);
@@ -44,10 +46,17 @@
     gap: var(--bod-space-1);
     min-width: 0;
   }
-  .overview-widget-item > strong {
+  .overview-widget-item {
+    overflow-wrap: anywhere;
+  }
+  .overview-widget-line > strong {
+    flex-shrink: 0;
+  }
+  .overview-widget .overview-widget-item > strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .overview-widget .ui-plain-list {
     display: grid;
@@ -70,10 +79,23 @@
     }
   }
 
+  .overview-widget-settings,
+  .overview-widget-settings > summary {
+    scroll-margin-block: var(--layout-gap);
+  }
+
   .overview-widget-editor {
     display: grid;
     gap: var(--bod-space-2);
     min-width: 0;
+  }
+
+  .overview-widget-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--group-gap);
   }
 
   .overview-widget-tools {
@@ -82,7 +104,9 @@
   }
 
   .overview-widget-link {
-    display: block;
+    display: grid;
+    align-content: center;
+    min-height: var(--control-size);
     min-width: 0;
     color: var(--color-text-primary);
     text-decoration: none;
@@ -95,5 +119,46 @@
 
   .overview-widget-total > .overview-widget-link {
     flex: 1;
+  }
+}
+
+@layer components {
+  .overview-distribution {
+    display: grid;
+    align-items: center;
+    gap: var(--group-gap);
+  }
+  .overview-distribution[data-mode="ring"] {
+    grid-template-columns: min(32%, 7rem) minmax(0, 1fr);
+  }
+  .overview-ring-wrap {
+    display: grid;
+    place-items: center;
+  }
+  .overview-ring-wrap > * {
+    grid-area: 1 / 1;
+  }
+  .overview-ring {
+    width: 100%;
+    display: block;
+  }
+  .overview-stack-bar {
+    display: flex;
+    height: var(--bod-space-4);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+  .overview-distribution > ul > li {
+    display: grid;
+    align-items: center;
+    gap: var(--related-gap);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .overview-distribution li > span:first-child {
+    width: var(--group-gap);
+    aspect-ratio: 1;
+    border-radius: 50%;
   }
 }

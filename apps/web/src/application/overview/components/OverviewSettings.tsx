@@ -130,7 +130,7 @@ export function OverviewSettings({
         </SettingsBrowser>
         {preferences.failed && <p role="alert">{t("settings.failed")}</p>}
         <DialogActions>
-          <div className="page-actions">
+          <div className="form-actions">
             <Button
               variant="secondary"
               disabled={!preferences.customized}

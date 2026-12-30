@@ -23,9 +23,11 @@ export const sources = {
   unassigned: "school",
   rooms: "rooms",
   large: "rooms",
+  seats: "rooms",
 } as const;
 export type Metric = keyof typeof sources;
-export type Display = "count" | "list" | "bars";
+export const displays = ["count", "list", "bars", "ring", "stacked"] as const;
+export type Display = (typeof displays)[number];
 export interface Widget {
   id: Metric;
   display: Display;
@@ -44,7 +46,7 @@ export function readWidgets(input: unknown): Widget[] | null {
       continue;
     result.push({
       id: item.id,
-      display: item.display === "bars" || item.display === "list" ? item.display : "count",
+      display: displays.find((mode) => mode === item.display) ?? "count",
       wide: item.wide === true,
       days: [7, 14, 30].includes(item.days) ? item.days : undefined,
     });
@@ -117,9 +119,11 @@ export function defaultWidgets(available: Metric[], personal: boolean, teacher: 
       display:
         id === "marks" || id === "events"
           ? "list"
-          : id === "tasks" || id === "bookings"
-            ? "bars"
-            : "count",
+          : id === "bookings"
+            ? "ring"
+            : id === "tasks"
+              ? "stacked"
+              : "count",
       wide: false,
     }));
 }
@@ -136,4 +140,8 @@ export function period(id: Metric) {
   if (["marks", "journal", "unsigned", "absent", "late"].includes(id)) return 30;
   if (["events", "bookings", "mine", "lessons", "changes", "tasks"].includes(id)) return 7;
   return undefined;
+}
+
+export function widgetTitleKey(id: Metric, parent: boolean) {
+  return parent && id === "marks" ? "widget.familyMarks" : (`widget.${id}` as const);
 }

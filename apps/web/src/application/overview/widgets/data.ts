@@ -22,6 +22,7 @@ export type Entry = {
   group: string;
   detail?: string;
   value?: string;
+  quantity?: number;
 };
 type Data = Partial<Record<Metric, Entry[]>>;
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
@@ -272,6 +273,7 @@ export async function widgetData(
         value: String(r.capacity),
       });
       data.rooms = rooms.map(entry);
+      data.seats = rooms.map((room) => ({ ...entry(room), quantity: room.capacity }));
       data.large = rooms.filter((r) => r.capacity >= 30).map(entry);
       break;
     }
@@ -281,6 +283,6 @@ export async function widgetData(
 
 export function buckets(rows: Entry[]) {
   const totals = new Map<string, number>();
-  for (const row of rows) totals.set(row.group, (totals.get(row.group) ?? 0) + 1);
+  for (const row of rows) totals.set(row.group, (totals.get(row.group) ?? 0) + (row.quantity ?? 1));
   return [...totals].sort((a, b) => b[1] - a[1]);
 }

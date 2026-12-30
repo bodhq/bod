@@ -69,3 +69,9 @@ it("moves a widget with its own preferences without mutating role defaults", () 
   expect(moved[1]).toEqual(original[2]);
   expect(moveWidget(moved, "events", -1)).toBe(moved);
 });
+
+it.each(["ring", "stacked"])("retains the %s visualization", (display) => {
+  expect(readWidgets([{ id: "events", display, wide: true, days: 14 }])).toEqual([
+    { id: "events", display, wide: true, days: 14 },
+  ]);
+});

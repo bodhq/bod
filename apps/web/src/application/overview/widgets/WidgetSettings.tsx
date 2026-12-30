@@ -3,31 +3,77 @@ import type { OverviewModel } from "../hooks/useOverview";
 import {
   Button,
   ChoiceGroup,
+  DisclosureSummary,
   NavigationButton,
   Select,
-  SettingRow,
   SwitchField,
   useTranslation,
 } from "@bod/core";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChartBar,
+  ChartBarStacked,
+  ChartPie,
+  Hash,
+  List,
+  Trash2,
+} from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 
-import { type Display, moveWidget, period, sources, type Widget } from "./catalog";
+import {
+  type Display,
+  displays,
+  type Metric,
+  moveWidget,
+  period,
+  sources,
+  type Widget,
+  widgetTitleKey,
+} from "./catalog";
+
+const formats = {
+  count: Hash,
+  list: List,
+  bars: ChartBar,
+  ring: ChartPie,
+  stacked: ChartBarStacked,
+};
 
 export function WidgetSettings({ model }: { model: OverviewModel }) {
   const { t } = useTranslation("overview");
   const { catalog, widgets, preferences } = model;
   const save = (widgets: Widget[]) => preferences.update({ widgets });
+  const picker = useRef<HTMLButtonElement>(null);
+  const rows = useRef(new Map<Metric, HTMLDetailsElement>());
+  const pending = useRef<{ id?: Metric; expand: boolean } | null>(null);
+  function arrange(next: Widget[], id?: Metric, expand = false) {
+    pending.current = { id, expand };
+    save(next);
+  }
+  useLayoutEffect(() => {
+    const target = pending.current;
+    if (!target) return;
+    pending.current = null;
+    const row = target.id && rows.current.get(target.id);
+    if (row && target.expand) row.open = true;
+    const control = row?.querySelector("summary") ?? picker.current;
+    control?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest" });
+    control?.scrollIntoView({ block: "nearest" });
+  });
   const remaining = catalog.filter((id) => !widgets.some((w) => w.id === id));
   return (
     <>
       {remaining.length > 0 && (
         <Select
+          ref={picker}
           label={t("widget.add")}
           value=""
           searchable
           onValueChange={(value) => {
             const id = remaining.find((key) => key === value);
-            if (id) save([...widgets, { id, display: "list", wide: false }]);
+            if (id) arrange([...widgets, { id, display: "list", wide: false }], id, true);
           }}
         >
           <option value="">{t("widget.choose")}</option>
@@ -35,7 +81,7 @@ export function WidgetSettings({ model }: { model: OverviewModel }) {
             <option key={id} value={id}>
               {[
                 model.links.find((item) => item.id === sources[id])?.title,
-                t(`widget.${id}`, { days: period(id) ?? 7 }),
+                t(widgetTitleKey(id, model.parent), { days: period(id) ?? 7 }),
               ].join(" · ")}
             </option>
           ))}
@@ -44,37 +90,65 @@ export function WidgetSettings({ model }: { model: OverviewModel }) {
       {widgets.map(({ id, wide, display, days }, index) => {
         const patch = (change: Partial<Widget>) =>
           save(widgets.map((item) => (item.id === id ? { ...item, ...change } : item)));
-        const title = t(`widget.${id}`, { days: days ?? period(id) ?? 7 });
+        const title = t(widgetTitleKey(id, model.parent), { days: days ?? period(id) ?? 7 });
         return (
-          <SettingRow
+          <details
             key={id}
-            title={title}
-            description={model.links.find((link) => link.id === sources[id])?.title}
+            ref={(node) => {
+              if (node) rows.current.set(id, node);
+              else rows.current.delete(id);
+            }}
+            className="overview-widget-settings"
           >
+            <DisclosureSummary>
+              <span className="overview-widget-item">
+                <strong>{title}</strong>
+                <small>
+                  {[
+                    model.links.find((link) => link.id === sources[id])?.title,
+                    t(`widget.${display}`),
+                    wide && t("widget.wide"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </span>
+            </DisclosureSummary>
             <div className="overview-widget-editor">
               <ChoiceGroup<Display>
-                label={[t("widget.format"), title].join(" · ")}
+                showLabel
+                layout="icons"
+                label={t("widget.format")}
+                optionContext={title}
                 value={display}
                 onChange={(display) => patch({ display })}
-                options={(["count", "list", "bars"] as const).map((value) => ({
-                  value,
-                  label: t(`widget.${value}`),
-                }))}
+                options={displays.map((value) => {
+                  const Icon = formats[value];
+                  return {
+                    value,
+                    label: t(`widget.${value}`),
+                    content: <Icon aria-hidden="true" size={18} />,
+                  };
+                })}
               />
               {period(id) && (
                 <ChoiceGroup
-                  label={[t("widget.period"), title].join(" · ")}
+                  showLabel
+                  layout="icons"
+                  label={t("widget.period")}
+                  optionContext={title}
                   value={String(days ?? period(id))}
                   options={([7, 14, 30] as const).map((days) => ({
                     value: String(days),
                     label: t("widget.days", { days }),
+                    content: String(days),
                   }))}
                   onChange={(value) =>
                     patch({ days: value === "30" ? 30 : value === "14" ? 14 : 7 })
                   }
                 />
               )}
-              <div className="page-actions">
+              <div className="overview-widget-controls">
                 <SwitchField
                   label={t("widget.wide")}
                   checked={wide}
@@ -85,7 +159,7 @@ export function WidgetSettings({ model }: { model: OverviewModel }) {
                     title={t("widget.up")}
                     aria-label={[t("widget.up"), title].join(" · ")}
                     disabled={!index}
-                    onClick={() => save(moveWidget(widgets, id, -1))}
+                    onClick={() => arrange(moveWidget(widgets, id, -1), id)}
                   >
                     <ArrowUp aria-hidden="true" />
                   </NavigationButton>
@@ -93,21 +167,26 @@ export function WidgetSettings({ model }: { model: OverviewModel }) {
                     title={t("widget.down")}
                     aria-label={[t("widget.down"), title].join(" · ")}
                     disabled={index === widgets.length - 1}
-                    onClick={() => save(moveWidget(widgets, id, 1))}
+                    onClick={() => arrange(moveWidget(widgets, id, 1), id)}
                   >
                     <ArrowDown aria-hidden="true" />
                   </NavigationButton>
                   <NavigationButton
                     title={t("widget.remove")}
                     aria-label={[t("widget.remove"), title].join(" · ")}
-                    onClick={() => save(widgets.filter((item) => item.id !== id))}
+                    onClick={() =>
+                      arrange(
+                        widgets.filter((item) => item.id !== id),
+                        widgets[index + 1]?.id ?? widgets[index - 1]?.id,
+                      )
+                    }
                   >
                     <Trash2 aria-hidden="true" />
                   </NavigationButton>
                 </div>
               </div>
             </div>
-          </SettingRow>
+          </details>
         );
       })}
       <SwitchField

@@ -12,6 +12,7 @@ import {
   personIdFor,
   RowActions,
   Skeleton,
+  Stack,
   useAuthStore,
   useAuthUser,
   useExtension,
@@ -22,7 +23,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useModuleLink } from "../../hooks/useModuleLink";
-import { moveWidget, period, sources, type Widget } from "./catalog";
+import { displays, moveWidget, period, sources, type Widget, widgetTitleKey } from "./catalog";
+import { Distribution } from "./Distribution";
 import { buckets, type Entry, feedFor, widgetData } from "./data";
 import "./widgets.css";
 
@@ -42,7 +44,7 @@ export function WidgetGrid({ model, loading }: { model: OverviewModel; loading?:
         const link = model.links.find((item) => item.id === sources[id]);
         if (!link) return null;
         const Icon = link.icon;
-        const title = t(`widget.${id}`, { days: widget.days ?? period(id) ?? 7 });
+        const title = t(widgetTitleKey(id, model.parent), { days: widget.days ?? period(id) ?? 7 });
         const patch = (changes: Partial<Widget>) =>
           save(widgets.map((w) => (w.id === id ? { ...w, ...changes } : w)));
         return (
@@ -61,7 +63,7 @@ export function WidgetGrid({ model, loading }: { model: OverviewModel; loading?:
                 <RowActions
                   label={title}
                   actions={[
-                    ...(["count", "list", "bars"] as const)
+                    ...displays
                       .filter((mode) => mode !== display)
                       .map((mode) => ({
                         label: t(`widget.${mode}`),
@@ -93,7 +95,7 @@ export function WidgetGrid({ model, loading }: { model: OverviewModel; loading?:
             {loading ? (
               <Skeleton variant="value" />
             ) : (
-              <WidgetBody widget={widget} teacher={model.teacher} />
+              <WidgetBody widget={widget} teacher={model.teacher} title={title} />
             )}
           </Panel>
         );
@@ -102,7 +104,15 @@ export function WidgetGrid({ model, loading }: { model: OverviewModel; loading?:
   );
 }
 
-function WidgetBody({ widget, teacher }: { widget: Widget; teacher: boolean }) {
+function WidgetBody({
+  widget,
+  teacher,
+  title,
+}: {
+  widget: Widget;
+  teacher: boolean;
+  title: string;
+}) {
   const { t, i18n } = useTranslation("overview");
   const { day } = useSchoolDay();
   const [all, setAll] = useState(false);
@@ -161,8 +171,9 @@ function WidgetBody({ widget, teacher }: { widget: Widget; teacher: boolean }) {
   if (query.isPending) return <Skeleton variant="value" />;
   if (query.error) return <ErrorState error={query.error} onRetry={query.refetch} />;
   const rows = query.data.data[id] ?? [];
+  const total = rows.reduce((sum, row) => sum + (row.quantity ?? 1), 0);
   const limit = widget.wide ? 6 : 3;
-  const groups = display === "bars" ? buckets(rows) : [];
+  const groups = display === "count" || display === "list" ? [] : buckets(rows);
   const chart = groups.slice(0, 4);
   if (groups.length > 4)
     chart.push([t("widget.others"), groups.slice(4).reduce((sum, [, count]) => sum + count, 0)]);
@@ -171,10 +182,10 @@ function WidgetBody({ widget, teacher }: { widget: Widget; teacher: boolean }) {
       {query.data.partial && <small>{t("widget.partial")}</small>}
       {display === "count" ? (
         <div className="overview-widget-total">
-          <strong>{rows.length}</strong>
+          <strong>{total}</strong>
           {rows[0] ? item(rows[0], true) : <small>{t("widget.empty")}</small>}
         </div>
-      ) : !rows.length ? (
+      ) : !rows.length || (display !== "list" && total === 0) ? (
         <small>{t("widget.empty")}</small>
       ) : display === "list" ? (
         <>
@@ -189,35 +200,34 @@ function WidgetBody({ widget, teacher }: { widget: Widget; teacher: boolean }) {
             </NavigationButton>
           )}
           {all && (
-            <Dialog
-              open
-              showCancel
-              title={t(`widget.${id}`, { days })}
-              onClose={() => setAll(false)}
-            >
-              {query.data.partial && <small>{t("widget.partial")}</small>}
-              <ul className="ui-flat-list overview-widget-all">
-                {rows.map((row) => (
-                  <li key={row.key}>{item(row)}</li>
-                ))}
-              </ul>
+            <Dialog open showCancel title={title} onClose={() => setAll(false)}>
+              <Stack spacing="compact">
+                {query.data.partial && <small>{t("widget.partial")}</small>}
+                <ul className="ui-flat-list overview-widget-all">
+                  {rows.map((row) => (
+                    <li key={row.key}>{item(row)}</li>
+                  ))}
+                </ul>
+              </Stack>
             </Dialog>
           )}
         </>
-      ) : (
+      ) : display === "bars" ? (
         <ul className="ui-plain-list">
-          {chart.map(([label, count]) => (
-            <li key={label} className="overview-widget-bar">
+          {chart.map(([label, count], index) => (
+            <li key={index === 4 ? "remainder" : `group-${label}`} className="overview-widget-bar">
               <div className="overview-widget-line">
                 <span>{label}</span>
                 <strong>
-                  {count} / {rows.length}
+                  {count} / {total}
                 </strong>
               </div>
-              <ProgressMeter label={label} value={count} max={rows.length} />
+              <ProgressMeter label={label} value={count} max={total} />
             </li>
           ))}
         </ul>
+      ) : (
+        <Distribution groups={chart} mode={display} total={total} />
       )}
     </>
   );
