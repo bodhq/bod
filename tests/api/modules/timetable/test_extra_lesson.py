@@ -430,3 +430,96 @@ def test_calendar_extra_lesson_cancel_and_restore(
     assert notices(late_parent) == []
     monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 9, 11))
     assert notices(parent) == []
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_substitution_limits_and_actual_teacher_after_second_change(
+    api, teacher, clients, lesson_setup, monkeypatch
+):
+    from bod_timetable.routes import substitution
+
+    from tests.api.modules.timetable.test_calendar_history import BASE, DAY, teaching
+
+    first, second, excluded = [clients("teacher") for _ in range(3)]
+    subject = lesson_setup["subject"]["id"]
+    qualification = (
+        f"/api/v1/school/teacher-qualifications/{excluded.actor_id}/{subject}"
+    )
+    saved = api.put(
+        qualification,
+        json=dict(
+            command_id=str(uuid4()),
+            expected_revision=api.get(qualification).json()["revision"],
+            status="not_qualified",
+            valid_from=DAY["date_from"],
+            source="Zkušební evidence",
+        ),
+    )
+    assert saved.status_code == 200, saved.text
+    occurrence = post(
+        api,
+        "timetable/lesson-occurrences",
+        dict(
+            timetable_entry_id=lesson_setup["entries"][0]["id"],
+            scheduled_date=DAY["date_from"],
+        ),
+    )
+    payload = dict(lesson_occurrence_id=occurrence["id"], replace="teacher")
+
+    def recommend(**limits):
+        response = api.post(
+            BASE + "substitution-recommendations", json=payload | limits
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def candidates(result):
+        return {r["change"]["replacement_teacher_id"] for r in result["candidates"]}
+
+    limited = recommend(max_evaluations=1)
+    assert limited["evaluated_candidates"] == 1
+    assert (
+        not limited["search_complete"] and limited["stop_reason"] == "evaluation_limit"
+    )
+    with monkeypatch.context() as clock:
+        ticks = iter([0, 0, 5])
+        clock.setattr(substitution, "monotonic", lambda: next(ticks))
+        timed = recommend()
+    assert timed["evaluated_candidates"] == 1
+    assert not timed["search_complete"] and timed["stop_reason"] == "time_limit"
+    assert candidates(timed) == candidates(limited)
+    assert timed["rejection_counts"] == limited["rejection_counts"]
+    for limit in (1, 10):
+        full = recommend(limit=limit)
+        assert full["search_complete"] and full["stop_reason"] is None
+        assert full["evaluated_candidates"] == 3
+        assert full["rejection_counts"] == {"teacher_not_qualified": 1}
+        assert len(full["candidates"]) == min(limit, 2)
+    assert candidates(full) == {str(first.actor_id), str(second.actor_id)}
+    change = post(
+        api,
+        "timetable/lesson-changes",
+        dict(
+            lesson_occurrence_id=occurrence["id"],
+            change_type="modified",
+            replacement_teacher_id=str(first.actor_id),
+        ),
+    )
+    assert teaching(first) == ["current"]
+    assert str(first.actor_id) not in candidates(recommend())
+    changed = api.patch(
+        BASE + "lesson-changes/" + change["id"],
+        json=dict(replacement_teacher_id=str(second.actor_id)),
+    )
+    assert changed.status_code == 200, changed.text
+    after = recommend()
+    assert after["search_complete"] and after["evaluated_candidates"] == 3
+    assert after["rejection_counts"] == {"teacher_not_qualified": 1}
+    assert candidates(after) == {str(teacher.actor_id), str(first.actor_id)}
+    assert teaching(teacher) == teaching(first) == ["replaced"]
+    assert teaching(second) == ["current"]
+    assert teaching(excluded) == []
