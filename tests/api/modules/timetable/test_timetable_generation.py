@@ -143,3 +143,45 @@ def test_compaction_moves_parallel_slots_without_mutating_the_source():
     builder.fixed = []
     state.preferences = [("teacher_time", 1, {})]
     assert _compact_days(state, entries) == before
+
+
+def test_local_search_improves_split_groups_before_global_search(api, engine):
+    from bod_timetable.generation.preview import quality
+    from bod_timetable.generation.schemas import GenerationRequest
+    from bod_timetable.generation.solver import solve
+    from bod_timetable.planning import service
+    from bod_timetable.repository import PlanningSnapshot
+
+    from tests.api.modules.timetable.benchmark_generation import school, uid
+
+    school(engine, api.actor_id, 3, expanded=True)
+    phases = []
+    candidates = []
+    with Session(engine) as db:
+        current = service(db, readonly=True)
+        snapshot = PlanningSnapshot(current.repo)
+        revision = snapshot.revision()
+        request = GenerationRequest(
+            command_id=uuid4(), expected_revision=revision, mode="improve"
+        )
+        # Stop on entry to the next modeling phase. This isolates the verified
+        # heuristic result from wall-clock limits and later CP-SAT decisions.
+        status, best, _, reason = solve(
+            current,
+            snapshot,
+            uid("version"),
+            request,
+            progress=lambda _: "local_search" in phases and phases[-1] == "modeling",
+            on_solution=lambda result, _: candidates.append(result),
+            on_phase=lambda phase, _: phases.append(phase),
+        )
+        assert snapshot.revision() == revision
+    assert status == reason == "cancelled"
+    assert len(candidates) == 2 and best is candidates[-1]
+    assert best.complete and best.placed_periods == best.required_periods == 132
+    assert not any(issue.severity == "error" for issue in best.issues)
+    before, after = (quality(r.issues) for r in candidates)
+    assert after.soft_penalty < before.soft_penalty
+    assert after.gap_penalty < before.gap_penalty
+    assert after.late_end_penalty <= before.late_end_penalty
+    assert after.room_transfer_pairs <= before.room_transfer_pairs

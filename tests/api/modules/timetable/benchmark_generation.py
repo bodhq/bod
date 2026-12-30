@@ -279,8 +279,11 @@ def school(engine, actor, count, *, expanded=False):
         save(loads)
         save(entries)
         db.commit()
-    schema = engine.get_execution_options()["schema_translate_map"][None]
-    engine.url = engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
+    schema = engine.get_execution_options().get("schema_translate_map", {}).get(None)
+    if schema:
+        engine.url = engine.url.update_query_dict(
+            {"options": f"-csearch_path={schema}"}
+        )
     return f"{BASE}/timetable-versions/{uid('version')}"
 
 
