@@ -317,13 +317,13 @@ def persist_changes(
         if row["lesson_occurrence_id"] in selected_ids
     ]
     result = []
-    written = []
+    written: list[tuple[dict[str, Any] | None, dict[str, Any] | None]] = []
     for data, old in validated:
         if data is None:
             assert old is not None
-            previous = current.repo.entity(LessonChanges, {"id": old["id"]})
-            changes_service.audit(fresh, previous, "deleted", old)
-            current.repo.remove(previous)
+            removed = current.repo.entity(LessonChanges, {"id": old["id"]})
+            changes_service.audit(fresh, removed, "deleted", old)
+            current.repo.remove(removed)
             current.repo.flush()
             written.append((None, old))
             continue
