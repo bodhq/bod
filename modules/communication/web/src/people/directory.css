@@ -81,7 +81,7 @@
 
 .communication-people-list .ui-profile-preview,
 .communication-member .ui-profile-preview {
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
 }
 
 .communication-person-row .ui-avatar,
@@ -97,7 +97,7 @@
 
 .communication-search-result .ui-selection-content {
   align-items: start;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
 }
 
 .communication-search-result .communication-conversation-copy {

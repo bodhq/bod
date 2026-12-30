@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { Button } from "./Button";
 
 // pro vytvoreni zaznamu na miste, pro samostatnou stranku pouzij ButtonLink.
-// jedina akce v uzkem zahlavi muze skryt text, pristupny nazev zustava na tlacitku
+// akce vedle pole v uzke liste muze skryt text, pristupny nazev zustava na tlacitku
 export function CreateButton({
   children,
   icon: Icon = Plus,

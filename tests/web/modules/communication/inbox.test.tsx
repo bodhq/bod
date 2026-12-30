@@ -59,6 +59,23 @@ it("opens the selected thread in its original conversation", async () => {
     expect.objectContaining({ query: { scope: "all", limit: 30 } }),
   );
 });
+it("keeps the thread filter mounted when the result set changes", async () => {
+  request.mockResolvedValue({ items: [], next_cursor: null });
+  view(<ThreadInbox open={vi.fn()} />);
+  fireEvent.click(screen.getByLabelText("Moje vlákna"));
+  await screen.findByText("V tomto výběru nejsou žádná vlákna");
+  const filters = screen.getByRole("radiogroup");
+  expect(filters.getAttribute("data-variant")).toBe("filter");
+  fireEvent.click(screen.getByRole("radio", { name: "Sledovaná" }));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      "GET",
+      "/api/v1/communication/threads",
+      expect.objectContaining({ query: { scope: "following", limit: 30 } }),
+    ),
+  );
+  expect(screen.getByRole("radiogroup")).toBe(filters);
+});
 it("shows server totals even when one recipient is loaded", async () => {
   request.mockResolvedValue({
     total: 71,

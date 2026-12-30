@@ -69,7 +69,7 @@
       content: "";
       display: block;
       position: sticky;
-      block-size: var(--bod-space-6);
+      block-size: var(--edge-span);
       pointer-events: none;
       background: var(--theme-surface-0);
       z-index: 1;
@@ -78,13 +78,13 @@
     :root:not([data-high-contrast="true"])
       .app-main[data-fade-top]:not(:has(.module-topbar:not(:empty)))::before {
       top: 0;
-      margin-block-end: calc(-1 * var(--bod-space-6));
+      margin-block-end: calc(-1 * var(--edge-span));
       mask-image: linear-gradient(var(--edge-ramp));
     }
 
     :root:not([data-high-contrast="true"]) .app-main[data-fade-bottom]::after {
       bottom: 0;
-      margin-block-start: calc(-1 * var(--bod-space-6));
+      margin-block-start: calc(-1 * var(--edge-span));
       mask-image: linear-gradient(to top, var(--edge-ramp));
     }
 
@@ -94,7 +94,7 @@
       content: "";
       position: absolute;
       inset: 100% 0 auto;
-      height: var(--bod-space-8);
+      height: var(--edge-span);
       pointer-events: none;
       background: color-mix(in srgb, var(--theme-surface-0) 92%, transparent);
       backdrop-filter: var(--filter-edge);

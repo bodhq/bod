@@ -25,6 +25,14 @@
           z-index: 1;
           background: transparent;
         }
+        & > .dialog-header::after {
+          --edge-direction: to bottom;
+          inset-block: 0 calc(-1 * var(--bod-space-10));
+        }
+        & > :where(.dialog-footer)::before {
+          --edge-direction: to top;
+          inset-block: calc(-1 * var(--bod-space-10)) 0;
+        }
         &:has(> .dialog-content[data-fade-top]) > .dialog-header::after,
         & > .dialog-content[data-fade-bottom] + .dialog-footer::before {
           content: "";
@@ -37,14 +45,14 @@
             var(--surface-elevated) calc(100% - var(--bod-space-10)),
             var(--surface-floating)
           );
-          backdrop-filter: var(--filter-edge);
+          /* Filtr na stejné vrstvě jako maska v Chromiu ostře ořízne obsah. */
           mask-image: linear-gradient(
             var(--edge-direction),
-            black calc(100% - var(--bod-space-12)),
+            black calc(100% - var(--edge-span)),
             rgb(0 0 0 / 96%) calc(100% - var(--bod-space-10)),
-            rgb(0 0 0 / 76%) calc(100% - var(--bod-space-8)),
+            var(--edge-high) calc(100% - 0.75 * var(--edge-span)),
             rgb(0 0 0 / 50%) calc(100% - var(--bod-space-6)),
-            rgb(0 0 0 / 24%) calc(100% - var(--bod-space-4)),
+            var(--edge-low) calc(100% - 0.25 * var(--edge-span)),
             rgb(0 0 0 / 4%) calc(100% - var(--bod-space-2)),
             transparent
           );
@@ -54,20 +62,12 @@
           padding: 0;
           height: 0;
         }
-        & > .dialog-header::after {
-          --edge-direction: to bottom;
-          inset-block: 0 calc(-1 * var(--bod-space-10));
-        }
-        & > .dialog-footer::before {
-          --edge-direction: to top;
-          inset-block: calc(-1 * var(--bod-space-10)) 0;
-        }
       }
 
       /* Jen vnitřní seznam zajíždí pod nástroje. Obrys panelu zůstává ostrý. */
       :is(.app-sidebar, :has(> [data-underlay])) {
         position: relative;
-        & > :is(.nav-list:not(.sidebar-overview), [data-underlay]) {
+        & > [data-underlay] {
           --inset: var(--underlay-inset, 0px);
           margin-block: calc(-1 * var(--under-start, 0px)) calc(-1 * var(--under-end, 0px));
           padding-block: calc(var(--under-start, 0px) + var(--inset))
@@ -77,7 +77,25 @@
           position: relative;
           z-index: 0;
         }
-        & > :not(.nav-list:not(.sidebar-overview), [data-underlay]) {
+        &
+          > :not(
+            .nav-list:not(.sidebar-overview),
+            .app-sidebar-mobile > .sidebar-overview,
+            [data-underlay]
+          ) {
+          z-index: 1;
+        }
+      }
+
+      @media (height < 28rem) {
+        .mobile-navigation:has(> .app-sidebar[data-fade-bottom])::before {
+          content: "";
+          position: absolute;
+          inset: auto var(--drawer-padding) 0;
+          height: min(var(--edge-span), 10dvh);
+          background: var(--surface-navigation);
+          mask-image: linear-gradient(to top, var(--edge-ramp));
+          pointer-events: none;
           z-index: 1;
         }
       }
@@ -88,7 +106,7 @@
           content: "";
           position: absolute;
           inset: 100% 0 auto;
-          block-size: var(--bod-space-6);
+          block-size: min(var(--edge-span), 10dvh);
           pointer-events: none;
           background: var(--surface-navigation);
           mask-image: linear-gradient(var(--edge-ramp));
@@ -117,7 +135,7 @@
         --scroll-fixed-start: var(--scroll-heading-height, 0px);
         --fade-top: 0px;
         --fade-bottom: 0px;
-        --fade-depth: min(var(--bod-space-6), 15%);
+        --fade-depth: min(var(--edge-span), 15%);
         --edge-start: var(--scroll-fixed-start);
         --edge-end: 100%;
         /* Plný rámeček tvoří rozdíl border-box a padding-box. */
@@ -126,12 +144,12 @@
           black var(--scroll-fixed-start),
           transparent var(--scroll-fixed-start),
           transparent var(--edge-start),
-          rgb(0 0 0 / 16%) calc(var(--edge-start) + 0.25 * var(--fade-top)),
-          rgb(0 0 0 / 84%) calc(var(--edge-start) + 0.75 * var(--fade-top)),
+          var(--edge-low) calc(var(--edge-start) + 0.25 * var(--fade-top)),
+          var(--edge-high) calc(var(--edge-start) + 0.75 * var(--fade-top)),
           black calc(var(--edge-start) + var(--fade-top)),
           black calc(var(--edge-end) - var(--fade-bottom)),
-          rgb(0 0 0 / 84%) calc(var(--edge-end) - 0.75 * var(--fade-bottom)),
-          rgb(0 0 0 / 16%) calc(var(--edge-end) - 0.25 * var(--fade-bottom)),
+          var(--edge-high) calc(var(--edge-end) - 0.75 * var(--fade-bottom)),
+          var(--edge-low) calc(var(--edge-end) - 0.25 * var(--fade-bottom)),
           transparent var(--edge-end)
         );
 
@@ -149,9 +167,16 @@
           mask-composite: add, exclude, add;
         }
 
-        &:is(.app-sidebar > .nav-list:not(.sidebar-overview), [data-underlay]) {
+        &:is(.app-shell > .app-sidebar > .nav-list:not(.sidebar-overview)) {
+          /* Přechod patří obsahu, jezdec zůstává čitelný i v krajních polohách. */
+          mask-image:
+            var(--fade-mask),
+            linear-gradient(to left, black var(--scroll-inset), transparent var(--scroll-inset));
+        }
+
+        &[data-underlay] {
           --fade-depth: min(
-            var(--bod-space-10),
+            var(--edge-span),
             25% -
             var(--under-start, 0px) /
             4 -
@@ -174,7 +199,7 @@
               pointer-events: none;
               position: absolute;
               inset: 100% 0 auto;
-              block-size: var(--bod-space-8);
+              block-size: min(var(--edge-span), 6dvh);
               background: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
               backdrop-filter: var(--filter-edge);
               mask-image: linear-gradient(var(--edge-ramp));

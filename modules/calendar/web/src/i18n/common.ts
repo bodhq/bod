@@ -21,6 +21,7 @@ export const cs = {
   "enrollmentImpact.title": "Události po přesunu žáků",
   "enrollmentImpact.hint":
     "Události dotčené změnou cílových skupin. Kontrola používá základní termíny událostí; samostatné změny opakovaných výskytů zde nejsou prověřené.",
+  agendaHint: "Vyberte den v kalendáři nebo zobrazte události za celé období.",
   agenda: "Program školy",
   edit: "Upravit",
   empty: "Zatím zde nejsou žádné záznamy",
@@ -65,6 +66,7 @@ export const en = {
   "enrollmentImpact.title": "Events after student transfers",
   "enrollmentImpact.hint":
     "Events affected by changes to target groups. This checks base event dates; individual recurring occurrence changes are not verified here.",
+  agendaHint: "Select a day on the calendar or see events for a date range.",
   agenda: "School agenda",
   edit: "Edit",
   empty: "No records yet",

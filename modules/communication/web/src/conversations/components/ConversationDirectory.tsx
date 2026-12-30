@@ -146,21 +146,19 @@ export function ConversationDirectory({
       maxLength={200}
       onSearch={drafts ? undefined : onSearch}
       list={container}
-      actions={
-        <>
-          <ThreadInbox open={onThread} />
-          <Button
-            size="icon"
-            data-pane-focus=""
-            aria-pressed={selected === "new"}
-            data-pane-trigger=""
-            aria-label={t("newConversation")}
-            title={t("newConversation")}
-            onClick={onCreate}
-          >
-            <SquarePen size={18} />
-          </Button>
-        </>
+      actions={<ThreadInbox open={onThread} />}
+      create={
+        <Button
+          size="icon"
+          data-pane-focus=""
+          aria-pressed={selected === "new"}
+          data-pane-trigger=""
+          aria-label={t("newConversation")}
+          title={t("newConversation")}
+          onClick={onCreate}
+        >
+          <SquarePen size={18} />
+        </Button>
       }
     >
       {drafts ? (

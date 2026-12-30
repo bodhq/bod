@@ -39,7 +39,7 @@
 
 .communication-channel-heading [data-disclosure] {
   min-block-size: var(--control-size);
-  padding: 0 var(--choice-inset);
+  padding: 0 var(--chat-row-inset, var(--choice-inset));
   gap: var(--track-inset);
 }
 

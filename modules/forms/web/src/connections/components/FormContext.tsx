@@ -29,6 +29,7 @@ export function FormContext({ form, onEdit }: { form: FormVersionRead; onEdit: (
   const canLink =
     form.can_manage && form.status === "draft" && (can("forms.write") || can("forms.manage"));
   if (!form.can_manage && !can("forms.read")) return null;
+  if (!context.data && !context.error && !(canLink && available)) return null;
   return (
     <Panel>
       <PanelHeader title={t("context.title")} description={t("context.hint")} />

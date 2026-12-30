@@ -18,14 +18,14 @@
 
 /* Akce a otevření mají oddělené cíle a společný podklad. */
 .communication-conversations [data-chat-row] > .ui-selection[data-variant="list"] {
-  --choice-padding: var(--bod-space-3) var(--bod-space-2);
+  --choice-padding: var(--bod-space-3) var(--chat-row-inset, var(--bod-space-2));
   min-inline-size: 0;
 }
 
 .communication-conversations .ui-selection-list > [data-chat-row] > .ui-selection[data-variant="list"] > .communication-conversation {
   background: transparent;
   box-shadow: none;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   text-align: start;
 }
 
@@ -82,8 +82,8 @@
   display: flex;
   align-items: center;
   min-block-size: calc(var(--control-size) + 2 * var(--bod-space-3));
-  padding-inline: var(--bod-space-2);
-  gap: var(--bod-space-3);
+  padding-inline: var(--chat-row-inset, var(--bod-space-2));
+  gap: var(--group-gap);
 }
 
 .communication-pending-row .ui-skeleton:first-child:not([data-variant="avatar"]) {
@@ -162,7 +162,7 @@
 .communication-result-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--bod-space-1) var(--bod-space-3);
+  gap: var(--bod-space-1) var(--group-gap);
 }
 
 .communication-conversation-heading strong,
@@ -245,8 +245,7 @@
 }
 
 .communication-group-faces + .ui-count-indicator {
-  inset-inline-start: calc(-1 * var(--bod-space-1));
-  inset-inline-end: auto;
+  inset-inline: calc(-1 * var(--bod-space-1)) auto;
 }
 
 /* Na dotyku je nabídka vždy viditelná. Myš a klávesnice sdílí místo s avatarem. */
@@ -258,7 +257,7 @@
 
   [data-chat-row] > .communication-row-menu {
     justify-self: start;
-    margin-inline: var(--bod-space-2) 0;
+    margin-inline: var(--chat-row-inset, var(--bod-space-2)) 0;
     z-index: 1;
     opacity: 0;
     pointer-events: none;

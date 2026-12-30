@@ -1,15 +1,26 @@
 import type { ResourceDefinition } from "@bod/core";
+import type { ReactNode } from "react";
 
 import { Dialog, ResourceManager, useQueryValue, useTranslation } from "@bod/core";
 
 import { ExcuseDetails } from "./ExcuseDetails";
 
-export function ExcuseRecords({ resource }: { resource: ResourceDefinition }) {
+export function ExcuseRecords({
+  resource,
+  filters,
+}: {
+  resource: ResourceDefinition;
+  filters?: ReactNode;
+}) {
   const { t } = useTranslation("classbook");
   const [detail, setDetail] = useQueryValue("request");
   return (
     <>
-      <ResourceManager resource={resource} onOpen={(row) => setDetail(String(row.id))} />
+      <ResourceManager
+        filters={filters}
+        resource={resource}
+        onOpen={(row) => setDetail(String(row.id))}
+      />
       <Dialog
         open={!!detail}
         onClose={() => setDetail("")}

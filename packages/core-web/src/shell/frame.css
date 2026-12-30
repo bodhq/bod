@@ -7,12 +7,9 @@
 
 @layer components {
   .app-shell {
-    --shell-inset: var(--bod-space-2);
     --shell-cluster-gap: var(--group-gap);
     --sidebar-copy-size: calc(var(--bod-layout-sidebar) - var(--bod-layout-sidebar-collapsed));
     --sidebar-icon-size: var(--icon-control);
-    --sidebar-gutter: calc((var(--bod-layout-sidebar-collapsed) - var(--bod-layout-touch)) / 2);
-    --sidebar-icon-padding: calc((var(--bod-layout-touch) - var(--sidebar-icon-size)) / 2);
     --sidebar-avatar-padding: calc((var(--bod-layout-touch) - var(--bod-space-8)) / 2);
     --sidebar-row: var(--control-size);
     --sidebar-end-row: max(var(--bod-space-12), var(--sidebar-row));
@@ -102,12 +99,6 @@
 
     .shell-placeholder .sidebar-toggle svg path:last-child {
       transform: scaleX(-1);
-    }
-
-    .shell-placeholder .sidebar-user {
-      --sidebar-account-top: calc(var(--bod-layout-touch) + var(--nav-gap));
-      --sidebar-account-reserve: 0px;
-      --sidebar-bell-offset: calc(-100% - var(--nav-gap) - var(--sidebar-end-row) / 2);
     }
   }
 }

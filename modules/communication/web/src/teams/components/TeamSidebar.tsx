@@ -73,20 +73,18 @@ export function TeamSidebar({
       onSearch={onSearch}
       ready={query.trim() === term}
       list={container}
-      actions={
-        <>
-          <TeamSuccession />
-          <Button
-            size="icon"
-            data-pane-trigger=""
-            aria-label={t("newTeam")}
-            title={t("newTeam")}
-            aria-pressed={teamId === "new"}
-            onClick={() => navigate("new")}
-          >
-            <Plus size={18} />
-          </Button>
-        </>
+      actions={<TeamSuccession />}
+      create={
+        <Button
+          size="icon"
+          data-pane-trigger=""
+          aria-label={t("newTeam")}
+          title={t("newTeam")}
+          aria-pressed={teamId === "new"}
+          onClick={() => navigate("new")}
+        >
+          <Plus size={18} />
+        </Button>
       }
     >
       {directory.error && <ErrorState error={directory.error} onRetry={directory.retry} />}

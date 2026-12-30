@@ -174,9 +174,9 @@ export default function GalleryView() {
           ) : section === "surfaces" ? (
             <ContentColumns layout="paired">
               <Panel surface="card" stack>
-                <PanelHeader title={t("long")} description={t("groupHint")} actions={show} />
+                <PanelHeader title={t("long")} description={t("groupHint")} />
                 <GalleryClock />
-                {selection}
+                <PanelToolbar actions={show}>{selection}</PanelToolbar>
               </Panel>
               <Panel stack>
                 <PanelHeader title={t("long")} description={t("groupHint")} />

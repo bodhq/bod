@@ -14,7 +14,10 @@ export function Logo({
   const maskId = useId();
   const label = moduleI18n.t(inline ? "core:copy.bod" : "core:copy.bodLogo");
   return (
-    <Tooltip label={label}>
+    <Tooltip
+      label={label}
+      disabled={props["aria-hidden"] === "true" || props["aria-hidden"] === true}
+    >
       <svg
         width="270"
         height="160"

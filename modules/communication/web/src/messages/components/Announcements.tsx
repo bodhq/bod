@@ -12,6 +12,7 @@ import {
   LoadingState,
   LoadMore,
   NavigationButton,
+  observeScrollEdges,
   SelectionButton,
   SelectionList,
   Stack,
@@ -132,76 +133,85 @@ export function MessageAcknowledgement({
       )}
       {show && own && (
         <Dialog open title={t("notice.receipts")} showCancel onClose={() => setShow(false)}>
-          <ChoiceGroup
-            label={t("notice.receipts")}
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "pages", label: t("byPage") },
-              { value: "pending", label: t("pendingFirst") },
-            ]}
-          />
-          {paged ? (
-            pages.isPending ? (
-              <LoadingState layout="list" />
-            ) : !first ? (
-              <ErrorState error={pages.error} onRetry={pages.refetch} />
-            ) : !first.total ? (
-              <EmptyState title={t("notice.none")} />
-            ) : (
-              <Stack>
-                <strong>{t("notice.count", { count: first.confirmed, total: first.total })}</strong>
-                <ul className="ui-plain-list ui-stack">
-                  {recipients.map((row) => (
-                    <li key={row.user_id}>
-                      <strong>{row.display_label}</strong>{" "}
-                      {row.confirmed_at ? (
-                        <DateText value={row.confirmed_at} includeTime />
-                      ) : (
-                        t("notice.waiting")
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <LoadMore
-                  loaded={recipients.length}
-                  hasMore={pages.hasNextPage}
-                  pending={pages.isFetching}
-                  failed={pages.isFetchNextPageError}
-                  onLoad={() => void pages.fetchNextPage({ cancelRefetch: false })}
-                />
-              </Stack>
-            )
-          ) : receipts.isPending ? (
-            <LoadingState layout="list" />
-          ) : receipts.isError ? (
-            <ErrorState error={receipts.error} onRetry={receipts.refetch} />
-          ) : !entries.length ? (
-            <EmptyState title={t("notice.none")} />
-          ) : (
-            <Stack>
-              <strong>
-                {t("notice.count", {
-                  count: entries.filter(([, date]) => date).length,
-                  total: entries.length,
-                })}
-              </strong>
-              <ul className="ui-plain-list ui-stack">
-                {entries
-                  .sort((a, b) => Number(!!a[1]) - Number(!!b[1]))
-                  .map(([id, date]) => (
-                    <li key={id}>
-                      <strong>
-                        {people.get(id)?.display_label ??
-                          people.get(id)?.name ??
-                          t("unknownPerson")}
-                      </strong>{" "}
-                      {date ? <DateText value={date} includeTime /> : t("notice.waiting")}
-                    </li>
-                  ))}
-              </ul>
-            </Stack>
-          )}
+          <Stack spacing="compact">
+            <ChoiceGroup
+              variant="filter"
+              layout="wrap"
+              stretch
+              label={t("notice.receipts")}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "pages", label: t("byPage") },
+                { value: "pending", label: t("pendingFirst") },
+              ]}
+            />
+            <div key={mode} ref={observeScrollEdges} className="communication-filter-results">
+              {paged ? (
+                pages.isPending ? (
+                  <LoadingState layout="list" />
+                ) : !first ? (
+                  <ErrorState error={pages.error} onRetry={pages.refetch} />
+                ) : !first.total ? (
+                  <EmptyState title={t("notice.none")} />
+                ) : (
+                  <Stack>
+                    <strong>
+                      {t("notice.count", { count: first.confirmed, total: first.total })}
+                    </strong>
+                    <ul className="ui-plain-list ui-stack">
+                      {recipients.map((row) => (
+                        <li key={row.user_id}>
+                          <strong>{row.display_label}</strong>{" "}
+                          {row.confirmed_at ? (
+                            <DateText value={row.confirmed_at} includeTime />
+                          ) : (
+                            t("notice.waiting")
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    <LoadMore
+                      loaded={recipients.length}
+                      hasMore={pages.hasNextPage}
+                      pending={pages.isFetching}
+                      failed={pages.isFetchNextPageError}
+                      onLoad={() => void pages.fetchNextPage({ cancelRefetch: false })}
+                    />
+                  </Stack>
+                )
+              ) : receipts.isPending ? (
+                <LoadingState layout="list" />
+              ) : receipts.isError ? (
+                <ErrorState error={receipts.error} onRetry={receipts.refetch} />
+              ) : !entries.length ? (
+                <EmptyState title={t("notice.none")} />
+              ) : (
+                <Stack>
+                  <strong>
+                    {t("notice.count", {
+                      count: entries.filter(([, date]) => date).length,
+                      total: entries.length,
+                    })}
+                  </strong>
+                  <ul className="ui-plain-list ui-stack">
+                    {entries
+                      .sort((a, b) => Number(!!a[1]) - Number(!!b[1]))
+                      .map(([id, date]) => (
+                        <li key={id}>
+                          <strong>
+                            {people.get(id)?.display_label ??
+                              people.get(id)?.name ??
+                              t("unknownPerson")}
+                          </strong>{" "}
+                          {date ? <DateText value={date} includeTime /> : t("notice.waiting")}
+                        </li>
+                      ))}
+                  </ul>
+                </Stack>
+              )}
+            </div>
+          </Stack>
         </Dialog>
       )}
     </>

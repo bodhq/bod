@@ -50,6 +50,7 @@ export function ClassbookLoadingView() {
         <Panel stack>
           <PanelHeader
             variant="page"
+            description={<Skeleton variant="value" />}
             title={
               view === "attendance" &&
               personal &&

@@ -1,7 +1,6 @@
 import {
   EmptyState,
   ErrorState,
-  FormGrid,
   Input,
   LoadingState,
   MoreRows,
@@ -9,6 +8,7 @@ import {
   NoResults,
   Panel,
   PanelHeader,
+  PanelToolbar,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -51,15 +51,17 @@ export function ExcuseInbox({ readOnly = false }: { readOnly?: boolean } = {}) {
                 ? t("excuses.pendingRequests", { count: query.data.length })
                 : t("excuses.inboxDescription")
           }
+        />
+
+        <PanelToolbar
+          align="end"
           actions={
             <>
               <MyDelegationsButton />
               <DeadlinePoliciesButton />
             </>
           }
-        />
-
-        <FormGrid layout="filters">
+        >
           <Input
             ref={searchRef}
             type="search"
@@ -68,7 +70,7 @@ export function ExcuseInbox({ readOnly = false }: { readOnly?: boolean } = {}) {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-        </FormGrid>
+        </PanelToolbar>
         {query.isPending ? (
           <LoadingState
             placeholder={

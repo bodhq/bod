@@ -80,7 +80,7 @@
 
   :is(.ui-record-content, .ui-detail-header) > .ui-value-group {
     color: var(--color-text-secondary);
-    column-gap: var(--bod-space-3);
+    column-gap: var(--group-gap);
     font-size: var(--bod-type-small);
   }
 }

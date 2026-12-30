@@ -46,13 +46,13 @@
   .visual-bar-list {
     container: distribution / inline-size;
     display: grid;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
   }
 
   .visual-bar-row {
     display: grid;
     grid-template-columns: minmax(80px, 1fr) minmax(60px, 2fr) auto;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     align-items: center;
     font-size: var(--bod-type-caption);
   }

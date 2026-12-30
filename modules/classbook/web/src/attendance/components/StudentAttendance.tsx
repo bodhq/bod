@@ -9,6 +9,7 @@ import {
   NavigationButton,
   NavigationLink,
   PanelHeader,
+  PanelToolbar,
   usePermissions,
   useTranslation,
   ValueGroup,
@@ -66,23 +67,23 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
             )}
           </ValueGroup>
         }
-        actions={
-          active?.request ? (
-            <NavigationLink href={`/app/classbook?view=decide&request=${active.request}`}>
-              {t("review.openRequest")}
-            </NavigationLink>
-          ) : unresolved.length > 1 && spansDays(records) && unresolved.length <= lessonLimit ? (
-            <LessonSelection
-              ids={unresolved}
-              onChange={select}
-              selected={selection}
-              disabled={locked}
-              label={t("review.selectUnresolved")}
-              clearLabel={t("excuses.clearHours")}
-            />
-          ) : undefined
-        }
       />
+      <PanelToolbar>
+        {active?.request ? (
+          <NavigationLink href={`/app/classbook?view=decide&request=${active.request}`}>
+            {t("review.openRequest")}
+          </NavigationLink>
+        ) : unresolved.length > 1 && spansDays(records) && unresolved.length <= lessonLimit ? (
+          <LessonSelection
+            ids={unresolved}
+            onChange={select}
+            selected={selection}
+            disabled={locked}
+            label={t("review.selectUnresolved")}
+            clearLabel={t("excuses.clearHours")}
+          />
+        ) : undefined}
+      </PanelToolbar>
       {unresolved.length > lessonLimit && <p>{t("excuses.tooManyHoursDescription")}</p>}
       {pending && !canDecide && <p className="attendance-hint">{t("review.pendingHint")}</p>}
       {!canDecide && !pending && !decision.dirty && <p>{t("deadline.readOnly")}</p>}

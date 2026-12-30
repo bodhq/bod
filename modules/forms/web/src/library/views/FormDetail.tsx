@@ -15,6 +15,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordAttachments,
   RecordShareButton,
@@ -177,6 +178,9 @@ export function FormDetail({ form }: { form: FormVersionRead }) {
                 </ValueText>
               </ValueGroup>
             }
+          />
+          <PanelToolbar
+            align="end"
             actions={
               <>
                 {form.can_manage && form.status === "draft" && (
@@ -213,26 +217,27 @@ export function FormDetail({ form }: { form: FormVersionRead }) {
                   )}
               </>
             }
-          />
-          {form.can_manage && (
-            <ViewSwitcher
-              label={form.title}
-              value={tab}
-              onChange={setTab}
-              items={[
-                ...(form.status === "draft"
-                  ? []
-                  : [{ id: "responses", title: t("library.results"), icon: ChartBar }]),
-                {
-                  id: "people",
-                  title: t("recipient"),
-                  icon: Users,
-                },
-                { id: "questions", title: t("library.previewTitle"), icon: ClipboardList },
-                { id: "settings", title: t("library.settingsTitle"), icon: Settings },
-              ]}
-            />
-          )}
+          >
+            {form.can_manage && (
+              <ViewSwitcher
+                label={form.title}
+                value={tab}
+                onChange={setTab}
+                items={[
+                  ...(form.status === "draft"
+                    ? []
+                    : [{ id: "responses", title: t("library.results"), icon: ChartBar }]),
+                  {
+                    id: "people",
+                    title: t("recipient"),
+                    icon: Users,
+                  },
+                  { id: "questions", title: t("library.previewTitle"), icon: ClipboardList },
+                  { id: "settings", title: t("library.settingsTitle"), icon: Settings },
+                ]}
+              />
+            )}
+          </PanelToolbar>
           {actions.isError && <ErrorState error={actions.error} />}
           {can("forms.read") && tab !== "responses" && tab !== "people" && (
             <RecordAttachments
@@ -245,6 +250,11 @@ export function FormDetail({ form }: { form: FormVersionRead }) {
           {exporter.isError && <ErrorState error={exporter.error} />}
           {(!form.can_manage || tab === "settings") && (
             <div className="page-actions">
+              {(form.can_respond || form.has_responded) && (
+                <Button onClick={() => setTab("mine")}>
+                  {t(form.can_respond ? "library.fill" : "library.myResponse")}
+                </Button>
+              )}
               <RecordShareButton
                 sourceType="form_versions"
                 sourceId={form.id}
@@ -259,11 +269,6 @@ export function FormDetail({ form }: { form: FormVersionRead }) {
                 </Button>
               )}
 
-              {(form.can_respond || form.has_responded) && (
-                <Button onClick={() => setTab("mine")}>
-                  {t(form.can_respond ? "library.fill" : "library.myResponse")}
-                </Button>
-              )}
               {form.can_manage && (
                 <Button variant="secondary" onClick={() => setVersion(true)}>
                   {t("library.newVersion")}
@@ -338,24 +343,26 @@ export function FormDetail({ form }: { form: FormVersionRead }) {
               onClose={() => setSelected(null)}
               showCancel
             >
-              <DetailList
-                items={[
-                  {
-                    key: "respondent",
-                    kind: "person" as const,
-                    label: t("respondent"),
-                    value: respondentName(selectedResponse),
-                  },
-                  {
-                    key: "submitted",
-                    kind: "time" as const,
-                    label: t("respondedAt"),
-                    value: <DateText value={selectedResponse.submitted_at} includeTime />,
-                  },
-                ]}
-              />
-              <ResponseHistory versionId={form.id} responseId={selectedResponse.id} />
-              <ResponseAnswers form={form} response={selectedResponse} />
+              <Stack>
+                <DetailList
+                  items={[
+                    {
+                      key: "respondent",
+                      kind: "person" as const,
+                      label: t("respondent"),
+                      value: respondentName(selectedResponse),
+                    },
+                    {
+                      key: "submitted",
+                      kind: "time" as const,
+                      label: t("respondedAt"),
+                      value: <DateText value={selectedResponse.submitted_at} includeTime />,
+                    },
+                  ]}
+                />
+                <ResponseHistory versionId={form.id} responseId={selectedResponse.id} />
+                <ResponseAnswers form={form} response={selectedResponse} />
+              </Stack>
             </Dialog>
           )}
         </Panel>

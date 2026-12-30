@@ -6,12 +6,17 @@
     scroll-padding-inline: var(--scroll-edge, 0px);
 
     @media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
-      :root:not([data-high-contrast="true"]) &:is([data-scroll-start], [data-scroll-end]):not(:has(:focus-visible)) {
+      :root:not([data-high-contrast="true"])
+        &:is([data-scroll-start], [data-scroll-end]):not(:has(:focus-visible)) {
         mask-image: linear-gradient(
           to right,
           transparent,
+          var(--edge-low) calc(0.25 * var(--fade-start, 0px)),
+          var(--edge-high) calc(0.75 * var(--fade-start, 0px)),
           black var(--fade-start, 0px),
           black calc(100% - var(--fade-end, 0px)),
+          var(--edge-high) calc(100% - 0.75 * var(--fade-end, 0px)),
+          var(--edge-low) calc(100% - 0.25 * var(--fade-end, 0px)),
           transparent
         );
       }
@@ -83,13 +88,13 @@
     }
   }
 
-  :is(.nav-list, .ui-choice-group[data-variant="filter"]) {
+  :is(.nav-list, .ui-choice-group[data-segmented]) {
     user-select: none;
     -webkit-user-select: none;
   }
 
   .nav-list .nav-link:active:not(:disabled, [aria-current="page"], [aria-pressed="true"]),
-  .ui-choice-group[data-variant="filter"] input:enabled:not(:checked):active + span {
+  .ui-choice-group[data-segmented] input:enabled:not(:checked):active + span {
     background-color: var(--theme-surface-300);
     color: var(--color-text-primary);
     transition-duration: 0s;

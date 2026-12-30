@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { useFormLibrary } from "../hooks/useFormLibrary";
 
 import {
@@ -12,7 +13,13 @@ import {
 import { formFilters } from "../filters";
 
 // stejny radek pri nacitani i po nem. bez modelu rezervuje misto bez aktivnich ovladacu.
-export function FormLibraryFilters({ model }: { model?: ReturnType<typeof useFormLibrary> }) {
+export function FormLibraryFilters({
+  actions,
+  model,
+}: {
+  actions?: ReactNode;
+  model?: ReturnType<typeof useFormLibrary>;
+}) {
   const { t } = useTranslation("forms");
   const can = usePermissions();
   const filters = formFilters(can);
@@ -20,7 +27,7 @@ export function FormLibraryFilters({ model }: { model?: ReturnType<typeof useFor
   const [search] = useQueryValue("search");
   const [filter] = useQueryValue("filter");
   return (
-    <PanelToolbar>
+    <PanelToolbar actions={actions}>
       <Input
         disabled={!model}
         type="search"

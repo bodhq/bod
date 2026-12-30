@@ -341,7 +341,7 @@
 
   .media-details .media-toolbar {
     justify-content: flex-start;
-    gap: var(--bod-space-1) var(--bod-space-3);
+    gap: var(--bod-space-1) var(--group-gap);
   }
 
   .media-dimensions {
@@ -440,7 +440,7 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     overflow-wrap: anywhere;
   }
 

@@ -8,12 +8,12 @@ export function appShell(root: string): Plugin {
   // konfigurace bezi primo v Node, vykresleni sdileneho TSX sverime Vite
   const preview = resolve(import.meta.dirname, "shell-preview.ts");
   const favicon = resolve(root, "public/brand/favicon.svg");
-  const version = createHash("sha256").update(readFileSync(favicon)).digest("hex").slice(0, 12);
   const render = () => runnerImport<typeof import("./shell-preview.ts")>(preview, { root });
   let rendered: ReturnType<typeof render> | undefined;
   return {
     name: "app-shell-prerender",
     async transformIndexHtml(html) {
+      const version = createHash("sha256").update(readFileSync(favicon)).digest("hex").slice(0, 12);
       // pri vyvoji pouzijeme stejny nahled do dalsiho restartu serveru
       rendered ??= render();
       const { module } = await rendered;

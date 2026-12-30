@@ -19,6 +19,11 @@
   margin-inline: auto;
 }
 
+/* Vnější odsazení už zajišťuje lišta. Avatar vyplní výšku ovládacího prvku. */
+.communication-thread > .ui-workspace-header .ui-navigation-button:has(> .ui-profile-preview) {
+  padding-block: 0;
+}
+
 .communication-thread > .ui-workspace-header .ui-profile-preview-name {
   font-size: var(--bod-type-control);
   font-weight: var(--bod-type-bold);
@@ -164,10 +169,13 @@
   margin-inline-start: auto;
 }
 
-.communication-timeline[data-discussion] .communication-messages > li:first-child:not(:only-child) {
-  padding-block-end: var(--bod-space-2);
-  margin-block-end: var(--bod-space-2);
-  border-radius: 0;
+/* Krátká diskuse končí u odpovědního pole stejně jako kanál. */
+.communication-thread-layout[data-full-thread] {
+  --drawer-width: 100%;
+}
+
+.communication-thread-layout[data-split="true"]:has(> [data-discussion]) {
+  --chat-panel-width: 21rem;
 }
 
 @container thread (width >= 22rem) {
@@ -221,6 +229,7 @@
   transition: background-color var(--bod-motion-surface);
 }
 
+.communication-messages > li[data-thread-open],
 .communication-messages > li[data-highlight] {
   background: var(--selection-background);
 }
@@ -254,23 +263,77 @@
   background: currentColor;
 }
 
+/* Vedle kanálu je vlákno druhý sloupec se stejnou hlavičkou i editorem. */
+.communication-thread-layout[data-split="true"] > .communication-context-panel[data-discussion] {
+  --chat-received: var(--surface-elevated);
+  background: transparent;
+  border-radius: 0;
+}
 
-@container master-detail (width > 56rem) {
-  .communication-thread-layout > .communication-thread > .ui-workspace-header {
-    min-block-size: calc(var(--control-size) + 2 * var(--track-inset));
-    padding: var(--track-inset);
+.communication-thread-layout[data-split="true"]
+  > .communication-context-panel[data-discussion]::after {
+  content: none;
+}
+
+@container master-detail (width > 26rem) {
+  .communication-thread-layout > .communication-thread > .ui-workspace-header,
+  .communication-thread-layout[data-split="true"]
+    > [data-discussion]
+    > .communication-context-content
+    > .ui-workspace-header {
+    min-block-size: calc(var(--control-size) + 2 * var(--menu-inset));
+    padding: var(--menu-inset);
     background: var(--surface-elevated);
-    box-shadow: var(--surface-outline);
-    border-radius: var(--radius-track);
-    border: 0;
+    border: var(--menu-edge) solid var(--theme-border-subtle);
+    border-radius: var(--radius-menu);
+
+    &:where(.communication-context-content > *) {
+      padding-inline-start: calc(var(--context-inset) - var(--menu-edge));
+    }
   }
 
-  .communication-thread-layout > .communication-thread > .communication-body > .communication-composer {
+  .communication-thread-layout .ui-workspace-header .communication-discussion-title {
+    gap: 0;
+  }
+
+  /* I překryvné vlákno sdílí s kanálem horní a dolní osu. Odsazení
+     mobilního editoru zůstává jen v celoobrazovkovém režimu. */
+  .communication-thread-layout[data-split="false"] > .communication-context-panel[data-discussion] {
+    border-radius: var(--radius-menu);
+  }
+
+  .communication-thread-layout[data-split="false"]
+    > [data-discussion]
+    > .communication-context-content
+    > .ui-workspace-header {
+    min-block-size: calc(var(--control-size) + 2 * var(--menu-inset) + 2 * var(--menu-edge));
+    padding-block: calc(var(--menu-inset) + var(--menu-edge));
+  }
+
+  .communication-thread-layout > [data-discussion] .communication-composer,
+  .communication-thread-layout
+    > .communication-thread
+    > .communication-body
+    > .communication-composer {
     padding-inline: 0;
     padding-block-end: 0;
   }
 
+  .communication-thread-layout[data-split="true"] > [data-discussion] .communication-stream,
   .communication-thread-layout > .communication-thread .communication-stream {
     padding-inline: 0;
+  }
+}
+
+@container master-detail (width <= 26rem) {
+  .communication-context-panel[data-discussion] .communication-discussion-title {
+    gap: 0;
+  }
+
+  .communication-context-panel[data-discussion]
+    > .communication-context-content
+    > .ui-workspace-header {
+    padding-block: var(--module-start, var(--page-padding)) var(--content-gap);
+    border-block-end: var(--panel-edge) solid var(--theme-border-subtle);
   }
 }

@@ -44,9 +44,9 @@
   }
 
   .record-list-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--bod-space-1) var(--bod-space-5);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--related-gap) var(--group-gap);
     margin-top: var(--bod-space-1);
     font-size: var(--bod-type-caption);
   }
@@ -78,12 +78,10 @@
     }
 
     .record-list-facts {
-      display: grid;
       grid-template-columns: repeat(
           auto-fit,
           minmax(min(100%, max(8rem, (100% - var(--group-gap)) / 2)), 1fr)
         );
-      gap: var(--related-gap) var(--group-gap);
       width: 100%;
     }
 

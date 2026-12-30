@@ -4,7 +4,7 @@
     border: var(--menu-edge) solid var(--theme-border-subtle);
     color: var(--color-text-primary);
     background: var(--surface-elevated);
-    box-shadow: var(--shadow-overlay), var(--surface-outline);
+    box-shadow: var(--shadow-overlay);
     scrollbar-width: thin;
   }
 

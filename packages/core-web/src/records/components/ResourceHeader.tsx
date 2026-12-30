@@ -4,7 +4,6 @@ import type { ResourceDefinition } from "../types";
 import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { CreateButton } from "../../ui/actions/CreateButton";
 import { Input } from "../../ui/forms/Input";
-import { FormGrid } from "../../ui/layout/FormGrid";
 import { PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
 import { usePageCommands } from "../../ui/navigation/commands";
 
@@ -64,10 +63,10 @@ export function ResourceHeader({
   );
   return (
     <div className="record-header ui-stack">
-      <PanelHeader
-        variant={headerVariant}
-        title={resource.title}
-        description={description}
+      <PanelHeader variant={headerVariant} title={resource.title} description={description} />
+      <PanelToolbar
+        compact
+        align="end"
         actions={
           showCreate ? (
             <CreateButton disabled={!onCreate} onClick={onCreate}>
@@ -75,15 +74,10 @@ export function ResourceHeader({
             </CreateButton>
           ) : undefined
         }
-      />
-      {filters ? (
-        <PanelToolbar compact>
-          {filters}
-          {searchField}
-        </PanelToolbar>
-      ) : (
-        searchField && <FormGrid layout="filters">{searchField}</FormGrid>
-      )}
+      >
+        {filters}
+        {searchField}
+      </PanelToolbar>
     </div>
   );
 }

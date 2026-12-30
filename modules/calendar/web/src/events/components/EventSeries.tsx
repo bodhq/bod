@@ -21,6 +21,7 @@ import {
   localInstant,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   requireValue,
@@ -53,16 +54,12 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
   return (
     <Panel>
       {editor}
-      <PanelHeader
-        title={t("events.series")}
-        description={t("events.seriesHint")}
-        actions={
-          editable &&
-          event.status !== "cancelled" && (
-            <Button onClick={() => setForm("new")}>{t("events.addSeries")}</Button>
-          )
-        }
-      />
+      <PanelHeader title={t("events.series")} description={t("events.seriesHint")} />
+      <PanelToolbar>
+        {editable && event.status !== "cancelled" && (
+          <Button onClick={() => setForm("new")}>{t("events.addSeries")}</Button>
+        )}
+      </PanelToolbar>
       <AsyncList
         state={queryContent(list)}
         onRetry={() => list.refetch()}

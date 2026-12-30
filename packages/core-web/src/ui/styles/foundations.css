@@ -1,5 +1,15 @@
 /* odvozene role sdileji stupnici s tokens.css i pri zmene pisma */
 @layer base {
+  strong,
+  b,
+  th {
+    font-weight: var(--bod-type-bold);
+  }
+
+  small {
+    font-size: var(--bod-type-caption);
+  }
+
   :root {
     --type-intro: clamp(
       var(--bod-type-page),
@@ -29,7 +39,7 @@
         var(--color-text-secondary) 82%,
         var(--theme-surface-0)
       );
-      scrollbar-color: var(--scrollbar-thumb) var(--theme-surface-0);
+      scrollbar-color: var(--scrollbar-thumb) transparent;
     }
   }
 

@@ -128,6 +128,7 @@ export function useMediaZoom(ready: boolean) {
     const move = (event: PointerEvent) => {
       const before = pointers.get(event.pointerId);
       if (!before) return;
+      if (event.pointerType === "mouse" && !(event.buttons & 1)) return resetGesture();
       const after = point(event);
       if (tap && distance(tap, after) > 5) tap = undefined;
       pointers.set(event.pointerId, after);
@@ -202,6 +203,14 @@ export function useMediaZoom(ready: boolean) {
       { signal },
     );
     window.addEventListener("blur", resetGesture, { signal });
+    window.addEventListener("pagehide", resetGesture, { signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) resetGesture();
+      },
+      { signal },
+    );
     dialog.addEventListener("close", resetGesture, { signal });
     area.addEventListener("pointerup", up, { signal });
     area.addEventListener("pointercancel", up, { signal });

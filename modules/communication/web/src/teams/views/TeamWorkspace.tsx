@@ -14,6 +14,7 @@ import {
   observeScrollEdges,
   Panel,
   PanelHeader,
+  PanelToolbar,
   SelectionButton,
   SelectionList,
   Stack,
@@ -205,7 +206,7 @@ function TeamSettings({
         variant="page"
         title={team.name}
         icon={<Avatar name={team.name} src={team.avatar_url} />}
-        description={team.description}
+        description={team.description?.trim() || t("teamChannelsHint")}
       />
       <div className="page-actions">
         {canEdit && (
@@ -221,16 +222,13 @@ function TeamSettings({
       </div>
       {canEdit && (
         <>
-          <PanelHeader
-            title={t("workspace.channels")}
-            description={t("channelSettingsHint")}
-            actions={
-              <Button size="sm" onClick={() => navigate(team.id, "new-channel", "settings")}>
-                <Plus size={16} />
-                {t("createChannel")}
-              </Button>
-            }
-          />
+          <PanelHeader title={t("workspace.channels")} description={t("channelSettingsHint")} />
+          <PanelToolbar>
+            <Button size="sm" onClick={() => navigate(team.id, "new-channel", "settings")}>
+              <Plus size={16} />
+              {t("createChannel")}
+            </Button>
+          </PanelToolbar>
           {!channels.length ? (
             <EmptyState title={t("noChannels")} />
           ) : (
@@ -265,32 +263,32 @@ function TeamSettings({
       <PanelHeader
         title={t(archived ? "archivedTeam" : "archiveTeam")}
         description={archived ? t("archivedTeamHint") : t("archiveTeamHint")}
-        actions={
-          <Button
-            variant="secondary"
-            tone={archived ? undefined : "danger"}
-            disabled={!team.revision || (!archived && !canEdit)}
-            isLoading={actions.isPending}
-            onClick={() =>
-              confirm({
-                title: archiveLabel,
-                description: archived
-                  ? t("restoreTeamHint", { team: team.name })
-                  : t("archiveTeamHint"),
-                confirmLabel: archiveLabel,
-                destructive: !archived,
-                feedback: archived ? "restored" : "archived",
-                onConfirm: () =>
-                  archived
-                    ? actions.restore(team.id, { expected_revision: team.revision ?? "" })
-                    : actions.archive(team.id, { expected_revision: team.revision ?? "" }),
-              })
-            }
-          >
-            {archiveLabel}
-          </Button>
-        }
       />
+      <PanelToolbar>
+        <Button
+          variant="secondary"
+          tone={archived ? undefined : "danger"}
+          disabled={!team.revision || (!archived && !canEdit)}
+          isLoading={actions.isPending}
+          onClick={() =>
+            confirm({
+              title: archiveLabel,
+              description: archived
+                ? t("restoreTeamHint", { team: team.name })
+                : t("archiveTeamHint"),
+              confirmLabel: archiveLabel,
+              destructive: !archived,
+              feedback: archived ? "restored" : "archived",
+              onConfirm: () =>
+                archived
+                  ? actions.restore(team.id, { expected_revision: team.revision ?? "" })
+                  : actions.archive(team.id, { expected_revision: team.revision ?? "" }),
+            })
+          }
+        >
+          {archiveLabel}
+        </Button>
+      </PanelToolbar>
       {actions.isError && <ErrorState error={actions.error} />}
     </Stack>
   );

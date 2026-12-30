@@ -108,11 +108,12 @@ export function usePointerDrag<T extends object>() {
       const element = document.elementFromPoint(x, y);
       options?.onHover?.(element);
       const action = inspect(element);
+      const blocked = !!action && (!!action.problem || !action.onPlace);
+      ghost.toggleAttribute("data-blocked", blocked);
       if (highlighted && highlighted !== action?.highlight) delete highlighted.dataset.drop;
       highlighted = action?.highlight;
       if (highlighted)
-        highlighted.dataset.drop =
-          action?.problem || !action?.onPlace ? "blocked" : action.warning ? "warning" : "ready";
+        highlighted.dataset.drop = blocked ? "blocked" : action?.warning ? "warning" : "ready";
       options?.onHint?.(action?.problem ?? action?.warning ?? action?.hint ?? "");
       const left = Math.max(0, Math.min(innerWidth - ghost.offsetWidth, x - ghost.offsetWidth / 2));
       ghost.style.transform = `translate3d(${left}px,${y > ghost.offsetHeight + 24 ? y - ghost.offsetHeight - 18 : y + 18}px,0)`;
@@ -156,6 +157,7 @@ export function usePointerDrag<T extends object>() {
       "pointermove",
       (move) => {
         if (move.pointerId !== pointerId) return;
+        if (move.pointerType === "mouse" && !(move.buttons & 1)) return cancel();
         x = move.clientX;
         y = move.clientY;
         if (!ghost) {
@@ -178,6 +180,21 @@ export function usePointerDrag<T extends object>() {
     window.addEventListener("pointerup", finish, listener);
     window.addEventListener(
       "pointercancel",
+      (e) => {
+        if (e.pointerId === pointerId) cancel();
+      },
+      listener,
+    );
+    window.addEventListener("pagehide", cancel, listener);
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) cancel();
+      },
+      listener,
+    );
+    window.addEventListener(
+      "lostpointercapture",
       (e) => {
         if (e.pointerId === pointerId) cancel();
       },

@@ -2,7 +2,7 @@
   .ui-split {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--section-gap);
+    gap: var(--content-gap);
     min-width: 0;
   }
 
@@ -20,8 +20,7 @@
     box-shadow: var(--surface-outline);
   }
 
-  .ui-context-pane:has(> .ui-pane-scroll),
-  .ui-settings-navigation:has(> .ui-pane-scroll) {
+  .ui-context-pane:has(> .ui-pane-scroll) {
     padding: 0;
   }
 
@@ -30,15 +29,11 @@
     grid-template-columns: inherit;
     flex-direction: inherit;
     align-content: inherit;
-    gap: inherit;
+    gap: var(--nav-gap);
     min-inline-size: 0;
     max-block-size: inherit;
     border-radius: inherit;
     padding: var(--context-inset);
-  }
-
-  .ui-settings-navigation > .ui-pane-scroll {
-    padding: var(--surface-inset);
   }
 
   .ui-data-group,

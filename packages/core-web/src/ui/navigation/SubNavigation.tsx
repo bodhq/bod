@@ -20,7 +20,12 @@ export function SubNavigation({
   if (items.length < 2) return null;
   const navigation = (
     <CommandNavigation.Provider value>
-      <NavList ariaLabel={label} items={items} orientation="horizontal" />
+      <NavList
+        className="ui-sub-navigation"
+        ariaLabel={label}
+        items={items}
+        orientation="horizontal"
+      />
     </CommandNavigation.Provider>
   );
   return insidePanel ? (

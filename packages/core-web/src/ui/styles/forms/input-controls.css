@@ -120,7 +120,7 @@
     align-items: flex-end;
     min-width: 0;
     gap: var(--track-inset);
-    padding: var(--track-inset);
+    padding: var(--menu-inset);
     border: 1px solid var(--field-line);
     border-radius: var(--radius-menu);
     background: var(--field-surface);

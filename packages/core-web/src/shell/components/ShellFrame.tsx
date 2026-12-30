@@ -55,6 +55,7 @@ export function ShellFrame({
           {children}
         </main>
       </div>
+      {after && <div className="ui-drawer-shade" aria-hidden="true" />}
       {after}
     </div>
   );
@@ -153,8 +154,8 @@ export function ShellPlaceholder() {
           </SearchTrigger>
           <SidebarNavigationPlaceholder />
           <SidebarFooter>
-            <AccountPlaceholder />
             <SidebarNotificationPlaceholder />
+            <AccountPlaceholder />
           </SidebarFooter>
         </aside>
       }

@@ -15,7 +15,7 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--bod-space-2) var(--bod-space-4);
+    gap: var(--bod-space-2) var(--content-gap);
   }
 
   .ui-question-number {
@@ -41,7 +41,7 @@
     display: grid;
     min-width: 0;
     align-content: start;
-    gap: var(--bod-space-4);
+    gap: var(--content-gap);
   }
 
   .ui-question-index {

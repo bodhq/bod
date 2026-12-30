@@ -97,21 +97,19 @@ export function NotificationFeed({
                 <span className="inbox-title">
                   <strong>{name}</strong>
                   {!item.read_at && (
-                    <Badge kind="status" tone="info" variant={close ? "plain" : "soft"}>
+                    <Badge kind="status" tone="info" variant="soft">
                       {t("notifications.unread")}
                     </Badge>
                   )}
                 </span>
-                <NotificationMeta group={group} item={item} grouped={!close} />
+                <NotificationMeta group={group} item={item} />
               </span>
               {link && <ForwardIndicator />}
             </>
           );
           return (
             <li key={item.id}>
-              {!close && (!previous || schoolDay(previous.created_at) !== day) && (
-                <InboxDay day={day} />
-              )}
+              {(!previous || schoolDay(previous.created_at) !== day) && <InboxDay day={day} />}
               <div className="inbox-entry" data-unread={!item.read_at || undefined}>
                 {link ? (
                   <Link

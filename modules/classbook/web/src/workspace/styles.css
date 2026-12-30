@@ -37,6 +37,13 @@
   }
 
   @container journal (min-width: 48rem) {
+    @media (min-height: 34rem) {
+      /* Pevný panel leží nad přechodem lišty, vedlejší zápis pod ním. */
+      .journal-context[data-sticky] {
+        z-index: var(--layer-sticky);
+      }
+    }
+
     .journal-desktop {
       display: block;
     }
@@ -90,7 +97,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
-    gap: var(--bod-space-4);
+    gap: var(--content-gap);
   }
 
   .lesson-fields {
@@ -197,7 +204,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     padding-block: var(--bod-space-2) var(--bod-space-4);
     overflow-wrap: anywhere;
   }
@@ -211,7 +218,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-1) var(--bod-space-3);
+    gap: var(--bod-space-1) var(--group-gap);
     overflow-wrap: anywhere;
   }
 
@@ -324,7 +331,7 @@
   }
 
   .classbook-checks .classbook-problems {
-    gap: var(--bod-space-2) var(--bod-space-4);
+    gap: var(--bod-space-2) var(--content-gap);
     font-variant-numeric: tabular-nums;
   }
 
@@ -425,7 +432,7 @@
     .excuse-hour-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 34%);
-      gap: var(--bod-space-3);
+      gap: var(--group-gap);
     }
 
     .excuse-hour-list[data-selection-enabled="true"] .excuse-hour-content {

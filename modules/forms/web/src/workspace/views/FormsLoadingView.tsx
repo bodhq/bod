@@ -14,7 +14,7 @@ import "../../styles.css";
 // pri prvnim nacteni knihovny, pri obnove zachovej polozky.
 export function FormLibraryPlaceholder() {
   return (
-    <ul className="form-library">
+    <ul className="ui-catalog form-library">
       {["first", "second", "third"].map((item) => (
         <Panel as="li" surface="card" key={item} className="form-document">
           <header className="form-document-heading">
@@ -34,12 +34,12 @@ export function FormsLoadingView() {
   const canWrite = usePermissions()("forms.write");
   return (
     <ModuleLayout title={t("pageTitle")}>
-      <PanelHeader
-        variant="page"
-        title={t("pageTitle")}
-        actions={canWrite && <CreateButton disabled>{t("newForm")}</CreateButton>}
-      />
-      {<FormLibraryFilters />}
+      <PanelHeader variant="page" title={t("pageTitle")} description={t("listHint")} />
+      {
+        <FormLibraryFilters
+          actions={canWrite && <CreateButton disabled>{t("newForm")}</CreateButton>}
+        />
+      }
       {<FormLibraryPlaceholder />}
     </ModuleLayout>
   );

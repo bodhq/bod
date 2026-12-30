@@ -3,6 +3,7 @@ import {
   Button,
   ChoiceGroup,
   DetailList,
+  Dialog,
   EmptyState,
   ErrorState,
   Input,
@@ -11,8 +12,10 @@ import {
   NavigationLink,
   Panel,
   PanelHeader,
+  PanelToolbar,
+  RecordRow,
   Select,
-  SettingsBrowser,
+  ValueText,
 } from "@bod/core";
 import { Suspense } from "react";
 
@@ -27,7 +30,6 @@ export default function ModuleLibrary() {
     Profiles,
     openImport,
     closeImport,
-    ownerName,
     activeModules,
     sections,
     section,
@@ -46,29 +48,22 @@ export default function ModuleLibrary() {
   if (catalog.isPending) return <LoadingState />;
   if (catalog.isError)
     return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />;
-  if (Profiles)
-    return (
-      <Panel stack>
-        <div>
-          <NavigationButton size="default" onClick={closeImport}>
-            {t("backToModule", { module: ownerName })}
-          </NavigationButton>
-        </div>
-        <Suspense fallback={<LoadingState />}>
-          <Profiles coreVersion={catalog.data.core_version} activeModules={activeModules} />
-        </Suspense>
-      </Panel>
-    );
+  const statusBadge = (status: (typeof visible)[number]["status"]) => (
+    <Badge
+      kind="status"
+      tone={
+        status === "ready"
+          ? "success"
+          : status === "failed" || status === "withdrawn"
+            ? "danger"
+            : "info"
+      }
+    >
+      {t(status)}
+    </Badge>
+  );
   return (
-    <Panel stack>
-      <ChoiceGroup
-        label={t("libraryTitle")}
-        variant="filter"
-        layout="wrap"
-        options={sections}
-        value={section}
-        onChange={changeSection}
-      />
+    <Panel stack="compact">
       <PanelHeader
         title={t(section === "community" ? "community" : "installed")}
         description={
@@ -79,12 +74,24 @@ export default function ModuleLibrary() {
             : t("installedHint", { version: catalog.data.core_version })
         }
       />
-      <Input
-        type="search"
-        label={t("find")}
-        value={query}
-        onChange={(event) => search(event.target.value)}
-      />
+      <PanelToolbar>
+        <Input
+          type="search"
+          fieldWidth="standard"
+          aria-label={t("find")}
+          placeholder={t("find")}
+          value={query}
+          onChange={(event) => search(event.target.value)}
+        />
+        <ChoiceGroup
+          label={t("libraryTitle")}
+          variant="filter"
+          layout="scroll"
+          options={sections}
+          value={section}
+          onChange={changeSection}
+        />
+      </PanelToolbar>
       {schoolModules.length > 0 && (
         <Panel stack>
           <PanelHeader title={t("schoolPackages")} description={t("schoolPackagesHint")} />
@@ -139,64 +146,18 @@ export default function ModuleLibrary() {
           )}
         </Panel>
       )}
-      {current ? (
-        <SettingsBrowser
-          label={t("choose")}
-          options={visible}
-          value={current.value}
-          onChange={select}
-        >
-          {release && release.options.length > 1 && (
-            <Select label={t("version")} value={release.version} onValueChange={release.select}>
-              {release.options.map((item) => (
-                <option key={item.version} value={item.version}>
-                  {t(item.status === "withdrawn" ? "withdrawnOption" : "versionOption", {
-                    version: item.version,
-                    core: item.core,
-                  })}
-                </option>
-              ))}
-            </Select>
-          )}
-          <div>
-            <Badge
-              kind="status"
-              tone={
-                current.status === "ready"
-                  ? "success"
-                  : current.status === "failed" || current.status === "withdrawn"
-                    ? "danger"
-                    : "info"
-              }
-            >
-              {t(current.status)}
-            </Badge>
-          </div>
-          {release && <p>{t(current.status === "withdrawn" ? "withdrawnHint" : "listedHint")}</p>}
-          <DetailList items={current.details} />
-          {dependency && (
-            <div>
-              <Button variant="secondary" onClick={() => inspectDependency(dependency.id)}>
-                {t("inspect", { module: dependency.label })}
-              </Button>
-            </div>
-          )}
-          {current.status === "failed" && (
-            <div>
-              <Button variant="secondary" onClick={() => window.location.reload()}>
-                {t("reload")}
-              </Button>
-            </div>
-          )}
-          <div className="page-actions">
-            {current.href && <NavigationLink href={current.href}>{t("open")}</NavigationLink>}
-            {openImport && (
-              <NavigationButton size="default" onClick={openImport}>
-                {t("openImport")}
-              </NavigationButton>
-            )}
-          </div>
-        </SettingsBrowser>
+      {visible.length > 0 ? (
+        <ul className="ui-plain-list" aria-label={t("choose")}>
+          {visible.map((item) => (
+            <RecordRow
+              key={item.value}
+              title={item.label}
+              badge={statusBadge(item.status)}
+              metadata={item.description && <ValueText>{item.description}</ValueText>}
+              open={{ label: t("detail"), onClick: () => select(item.value) }}
+            />
+          ))}
+        </ul>
       ) : schoolModules.length ? null : (
         <EmptyState
           title={t("empty")}
@@ -209,6 +170,68 @@ export default function ModuleLibrary() {
             )
           }
         />
+      )}
+
+      {Profiles ? (
+        <Dialog open size="wide" title={t("openImport")} onClose={closeImport}>
+          <Suspense fallback={<LoadingState />}>
+            <Profiles coreVersion={catalog.data.core_version} activeModules={activeModules} />
+          </Suspense>
+        </Dialog>
+      ) : (
+        current && (
+          <Dialog
+            open
+            title={current.label}
+            description={current.description}
+            onClose={() => select("")}
+            contentKey={current.value}
+          >
+            <Panel stack>
+              <div>{statusBadge(current.status)}</div>
+              {release && release.options.length > 1 && (
+                <Select label={t("version")} value={release.version} onValueChange={release.select}>
+                  {release.options.map((item) => (
+                    <option key={item.version} value={item.version}>
+                      {t(item.status === "withdrawn" ? "withdrawnOption" : "versionOption", {
+                        version: item.version,
+                        core: item.core,
+                      })}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {release && (
+                <p>{t(current.status === "withdrawn" ? "withdrawnHint" : "listedHint")}</p>
+              )}
+              <DetailList items={current.details} />
+              {dependency && (
+                <div>
+                  <Button variant="secondary" onClick={() => inspectDependency(dependency.id)}>
+                    {t("inspect", { module: dependency.label })}
+                  </Button>
+                </div>
+              )}
+              {current.status === "failed" && (
+                <div>
+                  <Button variant="secondary" onClick={() => window.location.reload()}>
+                    {t("reload")}
+                  </Button>
+                </div>
+              )}
+              {(current.href || openImport) && (
+                <div className="page-actions">
+                  {current.href && <NavigationLink href={current.href}>{t("open")}</NavigationLink>}
+                  {openImport && (
+                    <NavigationButton size="default" onClick={openImport}>
+                      {t("openImport")}
+                    </NavigationButton>
+                  )}
+                </div>
+              )}
+            </Panel>
+          </Dialog>
+        )
       )}
     </Panel>
   );

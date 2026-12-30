@@ -108,6 +108,7 @@ export const MessageItem = memo(function MessageItem({
   canModerate = false,
   onReply,
   onThread,
+  threadOpen,
   onRelated,
   replyInChat = false,
   people,
@@ -132,7 +133,8 @@ export const MessageItem = memo(function MessageItem({
   canPin?: boolean;
   canModerate?: boolean;
   onReply?: (message: MessageView) => void;
-  onThread?: (message: MessageView) => void;
+  threadOpen?: boolean;
+  onThread?: (message: MessageView, trigger?: HTMLElement) => void;
   onRelated?: (message: MessageView) => void;
   replyInChat?: boolean;
   people: People;
@@ -186,7 +188,7 @@ export const MessageItem = memo(function MessageItem({
   useUnsavedChanges(dirty);
   const day = schoolDay(message.created_at);
   const newDay = !previous || schoolDay(previous.created_at) !== day;
-  const chat = !onThread && (!message.kind || message.kind === "user");
+  const chat = !threadRootId && !onThread && (!message.kind || message.kind === "user");
   const emojiCount =
     chat &&
     !editing &&
@@ -233,8 +235,13 @@ export const MessageItem = memo(function MessageItem({
     />
   );
   return (
-    <li id={`${messageIdPrefix}${message.id}`} data-message={message.id} tabIndex={-1}>
-      {newDay && (
+    <li
+      id={`${messageIdPrefix}${message.id}`}
+      data-message={message.id}
+      data-thread-open={threadOpen || undefined}
+      tabIndex={-1}
+    >
+      {newDay && !(threadRootId === message.id && day === today()) && (
         <p className="communication-day">
           {day === today()
             ? t("chat.todayLabel")
@@ -444,7 +451,11 @@ export const MessageItem = memo(function MessageItem({
               {onThread && (hasDiscussion || (canWrite && !message.deleted_at)) && (
                 <NavigationButton
                   size="default"
-                  title={hasDiscussion ? t("openThread") : threadLabel}
+                  data-thread-trigger=""
+                  aria-expanded={threadOpen}
+                  title={
+                    threadOpen ? t("closeThread") : hasDiscussion ? t("openThread") : threadLabel
+                  }
                   aria-label={[
                     threadLabel,
                     lastReplyLabel,
@@ -453,7 +464,7 @@ export const MessageItem = memo(function MessageItem({
                   ]
                     .filter(Boolean)
                     .join(", ")}
-                  onClick={() => onThread(message)}
+                  onClick={(event) => onThread(message, event.currentTarget)}
                 >
                   <MessageSquare size={16} />
                   {threadLabel}
@@ -475,6 +486,11 @@ export const MessageItem = memo(function MessageItem({
           </Tooltip>
         </div>
       </article>
+      {threadRootId === message.id && !!next && !!message.thread_reply_count && (
+        <p className="communication-day">
+          {t("threadResponseCount", { count: message.thread_reply_count })}
+        </p>
+      )}
     </li>
   );
 });

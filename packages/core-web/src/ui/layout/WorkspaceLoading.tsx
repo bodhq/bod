@@ -8,7 +8,7 @@ export function ListWorkspaceLoading({ title }: { title: string }) {
   return (
     <ModuleLayout title={title}>
       <Panel>
-        <PanelHeader variant="page" title={title} />
+        <PanelHeader variant="page" description={<Skeleton variant="value" />} title={title} />
         <LoadingState layout="list" />
       </Panel>
     </ModuleLayout>

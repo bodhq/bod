@@ -3,12 +3,14 @@ export function CountIndicator({
   count,
   label,
   compact = false,
+  overlay = false,
   muted = false,
   hasMore = false,
 }: {
   count?: number | null;
   label?: string;
   compact?: boolean;
+  overlay?: boolean;
   muted?: boolean;
   hasMore?: boolean;
 }) {
@@ -19,6 +21,7 @@ export function CountIndicator({
       className="ui-count-indicator"
       role="status"
       aria-label={label}
+      data-overlay={overlay || undefined}
       data-capped={capped || undefined}
       data-compact={compact || undefined}
       data-muted={muted || undefined}

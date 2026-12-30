@@ -3,7 +3,7 @@
   @media (pointer: fine) and (hover: hover) and (forced-colors: none) and (
       prefers-contrast: no-preference
     ) {
-    :root[data-cursor="bod"]:not([data-high-contrast="true"]) {
+    :root[data-cursor="bod"][data-cursors-ready]:not([data-high-contrast="true"]) {
       --cursor-arrow: var(--cursor-arrow-value), default;
       --cursor-text: var(--cursor-text-value), text;
       --cursor-link: var(--cursor-link-value), pointer;
@@ -17,8 +17,8 @@
     }
 
     /* prohlizec temto prvkum nastavuje vlastni kurzor misto dedeni */
-    :where(:root[data-cursor="bod"]:not([data-high-contrast="true"])) {
-      & :where(label, input, select, option, optgroup) {
+    :where(:root[data-cursor="bod"][data-cursors-ready]:not([data-high-contrast="true"])) {
+      & :where(label, input, select, option, optgroup, output) {
         cursor: inherit;
       }
 
@@ -70,7 +70,18 @@
   }
 
   /* komponenty mohou vybrat presnejsi stav, napriklad priblizeni nebo tazeni */
-  :where(a[href], summary, button, [role="button"]) {
+  :where(
+    a[href],
+    summary,
+    button,
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"]
+  ) {
     cursor: var(--cursor-link, pointer);
   }
 
@@ -90,9 +101,12 @@
   ) {
     cursor: var(--cursor-text, text);
   }
+}
 
+@layer accessibility {
+  /* Stav ovládacího prvku má přednost před jeho běžným vzhledem. */
   :where(button, input, textarea, select, option):disabled,
-  :where(button, a, [role="button"])[aria-disabled="true"] {
+  [aria-disabled="true"]:where(button, a, [role], input, select, textarea) {
     cursor: var(--cursor-blocked, not-allowed);
   }
 
@@ -101,17 +115,20 @@
   }
 }
 
-/* pri tahu ma vysledek nad cilem prednost pred vlastnim kurzorem tlacitka */
-@layer accessibility {
-  @media (pointer: fine) and (hover: hover) {
-    :root[data-cursor="bod"] body:has(.ui-drag-preview) {
-      & :is([data-drop], [data-drop] *) {
-        cursor: var(--cursor-grabbing, grabbing);
-      }
+/* Cíl zvýraznění může být jinde než pod ukazatelem. Stav patří celému tahu. */
+@media (pointer: fine) and (hover: hover) {
+  :root:has(.ui-drag-preview) {
+    --drag-cursor: var(--cursor-grabbing, grabbing);
 
-      & :is([data-drop="blocked"], [data-drop="blocked"] *) {
-        cursor: var(--cursor-blocked, not-allowed);
-      }
+    &:has(.ui-drag-preview[data-blocked]) {
+      --drag-cursor: var(--cursor-blocked, not-allowed);
+    }
+
+    &,
+    & *,
+    & dialog::backdrop,
+    & input::file-selector-button {
+      cursor: var(--drag-cursor);
     }
   }
 }

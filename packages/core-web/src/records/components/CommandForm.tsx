@@ -38,6 +38,7 @@ export function CommandForm({
   submitTone,
   disabled = false,
   presentation = "dialog",
+  initialFocus,
   size,
   recoverable = false,
   hasPendingChanges = false,
@@ -59,6 +60,7 @@ export function CommandForm({
   submitTone?: ButtonProps["tone"];
   disabled?: boolean;
   presentation?: "dialog" | "inline";
+  initialFocus?: "title" | "first-control";
   size?: "standard" | "wide" | "workspace";
   recoverable?: boolean;
   hasPendingChanges?: boolean;
@@ -223,6 +225,7 @@ export function CommandForm({
     <Dialog
       open
       size={size ?? (steps?.length ? "wide" : "standard")}
+      initialFocus={initialFocus}
       contentKey={step}
       showCancel={!!steps?.length}
       title={title}

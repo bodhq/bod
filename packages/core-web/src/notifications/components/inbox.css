@@ -1,5 +1,6 @@
 @layer components {
   .inbox-feed.ui-plain-list {
+    container: inbox-feed / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--track-inset);
@@ -7,6 +8,27 @@
 
   .inbox-feed .ui-eyebrow {
     padding: var(--related-gap) var(--track-inset);
+  }
+
+  /* Detail už odsazuje celý obsah na osu nadpisu. */
+  .ui-detail-body .inbox-feed :is(.ui-eyebrow, .inbox-target) {
+    padding-inline-start: 0;
+  }
+
+  .ui-detail-body .inbox-entry {
+    padding-inline-end: 0;
+  }
+
+  .inbox-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--related-gap);
+    flex-wrap: wrap;
+  }
+
+  .inbox-entry:not([data-unread])::after {
+    content: "";
+    flex: 0 0 var(--control-size);
   }
 
   .inbox-entry,
@@ -33,13 +55,6 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--bod-space-1) var(--related-gap);
-  }
-
-  @container inbox-copy (max-width: 24rem) {
-    .inbox-title {
-      flex-direction: column;
-      align-items: flex-start;
-    }
   }
 
   .inbox-copy .ui-value-group {
@@ -70,7 +85,6 @@
   }
 
   .inbox-copy {
-    container: inbox-copy / inline-size;
     flex: 1;
     min-inline-size: 0;
     display: grid;
@@ -123,7 +137,27 @@
     }
   }
 
-  @container notification-center (width < 24rem) {
+  @container (width < 21rem) {
+    .ui-detail-bar:has(.inbox-heading) {
+      gap: var(--bod-space-1);
+    }
+
+    /* Detail už odsazuje celý obsah na osu nadpisu. */
+  .ui-detail-body .inbox-feed :is(.ui-eyebrow, .inbox-target) {
+    padding-inline-start: 0;
+  }
+
+  .ui-detail-body .inbox-entry {
+    padding-inline-end: 0;
+  }
+
+  .inbox-heading {
+      font-size: var(--bod-type-body);
+      gap: var(--bod-space-1);
+    }
+  }
+
+  @container inbox-feed (width < 22rem) {
     .inbox-icon {
       display: none;
     }

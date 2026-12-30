@@ -88,12 +88,6 @@ function AccountMenu({ close }: { close: () => void }) {
           />
           <ForwardIndicator />
         </Link>
-        {!user.must_change_password && (
-          <div className="account-menu-theme">
-            <span>{t("appearance.theme")}</span>
-            <ThemeChoice compact />
-          </div>
-        )}
         {quick && (
           <div className="account-shortcuts">
             <Link
@@ -116,6 +110,12 @@ function AccountMenu({ close }: { close: () => void }) {
             onNavigate={close}
             items={items.filter((item) => item.href !== accountPaths.profile)}
           />
+        )}
+        {!user.must_change_password && (
+          <div className="account-menu-theme">
+            <span>{t("appearance.theme")}</span>
+            <ThemeChoice compact />
+          </div>
         )}
         <LogoutButton variant="secondary">
           <LogOut size={18} aria-hidden="true" />

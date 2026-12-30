@@ -34,23 +34,21 @@ export function FormLibrary({
   const { t } = useTranslation("forms");
   const model = useFormLibrary();
   const { canWrite, query, setFilter, rows } = model;
+  const create = canWrite && <CreateButton onClick={onCreate}>{t("newForm")}</CreateButton>;
   usePageCommands(canWrite ? [{ id: "new-form", title: t("newForm"), run: onCreate }] : undefined);
   return (
     <>
-      <PanelHeader
-        variant="page"
-        title={t("pageTitle")}
-        actions={canWrite && <CreateButton onClick={onCreate}>{t("newForm")}</CreateButton>}
-      />
-      {(model.query.isPending || !!model.query.data?.length) && (
-        <FormLibraryFilters model={model.query.isPending ? undefined : model} />
-      )}
+      <PanelHeader variant="page" title={t("pageTitle")} description={t("listHint")} />
+      {model.query.isPending || model.query.data?.length ? (
+        <FormLibraryFilters actions={create} model={model.query.isPending ? undefined : model} />
+      ) : null}
       <AsyncContent state={queryContent(query)} onRetry={() => query.refetch()}>
         {(state) =>
           state.status === "loading" ? (
             <FormLibraryPlaceholder />
           ) : !query.data?.length ? (
             <EmptyState
+              action={create}
               title={t(canWrite ? "library.first" : "library.none")}
               description={canWrite ? t("library.draftHint") : undefined}
             />
@@ -66,7 +64,7 @@ export function FormLibrary({
               />
             </Panel>
           ) : (
-            <ul className="form-library">
+            <ul className="ui-catalog form-library">
               {rows.map((row) => (
                 <Panel as="li" surface="card" className="form-document" key={row.id}>
                   <header className="form-document-heading">
@@ -98,7 +96,7 @@ export function FormLibrary({
                       </div>
                     )}
                     <ValueText kind="date" className="form-date">
-                      <span className="sr-only">{t("due")}</span>
+                      <span>{t("due")}</span>
                       <DateText value={row.due_at} includeTime />
                     </ValueText>
                   </header>

@@ -93,6 +93,10 @@
     }
   }
 
+  .mobile-shell-header .inbox-bell:has(> .ui-count-indicator) {
+    inset-block-start: var(--menu-inset);
+  }
+
   .mobile-shell-header .sidebar-notifications {
     min-width: var(--bod-layout-touch);
     padding: 0;

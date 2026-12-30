@@ -1,4 +1,8 @@
-import { type CursorShape, cursorSize, cursors } from "./cursor-geometry";
+// Export z brand/graphics/products/cursors. Souřadnice zůstávají v CSS px i na Retina.
+import design from "./cursors.json";
+
+const { size: cursorSize, weight, halo, cursors } = design;
+type CursorShape = { outline: string; detail?: string; fill?: string };
 
 // rastr pripravime pouze pri zmene vzhledu, pohyb i prepinani zajistuje prohlizec
 function raster(shape: CursorShape, scale: number, ink: string, edge: string) {
@@ -10,8 +14,6 @@ function raster(shape: CursorShape, scale: number, ink: string, edge: string) {
   pen.lineCap = pen.lineJoin = "round";
   const path = new Path2D(shape.outline);
   const detail = shape.detail && new Path2D(shape.detail);
-  const weight = 1.5;
-  const halo = 1;
   pen.strokeStyle = edge;
   pen.lineWidth = shape.fill === "ink" ? 2 * halo : weight + 2 * halo;
   pen.stroke(path);
@@ -32,6 +34,9 @@ function raster(shape: CursorShape, scale: number, ink: string, edge: string) {
 export function observeCursors() {
   const root = document.documentElement;
   let palette = "";
+  // Držíme dekódované obrázky i pro stavy, na které uživatel zatím nenajel.
+  let loaded: HTMLImageElement[] = [];
+  let revision = 0;
   function update() {
     const style = getComputedStyle(root);
     const base = style.getPropertyValue("--color-text-primary").trim();
@@ -39,18 +44,19 @@ export function observeCursors() {
     const accent = style.getPropertyValue("--color-brand-base").trim();
     const mix = `color-mix(in srgb, ${base} 92%, ${accent})`;
     const ink = CSS.supports("color", mix) ? mix : base;
-    const enabled = root.dataset.cursor === "bod";
-    const key = `${ink}:${edge}:${enabled}`;
+    const key = `${ink}:${edge}`;
     if (!base || !edge || palette === key) return;
     palette = key;
+    const request = ++revision;
     const retina = CSS.supports("cursor", 'image-set(url("cursor.png") 1x) 1 1, auto');
     const images: HTMLImageElement[] = [];
     const properties = new Map<string, string>();
     for (const [name, shape] of Object.entries(cursors)) {
-      // pro systemovy kurzor staci nahled v nastaveni
-      if (!enabled && !["arrow", "link", "text"].includes(name)) continue;
       const normal = raster(shape, 1, ink, edge);
-      if (!normal) continue;
+      if (!normal) {
+        palette = "";
+        return;
+      }
       const large = retina && raster(shape, 2, ink, edge);
       images.push(normal);
       if (large) images.push(large);
@@ -62,19 +68,28 @@ export function observeCursors() {
       properties.set(`--cursor-${name}-value`, large ? `${primary}, ${url} ${tip}` : primary);
     }
     // motiv vymenime najednou az po dekodovani, starsi pozadavek nesmi prepsat novejsi
-    void Promise.allSettled(images.map((image) => image.decode())).then(() => {
-      if (palette !== key) return;
-      for (const [property, value] of properties) root.style.setProperty(property, value);
-    });
+    void Promise.all(images.map((image) => image.decode())).then(
+      () => {
+        if (request !== revision) return;
+        loaded = images;
+        for (const [property, value] of properties) root.style.setProperty(property, value);
+        root.dataset.cursorsReady = "true";
+      },
+      () => {
+        // Neúplná sada nesmí přepsat poslední funkční motiv.
+        if (request === revision) palette = "";
+      },
+    );
   }
   update();
   const observer = new MutationObserver(update);
   observer.observe(root, {
     attributes: true,
-    attributeFilter: ["class", "data-theme", "data-accent", "data-cursor", "data-high-contrast"],
+    attributeFilter: ["class", "data-theme", "data-accent", "data-high-contrast"],
   });
   return () => {
-    palette = "";
+    revision++;
+    loaded.length = 0;
     observer.disconnect();
   };
 }

@@ -15,11 +15,11 @@
   /* odsazeni se odebira z vnitrniho okraje, osa ikon a sirka obsahu zustavaji stejne */
   .app-shell > .app-sidebar {
     --rail-inset: var(--shell-inset);
-    --rail-padding: calc(var(--sidebar-gutter) - var(--rail-inset));
+    --rail-padding: var(--sidebar-inset);
     margin: var(--rail-inset);
     padding-inline: var(--rail-padding);
     --rail-radius: calc(var(--radius-control) + var(--rail-padding));
-    border-radius: var(--rail-radius);
+    border-radius: var(--radius-track) var(--radius-track) var(--rail-radius) var(--rail-radius);
     box-shadow: var(--surface-raised);
     --copy-opacity: 1;
   }
@@ -55,6 +55,14 @@
     justify-content: flex-end;
     min-height: max(var(--sidebar-row), var(--bod-layout-touch));
     margin-block-end: var(--track-inset);
+  }
+
+  /* Rozšíření cíle po obou stranách zachová osu ikony i ve sbaleném pruhu. */
+  .app-shell > .app-sidebar .sidebar-brand > .sidebar-toggle {
+    --extension: calc(var(--rail-padding) - var(--track-inset));
+    flex-basis: calc(var(--bod-layout-touch) + 2 * var(--extension));
+    margin-inline: calc(-1 * var(--extension));
+    min-block-size: var(--sidebar-row);
   }
 
   /* logo zustava na ose ikon, ovladac sleduje pravy okraj panelu */
@@ -112,7 +120,6 @@
     padding: 0;
     flex: none;
     min-height: var(--sidebar-search-size);
-    margin-block-end: max(0px, var(--shell-cluster-gap) - var(--nav-gap));
   }
 
   /* barva vede oko k ikone, nazev zustava citelny i bez barvy */
@@ -169,6 +176,15 @@
     scroll-padding-block: var(--scroll-fade);
     overflow: hidden auto;
     overscroll-behavior: contain;
+  }
+
+  @media (height > 27rem) {
+    .app-shell > .app-sidebar > .nav-list:not(.sidebar-overview) {
+      /* Systémový jezdec využije okraj panelu vedle odkazů. */
+      --scroll-inset: calc(var(--rail-padding) - 1px);
+      margin-inline-end: calc(-1 * var(--scroll-inset));
+      padding-inline-end: var(--scroll-inset);
+    }
   }
 
   .app-sidebar > .nav-list.sidebar-overview {
@@ -233,7 +249,8 @@
     --group-easing: var(--bod-easing-sidebar);
   }
 
-  .app-sidebar .nav-group-body > div > :first-child {
+  /* Bez nadpisu už mezeru mezi skupinami zajišťuje samotný seznam. */
+  .app-sidebar[data-collapsed="true"] .nav-group-body > div > :first-child {
     margin-block-start: 0;
   }
 
@@ -275,9 +292,6 @@
   .app-shell > .app-sidebar[data-collapsed="true"] {
     --copy-opacity: 0;
     --rail-heading: 0fr;
-    --sidebar-account-top: calc(var(--bod-layout-touch) + var(--nav-gap));
-    --sidebar-account-reserve: 0px;
-    --sidebar-bell-offset: calc(-100% - var(--nav-gap) - var(--sidebar-end-row) / 2);
   }
 
   .app-shell > .app-sidebar > .nav-list a.nav-link > .nav-label,
@@ -295,7 +309,7 @@
     /* v nizkem okne se posouva i hlavicka a ucet. okraj panelu zustane bez masky. */
     @media (forced-colors: none) and (prefers-contrast: no-preference) {
       :root:not([data-high-contrast="true"]) .app-shell > .app-sidebar {
-        --sidebar-fade: var(--bod-space-6);
+        --sidebar-fade: min(var(--edge-span), 10dvh);
 
         &[data-fade-top]::before,
         &[data-fade-bottom]::after {

@@ -1,5 +1,4 @@
 @layer components {
-  .form-library,
   .form-snippet,
   .form-question-preview,
   .form-breakdown,
@@ -8,12 +7,6 @@
     padding: 0;
     margin: 0;
     min-width: 0;
-  }
-
-  .form-library {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-    gap: var(--content-gap);
   }
 
   .form-document {
@@ -64,12 +57,8 @@
     margin-inline-start: auto;
   }
 
-  .form-document > .page-actions {
-    margin-block-start: auto;
-  }
-
   .form-document-heading {
-    gap: var(--field-gap);
+    gap: var(--related-gap);
   }
 
   .form-snippet {
@@ -107,7 +96,7 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--bod-space-2) var(--bod-space-4);
+    gap: var(--bod-space-2) var(--content-gap);
   }
 
   .form-question-preview li {
@@ -187,7 +176,7 @@
     align-items: baseline;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--bod-space-1) var(--bod-space-4);
+    gap: var(--bod-space-1) var(--content-gap);
     font-size: var(--bod-type-small);
     font-weight: var(--bod-type-regular);
     overflow-wrap: anywhere;

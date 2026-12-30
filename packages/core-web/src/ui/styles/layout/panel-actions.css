@@ -1,4 +1,34 @@
 @layer components {
+  .ui-panel-toolbar:empty {
+    display: none;
+  }
+
+  /* Pole si rozdeli zbytek radku. Akce nasleduji za poslednim filtrem. */
+  .ui-panel-toolbar {
+    --toolbar-field-basis: 14rem;
+
+    & > .ui-field {
+      flex: 1 1 var(--toolbar-field-basis);
+      max-inline-size: none;
+      min-inline-size: 0;
+    }
+
+    & > :is(.ui-button, .ui-navigation-button) {
+      flex: 0 0 auto;
+      max-inline-size: 100%;
+    }
+  }
+
+  .ui-panel-toolbar:has(> :is(.ui-field, .ui-choice-group, [data-create])) {
+    container-type: inline-size;
+  }
+
+  @container (width < 44rem) {
+    .ui-panel-toolbar > :is(.ui-button, .ui-navigation-button)[data-size="default"] {
+      flex-grow: 1;
+    }
+  }
+
   .panel-header[data-action-layout="inline"] {
     flex-wrap: wrap;
   }
@@ -12,6 +42,11 @@
     flex-wrap: nowrap;
     column-gap: var(--group-gap);
     align-items: center;
+
+    & > .panel-header-copy {
+      flex: 1 1 0;
+      overflow-wrap: anywhere;
+    }
   }
 
   @container section-heading (width < 27rem) {
@@ -79,36 +114,5 @@
     flex: 0 0 auto;
     width: auto;
     flex-wrap: nowrap;
-  }
-
-  .panel-header:has(> .page-actions > [data-create]:only-child) {
-    container: creation-heading / inline-size;
-    flex-wrap: nowrap;
-    gap: var(--group-gap);
-
-    & > .page-actions {
-      flex: 0 0 auto;
-      width: auto;
-    }
-  }
-
-  .panel-header:has(> .page-actions > [data-create]:only-child),
-  .panel-header[data-action-layout="inline"]:has(> .page-actions > .ui-section-link:only-child) {
-    & > .panel-header-copy {
-      flex: 1 1 0;
-      overflow-wrap: anywhere;
-    }
-  }
-
-  @container creation-heading (width < 28rem) {
-    .page-actions > .ui-button[data-create] {
-      padding-inline: 0;
-      min-width: var(--field-size);
-      min-height: var(--field-size);
-    }
-
-    .page-actions > .ui-button[data-create] > .button-content > span {
-      display: none;
-    }
   }
 }

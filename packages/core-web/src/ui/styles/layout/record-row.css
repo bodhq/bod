@@ -105,6 +105,11 @@
     padding-block: var(--group-gap);
   }
 
+  /* Karta již odsazuje obsah. Vlastní sloupec ikony zůstává zachován. */
+  .ui-panel[data-surface="card"][data-padded="true"] .ui-flat-list > .ui-record-row {
+    padding-inline: 0;
+  }
+
   .ui-record-target {
     padding: 0;
     border: 0;

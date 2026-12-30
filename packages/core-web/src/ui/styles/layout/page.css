@@ -36,7 +36,7 @@
   :is(
     .panel-header[data-variant="page"],
     :where(.app-page, .ui-stack, .ui-panel[data-surface="default"])
-      > .panel-header[data-variant="section"],
+      > .panel-header:is([data-variant="section"], [data-variant="title"]),
     .ui-page-inset
   ):not(
     :where(
@@ -53,25 +53,20 @@
     padding-inline: calc(max(var(--context-inset), var(--panel-padding-min)) + var(--panel-edge));
   }
 
+  /* Odstup nad nadpisem zajišťuje rozložení stránky, včetně vložené navigace. */
   .module-layout-content
-    .panel-header[data-variant="page"]:not(
-      :where(.ui-panel[data-padded="true"], .ui-popover, .dialog-content, .ui-brand-header) *
-    ) {
-    padding-block-start: var(--related-gap);
-  }
-
-  .module-layout-content
-    :where(.ui-stack, .ui-panel[data-surface="default"]):has(> .panel-header[data-variant="page"]) {
+  :where(.ui-stack, .ui-panel[data-surface="default"]):has(> .panel-header[data-variant="page"]),
+  .module-layout-content .ui-stack:has(> .ui-panel > .responsive-navigation .ui-sub-navigation) {
     gap: var(--layout-gap);
   }
 
-  /* bez kategorii zacina prvni rada na horni hrane bocni navigace */
+  /* Volne zahlavi zacina s plnym odstupem. Pracovni plochy bez nadpisu drzi osu navigace. */
   @media (min-width: 768px) {
     .module-layout {
       --page-padding: var(--shell-inset, var(--bod-space-2));
     }
 
-    .module-topbar:empty + .module-layout-content {
+    .module-topbar:empty + .module-layout-content:not(:has(.panel-header[data-variant="page"])) {
       --module-start: var(--shell-inset, var(--page-padding));
     }
   }

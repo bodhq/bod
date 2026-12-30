@@ -58,6 +58,7 @@ export function ConversationPane({
   onToggleFocus,
   channel,
   threadId = "",
+  threadActions,
   onThread,
   active = true,
   focusMessageId = "",
@@ -67,6 +68,7 @@ export function ConversationPane({
   onSearch,
   onMembers,
   contextView,
+  selectedThread,
   showHeader = true,
   showReadOnly = true,
 }: {
@@ -76,7 +78,8 @@ export function ConversationPane({
   onToggleFocus?: () => void;
   channel?: ChannelRead;
   threadId?: string;
-  onThread?: (message: MessageView) => void;
+  threadActions?: HTMLElement | null;
+  onThread?: (message: MessageView, trigger?: HTMLElement) => void;
   active?: boolean;
   focusMessageId?: string;
   onClearFocus?: () => void;
@@ -85,6 +88,7 @@ export function ConversationPane({
   onSearch?: () => void;
   onMembers?: () => void;
   contextView?: string;
+  selectedThread?: string;
   showHeader?: boolean;
   showReadOnly?: boolean;
 }) {
@@ -317,6 +321,7 @@ export function ConversationPane({
           <ReferenceCardsError />
           {channel && visibleRoot && threadId && (
             <ThreadControls
+              target={threadActions}
               key={threadId}
               conversationId={id}
               rootId={threadId}
@@ -444,6 +449,7 @@ export function ConversationPane({
                           !!channel?.can_moderate || (can("communication.manage") && canWrite)
                         }
                         canWrite={canWrite}
+                        threadOpen={selectedThread === message.id}
                         onThread={rootsOnly ? onThread : undefined}
                         onRelated={!channel && !threadId ? onThread : undefined}
                         onReply={rootsOnly ? undefined : onReply}
@@ -470,7 +476,7 @@ export function ConversationPane({
                   </div>
                 )}
                 {delivery && (
-                  <PendingMessage item={delivery} canSend={canCompose} chat={!rootsOnly} />
+                  <PendingMessage item={delivery} canSend={canCompose} chat={!channel} />
                 )}
               </div>
             </section>

@@ -1,13 +1,64 @@
 @layer components {
+  .app-shell {
+    --drawer-left: max(var(--shell-inset), var(--bod-safe-left));
+    --drawer-right: max(var(--shell-inset), var(--bod-safe-right));
+    --drawer-available: calc(100dvw - var(--drawer-left) - var(--drawer-right));
+    --drawer-size: min(
+      var(--drawer-available),
+      20rem,
+      max(17rem, 100dvw - var(--drawer-left) - var(--bod-layout-touch))
+    );
+  }
+
+  .app-shell > .ui-drawer-shade {
+    position: fixed;
+    z-index: var(--layer-sticky);
+    inset: 0 auto 0 0;
+    --drawer-cover: calc(var(--drawer-left) + var(--drawer-size));
+    --drawer-direction: to left;
+    display: none;
+  }
+
+  .app-shell:has(> .mobile-navigation:is([open], [data-exiting])) > .ui-drawer-shade {
+    display: block;
+  }
+
+  .app-shell:has(> .mobile-navigation[open]) > .app-shell-content {
+    opacity: 0.5;
+  }
+
+  .app-shell:has(> .mobile-navigation[data-exiting]) > .ui-drawer-shade {
+    transform: translateX(-100%);
+  }
+
+  .app-dialog.mobile-navigation[data-presentation="drawer"]::backdrop {
+    background: transparent;
+    backdrop-filter: none;
+  }
+
   .mobile-navigation.app-dialog {
-    width: min(360px, 100vw);
-    height: 100dvh;
-    max-height: 100dvh;
-    max-width: none;
+    --drawer-top: max(var(--shell-inset), var(--bod-safe-top));
+    --drawer-bottom: max(var(--shell-inset), var(--bod-safe-bottom));
+    --drawer-padding: var(--bod-space-2);
+    --drawer-radius: calc(var(--radius-control) + var(--drawer-padding));
+    width: var(--drawer-size);
+    height: calc(100dvh - var(--drawer-top) - var(--drawer-bottom));
+    max-height: none;
     overflow: hidden;
     padding: 0;
-    margin: 0;
-    border-radius: 0;
+    margin: var(--drawer-top) 0 0 var(--drawer-left);
+    border-radius: var(--drawer-radius);
+    background: var(--surface-navigation);
+  }
+
+  .mobile-navigation.app-dialog::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--surface-outline);
+    pointer-events: none;
+    z-index: 2;
   }
 
   .mobile-navigation:is([open], [data-exiting]) {
@@ -32,15 +83,8 @@
   }
 
   .mobile-navigation .app-sidebar {
-    --sidebar-row: calc(var(--bod-layout-touch) + var(--bod-space-2));
-    --brand-inset: var(--bod-space-3);
-    --brand-top: max(var(--brand-inset), var(--bod-safe-top));
-    --brand-height: max(
-      var(--sidebar-end-row),
-      var(--brand-top) +
-      var(--bod-layout-touch) +
-      var(--brand-inset)
-    );
+    --sidebar-row: max(var(--control-size), var(--bod-layout-touch));
+    --brand-height: calc(var(--bod-layout-touch) + 2 * var(--drawer-padding));
     scroll-padding-block: calc(var(--brand-height) + var(--bod-space-1)) var(--bod-space-2);
     display: flex;
     flex: 1;
@@ -50,8 +94,7 @@
     overscroll-behavior-y: contain;
     border: 0;
     box-shadow: none;
-    padding: 0 max(var(--bod-space-4), var(--bod-safe-right))
-      max(var(--bod-space-4), var(--bod-safe-bottom)) max(var(--bod-space-4), var(--bod-safe-left));
+    padding: 0 var(--drawer-padding) var(--drawer-padding);
   }
 
   .mobile-navigation .sidebar-brand {
@@ -59,9 +102,10 @@
     top: 0;
     z-index: 1;
     flex-shrink: 0;
-    gap: var(--bod-space-4);
+    gap: var(--content-gap);
     margin-block-end: 0;
-    padding: var(--brand-top) 0 var(--brand-inset);
+    min-height: var(--brand-height);
+    padding-block: var(--drawer-padding);
     background: var(--surface-navigation);
   }
 
@@ -69,21 +113,6 @@
     /* posouva se cely panel, vcetne uctu a dlouhych skupin */
     flex: 1 0 auto;
     overflow: visible;
-  }
-
-  @media (height < 44rem) {
-    .mobile-navigation .app-sidebar {
-      --sidebar-row: var(--bod-layout-touch);
-      --brand-inset: var(--bod-space-2);
-    }
-  }
-
-  @media (height < 480px) {
-    .mobile-navigation .app-sidebar {
-      --sidebar-row: var(--bod-layout-touch);
-      --brand-inset: var(--bod-space-1);
-      padding-block-end: max(var(--bod-space-2), var(--bod-safe-bottom));
-    }
   }
 
   .mobile-navigation .app-sidebar > .nav-list .nav-link > .nav-label {
@@ -128,11 +157,7 @@
       z-index: 1;
       background: var(--surface-navigation);
       box-shadow: 0 calc(-1 * var(--bod-space-2)) var(--bod-space-3) var(--surface-navigation);
-      margin-inline: calc(-1 * max(var(--bod-space-4), var(--bod-safe-left)))
-        calc(-1 * max(var(--bod-space-4), var(--bod-safe-right)));
-      padding-inline: max(var(--bod-space-4), var(--bod-safe-left))
-        max(var(--bod-space-4), var(--bod-safe-right));
-      padding-block-end: max(var(--bod-space-2), var(--bod-safe-bottom));
+      padding-block-end: var(--drawer-padding);
     }
 
     .mobile-navigation .app-sidebar {
@@ -140,11 +165,7 @@
     }
 
     .mobile-navigation .nav-link {
-      scroll-margin-block-end: calc(
-        var(--sidebar-end-row) +
-        var(--bod-safe-bottom) +
-        var(--bod-space-4)
-      );
+      scroll-margin-block-end: calc(var(--sidebar-end-row) + var(--bod-space-4));
     }
   }
 

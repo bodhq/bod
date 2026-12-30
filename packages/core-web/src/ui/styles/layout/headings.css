@@ -13,6 +13,13 @@
     overflow-wrap: anywhere;
   }
 
+  .panel-header[data-variant="title"] :is(h1, h2, h3),
+  .app-dialog[data-size="workspace"] .dialog-header .dialog-title {
+    font-size: var(--bod-type-title);
+    font-weight: var(--bod-type-bold);
+    line-height: var(--leading-title);
+  }
+
   .panel-header[data-variant="section"] h2 {
     font-weight: var(--bod-type-bold);
   }

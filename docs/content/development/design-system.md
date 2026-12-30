@@ -373,6 +373,12 @@ Sady `visual-school` a `visual-workspace` načítají přes Playwright izolovan�
 
 Pro zopakování části CI ve WebKitu použijte `pnpm --filter @bod/e2e exec playwright install webkit` a potom `BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test --project=webkit-ui --reporter=line`. Výpis uvádí i očekávané a skutečné hodnoty.
 
+### Kontrola okrajů
+
+V sadě `settings-layout` měříme odsazení ovladače otevřené i sbalené navigace a porovnáváme ho s poloměry rohů a osou kategorií. Sada `visual-rules` kontroluje výšku šipek vůči poli data při změně hustoty.
+
+Na lokální demo škole projde `demo-edges` vstupní obrazovky dostupné v navigaci a oznámení v pěti šířkách. Ve Zprávách otevře účastníky skupiny „Organizace projektového dne“. Použijte český demo účet správce nebo učitele s touto skupinou. Proměnnou `BOD_DEMO_STORAGE_STATE` nastavte na absolutní cestu k soukromému souboru Playwright storageState mimo repozitář. Bez ní se tato sada přeskočí. Pro spuštěný vývojový web nastavte `PLAYWRIGHT_BASE_URL` na jeho adresu a spusťte `PLAYWRIGHT_SKIP_WEBSERVER=1 BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test demo-edges --reporter=line`.
+
 ### Porovnání snímků
 
 `visual-pixels.spec.ts` snímá celou galerii ovladačů, ploch, záznamů a navigace ve třech šířkách. Při pevném čase a omezeném pohybu musí každý motiv po návratu vykreslit stejné pixely. Test při rozdílu vypíše počet pixelů a souřadnice obdélníku nebo změnu rozměrů. Obrázky porovnává v paměti. Trvalou změnu společnou všem přepnutím taková kontrola sama neodhalí.

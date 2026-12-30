@@ -128,7 +128,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     min-width: 0;
   }
 

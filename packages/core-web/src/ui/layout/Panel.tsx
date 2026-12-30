@@ -31,16 +31,19 @@ export function PanelBoundary({ children }: { children: ReactNode }) {
 // pro ovladace obsahu panelu, navigaci mezi strankami vloz do SubNavigation.
 export function PanelToolbar({
   children,
+  actions,
   compact = false,
   align = "center",
 }: {
   children: ReactNode;
+  actions?: ReactNode;
   compact?: boolean;
   align?: "center" | "end";
 }) {
   return (
     <div className="ui-panel-toolbar" data-align={align} data-compact={compact || undefined}>
       {children}
+      {actions}
     </div>
   );
 }
@@ -104,7 +107,7 @@ export function PanelHeader({
   eyebrow?: ReactNode;
   actions?: ReactNode;
   level?: "h1" | "h2" | "h3";
-  variant?: "page" | "section" | "intro";
+  variant?: "page" | "title" | "section" | "intro";
   icon?: ReactNode;
   context?: ReactNode;
   actionLayout?: "wrap" | "inline" | "fixed";

@@ -51,19 +51,16 @@ export function ClassbookManagement() {
       {selected === "delegations" ? (
         <DelegationsView />
       ) : (
-        <SchoolYearScope>
-          {(selector) => (
-            <Stack>
-              {selector}
-              {selected === "snapshots" ? (
-                <SnapshotsView />
-              ) : selected === "absence_excuse_requests" ? (
-                <ExcuseRecords resource={getResource("absence_excuse_requests")} />
-              ) : (
-                <AttendanceRecords resource={getResource("attendance_records")} />
-              )}
-            </Stack>
-          )}
+        <SchoolYearScope compact inline>
+          {(selector) =>
+            selected === "snapshots" ? (
+              <SnapshotsView filters={selector} />
+            ) : selected === "absence_excuse_requests" ? (
+              <ExcuseRecords filters={selector} resource={getResource("absence_excuse_requests")} />
+            ) : (
+              <AttendanceRecords filters={selector} resource={getResource("attendance_records")} />
+            )
+          }
         </SchoolYearScope>
       )}
     </Stack>

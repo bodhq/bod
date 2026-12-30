@@ -3,6 +3,7 @@ import type { MessageShape } from "@bod/core";
 export const cs = {
   myThreads: "Moje vlákna",
   myFollowing: "Sledovaná",
+  unreadThreads: "Nepřečtená",
   noThreads: "V tomto výběru nejsou žádná vlákna",
   threadChat: "Vlákno v chatu",
   succession: "Předání týmů",
@@ -70,6 +71,7 @@ export const cs = {
 export const en = {
   myThreads: "My threads",
   myFollowing: "Following",
+  unreadThreads: "Unread",
   noThreads: "No matching threads",
   threadChat: "Chat thread",
   succession: "Team succession",

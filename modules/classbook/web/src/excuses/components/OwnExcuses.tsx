@@ -4,12 +4,12 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
-  FormGrid,
   LoadingState,
   i18n as moduleI18n,
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RowActions,
   usePermissions,
   useQueryValue,
@@ -53,6 +53,9 @@ export function OwnExcuses() {
           variant="page"
           title={t("excuses.title")}
           description={t("excuses.historyDescription")}
+        />
+        <PanelToolbar
+          align="end"
           actions={
             ready && (
               <>
@@ -71,9 +74,9 @@ export function OwnExcuses() {
               </>
             )
           }
-        />
-        <FormGrid layout="filters">
+        >
           {parent && <ChildPicker value={student} query={children} onChange={setStudent} all />}
+
           {ready && (
             <ChoiceGroup
               variant="filter"
@@ -89,7 +92,7 @@ export function OwnExcuses() {
               ]}
             />
           )}
-        </FormGrid>
+        </PanelToolbar>
         {withdraw.isError && (
           <ErrorState
             title={moduleI18n.t("classbook:copy.couldNotWithdrawTheRequest")}

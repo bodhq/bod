@@ -105,7 +105,7 @@ export function useModuleLibrary() {
       ...item.details.map((row) => row.value),
     ),
   );
-  const current = visible.find((item) => item.value === selection) ?? visible[0];
+  const current = items.find((item) => item.value === selection);
   return {
     t,
     schoolModules:
@@ -140,10 +140,9 @@ export function useModuleLibrary() {
         ? () => setSection("profiles", { moduleId: owner })
         : undefined,
     closeImport: () => {
-      search("");
       setSection("installed", { moduleId: owner ?? "" });
     },
-    ownerName: owner ? name(owner) : undefined,
+
     activeModules: [...active.keys()],
     sections,
     section,

@@ -14,6 +14,7 @@ import {
   usePageCommands,
   useTranslation,
 } from "@bod/core";
+import { MapPin } from "lucide-react";
 import { useState } from "react";
 
 import { EventDetails } from "../../events/components/EventDetails";
@@ -80,7 +81,12 @@ export function CalendarView() {
             open={{ label: t("events.details"), onClick: () => setDetails(item.data) }}
           >
             <EventTime event={item.data} />
-            {item.data.location && <p>{item.data.location}</p>}
+            {item.data.location && (
+              <span className="calendar-location">
+                <MapPin aria-hidden="true" size={16} />
+                {item.data.location}
+              </span>
+            )}
           </RecordRow>
         )
       }

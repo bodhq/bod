@@ -14,6 +14,7 @@ import { ArrowRight } from "lucide-react";
 export function DirectoryPane({
   title,
   actions,
+  create,
   filters,
   label,
   placeholder,
@@ -27,6 +28,7 @@ export function DirectoryPane({
 }: {
   title: ReactNode;
   actions: ReactNode;
+  create: ReactNode;
   filters?: ReactNode;
   label: string;
   placeholder: string;
@@ -88,6 +90,7 @@ export function DirectoryPane({
               <ArrowRight size={18} />
             </NavigationButton>
           )}
+          {create}
         </form>
         {filters}
         <div data-underlay="" className="communication-conversations" ref={list}>

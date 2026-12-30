@@ -8,6 +8,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   Stack,
   useTranslation,
 } from "@bod/core";
@@ -150,24 +151,24 @@ function AccessEditor({
       <PanelHeader
         variant="page"
         title={[teamName, channel.name].join(" / ")}
-        actions={
-          audience.length > 0 && (
-            <>
-              {audience.some((row) => row.can_write) && (
-                <Button variant="secondary" disabled={busy} onClick={() => preset("read")}>
-                  {t("teamAnnounceOnly")}
-                </Button>
-              )}
-              {audience.some((row) => !row.can_write) && (
-                <Button variant="secondary" disabled={busy} onClick={() => preset("write")}>
-                  {t("teamDiscussion")}
-                </Button>
-              )}
-            </>
-          )
-        }
         description={[channel.description, t("teamOwnerFixed")].filter(Boolean).join(" ")}
       />
+      <PanelToolbar>
+        {audience.length > 0 && (
+          <>
+            {audience.some((row) => row.can_write) && (
+              <Button variant="secondary" disabled={busy} onClick={() => preset("read")}>
+                {t("teamAnnounceOnly")}
+              </Button>
+            )}
+            {audience.some((row) => !row.can_write) && (
+              <Button variant="secondary" disabled={busy} onClick={() => preset("write")}>
+                {t("teamDiscussion")}
+              </Button>
+            )}
+          </>
+        )}
+      </PanelToolbar>
       {audience.length > 0 && people.length !== audience.length && (
         <small className="communication-note">{t("teamPresetHint")}</small>
       )}

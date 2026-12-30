@@ -91,7 +91,7 @@
   .toast-content {
     display: flex;
     align-items: center;
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     padding: var(--menu-inset);
     padding-inline-start: var(--bod-space-4);
   }

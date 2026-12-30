@@ -8,6 +8,7 @@ import {
   ErrorState,
   LoadingState,
   RecordRow,
+  Stack,
   useAccountIdentity,
   useConfirm,
   useTranslation,
@@ -45,27 +46,29 @@ export function AttendanceReminders({
       initialFocus="title"
       showCancel
     >
-      {recipients.error ? (
-        <ErrorState error={recipients.error} onRetry={recipients.refetch} />
-      ) : !recipients.data ? (
-        <LoadingState layout="inline" />
-      ) : !recipients.data.length ? (
-        <p>{t("deadline.noRecipients")}</p>
-      ) : (
-        <ul className="ui-plain-list">
-          {recipients.data.map((row) => (
-            <Recipient
-              key={row.recipient_id}
-              row={row}
-              lesson={title}
-              student={student}
-              disabled={locked || pending || recipients.isFetching}
-              send={send}
-            />
-          ))}
-        </ul>
-      )}
-      {error && <ErrorState error={error} />}
+      <Stack spacing="compact">
+        {recipients.error ? (
+          <ErrorState error={recipients.error} onRetry={recipients.refetch} />
+        ) : !recipients.data ? (
+          <LoadingState layout="inline" />
+        ) : !recipients.data.length ? (
+          <p>{t("deadline.noRecipients")}</p>
+        ) : (
+          <ul className="ui-plain-list">
+            {recipients.data.map((row) => (
+              <Recipient
+                key={row.recipient_id}
+                row={row}
+                lesson={title}
+                student={student}
+                disabled={locked || pending || recipients.isFetching}
+                send={send}
+              />
+            ))}
+          </ul>
+        )}
+        {error && <ErrorState error={error} />}
+      </Stack>
     </Dialog>
   );
 }

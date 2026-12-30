@@ -8,15 +8,36 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
-    gap: var(--surface-inset);
+    background-color: var(--surface-elevated);
+    box-shadow: var(--surface-outline);
+    border-radius: calc(var(--radius-control) + var(--sidebar-inset));
+  }
+
+  /* Odsazení patří jen posuvné vrstvě, obrys zůstává na panelu. */
+  .ui-settings-navigation > .ui-pane-scroll {
+    padding: var(--sidebar-inset);
+    gap: var(--nav-gap);
   }
 
   .ui-settings-navigation > .ui-pane-scroll > .ui-choice-group[data-layout="list"] {
     --choice-surface: transparent;
     --selection-background: var(--surface-navigation-active);
     --selection-border: var(--surface-navigation-edge);
-    --choice-padding: var(--control-padding-y) var(--control-padding-x);
-    gap: var(--track-inset);
+    gap: var(--nav-gap);
+  }
+
+  .ui-settings-navigation .ui-choice-group[data-layout="list"] .ui-choice > span,
+  .ui-settings-navigation .responsive-navigation-links .nav-link {
+    padding: var(--control-padding-y) var(--sidebar-icon-padding);
+    gap: var(--sidebar-icon-padding);
+    font-size: var(--bod-type-navigation);
+    font-weight: var(--bod-type-medium);
+    line-height: var(--leading-control);
+    color: var(--color-text-primary);
+  }
+
+  .ui-settings-navigation :is(.ui-choice > span, .nav-link) > svg {
+    color: var(--color-text-secondary);
   }
 
   .ui-settings-navigation > .ui-pane-scroll > .ui-skeleton {
@@ -28,6 +49,7 @@
     --selection-border: var(--surface-navigation-edge);
   }
 
+  .ui-settings-navigation .nav-link[aria-current="page"] > svg,
   .ui-settings-navigation .ui-choice:has(:checked) > span > svg {
     color: var(--color-brand-accessible);
   }
@@ -76,8 +98,8 @@
 
   @container settings-browser (width >= 44rem) {
     .ui-settings-split:has(> .ui-settings-navigation) {
-      grid-template-columns: clamp(13rem, 26%, 17rem) minmax(0, 1fr);
-      gap: var(--section-gap);
+      grid-template-columns: var(--sidebar-panel-width) minmax(0, 1fr);
+      gap: var(--content-gap);
     }
 
     .ui-settings-navigation > .ui-pane-scroll > .ui-field:has(.ui-select-control),
@@ -98,7 +120,6 @@
     .ui-settings-navigation .responsive-navigation-links .nav-link {
       justify-content: flex-start;
       overflow-wrap: anywhere;
-      font-size: var(--bod-type-navigation);
     }
 
     @media (min-height: 36rem) {
@@ -114,7 +135,6 @@
         );
         & > .ui-pane-scroll {
           overflow: auto;
-          scrollbar-gutter: stable;
         }
       }
     }
@@ -138,6 +158,15 @@
     gap: var(--related-gap) var(--section-gap);
     align-items: center;
     overflow-wrap: anywhere;
+  }
+
+  .ui-setting-row > * {
+    min-inline-size: 0;
+  }
+
+  .ui-setting-row > div:first-child:has(> p) {
+    display: grid;
+    gap: var(--bod-space-1);
   }
 
   @container settings (width < 30rem) {

@@ -1,7 +1,7 @@
 @layer components {
   .gallery {
     --gallery-gutter: clamp(var(--bod-space-4), 5vw, 5rem);
-    --gallery-gap: clamp(var(--bod-space-5), 4vw, 4rem);
+    --gallery-gap: var(--section-gap);
     padding: var(--bod-space-4) max(var(--gallery-gutter), (100% - 75rem) / 2) var(--bod-space-12);
     position: relative;
     isolation: isolate;

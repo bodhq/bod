@@ -20,7 +20,7 @@ export function PeriodNavigator({
 }) {
   return (
     <div className="day-selector">
-      <div className="day-navigator">
+      <div className="day-navigator ui-field-actions">
         <NavigationButton
           aria-label={before}
           title={before}

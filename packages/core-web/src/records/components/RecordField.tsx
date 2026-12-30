@@ -39,10 +39,11 @@ export function RecordField({
     );
   if (field.type === "boolean")
     return (
-      <label className="flex min-h-11 items-center gap-3 text-sm">
-        <Checkbox checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} />
-        {field.label}
-      </label>
+      <Checkbox
+        label={field.label}
+        checked={Boolean(value)}
+        onChange={(event) => onChange(event.target.checked)}
+      />
     );
   const options =
     field.options ??

@@ -1,4 +1,26 @@
 @layer components {
+  .ui-catalog {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: var(--context-inset);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .ui-catalog .ui-panel[data-surface="card"] > .page-actions {
+    margin-block-start: auto;
+    align-items: stretch;
+    gap: var(--track-inset);
+  }
+
+  .ui-catalog .page-actions > :is(.ui-button, .nav-link) {
+    flex: 1 1 max-content;
+    justify-content: center;
+    max-inline-size: 100%;
+  }
+
   :root {
     --panel-edge: 1px;
     --panel-padding-min: max(var(--bod-space-4), var(--control-padding-x));
@@ -15,7 +37,6 @@
     border-radius: var(--radius-panel);
 
     &:where(:not(.ui-select-popup, .ui-popover)) {
-      border-color: var(--theme-border-transparent);
       background: var(--surface-elevated);
       box-shadow: none;
     }

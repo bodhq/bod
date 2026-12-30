@@ -5,12 +5,12 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
-  FormGrid,
   Input,
   MasterDetail,
   PaneItem,
   Panel,
   PanelHeader,
+  PanelToolbar,
   Select,
   SelectionList,
   Skeleton,
@@ -59,17 +59,18 @@ export function AttendanceReviewView() {
           description={
             query.isSuccess && !rangeError
               ? t("review.resultCount", { students: students.length, lessons: visible.length })
-              : undefined
+              : t("review.rangeHint")
           }
-          actionLayout="fixed"
+        />
+        <PanelToolbar
+          align="end"
           actions={
             <>
               <MyDelegationsButton />
               <DeadlinePoliciesButton />
             </>
           }
-        />
-        <FormGrid layout="filters">
+        >
           <DateRangePicker
             disabled={locked}
             aria-label={t("review.period")}
@@ -87,6 +88,7 @@ export function AttendanceReviewView() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
+
           <Select
             searchable
             disabled={locked || query.isPending || (!groups.length && !group)}
@@ -101,6 +103,7 @@ export function AttendanceReviewView() {
               </option>
             ))}
           </Select>
+
           <Select
             disabled={locked}
             aria-label={t("review.deadlineFilter")}
@@ -114,6 +117,7 @@ export function AttendanceReviewView() {
               </option>
             ))}
           </Select>
+
           <ChoiceGroup
             label={t("review.filter")}
             variant="filter"
@@ -128,7 +132,7 @@ export function AttendanceReviewView() {
               { value: "all", label: t("review.all") },
             ]}
           />
-        </FormGrid>
+        </PanelToolbar>
         {deadline !== "all" && <p className="attendance-hint">{t("deadline.hint")}</p>}
       </div>
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}

@@ -42,9 +42,7 @@ function observeHorizontalEdges(list: HTMLElement | null) {
 // prekryv patri jen na okraj, za kterym pokracuje seznam
 export function observeScrollEdges(list: HTMLElement | null) {
   if (!list) return;
-  const underlay = list.matches(".app-sidebar > .nav-list:not(.sidebar-overview), [data-underlay]")
-    ? observeFrame(list)
-    : undefined;
+  const underlay = list.matches("[data-underlay]") ? observeFrame(list) : undefined;
   let scrollable = false;
   const update = (event?: Event) => {
     if (!event) {

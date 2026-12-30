@@ -36,7 +36,7 @@ export const cs = {
   "copy.thursday": "Čtvrtek",
   "copy.friday": "Pátek",
   "copy.sunday": "Neděle",
-  "copy.entireSchoolYear": "Celý školní rok ",
+  "copy.entireSchoolYear": "Celý školní rok {{year}}",
   "copy.useACustomPeriodForATransfer":
     "Vlastní období použijte například při přestupu, změně skupiny nebo kratší platnosti rozvrhu.",
   "copy.optionsFromTheAvailableTimetable": "Nabídka podle dostupného rozvrhu.",
@@ -168,7 +168,7 @@ export const en = {
   "copy.thursday": "Thursday",
   "copy.friday": "Friday",
   "copy.sunday": "Sunday",
-  "copy.entireSchoolYear": "Entire school year ",
+  "copy.entireSchoolYear": "Entire school year {{year}}",
   "copy.useACustomPeriodForATransfer":
     "Use a custom period for a transfer, group change or a shorter timetable validity.",
   "copy.optionsFromTheAvailableTimetable": "Options from the available timetable.",

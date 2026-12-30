@@ -115,6 +115,6 @@ it.each([
   const badge = screen.getByText("Nepřečtená").closest(".ui-badge");
   expect(badge).toHaveAttribute("data-kind", "status");
   expect(badge).toHaveAttribute("data-tone", "info");
-  expect(badge).toHaveAttribute("data-variant", preview ? "plain" : "soft");
+  expect(badge).toHaveAttribute("data-variant", "soft");
   expect(badge?.closest("a")).toBe(screen.getAllByRole("link")[0]);
 });

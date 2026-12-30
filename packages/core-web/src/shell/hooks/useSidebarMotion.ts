@@ -29,73 +29,71 @@ export function useSidebarMotion(collapsed: boolean, desktop: boolean) {
     // vsechny casti sdileji stejny prubeh, bez mereni rozlozeni v jednotlivych snimcich
     const duration = motionDuration(getComputedStyle(shell), "sidebar");
     if (!duration) return;
-    const at = spring(start.position, start.velocity, target, duration);
+    const at = spring(start.position, start.velocity, target, duration, "sidebar");
     const values = Array.from(
       { length: samples + 1 },
       (_, i) => at((i * duration) / samples).position,
     );
-    // pracovni plocha dostane cilovou sirku jednou, menime pouze jeji polohu
-    const track = workspace.animate(
-      values.map((value) => ({
-        transform: `translateX(calc(${value - target} * var(--sidebar-copy-size)))`,
-      })),
-      duration,
+    // Křivku sdílí celá skupina. Prohlížeč interpoluje jen dva krajní stavy.
+    const timings = (points: number[]) =>
+      CSS.supports("animation-timing-function", "linear(0, 1)")
+        ? { frames: [0, 1], options: { duration, easing: `linear(${points.join(",")})` } }
+        : { frames: points, options: { duration } };
+    const movement = timings(values);
+    // Překmit patří jen šířce. Nadpisy a počítadla už v krajní poloze stojí.
+    const bounded = values.map((value) => Math.max(0, Math.min(1, value)));
+    const groups = timings(bounded);
+    const labels = timings(
+      bounded.map((value) => {
+        const t = Math.max(0, Math.min(1, (value - 0.35) / 0.65));
+        return t * t * (3 - 2 * t);
+      }),
     );
-    const panel = rail.animate(
-      values.map((value) => ({
-        width: `calc(var(--bod-layout-sidebar-collapsed) + ${value} * var(--sidebar-copy-size) - 2 * var(--rail-inset))`,
+    const track = shell.animate(
+      movement.frames.map((value) => ({
+        gridTemplateColumns: `calc(var(--bod-layout-sidebar-collapsed) + ${value} * var(--sidebar-copy-size)) minmax(0, 1fr)`,
       })),
-      duration,
+      movement.options,
     );
-    const parts: Animation[] = [panel];
-    const animate = (selector: string, keyframe: (value: number) => Keyframe) => {
-      const frames = values.map(keyframe);
+    const parts: Animation[] = [track];
+    const animate = (selector: string, keyframe: (value: number) => Keyframe, timing = groups) => {
+      const frames = timing.frames.map(keyframe);
       for (const element of rail.querySelectorAll(selector))
-        parts.push(element.animate(frames, duration));
+        parts.push(element.animate(frames, timing.options));
     };
-    const opacity = (value: number) => Math.max(0, (value - 0.42) / 0.58);
-    animate(".nav-group-heading", (value) => ({
-      gridTemplateRows: `${value}fr`,
-      opacity: opacity(value),
+    animate(".nav-group-heading", (value) => ({ gridTemplateRows: `${value}fr` }));
+    animate(".nav-group-body > div > :first-child", (value) => ({
+      marginBlockStart: `calc(${value} * var(--nav-gap))`,
     }));
     animate(
-      ".sidebar-home, .sidebar-search .nav-label, a.nav-link .nav-label, .ui-profile-preview-copy",
-      (value) => ({ opacity: opacity(value) }),
+      ".nav-group-heading, .sidebar-home, .sidebar-search .nav-label, a.nav-link .nav-label, .sidebar-bell-label, .ui-profile-preview-copy",
+      (opacity) => ({ opacity }),
+      labels,
     );
-    if (rail.querySelector(".sidebar-notifications")) {
-      animate(".sidebar-user", (value) => ({
-        paddingBlockStart: `calc(${1 - value} * (var(--bod-layout-touch) + var(--nav-gap)))`,
-      }));
-      animate(".sidebar-account", (value) => ({
-        marginInlineEnd: `calc(${value} * var(--account-tools-width))`,
-      }));
-      animate(".sidebar-notifications", (value) => ({
-        transform: `translateY(calc(-50% - ${1 - value} * (50% + var(--nav-gap) + var(--sidebar-end-row) / 2)))`,
-      }));
-    }
-
-    // pri zmene smeru necekame na dalsi snimek pro spusteni kazde casti
-    const now = shell.ownerDocument.timeline.currentTime;
-    if (now !== null) {
-      track.startTime = now;
-      for (const animation of parts) animation.startTime = now;
-    }
-
-    respectMotionPreference(shell.ownerDocument, [track, ...parts]);
+    // Počet u textu mizí dřív, než ho začne zakrývat pravá hrana.
+    animate(
+      ".sidebar-bell-label > .ui-count-indicator",
+      (opacity) => ({ opacity }),
+      timings(bounded.map((value) => Math.max(0, (value - 0.82) / 0.18))),
+    );
+    animate(
+      ".inbox-bell > .ui-count-indicator",
+      (opacity) => ({ opacity }),
+      timings(bounded.map((value) => Math.max(0, 1 - value / 0.6))),
+    );
+    // Prohlížeč spustí celou skupinu v příštím snímku, až bude rozložení připravené.
+    respectMotionPreference(shell.ownerDocument, parts);
     return () => {
-      // webkit muze vykreslit jiny snimek nez udava currentTime
       const current = at(Number(track.currentTime ?? 0));
-      const x =
-        track.playState === "running" && workspace.isConnected
-          ? workspace.getBoundingClientRect().left
-          : undefined;
-      track.cancel();
-      if (x !== undefined) {
-        const travel = Number.parseFloat(
-          getComputedStyle(shell).getPropertyValue("--sidebar-copy-size"),
+      if (track.playState === "running" && workspace.isConnected) {
+        const style = getComputedStyle(shell);
+        const travel = Number.parseFloat(style.getPropertyValue("--sidebar-copy-size"));
+        const collapsedWidth = Number.parseFloat(
+          style.getPropertyValue("--bod-layout-sidebar-collapsed"),
         );
-        if (travel > 0)
-          current.position = target + (x - workspace.getBoundingClientRect().left) / travel;
+        const width = Number.parseFloat(style.gridTemplateColumns);
+        if (travel > 0 && Number.isFinite(width) && Number.isFinite(collapsedWidth))
+          current.position = (width - collapsedWidth) / travel;
       }
       state.current = { ...current, desktop };
       for (const animation of parts) animation.cancel();

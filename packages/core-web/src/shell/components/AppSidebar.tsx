@@ -55,7 +55,7 @@ export const AppSidebar = memo(function AppSidebar({
           tabIndex={collapsed ? -1 : undefined}
           onClick={onNavigate}
         >
-          <Logo className="sidebar-mark" />
+          <Logo className="sidebar-mark" aria-hidden="true" />
         </Link>
         {!mobile && (
           <Tooltip label={toggleLabel} side="right">
@@ -102,8 +102,8 @@ export const AppSidebar = memo(function AppSidebar({
         </>
       )}
       <SidebarFooter>
-        <SidebarAccount pending={pending} onNavigate={onNavigate} />
         {!mobile && <ShellNotifications />}
+        <SidebarAccount pending={pending} onNavigate={onNavigate} />
       </SidebarFooter>
     </aside>
   );

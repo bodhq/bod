@@ -29,7 +29,7 @@
   display: flex;
   gap: var(--bod-space-1);
   align-items: flex-end;
-  padding: var(--track-inset);
+  padding: var(--menu-inset);
   border-radius: var(--radius-menu);
   border: var(--menu-edge) solid var(--theme-border-subtle);
   background: var(--chat-received, var(--surface-elevated));
@@ -75,7 +75,7 @@
 
 .communication-compose-line > .ui-skeleton:last-child {
   flex: 1;
-  block-size: calc(var(--control-size) + 2 * (var(--track-inset) + var(--menu-edge)));
+  block-size: calc(var(--control-size) + 2 * (var(--menu-inset) + var(--menu-edge)));
 }
 
 .communication-compose-line > .ui-navigation-button[aria-expanded="true"] {

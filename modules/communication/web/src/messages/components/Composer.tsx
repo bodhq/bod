@@ -448,7 +448,13 @@ export function Composer({
               autoGrow
               disabled={!enabled}
               aria-label={destination ?? t("message")}
-              placeholder={showPrompt ? (destination ?? t("writeMessage")) : t("message")}
+              placeholder={
+                threadId
+                  ? t("reply")
+                  : showPrompt
+                    ? (destination ?? t("writeMessage"))
+                    : t("message")
+              }
               aria-describedby={hint}
               enterKeyHint={touch ? "enter" : "send"}
               onBlur={(event) => {

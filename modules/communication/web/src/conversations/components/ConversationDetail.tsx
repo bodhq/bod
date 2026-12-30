@@ -1,6 +1,7 @@
 import type { ChannelRead, ConversationView, MessageView } from "@bod/api-client";
 
 import {
+  BackButton,
   ChoiceGroup,
   NavigationButton,
   observeScrollEdges,
@@ -26,7 +27,13 @@ import { ConversationPane } from "../views/ConversationPane";
 import { ConversationMembers } from "./ConversationMembers";
 import { ChannelTasks, SharedItems } from "./SharedItems";
 
+// 22 rem pro kanál, 1 rem mezera a 21 rem pro odpovědi.
+const threadWidth = (rem: number) => 44 * rem;
 const splitWidth = (rem: number) => 52 * rem;
+
+function adaptiveMotion(layout: HTMLElement) {
+  return layout.dataset.split === "true" ? detailMotion(layout) : drawerMotion(layout);
+}
 
 export function ConversationDetail({
   conversation,
@@ -51,11 +58,13 @@ export function ConversationDetail({
 }) {
   const session = useChatSession();
   const preferences = useChatPreferences(conversation.id);
+  const [threadActions, setThreadActions] = useState<HTMLSpanElement | null>(null);
   const [rootId, setThread] = useQueryValue("thread");
   const [panel, setPanel] = useQueryValue("panel");
   const { t } = useTranslation("communication");
   const layout = useRef<HTMLDivElement>(null);
-  const split = useContainerMatch(layout, splitWidth);
+  const wide = useContainerMatch(layout, splitWidth);
+  const fitsThread = useContainerMatch(layout, threadWidth);
   const [focused, setFocused] = useState(false);
   const mode = searchScope
     ? "search"
@@ -65,21 +74,29 @@ export function ConversationDetail({
         ? panel
         : rootId
           ? "thread"
-          : split && !session.panelClosed
+          : wide && !session.panelClosed
             ? "members"
             : "";
   const aside = useRef<HTMLElement>(null);
   usePanelMotion(layout, !focused, directoryMotion);
-  usePanelMotion(layout, !!mode, split ? detailMotion : drawerMotion);
+  usePanelMotion(layout, !!mode, wide ? detailMotion : fitsThread ? adaptiveMotion : drawerMotion);
   const present = useOverlayPresence(aside, !!mode);
   const [lastContext, setLastContext] = useState({ mode, rootId, searchScope });
   useLayoutEffect(() => {
     if (mode) setLastContext({ mode, rootId, searchScope });
   }, [mode, rootId, searchScope]);
   const context = mode ? { mode, rootId, searchScope } : lastContext;
+  const split = context.mode === "thread" ? fitsThread : wide;
+  const fullThread = context.mode === "thread" && !split;
+  const closePanel = useCallback(() => {
+    if (split) session.panelClosed = true;
+    setPanel("closed", { thread: "", search: "" });
+  }, [session, split, setPanel]);
+  const contextTrigger = useRef<HTMLElement | null>(null);
   const openThread = useCallback(
-    (message: MessageView) => {
+    (message: MessageView, trigger?: HTMLElement) => {
       const root = message.thread_root_id || message.id;
+      if (trigger && mode === "thread" && root === rootId) return closePanel();
       if (
         channel &&
         channel.can_write !== false &&
@@ -87,16 +104,16 @@ export function ConversationDetail({
         !message.thread_root_id
       )
         session.composeFor = draftKey(conversation.id, root);
+      contextTrigger.current = trigger ?? null;
       setThread(root, { panel: "thread", search: "" });
     },
-    [setThread, session, conversation.id, channel],
+    [setThread, session, conversation.id, channel, mode, rootId, closePanel],
   );
   const openOriginal = useCallback(
     (id: string) => setThread("", { message: id, panel: "closed", search: "" }),
     [setThread],
   );
   const contextPanel = useRef<HTMLDivElement>(null);
-  const contextTrigger = useRef<HTMLElement | null>(null);
   const previousMode = useRef(mode);
   useLayoutEffect(() => {
     const focused = document.activeElement;
@@ -114,6 +131,7 @@ export function ConversationDetail({
         : undefined;
     if (mode && mode !== previousMode.current) {
       if (
+        (mode !== "thread" || !contextTrigger.current?.isConnected) &&
         focused instanceof HTMLElement &&
         layout.current?.contains(focused) &&
         !contextPanel.current?.contains(focused)
@@ -134,10 +152,6 @@ export function ConversationDetail({
     previousMode.current = mode;
     return () => motion?.cancel();
   }, [mode]);
-  const closePanel = useCallback(() => {
-    if (split) session.panelClosed = true;
-    setPanel("closed", { thread: "", search: "" });
-  }, [session, split, setPanel]);
   const changePanel = (value: string) => {
     if (split) session.panelClosed = false;
     setPanel(value, { search: "", thread: "" });
@@ -189,6 +203,7 @@ export function ConversationDetail({
       className="communication-thread-layout"
       data-thread={!!mode || undefined}
       data-split={split}
+      data-full-thread={fullThread || undefined}
       data-focused={focused || undefined}
     >
       <ConversationPane
@@ -206,6 +221,7 @@ export function ConversationDetail({
             : changePanel("members")
         }
         contextView={mode}
+        selectedThread={mode === "thread" ? rootId : undefined}
         onThread={openThread}
         onOpenOriginal={openOriginal}
         focusMessageId={focusMessageId}
@@ -219,7 +235,9 @@ export function ConversationDetail({
           inert={!mode || undefined}
           aria-label={t("workspace.closeContext")}
           onClick={closePanel}
-        />
+        >
+          <span className="ui-drawer-shade" aria-hidden="true" />
+        </button>
       )}
       {present && context.mode && (
         <aside
@@ -243,11 +261,17 @@ export function ConversationDetail({
           }
           className="communication-context-panel ui-context-pane"
           data-docked="end"
+          data-discussion={context.mode === "thread" || undefined}
           aria-hidden={!mode || undefined}
           inert={!mode || undefined}
         >
           <div ref={contextPanel} className="communication-context-content">
             <WorkspaceHeader
+              leading={
+                fullThread ? (
+                  <BackButton iconOnly label={t("backToChat")} onClick={closePanel} />
+                ) : undefined
+              }
               title={
                 section ? (
                   section.label
@@ -269,9 +293,14 @@ export function ConversationDetail({
                 )
               }
               actions={
-                <NavigationButton aria-label={t("workspace.closeContext")} onClick={closePanel}>
-                  <X size={18} />
-                </NavigationButton>
+                <>
+                  {channel && context.mode === "thread" && <span ref={setThreadActions} />}
+                  {!fullThread && (
+                    <NavigationButton aria-label={t("workspace.closeContext")} onClick={closePanel}>
+                      <X size={18} />
+                    </NavigationButton>
+                  )}
+                </>
               }
             />
             {section && (
@@ -351,6 +380,7 @@ export function ConversationDetail({
                   onOpenOriginal={openOriginal}
                   channel={channel}
                   threadId={context.rootId}
+                  threadActions={threadActions}
                   active={!!mode}
                   showReadOnly={!split}
                   onSearch={onSearch}

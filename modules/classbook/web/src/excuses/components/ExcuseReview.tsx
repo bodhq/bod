@@ -44,162 +44,164 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
       initialFocus="title"
       size="wide"
     >
-      {query.isPending ? (
-        <LoadingState layout="detail" />
-      ) : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : (
-        <form
-          id={formId}
-          className="ui-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            model.submit();
-          }}
-        >
-          <div className="review-grid">
-            <Stack spacing="compact">
-              <ExcuseSummary request={query.data} />
-              {query.data.announced_to && (
-                <CloseNotice
-                  request={query.data}
-                  disabled={model.dirty || model.locked}
-                  onClosed={onClose}
-                  onRefresh={() => {
-                    void query.refetch();
-                  }}
-                />
-              )}
-            </Stack>
-            <div className="review-hours">
-              {" "}
-              <DetailSection title={t("excuses.hours")}>
-                {!model.uncertain &&
-                  !!available.length &&
-                  available.length < query.data.items.length && (
-                    <ViewSwitcher
-                      label={t("excuses.hourView")}
-                      value={currentView}
-                      onChange={setView}
-                      items={[
-                        { id: "pending", title: t("excuses.pendingView") },
-                        { id: "all", title: t("excuses.allHours") },
-                      ]}
-                    />
-                  )}
-                {selectable && (model.invalid || spansDays(available)) && (
-                  <PanelToolbar compact>
-                    {model.invalid ? (
-                      <NavigationButton
-                        size="default"
-                        disabled={model.locked}
-                        onClick={() => model.setSelected([])}
-                      >
-                        {t("excuses.clearHours")}
-                      </NavigationButton>
-                    ) : (
-                      <LessonSelection
-                        ids={available.map((row) => row.item.attendance_record_id)}
-                        onChange={model.setSelected}
-                        selected={selected}
-                        disabled={model.locked || query.isFetching}
-                        label={t("excuses.restoreHours")}
-                        clearLabel={t("excuses.clearHours")}
+      <Stack spacing="compact">
+        {query.isPending ? (
+          <LoadingState layout="detail" />
+        ) : query.isError ? (
+          <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : (
+          <form
+            id={formId}
+            className="ui-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              model.submit();
+            }}
+          >
+            <div className="review-grid">
+              <Stack spacing="compact">
+                <ExcuseSummary request={query.data} />
+                {query.data.announced_to && (
+                  <CloseNotice
+                    request={query.data}
+                    disabled={model.dirty || model.locked}
+                    onClosed={onClose}
+                    onRefresh={() => {
+                      void query.refetch();
+                    }}
+                  />
+                )}
+              </Stack>
+              <div className="review-hours">
+                {" "}
+                <DetailSection title={t("excuses.hours")}>
+                  {!model.uncertain &&
+                    !!available.length &&
+                    available.length < query.data.items.length && (
+                      <ViewSwitcher
+                        label={t("excuses.hourView")}
+                        value={currentView}
+                        onChange={setView}
+                        items={[
+                          { id: "pending", title: t("excuses.pendingView") },
+                          { id: "all", title: t("excuses.allHours") },
+                        ]}
                       />
                     )}
-                  </PanelToolbar>
-                )}
-                <ExcuseHourList
-                  key={currentView}
-                  items={items}
-                  status={query.data.status}
-                  selected={selected}
-                  onSelectionChange={selectable ? model.setSelected : undefined}
-                  disabled={model.locked || query.isFetching}
-                />
-              </DetailSection>
-            </div>
-            <Stack spacing="compact">
-              {!!available.length && (
-                <DetailSection title={t("review.resolution")}>
-                  <ChoiceGroup
-                    label={t("review.resolution")}
-                    value={model.decision}
-                    onChange={(value) => {
-                      model.setDecision(value);
-                      if (value === "rejected")
-                        requestAnimationFrame(() => noteRef.current?.focus());
-                    }}
-                    disabled={model.locked}
-                    options={[
-                      { value: "approved", label: t("excuses.approveDecision") },
-                      { tone: "danger", value: "rejected", label: t("excuses.rejectDecision") },
-                    ]}
+                  {selectable && (model.invalid || spansDays(available)) && (
+                    <PanelToolbar compact>
+                      {model.invalid ? (
+                        <NavigationButton
+                          size="default"
+                          disabled={model.locked}
+                          onClick={() => model.setSelected([])}
+                        >
+                          {t("excuses.clearHours")}
+                        </NavigationButton>
+                      ) : (
+                        <LessonSelection
+                          ids={available.map((row) => row.item.attendance_record_id)}
+                          onChange={model.setSelected}
+                          selected={selected}
+                          disabled={model.locked || query.isFetching}
+                          label={t("excuses.restoreHours")}
+                          clearLabel={t("excuses.clearHours")}
+                        />
+                      )}
+                    </PanelToolbar>
+                  )}
+                  <ExcuseHourList
+                    key={currentView}
+                    items={items}
+                    status={query.data.status}
+                    selected={selected}
+                    onSelectionChange={selectable ? model.setSelected : undefined}
+                    disabled={model.locked || query.isFetching}
                   />
                 </DetailSection>
-              )}
-              {decide.isError && !model.uncertain && (
-                <ErrorState
-                  title={t("excuses.saveError")}
-                  error={decide.error}
-                  message={t("excuses.draftPreserved")}
-                  action={
-                    <Button variant="secondary" onClick={() => query.refetch()}>
-                      {t("excuses.refresh")}
-                    </Button>
-                  }
-                />
-              )}
-              {model.alreadyExcused && !model.locked && (
-                <ErrorState
-                  title={t("excuses.alreadyExcused")}
-                  message={t("excuses.alreadyExcusedDescription")}
-                />
-              )}
-              {selected.length > lessonLimit && (
-                <ErrorState
-                  title={t("excuses.tooManyHours")}
-                  message={t("excuses.tooManyHoursDescription")}
-                />
-              )}
-              {model.invalid && selected.length <= lessonLimit && !model.locked && (
-                <ErrorState
-                  title={t("excuses.selectionChanged")}
-                  message={t("excuses.reviewSelectionChanged")}
-                />
-              )}
-              {available.length ? (
-                <Textarea
-                  ref={noteRef}
-                  label={t(
-                    model.decision === "rejected"
-                      ? "excuses.rejectionReason"
-                      : "excuses.optionalNote",
-                  )}
-                  description={t("excuses.visibleNote")}
-                  rows={2}
-                  value={model.note}
-                  onChange={(event) => model.setNote(event.target.value)}
-                  maxLength={10000}
-                  required={model.decision === "rejected"}
-                  disabled={model.locked}
-                />
-              ) : (
-                <p role="status">
-                  {t(
-                    query.data.items.length
-                      ? "excuses.noPendingHours"
-                      : query.data.announced_to
-                        ? "notice.noRecordedHours"
-                        : "excuses.noAccessibleHours",
-                  )}
-                </p>
-              )}
-            </Stack>
-          </div>
-        </form>
-      )}
-      {model.uncertain && <p role="alert">{t("excuseCommand.uncertainDecision")}</p>}
+              </div>
+              <Stack spacing="compact">
+                {!!available.length && (
+                  <DetailSection title={t("review.resolution")}>
+                    <ChoiceGroup
+                      label={t("review.resolution")}
+                      value={model.decision}
+                      onChange={(value) => {
+                        model.setDecision(value);
+                        if (value === "rejected")
+                          requestAnimationFrame(() => noteRef.current?.focus());
+                      }}
+                      disabled={model.locked}
+                      options={[
+                        { value: "approved", label: t("excuses.approveDecision") },
+                        { tone: "danger", value: "rejected", label: t("excuses.rejectDecision") },
+                      ]}
+                    />
+                  </DetailSection>
+                )}
+                {decide.isError && !model.uncertain && (
+                  <ErrorState
+                    title={t("excuses.saveError")}
+                    error={decide.error}
+                    message={t("excuses.draftPreserved")}
+                    action={
+                      <Button variant="secondary" onClick={() => query.refetch()}>
+                        {t("excuses.refresh")}
+                      </Button>
+                    }
+                  />
+                )}
+                {model.alreadyExcused && !model.locked && (
+                  <ErrorState
+                    title={t("excuses.alreadyExcused")}
+                    message={t("excuses.alreadyExcusedDescription")}
+                  />
+                )}
+                {selected.length > lessonLimit && (
+                  <ErrorState
+                    title={t("excuses.tooManyHours")}
+                    message={t("excuses.tooManyHoursDescription")}
+                  />
+                )}
+                {model.invalid && selected.length <= lessonLimit && !model.locked && (
+                  <ErrorState
+                    title={t("excuses.selectionChanged")}
+                    message={t("excuses.reviewSelectionChanged")}
+                  />
+                )}
+                {available.length ? (
+                  <Textarea
+                    ref={noteRef}
+                    label={t(
+                      model.decision === "rejected"
+                        ? "excuses.rejectionReason"
+                        : "excuses.optionalNote",
+                    )}
+                    description={t("excuses.visibleNote")}
+                    rows={2}
+                    value={model.note}
+                    onChange={(event) => model.setNote(event.target.value)}
+                    maxLength={10000}
+                    required={model.decision === "rejected"}
+                    disabled={model.locked}
+                  />
+                ) : (
+                  <p role="status">
+                    {t(
+                      query.data.items.length
+                        ? "excuses.noPendingHours"
+                        : query.data.announced_to
+                          ? "notice.noRecordedHours"
+                          : "excuses.noAccessibleHours",
+                    )}
+                  </p>
+                )}
+              </Stack>
+            </div>
+          </form>
+        )}
+        {model.uncertain && <p role="alert">{t("excuseCommand.uncertainDecision")}</p>}
+      </Stack>
       <DialogActions>
         <div className="form-actions">
           {model.uncertain ? (

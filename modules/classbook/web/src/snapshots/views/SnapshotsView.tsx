@@ -11,11 +11,11 @@ import {
   Dialog,
   dateLabel,
   EmptyState,
-  FormGrid,
   LoadMore,
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordPicker,
   RecordRow,
@@ -28,11 +28,11 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { type Snapshot, useCreateSnapshot, useSnapshots } from "../api";
 
-export function SnapshotsView() {
+export function SnapshotsView({ filters }: { filters?: ReactNode }) {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
   const scope = useRecordScope();
@@ -41,11 +41,11 @@ export function SnapshotsView() {
       <EmptyState title={t("administration.directoryAccess")} />
     </Panel>
   ) : (
-    <SnapshotList key={String(scope?.defaults.school_year_id ?? "")} />
+    <SnapshotList filters={filters} key={String(scope?.defaults.school_year_id ?? "")} />
   );
 }
 
-function SnapshotList() {
+function SnapshotList({ filters }: { filters?: ReactNode }) {
   const { t } = useTranslation("classbook");
   const scope = useRecordScope();
   const [group, setGroup] = useState("");
@@ -55,17 +55,17 @@ function SnapshotList() {
   const [selected, setSelected] = useState<Snapshot | null>(null);
   return (
     <Panel stack>
-      <PanelHeader
-        variant="page"
-        title={t("snapshots.title")}
-        description={t("snapshots.hint")}
+      <PanelHeader variant="page" title={t("snapshots.title")} description={t("snapshots.hint")} />
+      <PanelToolbar
+        align="end"
         actions={
           <Button disabled={!group} onClick={() => setCreate(true)}>
             {t("snapshots.create")}
           </Button>
         }
-      />
-      <FormGrid layout="filters">
+      >
+        {filters}
+
         <RecordPicker
           resource="teaching_groups"
           label={t("snapshots.group")}
@@ -75,7 +75,7 @@ function SnapshotList() {
             setGroup(ids[0] ?? "");
           }}
         />
-      </FormGrid>
+      </PanelToolbar>
       {!group ? (
         <EmptyState title={t("snapshots.choose")} />
       ) : (

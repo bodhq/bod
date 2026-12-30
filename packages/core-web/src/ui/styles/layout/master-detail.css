@@ -12,7 +12,7 @@
   .ui-master-detail {
     display: grid;
     grid-template-columns: var(--context-pane-width) minmax(0, 1fr);
-    gap: var(--section-gap);
+    gap: var(--content-gap);
     min-width: 0;
     align-items: start;
   }
@@ -41,7 +41,7 @@
 
   .ui-master-detail-navigation > .ui-pane-scroll > .ui-panel,
   .ui-master-detail-navigation > .ui-panel {
-    gap: var(--group-gap);
+    gap: var(--nav-gap);
   }
 
   @container master-detail (max-width: 56rem) {

@@ -144,7 +144,7 @@
 
   .ui-button[data-variant="secondary"]::before,
   .ui-button:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"])::before {
-    box-shadow: var(--surface-outline);
+    box-shadow: var(--control-outline);
   }
 
   .ui-button[data-tone] {

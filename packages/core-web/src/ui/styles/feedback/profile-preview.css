@@ -13,7 +13,7 @@
     place-items: center;
     line-height: 1;
     background: var(--surface-identity);
-    box-shadow: var(--surface-outline);
+    box-shadow: var(--control-outline);
     color: var(--color-text-primary);
     font-size: var(--bod-type-caption);
     font-weight: var(--bod-type-strong);
@@ -29,7 +29,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     place-items: center start;
-    gap: var(--bod-space-1) var(--bod-space-3);
+    gap: var(--bod-space-1) var(--group-gap);
     min-inline-size: 0;
   }
 
@@ -75,8 +75,12 @@
   }
 
   .ui-profile-card {
-    gap: var(--bod-space-4);
+    gap: var(--content-gap);
     overflow-wrap: anywhere;
+  }
+
+  .ui-profile-card > .panel-description {
+    margin-block-start: 0;
   }
 
   .ui-profile-card > .ui-profile-preview:not(:only-child) {
@@ -85,7 +89,7 @@
   }
 
   .ui-profile-card > .ui-profile-preview {
-    gap: var(--bod-space-3);
+    gap: var(--group-gap);
     overflow-wrap: anywhere;
     white-space: normal;
   }

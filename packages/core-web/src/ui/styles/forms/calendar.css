@@ -434,7 +434,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: var(--bod-space-5);
+    gap: var(--section-gap);
   }
 
   .ui-agenda-panes > * {
@@ -451,8 +451,11 @@
       grid-template-columns: 22rem minmax(0, 1fr);
     }
 
-    .ui-agenda-panes > :last-child {
-      padding-inline-start: var(--bod-space-5);
+    .ui-agenda-grid {
+      background: var(--surface-context);
+      padding: var(--track-inset);
+      border-radius: var(--radius-track);
+      box-shadow: var(--surface-outline);
     }
   }
 

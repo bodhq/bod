@@ -89,9 +89,9 @@
   }
 
   .ui-field:has(> .ui-field-action) > label {
-    display: flex;
+    /* Výšku řádku určuje i dotykový cíl odkazu. Popisek držíme u pole. */
     flex-grow: 1;
-    align-items: center;
+    align-self: flex-end;
   }
 
   .ui-field-action {
@@ -101,10 +101,10 @@
   /* dotykova plocha vyuzije mezeru kolem popisku, nezasahuje do vstupu */
   .ui-field-action > :is(a, button).ui-link {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     position: relative;
     min-block-size: var(--bod-layout-touch);
-    padding-block: var(--bod-space-2);
+    padding-block: var(--field-gap);
     margin-block: calc(-1 * var(--field-gap));
     font-size: var(--form-copy-size, var(--bod-type-small));
     font-weight: var(--bod-type-medium);

@@ -24,6 +24,7 @@ vi.mock("@application/module-library/hooks/useModuleLibrary", () => ({
       section: "community",
       sections: [{ value: "community", label: t("communityTab") }],
       schoolModules: data.rows,
+      visible: [],
       query: "",
       search: () => {},
     };

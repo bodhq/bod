@@ -2,6 +2,7 @@ import type { PolicyRead } from "@bod/api-client";
 import type { ApiError } from "../../api/api-errors";
 
 import { useQuery } from "@tanstack/react-query";
+import { Info } from "lucide-react";
 import { useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
@@ -16,13 +17,13 @@ import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { Textarea } from "../../ui/forms/Textarea";
 import { DetailList } from "../../ui/layout/Detail";
-import { DisclosureSummary } from "../../ui/layout/DisclosureSummary";
 import { Stack } from "../../ui/layout/Flow";
 import { FormGrid } from "../../ui/layout/FormGrid";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { ValueText } from "../../ui/layout/ValueText";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { DetailPopover } from "../../ui/overlays/DetailPopover";
 import { systemQueries, useSystemActions } from "../api";
 import { comparePolicy, policyDraft, policyLabels } from "../policy-draft";
 
@@ -56,28 +57,11 @@ export function DataPolicies({ canManage }: { canManage: boolean }) {
       ) : (
         <ul className="ui-plain-list">
           {query.data.map((row) => (
-            <RecordRow
+            <PolicyRow
               key={row.dataset}
-              title={<DatasetName value={row.dataset} />}
-              metadata={
-                <Badge kind="status" tone={row.configured ? "success" : "neutral"}>
-                  {t(row.configured ? "system.configured" : "system.unconfigured")}
-                </Badge>
-              }
-              actions={
-                canManage && (
-                  <NavigationButton size="default" onClick={() => select(row)}>
-                    {t("system.editPolicy")}{" "}
-                    <span className="sr-only">
-                      <DatasetName value={row.dataset} />
-                    </span>
-                  </NavigationButton>
-                )
-              }
-            >
-              {row.dataset === "core.audit" && <AuditRetention days={row.retention_days ?? null} />}
-              {row.configured && <PolicyDetails policy={row} />}
-            </RecordRow>
+              row={row}
+              onEdit={canManage ? () => select(row) : undefined}
+            />
           ))}
         </ul>
       )}
@@ -85,47 +69,78 @@ export function DataPolicies({ canManage }: { canManage: boolean }) {
   );
 }
 
+function PolicyRow({ row, onEdit }: { row: PolicyRead; onEdit?: () => void }) {
+  const { t } = useTranslation();
+  const key = datasetMessageKey(row.dataset);
+  const title = key ? t(key) : row.dataset;
+  const badge = (
+    <Badge kind="status" tone={row.configured ? "success" : "neutral"}>
+      {t(row.configured ? "system.configured" : "system.unconfigured")}
+    </Badge>
+  );
+  const label = t("system.policyDetails");
+  const detail = (row.configured || row.dataset === "core.audit") && (
+    <DetailPopover
+      title={title}
+      trigger={(props) => (
+        <NavigationButton
+          {...props}
+          aria-label={t("system.policyDetailsFor", { name: title })}
+          title={label}
+        >
+          <Info size={18} aria-hidden="true" />
+        </NavigationButton>
+      )}
+    >
+      {row.dataset === "core.audit" && <AuditRetention days={row.retention_days ?? null} />}
+      {row.configured && <PolicyDetails policy={row} />}
+    </DetailPopover>
+  );
+  return onEdit ? (
+    <RecordRow
+      title={title}
+      badge={badge}
+      open={{ label: t("system.editPolicy"), onClick: onEdit }}
+      menu={detail}
+    />
+  ) : (
+    <RecordRow title={title} badge={badge} actions={detail} />
+  );
+}
+
 function PolicyDetails({ policy }: { policy: PolicyRead }) {
   const { t } = useTranslation();
   const fallback = t("common.notAvailable");
   return (
-    <details>
-      <DisclosureSummary>
-        {t("system.policyDetails")}{" "}
-        <span className="sr-only">
-          <DatasetName value={policy.dataset} />
-        </span>
-      </DisclosureSummary>
-      <DetailList
-        items={[
-          { key: "purpose", label: t("system.purpose"), value: policy.purpose || fallback },
-          { key: "basis", label: t("system.lawfulBasis"), value: policy.lawful_basis || fallback },
-          { key: "source", label: t("system.source"), value: policy.source || fallback },
-          {
-            key: "recipients",
-            label: t("system.recipients"),
-            value: policy.recipients?.join(", ") || fallback,
-          },
-          {
-            key: "rule",
-            label: t("system.retentionRule"),
-            value: policy.retention_rule || fallback,
-          },
-          ...(policy.retention_days == null
-            ? []
-            : [{ key: "days", label: t("system.fixedDays"), value: policy.retention_days }]),
-          {
-            key: "review",
-            label: t("system.reviewed"),
-            value: policy.reviewed_at ? (
-              <DateText value={policy.reviewed_at} includeTime />
-            ) : (
-              fallback
-            ),
-          },
-        ]}
-      />
-    </details>
+    <DetailList
+      items={[
+        { key: "purpose", label: t("system.purpose"), value: policy.purpose || fallback },
+        { key: "basis", label: t("system.lawfulBasis"), value: policy.lawful_basis || fallback },
+        { key: "source", label: t("system.source"), value: policy.source || fallback },
+        {
+          key: "recipients",
+          label: t("system.recipients"),
+          value: policy.recipients?.join(", ") || fallback,
+        },
+        {
+          key: "rule",
+          label: t("system.retentionRule"),
+          value: policy.retention_rule || fallback,
+        },
+        ...(policy.retention_days == null
+          ? []
+          : [{ key: "days", label: t("system.fixedDays"), value: policy.retention_days }]),
+        {
+          key: "review",
+          label: t("system.reviewed"),
+          value: policy.reviewed_at ? (
+            <DateText value={policy.reviewed_at} includeTime />
+          ) : (
+            fallback
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -249,7 +264,7 @@ function PolicyForm({
         )
       )}
       <p className="panel-description">{t("system.policyRequired")}</p>
-      <FormGrid layout="filters">
+      <FormGrid>
         <Textarea
           required
           maxLength={2000}
@@ -265,7 +280,7 @@ function PolicyForm({
           onChange={(event) => set({ ...values, lawful_basis: event.target.value })}
         />
       </FormGrid>
-      <FormGrid layout="filters">
+      <FormGrid>
         <Textarea
           required
           maxLength={2000}
@@ -282,7 +297,7 @@ function PolicyForm({
           onChange={(event) => set({ ...values, recipients: event.target.value })}
         />
       </FormGrid>
-      <FormGrid layout="filters">
+      <FormGrid>
         <Input
           type="number"
           min={1}

@@ -66,7 +66,11 @@ export function NotificationsView() {
   );
   if (!can("profile.self.read"))
     return (
-      <ModuleLayout showTitle title={t("notifications.title")}>
+      <ModuleLayout
+        showTitle
+        title={t("notifications.title")}
+        description={t("notifications.inboxHint")}
+      >
         <EmptyState title={t("notifications.unavailable")} />
       </ModuleLayout>
     );
@@ -75,6 +79,13 @@ export function NotificationsView() {
       className="notification-center"
       showTitle
       title={heading}
+      description={t(
+        tab === "preferences"
+          ? "notifications.preferencesHint"
+          : tab === "work"
+            ? "notifications.workHint"
+            : "notifications.inboxHint",
+      )}
       navigation={navigation}
       contentKey={tab}
     >

@@ -150,12 +150,12 @@
     --bod-motion-control: var(--bod-motion-override, 170ms);
     --bod-motion-surface: var(--bod-motion-override, 220ms);
     --bod-motion-spatial: var(--bod-motion-override, 300ms);
-    --bod-motion-sidebar: var(--bod-motion-spatial);
+    --bod-motion-sidebar: var(--bod-motion-override, 380ms);
     --bod-motion-scene: var(--bod-motion-override, 480ms);
-    --bod-easing-enter: cubic-bezier(0.16, 0.84, 0.24, 1);
+    --bod-easing-enter: cubic-bezier(0.2, 0.62, 0.26, 1);
     --bod-easing-exit: cubic-bezier(0.36, 0, 0.72, 0.42);
-    --bod-easing-settle: cubic-bezier(0.2, 0.8, 0.26, 1);
-    --bod-easing-press: cubic-bezier(0.18, 0.85, 0.27, 1.08);
+    --bod-easing-settle: cubic-bezier(0.22, 0.48, 0.22, 1);
+    --bod-easing-press: cubic-bezier(0.2, 0.65, 0.28, 1);
     --bod-easing-sidebar: cubic-bezier(0.22, 0.08, 0.18, 1);
     --bod-easing-glide: cubic-bezier(0.24, 0.08, 0.2, 1);
     --layer-sticky: 20;
@@ -227,6 +227,10 @@
 @layer base {
   :root {
     --white: var(--bod-brand-white);
+    --mask-faint: #0001;
+    --mask-soft: #0002;
+    --mask-medium: #0004;
+    --shadow-clock: #17224120;
     --app-font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
     /* svetle hrany jsou kalibrovane podle kontrastu tmavych protejsku */
     --action-secondary-edge-mix: 84.75%;
@@ -260,7 +264,8 @@
     );
     --surface-context: color-mix(in srgb, var(--theme-surface-100) 74%, var(--theme-surface-0));
     --surface-row-hover: color-mix(in srgb, var(--theme-surface-hover) 55%, transparent);
-    --surface-outline: inset 0 0 0 1px var(--theme-border-transparent);
+    --surface-outline: inset 0 0 0 1px var(--theme-border-subtle);
+    --control-outline: inset 0 0 0 1px var(--theme-border-transparent);
     --surface-toolbar: var(--theme-surface-0);
     --surface-navigation-active: color-mix(
       in srgb,
@@ -286,13 +291,16 @@
     --popup-gap: var(--bod-space-1-5);
     --popup-inset: var(--bod-space-3);
     --surface-inset-min: 0px;
-    --menu-inset: var(--track-inset);
+    --menu-inset: var(--bod-space-3);
     --context-inset: max(var(--surface-inset-min), var(--content-gap));
     --surface-floating: var(--surface-elevated);
     --filter-dialog: none;
+    --edge-span: var(--bod-space-12);
+    --edge-low: rgb(0 0 0 / 16%);
+    --edge-high: rgb(0 0 0 / 84%);
     --edge-ramp:
-      black, rgb(0 0 0 / 96%) 12.5%, rgb(0 0 0 / 84%) 25%, rgb(0 0 0 / 50%) 50%,
-      rgb(0 0 0 / 16%) 75%, rgb(0 0 0 / 4%) 87.5%, transparent;
+      black, rgb(0 0 0 / 96%) 12.5%, var(--edge-high) 25%, rgb(0 0 0 / 50%) 50%,
+      var(--edge-low) 75%, rgb(0 0 0 / 4%) 87.5%, transparent;
     --filter-edge: none;
     --filter-floating: none;
     --surface-disabled: var(--theme-surface-200);
@@ -360,6 +368,11 @@
     --control-height: var(--bod-density-standard-control);
     --control-padding-y: var(--bod-density-standard-control-padding);
     --nav-gap: var(--track-inset);
+    --shell-inset: var(--bod-space-2);
+    --sidebar-gutter: calc((var(--bod-layout-sidebar-collapsed) - var(--bod-layout-touch)) / 2);
+    --sidebar-inset: calc(var(--sidebar-gutter) - var(--shell-inset));
+    --sidebar-panel-width: calc(var(--bod-layout-sidebar) - 2 * var(--shell-inset));
+    --sidebar-icon-padding: calc((var(--bod-layout-touch) - var(--icon-control)) / 2);
     --sidebar-width: var(--bod-layout-sidebar);
     --content-width: var(--bod-layout-content);
     color-scheme: light;
@@ -499,7 +512,6 @@
     --color-text-secondary: var(--color-text-primary);
     --theme-border-subtle: var(--theme-border-strong);
     --theme-border-transparent: var(--theme-border-strong);
-    --surface-outline: inset 0 0 0 1px var(--theme-border-strong);
     --shadow-panel: 0 0 transparent;
     --surface-identity: var(--surface-elevated);
   }

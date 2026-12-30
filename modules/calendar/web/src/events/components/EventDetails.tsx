@@ -17,6 +17,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordAttachments,
   RecordRow,
@@ -83,8 +84,10 @@ function EventWorkspace({
     <Dialog showCancel open size="wide" title={event.title} onClose={() => navigate(onClose)}>
       <Stack>
         <Panel stack>
-          <PanelHeader
-            title={<EventTime event={event} />}
+          <PanelHeader title={<EventTime event={event} />} />
+          {editable && !canWrite && <p className="panel-description">{t("events.manageOnly")}</p>}
+          <PanelToolbar
+            align="end"
             actions={
               <>
                 {editor && canWrite && !event.occurrence_id && (
@@ -99,27 +102,27 @@ function EventWorkspace({
                 )}
               </>
             }
-          />
-          {editable && !canWrite && <p className="panel-description">{t("events.manageOnly")}</p>}
-          <ViewSwitcher
-            label={event.title}
-            items={[
-              { id: "event", title: t("about") },
-              { id: "dates", title: t("events.occurrences") },
-              ...(editable ? [{ id: "registration", title: t("events.registration") }] : []),
-              ...(canCheckTeaching && TeachingImpact
-                ? [{ id: "teaching", title: t("teaching") }]
-                : []),
-            ]}
-            value={section}
-            onChange={(value) => {
-              if (value !== section)
-                navigate(() => {
-                  change(value);
-                  setImpactDirty(false);
-                });
-            }}
-          />
+          >
+            <ViewSwitcher
+              label={event.title}
+              items={[
+                { id: "event", title: t("about") },
+                { id: "dates", title: t("events.occurrences") },
+                ...(editable ? [{ id: "registration", title: t("events.registration") }] : []),
+                ...(canCheckTeaching && TeachingImpact
+                  ? [{ id: "teaching", title: t("teaching") }]
+                  : []),
+              ]}
+              value={section}
+              onChange={(value) => {
+                if (value !== section)
+                  navigate(() => {
+                    change(value);
+                    setImpactDirty(false);
+                  });
+              }}
+            />
+          </PanelToolbar>
           {section === "event" && (
             <>
               <DetailList
@@ -181,15 +184,14 @@ function EventWorkspace({
               <PanelHeader
                 title={t("events.occurrences")}
                 description={t("events.occurrencesHint")}
-                actions={
-                  editable &&
-                  event.status !== "cancelled" && (
-                    <Button variant="secondary" onClick={() => navigate(() => setEditing("new"))}>
-                      {t("events.addOccurrence")}
-                    </Button>
-                  )
-                }
               />
+              <PanelToolbar>
+                {editable && event.status !== "cancelled" && (
+                  <Button variant="secondary" onClick={() => navigate(() => setEditing("new"))}>
+                    {t("events.addOccurrence")}
+                  </Button>
+                )}
+              </PanelToolbar>
               <AsyncList
                 state={queryContent(occurrences)}
                 onRetry={() => occurrences.refetch()}

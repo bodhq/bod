@@ -80,7 +80,7 @@ export function TeamMembers({ team }: { team: TeamRead }) {
         title={team.name}
         icon={team.avatar_url && <Avatar name={team.name} src={team.avatar_url} />}
         eyebrow={t("teamMemberTotal", { count: members.length })}
-        description={team.description}
+        description={team.description?.trim() || t("teamMembersHint")}
       />
       {canEdit && (
         <ChoiceGroup

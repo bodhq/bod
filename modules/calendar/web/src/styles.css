@@ -2,6 +2,28 @@
   container: program / inline-size;
 }
 
+/* Mesic a vytvoreni zustavaji spolu, dokud je misto i pro obe sipky. */
+.calendar-program .ui-panel-toolbar:has(> .calendar-range + [data-create]) {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+}
+
+@container program (width < 52rem) {
+  .calendar-program .ui-panel-toolbar:has(> .calendar-range + [data-create]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@container program (width < 21rem) {
+  .calendar-program .ui-panel-toolbar:has(> .calendar-range + [data-create]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .calendar-range {
   flex: 2 1 20rem;
   min-width: 0;
@@ -11,8 +33,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--bod-space-1) var(--bod-space-3);
+  gap: var(--bod-space-1) var(--group-gap);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
   font-size: var(--bod-type-small);
+}
+
+.calendar-location {
+  display: flex;
+  align-items: center;
+  gap: var(--track-inset);
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-small);
+  overflow-wrap: anywhere;
+}
+
+.calendar-location svg {
+  flex: none;
+}
+
+@container program (21rem <= width < 30rem) {
+  .calendar-range + .ui-button[data-create] {
+    padding-inline: 0;
+    min-width: var(--field-size);
+  }
+
+  .calendar-range + .ui-button[data-create] > .button-content > span {
+    display: none;
+  }
 }

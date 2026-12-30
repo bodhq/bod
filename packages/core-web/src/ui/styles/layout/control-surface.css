@@ -1,18 +1,19 @@
 @layer components {
   /* jeden podklad pro celou skupinu, nezavisle na poctu filtru */
   .ui-control-surface,
+  .responsive-navigation-links:has(> .ui-sub-navigation),
   .module-topbar .responsive-navigation-links:has(> .nav-list[data-orientation="horizontal"]),
-  .ui-settings-navigation:not(:empty),
   .ui-pane-filters,
   .ui-filter-surface,
   .ui-form-grid[data-layout="filters"],
   .ui-panel-toolbar:has(
     > .ui-field .ui-select-control,
     > .ui-field input[type="search"],
+    > .checkbox-field,
     > .ui-choice-strip,
     > .ui-choice-group[data-segmented]
   ) {
-    --surface-inset: var(--menu-inset);
+    --surface-inset: var(--track-inset);
     /* vnitrni stin nezabira misto, rozhoduje prvni a posledni viditelny radek */
     --surface-row-radius: calc(var(--radius-control) + var(--surface-inset));
     padding: var(--surface-inset);
@@ -22,13 +23,52 @@
     border-radius: var(--surface-row-radius);
   }
 
-  .ui-choice-group[data-segmented][data-variant="filter"],
+  .ui-control-surface {
+    --surface-inset: var(--menu-inset);
+  }
+
+  .ui-choice-group[data-segmented],
   .ui-pane-filters,
   .ui-filter-surface,
   .ui-form-grid[data-layout="filters"],
   .ui-panel-toolbar {
     --segment-selection: var(--surface-navigation-active);
     --segment-shadow: inset 0 0 0 1px var(--surface-navigation-edge);
+  }
+
+  .ui-panel-toolbar:has(> .checkbox-field) {
+    container: check-filters / inline-size;
+  }
+
+  @container check-filters (width < 32rem) {
+    .ui-panel-toolbar > .checkbox-field {
+      flex: 1 1 max-content;
+    }
+  }
+
+  :is(.ui-panel-toolbar, .ui-pane-filters, .ui-filter-surface, .ui-form-grid[data-layout="filters"])
+    > .checkbox-field {
+    justify-content: center;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+    min-block-size: var(--control-size);
+    padding: var(--menu-inset) var(--bod-space-3);
+    border-radius: var(--radius-control);
+    background: var(--field-surface);
+    font-size: var(--bod-type-navigation);
+    font-weight: var(--bod-type-semibold);
+
+    &:has(:checked, :indeterminate) {
+      background: var(--segment-selection);
+      box-shadow: var(--segment-shadow);
+    }
+
+    @media (hover: hover) {
+      &:hover:has(.ui-checkbox:enabled:not(:checked, :indeterminate)) {
+        background: var(--surface-row-hover);
+      }
+    }
   }
 
   /* okraj a akcent sdili filtry v panelu i kategorie uvnitr nabidky */
@@ -43,11 +83,11 @@
     > .ui-choice-group[data-segmented]
   ) {
     --segment-inset: 0px;
+    --segment-outline: none;
 
     /* popisek zacina na ose hodnoty nebo ikony, nikoli na hrane vyplne */
     & .ui-field > :is(label, legend) {
       padding-inline: var(--field-icon-inset);
-      padding-block-start: var(--track-inset);
     }
 
     & .ui-field-body > :is(.field-description, .field-error, .ui-field-feedback) {
@@ -95,6 +135,50 @@
     flex-basis: 100%;
   }
 
+  /* Stejná osa a zalomení i při změně délky popisků mezi pohledy. */
+  .ui-view-filters > .ui-panel-toolbar > .ui-choice-group + .checkbox-field {
+    flex: 0 0 13rem;
+
+    & + .checkbox-field {
+      flex: 0 0 8.5rem;
+    }
+  }
+
+  .ui-panel-toolbar > .ui-field-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--track-inset);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  @container view-filters (width < 44rem) {
+    .ui-view-filters > .ui-panel-toolbar:has(> .checkbox-field) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+
+      & > .ui-choice-group {
+        grid-column: 1 / -1;
+      }
+
+      @container view-filters (width >= 23rem) {
+        &:has(> .checkbox-field + .checkbox-field) {
+          grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        }
+      }
+    }
+  }
+
+  @container view-filters (width < 44rem) {
+    .ui-view-filters > .ui-panel-toolbar:has(> .checkbox-field) > .ui-field-actions {
+      grid-column: 1 / -1;
+
+      & > [data-create] {
+        flex: 1 1 auto;
+      }
+    }
+  }
+
   @container view-filters (min-width: 36rem) {
     .ui-view-filters > .ui-panel-toolbar {
       --view-width: 20rem;
@@ -104,7 +188,7 @@
       }
 
       & > .ui-choice-group[data-segmented] {
-        flex: 0 0 var(--view-width);
+        flex: 1 1 var(--view-width);
       }
     }
   }

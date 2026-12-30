@@ -104,6 +104,11 @@
     flex-basis: 14rem;
   }
 
+  /* Čtyři filtry potřebují alespoň 30rem. Jinak patří pod pole jako celek. */
+  .ui-panel-toolbar > .ui-choice-group[data-layout="grid"]:has(> :nth-child(4):last-child) {
+    flex-basis: 32rem;
+  }
+
   .ui-panel-toolbar:has(> .ui-field > :is(label, legend))
     > :is(.ui-choice-strip, .ui-choice-group[data-segmented]) {
     align-self: end;

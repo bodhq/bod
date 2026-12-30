@@ -292,4 +292,4 @@ export { clampPageOffset, Pagination, pageIndex } from "./ui/navigation/Paginati
 export { SubNavigation } from "./ui/navigation/SubNavigation";
 export { canPrefetch, useLinkIntent } from "./ui/navigation/useLinkIntent";
 export { ActionDropdown, ActionMenu, CopyMenuAction, MenuAction } from "./ui/overlays/ActionMenu";
-export { type PanelTrack, usePanelMotion } from "./ui/panel-motion";
+export { drawerTracks, type PanelTrack, usePanelMotion } from "./ui/panel-motion";

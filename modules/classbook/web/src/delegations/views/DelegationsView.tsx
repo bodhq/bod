@@ -16,6 +16,7 @@ import {
   localInstant,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   Select,
@@ -156,12 +157,12 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
         variant="page"
         description={t("delegations.hint")}
         title={t("delegations.title")}
-        actions={
-          manage ? (
-            <Button onClick={() => setEditing("new")}>{t("delegations.add")}</Button>
-          ) : undefined
-        }
       />
+      <PanelToolbar>
+        {manage ? (
+          <Button onClick={() => setEditing("new")}>{t("delegations.add")}</Button>
+        ) : undefined}
+      </PanelToolbar>
       {content}
     </Panel>
   );

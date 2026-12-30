@@ -38,6 +38,10 @@ function InboxBell({ className }: { className?: string }) {
           <NavigationButton {...props} className={className} aria-label={label}>
             <span className="inbox-bell" aria-hidden="true">
               <Bell size={18} />
+              <CountIndicator overlay compact count={count} />
+            </span>
+            <span className="sidebar-bell-label" aria-hidden="true">
+              <span>{t("notifications.title")}</span>
               <CountIndicator compact count={count} />
             </span>
           </NavigationButton>
@@ -46,7 +50,15 @@ function InboxBell({ className }: { className?: string }) {
     >
       {(close) => (
         <>
-          <DetailBar title={t("notifications.title")} close={close}>
+          <DetailBar
+            title={
+              <span className="inbox-heading">
+                {t("notifications.title")}
+                <CountIndicator compact count={count} />
+              </span>
+            }
+            close={close}
+          >
             <MarkInboxRead model={model} />
             <NavigationLink
               href={`${accountPaths.notifications}?tab=preferences`}
@@ -58,7 +70,6 @@ function InboxBell({ className }: { className?: string }) {
             </NavigationLink>
           </DetailBar>
           <div className="ui-detail-body">
-            {model.inbox.data?.items.length ? <p className="ui-eyebrow">{summary}</p> : null}
             <NotificationFeed model={model} close={close} empty={t("notifications.empty")} />
             <NavigationLink className="w-full" href={accountPaths.notifications} onClick={close}>
               {t("notifications.all")}

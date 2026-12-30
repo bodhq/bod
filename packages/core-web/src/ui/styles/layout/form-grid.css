@@ -56,6 +56,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .ui-form-grid[data-layout="filters"] > .ui-field[data-width="short"] {
+    max-width: none;
+  }
+
   @container filter-quartet (34rem <= width < 68rem) {
     .ui-form-grid[data-layout="filters"] > .ui-field {
       grid-column: span 2;

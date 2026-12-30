@@ -36,14 +36,22 @@
   background: transparent;
 }
 
-.communication-thread-layout[data-split="true"] > .communication-context-panel {
-  box-shadow: var(--surface-outline);
-  --chat-received: var(--field-surface);
+@container master-detail (width > 26rem) {
+  .communication-context-panel:not([data-discussion]) > .communication-context-content {
+    --workspace-inset: var(--chat-header-inset);
+  }
+
+  .communication-context-content > .ui-workspace-header {
+    min-block-size: calc(var(--control-size) + var(--chat-header-inset));
+    padding-block-start: var(--chat-header-inset);
+    padding-inline: calc(var(--chat-header-inset) + var(--chat-content-offset))
+      var(--chat-header-inset);
+  }
 }
 
 .communication-context-tabs {
   flex: none;
-  padding: var(--bod-space-2) var(--context-inset);
+  padding: var(--menu-inset) var(--workspace-inset);
   overflow-x: auto;
   background: transparent;
 }

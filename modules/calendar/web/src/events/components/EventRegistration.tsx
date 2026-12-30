@@ -13,6 +13,7 @@ import {
   LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   useAuthUser,
@@ -54,18 +55,14 @@ function RegistrationManagement({ event }: { event: EventRead }) {
   return (
     <Panel>
       {overlay}
-      <PanelHeader
-        title={t("events.registration")}
-        description={t("events.waitingHint")}
-        actions={
-          future &&
-          query.isSuccess && (
-            <Button onClick={() => setEditing(true)}>
-              {t(query.data ? "events.editCapacity" : "events.enableRegistration")}
-            </Button>
-          )
-        }
-      />
+      <PanelHeader title={t("events.registration")} description={t("events.waitingHint")} />
+      <PanelToolbar>
+        {future && query.isSuccess && (
+          <Button onClick={() => setEditing(true)}>
+            {t(query.data ? "events.editCapacity" : "events.enableRegistration")}
+          </Button>
+        )}
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (

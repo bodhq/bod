@@ -27,6 +27,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("classbook:copy.classRegisterRecords");
     },
+    get description() {
+      return moduleI18n.t("classbook:copy.classRegisterRecordsHint");
+    },
     get createLabel() {
       return moduleI18n.t("classbook:copy.recordTeaching");
     },
@@ -121,6 +124,9 @@ export const resources: ResourceDefinition[] = [
     module: "classbook",
     get title() {
       return moduleI18n.t("classbook:copy.studentsInLessons");
+    },
+    get description() {
+      return moduleI18n.t("classbook:copy.studentsInLessonsHint");
     },
     get createLabel() {
       return moduleI18n.t("classbook:copy.addStudentToLesson");
@@ -297,6 +303,9 @@ export const resources: ResourceDefinition[] = [
     module: "classbook",
     get title() {
       return moduleI18n.t("classbook:copy.excuseRequestItems");
+    },
+    get description() {
+      return moduleI18n.t("classbook:copy.excuseRequestItemsHint");
     },
     get createLabel() {
       return moduleI18n.t("classbook:copy.addAbsenceToExcuseRequest");

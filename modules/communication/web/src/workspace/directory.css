@@ -9,7 +9,7 @@
     grid-template-columns: minmax(0, var(--context-pane-width)) minmax(0, 1fr);
     --workspace-inset: var(--context-inset);
     padding: var(--module-start, var(--context-inset)) var(--page-padding) var(--page-padding);
-    column-gap: var(--bod-space-4);
+    column-gap: var(--content-gap);
     --chat-received: var(--surface-elevated);
   }
 
@@ -29,9 +29,23 @@
     inline-size: var(--context-pane-width);
     flex: none;
     background: var(--surface-context);
-    box-shadow: var(--surface-outline);
-    border-radius: var(--radius-context);
+    position: relative;
+    border-radius: var(--chat-panel-radii);
     overflow: clip;
+  }
+
+  .ui-master-detail-navigation[data-docked]
+    > .communication-directory
+    > .communication-directory-body {
+    --workspace-inset: var(--chat-header-inset);
+    --chat-row-inset: var(--chat-content-offset);
+    padding-block-start: var(--workspace-inset);
+  }
+
+  .ui-master-detail-navigation[data-docked]
+    .communication-directory-body
+    > :is(.panel-header, .communication-pending-heading):first-child {
+    margin-inline-start: var(--chat-content-offset);
   }
 
   .ui-master-detail-navigation[data-docked]:has(> .communication-directory) {
@@ -64,7 +78,7 @@
 .communication-directory-body {
   display: flex;
   flex-direction: column;
-  gap: var(--related-gap);
+  gap: var(--menu-inset);
   flex: 1;
   min-height: 0;
   padding: var(--workspace-inset, var(--context-inset));
@@ -85,7 +99,7 @@
 
 .communication-directory-body > .communication-conversations {
   scrollbar-gutter: stable;
-  --underlay-inset: var(--bod-space-1);
+  --underlay-inset: 0px;
 }
 
 .communication-context-panel {
@@ -99,6 +113,7 @@
 }
 
 .communication-context-content {
+  --workspace-inset: var(--context-inset);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -113,7 +128,7 @@
 .communication-member {
   display: flex;
   align-items: center;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   min-height: var(--control-size);
 }
 
@@ -228,11 +243,12 @@
   margin-inline: auto;
 }
 
-.communication-directory-body .communication-inbox-search:has(> .ui-navigation-button) {
+.communication-directory-body .communication-inbox-search {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   align-items: center;
-  gap: var(--bod-space-1);
   background: var(--field-surface);
   border-radius: var(--radius-control);
 }
@@ -247,4 +263,21 @@
   inline-size: 100%;
   min-block-size: min(60dvh, 36rem);
   margin-block-start: var(--module-start, var(--context-inset));
+}
+
+.communication-filter-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--section-gap);
+  block-size: min(40dvh, 18rem);
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+
+.communication-filter-results:has(> .ui-empty:only-child) {
+  align-content: safe center;
 }

@@ -2,8 +2,16 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } 
 
 import { useAppearanceStore } from "../../appearance/preferences";
 import { resetPageScroll } from "../../ui/layout/page-scroll";
+import { drawerTracks, type PanelTrack, usePanelMotion } from "../../ui/panel-motion";
 import { useNavigationFocus } from "./useNavigationFocus";
 import { useSidebarMotion } from "./useSidebarMotion";
+
+function navigationMotion(shell: HTMLElement): PanelTrack[] {
+  const panel = shell.querySelector(":scope > .mobile-navigation");
+  const content = shell.querySelector(":scope > .app-shell-content");
+  const shade = shell.querySelector(":scope > .ui-drawer-shade");
+  return panel && content && shade ? drawerTracks(panel, content, shade, "left") : [];
+}
 
 const phone = "(width < 768px)";
 const narrow = "(width < 1024px)";
@@ -27,52 +35,36 @@ export function useShellLayout(pathname: string) {
   const setCollapsed = useAppearanceStore((state) => state.setSidebarCollapsed);
   const collapsed = screen === "tablet" || preference;
   const [drawer, setDrawer] = useState(false);
-  const pagePosition = useRef<{ path: string; top: number; screen: typeof screen } | null>(null);
-  const open = useCallback(() => {
-    pagePosition.current = { path: pathname, top: window.scrollY, screen };
-    setDrawer(true);
-  }, [screen, pathname]);
+  const open = useCallback(() => setDrawer(true), []);
   const close = useCallback(() => setDrawer(false), []);
   const frame = useSidebarMotion(collapsed, screen === "desktop");
+  usePanelMotion(frame, drawer, navigationMotion);
   useNavigationFocus(frame, screen === "phone");
   const toggle = useCallback(() => setCollapsed(!preference), [preference, setCollapsed]);
 
   useLayoutEffect(() => {
-    const position = pagePosition.current;
-    if (!position) return;
-    if (drawer) {
-      if (position.screen !== screen) close();
-      else if (screen === "phone") {
-        if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
-        // po otevreni nechame aktivni odkaz nad panelem uctu
-        const reveal = requestAnimationFrame(() => {
-          const panel = frame.current?.querySelector<HTMLElement>(
-            ".mobile-navigation[open] .app-sidebar",
-          );
-          const active = panel?.querySelector('.nav-link[aria-current="page"]');
-          const footer = panel?.querySelector(".sidebar-bottom");
-          if (!panel || !active || !footer) return;
-          const overlap =
-            active.getBoundingClientRect().bottom - footer.getBoundingClientRect().top;
-          if (overlap <= 0) return;
-          const scroller = getComputedStyle(panel).overflowY === "visible" ? window : panel;
-          scroller.scrollBy({
-            top: overlap + 2 * Number.parseFloat(getComputedStyle(footer).paddingTop),
-            behavior: "instant",
-          });
-        });
-        return () => cancelAnimationFrame(reveal);
-      }
+    if (!drawer) return;
+    if (screen === "desktop") {
+      close();
       return;
     }
-    pagePosition.current = null;
-    if (
-      position.screen === "phone" &&
-      position.path === pathname &&
-      window.scrollY !== position.top
-    )
-      window.scrollTo({ top: position.top, behavior: "instant" });
-  }, [drawer, pathname, screen, close, frame]);
+    const reveal = requestAnimationFrame(() => {
+      const panel = frame.current?.querySelector<HTMLElement>(
+        ".mobile-navigation[open] .app-sidebar",
+      );
+      const active = panel?.querySelector('.nav-link[aria-current="page"]');
+      const footer = panel?.querySelector(".sidebar-bottom");
+      if (!panel || !active || !footer) return;
+      const bottom = Math.min(
+        panel.getBoundingClientRect().bottom,
+        footer.getBoundingClientRect().top,
+      );
+      const overlap = active.getBoundingClientRect().bottom - bottom;
+      if (overlap > 0)
+        panel.scrollTop += overlap + 2 * Number.parseFloat(getComputedStyle(footer).paddingTop);
+    });
+    return () => cancelAnimationFrame(reveal);
+  }, [drawer, screen, close, frame]);
   const lastRoute = useRef(pathname);
   useLayoutEffect(() => {
     if (lastRoute.current === pathname) return;

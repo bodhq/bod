@@ -136,23 +136,20 @@ export function RecordForm({
       <FormGrid as="fieldset" disabled={save.isPending}>
         {interval && (
           <div className="space-y-2">
-            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
-              <Checkbox
-                checked={wholeYear}
-                onChange={(event) => {
-                  setWholeYear(event.target.checked);
-                  setDirty(true);
-                  if (event.target.checked)
-                    setValues((current) => ({
-                      ...current,
-                      valid_from: interval.start,
-                      valid_to: addDays(interval.end, -1),
-                    }));
-                }}
-              />
-              {moduleI18n.t("core:copy.entireSchoolYear")}
-              {interval.label}
-            </label>
+            <Checkbox
+              label={moduleI18n.t("core:copy.entireSchoolYear", { year: interval.label })}
+              checked={wholeYear}
+              onChange={(event) => {
+                setWholeYear(event.target.checked);
+                setDirty(true);
+                if (event.target.checked)
+                  setValues((current) => ({
+                    ...current,
+                    valid_from: interval.start,
+                    valid_to: addDays(interval.end, -1),
+                  }));
+              }}
+            />
             <SupportingText>
               {wholeYear
                 ? `${dateLabel(interval.start)} – ${dateLabel(addDays(interval.end, -1))}.`

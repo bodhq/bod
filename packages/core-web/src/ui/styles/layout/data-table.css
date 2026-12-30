@@ -4,7 +4,18 @@
     min-inline-size: 0;
     background: var(--theme-surface-100);
     border-radius: var(--radius-group);
-    box-shadow: var(--surface-raised);
+    position: relative;
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* Opaque cells must not paint over the shared perimeter. */
+  .ui-data-table::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: var(--surface-outline);
   }
 
   .ui-table {

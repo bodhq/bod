@@ -63,6 +63,18 @@
     font-size: var(--bod-type-small);
   }
 
+  .responsive-navigation-links:has(> .ui-sub-navigation) {
+    --navigation-selected: var(--surface-navigation-active);
+    --navigation-edge: var(--surface-navigation-edge);
+    inline-size: fit-content;
+    max-inline-size: 100%;
+  }
+
+  .responsive-navigation .ui-sub-navigation .nav-link {
+    font-size: var(--bod-type-navigation);
+    letter-spacing: var(--tracking-label);
+  }
+
   .responsive-navigation-links .nav-label {
     white-space: normal;
   }

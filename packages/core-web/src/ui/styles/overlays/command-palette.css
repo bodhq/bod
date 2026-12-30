@@ -59,7 +59,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--bod-space-2) var(--bod-space-4);
+    gap: var(--bod-space-2) var(--content-gap);
     flex: none;
     padding: var(--command-inset) calc(var(--command-inset) + var(--field-icon-inset));
     color: var(--color-text-secondary);

@@ -270,21 +270,26 @@
     --overlay-easing: var(--bod-easing-glide);
   }
 
-  /* pri vysouvani zustava plocha souvisla, stmiva se jen pozadi */
+  /* Přechod se vykreslí jednou, podél hrany ho posouvá transform. */
+  .ui-drawer-shade {
+    width: calc(var(--drawer-cover) + var(--bod-space-4) + var(--edge-span));
+    pointer-events: none;
+    background: var(--theme-surface-0);
+    --drawer-ramp:
+      var(--drawer-direction), transparent, var(--edge-low) calc(0.25 * var(--edge-span)),
+      var(--edge-high) calc(0.75 * var(--edge-span)), black var(--edge-span);
+    mask-image: linear-gradient(var(--drawer-ramp));
+  }
+
+  /* Pohyb řídí drawerTracks, visibility drží obsah do konce zavření. */
   .app-dialog[data-presentation="drawer"] {
-    --overlay-offset: translateX(-100%);
-    --overlay-duration: var(--bod-motion-spatial);
-    --overlay-easing: var(--bod-easing-sidebar);
-    opacity: 1;
-    transition:
-      transform var(--overlay-duration) var(--overlay-easing),
-      overlay var(--overlay-duration) allow-discrete,
-      display var(--overlay-duration) allow-discrete;
+    --overlay-offset: none;
+    transition: visibility 0s;
   }
 
   .app-dialog[data-presentation="drawer"][data-exiting] {
-    --overlay-duration: var(--bod-motion-surface);
-    --overlay-easing: var(--bod-easing-glide);
+    visibility: hidden;
+    transition-delay: var(--bod-motion-sidebar);
   }
 
   .ui-popover:popover-open:not([data-positioned="true"]),
@@ -311,8 +316,7 @@
       opacity: 0;
     }
 
-    .app-dialog[data-placement="end"][open],
-    .app-dialog[data-presentation="drawer"][open] {
+    .app-dialog[data-placement="end"][open] {
       opacity: 1;
     }
 

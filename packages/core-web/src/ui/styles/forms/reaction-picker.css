@@ -106,17 +106,15 @@
     min-width: 0;
     width: 100%;
     height: min(24rem, calc(100dvh - 5rem), max(9rem, var(--popup-available, 100dvh) - 2 * var(--menu-inset)));
-    padding: var(--menu-inset);
   }
 
   .ui-reaction-library .ui-emoji-picker {
-    padding: 0;
     height: 100%;
   }
 
   .ui-emoji-viewport {
     position: relative;
-    font-size: 1rem;
+    font-size: var(--bod-type-body);
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -141,7 +139,7 @@
     border: calc(var(--bod-space-1) / 2) solid transparent;
     border-radius: var(--radius-control);
     background: transparent padding-box;
-    font-size: 1.35rem;
+    font-size: var(--bod-type-section);
     line-height: 1;
     cursor: var(--cursor-link, pointer);
   }

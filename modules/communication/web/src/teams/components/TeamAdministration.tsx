@@ -176,7 +176,7 @@ function AccessHistory({ team, members, channels }: TeamContext & { channels: Ch
   const events = history.data ?? [];
   return (
     <Stack>
-      <PanelHeader variant="page" title={team.name} />
+      <PanelHeader variant="page" title={team.name} description={t("teamHistoryHint")} />
       {history.isError ? (
         <ErrorState error={history.error} onRetry={history.refetch} />
       ) : history.isPending ? (

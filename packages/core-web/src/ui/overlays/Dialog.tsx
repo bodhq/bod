@@ -79,18 +79,6 @@ function focusReturnTarget(path: HTMLElement[]) {
   (target ?? document.getElementById("main-content"))?.focus({ preventScroll: true });
 }
 
-// navigace v toku dokumentu nema nativni izolaci modalni vrstvy
-function showPageDrawer(dialog: HTMLDialogElement) {
-  const siblings = Array.from(dialog.parentElement?.children ?? []).filter(
-    (node): node is HTMLElement => node instanceof HTMLElement && node !== dialog && !node.inert,
-  );
-  dialog.show();
-  for (const sibling of siblings) sibling.inert = true;
-  return () => {
-    for (const sibling of siblings) sibling.inert = false;
-  };
-}
-
 // pro potvrzeni a kratkou upravu. placement="end" vyhrad nahledu detailu vedle
 // seznamu. delsi tvorbu a pruvodce otevri pres TaskPage. onClose musi hlidat neulozene
 // zmeny. pro jednorazove udaje nebo nechraneny koncept nastav dismissOnBackdrop na false.
@@ -133,7 +121,6 @@ export function Dialog({
   const { t } = useTranslation();
   const portal = useContext(DialogPortalContext);
   const ref = useRef<HTMLDialogElement>(null);
-  const releasePage = useRef<(() => void) | null>(null);
   const backdropPress = useRef(false);
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -148,26 +135,17 @@ export function Dialog({
         backdropPress.current = false;
         rememberFocus(dialog);
         rememberDialogScroll();
-        if (
-          presentation === "drawer" &&
-          getComputedStyle(dialog).getPropertyValue("--drawer-layout").trim() === "page"
-        ) {
-          releasePage.current = showPageDrawer(dialog);
-        } else {
-          dialog.showModal();
-        }
+        dialog.showModal();
         const target =
           initialFocus === "title" ? titleRef.current : (firstControl(dialog) ?? titleRef.current);
         target?.focus({ preventScroll: true });
         dialog.scrollTop = 0;
       }
     } else if (dialog.open) {
-      releasePage.current?.();
-      releasePage.current = null;
       dialog.close();
       restoreFocus(dialog);
     }
-  }, [open, initialFocus, presentation]);
+  }, [open, initialFocus]);
   useLayoutEffect(() => {
     if (open && ref.current?.open) return registerDialog(ref.current);
   }, [open]);
@@ -216,8 +194,6 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     return () => {
-      releasePage.current?.();
-      releasePage.current = null;
       if (dialog?.open) dialog.close();
       if (dialog) restoreFocus(dialog);
     };

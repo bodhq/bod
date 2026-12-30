@@ -12,6 +12,7 @@ import {
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Select,
   Skeleton,
@@ -146,8 +147,10 @@ export function CompletenessView() {
         variant="page"
         title={t("completeness.title")}
         description={t("completeness.description")}
-        actions={<DeadlinePoliciesButton />}
       />
+      <PanelToolbar>
+        <DeadlinePoliciesButton />
+      </PanelToolbar>
       {model.failed ? (
         <ErrorState error={model.failed.error} onRetry={model.failed.refetch} />
       ) : model.loading ? (

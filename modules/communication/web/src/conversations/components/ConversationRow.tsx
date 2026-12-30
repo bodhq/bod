@@ -139,6 +139,7 @@ export function ConversationRow({
             <GroupMark conversation={conversation} />
           )}
           <CountIndicator
+            overlay
             compact
             count={unread}
             muted={muted}
