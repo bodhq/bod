@@ -2,6 +2,7 @@ import type {
   ClassificationIntent,
   ClassificationRead,
   ClassificationScope,
+  ClassificationSummary,
 } from "@bod/api-client";
 
 import {
@@ -124,6 +125,7 @@ export function DecisionEditor({
   scope,
   student,
   previous,
+  summary,
   closed,
   onClose,
   onSaved,
@@ -131,6 +133,7 @@ export function DecisionEditor({
   scope: StudentScope;
   student: string;
   previous?: ClassificationRead;
+  summary?: ClassificationSummary | null;
   closed: boolean;
   onClose: () => void;
   onSaved: (decision: ClassificationRead) => void;
@@ -185,11 +188,11 @@ export function DecisionEditor({
       }}
       onSaved={(data) => onSaved(data as ClassificationRead)}
     >
+      {summary && !result && <Evidence data={{ summary }} />}
       {previous && (
         <p>{t("previousDecision", { value: previous.value, version: previous.version })}</p>
       )}
       <FormGrid>
-        {" "}
         <Input
           label={t("decisionValue")}
           required
@@ -203,7 +206,7 @@ export function DecisionEditor({
           value={fields.source_reference}
           onChange={(event) => update("source_reference", event.target.value)}
         />
-      </FormGrid>{" "}
+      </FormGrid>
       <Textarea
         required
         label={t("decisionReason")}

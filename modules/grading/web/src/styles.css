@@ -101,7 +101,13 @@
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
   :root:not([data-high-contrast="true"]) .grading-book:not(:focus-visible, :has(:focus-visible)) {
     &[data-scroll-end] {
-      mask-image: linear-gradient(to left, transparent, black var(--bod-space-3));
+      mask-image: linear-gradient(
+        to left,
+        transparent,
+        var(--edge-low) calc(0.25 * var(--bod-space-3)),
+        var(--edge-high) calc(0.75 * var(--bod-space-3)),
+        black var(--bod-space-3)
+      );
     }
 
     /* Levý přechod začíná až za připnutým jménem a případným průměrem. */
@@ -114,7 +120,8 @@
         inset-inline-start: 100%;
         width: var(--bod-space-3);
         pointer-events: none;
-        background: linear-gradient(to right, var(--color-surface-100), transparent);
+        background: var(--color-surface-100);
+        mask-image: linear-gradient(to right, var(--edge-ramp));
       }
     }
   }
@@ -132,8 +139,11 @@
   .grading-book .ui-data-table {
     --student-width: 14rem;
     min-width: calc(
-      var(--student-width) + var(--average-width, 0rem) + var(--entry-width, 0rem) +
-      var(--grading-columns) * 6.75rem
+      var(--student-width) +
+      var(--average-width, 0rem) +
+      var(--entry-width, 0rem) +
+      var(--grading-columns) *
+      6.75rem
     );
   }
 
@@ -265,7 +275,7 @@
   display: grid;
   width: 100%;
   align-items: center;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   text-align: start;
   grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto auto;
   padding-block: var(--bod-space-1);
@@ -280,7 +290,7 @@
 .grading-copy small {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--bod-space-3);
+  gap: 0 var(--group-gap);
 }
 
 .grading-results {
@@ -305,7 +315,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--bod-space-4) var(--bod-space-6);
+  gap: var(--content-gap) var(--section-gap);
   padding-block: var(--bod-space-4);
 }
 
@@ -335,7 +345,7 @@
   position: absolute;
   display: flex;
   align-items: center;
-  gap: var(--bod-space-3);
+  gap: var(--group-gap);
   inset-inline: calc(-1 * var(--bod-space-6)) 0;
   transform: translateY(-50%);
 }
@@ -490,13 +500,7 @@
   .grading-book[data-sparse] .grading-mark {
     justify-content: center;
     flex-flow: row wrap;
-    gap: var(--bod-space-3);
-  }
-}
-
-@container teaching (width < 45rem) {
-  .panel-description:has(.grading-caption) {
-    display: none;
+    gap: var(--group-gap);
   }
 }
 
@@ -545,6 +549,18 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+@container grading-filters (width >= 60rem) {
+  .grading-filters .ui-panel-toolbar:has(> :nth-child(3)[data-create]) {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.85fr) auto;
+  }
+}
+
+@container grading-filters (44rem <= width < 60rem) {
+  .grading-filters .ui-panel-toolbar > [data-create]:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
 @container grading-filters (width >= 44rem) {
   .grading-filters .ui-panel-toolbar:has(> :nth-child(2)) {
     grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.85fr);
@@ -555,7 +571,6 @@
 .grading-result-summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--related-gap);
   padding-inline: var(--context-inset);

@@ -7,7 +7,12 @@ from pydantic import Field
 
 from .assessment_outcomes import OutcomeRead
 from .assessments import AssessmentRead
-from .schemas import GradeRead
+from .schemas import GradeContribution, GradeRead
+
+
+class ClassificationSummary(DomainRead):
+    average: str | None
+    contributions: list[GradeContribution]
 
 
 class GradebookStudent(DomainRead):
@@ -16,6 +21,7 @@ class GradebookStudent(DomainRead):
     name_source: Literal["registry", "account"]
     grades: list[GradeRead]
     outcomes: list[OutcomeRead]
+    classification_summary: ClassificationSummary | None = None
 
 
 class GradebookRead(DomainRead):

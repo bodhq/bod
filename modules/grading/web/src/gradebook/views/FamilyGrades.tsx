@@ -248,7 +248,11 @@ export function FamilyGrades({
   const reset = { subject: "", term: "" };
   const navigation = (
     <Panel>
-      <PanelHeader variant="page" title={parent ? t("pageTitle") : t("myGrades")} />
+      <PanelHeader
+        variant="page"
+        title={parent ? t("pageTitle") : t("myGrades")}
+        description={t("myGradesHint")}
+      />
       <div className="ui-pane-filters">
         {parent && (
           <ChildPicker

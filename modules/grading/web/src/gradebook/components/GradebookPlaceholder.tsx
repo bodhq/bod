@@ -29,6 +29,7 @@ export function GradebookPlaceholder() {
     <Panel stack>
       <PanelHeader
         variant="page"
+        description={t(staff ? "bookHint" : "myGradesHint")}
         title={t(staff ? "gradebook" : parent ? "pageTitle" : "myGrades")}
       />
       {parent && <Skeleton variant="control" grouped className="w-full" />}

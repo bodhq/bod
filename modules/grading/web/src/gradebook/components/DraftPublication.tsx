@@ -9,6 +9,7 @@ import {
   ErrorState,
   GroupCheckbox,
   RecordRow,
+  Stack,
   toast,
   useTranslation,
   ValueGroup,
@@ -84,51 +85,53 @@ function Review({ drafts, close }: { drafts: Draft[]; close: () => void }) {
       description={t("draftNotice")}
       onClose={close}
     >
-      <GroupCheckbox
-        label={t("academic.selectAll")}
-        disabled={busy}
-        checked={queue.length === remaining.length}
-        some={queue.length > 0}
-        onChange={(e) =>
-          setSelected(new Set(e.target.checked ? remaining.map(({ grade }) => grade.id) : []))
-        }
-      />
-      <ul className="ui-plain-list">
-        {remaining.map(({ grade, name }) => (
-          <RecordRow
-            key={grade.id}
-            title={
-              <Checkbox
-                disabled={busy}
-                label={[name, grade.value].join(" · ")}
-                checked={selected.has(grade.id)}
-                onChange={(e) => {
-                  const next = new Set(selected);
-                  if (e.target.checked) next.add(grade.id);
-                  else next.delete(grade.id);
-                  setSelected(next);
-                }}
-              />
-            }
-          >
-            <ValueGroup>
-              {grade.assessment_title}
-              <DateText value={grade.graded_on} />
-              <GradeWeightValue
-                weight={grade.weight}
-                unmapped={grade.scale_values?.[grade.value] == null}
-              />
-            </ValueGroup>
-            {grade.comment && <p>{grade.comment}</p>}
-          </RecordRow>
-        ))}
-      </ul>
-      {actions.isError && (
-        <>
-          <p role="alert">{t("publicationStopped", { name: failed })}</p>
-          <ErrorState error={actions.error} />
-        </>
-      )}
+      <Stack spacing="compact">
+        <GroupCheckbox
+          label={t("academic.selectAll")}
+          disabled={busy}
+          checked={queue.length === remaining.length}
+          some={queue.length > 0}
+          onChange={(e) =>
+            setSelected(new Set(e.target.checked ? remaining.map(({ grade }) => grade.id) : []))
+          }
+        />
+        <ul className="ui-plain-list">
+          {remaining.map(({ grade, name }) => (
+            <RecordRow
+              key={grade.id}
+              title={
+                <Checkbox
+                  disabled={busy}
+                  label={[name, grade.value].join(" · ")}
+                  checked={selected.has(grade.id)}
+                  onChange={(e) => {
+                    const next = new Set(selected);
+                    if (e.target.checked) next.add(grade.id);
+                    else next.delete(grade.id);
+                    setSelected(next);
+                  }}
+                />
+              }
+            >
+              <ValueGroup>
+                {grade.assessment_title}
+                <DateText value={grade.graded_on} />
+                <GradeWeightValue
+                  weight={grade.weight}
+                  unmapped={grade.scale_values?.[grade.value] == null}
+                />
+              </ValueGroup>
+              {grade.comment && <p>{grade.comment}</p>}
+            </RecordRow>
+          ))}
+        </ul>
+        {actions.isError && (
+          <>
+            <p role="alert">{t("publicationStopped", { name: failed })}</p>
+            <ErrorState error={actions.error} />
+          </>
+        )}
+      </Stack>
       <DialogActions>
         <div className="form-actions">
           {done.length > 0 && (

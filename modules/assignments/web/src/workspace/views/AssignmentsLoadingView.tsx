@@ -50,13 +50,11 @@ export function AssignmentsLoadingView() {
     >
       {board ? (
         <>
-          <Panel>
-            <PanelHeader
-              variant="page"
-              title={t("pageTitle")}
+          <Panel stack>
+            <PanelHeader variant="page" title={t("pageTitle")} description={t("listHint")} />
+            <AssignmentBoardFilters
               actions={canWrite && <CreateButton disabled>{t("newAssignment")}</CreateButton>}
             />
-            <AssignmentBoardFilters />
           </Panel>
           <AssignmentBoardPlaceholder />
         </>

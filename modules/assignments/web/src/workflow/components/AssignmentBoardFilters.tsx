@@ -1,10 +1,10 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { useAssignmentBoard } from "../hooks/useAssignmentBoard";
 
 import {
   ChoiceGroup,
-  FormGrid,
   Input,
+  PanelToolbar,
   Select,
   usePermissions,
   useQueryValue,
@@ -13,10 +13,12 @@ import {
 
 // stejny radek pri nacitani i po nem. bez modelu rezervuje misto bez aktivnich ovladacu.
 export function AssignmentBoardFilters({
+  actions,
   searchRef,
   model,
 }: {
   searchRef?: Ref<HTMLInputElement>;
+  actions?: ReactNode;
   model?: ReturnType<typeof useAssignmentBoard>;
 }) {
   const { t } = useTranslation("assignments");
@@ -26,7 +28,7 @@ export function AssignmentBoardFilters({
   const [search] = useQueryValue("search");
   const [filter] = useQueryValue("filter", "all");
   return (
-    <FormGrid layout="filters">
+    <PanelToolbar actions={actions}>
       <Input
         disabled={!model}
         ref={searchRef}
@@ -83,6 +85,6 @@ export function AssignmentBoardFilters({
                 ]),
         ]}
       />
-    </FormGrid>
+    </PanelToolbar>
   );
 }

@@ -10,6 +10,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordAttachments,
   RecordShareButton,
   Stack,
@@ -22,6 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { activityQueries, useActivityActions } from "../../api";
+import { QuestionPreview } from "../../views/QuestionPreview";
 import { ActivityContextEditor, PublishActivity, StartLive } from "../components/ActivityCommands";
 import { ActivityGradeFlow } from "../components/ActivityGradeFlow";
 import { ActivityResults } from "../components/ActivityResults";
@@ -104,6 +106,9 @@ export function ActivityDetail({
             subject_name,
             activity.archived_at ? t("author.archived") : t(activity.status),
           ].join(", ")}
+        />
+        <PanelToolbar
+          align="end"
           actions={
             <>
               {capabilities.can_edit && (
@@ -132,17 +137,18 @@ export function ActivityDetail({
               )}
             </>
           }
-        />
-        <ViewSwitcher
-          label={activity.title}
-          value={tab}
-          onChange={setTab}
-          items={[
-            ...(results ? [{ id: "results", title: t("author.results") }] : []),
-            { id: "questions", title: t("author.questionsStep") },
-            { id: "settings", title: t("author.settingsStep") },
-          ]}
-        />
+        >
+          <ViewSwitcher
+            label={activity.title}
+            value={tab}
+            onChange={setTab}
+            items={[
+              ...(results ? [{ id: "results", title: t("author.results") }] : []),
+              { id: "questions", title: t("author.questionsStep") },
+              { id: "settings", title: t("author.settingsStep") },
+            ]}
+          />
+        </PanelToolbar>
         {tab === "settings" && (
           <>
             <DetailList
@@ -240,15 +246,11 @@ export function ActivityDetail({
               key={question.id}
               title={t("activity.questionNumber", { number: index + 1 })}
             >
-              <p>{question.prompt}</p>
-              <ul>
-                {question.options.map((option) => (
-                  <li key={option}>{option}</li>
-                ))}
-              </ul>
-              {question.correct_option != null && (
-                <p>{t("activity.correctAnswer", { answer: question.correct_option })}</p>
-              )}
+              <QuestionPreview
+                prompt={question.prompt}
+                options={question.options}
+                correct={question.correct_option}
+              />
             </DetailSection>
           ))}
       </Panel>

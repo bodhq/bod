@@ -128,7 +128,9 @@ export function SubmissionDetail({
               <PanelHeader title={t("board.feedbackFor", { number: submission.attempt })} />
               {submission.feedback && (
                 <DetailSection title={t("attempts.latestFeedback")}>
-                  <TextContent>{submission.feedback}</TextContent>
+                  <div className="assignment-reading">
+                    <TextContent>{submission.feedback}</TextContent>
+                  </div>
                 </DetailSection>
               )}
               {!submission.feedback && !editable && <p>{t("board.state.submitted")}</p>}
@@ -180,9 +182,13 @@ export function SubmissionDetail({
                       title={t("attempt", { number: Number(item.data.data.attempt ?? 1) })}
                     >
                       <DateText value={item.data.created_at} includeTime />
-                      <TextContent>{String(item.data.data.text ?? "")}</TextContent>
+                      <div className="assignment-reading">
+                        <TextContent>{String(item.data.data.text ?? "")}</TextContent>
+                      </div>
                       {item.data.data.feedback != null && (
-                        <TextContent>{String(item.data.data.feedback)}</TextContent>
+                        <div className="assignment-reading">
+                          <TextContent>{String(item.data.data.feedback)}</TextContent>
+                        </div>
                       )}
                     </RecordRow>
                   )

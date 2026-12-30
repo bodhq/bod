@@ -53,7 +53,7 @@ export function AttemptEditor({
         ? activity.questions.map((q, i) => (
             <DetailSection key={q.id} title={t("activity.questionNumber", { number: i + 1 })}>
               <p>{q.prompt}</p>
-              <strong>{answers[q.id] || t("flow.missing")}</strong>
+              <strong className="assignment-reading">{answers[q.id] || t("flow.missing")}</strong>
             </DetailSection>
           ))
         : question && (
@@ -88,7 +88,16 @@ export function AttemptEditor({
                   setAnswers((current) => ({ ...current, [question.id]: answer }))
                 }
                 layout="list"
-                options={question.options.map((option) => ({ value: option, label: option }))}
+                options={question.options.map((option, i) => ({
+                  value: option,
+                  label: option,
+                  content: (
+                    <span className="assignment-option">
+                      <span aria-hidden="true">{String.fromCharCode(65 + i)}</span>
+                      {option}
+                    </span>
+                  ),
+                }))}
               />
               {activity.questions.length > 1 && (
                 <div className="page-actions">
@@ -133,6 +142,7 @@ export function AttemptEditor({
         <PanelHeader
           variant="page"
           title={activity.title}
+          description={t("activity.reviewHint")}
           actions={
             <NavigationButton size="default" onClick={onClose}>
               {t("back")}

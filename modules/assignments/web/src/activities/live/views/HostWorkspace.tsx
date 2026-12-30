@@ -2,8 +2,6 @@ import type { ChannelRead, ScheduleLesson } from "@bod/api-client";
 
 import {
   Badge,
-  BrandHeader,
-  Button,
   Checkbox,
   ChoiceGroup,
   clampPageOffset,
@@ -15,7 +13,6 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
-  PanelToolbar,
   RecordRow,
   useExtension,
   usePermissions,
@@ -23,11 +20,14 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Radio } from "lucide-react";
 import { useState } from "react";
 
 import { AssignmentDialog } from "../../../workspace/views/AssignmentDialog";
 import { activityQueries } from "../../api";
+import { ActivityDialog } from "../../authoring/views/TeacherActivities";
+import { ActivityHeader } from "../../views/ActivityHeader";
+import { ActivityLibrary } from "../../views/ActivityLibrary";
 import { LiveHost } from "../components/LiveHost";
 
 export function HostWorkspace() {
@@ -35,6 +35,7 @@ export function HostWorkspace() {
   const can = usePermissions();
   const LessonChoice = useExtension("records.lesson-choice");
   const ChannelChoice = useExtension("records.channel-choice");
+  const [editing, edit] = useQueryValue("liveActivity");
   const [id, select] = useQueryValue("liveSession");
   const [requestedKind, setKind] = useState("catalog");
   const [lesson, setLesson] = useState<ScheduleLesson | null>(null);
@@ -65,6 +66,11 @@ export function HostWorkspace() {
     ...activityQueries.liveCatalog(!manager || !school, completed),
     enabled: kind === "catalog",
   });
+  const prepared = useQuery({
+    ...activityQueries.catalog(!manager || !school, false, undefined),
+    enabled: kind === "catalog",
+  });
+  const live = (prepared.data ?? []).filter((row) => row.delivery_mode === "live");
   const query = kind === "catalog" ? catalog : contextual;
   const needsContext = kind !== "catalog" && !context;
   const [offset, setOffset] = useState(0);
@@ -77,37 +83,36 @@ export function HostWorkspace() {
 
   return (
     <Panel stack>
+      {!id && (
+        <ActivityDialog
+          selected={editing}
+          select={edit}
+          initialMode="live"
+          onLive={(session) => select(session, { liveActivity: "" })}
+        />
+      )}
       {id && (
         <AssignmentDialog title={t("activity.live")} wide onClose={() => select("")}>
           <LiveHost key={id} id={id} onClose={() => select("")} />
         </AssignmentDialog>
       )}
-      <BrandHeader
-        heading={
-          <PanelHeader
-            variant="page"
-            title={t("host.title")}
-            actionLayout="fixed"
-            actions={
-              <Button
-                size="icon"
-                variant="secondary"
-                title={t("host.refresh")}
-                aria-label={t("host.refresh")}
-                disabled={needsContext}
-                isLoading={!needsContext && query.isFetching}
-                onClick={() => query.refetch()}
-              >
-                <RefreshCw size={18} aria-hidden="true" />
-              </Button>
-            }
-          />
-        }
-      >
-        <PanelToolbar>
+      <Panel stack>
+        <ActivityHeader
+          title={t("host.title")}
+          description={t("host.titleHint")}
+          createLabel={t("host.create")}
+          create={can("activities.write") ? () => edit("new") : undefined}
+          disabled={needsContext}
+          busy={!needsContext && (query.isFetching || (kind === "catalog" && prepared.isFetching))}
+          refresh={() => {
+            void query.refetch();
+            if (kind === "catalog") void prepared.refetch();
+          }}
+        >
           {choices.length > 1 && (
             <ChoiceGroup
               variant="filter"
+              layout="grid"
               label={t("host.findBy")}
               value={kind ?? ""}
               options={choices}
@@ -118,7 +123,7 @@ export function HostWorkspace() {
             />
           )}
           {kind === "catalog" && (
-            <div className="page-actions">
+            <>
               <Checkbox
                 checked={completed}
                 label={t("host.withCompleted")}
@@ -137,10 +142,10 @@ export function HostWorkspace() {
                   }}
                 />
               )}
-            </div>
+            </>
           )}
-        </PanelToolbar>
-      </BrandHeader>
+        </ActivityHeader>
+      </Panel>
       {kind === "lesson" && LessonChoice && (
         <LessonChoice
           value={lesson}
@@ -162,7 +167,13 @@ export function HostWorkspace() {
       )}
       {needsContext ? (
         <EmptyState
-          title={t(lesson && kind === "lesson" ? "host.noSessions" : "host.selectContext")}
+          title={t(
+            kind === "channel"
+              ? "host.selectChannel"
+              : lesson
+                ? "host.noSessions"
+                : "host.selectLesson",
+          )}
         />
       ) : query.isPending ? (
         <LoadingState />
@@ -170,29 +181,58 @@ export function HostWorkspace() {
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : (
         <>
+          {rows.length > 0 && kind === "catalog" && <PanelHeader title={t("host.sessions")} />}
           {!rows.length ? (
-            <EmptyState title={t("host.noSessions")} />
+            kind !== "catalog" ? (
+              <EmptyState title={t("host.noSessions")} />
+            ) : null
           ) : (
             <ul className="ui-plain-list">
               {rows.slice(0, page + 10).map((row) => (
                 <RecordRow
                   key={row.id}
                   title={row.title}
-                  actions={
-                    <NavigationButton size="default" onClick={() => select(row.id)}>
-                      {t("open")}
-                    </NavigationButton>
-                  }
-                >
-                  <div className="assignment-facts">
-                    <Badge kind="status">{t(`activity.live.${row.status}`)}</Badge>
-                    <DateText value={row.created_at} includeTime />
-                  </div>
-                </RecordRow>
+                  open={{ label: t("open"), onClick: () => select(row.id) }}
+                  badge={<Badge kind="status">{t(`activity.live.${row.status}`)}</Badge>}
+                  metadata={<DateText value={row.created_at} includeTime />}
+                />
               ))}
             </ul>
           )}
           <MoreRows offset={page} total={rows.length} pageSize={10} onChange={setOffset} />
+          {kind === "catalog" &&
+            (prepared.isPending ? (
+              <LoadingState />
+            ) : prepared.error ? (
+              <ErrorState error={prepared.error} onRetry={() => prepared.refetch()} />
+            ) : live.length ? (
+              <Panel stack>
+                <PanelHeader title={t("host.prepared")} />
+                <ActivityLibrary rows={live} onOpen={edit} teacher />
+              </Panel>
+            ) : (
+              !rows.length && (
+                <EmptyState
+                  icon={<Radio size={32} />}
+                  title={t(school ? "host.emptySchool" : "host.empty")}
+                  action={
+                    manager &&
+                    !school && (
+                      <NavigationButton
+                        size="default"
+                        onClick={() => {
+                          setSchool(true);
+                          setOffset(0);
+                        }}
+                      >
+                        {t("host.showSchool")}
+                      </NavigationButton>
+                    )
+                  }
+                  description={can("activities.write") ? t("host.readyHint") : undefined}
+                />
+              )
+            ))}
         </>
       )}
     </Panel>

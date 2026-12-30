@@ -15,6 +15,7 @@ import {
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   rowLabel,
   Select,
@@ -56,15 +57,12 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
           onClose={() => setCreating(false)}
         />
       )}
-      <PanelHeader
-        title={t("academic.reviews")}
-        actions={
-          <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
-            {t("academic.createReview")}
-          </Button>
-        }
-      />
-      <p>{t("academic.reviewHint")}</p>
+      <PanelHeader title={t("academic.reviews")} description={t("academic.reviewHint")} />
+      <PanelToolbar>
+        <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
+          {t("academic.createReview")}
+        </Button>
+      </PanelToolbar>
       {course.error ? (
         <ErrorState error={course.error} onRetry={() => course.refetch()} />
       ) : course.isPending || query.isPending ? (

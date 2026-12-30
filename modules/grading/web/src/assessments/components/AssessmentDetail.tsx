@@ -12,6 +12,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   useAuthUser,
   useConfirm,
@@ -94,34 +95,35 @@ export function AssessmentDetail({
         <PanelHeader
           variant="page"
           title={assessment.title}
-          description={[names.groups[assessment.group_id], names.subjects[assessment.subject_id]]
-            .filter(Boolean)
-            .join(", ")}
-          actions={
-            editable &&
-            assessment.status === "draft" && (
-              <>
-                <Button variant="secondary" onClick={() => setEditing(true)}>
-                  {t("edit")}
-                </Button>
-                <Button
-                  isLoading={actions.isPending}
-                  onClick={() =>
-                    confirm({
-                      title: t("publish"),
-                      description: t("publishAssessmentHint"),
-                      confirmLabel: t("publish"),
-                      feedback: "published",
-                      onConfirm: () => actions.publish(assessment),
-                    })
-                  }
-                >
-                  {t("publish")}
-                </Button>
-              </>
-            )
+          description={
+            [names.groups[assessment.group_id], names.subjects[assessment.subject_id]]
+              .filter(Boolean)
+              .join(", ") || <DateText value={assessment.graded_on} />
           }
         />
+        <PanelToolbar>
+          {editable && assessment.status === "draft" && (
+            <>
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                {t("edit")}
+              </Button>
+              <Button
+                isLoading={actions.isPending}
+                onClick={() =>
+                  confirm({
+                    title: t("publish"),
+                    description: t("publishAssessmentHint"),
+                    confirmLabel: t("publish"),
+                    feedback: "published",
+                    onConfirm: () => actions.publish(assessment),
+                  })
+                }
+              >
+                {t("publish")}
+              </Button>
+            </>
+          )}
+        </PanelToolbar>
         <Panel surface="card" stack="compact">
           <ValueGroup>
             <ValueText kind="label">{kind(assessment.kind)}</ValueText>

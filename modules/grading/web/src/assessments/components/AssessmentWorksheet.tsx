@@ -14,6 +14,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   Select,
   Stack,
   useAuthUser,
@@ -149,32 +150,29 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
         />
       )}
 
-      <PanelHeader
-        title={t("assessmentResults")}
-        description={t("groupOnDate")}
-        actions={
-          editable &&
-          !dirty &&
-          (mode === "grades" ? grades.length > 0 : visibleOutcomes.length > 0) ? (
-            <Button
-              onClick={() =>
-                setBatch(
-                  mode === "grades"
-                    ? { kind: "publish-grades", gradeIds: grades.map((grade) => grade.id) }
-                    : {
-                        kind: "publish-outcomes",
-                        outcomeIds: visibleOutcomes.map((outcome) => outcome.id),
-                      },
-                )
-              }
-            >
-              {t("batchPublish", {
-                count: mode === "grades" ? grades.length : visibleOutcomes.length,
-              })}
-            </Button>
-          ) : undefined
-        }
-      />
+      <PanelHeader title={t("assessmentResults")} description={t("groupOnDate")} />
+      <PanelToolbar>
+        {editable &&
+        !dirty &&
+        (mode === "grades" ? grades.length > 0 : visibleOutcomes.length > 0) ? (
+          <Button
+            onClick={() =>
+              setBatch(
+                mode === "grades"
+                  ? { kind: "publish-grades", gradeIds: grades.map((grade) => grade.id) }
+                  : {
+                      kind: "publish-outcomes",
+                      outcomeIds: visibleOutcomes.map((outcome) => outcome.id),
+                    },
+              )
+            }
+          >
+            {t("batchPublish", {
+              count: mode === "grades" ? grades.length : visibleOutcomes.length,
+            })}
+          </Button>
+        ) : undefined}
+      </PanelToolbar>
       <Stack>
         <div className="grading-toolbar">
           <ChoiceGroup

@@ -67,10 +67,17 @@ export function AnswerBoard({
                       {t("game.right")}
                     </span>
                   )}
-                  {counts && <strong>{count}</strong>}
+                  {counts && (
+                    <strong>
+                      {t("game.distribution", {
+                        count,
+                        percent: total ? Math.round((count * 100) / total) : 0,
+                      })}
+                    </strong>
+                  )}
                 </div>
               )}
-              {counts && <ProgressMeter label={option} value={count} max={total} />}
+              {counts && <ProgressMeter label={option} value={count} max={Math.max(1, total)} />}
             </div>
           );
         })}

@@ -1,6 +1,8 @@
 import { PanelHeader, QrCode, useTranslation } from "@bod/core";
 import { memo } from "react";
 
+import { GlassStack } from "./GlassStack";
+
 // pro pozvanku hostitele. vedle QR vzdy ponech i dostupny kod kola.
 export const LiveInvite = memo(function LiveInvite({
   id,
@@ -34,6 +36,7 @@ export const LiveInvite = memo(function LiveInvite({
         )}
       </div>
       <div className="live-qr">
+        <GlassStack />
         <QrCode
           size={480}
           value={link.href}

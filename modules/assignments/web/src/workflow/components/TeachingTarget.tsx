@@ -62,7 +62,7 @@ export function TeachingTargetPicker({ target }: { target: ReturnType<typeof use
   const { ids, setIds, choices, manage } = target;
   if (manage)
     return (
-      <FormGrid layout="filters">
+      <FormGrid>
         <RecordPicker
           resource="teaching_groups"
           label={t("group")}

@@ -17,6 +17,7 @@ import {
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Stack,
   Textarea,
@@ -80,11 +81,10 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
           </Stack>
         </Dialog>
       )}
-      <PanelHeader
-        title={t("academic.drafts")}
-        actions={<Button onClick={() => setCreating(true)}>{t("academic.createDraft")}</Button>}
-      />
-      <p>{t("academic.draftHint")}</p>
+      <PanelHeader title={t("academic.drafts")} description={t("academic.draftHint")} />
+      <PanelToolbar>
+        <Button onClick={() => setCreating(true)}>{t("academic.createDraft")}</Button>
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (

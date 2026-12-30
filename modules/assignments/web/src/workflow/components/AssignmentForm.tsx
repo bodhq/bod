@@ -132,7 +132,9 @@ export function AssignmentForm({
                 ]}
               />
               <DetailSection title={t("instructions")}>
-                <TextContent>{v.instructions}</TextContent>
+                <div className="assignment-reading">
+                  <TextContent>{v.instructions}</TextContent>
+                </div>
               </DetailSection>
             </>
           ),

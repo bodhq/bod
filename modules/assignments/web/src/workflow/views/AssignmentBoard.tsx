@@ -36,6 +36,9 @@ export function AssignmentBoard({
   const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("assignments");
   const model = useAssignmentBoard();
+  const create = model.canWrite && (
+    <CreateButton onClick={onCreate}>{t("newAssignment")}</CreateButton>
+  );
   usePageCommands(
     active && model.canWrite
       ? [{ id: "new-assignment", title: t("newAssignment"), run: onCreate }]
@@ -44,19 +47,14 @@ export function AssignmentBoard({
   return (
     <Stack>
       <Panel stack>
-        <PanelHeader
-          variant="page"
-          title={t("pageTitle")}
-          actions={
-            model.canWrite && <CreateButton onClick={onCreate}>{t("newAssignment")}</CreateButton>
-          }
-        />
-        {(model.query.isPending || !!model.query.data?.length) && (
+        <PanelHeader variant="page" title={t("pageTitle")} description={t("listHint")} />
+        {model.query.isPending || model.query.data?.length ? (
           <AssignmentBoardFilters
+            actions={create}
             searchRef={searchRef}
             model={model.query.isPending ? undefined : model}
           />
-        )}
+        ) : null}
       </Panel>
       <AsyncContent state={queryContent(model.query)} onRetry={() => model.query.refetch()}>
         {(state) =>
@@ -65,6 +63,7 @@ export function AssignmentBoard({
           ) : !model.query.data?.length ? (
             <EmptyState
               icon={<ClipboardList size={32} />}
+              action={create}
               title={t(model.canWrite ? "board.first" : "board.caughtUp")}
               description={model.canWrite ? t("flow.draftHint") : undefined}
             />

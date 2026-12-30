@@ -11,12 +11,12 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
-  FormGrid,
   Input,
   LoadingState,
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   toast,
   useAuthUser,
   usePermissions,
@@ -153,11 +153,10 @@ export function TeacherBook({
       <PanelHeader
         variant="page"
         title={t("gradebook")}
-        description={
-          canWrite
-            ? enabled && <span className="grading-caption">{t("quickKeys")}</span>
-            : t("manageGradesOnly")
-        }
+        description={canWrite ? (enabled ? t("quickKeys") : t("bookHint")) : t("manageGradesOnly")}
+      />
+      <PanelToolbar
+        align="end"
         actions={
           <>
             {canWrite && <DraftPublication drafts={drafts} disabled={busy} />}
@@ -180,8 +179,7 @@ export function TeacherBook({
             </CreateButton>
           </>
         }
-      />
-      <FormGrid layout="filters">
+      >
         <BookCourse model={model} busy={busy} />
         <DatePicker
           disabled={busy}
@@ -201,21 +199,21 @@ export function TeacherBook({
           value={model.search}
           onChange={(e) => model.setSearch(e.target.value)}
         />
-      </FormGrid>
-      <ChoiceGroup
-        variant="filter"
-        layout="grid"
-        label={t("status")}
-        disabled={busy}
-        value={view}
-        onChange={(value) => model.setView(value, { grade: "" })}
-        options={[
-          { value: "all", label: t("allGrades") },
-          { value: "current", label: t("currentGrades") },
-          { value: "draft", label: t("draft") },
-          { value: "withdrawn", label: t("withdrawnGrades") },
-        ]}
-      />
+        <ChoiceGroup
+          variant="filter"
+          layout="grid"
+          label={t("status")}
+          disabled={busy}
+          value={view}
+          onChange={(value) => model.setView(value, { grade: "" })}
+          options={[
+            { value: "all", label: t("allGrades") },
+            { value: "current", label: t("currentGrades") },
+            { value: "draft", label: t("draft") },
+            { value: "withdrawn", label: t("withdrawnGrades") },
+          ]}
+        />
+      </PanelToolbar>
       {model.student && (
         <ClearFiltersButton disabled={busy} onClick={model.clearStudent}>
           {t("resetStudents")}

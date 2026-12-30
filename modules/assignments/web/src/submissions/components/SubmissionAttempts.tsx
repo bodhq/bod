@@ -94,7 +94,9 @@ export function SubmissionAttempts({
         ) : !attempt ? (
           <>
             <EmptyState title={t("attempts.empty")} />
-            <TextContent>{legacyText}</TextContent>
+            <div className="assignment-reading">
+              <TextContent>{legacyText}</TextContent>
+            </div>
           </>
         ) : (
           <>
@@ -123,7 +125,11 @@ export function SubmissionAttempts({
               </span>
             </div>
             {attempt.id !== rows[0]?.id && <p role="status">{t("board.earlier")}</p>}
-            {attempt.text && <TextContent>{attempt.text}</TextContent>}
+            {attempt.text && (
+              <div className="assignment-reading">
+                <TextContent>{attempt.text}</TextContent>
+              </div>
+            )}
             {attempt.attachment_ids.length > 0 && (
               <RecordAttachments
                 sourceType="assignment_attempts"

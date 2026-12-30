@@ -18,10 +18,11 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Flag, KeyRound, Users } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Flag, KeyRound, Pause, Play, Users } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { activityQueries, useActivityActions } from "../../api";
+import { useAutoRound } from "../hooks/useAutoRound";
 import { LiveFailure } from "./LiveFailure";
 import { Projection } from "./Projection";
 
@@ -33,6 +34,20 @@ export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
   const [participants, setParticipants] = useState(false);
   const [countdown, setCountdown] = useState<{ revision: string; value: number }>();
   const [duration, setDuration] = useState("30");
+  const [auto, setAuto] = useState(false);
+  useEffect(() => {
+    function pause() {
+      if (document.hidden) {
+        setAuto(false);
+        setCountdown(undefined);
+      }
+    }
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, []);
+  useEffect(() => {
+    if (query.error) setAuto(false);
+  }, [query.error]);
   if (query.isPending)
     return (
       <Panel>
@@ -45,27 +60,31 @@ export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
   const secondsLeft = countdown?.revision === state.session.revision ? countdown.value : 0;
   const completed = state.session.status === "completed";
   return (
-    <Projection host={state} countdown={secondsLeft} onClose={onClose}>
-      {!completed && (
-        <HostControls
-          key={state.session.revision}
-          state={state}
-          counting={secondsLeft > 0}
-          setCountdown={(value) => setCountdown({ revision: state.session.revision, value })}
-          duration={duration}
-          setDuration={setDuration}
-          refresh={() => query.refetch()}
-        />
-      )}
-      <div className="live-tools">
-        <NavigationButton
-          size="default"
-          aria-expanded={participants}
-          onClick={() => setParticipants(!participants)}
-        >
-          <Users />
-          {t(participants ? "host.hideParticipants" : "host.participants")}
-        </NavigationButton>
+    <Projection auto={auto} host={state} countdown={secondsLeft} onClose={onClose}>
+      <div className="live-dock">
+        {!completed && (
+          <HostControls
+            key={state.session.revision}
+            state={state}
+            auto={auto}
+            setAuto={setAuto}
+            counting={secondsLeft > 0}
+            setCountdown={(value) => setCountdown({ revision: state.session.revision, value })}
+            duration={duration}
+            setDuration={setDuration}
+            refresh={() => query.refetch()}
+          />
+        )}
+        <div className="live-tools">
+          <NavigationButton
+            size="default"
+            aria-expanded={participants}
+            onClick={() => setParticipants(!participants)}
+          >
+            <Users />
+            {t(participants ? "host.hideParticipants" : "host.participants")}
+          </NavigationButton>
+        </div>
       </div>
       {participants && <HostParticipants id={id} completed={completed} />}
     </Projection>
@@ -74,6 +93,8 @@ export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
 
 function HostControls({
   state,
+  auto,
+  setAuto,
   counting,
   setCountdown,
   duration,
@@ -81,6 +102,8 @@ function HostControls({
   refresh,
 }: {
   state: LiveProgress;
+  auto: boolean;
+  setAuto: (active: boolean) => void;
   counting: boolean;
   setCountdown: (value: number) => void;
   duration: string;
@@ -105,7 +128,10 @@ function HostControls({
     mutationFn: send,
     retry: false,
     onSuccess: refresh,
-    onError: () => setCountdown(0),
+    onError: () => {
+      setCountdown(0);
+      setAuto(false);
+    },
     onSettled: () => {
       running.current = false;
     },
@@ -118,22 +144,27 @@ function HostControls({
     step.mutate(action);
   }
   const timers = useRef<number[]>([]);
-  useEffect(
-    () => () => {
-      for (const timer of timers.current) window.clearTimeout(timer);
-    },
-    [],
-  );
-  function clearCountdown() {
+  const clearCountdown = useCallback(() => {
     for (const timer of timers.current) window.clearTimeout(timer);
     timers.current = [];
-  }
+  }, []);
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) clearCountdown();
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", pause);
+      clearCountdown();
+    };
+  }, [clearCountdown]);
   function beginCountdown() {
     if (timers.current.length) return;
     setCountdown(3);
     timers.current = [2, 1, 0].map((value) =>
       window.setTimeout(
         () => {
+          if (document.hidden) return;
           if (value) setCountdown(value);
           else {
             clearCountdown();
@@ -144,6 +175,28 @@ function HostControls({
       ),
     );
   }
+  const valid = Number.isInteger(seconds) && seconds >= 5 && seconds <= 3600;
+  const canOpen = allowed.includes("open");
+  const next = allowed.find((action) => action !== "finish");
+  // Observe the projection cache without starting a second poll.
+  const projection = useQuery({ ...activityQueries.projection(session.id, true), enabled: false });
+  const ready =
+    session.status !== "revealed" ||
+    (projection.data?.status === "revealed" &&
+      projection.data.question_index === session.question_index);
+  useEffect(() => {
+    if (projection.error) setAuto(false);
+  }, [projection.error, setAuto]);
+  const remaining = useAutoRound(
+    state,
+    auto && ready && !counting && !blocked && !finishing && !step.isError,
+    (action) => {
+      if (action === "open") {
+        if (valid) beginCountdown();
+        else setAuto(false);
+      } else run(action);
+    },
+  );
   if (counting)
     return (
       <div className="live-controls">
@@ -161,6 +214,7 @@ function HostControls({
           disabled={blocked}
           onClick={() => {
             clearCountdown();
+            setAuto(false);
             setCountdown(0);
           }}
         >
@@ -168,7 +222,7 @@ function HostControls({
         </Button>
       </div>
     );
-  const next = allowed.find((action) => action !== "finish");
+
   return (
     <>
       {step.isError && <ErrorState error={step.error} />}
@@ -183,20 +237,61 @@ function HostControls({
                 {t("host.action.code")}
               </Button>
             )}
-            {next === "open" && (
-              <div className="live-duration">
-                <Input
-                  label={t("host.duration")}
-                  type="number"
-                  min={5}
-                  max={3600}
-                  step={1}
-                  required
-                  disabled={blocked}
-                  value={duration}
-                  onChange={(event) => setDuration(event.target.value)}
-                />
+            {canOpen && (
+              <div className="live-timing">
+                <div className="live-duration">
+                  <Input
+                    label={t("host.duration")}
+                    type="number"
+                    min={5}
+                    max={3600}
+                    step={1}
+                    required
+                    disabled={blocked}
+                    value={duration}
+                    onChange={(event) => {
+                      setAuto(false);
+                      setDuration(event.target.value);
+                    }}
+                  />
+                </div>
+                <div className="live-presets">
+                  {[15, 30, 60].map((value) => (
+                    <NavigationButton
+                      key={value}
+                      size="default"
+                      disabled={blocked}
+                      aria-pressed={seconds === value}
+                      onClick={() => setDuration(String(value))}
+                    >
+                      {t("host.seconds", { value })}
+                    </NavigationButton>
+                  ))}
+                </div>
               </div>
+            )}
+            {remaining != null && (
+              <span className="live-next">
+                {t(canOpen ? "host.nextIn" : "host.endIn", { value: remaining })}
+              </span>
+            )}
+            {(canOpen || next !== "start") && (
+              <Button
+                variant="secondary"
+                disabled={blocked || (!auto && canOpen && !valid)}
+                onClick={() => {
+                  setAuto(!auto);
+                  if (
+                    !auto &&
+                    canOpen &&
+                    (session.status === "lobby" || session.status === "started")
+                  )
+                    beginCountdown();
+                }}
+              >
+                {auto ? <Pause /> : <Play />}
+                {t(auto ? "host.pauseAuto" : "host.auto")}
+              </Button>
             )}
             {next && (
               <Button
@@ -221,7 +316,10 @@ function HostControls({
                 variant={next ? "secondary" : "primary"}
                 tone={next ? "danger" : undefined}
                 disabled={blocked}
-                onClick={() => setFinishing(true)}
+                onClick={() => {
+                  setAuto(false);
+                  setFinishing(true);
+                }}
               >
                 <Flag />
                 {t("host.action.finish")}

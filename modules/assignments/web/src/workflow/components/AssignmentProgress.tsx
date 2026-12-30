@@ -45,8 +45,17 @@ export function AssignmentProgressView({
     );
   return (
     <Panel stack>
-      <PanelHeader
-        title={t("workflow.summary", { submitted, expected: total })}
+      <PanelHeader title={t("workflow.summary", { submitted, expected: total })} />
+      {total > 0 && (
+        <div className="assignment-summary">
+          <strong>
+            {new Intl.NumberFormat(undefined, { style: "percent" }).format(submitted / total)}
+          </strong>
+          <ProgressMeter label={t("workflow.progress")} value={submitted} max={total} />
+          {queue.pending > 0 && <span>{t("board.pendingReview", { count: queue.pending })}</span>}
+        </div>
+      )}
+      <PanelToolbar
         actions={
           next && (
             <Button onClick={() => onOpen(next)}>
@@ -55,9 +64,7 @@ export function AssignmentProgressView({
             </Button>
           )
         }
-      />
-      <ProgressMeter label={t("workflow.progress")} value={submitted} max={total} />
-      <PanelToolbar>
+      >
         <Input
           type="search"
           fieldWidth="standard"

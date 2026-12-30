@@ -1,6 +1,7 @@
 import type { LeaderboardEntry } from "@bod/api-client";
 
 import { NavigationButton, useTranslation } from "@bod/core";
+import { Trophy } from "lucide-react";
 import { useState } from "react";
 
 export function Standings({ rows }: { rows: LeaderboardEntry[] }) {
@@ -26,7 +27,9 @@ export function Standings({ rows }: { rows: LeaderboardEntry[] }) {
                   : `calc(var(--bod-motion-fast) * ${Math.max(0, 3 - rank)})`,
               }}
             >
-              <strong>{rank}</strong>
+              <strong>
+                {rank === 1 && <Trophy aria-hidden="true" size={20} />} {rank}
+              </strong>
               <span>{name}</span>
               <strong>{t("game.score", { count: points })}</strong>
             </li>

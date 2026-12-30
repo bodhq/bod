@@ -51,12 +51,17 @@ export const classificationQueries = {
                 roster_scope: "on_date",
                 student_offset: offset,
                 student_limit: limit,
+                include_classification: true,
                 grade_limit: 1,
                 assessment_limit: 1,
               },
             }),
           );
-          return page.students.map(({ student_id, name }) => ({ student_id, name }));
+          return page.students.map(({ student_id, name, classification_summary }) => ({
+            student_id,
+            name,
+            classification_summary,
+          }));
         }, signal),
     }),
   decisions: (scope: ClassificationScope, student?: string) =>

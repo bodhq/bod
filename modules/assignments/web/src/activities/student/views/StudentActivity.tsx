@@ -82,17 +82,12 @@ function ActivityAttempts({ activity }: { activity: StudentActivityRead }) {
   return (
     <Panel stack>
       {startDialog}
-      <p>
-        {t("due")}
-        {": "}
-        <DateText value={activity.due_at} includeTime />
-      </p>
-      <RecordAttachments
-        sourceType="activity_versions"
-        sourceId={activity.id}
-        sourceLabel={activity.title}
-      />
-      <div className="assignment-facts">
+      <div className="assignment-summary">
+        <strong>
+          {t("due")}
+          {": "}
+          <DateText value={activity.due_at} includeTime />
+        </strong>
         <span>{t("board.activityQuestions", { count: activity.questions.length })}</span>
         {query.data && (
           <span>
@@ -100,6 +95,11 @@ function ActivityAttempts({ activity }: { activity: StudentActivityRead }) {
           </span>
         )}
       </div>
+      <RecordAttachments
+        sourceType="activity_versions"
+        sourceId={activity.id}
+        sourceLabel={activity.title}
+      />
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -118,7 +118,7 @@ function ActivityAttempts({ activity }: { activity: StudentActivityRead }) {
             )}
           </div>
           {!rows.length ? null : (
-            <ul className="ui-plain-list">
+            <ul className="ui-group-list">
               {rows.map((row) => (
                 <RecordRow
                   key={row.id}

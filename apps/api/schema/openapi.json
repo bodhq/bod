@@ -11315,6 +11315,34 @@
         "title": "ClassificationScope",
         "type": "object"
       },
+      "ClassificationSummary": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "contributions": {
+            "items": {
+              "$ref": "#/components/schemas/GradeContribution"
+            },
+            "title": "Contributions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "average",
+          "contributions"
+        ],
+        "title": "ClassificationSummary",
+        "type": "object"
+      },
       "CloneCommand": {
         "additionalProperties": false,
         "properties": {
@@ -21796,6 +21824,16 @@
       },
       "GradebookStudent": {
         "properties": {
+          "classification_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassificationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "grades": {
             "items": {
               "$ref": "#/components/schemas/GradeRead"
@@ -108060,6 +108098,16 @@
               ],
               "title": "Roster Scope",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_classification",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Classification",
+              "type": "boolean"
             }
           },
           {

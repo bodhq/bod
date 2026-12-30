@@ -12,6 +12,7 @@ import {
   ErrorState,
   LoadingState,
   RecordRow,
+  Stack,
   Textarea,
   TextContent,
   useReferenceNames,
@@ -199,34 +200,36 @@ export function ApprovedPolicies({ year, initial }: { year: string; initial: str
     const fields = policyFields(current);
     return (
       <Dialog open showCancel title={fields.title || subject(current)} onClose={() => select("")}>
-        <p>
-          {subject(current)}, {t("policyVersionValue", { version: current.version })}
-        </p>
-        <p>{dates(current)}</p>
-        <TextContent>{fields.text}</TextContent>
-        <PolicyTerms policy={current} />
-        <DetailList
-          layout="rows"
-          items={[
-            { key: "source", label: t("policySource"), value: fields.source },
-            {
-              key: "date",
-              label: t("approvedAt"),
-              value: <DateText value={current.approved_at} includeTime />,
-            },
-            { key: "reason", label: t("approvalReason"), value: current.approval_reason },
-            {
-              key: "scale",
-              label: t("decisionValue"),
-              value: current.classification_values.join(", "),
-            },
-            {
-              key: "exceptions",
-              label: t("policyExceptions"),
-              value: t(current.allow_exceptions ? "exceptionsAllowed" : "exceptionsBlocked"),
-            },
-          ]}
-        />
+        <Stack spacing="compact">
+          <p>
+            {subject(current)}, {t("policyVersionValue", { version: current.version })}
+          </p>
+          <p>{dates(current)}</p>
+          <TextContent>{fields.text}</TextContent>
+          <PolicyTerms policy={current} />
+          <DetailList
+            layout="rows"
+            items={[
+              { key: "source", label: t("policySource"), value: fields.source },
+              {
+                key: "date",
+                label: t("approvedAt"),
+                value: <DateText value={current.approved_at} includeTime />,
+              },
+              { key: "reason", label: t("approvalReason"), value: current.approval_reason },
+              {
+                key: "scale",
+                label: t("decisionValue"),
+                value: current.classification_values.join(", "),
+              },
+              {
+                key: "exceptions",
+                label: t("policyExceptions"),
+                value: t(current.allow_exceptions ? "exceptionsAllowed" : "exceptionsBlocked"),
+              },
+            ]}
+          />
+        </Stack>
       </Dialog>
     );
   }

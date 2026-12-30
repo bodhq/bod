@@ -16,6 +16,7 @@ from ..assessment_outcomes import OutcomeRead
 from ..assessment_outcomes import view as outcome_view
 from ..assessments import AssessmentRead
 from ..assessments import view as assessment_view
+from ..classification_summary import roster_summaries
 from ..gradebook import GradebookRead, GradebookStudent
 from ..models import StudentGrade
 from ..schemas import GradeRead
@@ -34,6 +35,7 @@ def gradebook(
     actor: CurrentContextDep,
     session: SessionDep,
     roster_scope: Literal["on_date", "period"] = "on_date",
+    include_classification: bool = False,
     student_offset: int = Query(0, ge=0),
     student_limit: int = Query(50, ge=1, le=100),
     grade_offset: int = Query(0, ge=0),
@@ -254,6 +256,19 @@ def gradebook(
             outcome_by_student[outcome["student_id"]].append(
                 OutcomeRead.model_validate(outcome_view(dict(outcome)))
             )
+        summaries = (
+            roster_summaries(
+                current.repo,
+                fresh,
+                group_id,
+                subject_id,
+                period_from,
+                period_to,
+                set(by_student),
+            )
+            if include_classification
+            else {}
+        )
         return GradebookRead(
             group_id=group_id,
             group_name=group["name"],
@@ -274,6 +289,7 @@ def gradebook(
                     student_id=person["id"],
                     name=person["name"],
                     name_source=person["name_source"],
+                    classification_summary=summaries.get(person["id"]),
                     grades=by_student[person["id"]],
                     outcomes=outcome_by_student[person["id"]],
                 )

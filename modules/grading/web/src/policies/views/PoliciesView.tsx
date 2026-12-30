@@ -68,26 +68,21 @@ export function PoliciesView() {
       {policy && (
         <Dialog open showCancel size="wide" title={t("policies")} onClose={() => select("")}>
           <Panel>
-            <PanelHeader
-              variant="page"
-              title={policy.title}
-              actions={
-                <>
-                  {can("grading.policy.approve") && (
-                    <Button onClick={() => setApproval(policy.id)}>{t("approvePolicy")}</Button>
-                  )}
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setPrevious(policy);
-                      setCreate(true);
-                    }}
-                  >
-                    {t("newPolicyVersion")}
-                  </Button>
-                </>
-              }
-            />
+            <PanelHeader variant="page" title={policy.title} description={t("policyDraftHint")} />
+            <PanelToolbar>
+              {can("grading.policy.approve") && (
+                <Button onClick={() => setApproval(policy.id)}>{t("approvePolicy")}</Button>
+              )}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setPrevious(policy);
+                  setCreate(true);
+                }}
+              >
+                {t("newPolicyVersion")}
+              </Button>
+            </PanelToolbar>
             <DetailList
               layout="rows"
               items={[
@@ -136,23 +131,25 @@ export function PoliciesView() {
         <PanelHeader
           variant="page"
           title={t("policies")}
-          description={tab === "approved" ? t("approvedHint") : undefined}
-          actions={
-            manage &&
-            tab === "drafts" && (
-              <CreateButton
-                onClick={() => {
-                  setPrevious(undefined);
-                  setCreate(true);
-                }}
-              >
-                {t("newPolicy")}
-              </CreateButton>
-            )
-          }
+          description={tab === "approved" ? t("approvedHint") : t("draftPoliciesHint")}
         />
         <div className="grading-filters">
-          <PanelToolbar align="end">
+          <PanelToolbar
+            align="end"
+            actions={
+              manage &&
+              tab === "drafts" && (
+                <CreateButton
+                  onClick={() => {
+                    setPrevious(undefined);
+                    setCreate(true);
+                  }}
+                >
+                  {t("newPolicy")}
+                </CreateButton>
+              )
+            }
+          >
             <RecordPicker
               label={t("schoolYear")}
               resource="school_years"

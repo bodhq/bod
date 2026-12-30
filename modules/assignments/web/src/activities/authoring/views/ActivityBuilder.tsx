@@ -24,6 +24,7 @@ import {
   useTeachingTarget,
 } from "../../../workflow/components/TeachingTarget";
 import { useActivityActions } from "../../api";
+import { QuestionPreview } from "../../views/QuestionPreview";
 
 const optionBounds = zQuestion.shape.options.toJSONSchema();
 const questionBounds = zCreateActivity.shape.questions.toJSONSchema();
@@ -44,10 +45,12 @@ const optionsOf = (values: string[]) => values.map((value) => value.trim());
 // pro tvorbu aktivity, spusteni ponech v samostatnem kroku.
 export function ActivityBuilder({
   previous,
+  initialMode = "self",
   onClose,
   onSaved,
 }: {
   previous?: ActivityRead;
+  initialMode?: ActivityRead["delivery_mode"];
   onClose: () => void;
   onSaved: (record: ActivityRead) => void;
 }) {
@@ -58,7 +61,7 @@ export function ActivityBuilder({
     title: previous?.title ?? "",
     due: previous ? localInstant(previous.due_at) : "",
     kind: previous?.kind ?? ("quiz" as ActivityRead["kind"]),
-    mode: previous?.delivery_mode ?? ("self" as ActivityRead["delivery_mode"]),
+    mode: previous?.delivery_mode ?? initialMode,
     attempts: String(zCreateActivity.shape.max_attempts.parse(previous?.max_attempts)),
   });
   const [revision] = useState(previous?.revision);
@@ -171,7 +174,7 @@ export function ActivityBuilder({
                   <TeachingTargetPicker target={target} />
                 </>
               )}
-              <FormGrid layout="filters">
+              <FormGrid>
                 <DateTimePicker
                   required
                   label={t("due")}
@@ -277,19 +280,11 @@ export function ActivityBuilder({
                   key={row.id}
                   title={t("activity.questionNumber", { number: index + 1 })}
                 >
-                  <p>{row.prompt}</p>
-                  <ul>
-                    {optionsOf(row.options).map((option) => (
-                      <li key={option}>{option}</li>
-                    ))}
-                  </ul>
-                  {v.kind === "quiz" && (
-                    <p>
-                      {t("author.correct")}
-                      {": "}
-                      {row.options[row.correct]?.trim() || t("flow.missing")}
-                    </p>
-                  )}
+                  <QuestionPreview
+                    prompt={row.prompt}
+                    options={optionsOf(row.options)}
+                    correct={v.kind === "quiz" ? row.options[row.correct]?.trim() : undefined}
+                  />
                 </DetailSection>
               ))}
             </>

@@ -30,19 +30,25 @@ import { useGameSound } from "../hooks/useGameSound";
 import { useLiveAnswer } from "../hooks/useLiveAnswer";
 import { useLiveClock } from "../hooks/useLiveClock";
 import { AnswerBoard } from "./AnswerBoard";
-import { GlassStack } from "./GlassStack";
 import { LiveInvite } from "./LiveInvite";
 import { LiveScene } from "./LiveScene";
 import { Orbit } from "./Orbit";
 import { Standings } from "./Standings";
 
-type Props = { onClose: () => void; children?: ReactNode; countdown?: number } & (
+type Props = { onClose: () => void; children?: ReactNode; auto?: boolean; countdown?: number } & (
   | { host: LiveProgress; student?: never }
   | { student: StudentLiveRead; host?: never }
 );
 
 // pro spolecnou projekci aktivity, osobni ovladani nech mimo projekci.
-export function Projection({ host, student, onClose, children, countdown = 0 }: Props) {
+export function Projection({
+  host,
+  student,
+  onClose,
+  children,
+  auto = false,
+  countdown = 0,
+}: Props) {
   const { t } = useTranslation("assignments");
   const session = student ?? host.session;
   const { id, status, question_index: index } = session;
@@ -100,6 +106,12 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
   const step = `${round}:${phase}`;
   const invite = !!host && !done && !countdown && (waiting || invitePhase === step);
   const table = (host || expanded || done) && (reveal || done) ? shared?.leaderboard : null;
+  const showRanking = auto && reveal && !intro && !!table?.length && !countdown;
+  useEffect(() => {
+    if (!showRanking) return;
+    const timer = window.setTimeout(() => setBoardRound(round), 4500);
+    return () => window.clearTimeout(timer);
+  }, [showRanking, round]);
   const board = !!table?.length && boardRound === round;
   const count = host ?? (expanded ? shared : undefined);
   const participation =
@@ -135,11 +147,8 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
       data-scene={scene}
       data-beat={countdown || undefined}
     >
-      <div className="live-light">
-        <GlassStack />
-      </div>
       <div className="live-toolbar">
-        <BackButton iconOnly label={t("back")} onClick={onClose} />
+        {fullscreen && <BackButton iconOnly label={t("back")} onClick={onClose} />}
         <span className="live-label">
           <Logo className="live-brand" aria-hidden="true" />
           {invite ? t("activity.live") : (host?.title ?? t("activity.live"))}
@@ -188,11 +197,18 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
       </div>
       <div className="live-hud">
         {!!countdown && <strong>{t("activity.questionNumber", { number: index + 2 })}</strong>}
-        {!countdown && index >= 0 && !done && (
+        {!countdown && index >= 0 && !done && !waiting && (
           <strong>
             {t("activity.questionNumber", { number: index + 1 })}
             {host ? ` / ${host.question_count}` : ""}
           </strong>
+        )}
+        {host && !waiting && !done && !countdown && host.question_count > 0 && (
+          <ProgressMeter
+            label={t("activity.questionNumber", { number: index + 1 })}
+            value={index + 1}
+            max={host.question_count}
+          />
         )}
         {!countdown && count && !waiting && !done && (
           <span>

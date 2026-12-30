@@ -57,6 +57,9 @@ export function AssessmentsView() {
           .join(" "),
       ),
   );
+  const create = staff && (
+    <CreateButton onClick={() => select("new")}>{t("newAssessment")}</CreateButton>
+  );
   return (
     <>
       {selected === "new" && staff ? (
@@ -75,14 +78,11 @@ export function AssessmentsView() {
         <PanelHeader
           variant="page"
           title={t("assessments")}
-          description={staff ? t("assessmentHint") : undefined}
-          actions={
-            staff && <CreateButton onClick={() => select("new")}>{t("newAssessment")}</CreateButton>
-          }
+          description={staff ? t("assessmentHint") : t("resultsHint")}
         />
         {!!list.data?.length && (
           <div className="grading-filters">
-            <PanelToolbar align="end">
+            <PanelToolbar align="end" actions={create}>
               <Input
                 label={t("searchAssessments")}
                 type="search"
@@ -111,7 +111,7 @@ export function AssessmentsView() {
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={list.refetch} />
         ) : !list.data?.length ? (
-          <EmptyState title={t("noAssessments")} />
+          <EmptyState title={t("noAssessments")} action={create} />
         ) : !rows?.length ? (
           <EmptyState
             title={t("noAssessmentMatch")}

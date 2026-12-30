@@ -57,8 +57,15 @@ export function ReviewIssues({
   );
 }
 
+export function formatAverage(value: string, language: string) {
+  return new Intl.NumberFormat(language, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value));
+}
+
 export function Evidence({ data }: { data: Record<string, unknown> | null }) {
-  const { t } = useTranslation("grading");
+  const { t, i18n } = useTranslation("grading");
   const summary = data?.summary as Record<string, unknown> | undefined;
   if (!summary) return null;
   const rows = Array.isArray(summary.contributions) ? summary.contributions : [];
@@ -72,7 +79,7 @@ export function Evidence({ data }: { data: Record<string, unknown> | null }) {
           label: t("decisionAverage"),
           value:
             typeof summary.average === "string"
-              ? formatWeight(summary.average)
+              ? formatAverage(summary.average, i18n.language)
               : t("noDecisionAverage"),
         },
         {

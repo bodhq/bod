@@ -1,7 +1,9 @@
 import type { ActivityCatalogItem, StudentActivityRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
+  ChoiceGroup,
   clampPageOffset,
   Input,
   MoreRows,
@@ -30,11 +32,17 @@ export function ActivityLibrary({
   const { t } = useTranslation("assignments");
   const [query, setQuery] = useQueryValue("activitySearch");
   const [page, setPage] = useQueryValue("activityPage");
+  const [mode, setMode] = useState("all");
+  const mixed =
+    rows.some((row) => row.delivery_mode === "live") &&
+    rows.some((row) => row.delivery_mode === "self");
   const now = Date.now();
   const match = textMatcher(query);
-  const visible = rows.filter((row) =>
-    "group_name" in row ? match(row.title, row.group_name, row.subject_name) : match(row.title),
-  );
+  const visible = rows
+    .filter((row) => !mixed || mode === "all" || row.delivery_mode === mode)
+    .filter((row) =>
+      "group_name" in row ? match(row.title, row.group_name, row.subject_name) : match(row.title),
+    );
   if (!teacher)
     visible.sort((a, b) => {
       const aTime = Date.parse(a.due_at),
@@ -47,6 +55,22 @@ export function ActivityLibrary({
   const items = visible.slice(0, start + 30);
   return (
     <div className="ui-stack assignment-lane">
+      {mixed && (
+        <ChoiceGroup
+          variant="filter"
+          label={t("author.delivery")}
+          value={mode}
+          onChange={(v) => {
+            setMode(v);
+            setPage("", {}, { replace: true });
+          }}
+          options={[
+            { value: "all", label: t("author.all") },
+            { value: "self", label: t("author.self") },
+            { value: "live", label: t("activity.live") },
+          ]}
+        />
+      )}
       {(rows.length > 4 || query || keepSearch) && (
         <Input
           ref={searchRef}
@@ -62,6 +86,7 @@ export function ActivityLibrary({
           searchRef={searchRef}
           title={t("author.noMatches")}
           onClear={() => {
+            setMode("all");
             setKeepSearch(true);
             setQuery("", { activityPage: "" });
           }}
@@ -78,7 +103,7 @@ export function ActivityLibrary({
               group={"group_name" in row ? row.group_name : undefined}
               byline={[
                 t(row.kind === "quiz" ? "board.quiz" : "board.poll"),
-                row.delivery_mode === "live" ? t("activity.live") : null,
+
                 "archived_at" in row && row.archived_at
                   ? t("author.archived")
                   : teacher
@@ -103,6 +128,7 @@ export function ActivityLibrary({
               }
             >
               <div className="assignment-facts">
+                {row.delivery_mode === "live" && <Badge kind="status">{t("activity.live")}</Badge>}
                 {"questions" in row ? (
                   <span>{t("board.activityQuestions", { count: row.questions.length })}</span>
                 ) : (
@@ -111,7 +137,9 @@ export function ActivityLibrary({
                 {"group_name" in row ? (
                   <span>{t("author.version", { number: row.number })}</span>
                 ) : (
-                  <span>{t("activity.attemptLimit", { count: row.max_attempts })}</span>
+                  row.delivery_mode === "self" && (
+                    <span>{t("activity.attemptLimit", { count: row.max_attempts })}</span>
+                  )
                 )}
               </div>
             </AssignmentRow>

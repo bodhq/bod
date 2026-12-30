@@ -1,167 +1,118 @@
 @layer components {
   .live-stack {
-    --spread: 4.5;
-    --zoom: 1;
-    --pan: 0deg;
-    width: min(80%, 26rem);
-    aspect-ratio: 1;
     position: absolute;
-    top: 0;
-    left: 0;
-    translate: calc(var(--center-x, 50cqi) - 50%) calc(var(--center-y, 50%) - 50%);
-    transform: scale(calc(var(--magnification, 1) * var(--zoom))) rotate(var(--pan));
+    inset: 0;
+    pointer-events: none;
+    overflow: clip;
     container-type: inline-size;
     isolation: isolate;
-    pointer-events: none;
-    z-index: -1;
+  }
+
+  .live-stack > .ui-glass-band[data-projection] {
+    inset: 0;
+    translate: none;
+    aspect-ratio: auto;
+    width: auto;
+    height: auto;
+    max-width: none;
+    opacity: 0.76;
+    transform: rotate(-32deg) scale(1.13);
+    mask-image: radial-gradient(closest-side, transparent 26%, black 57%, transparent 86%);
   }
 
   .live-camera {
     position: absolute;
     inset: 0;
-    transform-style: preserve-3d;
-    transform: perspective(240cqi) rotateX(-10deg) rotateY(24deg);
+    perspective: 320cqi;
   }
 
-  .live-plane {
-    --distance: calc(var(--depth) * var(--spread) * 1cqi);
-    --shine: color-mix(in srgb, var(--tint) 62%, var(--bod-brand-white));
+  .live-camera span {
     position: absolute;
-    inset: calc(4% + var(--depth) * .68%);
+    inset: 0;
     border-radius: 50%;
-    transform: translate3d(
-        calc(var(--distance) * 0.12),
-        calc(var(--distance) * -0.08),
-        var(--distance)
-      )
-      rotateZ(calc(var(--depth) * 14deg));
-    background:
-      radial-gradient(
-        closest-side,
-        transparent 66%,
-        var(--tint) 67%,
-        transparent 68.5%,
-        transparent 95%,
-        var(--tint) 99%,
-        transparent
-      ),
-      conic-gradient(
-        from 25deg,
-        var(--tint),
-        transparent 16%,
-        var(--shine) 25%,
-        white 26%,
-        transparent 29%,
-        transparent 45%,
-        var(--shine) 53%,
-        transparent 71%,
-        var(--tint) 94%
-      );
+    --live-depth: translateZ(calc(var(--depth) * 7.45cqi));
+    transform: scale3d(0.78, 0.78, 0.78) rotateZ(-36deg) rotateY(34deg) var(--live-depth);
+    opacity: 0.8;
+    background: conic-gradient(
+      from calc(14deg + var(--depth) * 3deg),
+      var(--swatch-purple),
+      var(--swatch-cyan) 12%,
+      var(--white) 15%,
+      transparent 25%,
+      var(--swatch-mint) 39%,
+      var(--swatch-lime) 49%,
+      var(--white) 54%,
+      transparent 62%,
+      var(--swatch-cyan) 75%,
+      transparent 82%,
+      var(--swatch-purple)
+    );
     mask-image: radial-gradient(
       closest-side,
-      transparent 65%,
-      #000 66%,
-      #000 67%,
-      #0003 69%,
-      #0001 82%,
-      #0004 97%,
-      #000 99.3%,
+      transparent 49%,
+      black 50%,
+      var(--mask-soft) 52%,
+      var(--mask-faint) 66%,
+      var(--mask-soft) 86%,
+      var(--mask-medium) 97%,
+      black 99%,
       transparent
     );
   }
 
-  .live-stack::before {
-    content: "";
-    position: absolute;
-    inset: -18%;
-    border-radius: 50%;
-    background:
-      radial-gradient(closest-side at 25% 35%, var(--swatch-purple), transparent),
-      radial-gradient(closest-side at 74% 66%, var(--swatch-lime), transparent),
-      radial-gradient(closest-side, var(--swatch-cyan), transparent);
-    opacity: 0.21;
-    mask-image: radial-gradient(closest-side, transparent 28%, black 57%, transparent);
+  .live-orbit,
+  .live-qr {
+    position: relative;
+    isolation: isolate;
   }
 
-  .live-stage[data-scene="invite"] .live-stack {
-    --zoom: 1.82;
-    --spread: 5.2;
+  .live-orbit > .live-stack,
+  .live-qr > .live-stack {
+    z-index: -1;
   }
 
-  .live-stage[data-scene="invite"] .ui-glass-band {
-    opacity: 0.58;
-    transform: translateX(34%) scale(1.12);
+  .live-qr > .live-stack {
+    inset: -19%;
   }
-
-  .live-stage[data-scene="countdown"] .live-stack {
-    --spread: 6;
-    --pan: 12deg;
-  }
-
-  .live-stage[data-beat="2"] .live-stack {
-    --spread: 3;
-    --zoom: 0.87;
-    --pan: 27deg;
-  }
-
-  .live-stage[data-beat="1"] .live-stack {
-    --spread: 7;
-    --zoom: 1.12;
-    --pan: 46deg;
-  }
-
-  @container (max-width: 39rem) {
-    .live-stage[data-scene="invite"] .ui-glass-band {
-      transform: translateY(28%) scale(1.05);
-    }
-
-    .live-stage[data-scene="invite"] .live-stack {
-      --zoom: 1.54;
-    }
-  }
-
-  @keyframes live-orient {
-    from {
-      transform: perspective(240cqi) rotateZ(-24deg) rotateY(26deg) rotateZ(24deg);
-    }
-    to {
-      transform: perspective(240cqi) rotateZ(336deg) rotateY(26deg) rotateZ(-336deg);
-    }
-  }
-
-  /* v projekci sloz prstence do jedne ploche dekorace bez rotace ve 3d */
-  .live-stage:fullscreen .live-camera {
-    transform-style: flat;
-    transform: rotate(-15deg) scaleX(0.94);
-  }
-
-  .live-stage:fullscreen .live-plane {
-    transform: translateX(calc(var(--depth) * 2%)) rotate(calc(var(--depth) * 14deg));
+  .live-join-art {
+    position: relative;
+    width: min(84%, 21rem);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    justify-self: center;
   }
 
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    :root:not([data-reduce-motion="true"]) {
-      .live-stage:not(:fullscreen) .live-stack[data-ready] {
-        transition:
-          translate var(--bod-motion-scene) var(--bod-easing-glide),
-          transform var(--bod-motion-scene) var(--bod-easing-glide),
-          opacity var(--bod-motion-spatial) var(--bod-easing-enter);
-      }
+    :root:not([data-reduce-motion="true"]) .live-camera span {
+      animation: live-settle var(--bod-motion-scene) var(--bod-easing-settle) backwards;
+      animation-delay: calc((var(--depth) + 3.5) * 18ms);
+    }
 
-      .live-stage:not(:fullscreen) .live-camera {
-        animation: live-orient 16s linear infinite;
-      }
+    :root:not([data-reduce-motion="true"]) .live-orbit[data-number] .live-camera {
+      animation: live-turn 3s var(--bod-easing-settle) both;
+    }
+  }
 
-      .live-stage:not(:fullscreen) .live-plane {
-        transition: transform var(--bod-motion-scene) var(--bod-easing-glide);
-      }
+  @keyframes live-turn {
+    from {
+      transform: rotate(-24deg) scale(0.9);
+    }
+
+    to {
+      transform: rotate(12deg);
+    }
+  }
+
+  @keyframes live-settle {
+    from {
+      transform: scale3d(0.71, 0.71, 0.71) rotateZ(-49deg) rotateY(52deg) var(--live-depth);
     }
   }
 
   :root[data-high-contrast="true"] .live-stack {
     display: none;
   }
-
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     .live-stack {
       display: none;

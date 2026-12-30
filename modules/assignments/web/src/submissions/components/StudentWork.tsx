@@ -45,7 +45,11 @@ export function ClosedDraft({ assignmentId }: { assignmentId: string }) {
           <p>
             {t("work.saved")} <DateText value={draft.updated_at} includeTime />
           </p>
-          {draft.text && <TextContent>{draft.text}</TextContent>}
+          {draft.text && (
+            <div className="assignment-reading">
+              <TextContent>{draft.text}</TextContent>
+            </div>
+          )}
           <StoredAttachments ids={draft.file_ids ?? []} label={t("work.title")} />
         </>
       ) : (

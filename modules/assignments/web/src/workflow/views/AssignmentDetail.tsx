@@ -181,7 +181,9 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
                     <Badge kind="status">{t(assignment.status)}</Badge>
                   )}
                 </div>
-                <TextContent>{assignment.instructions}</TextContent>
+                <div className="assignment-reading">
+                  <TextContent>{assignment.instructions}</TextContent>
+                </div>
                 {own?.feedback && (
                   <DetailSection
                     title={t(
@@ -190,7 +192,9 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
                         : "attempts.latestFeedback",
                     )}
                   >
-                    <TextContent>{own.feedback}</TextContent>
+                    <div className="assignment-reading">
+                      <TextContent>{own.feedback}</TextContent>
+                    </div>
                   </DetailSection>
                 )}
                 {student && late && !assignment.allow_late && <p>{t("pastDue")}</p>}
@@ -301,10 +305,16 @@ export function AssignmentDetail({ assignment }: { assignment: AssignmentRead })
                 >
                   <DateText value={item.data.submitted_at} includeTime />
                   {item.data.late && <p>{t("late")}</p>}
-                  {!student && <TextContent>{item.data.text}</TextContent>}
+                  {!student && (
+                    <div className="assignment-reading">
+                      <TextContent>{item.data.text}</TextContent>
+                    </div>
+                  )}
                   {!student && item.data.feedback && (
                     <DetailSection title={t("feedback")}>
-                      <TextContent>{item.data.feedback}</TextContent>
+                      <div className="assignment-reading">
+                        <TextContent>{item.data.feedback}</TextContent>
+                      </div>
                     </DetailSection>
                   )}
                 </RecordRow>

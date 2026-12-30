@@ -16,6 +16,7 @@ import {
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Textarea,
   TextContent,
@@ -62,17 +63,14 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
           onClose={() => setCreating(false)}
         />
       )}
-      <PanelHeader
-        title={t("academic.adjustments")}
-        actions={
-          manage && (
-            <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
-              {t("academic.createAdjustment")}
-            </Button>
-          )
-        }
-      />
-      <p>{t("academic.adjustmentHint")}</p>
+      <PanelHeader title={t("academic.adjustments")} description={t("academic.adjustmentHint")} />
+      <PanelToolbar>
+        {manage && (
+          <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
+            {t("academic.createAdjustment")}
+          </Button>
+        )}
+      </PanelToolbar>
       {manage && course.error ? (
         <ErrorState error={course.error} onRetry={() => course.refetch()} />
       ) : (manage && course.isPending) || query.isPending ? (

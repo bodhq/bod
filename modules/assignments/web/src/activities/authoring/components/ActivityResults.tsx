@@ -9,6 +9,7 @@ import {
   LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProgressMeter,
   RecordRow,
   usePagedRows,
@@ -33,15 +34,13 @@ export function ActivityResults({
   const query = usePagedRows((offset) => activityQueries.results(activity.id, offset), 30);
   return (
     <Panel stack>
-      <PanelHeader
-        title={t("author.results")}
-        actions={
-          <Button variant="secondary" isLoading={query.isFetching} onClick={() => query.refetch()}>
-            {t("host.refresh")}
-          </Button>
-        }
-      />
-      <p>{t("author.resultsHint")}</p>
+      <PanelHeader title={t("author.results")} description={t("author.resultsHint")} />
+      <PanelToolbar>
+        <Button variant="secondary" isLoading={query.isFetching} onClick={() => query.refetch()}>
+          {t("host.refresh")}
+        </Button>
+      </PanelToolbar>
+
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -51,7 +50,7 @@ export function ActivityResults({
           {!query.data.length ? (
             <EmptyState title={t("author.noResults")} />
           ) : (
-            <ul className="ui-plain-list">
+            <ul className="ui-group-list">
               {query.data.map((row, index) => {
                 const name = row.student_name || row.student_record_code;
                 return (

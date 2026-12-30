@@ -121,6 +121,9 @@ export const cs = {
   scaleHint: "Každou hodnotu napište na nový řádek. Tato vlastní škála se do průměru nezapočítá.",
   comment: "Slovní hodnocení",
   withdraw: "Stáhnout hodnocení",
+  resultsHint: "Vyberte zadání a podívejte se na výsledky a komentáře.",
+  draftPoliciesHint: "Návrhy pravidel čekají na schválení. Zatím se při hodnocení nepoužívají.",
+  bookHint: "Vyberte výukovou skupinu a předmět pro zobrazení známek.",
   pageTitle: "Hodnocení",
 } as const;
 
@@ -247,5 +250,8 @@ export const en = {
   scaleHint: "Enter one value per line. This custom scale is excluded from the average.",
   comment: "Comment",
   withdraw: "Withdraw grade",
+  resultsHint: "Select an assessment to see results and comments.",
+  draftPoliciesHint: "Draft policies are pending approval and do not yet apply to grades.",
+  bookHint: "Choose a teaching group and subject to see grades.",
   pageTitle: "Grades",
 } satisfies MessageShape<typeof cs>;

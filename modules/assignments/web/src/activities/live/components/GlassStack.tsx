@@ -1,29 +1,16 @@
-import type { CSSProperties } from "react";
-
 import { GlassBand } from "@bod/core";
-import { memo } from "react";
+import { type CSSProperties, memo } from "react";
 
-const planes = ["purple", "cyan", "mint", "lime"];
-
-// pro dekoraci zive aktivity, nevyjadruj ji dulezite informace.
+// Osm rovnoběžných řezů. Střed zůstává volný pro symbol nebo odpočet.
 export const GlassStack = memo(function GlassStack() {
   return (
-    <>
+    <div className="live-stack" aria-hidden="true">
       <GlassBand projection />
-      <div className="live-stack" aria-hidden="true">
-        <div className="live-camera">
-          {planes.map((color, index) => {
-            const depth = index * 2 - (planes.length - 1);
-            return (
-              <div
-                key={depth}
-                className="live-plane"
-                style={{ "--depth": depth, "--tint": `var(--swatch-${color})` } as CSSProperties}
-              />
-            );
-          })}
-        </div>
+      <div className="live-camera">
+        {[-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].map((depth) => (
+          <span key={depth} style={{ "--depth": depth } as CSSProperties} />
+        ))}
       </div>
-    </>
+    </div>
   );
 });

@@ -17,10 +17,12 @@ import {
   PanelHeader,
   PanelToolbar,
   RecordRow,
+  Stack,
   textMatcher,
   usePermissions,
   useTranslation,
   ValueGroup,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,6 +34,7 @@ import { RosterProgress } from "../../workspace/components/RosterProgress";
 import { classificationQueries } from "../api";
 import { Closure, ClosureDetail } from "../components/Closure";
 import { DecisionEditor, DecisionHistory } from "../components/Decisions";
+import { formatAverage } from "../components/Review";
 
 export function ClassificationView() {
   const { t } = useTranslation("grading");
@@ -112,7 +115,7 @@ function CourseResults({
   fallbackNames: (id: string) => string;
   setLocked: (locked: boolean) => void;
 }) {
-  const { t } = useTranslation("grading");
+  const { t, i18n } = useTranslation("grading");
   const can = usePermissions();
   const canClose = can("grading.classification.close");
   const showRoster = can("grading.manage") || can("grading.write");
@@ -133,6 +136,9 @@ function CourseResults({
   const [closedId, setClosedId] = useState("");
   const records = decisions.data ?? [];
   const latest = new Map(records.map((row) => [row.student_id, row]));
+  const summaries = new Map(
+    (roster.data ?? []).map((row) => [row.student_id, row.classification_summary]),
+  );
   const raw = new Map((roster.data ?? []).map((row) => [row.student_id, row.name]));
   for (const row of records)
     if (!raw.has(row.student_id))
@@ -157,6 +163,12 @@ function CourseResults({
   };
   const who = names.get(student);
   const target = { ...scope, student_id: student };
+  const closureAction = canClose && (
+    <Button variant="secondary" onClick={() => (closureId ? setReceipt(closureId) : close(true))}>
+      {t(closureId ? "showClosure" : "checkClosure")}
+    </Button>
+  );
+
   return (
     <Panel stack>
       {closing && canClose ? (
@@ -171,24 +183,28 @@ function CourseResults({
           }}
         />
       ) : student && who ? (
-        <Dialog open showCancel size={current ? "wide" : "standard"} title={who} onClose={back}>
-          {editing && canEdit && (
-            <DecisionEditor
-              scope={target}
-              student={who}
-              previous={current}
-              closed={!!closureId}
-              onClose={() => edit(false)}
-              onSaved={() => edit(false)}
-            />
-          )}
-          {canEdit && (
-            <Button disabled={decisions.isFetching} onClick={() => edit(true)}>
-              {t(current || closureId ? "changeResult" : "recordResult")}
-            </Button>
-          )}
-          <DecisionHistory scope={target} staff onClosure={canClose ? setReceipt : undefined} />
-        </Dialog>
+        editing && canEdit ? (
+          <DecisionEditor
+            scope={target}
+            student={who}
+            previous={current}
+            summary={summaries.get(student)}
+            closed={!!closureId}
+            onClose={current ? () => edit(false) : back}
+            onSaved={() => edit(false)}
+          />
+        ) : (
+          <Dialog open showCancel size={current ? "wide" : "standard"} title={who} onClose={back}>
+            <Stack spacing="compact">
+              {canEdit && (
+                <Button disabled={decisions.isFetching} onClick={() => edit(true)}>
+                  {t(current || closureId ? "changeResult" : "recordResult")}
+                </Button>
+              )}
+              <DecisionHistory scope={target} staff onClosure={canClose ? setReceipt : undefined} />
+            </Stack>
+          </Dialog>
+        )
       ) : null}
 
       {receipt && canClose && (
@@ -212,81 +228,82 @@ function CourseResults({
         ) : (
           <strong>{t("periodResults")}</strong>
         )}
-        {canClose && (
-          <Button
-            variant="secondary"
-            onClick={() => (closureId ? setReceipt(closureId) : close(true))}
-          >
-            {t(closureId ? "showClosure" : "checkClosure")}
-          </Button>
-        )}
       </div>
+      <PanelToolbar align="end">
+        <Input
+          type="search"
+          disabled={decisions.isPending || roster.isLoading || !!decisions.error}
+          label={t("findStudent")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <ChoiceGroup
+          disabled={decisions.isPending || roster.isLoading || !!decisions.error}
+          stretch={false}
+          label={t("periodResults")}
+          variant="filter"
+          layout="grid"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("rosterCount", { count: ids.length }) },
+            {
+              value: "pending",
+              label: t("pendingResults", { count: ids.length - completed }),
+            },
+          ]}
+        />
+        {closureAction}
+      </PanelToolbar>
       {roster.error && <ErrorState error={roster.error} onRetry={roster.refetch} />}
       {decisions.error ? (
         <ErrorState error={decisions.error} onRetry={decisions.refetch} />
       ) : decisions.isPending || roster.isLoading ? (
         <LoadingState />
+      ) : !rows.length ? (
+        <EmptyState title={t("noStudent")} />
       ) : (
-        <>
-          <div className="grading-filters">
-            <PanelToolbar align="end">
-              <Input
-                type="search"
-                label={t("findStudent")}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              <ChoiceGroup
-                stretch={false}
-                label={t("periodResults")}
-                variant="filter"
-                layout="grid"
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: "all", label: t("rosterCount", { count: ids.length }) },
-                  {
-                    value: "pending",
-                    label: t("pendingResults", { count: ids.length - completed }),
-                  },
-                ]}
-              />
-            </PanelToolbar>
-          </div>
-          {!rows.length ? (
-            <EmptyState title={t("noStudent")} />
-          ) : (
-            <ul className="ui-plain-list grading-records">
-              {rows.map(([id, name]) => {
-                const item = latest.get(id);
-                return (
-                  <RecordRow
-                    key={id}
-                    title={name}
-                    badge={
-                      <Badge variant="plain" kind="status" tone={item ? "success" : "neutral"}>
-                        {item ? item.value : t("noDecision")}
-                      </Badge>
-                    }
-                    open={{
-                      label: t(!item && canEdit ? "recordResult" : "open"),
-                      onClick: () => {
-                        select(id);
-                        edit(!item && canEdit);
-                      },
-                    }}
-                  >
-                    {item && (
-                      <ValueGroup>
-                        <DateText value={item.decided_at} />
-                      </ValueGroup>
+        <ul className="ui-plain-list grading-records">
+          {rows.map(([id, name]) => {
+            const item = latest.get(id);
+            const summary = summaries.get(id);
+            return (
+              <RecordRow
+                key={id}
+                title={name}
+                badge={
+                  <>
+                    {summary && (
+                      <ValueText tone="neutral">
+                        {summary.average == null
+                          ? t("noDecisionAverage")
+                          : t("currentAverage", {
+                              value: formatAverage(summary.average, i18n.language),
+                            })}
+                      </ValueText>
                     )}
-                  </RecordRow>
-                );
-              })}
-            </ul>
-          )}
-        </>
+                    <Badge variant="plain" kind="status" tone={item ? "success" : "neutral"}>
+                      {item ? item.value : t("noDecision")}
+                    </Badge>
+                  </>
+                }
+                open={{
+                  label: t(!item && canEdit ? "recordResult" : "open"),
+                  onClick: () => {
+                    select(id);
+                    edit(!item && canEdit);
+                  },
+                }}
+              >
+                {item && (
+                  <ValueGroup>
+                    <DateText value={item.decided_at} />
+                  </ValueGroup>
+                )}
+              </RecordRow>
+            );
+          })}
+        </ul>
       )}
     </Panel>
   );

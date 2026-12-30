@@ -9,6 +9,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProgressMeter,
   RecordRow,
   SelectionPicker,
@@ -148,23 +149,20 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
   return (
     <Panel stack>
       {createDialog}
-      <PanelHeader
-        title={t("workflow.groups")}
-        description={t("workflow.groupsHint")}
-        actions={
-          canCreate && (
-            <Button
-              disabled={candidates.length < 2}
-              onClick={() => {
-                setDrawSize(String(Math.min(candidates.length, 4)));
-                setCreating(true);
-              }}
-            >
-              {t("workflow.addGroup")}
-            </Button>
-          )
-        }
-      />
+      <PanelHeader title={t("workflow.groups")} description={t("workflow.groupsHint")} />
+      <PanelToolbar>
+        {canCreate && (
+          <Button
+            disabled={candidates.length < 2}
+            onClick={() => {
+              setDrawSize(String(Math.min(candidates.length, 4)));
+              setCreating(true);
+            }}
+          >
+            {t("workflow.addGroup")}
+          </Button>
+        )}
+      </PanelToolbar>
       {total > 0 && (
         <div className="assignment-facts">
           <strong>{summary}</strong>
