@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 
 import { weekdays } from "../../../grid/names";
 import { generationApi } from "../api";
-import { generationChanges } from "../review";
+import { generationChanges, matchesGeneration } from "../review";
 
 export function useGenerationPreview(
   model: ReturnType<typeof useTimetableStudio>,
@@ -21,11 +21,17 @@ export function useGenerationPreview(
       ...workspaceKey,
       "generation-preview",
       runId,
+      model.version.id,
       attempt,
       finalRevision,
       model.data.overview?.revision,
     ],
-    queryFn: ({ signal }) => generationApi.preview(runId, signal),
+    queryFn: async ({ signal }) => {
+      const preview = await generationApi.preview(runId, signal);
+      if (!matchesGeneration(preview, runId, String(model.version.id)))
+        throw new Error(t("generator.resultChanged"));
+      return preview;
+    },
     staleTime: Infinity,
   });
   const [side, setSide] = useState("after");

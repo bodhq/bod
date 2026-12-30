@@ -177,6 +177,14 @@ export function generationRisks(issues: TimetableIssue[]) {
 
 export type GenerationFindingFilter = TimetableIssue["code"] | "preferences" | "errors";
 
+export function matchesGeneration(preview: GenerationPreview, runId: string, versionId: string) {
+  return (
+    preview.run_id === runId &&
+    preview.before.version.id === versionId &&
+    preview.after.version.id === versionId
+  );
+}
+
 export function generationReviewState(
   preview: GenerationPreview,
   result: GenerationResult,

@@ -23,7 +23,12 @@ import { versionQueries } from "../../versions/queries";
 import { generationApi } from "../api";
 import { GenerationConfirmation } from "../components/GenerationConfirmation";
 import { generationInputProblems } from "../inputs";
-import { generationImpact, generationReviewState, generationRisks } from "../review";
+import {
+  generationImpact,
+  generationReviewState,
+  generationRisks,
+  matchesGeneration,
+} from "../review";
 import { generationActive } from "../status";
 
 export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
@@ -211,7 +216,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         query: { offset: 0, limit: 1 },
         signal,
       });
-      if (page.run.timetable_version_id !== model.version.id)
+      if (page.run.id !== runId || page.run.timetable_version_id !== model.version.id)
         throw new Error(t("commands.noSelection"));
       return page;
     },
@@ -237,6 +242,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
   const reviewedResult = reviewedPreview?.result_revision ?? null;
   const canAccept = !!(
     reviewedPreview &&
+    matchesGeneration(reviewedPreview, runId, String(model.version.id)) &&
     result.data?.result &&
     !generationReviewState(
       reviewedPreview,
