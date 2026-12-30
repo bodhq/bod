@@ -21,13 +21,14 @@ import {
   workspaceKey,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   isPlanningAccessDenied,
   PlanningAccessDenied,
 } from "../../workspace/components/PlanningAccessDenied";
 import { usePlanningCommand } from "../../workspace/hooks/usePlanningCommand";
+import { previewExpired, usePreviewExpiry } from "../../workspace/hooks/usePreviewExpiry";
 import { substitutionApi } from "../api";
 import { BlockCorrection } from "../lessons/components/BlockCorrection";
 import { DirectChangeSummary } from "../lessons/components/DirectChangeSummary";
@@ -88,17 +89,7 @@ export function SubstitutionReview({
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  const [expired, setExpired] = useState(false);
-  const expiresAt = preview.data?.expires_at;
-  useEffect(() => {
-    setExpired(false);
-    if (!expiresAt) return;
-    const timer = window.setTimeout(
-      () => setExpired(true),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [expiresAt]);
+  const expired = usePreviewExpiry(preview.data);
   const edit = useMutation({
     mutationFn: async (additional: ScheduleLesson[]) => onEdit?.(additional),
   });
@@ -150,7 +141,7 @@ export function SubstitutionReview({
         return onDecision("reject", note, context.current_revision);
       }
       if (!preview.data || !canApply) throw new Error(t("commands.emptyPreview"));
-      if (Date.parse(preview.data.expires_at) <= Date.now()) throw new Error(t("commands.expired"));
+      if (previewExpired(preview.data)) throw new Error(t("commands.expired"));
       if (request) {
         if (
           !onDecision ||
@@ -170,6 +161,17 @@ export function SubstitutionReview({
       onSaved();
     },
   });
+  // Two clicks may arrive before the mutation observer renders its pending state.
+  const submitting = useRef(false);
+  const submit = (decision: "apply" | "reject") => {
+    if (submitting.current) return;
+    submitting.current = true;
+    save.mutate(decision, {
+      onSettled: () => {
+        submitting.current = false;
+      },
+    });
+  };
   const stale = !!save.error && "reason" in save.error && save.error.reason === "stale_revision";
   const staleRequest =
     request?.status === "proposed" &&
@@ -307,7 +309,7 @@ export function SubstitutionReview({
                     decisionContext.fetchStatus !== "idle" ||
                     !decisionContext.data?.allowed_decisions.includes("reject")
                   }
-                  onClick={() => save.mutate("reject")}
+                  onClick={() => submit("reject")}
                 >
                   {t("substitute.reject")}
                 </Button>
@@ -322,7 +324,7 @@ export function SubstitutionReview({
                   ? "substitute.apply"
                   : "commands.apply",
             )}
-            onSubmit={() => (revise ? edit.mutate([]) : save.mutate("apply"))}
+            onSubmit={() => (revise ? edit.mutate([]) : submit("apply"))}
           />
         ) : (
           <div className="page-actions">

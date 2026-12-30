@@ -79,6 +79,8 @@ it("returns to the editor after a concurrent revision without replaying the writ
 
 it.each([
   ["expired", { expires_at: new Date(0).toISOString() }],
+  ["missing deadline", { expires_at: "" }],
+  ["invalid deadline", { expires_at: "invalid" }],
   ["blocked", { can_apply: false }],
   ["conflicting", { blocking_reasons: ["agenda_conflict"] }],
 ] satisfies [
@@ -86,6 +88,8 @@ it.each([
   Partial<SubstitutionPreview>,
 ][])("prevents writes for a %s preview", async (_, override) => {
   const { onSaved, onEdit } = review(override);
+  await screen.findByRole("button", { name: "Upravit změnu" });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Potvrdit změnu" })).toBeNull());
   fireEvent.click(await screen.findByRole("button", { name: "Upravit změnu" }));
   await waitFor(() => expect(onEdit).toHaveBeenCalledTimes(1));
   expect(substitutionApi.applySubstitution).not.toHaveBeenCalled();
@@ -138,4 +142,42 @@ it("matches reordered occurrences by identity across time zones and verifies rep
   preview.after[0] = { ...updated, teacher_id: "wrong" };
   expect(matches()).toBe(false);
   expect(directPreviewMatches([edit, edit], [other], preview)).toBe(false);
+});
+
+it.each([
+  false,
+  true,
+])("shows the room collision and requires a correction even when can_apply is %s", async (can_apply) => {
+  const { onEdit } = review({
+    can_apply,
+    issues: [{ code: "room_collision", severity: "error", room_id: "room", message: "conflict" }],
+  });
+  await screen.findAllByText(/Učebna je ve stejnou dobu obsazená/);
+  expect(screen.queryByRole("button", { name: "Potvrdit změnu" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Upravit změnu" }));
+  await waitFor(() => expect(onEdit).toHaveBeenCalledWith([]));
+  expect(substitutionApi.applySubstitution).not.toHaveBeenCalled();
+});
+
+it("retains the command after a lost response and ignores repeated clicks during retry", async () => {
+  const apply = vi.mocked(substitutionApi.applySubstitution);
+  const retry = Promise.withResolvers<Awaited<ReturnType<typeof apply>>>();
+  apply.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockReturnValueOnce(retry.promise);
+  const { onSaved } = review();
+  const button = () => screen.getByRole("button", { name: "Potvrdit změnu" });
+  await waitFor(() => expect(button().hasAttribute("disabled")).toBe(false));
+  fireEvent.click(button());
+  await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(button().hasAttribute("disabled")).toBe(false));
+  expect(onSaved).not.toHaveBeenCalled();
+  fireEvent.click(button());
+  fireEvent.click(button());
+  await waitFor(() => expect(apply).toHaveBeenCalledTimes(2));
+  expect(apply.mock.calls[1]).toEqual(apply.mock.calls[0]);
+  const body = apply.mock.calls[0]?.[0].body;
+  if (!body) throw new Error("Missing substitution command");
+  expect(body).toEqual({ changes, expected_revision: "review-1", command_id: expect.any(String) });
+  retry.resolve({ changes: [], command_id: body.command_id, revision: "review-2" });
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+  expect(apply).toHaveBeenCalledTimes(2);
 });

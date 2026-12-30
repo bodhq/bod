@@ -27,6 +27,7 @@ import {
   PlanningAccessDenied,
 } from "../../../workspace/components/PlanningAccessDenied";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
+import { previewExpired, usePreviewExpiry } from "../../../workspace/hooks/usePreviewExpiry";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { PlanningRules } from "../../analysis/components/PlanningRules";
 import {
@@ -85,7 +86,7 @@ export function PlacementReview({
       const result = preview.data;
       if (!result?.can_apply || !placementChanges(result.before, result.after).length)
         throw new Error(t("commands.emptyPreview"));
-      if (Date.parse(result.expires_at) <= Date.now()) throw new Error(t("commands.expired"));
+      if (previewExpired(result)) throw new Error(t("commands.expired"));
       return command(`apply:${result.id}`, result.revision, {}, (body) =>
         placementApi.applyPreview({ path: { preview_id: result.id }, body }),
       );
@@ -97,15 +98,7 @@ export function PlacementReview({
   });
   const checking = preview.isPending || (preview.isIdle && draft === initial.replacements);
   const busy = checking || apply.isPending;
-  const [expiredId, setExpiredId] = useState<string>();
-  const expired = !!preview.data && expiredId === preview.data.id;
-  useEffect(() => {
-    const result = preview.data;
-    if (!result) return;
-    const remaining = Date.parse(result.expires_at) - Date.now();
-    const timer = window.setTimeout(() => setExpiredId(result.id), Math.max(0, remaining));
-    return () => window.clearTimeout(timer);
-  }, [preview.data]);
+  const expired = usePreviewExpiry(preview.data);
   const update = (
     scope: number,
     term: number,

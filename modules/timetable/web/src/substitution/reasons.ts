@@ -44,9 +44,7 @@ export function blockingReasons(preview: SubstitutionPreview) {
           : `agenda_${impact.disposition}`,
       );
   }
-  if (!preview.can_apply) {
-    for (const issue of preview.issues) if (issue.severity === "error") codes.add(issue.code);
-  }
+  for (const issue of preview.issues) if (issue.severity === "error") codes.add(issue.code);
   return [...codes];
 }
 
