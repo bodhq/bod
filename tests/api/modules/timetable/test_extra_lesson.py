@@ -228,8 +228,23 @@ def test_substitution_recommendations_respect_scope_and_do_not_change_schedule(
     )
     post(api, "rooms/room-types", {"code": "STD", "name": "Třída"})
     room = post(api, "rooms", {"code": "A101", "room_type_code": "STD", "capacity": 10})
+    blocked = post(api, "rooms", dict(code="B102", room_type_code="STD", capacity=10))
+    post(
+        api,
+        "rooms/room-unavailability",
+        dict(
+            room_id=blocked["id"],
+            starts_at="2026-09-01T08:00:00+02:00",
+            ends_at="2026-09-01T09:00:00+02:00",
+            reason="private-note",
+        ),
+    )
     rooms = teacher.post(url, json=payload | {"replace": "room"})
     assert rooms.status_code == 200, rooms.text
+    assert rooms.json()["rejected_candidates"] == [
+        dict(kind="room", candidate_id=blocked["id"], reasons=["room_unavailable"])
+    ]
+    assert "private-note" not in rooms.text
     assert any(
         item["change"]["replacement_room_id"] == room["id"]
         for item in rooms.json()["candidates"]
@@ -493,11 +508,20 @@ def test_substitution_limits_and_actual_teacher_after_second_change(
     assert not timed["search_complete"] and timed["stop_reason"] == "time_limit"
     assert candidates(timed) == candidates(limited)
     assert timed["rejection_counts"] == limited["rejection_counts"]
+    assert timed["rejected_candidates"] == limited["rejected_candidates"]
+    assert len(timed["rejected_candidates"]) + len(timed["candidates"]) == 1
     for limit in (1, 10):
         full = recommend(limit=limit)
         assert full["search_complete"] and full["stop_reason"] is None
         assert full["evaluated_candidates"] == 3
         assert full["rejection_counts"] == {"teacher_not_qualified": 1}
+        assert full["rejected_candidates"] == [
+            dict(
+                candidate_id=str(excluded.actor_id),
+                kind="teacher",
+                reasons=["teacher_not_qualified"],
+            )
+        ]
         assert len(full["candidates"]) == min(limit, 2)
     assert candidates(full) == {str(first.actor_id), str(second.actor_id)}
     change = post(

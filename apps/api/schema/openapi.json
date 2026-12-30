@@ -47163,6 +47163,14 @@
             "title": "Evaluated Candidates",
             "type": "integer"
           },
+          "rejected_candidates": {
+            "description": "Vyhodnocen\u00ed a vy\u0159azen\u00ed kandid\u00e1ti bez citliv\u00fdch detail\u016f. Limit po\u010dtu doporu\u010den\u00ed tento seznam nezkracuje.",
+            "items": {
+              "$ref": "#/components/schemas/SubstituteRejection"
+            },
+            "title": "Rejected Candidates",
+            "type": "array"
+          },
           "rejection_counts": {
             "additionalProperties": {
               "type": "integer"
@@ -47202,6 +47210,38 @@
           "search_complete"
         ],
         "title": "SubstituteRecommendations",
+        "type": "object"
+      },
+      "SubstituteRejection": {
+        "properties": {
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "teacher",
+              "room"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "kind",
+          "reasons"
+        ],
+        "title": "SubstituteRejection",
         "type": "object"
       },
       "SubstituteRequest": {

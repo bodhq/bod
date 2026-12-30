@@ -590,12 +590,23 @@ class SubstituteRecommendation(DomainRead):
     preview: SubstitutionPreview
 
 
+class SubstituteRejection(DomainRead):
+    candidate_id: UUID
+    kind: Literal["teacher", "room"]
+    reasons: list[str] = Field(min_length=1)
+
+
 class SubstituteRecommendations(DomainRead):
     revision: str
     candidates: list[SubstituteRecommendation]
     evaluated_candidates: int
     search_complete: bool
     stop_reason: Literal["evaluation_limit", "time_limit"] | None = None
+    rejected_candidates: list[SubstituteRejection] = Field(
+        default_factory=list,
+        description="Vyhodnocení a vyřazení kandidáti bez citlivých detailů. "
+        "Limit počtu doporučení tento seznam nezkracuje.",
+    )
     rejection_counts: dict[str, int] = Field(
         default_factory=dict,
         description=(
