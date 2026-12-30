@@ -1456,3 +1456,42 @@ test("room types remain accessible after the create action", async ({ page }) =>
     await expect(dialog).toBeHidden();
   }
 });
+
+test("visible timetable closes substitution tools when access becomes read-only", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 1410, height: 820 });
+  const response = await page.request.get("/api/v1/auth/me");
+  expect(response.ok()).toBe(true);
+  const { permissions } = await response.json();
+  test.skip(
+    !permissions.includes("timetable.edit") || !permissions.includes("timetable.substitute"),
+    "Vyžaduje správu rozvrhu a suplování",
+  );
+  let readOnly = false;
+  await page.route("**/api/v1/auth/me", async (route) => {
+    const response = await route.fetch();
+    const account = await response.json();
+    if (route.request().headers()["x-session-refresh"] === "skip") readOnly = true;
+    await route.fulfill({
+      response,
+      json: readOnly ? { ...account, permissions: ["timetable.read"] } : account,
+    });
+  });
+  await page.goto("/app/timetable?view=changes");
+  const workspace = page.locator(".substitution-workspace");
+  await expect(workspace).toBeVisible({ timeout: 15000 });
+  const tools = page.getByText("Tvorba rozvrhu", { exact: true }).filter({ visible: true });
+  await expect(tools.first()).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect.poll(() => readOnly).toBe(true);
+  await expect(workspace).toHaveCount(0);
+  await expect(tools).toHaveCount(0);
+  await expect(page.locator("main").getByText("Rozvrh", { exact: true }).first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator("main").getByText("Rozvrh", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".schedule-controls")).toBeVisible();
+  await expect(tools).toHaveCount(0);
+  await expect(workspace).toHaveCount(0);
+});
