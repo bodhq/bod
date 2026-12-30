@@ -1,4 +1,5 @@
 import type {
+  AccountInvitation,
   IssuedAccount,
   RoleRead,
   UserCreate,
@@ -13,6 +14,7 @@ import {
   deleteUserApiV1AdminUsersUserIdDelete,
   generateUsersApiV1AdminUsersGeneratePost,
   permissionsApiV1AdminPermissionsGet,
+  reissueInvitationApiV1AdminUsersUserIdInvitationPost,
   resetPasswordApiV1AdminUsersUserIdResetPasswordPost,
   roleCatalogApiV1AdminRoleCatalogGet,
   rolesApiV1AdminRolesGet,
@@ -66,7 +68,7 @@ export function useAccessManagement() {
   const [selectedRole, setSelectedRole] = useState(
     () => new URLSearchParams(window.location.search).get("role") ?? "",
   );
-  const [issuedAccounts, setIssuedAccounts] = useState<IssuedAccount[]>([]);
+  const [issuedAccounts, setIssuedAccounts] = useState<(AccountInvitation | IssuedAccount)[]>([]);
   const [roleCode, setRoleCode] = useState("");
   const [roleName, setRoleName] = useState("");
   const [roleDescription, setRoleDescription] = useState("");
@@ -211,9 +213,9 @@ export function useAccessManagement() {
       });
       return apiData(result);
     },
-    onSuccess: async ({ temporary_password, user: issuedUser }, _variables, version) => {
+    onSuccess: async (invitation, _variables, version) => {
       if (!isCurrentSession(version)) return;
-      setIssuedAccounts([{ user: issuedUser, temporary_password }]);
+      setIssuedAccounts([invitation]);
       setUsername("");
       await refresh(["access", "users"], workspaceKey);
       if (isCurrentSession(version)) toast.success(t("access.accountCreated"));
@@ -282,17 +284,24 @@ export function useAccessManagement() {
   const resetPassword = useMutation({
     ...sessionMutation,
     mutationFn: async (account: UserRead) => {
+      if (account.activation_pending)
+        return apiData(
+          await reissueInvitationApiV1AdminUsersUserIdInvitationPost({
+            client: apiClient,
+            path: { user_id: account.id },
+          }),
+        );
       const result = await resetPasswordApiV1AdminUsersUserIdResetPasswordPost({
         client: apiClient,
         path: { user_id: account.id },
       });
       return apiData(result);
     },
-    onSuccess: ({ temporary_password }, account, version) => {
+    onSuccess: (result, account, version) => {
       if (isCurrentSession(version)) {
         setIssuedAccounts((previous) => [
           ...previous.filter((issued) => issued.user.id !== account.id),
-          { user: account, temporary_password },
+          { ...result, user: account },
         ]);
       }
     },

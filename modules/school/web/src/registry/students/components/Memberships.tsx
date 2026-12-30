@@ -11,6 +11,7 @@ import {
   LoadingState,
   NavigationLink,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   today,
   usePermissions,
@@ -43,19 +44,17 @@ export function Memberships({
   if (!can("school.manage")) return null;
   return (
     <>
-      <PanelHeader
-        title={t("registry.memberships")}
-        actions={
-          person && (
-            <>
-              <StudentDetailsButton student={person} accountId={accountId} name={name} />
-              {can("registry.manage") && (
-                <NavigationLink href={familyHref(person)}>{t("families.edit")}</NavigationLink>
-              )}
-            </>
-          )
-        }
-      />
+      <PanelHeader title={t("registry.memberships")} />
+      <PanelToolbar>
+        {person && (
+          <>
+            <StudentDetailsButton student={person} accountId={accountId} name={name} />
+            {can("registry.manage") && (
+              <NavigationLink href={familyHref(person)}>{t("families.edit")}</NavigationLink>
+            )}
+          </>
+        )}
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.isError ? (

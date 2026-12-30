@@ -11,7 +11,6 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
-  FormGrid,
   Input,
   LoadingState,
   MoreRows,
@@ -19,6 +18,7 @@ import {
   observeScrollEdges,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProfilePreview,
   RecordDialog,
   RecordRow,
@@ -34,7 +34,7 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { StudentFamilies } from "../../families/components/StudentFamilies";
 import { PersonCode } from "../../people/components/PersonCode";
@@ -58,10 +58,12 @@ function RosterLoading() {
 }
 
 export function ClassRoster({
+  filters,
   classroom,
   initialSearch,
   initialDay,
 }: {
+  filters?: ReactNode;
   classroom: Row;
   initialSearch?: string;
   initialDay?: string;
@@ -137,6 +139,12 @@ export function ClassRoster({
     <Panel stack>
       <PanelHeader
         title={t("roster.title")}
+        description={
+          context.data && <span role="status">{t("roster.count", { count: matched })}</span>
+        }
+      />
+      <PanelToolbar
+        align="end"
         actions={
           <>
             {can("school.manage") && (
@@ -163,8 +171,9 @@ export function ClassRoster({
             )}
           </>
         }
-      />
-      <FormGrid layout="filters">
+      >
+        {filters}
+
         <DatePicker
           label={t("student.day")}
           value={day}
@@ -173,12 +182,14 @@ export function ClassRoster({
           onChange={setDay}
           required
         />
+
         <Input
           type="search"
           label={t("roster.find")}
           value={studentSearch}
           onChange={(event) => filterStudents(event.target.value)}
         />
+
         {(groups.size > 0 || group) && (
           <Select searchable label={t("roster.group")} value={group} onValueChange={filterGroup}>
             <option value="">{t("roster.anyGroup")}</option>
@@ -189,8 +200,8 @@ export function ClassRoster({
             ))}
           </Select>
         )}
-      </FormGrid>
-      {context.data && <p role="status">{t("roster.count", { count: matched })}</p>}
+      </PanelToolbar>
+
       {(directoryQuery.isError || enrollments.isError) && (
         <ErrorState
           error={directoryQuery.error ?? enrollments.error}
@@ -226,6 +237,7 @@ export function ClassRoster({
           {rows.map((row) => {
             const student = directory.get(row.student_id);
             const name = row.name;
+            const otherGroups = row.groups.filter((item) => item.name !== rowLabel(classroom));
             return (
               <RecordRow
                 key={String(row.id)}
@@ -291,8 +303,8 @@ export function ClassRoster({
                   </>
                 }
               >
-                {!!row.groups.length && (
-                  <ValueText>{row.groups.map((item) => item.name).join(", ")}</ValueText>
+                {!!otherGroups.length && (
+                  <ValueText>{otherGroups.map((item) => item.name).join(", ")}</ValueText>
                 )}
               </RecordRow>
             );

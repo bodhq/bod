@@ -112,6 +112,7 @@ class DemoSchool:
         return self.objects[key]
 
     def account(self, username, first, last, role):
+        issued = None
         if username not in self.accounts:
             if username in self.existing_users:
                 raise DemoError(
@@ -131,11 +132,23 @@ class DemoSchool:
             self.accounts[username] = {
                 "id": issued["user"]["id"],
                 "username": username,
-                "initial_password": issued["temporary_password"],
+                "pending": True,
             }
             self.save()
         account = self.accounts[username]
         client = Api(self.args.url)
+        if account.get("pending"):
+            path = f"admin/users/{account['id']}"
+            if issued is None and self.admin.call("GET", path)["activation_pending"]:
+                issued = self.admin.call("POST", path + "/invitation")
+            if issued:
+                client.call(
+                    "POST",
+                    "auth/activation/complete",
+                    {"token": issued["activation_code"], "new_password": self.password},
+                )
+            del account["pending"]
+            self.save()
         client.login(username, account.get("initial_password", self.password))
         if "initial_password" in account:
             client.call(

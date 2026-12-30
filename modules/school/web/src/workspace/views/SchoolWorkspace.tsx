@@ -144,11 +144,7 @@ export function SchoolWorkspace({
   });
 
   const subNavigation = currentGroup && currentGroup.items.length > 1 && (
-    <SubNavigation
-      label={currentGroup.title}
-      items={currentGroup.items}
-      showTitle={resource?.id !== "teaching_groups" && resource?.id !== "group_divisions"}
-    />
+    <SubNavigation label={currentGroup.title} items={currentGroup.items} showTitle={false} />
   );
   return (
     <ModuleLayout
@@ -205,7 +201,12 @@ function ResourceContent({
         ))
       : placeholder;
   return schoolYearResources.has(resource.id) ? (
-    <SchoolYearScope compact inline fallback={placeholder}>
+    <SchoolYearScope
+      compact
+      inline
+      showLabel={resource.id !== "teaching_groups"}
+      fallback={placeholder}
+    >
       {render}
     </SchoolYearScope>
   ) : (

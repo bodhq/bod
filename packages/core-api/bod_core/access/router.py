@@ -17,6 +17,7 @@ from bod_core.validation import RoleCode
 
 from .models import Permission
 from .schemas import (
+    AccountInvitation,
     AuditEventRead,
     BatchCreate,
     IssuedAccount,
@@ -68,20 +69,27 @@ def users(
     return service.list_users(context, page.offset, page.limit)
 
 
-@admin_router.post("/users", response_model=IssuedAccount, status_code=201)
+@admin_router.post("/users", response_model=AccountInvitation, status_code=201)
 def create_user(
     payload: UserCreate, context: UsersManager, service: ServiceDep
-) -> IssuedAccount:
+) -> AccountInvitation:
     return service.create_users(context, [payload])[0]
 
 
 @admin_router.post(
-    "/users/generate", response_model=list[IssuedAccount], status_code=201
+    "/users/generate", response_model=list[AccountInvitation], status_code=201
 )
 def generate_users(
     payload: BatchCreate, context: UsersManager, service: ServiceDep
-) -> list[IssuedAccount]:
+) -> list[AccountInvitation]:
     return service.create_users(context, payload.users)
+
+
+@admin_router.post("/users/{user_id}/invitation", response_model=AccountInvitation)
+def reissue_invitation(
+    user_id: UUID, context: UsersManager, service: ServiceDep
+) -> AccountInvitation:
+    return service.reissue_invitation(context, user_id)
 
 
 @admin_router.get("/users/{user_id}", response_model=UserRead)

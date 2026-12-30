@@ -1,10 +1,10 @@
 import { DataPolicies } from "@core/system/components/DataPolicies";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { render } from "../../render";
+import { openActions, render } from "../../render";
 
 const { load, save } = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 vi.mock("@core/system/api", () => ({
@@ -100,4 +100,22 @@ it.each([
       }),
     ),
   );
+});
+
+it("offers read-only policy details without an editor to viewers", async () => {
+  load.mockResolvedValueOnce([original]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConfirmProvider>
+        <DataPolicies canManage={false} />
+      </ConfirmProvider>
+    </QueryClientProvider>,
+  );
+  const details = await screen.findByRole("button", { name: /Podrobnosti pravidla/ });
+  expect(screen.queryByRole("button", { name: /Upravit pravidlo/ })).toBeNull();
+  expect(screen.queryByText("source")).toBeNull();
+  const preview = within(openActions(details));
+  await preview.findByText("source");
+  expect(preview.getByText("Pravidlo samo záznamy auditu nemaže")).toBeInTheDocument();
+  expect(save).not.toHaveBeenCalled();
 });

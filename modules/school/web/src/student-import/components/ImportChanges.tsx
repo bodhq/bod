@@ -1,6 +1,6 @@
 import type { ImportPreview } from "@bod/api-client/types.gen";
 
-import { DataTable, DetailSection, MoreRows, useTranslation } from "@bod/core";
+import { DataTable, DetailList, DetailSection, MoreRows, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 import { importPageSize } from "../api";
@@ -8,6 +8,66 @@ import { isImportField } from "../model";
 
 // pro nahled dopadu importu, nepotvrzuj automaticky pri otevreni.
 export function ImportChanges({ plan }: { plan: ImportPreview }) {
+  const { t } = useTranslation("school");
+  const [offset, setOffset] = useState(0);
+  const updates = plan.identity_updates ?? [];
+  const counts = plan.changes;
+  return (
+    <>
+      {counts && (
+        <DetailSection title={t("import.impact")}>
+          <DetailList
+            items={(["added", "changed", "skipped", "unresolved"] as const).map((key) => ({
+              key,
+              label: t(`import.impact.${key}`),
+              value: String(counts[key]),
+            }))}
+          />
+        </DetailSection>
+      )}
+      {!!updates.length && (
+        <DetailSection title={t("import.names")}>
+          <DataTable
+            label={t("import.names")}
+            rows={updates.slice(0, offset + importPageSize)}
+            getKey={(update) => `${update.section}:${update.row}`}
+            columns={[
+              {
+                key: "row",
+                label: t("import.row"),
+                render: (update) =>
+                  `${t(update.section === "parents" ? "import.type.parent" : "import.type.student")} · ${update.row + 1}`,
+              },
+              {
+                key: "before",
+                label: t("import.before"),
+                render: (update) =>
+                  [update.before_first_name, update.before_last_name].filter(Boolean).join(" ") ||
+                  t("import.notSet"),
+              },
+              {
+                key: "after",
+                label: t("import.after"),
+                render: (update) =>
+                  [update.after_first_name, update.after_last_name].filter(Boolean).join(" ") ||
+                  t("import.notSet"),
+              },
+            ]}
+          />
+          <MoreRows
+            offset={offset}
+            pageSize={importPageSize}
+            total={updates.length}
+            onChange={setOffset}
+          />
+        </DetailSection>
+      )}
+      <GrantChanges plan={plan} />
+    </>
+  );
+}
+
+function GrantChanges({ plan }: { plan: ImportPreview }) {
   const { t } = useTranslation("school");
   const [offset, setOffset] = useState(0);
   const changes = (plan.grant_replacements ?? []).flatMap((replacement) => [

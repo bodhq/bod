@@ -18,6 +18,7 @@ export const cs = {
   "transfer.hint":
     "Šablona obsahuje ID vybraného žáka a zařízení. Doplňte datum ve formátu RRRR-MM-DD a zdroj každé události. Porovnání probíhá v zařízení. Až při ověření odešlete údaje škole. Import potvrdíte zvlášť.",
   "transfer.template": "Stáhnout šablonu pro vybraného žáka",
+  "transfer.pick": "Vybrat soubor JSON",
   "transfer.file": "Historie ve formátu JSON (verze 1)",
   "transfer.invalid": "Použijte šablonu verze 1 s 1 až 500 událostmi do 1 MB.",
   "transfer.invalidRow": "Událost {{row}} má chybný typ, datum, zdroj nebo údaj mimo šablonu.",
@@ -56,6 +57,7 @@ export const en = {
   "transfer.hint":
     "The template includes the selected student and institution IDs. Enter dates as YYYY-MM-DD and a source for each event. Comparison runs on this device. Only the server check sends data to the school. Confirm the import separately.",
   "transfer.template": "Download template for selected student",
+  "transfer.pick": "Choose JSON file",
   "transfer.file": "History in JSON format (version 1)",
   "transfer.invalid": "Use the version 1 template with 1 to 500 events up to 1 MB.",
   "transfer.invalidRow": "Event {{row}} has an invalid type, date, source or unexpected field.",

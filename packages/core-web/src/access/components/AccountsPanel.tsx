@@ -12,8 +12,7 @@ import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Stack, SupportingText } from "../../ui/layout/Flow";
-import { FormGrid } from "../../ui/layout/FormGrid";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Panel, PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
 import { LoadMore } from "../../ui/navigation/LoadMore";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { AccountCreation } from "./AccountCreation";
@@ -42,15 +41,19 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
   return (
     <Stack>
       <IssuedCredentials
-        accounts={issuedAccounts.map(({ user, temporary_password }) => ({
-          username: user.username,
-          password: temporary_password,
-        }))}
+        accounts={issuedAccounts.map((item) =>
+          "activation_code" in item
+            ? {
+                username: item.user.username,
+                activationCode: item.activation_code,
+                expiresAt: item.expires_at,
+              }
+            : { username: item.user.username, password: item.temporary_password },
+        )}
         onDismiss={dismissIssuedAccounts}
       />
       <Panel as="div" stack="compact">
         <PanelHeader
-          actionLayout={focused ? "wrap" : "fixed"}
           title={t("access.searchTitle")}
           description={
             accountsQuery.isSuccess ? (
@@ -70,14 +73,12 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
               <NavigationButton size="default" onClick={model.showAllAccounts}>
                 {t("access.showAllAccounts")}
               </NavigationButton>
-            ) : (
-              <AccountCreation model={model} />
-            )
+            ) : undefined
           }
         />
         {!!issuedAccounts.length && <SupportingText>{t("access.credentialsFirst")}</SupportingText>}
         {!focused && (
-          <FormGrid layout="filters">
+          <PanelToolbar align="end" actions={<AccountCreation model={model} />}>
             <Input
               type="search"
               aria-label={t("access.search")}
@@ -85,6 +86,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
               onChange={(event) => setAccountsSearch(event.target.value)}
               placeholder={t("access.searchPlaceholder")}
             />
+
             <div className="ui-field">
               <ChoiceGroup
                 variant="filter"
@@ -98,6 +100,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
                 ]}
               />
             </div>
+
             <Select
               aria-label={t("access.accountRole")}
               value={accountsFilter.role}
@@ -118,7 +121,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
                   </option>
                 ))}
             </Select>
-          </FormGrid>
+          </PanelToolbar>
         )}
         {!focused && filtering && (
           <div className="page-actions">

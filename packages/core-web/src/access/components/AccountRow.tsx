@@ -83,41 +83,58 @@ export function AccountRow({
                     ]
                   : []),
                 {
-                  label: t("access.resetPassword"),
+                  label: t(account.activation_pending ? "access.reissue" : "access.resetPassword"),
                   tone: "warning",
                   disabled: busy,
                   onClick: () =>
                     confirm({
-                      title: t("access.resetPasswordTitle", { username: account.username }),
-                      description: t("access.resetPasswordDescription"),
+                      title: t(
+                        account.activation_pending
+                          ? "access.reissueTitle"
+                          : "access.resetPasswordTitle",
+                        { username: account.username },
+                      ),
+                      description: t(
+                        account.activation_pending
+                          ? "access.reissueDescription"
+                          : "access.resetPasswordDescription",
+                      ),
                       tone: "warning",
-                      confirmLabel: t("access.issuePassword"),
+                      confirmLabel: t(
+                        account.activation_pending ? "access.reissue" : "access.issuePassword",
+                      ),
                       onConfirm: () => resetPassword.mutateAsync(account),
                     }),
                 },
-                {
-                  label: t(account.is_active ? "access.deactivate" : "access.activate"),
-                  tone: account.is_active ? "warning" : "success",
-                  disabled: busy,
-                  onClick: () =>
-                    confirm({
-                      title: t(
-                        account.is_active ? "access.deactivateTitle" : "access.activateTitle",
-                        { name },
-                      ),
-                      description: t(
-                        account.is_active ? "access.deactivateHint" : "access.activateHint",
-                      ),
-                      confirmLabel: t(account.is_active ? "access.deactivate" : "access.activate"),
-                      tone: account.is_active ? "warning" : "success",
-                      feedback: "saved",
-                      onConfirm: () =>
-                        updateAccount.mutateAsync({
-                          account,
-                          patch: { is_active: !account.is_active },
-                        }),
-                    }),
-                },
+                ...(account.activation_pending
+                  ? []
+                  : [
+                      {
+                        label: t(account.is_active ? "access.deactivate" : "access.activate"),
+                        tone: account.is_active ? ("warning" as const) : ("success" as const),
+                        disabled: busy,
+                        onClick: () =>
+                          confirm({
+                            title: t(
+                              account.is_active ? "access.deactivateTitle" : "access.activateTitle",
+                              { name },
+                            ),
+                            description: t(
+                              account.is_active ? "access.deactivateHint" : "access.activateHint",
+                            ),
+                            confirmLabel: t(
+                              account.is_active ? "access.deactivate" : "access.activate",
+                            ),
+                            tone: account.is_active ? ("warning" as const) : ("success" as const),
+                            feedback: "saved",
+                            onConfirm: () =>
+                              updateAccount.mutateAsync({
+                                account,
+                                patch: { is_active: !account.is_active },
+                              }),
+                          }),
+                      },
+                    ]),
                 {
                   label: t("access.delete"),
                   tone: "danger",
@@ -158,14 +175,18 @@ export function AccountRow({
                 {t("access.noRole")}
               </Badge>
             )}
-            {!account.is_active && (
+            {!account.is_active && !account.activation_pending && (
               <Badge kind="status" tone="neutral">
                 {t("access.inactive")}
               </Badge>
             )}
-            {account.must_change_password && (
+            {(account.must_change_password || account.activation_pending) && (
               <Badge kind="status" tone="warning">
-                {t("access.passwordRequired")}
+                {t(
+                  account.activation_pending
+                    ? "access.pendingActivation"
+                    : "access.passwordRequired",
+                )}
               </Badge>
             )}
           </BadgeGroup>

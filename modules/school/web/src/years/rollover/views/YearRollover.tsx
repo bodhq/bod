@@ -11,6 +11,7 @@ import {
   NavigationLink,
   Panel,
   PanelHeader,
+  PanelToolbar,
   rowLabel,
   Select,
   Stack,
@@ -35,13 +36,16 @@ export function YearRollover({ ready }: { ready: boolean }) {
     <>
       <Panel>
         <PanelHeader
-          variant="page"
           title={t("rollover.title")}
           description={t(ready ? "rollover.intro" : "rollover.needNext")}
-          actions={
-            ready ? <Button onClick={() => setOpen(true)}>{t("rollover.open")}</Button> : undefined
-          }
         />
+        <PanelToolbar>
+          {ready ? (
+            <Button variant="secondary" onClick={() => setOpen(true)}>
+              {t("rollover.open")}
+            </Button>
+          ) : undefined}
+        </PanelToolbar>
       </Panel>
       {open && <RolloverPage onClose={() => setOpen(false)} />}
     </>

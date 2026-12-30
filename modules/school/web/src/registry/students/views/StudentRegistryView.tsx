@@ -3,8 +3,8 @@ import type { RegistryStudentRead } from "@bod/api-client";
 import {
   Button,
   Checkbox,
-  ChoiceGroup,
   ContentColumns,
+  CreateButton,
   clampPageOffset,
   Dialog,
   EmptyState,
@@ -20,6 +20,7 @@ import {
   PanelHeader,
   PanelToolbar,
   RecordRow,
+  Select,
   SelectionBar,
   Stack,
   useAccountIdentity,
@@ -254,47 +255,41 @@ export function StudentRegistryView() {
                 </ul>
               </Panel>
               <Panel stack>
-                <PanelHeader
-                  title={t("registry.account")}
-                  actions={
-                    <>
-                      {canIssue && canIssueStudentAccount(selected) && (
-                        <Button onClick={() => setIssuing([selected])}>
-                          {t("registry.issue")}
-                        </Button>
+                <PanelHeader title={t("registry.account")} />
+                <PanelToolbar>
+                  {canIssue && canIssueStudentAccount(selected) && (
+                    <Button onClick={() => setIssuing([selected])}>{t("registry.issue")}</Button>
+                  )}
+                  {pending && (
+                    <Button onClick={() => setIssuing([selected])}>
+                      {t("correction.reissue")}
+                    </Button>
+                  )}
+                  {canRepair && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setEditing({ type: "repair", row: selected })}
+                    >
+                      {t("repair.title")}
+                    </Button>
+                  )}
+                  {canLink && (
+                    <Button
+                      variant="secondary"
+                      tone={selected.linked_user_id ? "danger" : undefined}
+                      disabled={!selected.revision}
+                      onClick={() => setEditing({ type: "account", row: selected })}
+                    >
+                      {t(
+                        selected.linked_user_id
+                          ? "registry.unlink"
+                          : selected.account_id
+                            ? "registry.restoreLink"
+                            : "registry.link",
                       )}
-                      {pending && (
-                        <Button onClick={() => setIssuing([selected])}>
-                          {t("correction.reissue")}
-                        </Button>
-                      )}
-                      {canRepair && (
-                        <Button
-                          variant="secondary"
-                          onClick={() => setEditing({ type: "repair", row: selected })}
-                        >
-                          {t("repair.title")}
-                        </Button>
-                      )}
-                      {canLink && (
-                        <Button
-                          variant="secondary"
-                          tone={selected.linked_user_id ? "danger" : undefined}
-                          disabled={!selected.revision}
-                          onClick={() => setEditing({ type: "account", row: selected })}
-                        >
-                          {t(
-                            selected.linked_user_id
-                              ? "registry.unlink"
-                              : selected.account_id
-                                ? "registry.restoreLink"
-                                : "registry.link",
-                          )}
-                        </Button>
-                      )}
-                    </>
-                  }
-                />
+                    </Button>
+                  )}
+                </PanelToolbar>
                 <ValueText>{t(studentAccountLabel(selected))}</ValueText>
                 {hasLinkConflict(selected) && <p role="alert">{t("registry.conflictHint")}</p>}
                 {!selected.person_id && <p role="alert">{t("registry.noPerson")}</p>}
@@ -337,28 +332,25 @@ export function StudentRegistryView() {
   return (
     <Stack>
       <Panel>
-        <PanelHeader
-          variant="page"
-          title={t("registry.title")}
-          description={t("registry.hint")}
-          actions={
-            <>
-              {can("school.manage") && can("people.manage") && <StudentImport registry />}
-              <Button variant="secondary" onClick={() => setImporting(true)}>
-                {t("registry.import")}
-              </Button>
-              <Button disabled={!query.isSuccess} onClick={() => setCreating(true)}>
-                {t("registry.create")}
-              </Button>
-            </>
-          }
-        />
+        <PanelHeader variant="page" title={t("registry.title")} description={t("registry.hint")} />
         <Stack>
-          <PanelToolbar>
+          <PanelToolbar
+            align="end"
+            actions={
+              <>
+                {can("school.manage") && can("people.manage") && <StudentImport registry />}
+                <Button variant="secondary" onClick={() => setImporting(true)}>
+                  {t("registry.import")}
+                </Button>
+                <CreateButton disabled={!query.isSuccess} onClick={() => setCreating(true)}>
+                  {t("registry.create")}
+                </CreateButton>
+              </>
+            }
+          >
             <Input
               type="search"
               label={t("registry.search")}
-              fieldWidth="standard"
               maxLength={150}
               value={search}
               onChange={(e) => {
@@ -366,31 +358,29 @@ export function StudentRegistryView() {
                 setSearch(e.target.value, { registryOffset: "" }, { replace: true });
               }}
             />
-            <ChoiceGroup
+
+            <Select
               label={t("registry.accountStatus")}
-              variant="filter"
-              stretch={false}
               value={state}
-              onChange={(value) => {
+              onValueChange={(value) => {
                 setBatch([]);
                 setFilter(value, { registryOffset: "" });
               }}
-              options={[
-                {
-                  value: "all",
-                  label: t("registry.all", {
-                    count: query.data?.totals.size
-                      ? linkStates.reduce((n, key) => n + total(key), 0)
-                      : matches.length,
-                  }),
-                },
-                ...linkStates.map((key) => ({
-                  value: key,
-                  label: t(`correction.links.${key}`, { count: total(key) }),
-                })),
-                { value: "different", label: t("correction.attention") },
-              ]}
-            />
+            >
+              <option value="all">
+                {t("registry.all", {
+                  count: query.data?.totals.size
+                    ? linkStates.reduce((n, key) => n + total(key), 0)
+                    : matches.length,
+                })}
+              </option>
+              {linkStates.map((key) => (
+                <option key={key} value={key}>
+                  {t(`correction.links.${key}`, { count: total(key) })}
+                </option>
+              ))}
+              <option value="different">{t("correction.attention")}</option>
+            </Select>
           </PanelToolbar>
           {state === "missing" && canIssue && !!visible.length && (
             <SelectionBar
@@ -422,6 +412,19 @@ export function StudentRegistryView() {
           ) : !visible.length ? (
             <EmptyState
               title={t(search || filter !== "all" ? "registry.noMatch" : "registry.empty")}
+              action={
+                search || filter !== "all" ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setBatch([]);
+                      setFilter("all", { registrySearch: "", registryOffset: "" });
+                    }}
+                  >
+                    {t("registry.clearFilters")}
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <ul className="ui-plain-list">

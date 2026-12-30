@@ -17,6 +17,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordPicker,
   RecordRow,
   Select,
@@ -26,7 +27,7 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 import { StudyTransfer } from "../components/StudyTransfer";
@@ -36,9 +37,13 @@ import { compareEvents, eventTypes, type TransferEvent } from "../study-transfer
 // pro historii studia vybraneho zaka, odlis platnost od data zapisu.
 export function StudyHistory({
   institution,
+  scope,
+  filters,
   review,
 }: {
   institution: string;
+  scope?: string;
+  filters?: ReactNode;
   review?: {
     student: string;
     events: ReadonlySet<string>;
@@ -56,6 +61,7 @@ export function StudyHistory({
     institution: string;
     events: TransferEvent[];
   }>();
+  const [transferOpen, setTransferOpen] = useState(false);
   const [prefill, prepare] = useState<TransferEvent>();
   const events =
     batch?.student === student && batch.institution === institution ? batch.events : [];
@@ -82,41 +88,68 @@ export function StudyHistory({
     <Panel stack>
       <PanelHeader
         variant="page"
+        eyebrow={scope}
         title={t("admin.studyHistory")}
         description={t("admin.studyHint")}
         actions={
+          review && (
+            <NavigationButton size="default" onClick={review.onClose}>
+              {t("review.back")}
+            </NavigationButton>
+          )
+        }
+      />
+      <PanelToolbar
+        align="end"
+        actions={
           <>
-            {review && (
-              <NavigationButton size="default" onClick={review.onClose}>
-                {t("review.back")}
-              </NavigationButton>
+            {student && !review && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (events.length) setIncludeSuperseded(true);
+                  setTransferOpen(true);
+                }}
+              >
+                {t("transfer.title")}
+              </Button>
             )}
             {student && query.isSuccess && (
               <Button onClick={() => setForm("new")}>{t("admin.addStudyEvent")}</Button>
             )}
           </>
         }
-      />
-      {!review && (
-        <RecordPicker
-          resource="registry_students"
-          label={t("admin.student")}
-          value={student ? [student] : []}
-          onChange={(ids) => {
-            setBatch(undefined);
-            prepare(undefined);
-            setStudent(ids[0] ?? "");
-            setIncludeSuperseded(false);
-          }}
-        />
-      )}
+      >
+        {filters}
+        {!review && (
+          <RecordPicker
+            resource="registry_students"
+            label={t("admin.student")}
+            value={student ? [student] : []}
+            onChange={(ids) => {
+              setBatch(undefined);
+              prepare(undefined);
+              setStudent(ids[0] ?? "");
+              setIncludeSuperseded(false);
+            }}
+          />
+        )}
+      </PanelToolbar>
       {student && !review && (
         <StudyTransfer
           key={JSON.stringify([student, institution])}
           student={student}
           institution={institution}
           rows={rows}
-          open={!!events.length}
+          open={transferOpen}
+          onClose={() => setTransferOpen(false)}
+          continuation={
+            query.error ? (
+              <ErrorState error={query.error} onRetry={() => query.refetch()} />
+            ) : (
+              query.isSuccess && <LoadMore {...query.continuation} />
+            )
+          }
           events={events}
           ready={ready}
           prepare={prepare}
@@ -159,17 +192,17 @@ export function StudyHistory({
               <RecordRow
                 key={row.id}
                 title={t(`admin.study.${row.event_type}`)}
+                badge={
+                  <Badge kind="status" tone={row.superseded ? "neutral" : "success"}>
+                    {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
+                  </Badge>
+                }
                 metadata={
-                  <>
-                    {review?.events.has(row.id) && (
-                      <ValueText emphasis tone="info">
-                        {t("review.relatedEvent")}
-                      </ValueText>
-                    )}
-                    <Badge kind="status" tone={row.superseded ? "neutral" : "success"}>
-                      {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
-                    </Badge>
-                  </>
+                  review?.events.has(row.id) ? (
+                    <ValueText emphasis tone="info">
+                      {t("review.relatedEvent")}
+                    </ValueText>
+                  ) : undefined
                 }
                 actions={
                   !row.superseded && (
@@ -180,7 +213,7 @@ export function StudyHistory({
                 }
               >
                 <DetailList
-                  layout="columns"
+                  layout="summary"
                   items={[
                     {
                       key: "date",
@@ -329,7 +362,7 @@ function StudyEventForm({
     >
       <p>{t("admin.studyHint")}</p>
       {initial && <p role="status">{t(blocked ? "transfer.blocked" : "transfer.review")}</p>}
-      <FormGrid layout="filters">
+      <FormGrid>
         <Select
           disabled={!!initial}
           label={t("admin.eventType")}
@@ -353,7 +386,7 @@ function StudyEventForm({
           onChange={(date) => set({ ...values, date })}
         />
       </FormGrid>
-      <FormGrid layout="filters">
+      <FormGrid>
         <Input
           maxLength={100}
           label={t("admin.reasonCode")}

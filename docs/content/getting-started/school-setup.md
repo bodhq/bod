@@ -25,7 +25,7 @@ je k dispozici také [postup přidělení přístupu k matrice](../preview/schoo
 3. Zkopírujte z tabulky nejvýše 100 řádků bez hlavičky. Sloupce seřaďte
    od přihlašovacího jména přes jméno a příjmení po e-mail a telefon.
    Stačí i samotná přihlašovací jména, každé na vlastním řádku.
-4. Zkontrolujte náhled, vytvořte účty a stáhněte dočasná hesla.
+4. Zkontrolujte náhled, vytvořte účty a stáhněte aktivační kódy.
    Každému učiteli předejte jen jeho údaje. Potom údaje na obrazovce skryjte.
 
 Třídu založíte ve **Škole → Třídy**. Vyberte třídního učitele a přidejte
@@ -39,8 +39,8 @@ Třídu založíte ve **Škole → Třídy**. Vyberte třídního učitele a př
 3. Zkopírujte z tabulky nejvýše 100 řádků. Hlavičku vzoru můžete ponechat.
 4. V náhledu ověřte nové účty, třídy a přiřazení rodičů. Pokud některý
    řádek neprojde, opravte ho v tabulce a zkontrolujte náhled znovu.
-5. Vyberte **Potvrdit a uložit import**, počkejte na dokončení a stáhněte
-   nové přihlašovací údaje. U nových tříd doplňte ročník a třídního učitele.
+5. Vyberte **Potvrdit a uložit import**, počkejte na dokončení a ve správě přístupu
+   vydejte novým účtům aktivační kódy. U nových tříd doplňte ročník a třídního učitele.
 
 **Dva rodiče jednoho žáka.** Zopakujte řádek žáka se stejným přihlášením
 a druhým rodičem. Pokud údaje rodičů nemáte, jejich sloupce ponechte prázdné.
@@ -50,8 +50,8 @@ Samotné příjmení k propojení nestačí. Přiřazení můžete později změ
 v části **Žáci a rodiče** přes **Upravit rodiče**.
 
 **Přerušený import.** Uložené změny zůstávají zachované. Obnovte náhled
-a potvrďte zbývající kroky. Pokud nemáte dočasné heslo k novému účtu,
-vydejte nové ve správě účtů.
+a potvrďte zbývající kroky. U účtu čekajícího na aktivaci můžete ve správě účtů zvolit
+**Vydat nový kód**. Předchozí kód tím přestane platit.
 
 ## Jak ověřím údaje žáka?
 

@@ -28,6 +28,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("school:copy.fieldsOfStudy");
     },
+    get description() {
+      return moduleI18n.t("school:copy.fieldsOfStudyHint");
+    },
     get createLabel() {
       return moduleI18n.t("school:copy.newFieldOfStudy");
     },
@@ -58,6 +61,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.assignmentByFieldOfStudy");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.assignmentByFieldOfStudyHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.addFieldOfStudy");
@@ -111,7 +117,7 @@ export const resources: ResourceDefinition[] = [
         exclusiveEnd: true,
       }),
     ],
-    readFields: ["ends_on", "id", "name", "starts_on"],
+    readFields: ["id", "name", "starts_on", "ends_on"],
     createSchema: schemas.zSchoolYearsCreate,
     patchSchema: schemas.zSchoolYearsPatch,
   }),
@@ -120,6 +126,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.specializations");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.specializationsHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.newSpecialisation");
@@ -198,6 +207,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("school:copy.classEnrollments");
     },
+    get description() {
+      return moduleI18n.t("school:copy.classEnrollmentsHint");
+    },
     get createLabel() {
       return moduleI18n.t("school:copy.addStudent");
     },
@@ -252,6 +264,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.parentsAndChildren");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.parentsAndChildrenHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.linkParent");
@@ -411,6 +426,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("school:copy.groupMemberships");
     },
+    get description() {
+      return moduleI18n.t("school:copy.groupMembershipsHint");
+    },
     get createLabel() {
       return moduleI18n.t("school:copy.addStudentToGroup");
     },
@@ -459,6 +477,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.specialisationRules");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.specialisationRulesHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.addSpecialisation");

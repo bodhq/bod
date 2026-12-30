@@ -82,7 +82,7 @@ export function PlanningGroups({
   if (data.loading || data.errors.length)
     return (
       <Panel stack>
-        {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
+        {filters}
         {data.loading ? (
           <LoadingState layout="list">
             {moduleI18n.t("school:copy.loadingGroupMembership")}
@@ -154,8 +154,14 @@ export function PlanningGroups({
   return (
     <section className="ui-stack" data-compact={!filters || undefined}>
       <Panel>
-        <PanelHeader variant="page" title={t("navigation.groups")} actions={createButton} />
-        {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
+        <PanelHeader
+          variant="page"
+          title={t("navigation.groups")}
+          description={t("navigation.groupsHint")}
+        />
+        <PanelToolbar align="end" actions={createButton}>
+          {filters}
+        </PanelToolbar>
       </Panel>
       {!classes.length && !groups.length && (
         <EmptyState

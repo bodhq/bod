@@ -22,6 +22,7 @@ from .catalog import (
 from .models import Permission, Role, RolePermission
 from .repository import AccessError, AccessRepository
 from .schemas import (
+    AccountInvitation,
     AuditEventRead,
     IssuedAccount,
     MeRead,
@@ -273,9 +274,51 @@ class AccessService:
                 "invalid_request", "Správa systému patří na oddělenou roli admin."
             )
 
+    def _invite(self, actor: AccessContext, user: User) -> AccountInvitation:
+        from bod_core.auth.identity import issue
+        from bod_core.domain.repository import DomainRepository
+        from bod_core.domain.service import instant
+
+        repo = DomainRepository(self.repo.db)
+        code = issue(
+            repo,
+            user,
+            "account_activation",
+            delivery_method="handoff",
+            issued_by=actor.user.id,
+        )
+        invitation_id = UUID(code.split(".", 1)[0])
+        token = repo.one("identity_tokens", id=invitation_id)
+        self.repo.audit(
+            actor,
+            "identity.invitation_handoff_read",
+            "identity_tokens",
+            str(invitation_id),
+        )
+        return AccountInvitation(
+            user=self.present_user(user),
+            activation_code=code,
+            expires_at=instant(token["expires_at"]),
+        )
+
+    def reissue_invitation(
+        self, actor: AccessContext, user_id: UUID
+    ) -> AccountInvitation:
+        actor = self.manage(actor, "users.manage")
+        user = self.repo.user(user_id, lock=True)
+        if (
+            user.is_active
+            or not user.activation_pending
+            or not user.must_change_password
+        ):
+            raise AccessError("conflict", "Účet nečeká na aktivaci.")
+        invitation = self._invite(actor, user)
+        self.repo.commit()
+        return invitation
+
     def create_users(
         self, actor: AccessContext, payloads: list[UserCreate]
-    ) -> list[IssuedAccount]:
+    ) -> list[AccountInvitation]:
         actor = self.manage(actor, "users.manage")
         issued = []
         for payload in payloads:
@@ -292,21 +335,27 @@ class AccessService:
                 ]
             username = payload.username or f"u_{secrets.token_hex(6)}"
             user = User(
-                username=username, hashed_password=hash_password(password), **fields
+                username=username,
+                hashed_password=hash_password(password),
+                is_active=False,
+                activation_pending=True,
+                **fields,
             )
             self.repo.add(user)
             self.repo.flush()
             self.repo.replace_user_roles(user.id, roles)
-            public = self.present_user(user)
+            invitation = self._invite(actor, user)
             self.repo.audit(
                 actor,
                 "user.created",
                 "users",
                 str(user.id),
-                after=public.model_dump(mode="json", include=set(ACCOUNT_FIELDS)),
+                after=invitation.user.model_dump(
+                    mode="json", include=set(ACCOUNT_FIELDS)
+                ),
                 operation="created",
             )
-            issued.append(IssuedAccount(user=public, temporary_password=password))
+            issued.append(invitation)
         self.repo.commit()
         return issued
 
@@ -413,6 +462,7 @@ class AccessService:
             run_hooks("access.before_deactivation", self.repo.db, user.id)
         self.repo.revoke_sessions(user_id)
         self.repo.replace_user_roles(user_id, set())
+        self.repo.remove_identity_tokens(user_id)
         self.repo.remove(user)
         self.repo.audit(
             actor,

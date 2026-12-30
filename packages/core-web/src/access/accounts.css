@@ -12,7 +12,8 @@
   }
 
   .account-directory .ui-identity-row > .ui-navigation-button[data-size] {
-    padding-inline: 0;
+    /* Podklad začíná na hraně řádku, avatar zůstává na ose obsahu. */
+    margin-inline-start: calc(-1 * var(--control-padding-x));
   }
 
   /* na uzkem displeji patri role a akce vedle sebe pod jmeno */

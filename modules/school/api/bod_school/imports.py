@@ -775,6 +775,8 @@ def apply_import_plan(
                 username=row.username,
                 first_name=row.first_name,
                 last_name=row.last_name,
+                is_active=False,
+                activation_pending=True,
                 hashed_password=DUMMY_PASSWORD_HASH
                 if validation_only
                 else hash_password(generate_password()),
@@ -883,6 +885,8 @@ def apply_import_plan(
                 username=parent_row.username,
                 first_name=parent_row.first_name,
                 last_name=parent_row.last_name,
+                is_active=False,
+                activation_pending=True,
                 hashed_password=DUMMY_PASSWORD_HASH
                 if validation_only
                 else hash_password(generate_password()),

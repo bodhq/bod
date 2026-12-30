@@ -148,6 +148,7 @@ class UserRead(BaseModel):
     username: str
     locale: Literal["cs", "en"] = "cs"
     is_active: bool
+    activation_pending: bool = False
     must_change_password: bool
     first_name: str | None
     last_name: str | None
@@ -186,6 +187,12 @@ class MeRead(UserRead):
     active_role: str | None = None
     active_context: str | None = None
     permissions: list[str] = Field(default_factory=list)
+
+
+class AccountInvitation(BaseModel):
+    user: UserRead
+    activation_code: str = Field(repr=False)
+    expires_at: datetime
 
 
 class IssuedAccount(BaseModel):

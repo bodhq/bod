@@ -329,10 +329,10 @@ def test_own_sessions_are_available_before_and_after_password_change_without_rol
 ):
     from server.main import app
 
-    from tests.api.factories.accounts import complete_password, issue, sign_in
+    from tests.api.factories.accounts import complete_password, issue, reset, sign_in
     from tests.api.support.http import HEADERS
 
-    issued = issue(admin, roles=["student", "parent"])
+    issued = reset(admin, issue(admin, roles=["student", "parent"]))
     with TestClient(app, headers=HEADERS) as user:
         sign_in(user, issued)
         assert user.get("/api/v1/auth/me").json()["active_role"] is None

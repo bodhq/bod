@@ -95,6 +95,7 @@ function AccountCreationForm({
         }}
       >
         <fieldset disabled={pending} className="ui-stack">
+          <p className="text-sm">{t("access.creationHint")}</p>
           <Select
             label={t("access.newAccountsRole")}
             value={selectedRole}

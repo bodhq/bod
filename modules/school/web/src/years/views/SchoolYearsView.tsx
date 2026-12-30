@@ -27,6 +27,16 @@ export function SchoolYearsView() {
   };
   return (
     <Stack>
+      <ResourceManager
+        resource={{
+          ...resource,
+          fields: resource.fields.map((field) => ({
+            ...field,
+            defaultValue: defaults[field.name],
+          })),
+        }}
+      />
+
       {years.isSuccess &&
         (!years.data.length ? (
           <Panel>
@@ -51,16 +61,6 @@ export function SchoolYearsView() {
             )}
           </>
         ))}
-      <ResourceManager
-        headerVariant={years.data?.length ? "section" : "page"}
-        resource={{
-          ...resource,
-          fields: resource.fields.map((field) => ({
-            ...field,
-            defaultValue: defaults[field.name],
-          })),
-        }}
-      />
     </Stack>
   );
 }

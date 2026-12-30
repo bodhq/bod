@@ -8,6 +8,9 @@ export const registryResource = defineResource({
   get title() {
     return i18n.t("school:registry.title");
   },
+  get description() {
+    return i18n.t("school:registry.hint");
+  },
   path: "/api/v1/registry/students",
   itemPath: "/api/v1/registry/students/{id}",
   detailFromList: true,

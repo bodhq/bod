@@ -63,14 +63,19 @@
   }
 
   .profile-photo {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    overflow-wrap: anywhere;
     align-items: center;
     justify-content: space-between;
     gap: var(--group-gap);
   }
 
   @container settings-column (width < 32rem) {
+    .profile-photo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .profile-photo .page-actions,
     .account-mfa-status .ui-navigation-button {
       width: 100%;
@@ -92,6 +97,6 @@
   }
 
   .profile-photo .ui-profile-card {
-    gap: var(--bod-space-2);
+    gap: var(--content-gap);
   }
 }

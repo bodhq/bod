@@ -31,7 +31,11 @@ export function IssuedAccess() {
   const [tab, choose] = useState<"invitations" | "batches">("invitations");
   return (
     <Panel stack>
-      <PanelHeader variant="page" title={t("people.issuance")} />
+      <PanelHeader
+        variant="page"
+        title={t("people.issuance")}
+        description={t("people.issuanceHint")}
+      />
       <ChoiceGroup
         variant="filter"
         layout="grid"
@@ -79,7 +83,8 @@ function Invitations() {
           type="search"
           fieldWidth="standard"
           maxLength={150}
-          label={t("people.query")}
+          aria-label={t("people.query")}
+          placeholder={t("people.query")}
           value={q}
           onChange={(event) => {
             setQ(event.target.value);

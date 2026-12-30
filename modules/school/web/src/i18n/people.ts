@@ -34,6 +34,7 @@ export const cs = {
   "people.endsWith": "Kód končí na {{code}}",
   "people.selectedRoles": "Školní role ({{count}})",
   "people.title": "Všechny osoby",
+  "people.issuanceHint": "Zkontrolujte stav pozvánek nebo otevřete celou dávku.",
   "people.issuance": "Vydané přístupy",
   "people.new": "Přidat osobu",
   "people.intro":
@@ -127,6 +128,7 @@ export const en = {
   "people.endsWith": "Code ending in {{code}}",
   "people.selectedRoles": "School roles ({{count}})",
   "people.title": "People",
+  "people.issuanceHint": "Check invitation statuses or open an entire batch.",
   "people.issuance": "Issued access",
   "people.new": "Add person",
   "people.intro":

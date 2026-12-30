@@ -51,6 +51,7 @@ export function GroupRelations({
   return (
     <Panel stack="compact">
       <PanelHeader
+        variant="title"
         title={entry?.name ?? rowLabel(selected)}
         description={
           context.membershipAvailable
@@ -63,27 +64,27 @@ export function GroupRelations({
                 .join(", ")
             : t("relations.unverified")
         }
-        actions={
-          (editable || onOpenLoads) && (
-            <>
-              {editable && (
-                <EditMembership
-                  group={id}
-                  name={rowLabel(selected)}
-                  context={context}
-                  students={students}
-                />
-              )}
-              {onOpenLoads && (
-                <NavigationButton size="default" onClick={() => onOpenLoads(id)}>
-                  {t("groups.loads")}
-                  <ArrowRight size={16} aria-hidden="true" />
-                </NavigationButton>
-              )}
-            </>
-          )
-        }
       />
+      <PanelToolbar>
+        {(editable || onOpenLoads) && (
+          <>
+            {editable && (
+              <EditMembership
+                group={id}
+                name={rowLabel(selected)}
+                context={context}
+                students={students}
+              />
+            )}
+            {onOpenLoads && (
+              <NavigationButton size="default" onClick={() => onOpenLoads(id)}>
+                {t("groups.loads")}
+                <ArrowRight size={16} aria-hidden="true" />
+              </NavigationButton>
+            )}
+          </>
+        )}
+      </PanelToolbar>
       <div className="ui-view-filters">
         <PanelToolbar>
           <ChoiceGroup

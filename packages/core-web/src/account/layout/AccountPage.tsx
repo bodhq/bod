@@ -9,19 +9,23 @@ import { SettingsPending } from "../../ui/layout/Settings";
 import { accountPaths } from "../navigation";
 import { AccountNavigation } from "./AccountNavigation";
 
-const titles = {
-  [accountPaths.profile]: "nav.profile",
-  [accountPaths.security]: "security.title",
-  [accountPaths.mfa]: "security.title",
-  [accountPaths.appearance]: "appearance.title",
-  [accountPaths.system]: "system.title",
-  [accountPaths.access]: "access.title",
+const headings = {
+  [accountPaths.profile]: { titleKey: "nav.profile", descriptionKey: "account.profileHint" },
+  [accountPaths.security]: { titleKey: "security.title", descriptionKey: "account.securityHint" },
+  [accountPaths.mfa]: { titleKey: "security.title", descriptionKey: "account.mfaHint" },
+  [accountPaths.appearance]: {
+    titleKey: "appearance.title",
+    descriptionKey: "account.appearanceHint",
+  },
+  [accountPaths.system]: { titleKey: "system.title", descriptionKey: "account.systemHint" },
+  [accountPaths.access]: { titleKey: "access.title", descriptionKey: "account.accessHint" },
 } as const;
 
 export function AccountPage() {
   const { t } = useTranslation();
   const user = useAuthUser();
   const path = usePathname();
+  const heading = headings[path as keyof typeof headings];
   const params = useSearchParams();
   const section =
     path === accountPaths.system ? params.get("systemSection") : params.get("section");
@@ -29,7 +33,8 @@ export function AccountPage() {
   return (
     <ModuleLayout
       showTitle
-      title={t(titles[path as keyof typeof titles] ?? "nav.settings")}
+      title={t(heading?.titleKey ?? "nav.settings")}
+      description={heading && t(heading.descriptionKey)}
       contentKey={contentKey}
       navigation={<AccountNavigation />}
     >

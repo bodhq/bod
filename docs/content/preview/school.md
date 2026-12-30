@@ -167,7 +167,7 @@ Potřebujete oprávnění ke správě školy i uživatelských účtů.
    bezpečně opakovat. Výsledky žáků, rodičů a vazeb jsou stránkované.
 
 Import nevydává hesla. Po dokončení otevřete **Správu přístupu** a novým
-účtům vydejte dočasná přístupová hesla přes obnovení hesla. Každému člověku
+účtům vydejte aktivační kódy přes **Vydat nový kód**. Každému člověku
 předejte pouze jeho vlastní údaje. Opakování importu není obnovením hesel.
 
 ## Odvolání náhledu importu

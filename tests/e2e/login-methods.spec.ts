@@ -96,6 +96,13 @@ test("login offers only configured alternatives and allows returning to password
   await page.getByText("Jiné přihlášené zařízení").click();
   const panel = page.locator(".login-panel");
   await page.evaluate(() => document.fonts.ready);
+  await page.getByText("Zobrazit kód").waitFor();
+  // Měříme stabilitu při validaci až po přechodu z hesla na přihlášení kódem.
+  await panel.evaluate(async (el) => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await Promise.all(el.getAnimations().map((animation) => animation.finished));
+  });
   const initial = await panel.boundingBox();
   await page.getByText("Zobrazit kód").click();
   await expect(page.getByLabel("Uživatelské jméno")).toHaveAccessibleDescription(

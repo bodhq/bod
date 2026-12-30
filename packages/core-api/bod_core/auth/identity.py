@@ -25,7 +25,7 @@ from .reset_email import compose_reset_email
 CODE_VALIDITY_MINUTES = 15
 
 
-def rate_limit(repo: DomainRepository, key: str, maximum: int) -> None:
+def rate_limit(repo: DomainRepository, key: str, maximum: int) -> IdentityRateBucket:
     fingerprint = hashlib.sha256(key.encode()).hexdigest()
     rows = repo.rows("identity_rate_buckets", key=fingerprint)
     bucket = (
@@ -48,6 +48,7 @@ def rate_limit(repo: DomainRepository, key: str, maximum: int) -> None:
     bucket.attempts += 1
     repo.add(bucket)
     repo.flush()
+    return bucket
 
 
 def mail_available() -> None:

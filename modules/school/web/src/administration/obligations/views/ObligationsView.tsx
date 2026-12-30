@@ -4,7 +4,6 @@ import {
   addDays,
   Badge,
   Button,
-  ChoiceGroup,
   CommandForm,
   clampPageOffset,
   DatePicker,
@@ -13,11 +12,13 @@ import {
   DetailList,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   rowLabel,
   Select,
@@ -28,13 +29,21 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 
 const statuses = ["planned", "in_progress", "submitted", "accepted", "external"] as const;
 
-export function ObligationsView({ institution }: { institution: string }) {
+export function ObligationsView({
+  institution,
+  scope,
+  filters,
+}: {
+  institution: string;
+  scope?: string;
+  filters?: ReactNode;
+}) {
   const { t } = useTranslation("school");
   const query = useQuery(administrationQueries.obligations(institution));
   const [form, setForm] = useState<ObligationRead | "new" | null>(null);
@@ -45,10 +54,16 @@ export function ObligationsView({ institution }: { institution: string }) {
     <Panel stack>
       <PanelHeader
         variant="page"
+        eyebrow={scope}
         title={t("admin.obligations")}
         description={t("admin.obligationsHint")}
-        actions={<Button onClick={() => setForm("new")}>{t("admin.addObligation")}</Button>}
       />
+      <PanelToolbar
+        align="end"
+        actions={<Button onClick={() => setForm("new")}>{t("admin.addObligation")}</Button>}
+      >
+        {filters}
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -61,6 +76,20 @@ export function ObligationsView({ institution }: { institution: string }) {
             <RecordRow
               key={row.id}
               title={row.title}
+              badge={
+                <Badge
+                  kind="status"
+                  tone={
+                    row.status === "accepted"
+                      ? "success"
+                      : row.status === "in_progress" || row.status === "submitted"
+                        ? "info"
+                        : "neutral"
+                  }
+                >
+                  {t(`admin.obligation.${row.status}`)}
+                </Badge>
+              }
               actions={
                 <Button variant="secondary" onClick={() => setForm(row)}>
                   {t("admin.updateObligation")}
@@ -68,13 +97,8 @@ export function ObligationsView({ institution }: { institution: string }) {
               }
             >
               <DetailList
-                layout="columns"
+                layout="summary"
                 items={[
-                  {
-                    key: "status",
-                    label: t("admin.status"),
-                    value: <Badge kind="status">{t(`admin.obligation.${row.status}`)}</Badge>,
-                  },
                   { key: "code", label: t("admin.code"), value: row.code },
                   ...(row.deadline
                     ? [
@@ -96,10 +120,22 @@ export function ObligationsView({ institution }: { institution: string }) {
                       </>
                     ),
                   },
+                  {
+                    key: "source",
+                    label: t("admin.source"),
+                    value: <TextContent>{row.source_reference}</TextContent>,
+                  },
+                  ...(row.evidence_reference
+                    ? [
+                        {
+                          key: "evidence",
+                          label: t("admin.evidence"),
+                          value: <TextContent>{row.evidence_reference}</TextContent>,
+                        },
+                      ]
+                    : []),
                 ]}
               />
-              <TextContent>{row.source_reference}</TextContent>
-              {row.evidence_reference && <TextContent>{row.evidence_reference}</TextContent>}
             </RecordRow>
           ))}
         </ul>
@@ -136,7 +172,7 @@ function ObligationForm({
     from: record?.period_from ?? "",
     to: record ? addDays(record.period_to, -1) : "",
     deadline: record?.deadline ?? "",
-    owner: record?.owner_user_id ?? user?.id ?? "",
+    owner: record ? (record.owner_user_id ?? "") : (user?.id ?? ""),
     status: record?.status ?? "planned",
     evidence: record?.evidence_reference ?? "",
     reason: "",
@@ -179,21 +215,23 @@ function ObligationForm({
           : actions.createObligation({ ...body, institution_id: institution });
       }}
     >
-      <p>{t("admin.obligationsHint")}</p>
-      <Input
-        required
-        maxLength={250}
-        label={t("admin.name")}
-        value={values.title}
-        onChange={(e) => set({ ...values, title: e.target.value })}
-      />
-      <Input
-        required
-        maxLength={100}
-        label={t("admin.code")}
-        value={values.code}
-        onChange={(e) => set({ ...values, code: e.target.value })}
-      />
+      <p className="panel-description">{t("admin.obligationsHint")}</p>
+      <FormGrid>
+        <Input
+          required
+          maxLength={250}
+          label={t("admin.name")}
+          value={values.title}
+          onChange={(e) => set({ ...values, title: e.target.value })}
+        />
+        <Input
+          required
+          maxLength={100}
+          label={t("admin.code")}
+          value={values.code}
+          onChange={(e) => set({ ...values, code: e.target.value })}
+        />
+      </FormGrid>
       <Textarea
         required
         maxLength={1000}
@@ -201,16 +239,18 @@ function ObligationForm({
         value={values.source}
         onChange={(e) => set({ ...values, source: e.target.value })}
       />
-      <DateRangePicker
-        label={t("admin.period")}
-        value={{ from: values.from, to: values.to }}
-        onChange={(range) => set({ ...values, ...range })}
-      />
-      <DatePicker
-        label={t("admin.deadline")}
-        value={values.deadline}
-        onChange={(deadline) => set({ ...values, deadline })}
-      />
+      <FormGrid>
+        <DateRangePicker
+          label={t("admin.period")}
+          value={{ from: values.from, to: values.to }}
+          onChange={(range) => set({ ...values, ...range })}
+        />
+        <DatePicker
+          label={t("admin.deadline")}
+          value={values.deadline}
+          onChange={(deadline) => set({ ...values, deadline })}
+        />
+      </FormGrid>
       <Select
         searchable
         label={t("admin.owner")}
@@ -236,12 +276,19 @@ function ObligationForm({
       </Select>
       {record && (
         <>
-          <ChoiceGroup
+          <Select
             label={t("admin.status")}
             value={values.status}
-            onChange={(status) => set({ ...values, status })}
-            options={statuses.map((value) => ({ value, label: t(`admin.obligation.${value}`) }))}
-          />
+            onValueChange={(status) =>
+              set({ ...values, status: status as ObligationRead["status"] })
+            }
+          >
+            {statuses.map((value) => (
+              <option key={value} value={value}>
+                {t(`admin.obligation.${value}`)}
+              </option>
+            ))}
+          </Select>
           <Textarea
             required={proofRequired}
             maxLength={1000}

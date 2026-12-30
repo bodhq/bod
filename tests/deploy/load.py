@@ -211,7 +211,7 @@ def installation(root, project, memory, *, small_db=False):
 
 
 def prepare_users(stack, origin, password, count, modules):
-    def login(name, initial):
+    def login(name, initial, *, activation=False):
         client = stack.enter_context(
             httpx.Client(
                 base_url=origin,
@@ -221,14 +221,20 @@ def prepare_users(stack, origin, password, count, modules):
             )
         )
         path = "/api/v1/auth/login"
-        client.post(
-            path, json={"username": name, "password": initial}
-        ).raise_for_status()
         new = secrets.token_urlsafe(24)
-        client.post(
-            "/api/v1/auth/change-password",
-            json={"current_password": initial, "new_password": new},
-        ).raise_for_status()
+        if activation:
+            client.post(
+                "/api/v1/auth/activation/complete",
+                json={"token": initial, "new_password": new},
+            ).raise_for_status()
+        else:
+            client.post(
+                path, json={"username": name, "password": initial}
+            ).raise_for_status()
+            client.post(
+                "/api/v1/auth/change-password",
+                json={"current_password": initial, "new_password": new},
+            ).raise_for_status()
         client.post(path, json={"username": name, "password": new}).raise_for_status()
         return client
 
@@ -264,7 +270,7 @@ def prepare_users(stack, origin, password, count, modules):
             "role_codes": [role],
         }
         issued = admin.post("/api/v1/admin/users", json=data).raise_for_status().json()
-        users.append(login(name, issued["temporary_password"]))
+        users.append(login(name, issued["activation_code"], activation=True))
         member_ids.append(issued["user"]["id"])
     if len(users) > 1:
         path = "/api/v1/communication/conversations"

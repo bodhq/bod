@@ -41,6 +41,7 @@ export const cs = {
   "classes.removeDescription":
     "Odstraníte třídu {{name}}. Pokud má navazující záznamy, systém odstranění odmítne.",
   "classes.remove": "Odstranit třídu",
+  "classes.titleHint": "Vyberte třídu a zobrazte její žáky ve zvoleném školním roce.",
   "classes.title": "Třídy",
   "classes.create": "Nová třída",
   "classes.needYear": "Nejprve založte školní rok",
@@ -111,6 +112,7 @@ export const en = {
   "classes.removeDescription":
     "Delete class {{name}}. The system will reject deletion if linked records exist.",
   "classes.remove": "Delete class",
+  "classes.titleHint": "Choose a class to see its students for the selected school year.",
   "classes.title": "Classes",
   "classes.create": "New class",
   "classes.needYear": "Create a school year first",

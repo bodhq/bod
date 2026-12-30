@@ -61,7 +61,8 @@ export const cs = {
   "correction.queueHint":
     "Před schválením ověřte údaj podle dokladu. Vlastní žádost musí vyřídit někdo jiný.",
   "correction.field": "Údaj",
-  "correction.all": "Vše",
+  "correction.allStatuses": "Všechny stavy",
+  "correction.allFields": "Všechny údaje",
   "correction.empty": "Tomuto výběru neodpovídá žádná žádost.",
   "correction.review": "Vyřídit",
   "correction.verify": "Zkontrolovat a ověřit",
@@ -172,7 +173,8 @@ export const en = {
   "correction.queueHint":
     "Verify the value against evidence before approving it. Someone else must review your own request.",
   "correction.field": "Field",
-  "correction.all": "All",
+  "correction.allStatuses": "All statuses",
+  "correction.allFields": "All fields",
   "correction.empty": "No requests match these filters.",
   "correction.review": "Review",
   "correction.verify": "Check and verify",

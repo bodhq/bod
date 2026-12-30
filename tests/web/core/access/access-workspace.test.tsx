@@ -151,6 +151,46 @@ it("requires confirmation before replacing a password and labels the issued pass
   expect(issued).toHaveTextContent("new-password");
 });
 
+it("offers a replacement code instead of password reset for a pending account", async () => {
+  let resets = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: Request) => {
+      if (input.method === "POST") {
+        expect(new URL(input.url).pathname).toBe("/api/v1/admin/users/anna/invitation");
+        resets++;
+        return Response.json({ activation_code: "new-code", expires_at: "2030-01-01T10:00:00Z" });
+      }
+      if (input.url.endsWith("/roles")) return Response.json([]);
+      const items = [
+        {
+          id: "anna",
+          username: "anna.novakova",
+          is_active: false,
+          activation_pending: true,
+          roles: [],
+        },
+      ];
+      return Response.json(
+        new URL(input.url).pathname.endsWith("/user-directory")
+          ? { items, total: items.length }
+          : items,
+      );
+    }),
+  );
+  render(<Accounts />, { wrapper });
+  openActions(await screen.findByRole("button", { name: "Akce: anna.novakova" }));
+  expect(screen.queryByRole("button", { name: "Resetovat heslo", hidden: true })).toBeNull();
+  const reset = screen.getByRole("button", { name: "Vydat nový kód", hidden: true });
+  fireEvent.click(reset);
+  expect(resets).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Vydat nový kód" }));
+  await waitFor(() => expect(resets).toBe(1));
+  const issued = await screen.findByRole("region", { name: "Nové přihlašovací údaje" });
+  expect(issued).toHaveTextContent("anna.novakova");
+  expect(issued).toHaveTextContent("new-code");
+});
+
 function Roles() {
   return <RolesPanel model={useAccessManagement()} />;
 }

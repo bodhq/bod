@@ -6,6 +6,7 @@ import { queryContent } from "../../api/query-content";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { Button } from "../../ui/actions/Button";
+import { CreateButton } from "../../ui/actions/CreateButton";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
@@ -14,7 +15,7 @@ import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { DetailList, DetailSection } from "../../ui/layout/Detail";
 import { Stack } from "../../ui/layout/Flow";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Panel, PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
 import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -90,27 +91,28 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
   }
   return (
     <Panel stack="compact">
-      <PanelHeader
-        title={t("access.roles")}
-        description={t("access.rolesDescription")}
+      <PanelHeader title={t("access.roles")} description={t("access.rolesDescription")} />
+      <PanelToolbar
+        align="end"
         actions={
-          <Button
+          <CreateButton
             onClick={() => {
               reset();
               setCreating(true);
             }}
           >
             {t("access.newRole")}
-          </Button>
+          </CreateButton>
         }
-      />
-      <Input
-        type="search"
-        aria-label={t("access.searchRole")}
-        placeholder={t("access.searchRole")}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
+      >
+        <Input
+          type="search"
+          aria-label={t("access.searchRole")}
+          placeholder={t("access.searchRole")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </PanelToolbar>
       {(creating || editingRole) && (
         <Dialog
           open

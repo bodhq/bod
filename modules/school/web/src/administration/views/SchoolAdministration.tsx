@@ -50,6 +50,15 @@ function RegistryAdministration({
   onProfile: () => void;
 }) {
   const { t } = useTranslation("school");
+  const description = t(
+    section === "profile"
+      ? "admin.profileHint"
+      : section === "documents"
+        ? "admin.documentsHint"
+        : section === "obligations"
+          ? "admin.obligationsHint"
+          : "admin.studyHint",
+  );
   const title = t(
     schoolAdministrationSections.find((item) => item.id === section)?.titleKey ?? "admin.profile",
   );
@@ -78,7 +87,7 @@ function RegistryAdministration({
   if (!organization)
     return (
       <Panel>
-        <PanelHeader variant="page" title={title} />
+        <PanelHeader variant="page" title={title} description={description} />
         <EmptyState
           title={t("admin.noOrganizations")}
           action={<Button onClick={() => setCreating(true)}>{t("admin.addOrganization")}</Button>}
@@ -86,38 +95,51 @@ function RegistryAdministration({
         {editor}
       </Panel>
     );
+  const showOrganization = (organizations.data?.length ?? 0) > 1;
+  const showInstitution = (institutions.data?.length ?? 0) > 1;
+  const filters = (showOrganization || showInstitution) && (
+    <>
+      {showOrganization && (
+        <Select
+          searchable
+          label={t("admin.organization")}
+          value={organization.id}
+          onValueChange={(id) => setOrganization(id, { adminInstitution: "" })}
+        >
+          {organizations.data?.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name}
+            </option>
+          ))}
+        </Select>
+      )}
+      {showInstitution && institutions.data && (
+        <Select
+          searchable
+          label={t("admin.institution")}
+          value={institution?.id ?? ""}
+          onValueChange={setInstitution}
+        >
+          {institutions.data.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name}
+            </option>
+          ))}
+        </Select>
+      )}
+    </>
+  );
+  const context = {
+    filters,
+    scope: [!showOrganization && organization.name, !showInstitution && institution?.name]
+      .filter(Boolean)
+      .join(" · "),
+  };
   return (
     <Stack>
-      <Panel>
-        <FormGrid layout="filters">
-          <Select
-            searchable
-            label={t("admin.organization")}
-            value={organization.id}
-            onValueChange={(id) => setOrganization(id, { adminInstitution: "" })}
-          >
-            {organizations.data?.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </Select>
-          {!!institutions.data?.length && (
-            <Select
-              searchable
-              label={t("admin.institution")}
-              value={institution?.id ?? ""}
-              onValueChange={setInstitution}
-            >
-              {institutions.data.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </FormGrid>
-      </Panel>
+      {(section === "profile" || !institution || institutions.error) && filters && (
+        <FormGrid layout="filters">{filters}</FormGrid>
+      )}
       {institutions.isPending ? (
         <Panel>
           <LoadingState />
@@ -135,18 +157,18 @@ function RegistryAdministration({
         />
       ) : !institution ? (
         <Panel>
-          <PanelHeader variant="page" title={title} />
+          <PanelHeader variant="page" title={title} description={description} />
           <EmptyState
             title={t("admin.noInstitutions")}
             action={<Button onClick={onProfile}>{t("admin.openProfile")}</Button>}
           />
         </Panel>
       ) : section === "obligations" ? (
-        <ObligationsView key={institution.id} institution={institution.id} />
+        <ObligationsView key={institution.id} institution={institution.id} {...context} />
       ) : section === "documents" ? (
-        <DocumentsView key={institution.id} institution={institution.id} />
+        <DocumentsView key={institution.id} institution={institution.id} {...context} />
       ) : (
-        <StudyHistory key={institution.id} institution={institution.id} />
+        <StudyHistory key={institution.id} institution={institution.id} {...context} />
       )}
       {editor}
     </Stack>

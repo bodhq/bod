@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel, col, select
 
 from bod_core.audit.models import AuditEvent
 from bod_core.audit.privacy import project
-from bod_core.auth.models import AuthSession
+from bod_core.auth.models import AuthSession, IdentityDelivery, IdentityToken
 from bod_core.exceptions import AppException, ErrorCode
 from bod_core.users.models import User
 
@@ -184,6 +184,19 @@ class AccessRepository:
         return self.db.exec(
             select(AuthSession).where(col(AuthSession.token_hash) == token_hash)
         ).first()
+
+    def remove_identity_tokens(self, user_id: UUID) -> None:
+        owned = col(IdentityToken.user_id) == user_id
+        tokens = select(IdentityToken.id).where(owned)
+        self.execute(
+            delete(IdentityDelivery).where(col(IdentityDelivery.token_id).in_(tokens))
+        )
+        self.execute(delete(IdentityToken).where(owned))
+        self.execute(
+            update(IdentityToken)
+            .where(col(IdentityToken.issued_by) == user_id)
+            .values(issued_by=None)
+        )
 
     def revoke_sessions(self, user_id: UUID) -> None:
         self.execute(delete(AuthSession).where(col(AuthSession.user_id) == user_id))

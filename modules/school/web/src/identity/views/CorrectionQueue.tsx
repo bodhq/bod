@@ -4,11 +4,11 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   LoadMore,
   Panel,
   PanelHeader,
-  PanelToolbar,
   RecordRow,
   Select,
   usePagedRows,
@@ -76,15 +76,15 @@ export function CorrectionQueue({ student }: { student?: string }) {
         title={t("correction.queue")}
         description={t("correction.queueHint")}
       />
-      <PanelToolbar>
+      <FormGrid layout="filters">
         <Select
-          label={t("correction.status")}
+          aria-label={t("correction.status")}
           value={filters.status ?? ""}
           onValueChange={(value) => {
             set({ ...filters, status: statuses.find((s) => s === value) });
           }}
         >
-          <option value="">{t("correction.all")}</option>
+          <option value="">{t("correction.allStatuses")}</option>
           {statuses.map((s) => (
             <option key={s} value={s}>
               {t(`correction.status.${s}`)}
@@ -92,7 +92,7 @@ export function CorrectionQueue({ student }: { student?: string }) {
           ))}
         </Select>
         <Select
-          label={t("correction.field")}
+          aria-label={t("correction.field")}
           value={filters.field ?? ""}
           onValueChange={(value) => {
             set({
@@ -101,11 +101,11 @@ export function CorrectionQueue({ student }: { student?: string }) {
             });
           }}
         >
-          <option value="">{t("correction.all")}</option>
+          <option value="">{t("correction.allFields")}</option>
           <option value="national_id">{t("identity.number")}</option>
           <option value="legal_name">{t("correction.legal_name")}</option>
         </Select>
-      </PanelToolbar>
+      </FormGrid>
       {query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : !query.data ? (

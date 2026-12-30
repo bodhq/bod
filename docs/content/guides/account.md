@@ -4,14 +4,16 @@ description: První přihlášení, obnova zapomenutého hesla a přihlášení 
 ---
 
 Otevřete přihlašovací stránku, na kterou vám škola poslala odkaz.
-Připravte si uživatelské jméno a heslo od školy.
+Připravte si uživatelské jméno a aktivační kód od školy.
 
 ## Jak se přihlásím poprvé?
 
-1. Zadejte uživatelské jméno a dočasné heslo.
-2. Vyberte **Přihlásit se**.
-3. Pokud vás škola vyzve ke změně hesla, zvolte si vlastní heslo
-   s alespoň 12 znaky a potvrďte ho.
+1. Vyberte **Aktivovat účet** a zadejte jednorázový kód.
+2. Nastavte si vlastní heslo s alespoň 12 znaky a potvrďte ho.
+3. Přihlaste se uživatelským jménem a novým heslem.
+
+Kód platí 15 minut od vydání. Pokud vypršel, požádejte školu o nový.
+Máte-li ještě dočasné heslo, použijte ho přímo při přihlášení a poté ho změňte.
 
 Po přihlášení uvidíte přehled. V nabídce najdete například
 [rozvrh](timetable.md) nebo [docházku](attendance.md).

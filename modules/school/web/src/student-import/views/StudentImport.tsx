@@ -9,6 +9,7 @@ import {
   DateText,
   DetailList,
   DetailSection,
+  DisclosureSummary,
   dateLabel,
   ErrorState,
   FormActions,
@@ -257,6 +258,7 @@ export function StudentImportPage({
               {!m.revoked && m.attempted && m.execute.isError && (
                 <p role="status">{t("import.retryHint")}</p>
               )}
+              <ImportChanges key={plan.id} plan={plan} />
               <DetailSection title={t("import.mapping")}>
                 <DetailList
                   items={Object.entries(m.mapping).map(([field, column]) => ({
@@ -297,8 +299,10 @@ export function StudentImportPage({
                   </p>
                 )}
               </DetailSection>
-              <Textarea label={t("import.data")} readOnly value={m.text} rows={4} />
-              <ImportChanges plan={plan} />
+              <details>
+                <DisclosureSummary>{t("import.data")}</DisclosureSummary>
+                <Textarea label={t("import.data")} readOnly value={m.text} rows={4} />
+              </details>
               <p>{t("import.atomicHint")}</p>
               {!!m.plan.ignored_source_columns?.length && (
                 <p role="status">

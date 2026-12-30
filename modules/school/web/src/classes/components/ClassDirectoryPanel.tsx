@@ -33,21 +33,7 @@ export function ClassDirectoryPanel({
   const missingYear = model && !model.yearId;
   return (
     <Panel stack>
-      <PanelHeader
-        variant="page"
-        title={t("classes.title")}
-        actionLayout="inline"
-        actions={
-          !missingYear && (
-            <>
-              {actions}
-              <CreateButton disabled={!model} onClick={() => model?.setEditor({})}>
-                {t("classes.create")}
-              </CreateButton>
-            </>
-          )
-        }
-      />
+      <PanelHeader variant="page" title={t("classes.title")} description={t("classes.titleHint")} />
       {missingYear ? (
         <EmptyState title={t("classes.needYear")}>
           <NavigationLink href="/app/school?evidence=school_years">
@@ -56,7 +42,18 @@ export function ClassDirectoryPanel({
         </EmptyState>
       ) : (
         <>
-          <PanelToolbar compact>
+          <PanelToolbar
+            compact
+            align="end"
+            actions={
+              <>
+                {actions}
+                <CreateButton disabled={!model} onClick={() => model?.setEditor({})}>
+                  {t("classes.create")}
+                </CreateButton>
+              </>
+            }
+          >
             {filters}
             <Input
               type="search"

@@ -58,7 +58,7 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
               </Button>
             }
           >
-            <FormGrid layout="filters">
+            <FormGrid>
               <Input
                 required
                 label={m.t("allocation.className")}

@@ -5,11 +5,9 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  Inline,
   LoadingState,
   NavigationLink,
-  Panel,
-  PanelHeader,
-  PanelToolbar,
   RecordDialog,
   RowActions,
   rowLabel,
@@ -38,7 +36,7 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   const pending =
     model.classes.isPending || model.enrollments.isPending || !!model.students?.isPending;
   const failed = model.classes.isError || model.enrollments.isError;
-  const backToPlan = fromPlan && model.yearId && (
+  const backToPlan = fromPlan && !!model.yearId && (
     <NavigationLink href={`/app/timetable?view=manage&step=groups&${groupQuery}`}>
       {t("groups.backToPlan")}
     </NavigationLink>
@@ -53,47 +51,43 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
           title={rowLabel(model.selected)}
           onClose={() => model.setRecord("")}
         >
-          <Panel stack>
-            <PanelHeader
-              title={
-                model.selected.class_teacher_id
+          <Stack>
+            <Inline spread>
+              <SupportingText>
+                {model.selected.class_teacher_id
                   ? t("classes.formTeacher", {
                       name:
                         model.teacherOptions[String(model.selected.class_teacher_id)] ??
                         t("classes.teacherUnavailable"),
                     })
-                  : t("classes.noTeacher")
-              }
-              actions={
-                <>
-                  {fromPlan ? (
-                    backToPlan
-                  ) : (
-                    <NavigationLink href={`/app/school?evidence=teaching_groups&${groupQuery}`}>
-                      {t("groups.openGroups")}
-                    </NavigationLink>
-                  )}
-                  <RowActions
-                    label={rowLabel(model.selected)}
-                    primary={{
-                      label: t("classes.edit"),
-                      onClick: () => model.setEditor(model.selected ?? null),
-                    }}
-                    actions={[
-                      { label: t("classes.remove"), tone: "danger", onClick: model.remove },
-                    ]}
-                  />
-                </>
-              }
+                  : t("classes.noTeacher")}
+              </SupportingText>
+              <div className="page-actions">
+                {fromPlan ? (
+                  backToPlan
+                ) : (
+                  <NavigationLink href={`/app/school?evidence=teaching_groups&${groupQuery}`}>
+                    {t("groups.openGroups")}
+                  </NavigationLink>
+                )}
+                <RowActions
+                  label={rowLabel(model.selected)}
+                  primary={{
+                    label: t("classes.edit"),
+                    onClick: () => model.setEditor(model.selected ?? null),
+                  }}
+                  actions={[{ label: t("classes.remove"), tone: "danger", onClick: model.remove }]}
+                />
+              </div>
+            </Inline>
+            <ClassRoster
+              key={String(model.selected.id)}
+              filters={filters}
+              classroom={model.selected}
+              initialSearch={model.rosterSearch}
+              initialDay={model.matchDay}
             />
-            {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
-          </Panel>
-          <ClassRoster
-            key={String(model.selected.id)}
-            classroom={model.selected}
-            initialSearch={model.rosterSearch}
-            initialDay={model.matchDay}
-          />
+          </Stack>
         </Dialog>
       )}
       <ClassDirectoryPanel

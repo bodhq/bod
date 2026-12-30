@@ -294,7 +294,7 @@ def activate_account(
     access = AccessRepository(session)
     access.lock_management()
     repo = DomainRepository(session)
-    rate_limit(
+    bucket = rate_limit(
         repo,
         "activation-ip:" + (request.client.host if request.client else "unknown"),
         30,
@@ -315,6 +315,8 @@ def activate_account(
         raise InvalidCredentialsException()
     user.hashed_password = get_password_hash(payload.new_password)
     user.must_change_password = False
+    # Úspěšné aktivace celé třídy ze školní sítě nevyčerpají limit chyb.
+    bucket.attempts -= 1
     user.activation_pending = False
     user.is_active = True
     user.updated_at = utcnow()

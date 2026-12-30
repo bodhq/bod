@@ -10,7 +10,6 @@ from pydantic import SecretStr
 from server.main import app
 
 from tests.api.factories.accounts import (
-    complete_password,
     issue,
     login,
     role_revision,
@@ -61,14 +60,6 @@ def test_required_setup_without_profile(admin, monkeypatch, both):
             if client is other:
                 new = issue(admin, username="new.admin", roles=["admin"])
                 sign_in(other, new)
-                assert (
-                    other.post(
-                        AUTH + "mfa/enroll",
-                        json={"password": new["temporary_password"]},
-                    ).status_code
-                    == 403
-                )
-                complete_password(other, new)
             me = client.get(AUTH + "me").json()
             assert me["mfa_setup_required"]
             assert set(me["permissions"]) == (set() if both else {"profile.self.read"})
@@ -202,7 +193,6 @@ def test_mandatory_setup_rechecks_other_session_and_isolates_accounts(
         TestClient(app, headers=HEADERS) as tab,
     ):
         sign_in(other, issued)
-        complete_password(other, issued)
         assert login(tab, "root", PASSWORD).status_code == 200
         restrict(other, {"profile.self.update", "profile.self.read"})
         assert (
@@ -244,7 +234,6 @@ def test_two_administrators_cannot_overwrite_revocation(admin, backend):
     issued = issue(admin, username="review.admin", roles=["admin"])
     with TestClient(app, headers=HEADERS) as other:
         sign_in(other, issued)
-        complete_password(other, issued)
         old = next(r for r in other.get(ROLES).json() if r["code"] == "admin")
         stale = {"name": old["name"], "permission_codes": old["permission_codes"]}
         assert other.put(ROLES + "/admin", json=stale).status_code == 422
@@ -271,7 +260,6 @@ def test_simultaneous_role_updates_have_one_winner(admin):
     issued = issue(admin, username="concurrent.admin", roles=["admin"])
     with TestClient(app, headers=HEADERS) as other:
         sign_in(other, issued)
-        complete_password(other, issued)
         clients = [admin, other]
         original = [
             next(r for r in c.get(ROLES).json() if r["code"] == "admin")

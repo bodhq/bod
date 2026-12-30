@@ -215,7 +215,6 @@ export default function SecurityView() {
                   pending={changePassword.isPending}
                   saved={changePassword.isSuccess}
                   error={passwordError}
-                  idle={t("security.passwordIdle")}
                 />
               }
             />

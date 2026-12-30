@@ -12,7 +12,7 @@ import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { Stack } from "../../ui/layout/Flow";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Panel, PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
 import { LoadMore } from "../../ui/navigation/LoadMore";
@@ -85,19 +85,23 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
           )
         }
       />
-      {showFilter && (
-        <Checkbox
-          label={t("access.profileFilter")}
-          checked={profilesOnly}
-          onChange={(event) => setProfilesOnly(event.target.checked)}
-        />
-      )}
-      {showText && (
-        <Checkbox
-          label={t("access.textFilter")}
-          checked={includeText}
-          onChange={(event) => setIncludeText(event.target.checked)}
-        />
+      {(showFilter || showText) && (
+        <PanelToolbar>
+          {showFilter && (
+            <Checkbox
+              label={t("access.profileFilter")}
+              checked={profilesOnly}
+              onChange={(event) => setProfilesOnly(event.target.checked)}
+            />
+          )}
+          {showText && (
+            <Checkbox
+              label={t("access.textFilter")}
+              checked={includeText}
+              onChange={(event) => setIncludeText(event.target.checked)}
+            />
+          )}
+        </PanelToolbar>
       )}
       {filtering && rows && (
         <p role="status" className="panel-description">

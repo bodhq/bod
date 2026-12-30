@@ -9,7 +9,6 @@ import {
   monday,
   PAGE_SIZE,
   Panel,
-  PanelToolbar,
   type RecordScope,
   RecordScopeProvider,
   type Row,
@@ -21,7 +20,6 @@ import {
   useQueryValue,
   useRecordCatalog,
   useTranslation,
-  ValueText,
   workspaceKey,
 } from "@bod/core";
 
@@ -93,43 +91,36 @@ export function SchoolYearScope({
       }
     : null;
   const controls = (source || can("school.manage")) && year && (
-    <>
-      <Select
-        fieldWidth={compact ? "short" : "standard"}
-        label={showLabel ? t("scope.year") : undefined}
-        aria-label={t("scope.year")}
-        value={String(year.id)}
-        continuation={years.continuation.hasMore ? years.continuation : undefined}
-        onValueChange={(value) => {
-          const action = () =>
-            setChosen(value, {
-              groupClass: "",
-              planningGroup: "",
-              loadGroup: "",
-              loadAssignment: "",
-            });
-          if (beforeChange) beforeChange(action);
-          else action();
-        }}
-      >
-        {available.map((item) => (
-          <option key={String(item.id)} value={String(item.id)}>
-            {String(item.name)}
-          </option>
-        ))}
-      </Select>
-      {!compact && (
-        <ValueText>
-          {dateLabel(String(year.starts_on))}
-          {"–"}
-          {dateLabel(addDays(String(year.ends_on), -1))}
-        </ValueText>
-      )}
-    </>
+    <Select
+      fieldWidth={compact ? "short" : "standard"}
+      label={showLabel ? t("scope.year") : undefined}
+      aria-label={t("scope.year")}
+      value={String(year.id)}
+      continuation={years.continuation.hasMore ? years.continuation : undefined}
+      onValueChange={(value) => {
+        const action = () =>
+          setChosen(value, {
+            groupClass: "",
+            planningGroup: "",
+            loadGroup: "",
+            loadAssignment: "",
+          });
+        if (beforeChange) beforeChange(action);
+        else action();
+      }}
+    >
+      {available.map((item) => (
+        <option key={String(item.id)} value={String(item.id)}>
+          {compact
+            ? String(item.name)
+            : `${String(item.name)} · ${dateLabel(String(item.starts_on))}–${dateLabel(addDays(String(item.ends_on), -1))}`}
+        </option>
+      ))}
+    </Select>
   );
   const selector = (
     <>
-      {controls && (inline ? controls : <PanelToolbar>{controls}</PanelToolbar>)}
+      {controls}
       {years.isError && (
         <ErrorState title={t("scope.failed")} error={years.error} onRetry={() => years.refetch()} />
       )}

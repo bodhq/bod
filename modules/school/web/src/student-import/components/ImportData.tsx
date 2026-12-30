@@ -58,6 +58,72 @@ export function ImportData({
         onChange={m.setKind}
         disabled={m.pending}
       />
+      <PanelToolbar compact>
+        <Button variant="secondary" disabled={m.pending} onClick={() => picker.current?.click()}>
+          <Upload size={16} aria-hidden="true" />
+          {t("import.file")}
+        </Button>
+        <Button variant="secondary" onClick={downloadTemplate}>
+          <Download size={16} aria-hidden="true" />
+          {t("import.template")}
+        </Button>
+      </PanelToolbar>
+      <FileInput
+        ref={picker}
+        accept=".csv,.tsv,text/csv,text/tab-separated-values"
+        disabled={m.pending}
+        onFiles={([file]) => {
+          if (file) m.file.mutate(file);
+        }}
+      />
+      {m.file.isError ? (
+        <ErrorState
+          title={t("import.failedFile", { name: m.file.variables?.name ?? "" })}
+          error={m.file.error}
+          action={
+            m.text.trim() ? (
+              <Button variant="secondary" onClick={() => m.file.reset()}>
+                {t("import.keepText")}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : m.fileName && !m.file.isPending ? (
+        <p role="status">{t("import.loadedFile", { name: m.fileName })}</p>
+      ) : null}
+      <Textarea
+        label={t("import.data")}
+        description={m.file.isError && m.text ? t("import.previousData") : t("import.dataHint")}
+        value={m.text}
+        onChange={(event) => m.setText(event.target.value)}
+        error={m.text.trim() && !m.headers.length ? t("import.headerError") : undefined}
+        rows={4}
+        maxLength={4 * 1024 * 1024}
+        disabled={m.pending}
+      />
+      <FormGrid>
+        <Input
+          label={t("import.source")}
+          description={t("import.sourceHint")}
+          error={!m.source.trim() ? t("import.sourceMissing") : undefined}
+          value={m.source}
+          maxLength={100}
+          required
+          onChange={(event) => m.setSource(event.target.value)}
+          disabled={m.pending}
+        />
+        <ChoiceGroup
+          showLabel
+          label={t("import.delimiter")}
+          options={(["semicolon", "comma", "tab"] as const).map((value) => ({
+            value,
+            label: t(`import.delimiter.${value}`),
+          }))}
+          value={m.delimiter}
+          onChange={m.setDelimiter}
+          disabled={m.pending}
+        />
+      </FormGrid>
       {m.mapping.gender && <p>{t("import.genderHint", { values: genders.join(", ") })}</p>}
       {(m.kind === "student" || m.kind === "person") &&
         (selector || m.classes.error || (!m.mapping.class_id && !m.mapping.class_name)) && (
@@ -101,70 +167,14 @@ export function ImportData({
             {m.classId && <p>{t("import.classDates")}</p>}
           </>
         )}
-      <Input
-        label={t("import.source")}
-        description={t("import.sourceHint")}
-        value={m.source}
-        maxLength={100}
-        required
-        onChange={(event) => m.setSource(event.target.value)}
-        disabled={m.pending}
-      />
-      <ChoiceGroup
-        label={t("import.delimiter")}
-        options={(["semicolon", "comma", "tab"] as const).map((value) => ({
-          value,
-          label: t(`import.delimiter.${value}`),
-        }))}
-        value={m.delimiter}
-        onChange={m.setDelimiter}
-        disabled={m.pending}
-      />
-      <PanelToolbar compact>
-        <Button variant="secondary" disabled={m.pending} onClick={() => picker.current?.click()}>
-          <Upload size={16} aria-hidden="true" />
-          {t("import.file")}
-        </Button>
-        <Button variant="secondary" onClick={downloadTemplate}>
-          <Download size={16} aria-hidden="true" />
-          {t("import.template")}
-        </Button>
-      </PanelToolbar>
-      <FileInput
-        ref={picker}
-        accept=".csv,.tsv,text/csv,text/tab-separated-values"
-        disabled={m.pending}
-        onFiles={([file]) => {
-          if (file) m.file.mutate(file);
-        }}
-      />
-      {m.file.isError ? (
-        <ErrorState
-          title={t("import.failedFile", { name: m.file.variables?.name ?? "" })}
-          error={m.file.error}
-          action={
-            m.text.trim() ? (
-              <Button variant="secondary" onClick={() => m.file.reset()}>
-                {t("import.keepText")}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : m.fileName && !m.file.isPending ? (
-        <p role="status">{t("import.loadedFile", { name: m.fileName })}</p>
-      ) : null}
-      <Textarea
-        label={t("import.data")}
-        description={m.file.isError && m.text ? t("import.previousData") : t("import.dataHint")}
-        value={m.text}
-        onChange={(event) => m.setText(event.target.value)}
-        rows={5}
-        maxLength={4 * 1024 * 1024}
-        disabled={m.pending}
-      />
-      {m.text.trim() && !m.headers.length && <ErrorState message={t("import.headerError")} />}
       {!!m.headers.length && (
         <DetailSection title={t("import.mapping")}>
+          <p role="status">
+            {t("import.mappingCount", {
+              mapped: Object.keys(m.mapping).length,
+              total: m.headers.length,
+            })}
+          </p>
           <p>{t("import.mappingHint")}</p>
           {!!m.removed.length && (
             <p role="status">{t("import.removedColumns", { columns: m.removed.join(", ") })}</p>

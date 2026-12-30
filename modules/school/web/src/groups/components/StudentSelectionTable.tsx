@@ -83,6 +83,11 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
             </option>
           ))}
         </Select>
+        <Checkbox
+          label={t("selection.selectedOnly", { count: selected.length })}
+          checked={filters.selectedOnly}
+          onChange={(event) => change("selectedOnly", event.target.checked)}
+        />
         <NavigationButton
           size="default"
           aria-expanded={expanded}
@@ -160,11 +165,6 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
         </FormGrid>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Checkbox
-          label={t("selection.selectedOnly", { count: selected.length })}
-          checked={filters.selectedOnly}
-          onChange={(event) => change("selectedOnly", event.target.checked)}
-        />
         <GroupCheckbox
           some={some}
           label={t("selection.addFiltered", { count: available.length })}

@@ -13,7 +13,6 @@ from sqlmodel import Session, select
 from tests.api.factories.accounts import (
     assert_concurrent_admin_deactivation,
     assert_concurrent_bootstrap,
-    complete_password,
     issue,
     role_revision,
     sign_in,
@@ -52,15 +51,19 @@ def test_wrong_login_and_missing_login(client, root_credentials):
 
 
 def test_create_generates_hash_and_no_password_in_audit(admin, db_engine):
-    issued = issue(admin)
-    assert len(issued["temporary_password"]) == 16
+    issued = admin.post(
+        "/api/v1/admin/users", json={"username": "test.user", "role_codes": ["student"]}
+    ).json()
+    assert "temporary_password" not in issued
+    assert issued["user"]["activation_pending"] and not issued["user"]["is_active"]
+    assert len(issued["activation_code"]) > 32
     assert issued["user"]["first_name"] is None
     with Session(db_engine) as db:
         user = db.exec(select(User).where(User.username == "test.user")).one()
         assert user.hashed_password.startswith("$argon2id$")
-        assert issued["temporary_password"] != user.hashed_password
+        assert issued["activation_code"] != user.hashed_password
         audits = db.exec(select(AuditEvent)).all()
-        assert issued["temporary_password"] not in str(
+        assert issued["activation_code"] not in str(
             [audit.model_dump() for audit in audits]
         )
     data = admin.get("/api/v1/admin/users").json()
@@ -68,6 +71,24 @@ def test_create_generates_hash_and_no_password_in_audit(admin, db_engine):
         "hashed_password" not in user and "temporary_password" not in user
         for user in data
     )
+
+    assert issued["activation_code"] not in str(data)
+    path = "/api/v1/admin/users/" + issued["user"]["id"] + "/invitation"
+    replacement = admin.post(path).json()
+
+    def activate(invitation):
+        return admin.post(
+            "/api/v1/auth/activation/complete",
+            json={
+                "token": invitation["activation_code"],
+                "new_password": "NoveHesloProStudenta2026!",
+            },
+        ).status_code
+
+    assert 400 <= activate(issued) < 500
+    assert activate(replacement) == 204
+    assert 400 <= activate(replacement) < 500
+    assert admin.post(path).status_code == 409
 
 
 def test_batch_generation_and_atomic_conflict(admin, db_engine):
@@ -77,6 +98,11 @@ def test_batch_generation_and_atomic_conflict(admin, db_engine):
     )
     assert response.status_code == 201
     assert len({item["user"]["username"] for item in response.json()}) == 2
+    assert len({item["activation_code"] for item in response.json()}) == 2
+    assert all(
+        item["user"]["activation_pending"] and "temporary_password" not in item
+        for item in response.json()
+    )
     issue(admin, "existing")
     response = admin.post(
         "/api/v1/admin/users/generate",
@@ -99,7 +125,6 @@ def test_student_cannot_manage_accounts(admin):
     issued = issue(admin)
     with TestClient(app, headers=HEADERS) as user:
         sign_in(user, issued)
-        complete_password(user, issued)
         assert user.get("/api/v1/admin/users").status_code == 403
         assert (
             user.post(
@@ -114,7 +139,6 @@ def test_active_role_and_own_profile(admin):
     issued = issue(admin, roles=["teacher", "parent"])
     with TestClient(app, headers=HEADERS) as user:
         assert sign_in(user, issued).json()["active_role"] is None
-        complete_password(user, issued)
         assert (
             user.put(
                 "/api/v1/auth/active-role", json={"role_code": "admin"}
@@ -142,7 +166,6 @@ def test_role_permissions_and_revocation(admin):
     issued = issue(admin, roles=["teacher", "parent"])
     with TestClient(app, headers=HEADERS) as user:
         sign_in(user, issued)
-        complete_password(user, issued)
         assert (
             user.put(
                 "/api/v1/auth/active-role", json={"role_code": "teacher"}
@@ -180,7 +203,6 @@ def test_reset_password_revokes_existing_sessions(admin):
     issued = issue(admin)
     with TestClient(app, headers=HEADERS) as user:
         sign_in(user, issued)
-        complete_password(user, issued)
         response = admin.post(
             "/api/v1/admin/users/" + issued["user"]["id"] + "/reset-password"
         )
@@ -201,7 +223,6 @@ def test_deactivation_and_reactivation(admin):
     issued = issue(admin)
     with TestClient(app, headers=HEADERS) as user:
         sign_in(user, issued)
-        complete_password(user, issued)
         assert (
             admin.patch(
                 "/api/v1/admin/users/" + issued["user"]["id"], json={"is_active": False}
@@ -384,7 +405,6 @@ def test_active_role_is_session_local_and_permissions_are_not_combined(admin):
         TestClient(app, headers=HEADERS) as parent,
     ):
         sign_in(teacher, issued)
-        complete_password(teacher, issued)
         teacher.put("/api/v1/auth/active-role", json={"role_code": "teacher"})
         response = parent.post(
             "/api/v1/auth/login",
@@ -531,7 +551,9 @@ def test_existing_browser_can_login_with_allowed_origin_without_custom_header(
 
 
 def test_admin_can_delete_user_after_password_change_preserving_audit(admin, db_engine):
-    issued = issue(admin)
+    from tests.api.factories.accounts import complete_password, reset
+
+    issued = reset(admin, issue(admin))
     user_id = UUID(issued["user"]["id"])
     with TestClient(app, headers=HEADERS) as user:
         sign_in(user, issued)

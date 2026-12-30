@@ -41,12 +41,16 @@ export function ClassDirectory({ model, pending }: { model?: Classes; pending: b
               label: t("copy.class"),
               render: (item) => (
                 <>
-                  {title(item)}
+                  <strong>{title(item)}</strong>
                   {item.names.length > 0 && <ValueText>{item.names.join(", ")}</ValueText>}
                 </>
               ),
             },
-            { key: "teacher", label: t("copy.classTeacher"), render: (item) => teacher(item) },
+            {
+              key: "teacher",
+              label: t("copy.classTeacher"),
+              render: (item) => teacher(item, true),
+            },
             {
               key: "students",
               numeric: true,
@@ -66,10 +70,10 @@ export function ClassDirectory({ model, pending }: { model?: Classes; pending: b
                   open={{ label: t("classes.open"), onClick: () => onOpen(item.id) }}
                   metadata={
                     <>
+                      {teacher(item, true)}
                       <ValueText kind="group">
                         {t("classes.studentCount", { count: item.count })}
                       </ValueText>
-                      {teacher(item, true)}
                     </>
                   }
                 >

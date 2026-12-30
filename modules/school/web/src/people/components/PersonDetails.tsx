@@ -16,6 +16,7 @@ import {
   NavigationLink,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProfilePreview,
   Select,
   useAccountIdentity,
@@ -128,17 +129,17 @@ export function PersonDetails({
               />
             }
             description={<PersonCode code={person.record_code} />}
-            actions={
-              <Button
-                disabled={
-                  !context.isSuccess || (!!profile?.registry_student_id && !registry.isSuccess)
-                }
-                onClick={() => edit(true)}
-              >
-                {t("people.update")}
-              </Button>
-            }
           />
+          <PanelToolbar>
+            <Button
+              disabled={
+                !context.isSuccess || (!!profile?.registry_student_id && !registry.isSuccess)
+              }
+              onClick={() => edit(true)}
+            >
+              {t("people.update")}
+            </Button>
+          </PanelToolbar>
           {context.isError && <ErrorState error={context.error} onRetry={context.refetch} />}
           {can("registry.manage") && registry.isError && (
             <ErrorState error={registry.error} onRetry={registry.refetch} />

@@ -40,24 +40,18 @@ def test_active_roles_apply_to_canonical_schedule(school_admin):
         TestClient(app, headers={"X-Requested-With": "bod"}) as teacher,
         TestClient(app, headers={"X-Requested-With": "bod"}) as parent,
     ):
-        assert (
-            teacher.post(
-                "/api/v1/auth/login",
-                json={
-                    "username": "two.roles",
-                    "password": issued["temporary_password"],
-                },
-            ).status_code
-            == 200
-        )
         new_password = "NewPasswordForRoles2026!"
         assert (
             teacher.post(
-                "/api/v1/auth/change-password",
-                json={
-                    "current_password": issued["temporary_password"],
-                    "new_password": new_password,
-                },
+                "/api/v1/auth/activation/complete",
+                json={"token": issued["activation_code"], "new_password": new_password},
+            ).status_code
+            == 204
+        )
+        assert (
+            teacher.post(
+                "/api/v1/auth/login",
+                json={"username": "two.roles", "password": new_password},
             ).status_code
             == 200
         )

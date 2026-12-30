@@ -2,6 +2,7 @@ import type { DocumentRead } from "@bod/api-client";
 
 import {
   addDays,
+  Badge,
   Button,
   CommandForm,
   clampPageOffset,
@@ -10,11 +11,13 @@ import {
   DetailList,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   rowLabel,
   Select,
@@ -25,11 +28,19 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 
-export function DocumentsView({ institution }: { institution: string }) {
+export function DocumentsView({
+  institution,
+  scope,
+  filters,
+}: {
+  institution: string;
+  scope?: string;
+  filters?: ReactNode;
+}) {
   const { t } = useTranslation("school");
   const query = useQuery(administrationQueries.documents(institution));
   const [form, setForm] = useState<
@@ -42,10 +53,16 @@ export function DocumentsView({ institution }: { institution: string }) {
     <Panel stack>
       <PanelHeader
         variant="page"
+        eyebrow={scope}
         title={t("admin.documents")}
         description={t("admin.documentsHint")}
-        actions={<Button onClick={() => setForm("new")}>{t("admin.addDocument")}</Button>}
       />
+      <PanelToolbar
+        align="end"
+        actions={<Button onClick={() => setForm("new")}>{t("admin.addDocument")}</Button>}
+      >
+        {filters}
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -58,6 +75,11 @@ export function DocumentsView({ institution }: { institution: string }) {
             <RecordRow
               key={row.id}
               title={row.title}
+              badge={
+                <Badge kind="status" tone={row.approval_id ? "success" : "neutral"}>
+                  {t(row.approval_id ? "admin.approved" : "admin.notApproved")}
+                </Badge>
+              }
               actions={
                 <>
                   <Button
@@ -78,7 +100,7 @@ export function DocumentsView({ institution }: { institution: string }) {
               }
             >
               <DetailList
-                layout="columns"
+                layout="summary"
                 items={[
                   { key: "type", label: t("admin.documentType"), value: row.document_type },
                   { key: "version", label: t("admin.version"), value: row.version_label },
@@ -97,14 +119,21 @@ export function DocumentsView({ institution }: { institution: string }) {
                       ]
                     : []),
                   {
-                    key: "approval",
-                    label: t("admin.status"),
-                    value: t(row.approval_id ? "admin.approved" : "admin.notApproved"),
+                    key: "source",
+                    label: t("admin.source"),
+                    value: <TextContent>{row.source_reference}</TextContent>,
                   },
+                  ...(row.approved_at
+                    ? [
+                        {
+                          key: "approval",
+                          label: t("admin.approvedAt"),
+                          value: <DateText value={row.approved_at} includeTime />,
+                        },
+                      ]
+                    : []),
                 ]}
               />
-              <TextContent>{row.source_reference}</TextContent>
-              {row.approved_at && <DateText value={row.approved_at} includeTime />}
             </RecordRow>
           ))}
         </ul>
@@ -151,6 +180,7 @@ function DocumentForm({
     <CommandForm
       presentation="dialog"
       recoverable
+      initialFocus={previous ? "title" : "first-control"}
       title={t(previous ? "admin.newVersion" : "admin.addDocument")}
       values={values}
       onClose={onClose}
@@ -177,7 +207,19 @@ function DocumentForm({
         })
       }
     >
-      <p>{t("admin.documentsHint")}</p>
+      {previous && (
+        <DetailList
+          layout="summary"
+          items={[
+            { key: "version", label: t("admin.previousVersion"), value: previous.version_label },
+            {
+              key: "from",
+              label: t("admin.validFrom"),
+              value: <DateText value={previous.valid_from} />,
+            },
+          ]}
+        />
+      )}
       <Input
         required
         maxLength={250}
@@ -185,21 +227,23 @@ function DocumentForm({
         value={values.title}
         onChange={(e) => set({ ...values, title: e.target.value })}
       />
-      <Input
-        required
-        disabled={!!previous}
-        maxLength={100}
-        label={t("admin.documentType")}
-        value={values.type}
-        onChange={(e) => set({ ...values, type: e.target.value })}
-      />
-      <Input
-        required
-        maxLength={100}
-        label={t("admin.version")}
-        value={values.version}
-        onChange={(e) => set({ ...values, version: e.target.value })}
-      />
+      <FormGrid>
+        <Input
+          required
+          disabled={!!previous}
+          maxLength={100}
+          label={t("admin.documentType")}
+          value={values.type}
+          onChange={(e) => set({ ...values, type: e.target.value })}
+        />
+        <Input
+          required
+          maxLength={100}
+          label={t("admin.version")}
+          value={values.version}
+          onChange={(e) => set({ ...values, version: e.target.value })}
+        />
+      </FormGrid>
       <Textarea
         required
         maxLength={1000}
@@ -251,6 +295,8 @@ function ApprovalForm({ document, onClose }: { document: DocumentRead; onClose: 
       presentation="dialog"
       recoverable
       title={t("admin.approve")}
+      initialFocus="title"
+      submitLabel={t("admin.approve")}
       values={note}
       onClose={onClose}
       disabled={!note.trim()}
@@ -261,8 +307,36 @@ function ApprovalForm({ document, onClose }: { document: DocumentRead; onClose: 
         })
       }
     >
-      <p>{document.title}</p>
-      <p>{t("admin.documentsHint")}</p>
+      <DetailList
+        items={[
+          {
+            key: "name",
+            label: t("admin.name"),
+            value: <TextContent>{document.title}</TextContent>,
+          },
+          { key: "version", label: t("admin.version"), value: document.version_label },
+          {
+            key: "from",
+            label: t("admin.validFrom"),
+            value: <DateText value={document.valid_from} />,
+          },
+          ...(document.valid_to
+            ? [
+                {
+                  key: "to",
+                  label: t("admin.validTo"),
+                  value: <DateText value={addDays(document.valid_to, -1)} />,
+                },
+              ]
+            : []),
+          {
+            key: "source",
+            label: t("admin.source"),
+            value: <TextContent>{document.source_reference}</TextContent>,
+          },
+        ]}
+      />
+      <p className="panel-description">{t("admin.approvalHint")}</p>
       <Textarea
         required
         maxLength={1000}

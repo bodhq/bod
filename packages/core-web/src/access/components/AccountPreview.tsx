@@ -32,7 +32,7 @@ export function AccountPreview({
       lazy
       label={label}
       trigger={(props) => (
-        <NavigationButton {...props} size="default" aria-description={label} title={label}>
+        <NavigationButton {...props} size="default" aria-description={label}>
           <ProfilePreview name={name} avatarUrl={account.avatar_url} username={account.username} />
         </NavigationButton>
       )}
@@ -72,7 +72,13 @@ export function AccountPreview({
                 label: t("access.status"),
                 value: (
                   <Badge kind="status">
-                    {t(account.is_active ? "access.active" : "access.inactive")}
+                    {t(
+                      account.activation_pending
+                        ? "access.pendingActivation"
+                        : account.is_active
+                          ? "access.active"
+                          : "access.inactive",
+                    )}
                   </Badge>
                 ),
               },

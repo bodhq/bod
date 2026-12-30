@@ -8,34 +8,15 @@ TEMPLATES = Path(__file__).with_name("templates")
 
 
 def compose_reset_email(message: EmailMessage, code: str, minutes: int) -> None:
-    title = "Obnova hesla"
-    instructions = (
-        "Vraťte se do aplikace bod a na stránce Zapomenuté heslo "
-        "vložte celý kód z této zprávy. Pak si zvolte nové heslo."
-    )
-    validity = f"Kód platí {minutes} minut od žádosti a lze ho použít jen jednou."
-    safety = "Kód nikomu neposílejte."
-    notice = (
-        "Pokud jste o obnovu hesla nežádali, zprávu ignorujte. "
-        "Vaše heslo zůstane beze změny."
-    )
-    message["Subject"] = f"bod: {title}"
+    plain = Template((TEMPLATES / "reset.txt").read_text(encoding="utf-8"))
+    text = plain.substitute(code=code, minutes=minutes)
+    message["Subject"] = f"bod: {text.splitlines()[0]}"
     message["Content-Language"] = "cs"
-    message.set_content(
-        f"{title}\n\n{instructions}\n\n{validity}\n\n{code}\n\n{safety}\n{notice}"
-    )
+    message.set_content(text)
     banner_id = make_msgid(domain="bod.invalid")
     template = Template((TEMPLATES / "reset.html").read_text(encoding="utf-8"))
     message.add_alternative(
-        template.substitute(
-            title=title,
-            instructions=instructions,
-            validity=validity,
-            code=escape(code),
-            safety=safety,
-            notice=notice,
-            banner=banner_id[1:-1],
-        ),
+        template.substitute(code=escape(code), minutes=minutes, banner=banner_id[1:-1]),
         subtype="html",
     )
     html = message.get_body(preferencelist=("html",))

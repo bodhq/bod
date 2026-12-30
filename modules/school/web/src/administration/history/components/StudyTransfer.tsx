@@ -5,16 +5,18 @@ import {
   Button,
   DateText,
   DetailList,
+  Dialog,
   DisclosureSummary,
   downloadText,
   ErrorState,
-  Input,
+  FileInput,
+  PanelToolbar,
   RecordRow,
   Stack,
   useTranslation,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { previewStudyTransfer, useSchoolAdministrationActions } from "../../api";
 import {
@@ -30,6 +32,8 @@ export function StudyTransfer({
   institution,
   rows,
   open,
+  onClose,
+  continuation,
   events,
   replace,
   ready,
@@ -39,12 +43,15 @@ export function StudyTransfer({
   institution: string;
   rows: StudyEventRead[];
   open: boolean;
+  onClose: () => void;
+  continuation: ReactNode;
   events: TransferEvent[];
   replace: (rows: TransferEvent[]) => void;
   ready: boolean;
   prepare: (row: TransferEvent) => void;
 }) {
   const { t } = useTranslation("school");
+  const picker = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const actions = useSchoolAdministrationActions();
@@ -84,22 +91,47 @@ export function StudyTransfer({
     }
   }
   return (
-    <details open={open || !!error || pending || undefined}>
-      <DisclosureSummary>{t("transfer.title")}</DisclosureSummary>
+    <Dialog
+      open={open}
+      title={t("transfer.title")}
+      onClose={onClose}
+      busy={busy || pending}
+      showCancel
+      initialFocus="title"
+    >
       <Stack>
         <p className="panel-description">{t("transfer.hint")}</p>
-        <Button
-          variant="secondary"
-          onClick={() =>
-            downloadText(
-              "study-events-v1.json",
-              studyTemplate(student, institution),
-              "application/json",
-            )
-          }
-        >
-          {t("transfer.template")}
-        </Button>
+        <PanelToolbar>
+          <Button
+            disabled={busy || pending}
+            isLoading={pending}
+            onClick={() => picker.current?.click()}
+          >
+            {t("transfer.pick")}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              downloadText(
+                "study-events-v1.json",
+                studyTemplate(student, institution),
+                "application/json",
+              )
+            }
+          >
+            {t("transfer.template")}
+          </Button>
+        </PanelToolbar>
+        <FileInput
+          ref={picker}
+          aria-label={t("transfer.file")}
+          disabled={pending || busy}
+          accept=".json,application/json"
+          onFiles={([file]) => {
+            if (file && picker.current) void read(file, picker.current);
+          }}
+        />
+        {error && <p role="alert">{error}</p>}
         <details>
           <DisclosureSummary>{t("transfer.types")}</DisclosureSummary>
           <DetailList
@@ -110,18 +142,6 @@ export function StudyTransfer({
             }))}
           />
         </details>
-        <Input
-          type="file"
-          accept=".json,application/json"
-          label={t("transfer.file")}
-          disabled={pending || busy}
-          error={error}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void read(file, e.currentTarget);
-          }}
-        />
         {!!events.length && (
           <>
             <Button variant="secondary" disabled={busy} onClick={reset}>
@@ -168,7 +188,10 @@ export function StudyTransfer({
             )}
             {plan && !plan.confirmation_available && <p role="alert">{t("importPlan.fix")}</p>}
             {!ready && !plan ? (
-              <p role="status">{t("transfer.wait")}</p>
+              <>
+                <p role="status">{t("transfer.wait")}</p>
+                {continuation}
+              </>
             ) : (
               <>
                 {!plan && (
@@ -279,6 +302,6 @@ export function StudyTransfer({
           </>
         )}
       </Stack>
-    </details>
+    </Dialog>
   );
 }

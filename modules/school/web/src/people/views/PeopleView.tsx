@@ -6,6 +6,7 @@ import {
   Checkbox,
   ChoiceGroup,
   CommandForm,
+  CreateButton,
   EmptyState,
   ErrorState,
   Input,
@@ -14,6 +15,7 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   usePageSeries,
   usePermissions,
@@ -95,23 +97,25 @@ export function PeopleView() {
   );
   return (
     <Panel stack>
-      <PanelHeader
-        variant="page"
-        title={t("people.title")}
-        description={t("people.intro")}
+      <PanelHeader variant="page" title={t("people.title")} description={t("people.intro")} />
+      <PanelToolbar
+        align="end"
         actions={
-          canCreate ? <Button onClick={() => edit("new")}>{t("people.new")}</Button> : undefined
+          canCreate ? (
+            <CreateButton onClick={() => edit("new")}>{t("people.new")}</CreateButton>
+          ) : undefined
         }
-      />
-      <Input
-        type="search"
-        maxLength={100}
-        label={t("people.search")}
-        value={term}
-        onChange={(event) => {
-          search(event.target.value);
-        }}
-      />
+      >
+        <Input
+          type="search"
+          maxLength={100}
+          label={t("people.search")}
+          value={term}
+          onChange={(event) => {
+            search(event.target.value);
+          }}
+        />
+      </PanelToolbar>
       {manage && (!!visible.length || !!selected.length) && (
         <div className="page-actions">
           {!!visible.length && (

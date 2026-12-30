@@ -50,7 +50,15 @@ export const cs = {
   "import.step.review": "Zkontrolovat změny",
   "import.step.result": "Výsledek",
   "import.description":
-    "Nejprve importujte žáky, potom rodiče a nakonec jejich vazby. Server připraví náhled změn a při uložení provede závěrečnou kontrolu. Existující účty ponechá.",
+    "Nejprve importujte žáky, potom rodiče a nakonec jejich vazby. Před uložením uvidíte změny.",
+  "import.sourceMissing": "Vyplňte zdroj dat.",
+  "import.mappingCount": "Přiřazené sloupce {{mapped}} z {{total}}",
+  "import.impact": "Dopad na matriku",
+  "import.impact.added": "Nové záznamy",
+  "import.impact.changed": "Změněné záznamy",
+  "import.impact.skipped": "Přeskočené záznamy",
+  "import.impact.unresolved": "Nevyřešené záznamy",
+  "import.names": "Změny jmen účtů",
   "import.source": "Zdroj dat",
   "import.sourceHint":
     "Stejný zdroj používejte při každém opakování importu i pro rodičovské vazby. Identifikátor osoby ve zdroji musí zůstat stálý.",
@@ -142,7 +150,7 @@ export const cs = {
   "import.issueCredentials": "Je potřeba vydat přístup",
   "import.credentialsRetained": "Přístup neměněn",
   "import.credentialsHint":
-    "Import nevydává hesla. Novým účtům vydejte přístupové údaje ve správě přístupu.",
+    "Nové účty čekají na aktivaci. Ve správě přístupu zvolte u každého účtu Vydat nový kód.",
   "import.manageAccess": "Otevřít správu přístupu",
   "import.preview": "Zkontrolovat na serveru",
   "import.confirm": "Potvrdit import",
@@ -230,7 +238,15 @@ export const en = {
   "import.step.review": "Review changes",
   "import.step.result": "Result",
   "import.description":
-    "Import students first, then parents and their links. The server previews changes and performs final validation when saving. Existing accounts are retained.",
+    "Import students first, then parents and their links. Review changes before saving.",
+  "import.sourceMissing": "Enter a data source.",
+  "import.mappingCount": "Mapped columns {{mapped}} of {{total}}",
+  "import.impact": "Registry impact",
+  "import.impact.added": "New records",
+  "import.impact.changed": "Changed records",
+  "import.impact.skipped": "Skipped records",
+  "import.impact.unresolved": "Unresolved records",
+  "import.names": "Account name changes",
   "import.source": "Data source",
   "import.sourceHint":
     "Use the same source for repeated imports and parent links. Each person’s source identifier must remain stable.",
@@ -322,7 +338,7 @@ export const en = {
   "import.issueCredentials": "Credentials must be issued",
   "import.credentialsRetained": "Access unchanged",
   "import.credentialsHint":
-    "Import does not issue passwords. Issue credentials for new accounts in access management.",
+    "New accounts are pending activation. Choose Issue new code for each account in access management.",
   "import.manageAccess": "Open access management",
   "import.preview": "Check on server",
   "import.confirm": "Confirm import",

@@ -16,6 +16,7 @@ import {
   observeScrollEdges,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   RowActions,
   rowLabel,
@@ -73,49 +74,49 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
     <Panel stack>
       {accessDialog}
       <PanelHeader
+        variant={studentId ? "section" : "page"}
         title={t("families.title")}
         description={t("families.description")}
-        actions={
-          model.canManage && (
-            <>
-              {!studentId && !model.focused && (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    review(!reviewOnly);
-                  }}
-                >
-                  {reviewOnly
-                    ? t("families.showAll")
-                    : t("correction.checkGrants", {
-                        count: grants.data?.total ?? grants.data?.rows.length ?? 0,
-                      })}
-                </Button>
-              )}
-              {model.focused && (
-                <NavigationButton size="default" onClick={model.showAll}>
-                  {t("families.showAll")}
-                </NavigationButton>
-              )}
-              {!studentId && !model.focused && can("people.manage") && <StudentImport />}
-              {can("users.manage") && (
-                <NavigationLink href="/app/settings/access">
-                  {t("families.accounts")}
-                </NavigationLink>
-              )}
-            </>
-          )
-        }
       />
-      {!studentId && !model.focused && !reviewOnly && (
-        <Input
-          type="search"
-          label={t("families.search")}
-          fieldWidth="standard"
-          value={model.search}
-          onChange={(event) => model.setSearch(event.target.value)}
-        />
-      )}
+      <PanelToolbar align="end">
+        {!studentId && !model.focused && !reviewOnly && (
+          <Input
+            type="search"
+            label={t("families.search")}
+            fieldWidth="standard"
+            value={model.search}
+            onChange={(event) => model.setSearch(event.target.value)}
+          />
+        )}
+
+        {model.canManage && (
+          <>
+            {can("users.manage") && (
+              <NavigationLink href="/app/settings/access">{t("families.accounts")}</NavigationLink>
+            )}
+            {!studentId && !model.focused && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  review(!reviewOnly);
+                }}
+              >
+                {reviewOnly
+                  ? t("families.showAll")
+                  : t("correction.checkGrants", {
+                      count: grants.data?.total ?? grants.data?.rows.length ?? 0,
+                    })}
+              </Button>
+            )}
+            {model.focused && (
+              <NavigationButton size="default" onClick={model.showAll}>
+                {t("families.showAll")}
+              </NavigationButton>
+            )}
+            {!studentId && !model.focused && can("people.manage") && <StudentImport />}
+          </>
+        )}
+      </PanelToolbar>
       {failed ? (
         <ErrorState
           error={directory.error ?? links.error}
@@ -179,7 +180,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                       {user.recordCode ? (
                         <PersonCode code={user.recordCode} />
                       ) : (
-                        <p>{user.username}</p>
+                        <SupportingText>{user.username}</SupportingText>
                       )}
                     </div>
                   ),
@@ -242,7 +243,18 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               }
             />
           )}
-          {!pending && !filtered.length && <EmptyState title={t("families.noStudents")} />}
+          {!pending && !filtered.length && (
+            <EmptyState
+              title={t("families.noStudents")}
+              action={
+                !studentId && !model.focused && model.search ? (
+                  <Button variant="secondary" onClick={() => model.setSearch("")}>
+                    {t("classes.clearSearch")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
         </>
       )}
       {selected && (
