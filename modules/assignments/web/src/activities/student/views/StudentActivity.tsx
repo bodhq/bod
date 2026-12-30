@@ -10,7 +10,6 @@ import {
   LoadingState,
   NavigationButton,
   Panel,
-  PanelHeader,
   ProgressMeter,
   RecordAttachments,
   RecordRow,
@@ -23,40 +22,19 @@ import { useState } from "react";
 import { activityQueries, useActivityActions } from "../../api";
 import { AttemptEditor } from "../components/AttemptEditor";
 
-export function StudentActivity({
-  activity,
-  onClose,
-}: {
-  activity: StudentActivityRead;
-  onClose: () => void;
-}) {
+export function StudentActivity({ activity }: { activity: StudentActivityRead }) {
   const { t } = useTranslation("assignments");
   const respond = usePermissions()("activities.respond");
   return respond ? (
-    <ActivityAttempts activity={activity} onClose={onClose} />
+    <ActivityAttempts activity={activity} />
   ) : (
     <Panel>
-      <PanelHeader
-        variant="page"
-        title={activity.title}
-        actions={
-          <NavigationButton size="default" onClick={onClose}>
-            {t("back")}
-          </NavigationButton>
-        }
-      />
       <EmptyState title={t("activity.respondRequired")} />
     </Panel>
   );
 }
 
-function ActivityAttempts({
-  activity,
-  onClose,
-}: {
-  activity: StudentActivityRead;
-  onClose: () => void;
-}) {
+function ActivityAttempts({ activity }: { activity: StudentActivityRead }) {
   const { t } = useTranslation("assignments");
   const query = useQuery(activityQueries.attempts(activity.id));
   const actions = useActivityActions();
@@ -103,15 +81,6 @@ function ActivityAttempts({
   const pastDue = Date.parse(activity.due_at) <= Date.now();
   return (
     <Panel stack>
-      <PanelHeader
-        variant="page"
-        title={activity.title}
-        actions={
-          <NavigationButton size="default" onClick={onClose}>
-            {t("back")}
-          </NavigationButton>
-        }
-      />
       <p>
         {t("due")}
         {": "}

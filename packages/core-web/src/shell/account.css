@@ -61,9 +61,28 @@
     color: var(--color-text-secondary);
   }
 
-  .sidebar-notifications[data-unread] > svg {
-    color: var(--color-brand-accessible);
-    stroke-width: 2.25;
+  .inbox-bell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: var(--icon-control);
+    block-size: var(--icon-control);
+    pointer-events: none;
+  }
+
+  .inbox-bell > .ui-count-indicator {
+    position: absolute;
+    inset-block-end: calc(50% + var(--bod-space-1));
+    inset-inline-end: calc(-1 * var(--bod-space-3));
+    translate: 15% 0;
+  }
+
+  .inbox-bell > .ui-count-indicator[data-capped] {
+    inset-block-end: calc(50% + var(--bod-space-2));
+  }
+
+  .mobile-shell-header .inbox-bell > .ui-count-indicator[data-capped] {
+    inset-block-end: calc(50% + var(--bod-space-1));
   }
 
   .sidebar-account .ui-profile-preview {

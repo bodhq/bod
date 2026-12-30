@@ -10,7 +10,6 @@ import {
   EmptyState,
   ErrorState,
   LoadMore,
-  NavigationButton,
   Panel,
   PanelHeader,
   queryContent,
@@ -43,13 +42,7 @@ import { WorkGroups } from "../components/WorkGroups";
 import { useAssignmentActions, useSubmissions } from "../hooks/useAssignments";
 import { useReviewQueue } from "../hooks/useReviewQueue";
 
-export function AssignmentDetail({
-  assignment,
-  onClose,
-}: {
-  assignment: AssignmentRead;
-  onClose: () => void;
-}) {
+export function AssignmentDetail({ assignment }: { assignment: AssignmentRead }) {
   const notify = useActionFeedback();
   const { t } = useTranslation("assignments");
   const can = usePermissions();
@@ -144,24 +137,13 @@ export function AssignmentDetail({
       <ContentColumns layout="paired">
         <Stack>
           <Panel stack>
-            <PanelHeader
-              variant="page"
-              title={assignment.title}
-              description={
-                <ValueGroup>
-                  {subject && <ValueText kind="subject">{subject}</ValueText>}
-                  {group && <ValueText kind="group">{group}</ValueText>}
-                  {!editable && assignment.author_name && (
-                    <ValueText kind="person">{assignment.author_name}</ValueText>
-                  )}
-                </ValueGroup>
-              }
-              actions={
-                <NavigationButton size="default" onClick={() => navigate(onClose)}>
-                  {t("back")}
-                </NavigationButton>
-              }
-            />
+            <ValueGroup>
+              {subject && <ValueText kind="subject">{subject}</ValueText>}
+              {group && <ValueText kind="group">{group}</ValueText>}
+              {!editable && assignment.author_name && (
+                <ValueText kind="person">{assignment.author_name}</ValueText>
+              )}
+            </ValueGroup>
             {tabs.length > 1 && (
               <ViewSwitcher
                 label={assignment.title}

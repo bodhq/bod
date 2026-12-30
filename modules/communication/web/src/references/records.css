@@ -42,7 +42,6 @@
   padding: var(--track-inset);
   border-radius: var(--radius-track);
   background-color: var(--surface-elevated);
-  box-shadow: var(--surface-outline);
   display: flex;
   align-items: center;
   gap: var(--bod-space-2);

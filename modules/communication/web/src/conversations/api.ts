@@ -49,22 +49,26 @@ export function useConversationTitles(enabled: boolean) {
 export function useConversations(q = "", unreadOnly = false) {
   const live = useCommunicationLive();
   const path = conversationsPath;
+  const filters = { scope: "chats", ...(q ? { q } : {}) };
   const list = useCollectionSeries<ConversationView>(
     "communication",
     path,
-    q ? { q } : {},
+    filters,
     !unreadOnly,
     live ? undefined : 15_000,
   );
   const unread = useQuery({
-    queryKey: ["communication", path, { q, unreadOnly: true }],
+    queryKey: ["communication", path, { ...filters, unreadOnly: true }],
     enabled: unreadOnly,
     refetchInterval: live ? false : 15000,
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const all = await collectPages(
         (offset, limit) =>
-          request<ConversationView[]>("GET", path, { signal, query: { q, offset, limit } }),
+          request<ConversationView[]>("GET", path, {
+            signal,
+            query: { ...filters, offset, limit },
+          }),
         signal,
         { pageSize: 100 },
       );
@@ -74,10 +78,10 @@ export function useConversations(q = "", unreadOnly = false) {
   return unreadOnly ? { ...unread, continuation: undefined } : list;
 }
 
-export function useConversationsById(ids: string[]) {
+export function useConversationsById(ids: string[], scope: "all" | "chats" | "channels" = "all") {
   const live = useCommunicationLive();
   return useQuery({
-    queryKey: ["communication", "conversations-by-id", ids],
+    queryKey: ["communication", "conversations-by-id", ids, scope],
     refetchInterval: live ? false : 30000,
     enabled: ids.length > 0,
     staleTime: 30000,
@@ -88,7 +92,7 @@ export function useConversationsById(ids: string[]) {
         const page = await request<ConversationView[]>(
           "GET",
           "/api/v1/communication/conversations",
-          { signal, query: { offset, limit: 100 } },
+          { signal, query: { scope, offset, limit: 100 } },
         );
         for (const item of page) if (missing.delete(item.id)) result.push(item);
         if (page.length < 100) break;

@@ -1,3 +1,16 @@
+.grading-attempt-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bod-space-2);
+}
+
+.grading-attempt-line > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
 .grading-date-cell {
   display: flex;
   align-items: center;

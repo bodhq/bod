@@ -38,6 +38,7 @@ export function AssignmentForm({
   const contentValid = target.complete && !!v.title.trim() && !!v.instructions.trim();
   return (
     <CommandForm
+      presentation="dialog"
       feedback="draft"
       title={t("newAssignment")}
       submitLabel={t("saveDraft")}
@@ -103,6 +104,7 @@ export function AssignmentForm({
             <>
               <p>{t("flow.draftHint")}</p>
               <DetailList
+                layout="rows"
                 items={[
                   { key: "title", label: t("name"), value: v.title || t("flow.missing") },
                   ...target.details,

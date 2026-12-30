@@ -145,11 +145,11 @@
   padding-block-start: var(--bod-space-3);
 }
 
-.communication-message[data-chat="true"]:is([data-own="true"], [data-direct]) {
+.communication-message[data-chat="true"]:is([data-direct], [data-own="true"]) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.communication-message[data-chat="true"]:is([data-own="true"], [data-direct])
+.communication-message[data-chat="true"]:is([data-direct], [data-own="true"])
   .communication-message-avatar {
   display: none;
 }
@@ -161,12 +161,12 @@
   max-inline-size: var(--message-measure);
 }
 
-.communication-message[data-chat="true"][data-own="true"] .communication-message-content {
+.communication-message[data-chat="true"]:is([data-direct], [data-own="true"])[data-own="true"] .communication-message-content {
   margin-inline-start: auto;
   justify-items: end;
 }
 
-.communication-message[data-chat="true"]:is([data-own="true"], [data-direct])
+.communication-message[data-chat="true"]:is([data-direct], [data-own="true"])
   .communication-message-content
   > header {
   padding-inline: var(--bod-space-2);
@@ -261,6 +261,33 @@
   flex-wrap: wrap;
 }
 
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .ui-message-line {
+  flex-direction: row;
+}
+
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .communication-message-identity strong {
+  font-size: var(--bod-type-control);
+}
+
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .communication-message-content {
+  row-gap: var(--track-inset);
+  max-inline-size: 100%;
+}
+
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .ui-message-bubble {
+  max-inline-size: var(--message-measure);
+}
+
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .ui-message-bubble[data-joined-before] {
+  border-start-start-radius: var(--bubble-corner);
+  border-start-end-radius: var(--chat-radius);
+}
+
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .ui-message-bubble[data-joined-after] {
+  border-end-start-radius: var(--bubble-corner);
+  border-end-end-radius: var(--chat-radius);
+}
+
 .communication-message[data-chat="true"] .communication-message-identity {
   gap: var(--track-inset);
   align-items: center;
@@ -276,5 +303,58 @@
     border-radius: var(--radius-control);
     gap: 0;
     background: transparent;
+  }
+}
+
+:is(.communication-message-content, .communication-pending) .ui-message-bubble[data-variant="bubble"] {
+  padding: var(--related-gap) var(--content-gap);
+  --chat-radius: var(--radius-track);
+}
+
+:is(.communication-message-content, .communication-pending) .ui-message-bubble[data-variant="bubble"][data-own="true"] {
+  background: color-mix(in oklab, var(--color-brand-base) 19%, var(--surface-elevated));
+}
+
+.communication-message-content .ui-message-bubble:has(.media-grid) {
+  padding: var(--track-inset);
+}
+
+.communication-message-content .ui-message-bubble:has(.media-grid) .communication-message-text:not(:empty) {
+  padding: var(--bod-space-2);
+}
+
+.communication-message-content .media-grid > li:not(:has(.media-tile > img)) {
+  background: var(--surface-elevated);
+}
+
+/* Velikost podle počtu celých emoji, bez skoku na hranici panelu. */
+.communication-thread .ui-message-bubble[data-variant="emoji"] {
+  font-size: clamp(var(--bod-type-section), 8cqi, var(--bod-type-page));
+  overflow-wrap: anywhere;
+}
+
+.communication-thread .ui-message-bubble[data-emoji-count="1"] {
+  font-size: calc(2 * var(--bod-type-title));
+}
+
+.communication-thread .ui-message-bubble[data-full-width][data-variant="bubble"] {
+  max-inline-size: min(100%, 28rem);
+}
+
+.communication-thread .media-grid > li {
+  max-inline-size: 100%;
+}
+
+.communication-thread .media-grid.ui-content-columns[data-layout="paired"]:has(> li:nth-child(3)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  :root:not([data-reduce-motion="true"]) .communication-message-tools {
+    transition: opacity var(--bod-motion-fast), translate var(--bod-motion-fast) var(--bod-easing-enter);
+  }
+
+  :root:not([data-reduce-motion="true"]) .communication-message:not(:hover, :focus-within, :has([aria-expanded="true"], [aria-busy="true"])) .communication-message-tools {
+    translate: 0 var(--bod-space-1);
   }
 }

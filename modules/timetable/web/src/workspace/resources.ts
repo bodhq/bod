@@ -688,6 +688,7 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "lesson_occurrences",
+    canDelete: () => false,
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.lessonOccurrences");

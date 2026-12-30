@@ -74,7 +74,7 @@ export function PeopleDirectory({
       {
         ...person,
         username: detail,
-        detail,
+        detail: detail === person.name ? undefined : detail,
         conversation,
         avatarUrl: person.avatar_url ?? participant?.avatar_url ?? account?.avatar,
       },

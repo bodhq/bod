@@ -6,7 +6,6 @@ import {
   PanelHeader,
   Skeleton,
   usePermissions,
-  useQueryValue,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
@@ -32,10 +31,9 @@ export function AssignmentBoardPlaceholder() {
 
 export function AssignmentsLoadingView() {
   const { t } = useTranslation("assignments");
-  const [selected] = useQueryValue("assignment");
   const canWrite = usePermissions()("assignments.write");
   const { area, items, setArea } = useAssignmentNavigation();
-  const board = area === "assignments" && !selected;
+  const board = area === "assignments";
   return (
     <ModuleLayout
       title={t("activity.workspaceTitle")}

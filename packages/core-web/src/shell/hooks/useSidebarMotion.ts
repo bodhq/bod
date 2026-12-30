@@ -1,24 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { motionDuration, motionReduced, respectMotionPreference } from "../../ui/motion";
-
-// kriticky tlumena pruzina bez odskoku, poloha 0 je sbaleny panel
-const samples = 36;
-
-function spring(position: number, velocity: number, target: number, duration: number) {
-  const frequency = 9000 / duration;
-  const distance = position - target;
-  const slope = velocity + frequency * distance;
-  return (time: number) => {
-    if (time >= duration) return { position: target, velocity: 0 };
-    const seconds = time / 1000;
-    const decay = Math.exp(-frequency * seconds);
-    return {
-      position: target + (distance + slope * seconds) * decay,
-      velocity: (velocity - frequency * slope * seconds) * decay,
-    };
-  };
-}
+import { samples, spring } from "../../ui/panel-motion";
 
 export function useSidebarMotion(collapsed: boolean, desktop: boolean) {
   const frame = useRef<HTMLDivElement>(null);

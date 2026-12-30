@@ -24,7 +24,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { AtSign, Send, Smile, X } from "lucide-react";
+import { AtSign, Paperclip, Send, Smile, X } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
@@ -410,6 +410,26 @@ export function Composer({
             onPhotos={() => browse(mediaImageAccept)}
           />
         )}
+        {enabled && canUpload && (
+          <NavigationButton
+            className="communication-attach"
+            aria-label={t("attachFiles")}
+            title={t("attachFiles")}
+            onClick={() => browse()}
+          >
+            <Paperclip size={18} />
+          </NavigationButton>
+        )}
+        {enabled && people.size > 0 && (
+          <NavigationButton
+            className="communication-mention"
+            aria-label={t("chat.mentions")}
+            title={t("chat.mentions")}
+            onClick={startMention}
+          >
+            <AtSign size={18} />
+          </NavigationButton>
+        )}
         <div className="communication-editor ui-composer-field">
           <form
             id={formId}
@@ -542,6 +562,7 @@ export function Composer({
           >
             {(close) => (
               <EmojiPicker
+                autoFocus={!touch}
                 onSelect={(emoji) => {
                   close();
                   insert(emoji);

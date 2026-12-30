@@ -1,6 +1,18 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  myThreads: "Moje vlákna",
+  myFollowing: "Sledovaná",
+  noThreads: "V tomto výběru nejsou žádná vlákna",
+  threadChat: "Vlákno v chatu",
+  succession: "Předání týmů",
+  departing: "Odcházející vlastník",
+  coveredTeams: "Žádný tým nezůstane bez vlastníka",
+  noSuccessor: "Tým nemá vhodného nástupce. Nejprve přidejte člena.",
+  nextOwner: "Nový vlastník",
+  transferTo: "Předat tým uživateli {{name}}",
+  pendingFirst: "Nejdřív čekající",
+  byPage: "Po stránkách",
   drafts: "Koncepty",
   draftsEmpty: "Žádné rozepsané zprávy",
   draftsHint: "Dokud máte Zprávy otevřené, najdete tu rozepsané chaty i odpovědi ve vláknech.",
@@ -56,6 +68,18 @@ export const cs = {
 } as const;
 
 export const en = {
+  myThreads: "My threads",
+  myFollowing: "Following",
+  noThreads: "No matching threads",
+  threadChat: "Chat thread",
+  succession: "Team succession",
+  departing: "Departing owner",
+  coveredTeams: "All teams have another owner",
+  noSuccessor: "No eligible successor. Add a team member first.",
+  nextOwner: "New owner",
+  transferTo: "Transfer team to {{name}}",
+  pendingFirst: "Pending first",
+  byPage: "By page",
   drafts: "Drafts",
   draftsEmpty: "No drafts",
   draftsHint: "Unsent messages and thread replies appear here while you keep Messages open.",

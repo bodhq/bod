@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 
 declare module "@bod/core" {
   interface ModuleExtensions {
+    "assignments.grade-detail": ComponentType<{ id: string; onClose: () => void }>;
     "assignments.attempt-grading": ComponentType<AttemptGradingProps>;
   }
 }

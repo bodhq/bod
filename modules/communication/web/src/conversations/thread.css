@@ -6,8 +6,8 @@
   min-width: 0;
   overflow: hidden;
   container: thread / inline-size;
-  --reading-width: 54rem;
-  --message-measure: min(100%, 38rem);
+  --reading-width: 64rem;
+  --message-measure: min(100%, 42rem);
 }
 
 /* zpravy, hlavicka i psani maji spolecnou osu na sirokych displejich */
@@ -46,13 +46,20 @@
 }
 
 .communication-heading-avatar {
-  display: flex;
-  align-items: center;
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  background: var(--chat-received, var(--surface-elevated));
 }
 
 .communication-discussion-title {
   display: grid;
   min-width: 0;
+  gap: var(--bod-space-1);
   line-height: var(--leading-title);
 }
 
@@ -60,6 +67,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: var(--bod-type-medium);
+  letter-spacing: normal;
   font-size: var(--bod-type-caption);
   color: var(--color-text-secondary);
 }
@@ -132,6 +141,7 @@
   max-inline-size: calc(var(--reading-width) - 2 * (var(--workspace-inset) - var(--message-inset)));
   min-width: 0;
   min-height: 100%;
+  justify-content: safe flex-end;
   display: flex;
   flex-direction: column;
 }
@@ -143,7 +153,7 @@
 
 .communication-message-placeholder > .ui-skeleton[data-variant="control"] {
   width: 100%;
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-track);
 }
 
 :is(
@@ -152,13 +162,6 @@
 ) {
   width: min(48%, 18rem);
   margin-inline-start: auto;
-}
-
-.communication-skeleton-messages,
-.communication-timeline[data-context="false"]:not([data-discussion])
-  .communication-history
-  > :first-child {
-  margin-block-start: auto;
 }
 
 .communication-timeline[data-discussion] .communication-messages > li:first-child:not(:only-child) {
@@ -227,9 +230,19 @@
   align-items: center;
   justify-content: center;
   color: var(--color-text-secondary);
-  margin-block: var(--bod-space-2);
+  margin-block: var(--bod-space-3);
+  gap: var(--group-gap);
   font-size: var(--bod-type-caption);
   font-weight: var(--bod-type-medium);
+}
+
+.communication-day::before,
+.communication-day::after {
+  content: "";
+  flex: 1;
+  max-inline-size: 5rem;
+  block-size: 1px;
+  background: var(--theme-border-subtle);
 }
 
 .communication-unread {
@@ -239,4 +252,25 @@
 .communication-unread::before,
 .communication-unread::after {
   background: currentColor;
+}
+
+
+@container master-detail (width > 56rem) {
+  .communication-thread-layout > .communication-thread > .ui-workspace-header {
+    min-block-size: calc(var(--control-size) + 2 * var(--track-inset));
+    padding: var(--track-inset);
+    background: var(--surface-elevated);
+    box-shadow: var(--surface-outline);
+    border-radius: var(--radius-track);
+    border: 0;
+  }
+
+  .communication-thread-layout > .communication-thread > .communication-body > .communication-composer {
+    padding-inline: 0;
+    padding-block-end: 0;
+  }
+
+  .communication-thread-layout > .communication-thread .communication-stream {
+    padding-inline: 0;
+  }
 }

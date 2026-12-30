@@ -2,6 +2,7 @@ import { navigationTitle, useAuthUser, usePermissions, useTranslation } from "@b
 import { useContext } from "react";
 
 import { ModuleCatalog } from "../../catalog";
+import { defaultWidgets, widgetCatalog } from "../widgets/catalog";
 import { useOverviewPreferences } from "./useOverviewPreferences";
 
 export type OverviewModel = ReturnType<typeof useOverview>;
@@ -64,6 +65,15 @@ export function useOverview() {
       id: module.id,
       title: navigationTitle(module.navigation, personal),
     }));
+  const catalog = widgetCatalog(
+    can,
+    links.map((item) => item.id),
+    personal,
+    role === "parent",
+  );
+  const widgets = (preferences.values.widgets ?? defaultWidgets(catalog, personal, teacher)).filter(
+    (item) => catalog.includes(item.id),
+  );
   const pinned = pins.flatMap((id) => links.filter((item) => item.id === id));
   const split =
     available.some(
@@ -95,6 +105,8 @@ export function useOverview() {
             ? "tasks"
             : "agendas";
   return {
+    catalog,
+    widgets,
     split,
     preferences,
     available,

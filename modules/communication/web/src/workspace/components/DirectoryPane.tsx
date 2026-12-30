@@ -8,12 +8,13 @@ import {
   PanelHeader,
   useTranslation,
 } from "@bod/core";
-import { Search } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 // pro hlavni seznam chatu a tymu. hledani ve zpravach otevira samostatny detail.
 export function DirectoryPane({
   title,
   actions,
+  filters,
   label,
   placeholder,
   query,
@@ -26,6 +27,7 @@ export function DirectoryPane({
 }: {
   title: ReactNode;
   actions: ReactNode;
+  filters?: ReactNode;
   label: string;
   placeholder: string;
   query: string;
@@ -76,18 +78,18 @@ export function DirectoryPane({
               }
             }}
           />
-          {onSearch && term && (
+          {onSearch && (
             <NavigationButton
-              size="default"
+              title={t("workspace.searchAll")}
               data-pane-trigger=""
               aria-label={t("searchMessages")}
               onClick={() => onSearch(term)}
             >
-              <Search size={16} />
-              {t("workspace.searchAll")}
+              <ArrowRight size={18} />
             </NavigationButton>
           )}
         </form>
+        {filters}
         <div className="communication-conversations" ref={list}>
           {children}
         </div>

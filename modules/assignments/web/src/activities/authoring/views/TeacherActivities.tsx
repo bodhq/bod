@@ -7,7 +7,6 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  NavigationButton,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -18,6 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { AssignmentDialog } from "../../../workspace/views/AssignmentDialog";
 import { activityQueries } from "../../api";
 import { ActivityLibrary } from "../../views/ActivityLibrary";
 import { ActivityBuilder } from "./ActivityBuilder";
@@ -30,51 +30,44 @@ export function TeacherActivities({ onLive }: { onLive: (id: string) => void }) 
   const [status, setStatus] = useState<"draft" | "published" | "all">("all");
   const [archived, setArchived] = useState(false);
   const [school, setSchool] = useState(false);
+  const canCreate = can("activities.write");
   const manager = can("activities.manage");
-  const catalog = useQuery({
-    ...activityQueries.catalog(
-      !manager || !school,
-      archived,
-      status === "all" ? undefined : status,
-    ),
-    enabled: !selected,
-  });
+  const catalog = useQuery(
+    activityQueries.catalog(!manager || !school, archived, status === "all" ? undefined : status),
+  );
   const detail = useQuery(activityQueries.teacher(selected === "new" ? "" : selected));
-  const saved = (activity: ActivityRead) => select(activity.id);
+  const saved = (activity: ActivityRead) =>
+    select(activity.id, {}, { replace: selected === "new" });
   const close = () => select("");
-  if (selected === "new") return <ActivityBuilder onClose={close} onSaved={saved} />;
-  if (selected) {
-    if (detail.data && !detail.error)
-      return (
-        <ActivityDetail
-          key={detail.data.id}
-          activity={detail.data}
-          onChanged={saved}
-          onClose={close}
-          onLive={onLive}
-        />
-      );
-    return (
-      <Panel stack>
-        <div className="page-actions">
-          <NavigationButton size="default" onClick={close}>
-            {t("back")}
-          </NavigationButton>
-        </div>
-        {detail.error ? (
-          <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
-        ) : (
-          <LoadingState layout="detail" />
-        )}
-      </Panel>
-    );
-  }
   return (
     <Panel stack>
+      {selected === "new" && canCreate ? (
+        <ActivityBuilder onClose={close} onSaved={saved} />
+      ) : selected && selected !== "new" ? (
+        <AssignmentDialog wide title={detail.data?.title || t("author.title")} onClose={close}>
+          {detail.error ? (
+            <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
+          ) : detail.data ? (
+            <ActivityDetail
+              key={detail.data.id}
+              activity={detail.data}
+              onChanged={saved}
+              onClose={close}
+              onLive={onLive}
+            />
+          ) : (
+            <LoadingState layout="detail" />
+          )}
+        </AssignmentDialog>
+      ) : null}
       <PanelHeader
         variant="page"
         title={t("author.title")}
-        actions={<CreateButton onClick={() => select("new")}>{t("author.create")}</CreateButton>}
+        actions={
+          canCreate && (
+            <CreateButton onClick={() => select("new")}>{t("author.create")}</CreateButton>
+          )
+        }
       />
       <PanelToolbar>
         <ChoiceGroup<"all" | "draft" | "published">

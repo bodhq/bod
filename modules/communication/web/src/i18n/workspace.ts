@@ -1,11 +1,14 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
-  "workspace.contextSection": "Podrobnosti konverzace, {{name}}",
-  "chat.filterName": "Filtr konverzací, {{name}}",
+  "chat.startTitle": "Komu chcete napsat?",
+  "chat.startHint": "Vyberte konverzaci vlevo nebo najděte někoho ve školním adresáři.",
+  "chat.filterName": "Filtr konverzací",
   "chat.showDirectory": "Zobrazit seznam",
   "chat.hideDirectory": "Skrýt seznam",
-  "chat.startNote": "Vyberte konverzaci nebo začněte novou zprávu.",
+  "chat.tab": "Chaty",
+  "chat.allChats": "Všechny",
+  "chat.savedTab": "Uložené",
   "chat.backToSaved": "Zpět k uloženým",
   "chat.savedFind": "Hledat zprávu, chat nebo záznam",
   "chat.openRecord": "Otevřít záznam {{name}}",
@@ -111,11 +114,14 @@ export const cs = {
 } as const;
 
 export const en = {
-  "workspace.contextSection": "Conversation details, {{name}}",
-  "chat.filterName": "Filter conversations, {{name}}",
+  "chat.filterName": "Filter conversations",
   "chat.showDirectory": "Show list",
   "chat.hideDirectory": "Hide list",
-  "chat.startNote": "Choose a conversation or start a new message.",
+  "chat.startTitle": "Who would you like to message?",
+  "chat.startHint": "Select a conversation on the left or find someone in the school directory.",
+  "chat.tab": "Chats",
+  "chat.allChats": "All",
+  "chat.savedTab": "Saved",
   "chat.backToSaved": "Back to saved",
   "chat.savedFind": "Find a message, chat or record",
   "chat.openRecord": "Open record {{name}}",

@@ -1,6 +1,14 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  movePreview: "Dopad změny času",
+  moveLessons: "Dotčené hodiny výuky: {{total}}",
+  moveNoTeaching: "Dopad na výuku nemůžete ověřit.",
+  movePartial: "Pro část skupin chybí rozvrh.",
+  moveBlocked: "Změny výuky nelze potvrdit.",
+  moveNoRooms: "Rezervace nemůžete ověřit.",
+  moveReservations: "Navázané rezervace: {{total}}",
+  moveConflict: "Některé rezervace nelze přesunout. Zkontrolujte jejich termín.",
   "planner.overview": "Přehled",
   "planner.checkInputs": "Nejdřív zkontrolujte podklady",
   "planner.openOverview": "Přejít na přehled podkladů",
@@ -187,6 +195,14 @@ export const cs = {
 } as const;
 
 export const en = {
+  movePreview: "Impact of the time change",
+  moveLessons: "Affected lessons: {{total}}",
+  moveNoTeaching: "You cannot check teaching impact.",
+  movePartial: "Some groups have no timetable.",
+  moveBlocked: "Teaching changes cannot be confirmed.",
+  moveNoRooms: "You cannot check reservations.",
+  moveReservations: "Linked reservations: {{total}}",
+  moveConflict: "Some reservations cannot be moved. Check their times.",
   "planner.overview": "Overview",
   "planner.checkInputs": "Check the inputs first",
   "planner.openOverview": "Go to preparation overview",

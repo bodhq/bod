@@ -4,6 +4,7 @@ import type { useChannelDirectory } from "../api";
 import {
   ActionDropdown,
   Avatar,
+  Button,
   ClearFiltersButton,
   CountIndicator,
   CreateButton,
@@ -30,13 +31,10 @@ import {
   Users,
 } from "lucide-react";
 
-import {
-  ConversationPreview,
-  ConversationTime,
-} from "../../conversations/components/ConversationRow";
 import { DirectoryPane } from "../../workspace/components/DirectoryPane";
 import { ConversationPlaceholders } from "../../workspace/views/CommunicationLoadingView";
 import { useTeamNavigation } from "../hooks/useTeamNavigation";
+import { TeamSuccession } from "./TeamSuccession";
 
 interface TeamNavigation {
   directory: ReturnType<typeof useChannelDirectory>;
@@ -76,15 +74,19 @@ export function TeamSidebar({
       ready={query.trim() === term}
       list={container}
       actions={
-        <NavigationButton
-          data-pane-trigger=""
-          aria-label={t("newTeam")}
-          title={t("newTeam")}
-          aria-pressed={teamId === "new"}
-          onClick={() => navigate("new")}
-        >
-          <Plus size={18} />
-        </NavigationButton>
+        <>
+          <TeamSuccession />
+          <Button
+            size="icon"
+            data-pane-trigger=""
+            aria-label={t("newTeam")}
+            title={t("newTeam")}
+            aria-pressed={teamId === "new"}
+            onClick={() => navigate("new")}
+          >
+            <Plus size={18} />
+          </Button>
+        </>
       }
     >
       {directory.error && <ErrorState error={directory.error} onRetry={directory.retry} />}
@@ -273,14 +275,6 @@ function TeamGroup({
                           {channel.name}
                         </span>
                       </Tooltip>
-                      {conversation && (
-                        <span className="communication-last">
-                          <ConversationPreview conversation={conversation} channel />
-                          {conversation.last_message && (
-                            <ConversationTime conversation={conversation} />
-                          )}
-                        </span>
-                      )}
                     </span>
                     <CountIndicator count={unread} label={t("unread", { count: unread })} />
                   </SelectionButton>

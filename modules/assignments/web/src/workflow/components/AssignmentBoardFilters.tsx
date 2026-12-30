@@ -63,7 +63,7 @@ export function AssignmentBoardFilters({
       )}
       <ChoiceGroup
         disabled={!model}
-        layout={teacher ? "grid" : "scroll"}
+        layout="grid"
         variant="filter"
         label={t("filterLabel")}
         value={model?.filter ?? filter}
@@ -74,11 +74,13 @@ export function AssignmentBoardFilters({
           { value: "past", label: t("past") },
           ...(teacher
             ? [{ value: "drafts", label: t("drafts") }]
-            : [
-                { value: "todo", label: t("board.todo") },
-                { value: "returned", label: t("board.state.returned") },
-                { value: "reviewed", label: t("feedback") },
-              ]),
+            : model && !model.personal
+              ? []
+              : [
+                  { value: "todo", label: t("board.todo") },
+                  { value: "returned", label: t("board.state.returned") },
+                  { value: "reviewed", label: t("feedback") },
+                ]),
         ]}
       />
     </FormGrid>

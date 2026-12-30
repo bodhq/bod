@@ -13,6 +13,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
+import { AssignmentDialog } from "../../../workspace/views/AssignmentDialog";
 import { useActivityActions } from "../../api";
 import { LiveStudent } from "../components/LiveStudent";
 
@@ -29,9 +30,17 @@ export function LiveWorkspace() {
         <EmptyState title={t("activity.respondRequired")} />
       </Panel>
     );
-  if (id && joined === id) return <LiveStudent key={id} id={id} onClose={() => select("")} />;
+  const leave = () => {
+    setJoined("");
+    select("");
+  };
   return (
     <div className="live-join">
+      {id && joined === id && (
+        <AssignmentDialog wide title={t("activity.live")} onClose={leave}>
+          <LiveStudent key={id} id={id} onClose={leave} />
+        </AssignmentDialog>
+      )}
       <GlassBand />
       <CommandForm
         feedback={false}

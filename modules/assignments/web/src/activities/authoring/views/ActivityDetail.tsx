@@ -8,7 +8,6 @@ import {
   DetailSection,
   ErrorState,
   LoadingState,
-  NavigationButton,
   Panel,
   PanelHeader,
   RecordAttachments,
@@ -97,18 +96,13 @@ export function ActivityDetail({
     <Stack>
       <Panel stack>
         <PanelHeader
-          variant="page"
-          title={activity.title}
-          description={[
+          title={[
             group_name,
             subject_name,
             activity.archived_at ? t("author.archived") : t(activity.status),
           ].join(", ")}
           actions={
             <>
-              <NavigationButton size="default" onClick={onClose}>
-                {t("back")}
-              </NavigationButton>
               {capabilities.can_edit && (
                 <Button variant="secondary" onClick={() => edit("revise")}>
                   {t("author.edit")}

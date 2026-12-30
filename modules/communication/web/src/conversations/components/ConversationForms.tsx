@@ -72,7 +72,7 @@ export function ConversationForm({
           <BackButton
             iconOnly
             label={t(mode === "group" ? "chat.friends" : "backToConversations")}
-            onClick={mode === "group" ? () => setMode("direct") : onClose}
+            onClick={mode === "group" ? () => setMode("direct") : () => onClose()}
           />
         }
       />

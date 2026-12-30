@@ -74,20 +74,14 @@ export function SubmissionDetail({
     <Stack>
       <Panel>
         <PanelHeader
-          variant="page"
           title={studentName || t("board.studentWork")}
-          description={assignmentTitle}
           actions={
             <>
               <NavigationButton size="default" disabled={grading} onClick={() => navigate(onClose)}>
                 {t("back")}
               </NavigationButton>
               {next && (
-                <Button
-                  variant={editing ? "secondary" : "primary"}
-                  disabled={grading}
-                  onClick={() => navigate(next)}
-                >
+                <Button variant="secondary" disabled={grading} onClick={() => navigate(next)}>
                   {t("board.next")}
                 </Button>
               )}
@@ -121,11 +115,14 @@ export function SubmissionDetail({
         />
         <Stack>
           {editing ? (
-            <FeedbackForm
-              submission={submission}
-              returnable={returnable}
-              onClose={() => edit(false)}
-            />
+            <Panel stack>
+              <PanelHeader title={t("board.feedbackFor", { number: submission.attempt })} />
+              <FeedbackForm
+                submission={submission}
+                returnable={returnable}
+                onClose={() => edit(false)}
+              />
+            </Panel>
           ) : (
             <Panel stack>
               <PanelHeader title={t("board.feedbackFor", { number: submission.attempt })} />
@@ -216,6 +213,7 @@ function FeedbackForm({
   const [expectedRevision] = useState(submission.revision);
   return (
     <CommandForm
+      presentation="inline"
       feedback={false}
       recoverable
       title={t("board.feedbackFor", { number: submission.attempt })}
@@ -249,8 +247,8 @@ function FeedbackForm({
       )}
       {returning && <p>{t("workflow.returnHint")}</p>}
       <Textarea
-        rows={5}
-        aria-label={t("feedback")}
+        rows={4}
+        label={t("board.visibleComment")}
         placeholder={t(returning ? "board.revision" : "board.comment")}
         value={feedback}
         onChange={(event) => setFeedback(event.target.value)}

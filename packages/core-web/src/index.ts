@@ -91,7 +91,11 @@ export {
 export { RecordCatalogProvider, useRecordCatalog } from "./records/catalog";
 export { CommandDialog } from "./records/components/CommandDialog";
 export { CommandForm } from "./records/components/CommandForm";
-export { FormNavigation, useFormNavigation } from "./records/components/FormNavigation";
+export {
+  FormNavigation,
+  useFormNavigation,
+  useFormState,
+} from "./records/components/FormNavigation";
 export { RecordDialog } from "./records/components/RecordDialog";
 export { RecordPicker } from "./records/components/RecordPicker";
 export {
@@ -288,3 +292,4 @@ export { clampPageOffset, Pagination, pageIndex } from "./ui/navigation/Paginati
 export { SubNavigation } from "./ui/navigation/SubNavigation";
 export { canPrefetch, useLinkIntent } from "./ui/navigation/useLinkIntent";
 export { ActionDropdown, ActionMenu, CopyMenuAction, MenuAction } from "./ui/overlays/ActionMenu";
+export { type PanelTrack, usePanelMotion } from "./ui/panel-motion";

@@ -7,7 +7,6 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
-  NavigationLink,
   Panel,
   PanelHeader,
   ProgressMeter,
@@ -18,6 +17,7 @@ import {
   ValueGroup,
 } from "@bod/core";
 
+import { AssignmentGradeButton } from "../../../workspace/views/AssignmentGradeButton";
 import { activityQueries } from "../../api";
 
 export function ActivityResults({
@@ -60,11 +60,9 @@ export function ActivityResults({
                     title={name || t("author.unknownStudent")}
                     actions={
                       row.grade_id ? (
-                        <NavigationLink
-                          href={`/app/grading?grade=${encodeURIComponent(row.grade_id)}`}
-                        >
+                        <AssignmentGradeButton id={row.grade_id}>
                           {t("author.openGrade")}
-                        </NavigationLink>
+                        </AssignmentGradeButton>
                       ) : (
                         can("grading.write") &&
                         (row.grade_proposal_id || row.can_create_grade_proposal) && (

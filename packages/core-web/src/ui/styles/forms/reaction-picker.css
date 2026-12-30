@@ -35,7 +35,7 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline-end: calc(var(--bod-layout-touch) + var(--menu-inset));
     justify-content: safe center;
-    gap: var(--menu-inset);
+    gap: clamp(0px, 100vw - 21rem, var(--menu-inset));
   }
 
   .ui-reaction-chooser[data-expanded="true"] > .ui-reaction-picker {
@@ -98,12 +98,14 @@
   }
 
   .ui-emoji-picker {
+    --emoji-cell: max(var(--bod-layout-touch), 2rem);
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--menu-inset);
     min-width: 0;
     width: 100%;
-    height: min(24rem, calc(100dvh - 5rem));
+    height: min(24rem, calc(100dvh - 5rem), max(9rem, var(--popup-available, 100dvh) - 2 * var(--menu-inset)));
     padding: var(--menu-inset);
   }
 
@@ -121,12 +123,20 @@
     overscroll-behavior: contain;
   }
 
+  .ui-emoji-measure {
+    position: absolute;
+    visibility: hidden;
+    width: var(--emoji-cell);
+    pointer-events: none;
+  }
+
   .ui-emoji-option {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: max(var(--bod-layout-touch), 2rem);
-    height: max(var(--bod-layout-touch), 2rem);
+    flex: 0 0 calc(100% / var(--frimousse-list-columns));
+    min-width: 0;
+    height: var(--emoji-cell);
     padding: 0;
     border: calc(var(--bod-space-1) / 2) solid transparent;
     border-radius: var(--radius-control);

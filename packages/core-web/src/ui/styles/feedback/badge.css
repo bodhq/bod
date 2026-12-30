@@ -19,6 +19,14 @@
       transform var(--bod-motion-control) var(--bod-easing-settle);
   }
 
+  .ui-count-indicator[data-compact] {
+    font-size: min(var(--bod-type-caption), calc(var(--bod-layout-touch) / 3));
+    min-inline-size: 1.4em;
+    min-block-size: 1.4em;
+    padding-inline: 0.25em;
+    pointer-events: none;
+  }
+
   .ui-count-indicator[data-muted="true"] {
     color: var(--color-text-secondary);
     background: var(--theme-surface-hover);

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Skeleton } from "@bod/core";
+import { NavigationButton, Skeleton, ValueGroup, ValueText } from "@bod/core";
 
 import { Deadline } from "./Deadline";
 
@@ -13,6 +13,8 @@ type AssignmentRowProps =
       overdue?: boolean;
       title: string;
       byline: string;
+      group?: string | null;
+      onOpen: () => void;
       children: ReactNode;
       actions: ReactNode;
     };
@@ -33,8 +35,22 @@ export function AssignmentRow(props: AssignmentRowProps) {
           </>
         ) : (
           <>
-            <h4 className="ui-item-title">{props.title}</h4>
-            <p className="assignment-byline">{props.byline}</p>
+            <h4 className="ui-item-title">
+              <NavigationButton
+                size="default"
+                className="assignment-title"
+                aria-haspopup="dialog"
+                onClick={props.onOpen}
+              >
+                {props.group && <ValueText kind="group">{props.group}</ValueText>}
+                <span>{props.title}</span>
+              </NavigationButton>
+            </h4>
+            {props.byline && (
+              <ValueGroup>
+                <ValueText>{props.byline}</ValueText>
+              </ValueGroup>
+            )}
             {props.children}
           </>
         )}

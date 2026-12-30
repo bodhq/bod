@@ -1,4 +1,5 @@
 import { addDays, dateLabel, localInstant, today, useTranslation } from "@bod/core";
+import { Clock3 } from "lucide-react";
 
 // pro termin ukolu, upravu data proved samostatnym polem.
 export function Deadline({ due, overdue = false }: { due: string; overdue?: boolean }) {
@@ -17,7 +18,10 @@ export function Deadline({ due, overdue = false }: { due: string; overdue?: bool
               ? dateLabel(day)
               : dateLabel(due)}
       </strong>
-      <span>{time}</span>
+      <span className="assignment-time">
+        <Clock3 size={14} aria-hidden="true" />
+        {time}
+      </span>
     </time>
   );
 }

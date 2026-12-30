@@ -105,9 +105,19 @@ function DraftRow({
   const delivery = useOutbox().pending[draftId];
   const value = delivery?.draft ?? (draft === emptyDraft && deferred ? deferred : draft);
   return (
-    <li>
-      <SelectionButton data-pane-trigger="" variant="list" selected={selected} onClick={resume}>
-        {thread ? <MessageSquareText size={17} /> : <PencilLine size={17} />}
+    <li data-chat-row="">
+      <SelectionButton
+        contentClassName="communication-conversation"
+        data-pane-trigger=""
+        variant="list"
+        selected={selected}
+        onClick={resume}
+      >
+        <span className="communication-row-identity">
+          <span className="communication-group-icon">
+            {thread ? <MessageSquareText size={18} /> : <PencilLine size={18} />}
+          </span>
+        </span>
         <span className="communication-conversation-copy">
           <span className="communication-conversation-heading">
             <strong>{title}</strong>

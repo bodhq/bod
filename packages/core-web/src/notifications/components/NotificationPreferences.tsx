@@ -1,6 +1,7 @@
 import type { PreferenceWrite } from "@bod/api-client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell, MonitorSmartphone } from "lucide-react";
 import { useState } from "react";
 
 import { usePermissions } from "../../auth/hooks/usePermissions";
@@ -91,7 +92,18 @@ export function NotificationPreferences() {
     ),
   }));
   const deviceLabel = t("notifications.devices");
-  const options = [...categories, { value: "devices", label: deviceLabel }];
+  const options = [
+    ...categories.map(({ label, value, description }) => {
+      const Icon = presentation?.icon?.(value) ?? Bell;
+      return { label, value, description, icon: <Icon size={18} aria-hidden="true" /> };
+    }),
+    {
+      value: "devices",
+      label: deviceLabel,
+      description: t("notifications.deviceHint"),
+      icon: <MonitorSmartphone size={18} aria-hidden="true" />,
+    },
+  ];
   const active = options.some((item) => item.value === selected)
     ? selected
     : (categories[0]?.value ?? "devices");
@@ -152,7 +164,14 @@ export function NotificationPreferences() {
           />
         }
       >
-        {content}
+        <div className="inbox-options ui-stack" data-compact="true" key={term ? "search" : active}>
+          {!preferences.isPending && !preferences.isError && (
+            <p className="field-description">
+              {t(canEdit ? "notifications.preferenceHint" : "notifications.preferencesReadOnly")}
+            </p>
+          )}
+          {content}
+        </div>
       </SettingsBrowser>
     </Panel>
   );

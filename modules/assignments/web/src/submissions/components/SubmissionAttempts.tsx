@@ -63,11 +63,11 @@ export function SubmissionAttempts({
       : rows[0]
     : undefined;
   const Grading = useExtension("assignments.attempt-grading");
-  const gradeLink = useExtension("records.link.student_grades");
+  const GradeDetail = useExtension("assignments.grade-detail");
   const editor = !family && editable && Grading && (can("grading.write") || can("grading.manage"));
   const reader =
     family &&
-    gradeLink &&
+    GradeDetail &&
     can("grading.read") &&
     (can("assignments.read") || can("assignments.submit"));
   const access = editor ? "editor" : reader ? "reader" : null;
@@ -145,13 +145,9 @@ export function SubmissionAttempts({
           {links.isSuccess &&
             links.data &&
             access === "reader" &&
-            gradeLink &&
+            GradeDetail &&
             !links.isFetching && (
-              <PublishedAttemptGrades
-                number={attempt.number}
-                ids={links.data.grade_ids}
-                link={gradeLink}
-              />
+              <PublishedAttemptGrades number={attempt.number} ids={links.data.grade_ids} />
             )}
           {links.isSuccess && links.data && access === "editor" && Grading ? (
             <Grading

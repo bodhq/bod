@@ -1,9 +1,11 @@
 import type { useInbox } from "../hooks/useInbox";
 
-import { Bell, Check, CheckCheck } from "lucide-react";
+import { Bell, Check, CheckCheck, ShieldCheck } from "lucide-react";
 
 import { useTranslation } from "../../i18n/runtime";
-import { dateLabel, schoolDay } from "../../time/school";
+import { useExtension } from "../../modules/extensions";
+import { addDays, dateLabel, schoolDay, today } from "../../time/school";
+import { Badge } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { Stack } from "../../ui/layout/Flow";
@@ -15,6 +17,22 @@ import "./inbox.css";
 import { NotificationMeta } from "./NotificationMeta";
 
 type Inbox = ReturnType<typeof useInbox>;
+
+export function InboxDay({ day }: { day: string }) {
+  const { t } = useTranslation();
+  const now = today();
+  return (
+    <h2 className="ui-eyebrow">
+      <time dateTime={day}>
+        {day === now
+          ? t("time.today")
+          : day === addDays(now, -1)
+            ? t("notifications.yesterday")
+            : dateLabel(day)}
+      </time>
+    </h2>
+  );
+}
 
 export function InboxPending() {
   return (
@@ -51,6 +69,7 @@ export function NotificationFeed({
   empty: string;
 }) {
   const { t } = useTranslation();
+  const presentation = useExtension("notifications.presentation");
   const { inbox, read, markRead, href, title } = model;
   if (inbox.isPending) return <InboxPending />;
   if (inbox.isError) return <ErrorState error={inbox.error} onRetry={inbox.refetch} />;
@@ -64,11 +83,26 @@ export function NotificationFeed({
           const name = title(item);
           const previous = items[index - 1];
           const day = schoolDay(item.created_at);
+          const security = item.source_type === "account_security";
+          const Icon = security ? ShieldCheck : (presentation?.icon?.(item.event_type) ?? Bell);
+          const group = security
+            ? t("notifications.security")
+            : presentation?.group?.(item.event_type);
           const body = (
             <>
+              <span className="inbox-icon">
+                <Icon size={18} aria-hidden="true" />
+              </span>
               <span className="inbox-copy">
-                <strong>{name}</strong>
-                <NotificationMeta item={item} grouped={!close} />
+                <span className="inbox-title">
+                  <strong>{name}</strong>
+                  {!item.read_at && (
+                    <Badge kind="status" tone="info" variant={close ? "plain" : "soft"}>
+                      {t("notifications.unread")}
+                    </Badge>
+                  )}
+                </span>
+                <NotificationMeta group={group} item={item} grouped={!close} />
               </span>
               {link && <ForwardIndicator />}
             </>
@@ -76,7 +110,7 @@ export function NotificationFeed({
           return (
             <li key={item.id}>
               {!close && (!previous || schoolDay(previous.created_at) !== day) && (
-                <h3 className="ui-eyebrow">{dateLabel(day)}</h3>
+                <InboxDay day={day} />
               )}
               <div className="inbox-entry" data-unread={!item.read_at || undefined}>
                 {link ? (

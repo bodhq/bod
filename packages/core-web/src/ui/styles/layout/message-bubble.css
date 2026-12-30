@@ -23,7 +23,7 @@
   .ui-message-bubble[data-variant="bubble"] {
     --bubble-corner: min(var(--radius-panel), var(--bod-space-2));
     padding: var(--bod-space-2) max(var(--bod-space-4), var(--control-inset-min));
-    border-radius: var(--radius-panel);
+    border-radius: var(--chat-radius, var(--radius-panel));
     background: var(--chat-received, var(--surface-elevated));
   }
 

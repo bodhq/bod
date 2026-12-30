@@ -6,9 +6,9 @@ import {
   ErrorState,
   LoadingState,
   Panel,
-  PanelHeader,
   toast,
   today,
+  useFormState,
   usePermissions,
   useReferenceNames,
   useTranslation,
@@ -64,9 +64,10 @@ export function AttemptGradeEntry({
       onClose();
     },
   });
+  useFormState(attemptId, false, link.isPending);
   return (
     <Panel>
-      <PanelHeader title={t("newGrade")} description={assignmentTitle} />
+      <p>{assignmentTitle}</p>
       {link.isPending || link.isSuccess ? (
         <p role="status">{t("attemptLinks.pending")}</p>
       ) : link.isError ? (

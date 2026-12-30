@@ -1,5 +1,6 @@
 const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter() : undefined;
-const emoji = /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|[#*0-9]\uFE0F?\u20E3)/u;
+const emoji =
+  /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})|\p{Emoji_Presentation}|[#*0-9]\uFE0F?\u20E3)/u;
 
 // vlajky, odstiny pleti i rodiny spojene pres ZWJ pocitame jako jeden znak
 export function standaloneEmojiCount(body: string): number {

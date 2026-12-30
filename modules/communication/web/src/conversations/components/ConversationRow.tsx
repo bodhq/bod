@@ -3,6 +3,7 @@ import type { ConversationView } from "@bod/api-client";
 import {
   ActionDropdown,
   Avatar,
+  addDays,
   CountIndicator,
   contextSurface,
   dateLabel,
@@ -18,7 +19,7 @@ import {
   useAuthUser,
   useTranslation,
 } from "@bod/core";
-import { Bell, BellOff, Hash, MoreHorizontal, Pin, PinOff, Users } from "lucide-react";
+import { Bell, BellOff, Hash, MoreHorizontal, Pin, PinOff } from "lucide-react";
 
 import {
   useChatDraft,
@@ -27,6 +28,7 @@ import {
 } from "../../messages/components/ChatSession";
 import { useOutbox } from "../../messages/components/Outbox";
 import { eventLabel } from "../../references/event-label";
+import { GroupMark } from "./GroupMark";
 
 // pro kratky nahled vlakna, plny text otevri v konverzaci.
 export function ConversationPreview({
@@ -66,11 +68,18 @@ export function ConversationPreview({
 
 // pro cas u konverzace, zachovej lokalni format.
 export function ConversationTime({ conversation }: { conversation: ConversationView }) {
+  const { t } = useTranslation("communication");
   const activity = conversation.last_activity_at ?? conversation.last_message?.created_at;
+  const day = activity && schoolDay(activity);
+  const now = today();
   return activity ? (
     <Tooltip label={dateLabel(activity, true)}>
       <time dateTime={activity}>
-        {schoolDay(activity) === today() ? timeLabel(activity) : dateLabel(activity)}
+        {day === now
+          ? timeLabel(activity)
+          : day === addDays(now, -1)
+            ? t("chat.yesterdayLabel")
+            : dateLabel(activity)}
       </time>
     </Tooltip>
   ) : null;
@@ -111,32 +120,42 @@ export function ConversationRow({
         onClick={onOpen}
         contentClassName="communication-conversation"
       >
-        {conversation.channel?.team_avatar_url ? (
-          <Avatar
-            name={conversation.channel.team_name}
-            src={conversation.channel.team_avatar_url}
+        <span className="communication-row-identity">
+          {conversation.channel?.team_avatar_url ? (
+            <Avatar
+              name={conversation.channel.team_name}
+              src={conversation.channel.team_avatar_url}
+            />
+          ) : conversation.kind === "direct" ? (
+            <Avatar
+              name={name}
+              src={conversation.participants?.find((person) => person.id !== user?.id)?.avatar_url}
+            />
+          ) : channel ? (
+            <span className="communication-group-icon">
+              <Hash size={18} />
+            </span>
+          ) : (
+            <GroupMark conversation={conversation} />
+          )}
+          <CountIndicator
+            compact
+            count={unread}
+            muted={muted}
+            label={t("unread", { count: unread })}
           />
-        ) : conversation.kind === "direct" ? (
-          <Avatar
-            name={name}
-            src={conversation.participants?.find((person) => person.id !== user?.id)?.avatar_url}
-          />
-        ) : (
-          <span className="communication-group-icon">
-            {channel ? <Hash size={20} /> : <Users size={20} />}
-          </span>
-        )}
+        </span>
         <span className="communication-conversation-copy">
           <span className="communication-conversation-heading">
+            {pinned && <Pin size={14} aria-hidden="true" />}
             <strong>{pending && !title ? <Skeleton /> : name}</strong>
             {muted && <BellOff size={13} aria-label={t("chat.mutedChat")} />}
-            {(!channel || conversation.last_message) && (
-              <ConversationTime conversation={conversation} />
-            )}
           </span>
           <span className="communication-last">
             <ConversationPreview conversation={conversation} channel={channel} />
-            <CountIndicator count={unread} muted={muted} label={t("unread", { count: unread })} />
+            {(!channel || conversation.last_message) && (
+              <ConversationTime conversation={conversation} />
+            )}
           </span>
         </span>
       </SelectionButton>
@@ -144,7 +163,7 @@ export function ConversationRow({
         <ActionDropdown
           contextual
           lazy
-          align="end"
+          align="start"
           label={t("chat.chatActions", { name })}
           trigger={(props) => (
             <NavigationButton {...props} aria-label={t("chat.chatActions", { name })}>

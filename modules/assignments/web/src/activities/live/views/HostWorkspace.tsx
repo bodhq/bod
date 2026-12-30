@@ -26,6 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 
+import { AssignmentDialog } from "../../../workspace/views/AssignmentDialog";
 import { activityQueries } from "../../api";
 import { LiveHost } from "../components/LiveHost";
 
@@ -59,10 +60,10 @@ export function HostWorkspace() {
       : kind === "channel" && channel
         ? { channel_id: channel.id }
         : null;
-  const contextual = useQuery({ ...activityQueries.contexts(context), enabled: !!context && !id });
+  const contextual = useQuery({ ...activityQueries.contexts(context), enabled: !!context });
   const catalog = useQuery({
     ...activityQueries.liveCatalog(!manager || !school, completed),
-    enabled: kind === "catalog" && !id,
+    enabled: kind === "catalog",
   });
   const query = kind === "catalog" ? catalog : contextual;
   const needsContext = kind !== "catalog" && !context;
@@ -73,9 +74,14 @@ export function HostWorkspace() {
       b.created_at.localeCompare(a.created_at),
   );
   const page = clampPageOffset(offset, rows.length, 10);
-  if (id) return <LiveHost key={id} id={id} onClose={() => select("")} />;
+
   return (
     <Panel stack>
+      {id && (
+        <AssignmentDialog title={t("activity.live")} wide onClose={() => select("")}>
+          <LiveHost key={id} id={id} onClose={() => select("")} />
+        </AssignmentDialog>
+      )}
       <BrandHeader
         heading={
           <PanelHeader

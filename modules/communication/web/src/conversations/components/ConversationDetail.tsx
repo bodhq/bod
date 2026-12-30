@@ -1,6 +1,7 @@
 import type { ChannelRead, ConversationView, MessageView } from "@bod/api-client";
 
 import {
+  ChoiceGroup,
   NavigationButton,
   observeScrollEdges,
   playMotion,
@@ -8,6 +9,7 @@ import {
   SwitchField,
   useContainerMatch,
   useOverlayPresence,
+  usePanelMotion,
   useQueryValue,
   useTranslation,
   WorkspaceHeader,
@@ -19,7 +21,7 @@ import { useChatPreferences, useChatSession } from "../../messages/components/Ch
 import { ConversationPins } from "../../messages/components/ConversationPins";
 import { MessageFinder } from "../../messages/components/MessageFinder";
 import { draftKey } from "../../messages/components/Outbox";
-import { DirectoryMenu } from "../../workspace/components/DirectoryMenu";
+import { detailMotion, directoryMotion, drawerMotion } from "../../workspace/panel-motion";
 import { ConversationPane } from "../views/ConversationPane";
 import { ConversationMembers } from "./ConversationMembers";
 import { ChannelTasks, SharedItems } from "./SharedItems";
@@ -67,6 +69,8 @@ export function ConversationDetail({
             ? "members"
             : "";
   const aside = useRef<HTMLElement>(null);
+  usePanelMotion(layout, !focused, directoryMotion);
+  usePanelMotion(layout, !!mode, split ? detailMotion : drawerMotion);
   const present = useOverlayPresence(aside, !!mode);
   const [lastContext, setLastContext] = useState({ mode, rootId, searchScope });
   useLayoutEffect(() => {
@@ -168,7 +172,13 @@ export function ConversationDetail({
   ];
   const section = sections.find((item) => item.id === context.mode);
   useLayoutEffect(() => {
-    if (!mode || split || mode === "search") return;
+    if (
+      !mode ||
+      split ||
+      mode === "search" ||
+      contextPanel.current?.contains(document.activeElement)
+    )
+      return;
     contextPanel.current
       ?.querySelector<HTMLButtonElement>("button")
       ?.focus({ preventScroll: true });
@@ -240,13 +250,7 @@ export function ConversationDetail({
             <WorkspaceHeader
               title={
                 section ? (
-                  <DirectoryMenu
-                    title={section.label}
-                    label={t("workspace.contextSection", { name: section.label })}
-                    options={sections}
-                    value={section.id}
-                    onChange={changePanel}
-                  />
+                  section.label
                 ) : context.mode === "search" ? (
                   t(
                     context.searchScope.startsWith("author:")
@@ -282,6 +286,22 @@ export function ConversationDetail({
                 )
               }
             />
+            {section && (
+              <div className="communication-context-tabs">
+                <ChoiceGroup
+                  layout="icons"
+                  variant="filter"
+                  label={t("workspace.conversationContext")}
+                  value={section.id}
+                  onChange={changePanel}
+                  options={sections.map(({ id, label, icon: Icon }) => ({
+                    value: id,
+                    label,
+                    content: <Icon size={18} aria-hidden="true" />,
+                  }))}
+                />
+              </div>
+            )}
             {context.mode === "settings" ? (
               <div ref={observeScrollEdges} className="communication-directory-body">
                 <SettingsList>

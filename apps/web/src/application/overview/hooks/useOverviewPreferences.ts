@@ -1,6 +1,10 @@
 import { useState } from "react";
 
+import { readWidgets, type Widget } from "../widgets/catalog";
+
 interface Preferences {
+  widgets: Widget[] | null;
+  widgetsLast: boolean;
   layout: "columns" | "stack";
   sideFirst: boolean;
   compact: boolean;
@@ -10,6 +14,8 @@ interface Preferences {
 }
 
 const defaults: Preferences = {
+  widgets: null,
+  widgetsLast: false,
   layout: "columns",
   sideFirst: false,
   compact: false,
@@ -27,6 +33,8 @@ function read(key: string) {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
     if (!saved) return defaults;
     return {
+      widgets: readWidgets(saved.widgets),
+      widgetsLast: saved.widgetsLast === true,
       layout: saved.layout === "stack" ? "stack" : "columns",
       sideFirst: saved.sideFirst === true,
       compact: saved.compact === true,
@@ -68,7 +76,9 @@ export function useOverviewPreferences(account?: string, role?: string | null) {
     customized: Object.keys(defaults).some((key) => {
       const field = key as keyof Preferences;
       const value = values[field];
-      return Array.isArray(value) ? value.length > 0 : value !== defaults[field];
+      return Array.isArray(value)
+        ? value.length > 0 || field === "widgets"
+        : value !== defaults[field];
     }),
   };
 }

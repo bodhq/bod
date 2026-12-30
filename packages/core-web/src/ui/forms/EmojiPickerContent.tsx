@@ -18,21 +18,22 @@ export default function EmojiPickerContent({
 }: EmojiPickerProps) {
   const { t, i18n } = useTranslation();
   const viewport = useRef<HTMLDivElement>(null);
+  const cell = useRef<HTMLSpanElement>(null);
   const viewportEdges = useScrollEdges(viewport);
   const [columns, setColumns] = useState(6);
   useLayoutEffect(() => {
     const grid = viewport.current;
-    if (!grid) return;
+    const ruler = cell.current;
+    if (!grid || !ruler) return;
     const measure = () => {
-      if (!grid.clientWidth) return;
-      const style = getComputedStyle(grid);
-      const touch = Number.parseFloat(style.getPropertyValue("--bod-layout-touch"));
-      const size = Math.max(touch, Number.parseFloat(style.fontSize) * 2);
+      const size = Number.parseFloat(getComputedStyle(ruler).width);
+      if (!grid.clientWidth || !Number.isFinite(size) || size <= 0) return;
       setColumns(Math.max(1, Math.floor(grid.clientWidth / size)));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(grid);
+    observer.observe(ruler);
     return () => observer.disconnect();
   }, []);
   return (
@@ -45,6 +46,7 @@ export default function EmojiPickerContent({
         if (!disabled) onSelect(emoji.emoji);
       }}
     >
+      <span className="ui-emoji-measure" ref={cell} aria-hidden="true" />
       <SearchControl>
         <Picker.Search
           autoFocus={autoFocus}

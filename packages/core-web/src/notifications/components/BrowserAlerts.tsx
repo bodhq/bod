@@ -148,7 +148,20 @@ export function DeliveryHistory({ id }: { id: string }) {
             {!list.data.length && <p>{t("notifications.noDelivery")}</p>}
             {list.data.map((row) => (
               <div key={row.id}>
-                <Badge kind="status">{t(`notifications.delivery.${row.status}` as const)}</Badge>{" "}
+                <Badge
+                  kind="status"
+                  tone={
+                    row.status === "failed"
+                      ? "danger"
+                      : row.status === "accepted"
+                        ? "success"
+                        : row.status === "sending"
+                          ? "info"
+                          : "neutral"
+                  }
+                >
+                  {t(`notifications.delivery.${row.status}` as const)}
+                </Badge>{" "}
                 <DateText value={row.finished_at ?? row.available_at} includeTime />{" "}
                 {t("notifications.attempts", { count: row.attempts })}
               </div>

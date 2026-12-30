@@ -1,0 +1,99 @@
+@layer components {
+  .overview-widgets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--layout-gap);
+  }
+  .overview-widget {
+    flex: 1 1 var(--widget-basis, 100%);
+    min-width: 0;
+    align-content: start;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .overview-widget h2 {
+    font-size: var(--bod-type-section);
+  }
+  .overview-widget-all {
+    display: grid;
+    gap: var(--content-gap);
+  }
+
+  .overview-widget-all small,
+  .overview-widget small {
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+  }
+  .overview-widget-line,
+  .overview-widget-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--group-gap);
+    min-width: 0;
+  }
+  .overview-widget-total {
+    justify-content: start;
+  }
+  .overview-widget-total > strong {
+    font-size: var(--bod-type-page);
+  }
+  .overview-widget-item,
+  .overview-widget-bar {
+    display: grid;
+    gap: var(--bod-space-1);
+    min-width: 0;
+  }
+  .overview-widget-item > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .overview-widget .ui-plain-list {
+    display: grid;
+    gap: var(--content-gap);
+  }
+  .overview-widget-bar progress {
+    width: 100%;
+  }
+  .overview-wide {
+    flex-basis: 100%;
+  }
+  @container (min-width: 39rem) {
+    .overview-widgets:not([data-columns="1"]) {
+      --widget-basis: calc((100% - var(--layout-gap)) / 2);
+    }
+  }
+  @container (min-width: 60rem) {
+    .overview-widgets[data-columns="3"] {
+      --widget-basis: calc((100% - 2 * var(--layout-gap)) / 3);
+    }
+  }
+
+  .overview-widget-editor {
+    display: grid;
+    gap: var(--bod-space-2);
+    min-width: 0;
+  }
+
+  .overview-widget-tools {
+    display: flex;
+    align-items: center;
+  }
+
+  .overview-widget-link {
+    display: block;
+    min-width: 0;
+    color: var(--color-text-primary);
+    text-decoration: none;
+    border-radius: var(--radius-control);
+  }
+
+  .overview-widget-link:is(:hover, :focus-visible) .overview-widget-item > strong {
+    text-decoration: underline;
+  }
+
+  .overview-widget-total > .overview-widget-link {
+    flex: 1;
+  }
+}

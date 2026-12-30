@@ -10,7 +10,6 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { type ActionFeedback, useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
-import { TaskPage } from "../../ui/layout/TaskPage";
 import { StepProgress } from "../../ui/navigation/StepProgress";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -204,15 +203,15 @@ export function CommandForm({
     </form>
   );
   if (presentation === "inline") return content;
-  if (presentation === "dialog" && steps && steps.length > 1) {
-    return (
-      <TaskPage title={title} onClose={close} busy={blocked} contentKey={step}>
-        {content}
-      </TaskPage>
-    );
-  }
   return presentation === "dialog" ? (
-    <Dialog open title={title} onClose={close} busy={blocked} dismissOnBackdrop>
+    <Dialog
+      open
+      showCancel={!!steps?.length}
+      title={title}
+      onClose={close}
+      busy={blocked}
+      dismissOnBackdrop
+    >
       {content}
     </Dialog>
   ) : (

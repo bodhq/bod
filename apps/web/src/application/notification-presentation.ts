@@ -1,4 +1,12 @@
 import { i18n, isSchoolDate, type NotificationPresentation } from "@bod/core";
+import {
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  GraduationCap,
+  MessagesSquare,
+  NotebookPen,
+} from "lucide-react";
 
 import { type ModuleTarget, moduleLink } from "./module-links";
 
@@ -32,21 +40,31 @@ const eventKeys = {
   "calendar.occurrence_changed": "eventOccurrenceChanged",
 } as const;
 
+function category(eventType: string) {
+  const area = eventType.split(".")[0];
+  if (area === "activities" || area === "assignments")
+    return { icon: NotebookPen, labelKey: "application:notification.tasks" } as const;
+  if (area === "timetable" || area === "classbook")
+    return { icon: BookOpen, labelKey: "application:notification.teaching" } as const;
+  if (area === "school")
+    return { icon: GraduationCap, labelKey: "application:notification.school" } as const;
+  if (area === "calendar")
+    return { icon: CalendarDays, labelKey: "application:notification.calendar" } as const;
+  if (area === "forms")
+    return { icon: ClipboardList, labelKey: "application:notification.forms" } as const;
+  if (area === "communication")
+    return { icon: MessagesSquare, labelKey: "application:notification.messages" } as const;
+  return undefined;
+}
+
 export function notificationPresentation(
   available: readonly ModuleTarget[],
 ): NotificationPresentation {
   return {
+    icon: (eventType) => category(eventType)?.icon,
     group: (eventType) => {
-      const area = eventType.split(".")[0];
-      if (area === "activities" || area === "assignments")
-        return i18n.t("application:notification.tasks");
-      if (area === "timetable" || area === "classbook")
-        return i18n.t("application:notification.teaching");
-      if (area === "school") return i18n.t("application:notification.school");
-      if (area === "calendar") return i18n.t("application:notification.calendar");
-      if (area === "forms") return i18n.t("application:notification.forms");
-      if (area === "communication") return i18n.t("application:notification.messages");
-      return undefined;
+      const group = category(eventType);
+      return group && i18n.t(group.labelKey);
     },
     title: (eventType) => {
       const key = eventKeys[eventType as keyof typeof eventKeys];

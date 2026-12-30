@@ -203,7 +203,7 @@ export const MessageItem = memo(function MessageItem({
   const continued = chat && joinsPrevious(next, message, unreadBoundary, threadRootId);
   const hideIdentity =
     chat &&
-    (own || direct ? continued : compact) &&
+    (direct || own ? continued : compact) &&
     !sent &&
     !message.updated_at &&
     !message.pinned;
@@ -261,7 +261,7 @@ export const MessageItem = memo(function MessageItem({
           </span>
         )}
         <div className="communication-message-avatar">
-          {!compact && author && !(chat && (own || direct)) && (
+          {!compact && author && !(chat && (direct || own)) && (
             <PersonCard
               person={{
                 id: message.sent_by,
@@ -280,7 +280,7 @@ export const MessageItem = memo(function MessageItem({
             <div className="communication-message-content">
               <header className={hideIdentity ? "sr-only" : undefined}>
                 <div className="communication-message-identity">
-                  <strong className={compact || (chat && (own || direct)) ? "sr-only" : undefined}>
+                  <strong className={compact || (chat && (direct || own)) ? "sr-only" : undefined}>
                     {authorName}
                   </strong>
                   <Tooltip label={dateLabel(message.created_at, true)} disabled={compact}>

@@ -1,25 +1,20 @@
-/* jeden ramec pro seznam, cteni i detail. na telefonu patri sirka vzdy jedne vrstve */
+/* Na telefonu patří šířka jedné vrstvě, na desktopu mají panely vlastní okraje. */
 .ui-master-detail-navigation[data-docked]:has(> .communication-directory) {
   background: transparent;
 }
 
 @container master-detail (width > 56rem) {
   .ui-master-detail:has(> .ui-master-detail-navigation > .communication-directory) {
-    --context-pane-width: clamp(19rem, 30cqi, 24rem);
+    --context-pane-width: clamp(21rem, 30cqi, 24rem);
     grid-template-columns: minmax(0, var(--context-pane-width)) minmax(0, 1fr);
-    transition: grid-template-columns var(--bod-motion-sidebar) var(--bod-easing-sidebar);
     --workspace-inset: var(--context-inset);
-    --chat-received: var(--field-surface);
     padding: var(--module-start, var(--context-inset)) var(--page-padding) var(--page-padding);
-    background: var(--surface-elevated);
-    background-clip: content-box;
-    --chat-outer: calc(var(--radius-context) + var(--page-padding));
-    --chat-top: calc(var(--radius-context) + var(--module-start, var(--context-inset)));
-    border-radius:
-      var(--chat-outer) / var(--chat-top) var(--chat-top) var(--chat-outer) var(--chat-outer);
+    column-gap: var(--bod-space-4);
+    --chat-received: var(--surface-elevated);
   }
 
   .ui-master-detail:has(> .ui-master-detail-content > .communication-thread-layout[data-focused]) {
+    column-gap: 0;
     grid-template-columns: minmax(0, 0px) minmax(0, 1fr);
   }
 
@@ -33,6 +28,10 @@
   .ui-master-detail-navigation[data-docked] > .communication-directory {
     inline-size: var(--context-pane-width);
     flex: none;
+    background: var(--surface-context);
+    box-shadow: var(--surface-outline);
+    border-radius: var(--radius-context);
+    overflow: clip;
   }
 
   .ui-master-detail-navigation[data-docked]:has(> .communication-directory) {
@@ -41,39 +40,18 @@
     overflow: clip;
     visibility: visible;
     transition: visibility 0s;
-    background: var(--surface-context);
-    border-start-start-radius: var(--radius-context);
-    border-end-start-radius: var(--radius-context);
+    box-shadow: none;
+    border-radius: 0;
   }
 
   .ui-master-detail-navigation:has(> .communication-directory) + .ui-master-detail-content {
     --module-start: var(--workspace-inset);
-    border-start-end-radius: var(--radius-context);
-    border-end-end-radius: var(--radius-context);
   }
 
-  .ui-master-detail-content:has(> .communication-thread-layout[data-focused]) {
+  .ui-master-detail-content > .communication-directory {
     border-radius: var(--radius-context);
+    background: var(--surface-elevated);
   }
-}
-
-.communication-inbox-title.ui-navigation-button[data-size="default"] {
-  padding: 0 var(--track-inset);
-  font-size: var(--bod-type-section);
-  font-weight: var(--bod-type-bold);
-  color: var(--color-text-primary);
-  gap: var(--track-inset);
-  text-align: start;
-}
-
-.communication-inbox-title svg {
-  color: var(--color-text-secondary);
-}
-
-.communication-inbox-title > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .communication-directory {
@@ -86,7 +64,7 @@
 .communication-directory-body {
   display: flex;
   flex-direction: column;
-  gap: var(--bod-space-3);
+  gap: var(--related-gap);
   flex: 1;
   min-height: 0;
   padding: var(--workspace-inset, var(--context-inset));
@@ -95,13 +73,14 @@
 
 /* hlavni seznam zacina pod kategoriemi, vnitrni panely maji vlastni odsazeni */
 .ui-master-detail-navigation > .communication-directory > .communication-directory-body {
-  padding-block-start: var(--module-start, var(--context-inset));
+  padding-block-start: var(--context-inset);
   padding-inline: var(--workspace-inset, var(--page-padding));
 }
 
 .communication-directory-body > .panel-header {
   align-items: center;
   flex: none;
+  padding-block-end: 0;
 }
 
 .communication-directory-body > .communication-conversations {
@@ -191,8 +170,8 @@
 .communication-chat-group {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: var(--bod-space-1);
-  margin-block-end: var(--bod-space-3);
+  gap: var(--bod-space-2);
+  margin-block-end: var(--bod-space-4);
 }
 
 .communication-chat-group h3 {
@@ -205,9 +184,15 @@
 
 .communication-home {
   display: grid;
-  inline-size: min(100%, 30rem);
+  inline-size: min(100%, 32rem);
+  text-align: center;
+  justify-items: center;
   gap: var(--group-gap);
   padding: var(--context-inset);
+}
+
+.communication-home > svg {
+  color: var(--color-primary-accessible);
 }
 
 .communication-home h2 {
@@ -220,12 +205,6 @@
 .communication-home p {
   color: var(--color-text-secondary);
   text-wrap: pretty;
-}
-
-.communication-home-actions {
-  display: flex;
-  gap: var(--control-gap);
-  flex-wrap: wrap;
 }
 
 .communication-notices > .ui-navigation-button[data-size="default"] {
@@ -247,4 +226,25 @@
 .ui-master-detail-content > .communication-directory > .ui-workspace-header {
   width: min(100%, 52rem);
   margin-inline: auto;
+}
+
+.communication-directory-body .communication-inbox-search:has(> .ui-navigation-button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bod-space-1);
+  background: var(--field-surface);
+  border-radius: var(--radius-control);
+}
+
+.communication-directory-body .communication-inbox-search .ui-navigation-button {
+  color: var(--color-text-secondary);
+}
+
+.communication-team-start {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  min-block-size: min(60dvh, 36rem);
+  margin-block-start: var(--module-start, var(--context-inset));
 }

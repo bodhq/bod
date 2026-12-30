@@ -33,6 +33,9 @@ export const cs = {
   "notifications.newest": "Nejnovější oznámení",
   "notifications.open": "Otevřít související záznam",
   "notifications.other": "Ostatní",
+  "notifications.deviceHint": "Doručování oznámení",
+  "notifications.security": "Zabezpečení",
+  "notifications.yesterday": "Včera",
   "notifications.preferenceHint":
     "Vyberte, co se objeví ve vašich oznámeních. Změny se ukládají hned.",
   "notifications.preferencesReadOnly": "Nastavení oznámení můžete pouze prohlížet.",
@@ -88,6 +91,9 @@ export const en = {
   "notifications.newest": "Latest notifications",
   "notifications.open": "Open related record",
   "notifications.other": "Other",
+  "notifications.deviceHint": "Notification delivery",
+  "notifications.security": "Security",
+  "notifications.yesterday": "Yesterday",
   "notifications.preferenceHint":
     "Choose what appears in your inbox. Changes are saved immediately.",
   "notifications.preferencesReadOnly": "You have read-only access to notification settings.",

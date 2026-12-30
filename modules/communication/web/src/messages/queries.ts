@@ -109,3 +109,36 @@ export const groupAudience = (conversation: string, groups: GroupMention[]) =>
       return { count: addressable, revision: audience_revision };
     },
   });
+
+export function usePersonalThreads(scope: string) {
+  return useInfiniteQuery({
+    queryKey: ["communication", "personal-threads", scope],
+    gcTime: 0,
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      request<import("@bod/api-client").ThreadPage>("GET", `${base}/threads`, {
+        signal,
+        query: { scope, limit: 30, ...(pageParam ? { before: pageParam } : {}) },
+      }),
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+  });
+}
+
+export function useReceiptPages(id: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ["communication", "recipient-pages", id],
+    enabled,
+    gcTime: 0,
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) =>
+      request<import("@bod/api-client").BodCommunicationChannelWorkRecipientPage>(
+        "GET",
+        `${base}/messages/${id}/acknowledgements/recipients`,
+        { signal, query: { offset: pageParam, limit: 50 } },
+      ),
+    getNextPageParam: (page, _, offset) =>
+      page.items.length && offset + page.items.length < page.total
+        ? offset + page.items.length
+        : undefined,
+  });
+}

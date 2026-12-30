@@ -1,3 +1,9 @@
+@layer components {
+  :where(.ui-master-detail-navigation > .communication-directory > .communication-directory-body, .communication-context-content) {
+    mask-image: var(--chat-reveal, none);
+  }
+}
+
 @container master-detail (min-width: 56.001rem) {
   .communication-back {
     display: none;
@@ -12,6 +18,7 @@
 }
 
 .communication-thread-layout {
+  --chat-panel-width: clamp(19rem, 20vi, 22rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
   container-type: inline-size;
@@ -21,16 +28,19 @@
 }
 
 .communication-thread-layout[data-split="true"] {
-  transition: grid-template-columns var(--bod-motion-sidebar) var(--bod-easing-sidebar);
+  column-gap: 0;
 }
 
 .communication-thread-layout[data-thread="true"][data-split="true"] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, clamp(19rem, 29%, 22rem));
+  column-gap: var(--bod-space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--chat-panel-width));
 }
 
 .communication-thread-layout[data-split="true"] > .communication-context-panel {
-  width: clamp(19rem, 29cqi, 22rem);
-  justify-self: end;
+  width: var(--chat-panel-width);
+  justify-self: start;
+  transition: visibility 0s var(--bod-motion-sidebar);
+  border-radius: var(--radius-context);
   background: var(--surface-context);
 }
 
@@ -47,7 +57,6 @@
   background: var(--theme-overlay);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--bod-motion-sidebar) var(--bod-easing-sidebar);
   border: 0;
   padding: 0;
 }
@@ -63,13 +72,8 @@
   width: min(100%, 22rem);
   background: var(--surface-elevated);
   --chat-received: var(--field-surface);
-}
-
-.communication-thread-layout > .communication-context-panel {
   transform: translateX(100%);
-  transition:
-    transform var(--bod-motion-sidebar) var(--bod-easing-sidebar),
-    visibility 0s var(--bod-motion-sidebar);
+  transition: visibility 0s var(--bod-motion-sidebar);
 }
 
 .communication-thread-layout[data-thread="true"] > .communication-context-panel {
@@ -86,22 +90,12 @@
   }
 }
 
-@starting-style {
-  .communication-thread-layout[data-thread] > .communication-context-dismiss {
-    opacity: 0;
-  }
-
-  .communication-thread-layout[data-thread="true"] > .communication-context-panel {
-    transform: translateX(100%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ui-master-detail:has(> .ui-master-detail-navigation > .communication-directory),
   .ui-master-detail-navigation[data-docked]:has(> .communication-directory),
   .communication-context-dismiss,
   .communication-thread-layout[data-split],
-  .communication-thread-layout > .communication-context-panel {
+  .communication-thread-layout[data-split] > .communication-context-panel {
     transition: none;
   }
 }

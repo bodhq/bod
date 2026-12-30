@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import {
   MasterDetail,
   ModuleLayout,
@@ -11,13 +9,22 @@ import {
   ViewSwitcher,
   WorkspaceHeader,
 } from "@bod/core";
-import { MessagesSquare, Users } from "lucide-react";
+import { Bookmark, MessagesSquare, Users } from "lucide-react";
+import { type ReactNode, useRef } from "react";
 
 // pro spolecnou plochu konverzaci, zachovej navrat ze zpravy.
 export function CommunicationLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation("communication");
   const [paneValue, setPane] = useQueryValue("pane", "chats");
-  const pane = paneValue === "teams" ? "teams" : "chats";
+  const destinations = useRef(new Map<string, Record<string, string>>());
+  const [selected] = useQueryValue("conversation");
+  const [search] = useQueryValue("search");
+  const pane =
+    paneValue === "saved" && !selected && !search
+      ? "saved"
+      : paneValue === "teams"
+        ? "teams"
+        : "chats";
   return (
     <ModuleLayout
       variant="workspace"
@@ -27,8 +34,10 @@ export function CommunicationLayout({ children }: { children: ReactNode }) {
         <ViewSwitcher
           label={t("pageTitle")}
           value={pane}
-          onChange={(value) =>
-            setPane(value, {
+          onChange={(value) => {
+            if (value === pane) return;
+            const params = new URLSearchParams(window.location.search);
+            const reset = {
               conversation: "",
               message: "",
               thread: "",
@@ -36,11 +45,25 @@ export function CommunicationLayout({ children }: { children: ReactNode }) {
               teamView: "",
               team: "",
               panel: "",
-            })
-          }
+            };
+            if (
+              pane !== "saved" &&
+              !["new", "new-channel"].includes(selected) &&
+              params.get("team") !== "new"
+            ) {
+              destinations.current.set(pane, {
+                ...reset,
+                conversation: selected,
+                team: pane === "teams" ? (params.get("team") ?? "") : "",
+                teamView: pane === "teams" ? (params.get("teamView") ?? "") : "",
+              });
+            }
+            setPane(value, destinations.current.get(value) ?? reset);
+          }}
           items={[
-            { id: "chats", title: t("conversations"), icon: MessagesSquare },
+            { id: "chats", title: t("chat.tab"), icon: MessagesSquare },
             { id: "teams", title: t("teams"), icon: Users },
+            { id: "saved", title: t("chat.savedTab"), icon: Bookmark },
           ]}
         />
       }

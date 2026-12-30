@@ -19,12 +19,12 @@
 }
 
 .communication-team {
-  margin-block-end: var(--track-inset);
+  margin-block-end: var(--group-gap);
   border-radius: var(--radius-control);
 }
 
 .communication-team:has([data-disclosure][aria-expanded="true"]) {
-  background: var(--surface-elevated);
+  background: transparent;
 }
 
 .communication-team-name {
@@ -48,7 +48,9 @@
 }
 
 .communication-team > ul {
-  padding: 0 var(--track-inset) var(--track-inset);
+  margin-inline-start: var(--bod-space-4);
+  padding-inline-start: var(--bod-space-2);
+  border-inline-start: 1px solid var(--theme-border-subtle);
 }
 
 .communication-channel-name {
@@ -123,4 +125,12 @@
   min-inline-size: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+
+.communication-team:has([data-disclosure][aria-expanded="true"]) .communication-channel-heading {
+  margin-block-end: 0;
+}
+
+.communication-channel-row [aria-pressed="true"] svg {
+  color: var(--color-primary-accessible);
 }

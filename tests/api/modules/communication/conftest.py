@@ -12,9 +12,12 @@ def _communication_command(row):
 
 
 @pytest.fixture
-def communication_setup(api, clients):
+def communication_setup(api, clients, request):
     author = clients("teacher", {"communication.use", "assignments.write"})
-    pupil = clients("student", {"communication.use", "assignments.read"})
+    pupil = clients(
+        "student",
+        {"communication.use", "assignments.read", *getattr(request, "param", ())},
+    )
     data = setup_plan(api, author, pupil)
     assignment = post(
         author,

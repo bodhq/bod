@@ -294,6 +294,7 @@ function OccurrenceForm({
   });
   const interval = eventInterval(values.from, values.to);
   const can = usePermissions();
+  const Preview = useExtension("calendar.move-preview");
   const ReservationImpact = useExtension("calendar.reservation-impact");
   const future = !!interval && Date.parse(interval.starts_at) > Date.now();
   return (
@@ -321,6 +322,15 @@ function OccurrenceForm({
         onChange={({ from, to }) => set({ ...values, from, to })}
       />
       {!future && values.from && values.to && <p role="alert">{t("events.futureInterval")}</p>}
+      {Preview &&
+        occurrence &&
+        interval &&
+        future &&
+        values.status === "scheduled" &&
+        (values.from !== localInstant(occurrence.starts_at) ||
+          values.to !== localInstant(occurrence.ends_at)) && (
+          <Preview eventId={event.id} occurrenceId={occurrence.id} {...interval} />
+        )}
       {occurrence &&
         interval &&
         future &&

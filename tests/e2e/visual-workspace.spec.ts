@@ -104,7 +104,7 @@ test("theme options, status semantics and conversation placeholder geometry", as
         row.firstElementChild?.getBoundingClientRect().height,
       ];
     }, density);
-    expect(sizes).toEqual([target, target - 12]);
+    expect(sizes).toEqual([target + 24, target]);
   }
 });
 

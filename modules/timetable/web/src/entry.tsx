@@ -8,6 +8,7 @@ import { LessonDetailProvider } from "./schedule/components/LessonDetailContext"
 import { useScheduleIntent } from "./schedule/hooks/useScheduleIntent";
 import "./styles.css";
 import { EnrollmentTeachingImpact } from "./substitution/calendar/components/EnrollmentTeachingImpact";
+import { EventMovePreview } from "./substitution/calendar/components/EventMovePreview";
 import { EventTeachingImpact } from "./substitution/calendar/components/EventTeachingImpact";
 
 function TimetableProvider({ children }: { children: ReactNode }) {
@@ -24,6 +25,7 @@ export default {
       "timetable.read_grant_revoked": { namespace: "timetable", key: "access.revokedEvent" },
     },
     "records.lesson-choice": LessonChoice,
+    "calendar.move-preview": EventMovePreview,
     "calendar.teaching-impact": EventTeachingImpact,
     "school.enrollment-impact.timetable": EnrollmentTeachingImpact,
   },

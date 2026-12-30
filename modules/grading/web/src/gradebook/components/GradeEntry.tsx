@@ -11,10 +11,11 @@ import {
   ErrorState,
   Input,
   useDiscardChanges,
+  useFormState,
   useTranslation,
   useUnsavedChanges,
 } from "@bod/core";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   GradeWeight,
@@ -74,6 +75,7 @@ export function GradeEntry({
       ?.focus({ preventScroll: true });
     form.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, []);
+  useFormState(useId(), dirty && !actions.isSuccess, actions.isPending);
   useUnsavedChanges(dirty && !actions.isSuccess);
   const cancel = useDiscardChanges(dirty, actions.isPending, onClose);
   const outside = !!period.from && !!period.to && (date < period.from || date > period.to);

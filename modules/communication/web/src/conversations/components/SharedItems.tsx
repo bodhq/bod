@@ -1,7 +1,6 @@
 import type { ChannelWork, SharedItem } from "@bod/api-client";
 
 import {
-  ChoiceGroup,
   DateText,
   EmptyState,
   ErrorState,
@@ -10,6 +9,7 @@ import {
   LoadMore,
   NavigationLink,
   observeScrollEdges,
+  Select,
   SelectionButton,
   SelectionList,
   Stack,
@@ -50,20 +50,18 @@ export function SharedItems({
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <ChoiceGroup<SharedItem["kind"] | "">
-          variant="filter"
-          layout="scroll"
-          label={t("chat.sharedFiles")}
+        <Select
+          aria-label={t("chat.sharedFiles")}
           value={kind}
-          onChange={choose}
-          options={[
-            { value: "", label: t("chat.all") },
-            ...(["image", "file", "link", "reference"] as const).map((value) => ({
-              value,
-              label: t(`shared.${value}` as const),
-            })),
-          ]}
-        />
+          onValueChange={(value) => choose(value as SharedItem["kind"] | "")}
+        >
+          <option value="">{t("chat.all")}</option>
+          {(["image", "file", "link", "reference"] as const).map((value) => (
+            <option key={value} value={value}>
+              {t(`shared.${value}` as const)}
+            </option>
+          ))}
+        </Select>
       </div>
       {items.isError && !items.isFetchNextPageError ? (
         <ErrorState error={items.error} onRetry={items.refetch} />

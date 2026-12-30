@@ -3,6 +3,7 @@ import type { People } from "../mentions";
 
 import {
   Button,
+  ChoiceGroup,
   CountIndicator,
   DateText,
   Dialog,
@@ -20,7 +21,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, ClipboardCheck } from "lucide-react";
 import { useState } from "react";
 
-import { acknowledgements, useAcknowledge, type usePendingNotices } from "../queries";
+import {
+  acknowledgements,
+  useAcknowledge,
+  type usePendingNotices,
+  useReceiptPages,
+} from "../queries";
 
 export function PendingNotices({
   open,
@@ -93,7 +99,12 @@ export function MessageAcknowledgement({
   const { t } = useTranslation("communication");
   const [show, setShow] = useState(false);
   const ack = useAcknowledge(message.id);
-  const receipts = useQuery({ ...acknowledgements(message.id), enabled: show && own });
+  const [mode, setMode] = useState("pages");
+  const paged = mode === "pages";
+  const pages = useReceiptPages(message.id, show && own && paged);
+  const first = pages.data?.pages[0];
+  const recipients = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const receipts = useQuery({ ...acknowledgements(message.id), enabled: show && own && !paged });
   const entries = Object.entries(receipts.data ?? {});
   return (
     <>
@@ -121,7 +132,47 @@ export function MessageAcknowledgement({
       )}
       {show && own && (
         <Dialog open title={t("notice.receipts")} showCancel onClose={() => setShow(false)}>
-          {receipts.isPending ? (
+          <ChoiceGroup
+            label={t("notice.receipts")}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "pages", label: t("byPage") },
+              { value: "pending", label: t("pendingFirst") },
+            ]}
+          />
+          {paged ? (
+            pages.isPending ? (
+              <LoadingState layout="list" />
+            ) : !first ? (
+              <ErrorState error={pages.error} onRetry={pages.refetch} />
+            ) : !first.total ? (
+              <EmptyState title={t("notice.none")} />
+            ) : (
+              <Stack>
+                <strong>{t("notice.count", { count: first.confirmed, total: first.total })}</strong>
+                <ul className="ui-plain-list ui-stack">
+                  {recipients.map((row) => (
+                    <li key={row.user_id}>
+                      <strong>{row.display_label}</strong>{" "}
+                      {row.confirmed_at ? (
+                        <DateText value={row.confirmed_at} includeTime />
+                      ) : (
+                        t("notice.waiting")
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <LoadMore
+                  loaded={recipients.length}
+                  hasMore={pages.hasNextPage}
+                  pending={pages.isFetching}
+                  failed={pages.isFetchNextPageError}
+                  onLoad={() => void pages.fetchNextPage({ cancelRefetch: false })}
+                />
+              </Stack>
+            )
+          ) : receipts.isPending ? (
             <LoadingState layout="list" />
           ) : receipts.isError ? (
             <ErrorState error={receipts.error} onRetry={receipts.refetch} />

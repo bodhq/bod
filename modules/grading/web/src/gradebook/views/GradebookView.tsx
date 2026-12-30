@@ -7,7 +7,6 @@ import {
   queryContent,
   usePermissions,
   useQueryValue,
-  useReferenceNames,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
@@ -17,6 +16,7 @@ import { AssignmentSourceContext } from "../../assignment-links/components/Assig
 import { GradebookPlaceholder } from "../components/GradebookPlaceholder";
 import { GradeDetail } from "../components/GradeDetail";
 import { useGradebook } from "../hooks/useGradebook";
+import { useGradeIdentity } from "../hooks/useGradeIdentity";
 import { FamilyGrades } from "./FamilyGrades";
 import { TeacherBook } from "./TeacherBook";
 
@@ -29,7 +29,7 @@ export function GradebookView() {
   const [search, setSearch] = useState("");
   const [assessment, setAssessment] = useQueryValue("assessment");
   const [selected, select] = useQueryValue("grade");
-  const names = useReferenceNames(["users", "subjects", "teaching_groups"]);
+  const identity = useGradeIdentity();
   const grades = [...(query.data ?? [])].sort(
     (a, b) => b.graded_on.localeCompare(a.graded_on) || b.created_at.localeCompare(a.created_at),
   );
@@ -58,17 +58,7 @@ export function GradebookView() {
             key={current.id}
             grade={current}
             records={grades}
-            identity={{
-              student:
-                current.student_name ?? names.users?.[current.student_id] ?? t("unknownPerson"),
-              group:
-                current.group_name ??
-                names.teaching_groups?.[current.group_id] ??
-                t("unknownGroup"),
-              subject:
-                current.subject_name ?? names.subjects?.[current.subject_id] ?? t("unknownSubject"),
-              teacher: current.teacher_name ?? names.users?.[current.created_by],
-            }}
+            identity={identity(current)}
             onClose={close}
           />
         ) : (

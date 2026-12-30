@@ -3,12 +3,12 @@ import type { ChannelRead, ConversationView } from "@bod/api-client";
 import {
   AsyncContent,
   Button,
+  ChoiceGroup,
   ClearFiltersButton,
   EmptyState,
   ErrorState,
   ItemTitle,
   LoadMore,
-  NavigationButton,
   queryContent,
   SelectionList,
   useActiveNavigation,
@@ -16,15 +16,15 @@ import {
   useQueryValue,
   useTranslation,
 } from "@bod/core";
-import { Bookmark, Mail, MessagesSquare, PencilLine, SquarePen } from "lucide-react";
+import { SquarePen } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { PendingNotices } from "../../messages/components/Announcements";
 import { useChatSession } from "../../messages/components/ChatSession";
 import { DraftList } from "../../messages/components/DraftList";
+import { ThreadInbox } from "../../messages/components/ThreadInbox";
 import { usePendingNotices } from "../../messages/queries";
 import { PeopleDirectory } from "../../people/views/PeopleDirectory";
-import { DirectoryMenu } from "../../workspace/components/DirectoryMenu";
 import { DirectoryPane } from "../../workspace/components/DirectoryPane";
 import { ConversationPlaceholders } from "../../workspace/views/CommunicationLoadingView";
 import {
@@ -41,19 +41,17 @@ export function ConversationDirectory({
   onOpen,
   onNotice,
   onResume,
+  onThread,
   onCreate,
-  saved,
-  onSaved,
   onSearch,
 }: {
   selected: string;
   channels: Map<string, ChannelRead>;
   onOpen: (item: ConversationView) => void;
+  onThread: (conversation: string, root: string) => void;
   onResume: (id: string, thread: string) => void;
   onNotice: (conversation: string, message: string) => void;
   onCreate: () => void;
-  saved: boolean;
-  onSaved: () => void;
   onSearch: (term: string) => void;
 }) {
   const { t } = useTranslation("communication");
@@ -73,17 +71,7 @@ export function ConversationDirectory({
   }
   const unreadOnly = filter === "unread";
   const drafts = filter === "drafts";
-  const filters = [
-    { id: "all", label: t("chat.showAll"), icon: MessagesSquare },
-    { id: "unread", label: t("chat.unreadOnly"), icon: Mail },
-    { id: "drafts", label: t("drafts"), icon: PencilLine },
-  ];
   const currentFilter = drafts ? "drafts" : unreadOnly ? "unread" : "all";
-  const currentLabel = drafts
-    ? t("drafts")
-    : unreadOnly
-      ? t("chat.unreadOnly")
-      : t("conversations");
   const list = useConversations(drafts ? "" : search, unreadOnly);
   const directory = useConversationDirectory(list.data);
   const notices = usePendingNotices(!drafts && !search);
@@ -95,7 +83,7 @@ export function ConversationDirectory({
     !drafts && !unreadOnly && list.data && !search.trim()
       ? [...pinned].filter((id) => !list.data.some((item) => item.id === id))
       : [];
-  const pins = useConversationsById(missing);
+  const pins = useConversationsById(missing, "chats");
   const retryList = () => {
     if (!search && notices.isError) void notices.refetch();
     if (pins.isError) void pins.refetch();
@@ -132,12 +120,18 @@ export function ConversationDirectory({
       .join(", ");
   return (
     <DirectoryPane
-      title={
-        <DirectoryMenu
-          title={currentLabel}
-          label={t("chat.filterName", { name: currentLabel })}
+      title={t("conversations")}
+      filters={
+        <ChoiceGroup
+          variant="filter"
+          stretch
+          label={t("chat.filterName")}
+          options={[
+            { value: "all", label: t("chat.allChats") },
+            { value: "unread", label: t("chat.unreadOnly") },
+            { value: "drafts", label: t("drafts") },
+          ]}
           value={currentFilter}
-          options={filters}
           onChange={(id) => {
             if (drafts || id === "drafts") clearSearch();
             setFilter(id === "all" ? "" : id);
@@ -154,16 +148,9 @@ export function ConversationDirectory({
       list={container}
       actions={
         <>
-          <NavigationButton
-            data-pane-trigger=""
-            aria-label={t("savedMessages")}
-            aria-pressed={saved}
-            title={t("savedMessages")}
-            onClick={onSaved}
-          >
-            <Bookmark size={18} />
-          </NavigationButton>
-          <NavigationButton
+          <ThreadInbox open={onThread} />
+          <Button
+            size="icon"
             data-pane-focus=""
             aria-pressed={selected === "new"}
             data-pane-trigger=""
@@ -172,7 +159,7 @@ export function ConversationDirectory({
             onClick={onCreate}
           >
             <SquarePen size={18} />
-          </NavigationButton>
+          </Button>
         </>
       }
     >

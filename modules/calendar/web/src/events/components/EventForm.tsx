@@ -19,6 +19,7 @@ import {
   schoolTimeZone,
   Textarea,
   today,
+  useExtension,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -43,6 +44,7 @@ export function EventForm({
   onSaved: (day: string) => void;
 }) {
   const { t } = useTranslation("calendar");
+  const Preview = useExtension("calendar.move-preview");
   const actions = useEventActions();
   const previousTimes = useRef<{ start: string; end: string } | null>(null);
   const [event, setEvent] = useState(original);
@@ -192,6 +194,13 @@ export function EventForm({
           onChange={({ from: starts_at, to: ends_at }) => set({ ...values, starts_at, ends_at })}
         />
       )}
+      {Preview &&
+        event &&
+        interval &&
+        (Date.parse(event.starts_at) !== Date.parse(interval.starts_at) ||
+          Date.parse(event.ends_at) !== Date.parse(interval.ends_at)) && (
+          <Preview eventId={event.id} {...interval} />
+        )}
       {values.starts_at && values.ends_at && !interval && (
         <p role="alert">{t("invalidInterval")}</p>
       )}

@@ -1,5 +1,6 @@
 import { type FrontendModule, modulePage } from "@bod/core";
 
+import { AssignmentGradeDetail } from "./assignment-links/components/AssignmentGradeDetail";
 import { AttemptGradeLinks } from "./assignment-links/components/AttemptGradeLinks";
 import { GradeReferenceChoice } from "./connections/components/GradeReferenceChoice";
 import { GradeReferencePreview } from "./connections/components/GradeReferencePreview";
@@ -12,6 +13,7 @@ export default {
     "records.source-choice.student_grades": GradeReferenceChoice,
     "records.preview.student_grades": GradeReferencePreview,
     "records.link.student_grades": (id: string) => `/app/grading?grade=${encodeURIComponent(id)}`,
+    "assignments.grade-detail": AssignmentGradeDetail,
     "assignments.attempt-grading": AttemptGradeLinks,
   },
   pages: [

@@ -255,7 +255,7 @@ export function PeoplePicker({
                     avatarUrl={person.avatar ?? accounts.get(person.id)?.avatar}
                     detail={
                       [person.handle ?? accounts.get(person.id)?.handle, person.detail]
-                        .filter(Boolean)
+                        .filter((value) => value && value !== person.name)
                         .join(", ") || undefined
                     }
                   />

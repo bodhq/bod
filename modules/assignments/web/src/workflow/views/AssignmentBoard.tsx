@@ -6,6 +6,7 @@ import {
   Button,
   CreateButton,
   EmptyState,
+  NavigationButton,
   NoResults,
   Panel,
   PanelHeader,
@@ -15,6 +16,7 @@ import {
   usePageCommands,
   useTranslation,
 } from "@bod/core";
+import { ClipboardCheck, ClipboardList, MessageSquareText } from "lucide-react";
 import { useRef } from "react";
 
 import { AssignmentBoardPlaceholder } from "../../workspace/views/AssignmentsLoadingView";
@@ -25,15 +27,17 @@ import { useAssignmentBoard } from "../hooks/useAssignmentBoard";
 export function AssignmentBoard({
   onOpen,
   onCreate,
+  active,
 }: {
   onOpen: (assignment: AssignmentRead, progress?: boolean, submission?: string) => void;
   onCreate: () => void;
+  active: boolean;
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("assignments");
   const model = useAssignmentBoard();
   usePageCommands(
-    model.canWrite
+    active && model.canWrite
       ? [{ id: "new-assignment", title: t("newAssignment"), run: onCreate }]
       : undefined,
   );
@@ -60,6 +64,7 @@ export function AssignmentBoard({
             <AssignmentBoardPlaceholder />
           ) : !model.query.data?.length ? (
             <EmptyState
+              icon={<ClipboardList size={32} />}
               title={t(model.canWrite ? "board.first" : "board.caughtUp")}
               description={model.canWrite ? t("flow.draftHint") : undefined}
             />
@@ -98,7 +103,8 @@ export function AssignmentBoard({
                           ? latest
                           : undefined;
                       const review = model.canReview(row);
-                      const pending = group.id === "returned" || group.id === "todo";
+                      const pending =
+                        model.canSubmit && (group.id === "returned" || group.id === "todo");
                       const late = Date.parse(row.due_at) < Date.now();
                       const overdue = !model.teacher && (pending || group.id === "locked") && late;
                       const state = row.own_workflow_state;
@@ -108,31 +114,29 @@ export function AssignmentBoard({
                           due={row.due_at}
                           overdue={overdue}
                           title={row.title}
-                          byline={[
-                            row.subject_name,
-                            model.teacher ? row.group_name : row.author_name,
-                          ]
+                          onOpen={() => onOpen(row)}
+                          group={model.teacher ? row.group_name : undefined}
+                          byline={[row.subject_name, model.teacher ? null : row.author_name]
                             .filter(Boolean)
                             .join(", ")}
                           actions={
                             <>
-                              {review && (
-                                <Button variant="secondary" onClick={() => onOpen(row)}>
-                                  {t("instructions")}
-                                </Button>
-                              )}
                               {feedback && (
-                                <Button
-                                  variant="secondary"
+                                <NavigationButton
+                                  size="default"
+                                  aria-haspopup="dialog"
                                   onClick={() => onOpen(row, false, feedback.id)}
                                 >
+                                  <MessageSquareText size={17} aria-hidden="true" />
                                   {t("board.openFeedback")}
-                                </Button>
+                                </NavigationButton>
                               )}
                               <Button
+                                aria-haspopup="dialog"
                                 variant={pending ? "primary" : "secondary"}
                                 onClick={() => onOpen(row, review)}
                               >
+                                {review && <ClipboardCheck size={17} aria-hidden="true" />}
                                 {t(
                                   review
                                     ? "board.toReview"
@@ -140,7 +144,7 @@ export function AssignmentBoard({
                                       ? "board.openDraft"
                                       : state === "draft" && pending
                                         ? "board.resume"
-                                        : group.id === "returned"
+                                        : pending && group.id === "returned"
                                           ? "board.revise"
                                           : pending
                                             ? "board.work"

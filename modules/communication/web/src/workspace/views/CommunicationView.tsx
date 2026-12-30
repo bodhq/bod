@@ -1,11 +1,9 @@
 import type { ConversationView } from "@bod/api-client";
 
 import {
-  Button,
   CreateButton,
   EmptyState,
   ErrorState,
-  Input,
   MasterDetail,
   NavigationButton,
   Panel,
@@ -17,7 +15,7 @@ import {
   WorkspaceDocument,
 } from "@bod/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Bookmark, SquarePen } from "lucide-react";
+import { MessagesSquare, Users } from "lucide-react";
 import { useState } from "react";
 
 import { useConversation, useConversationsById } from "../../conversations/api";
@@ -73,6 +71,7 @@ function CommunicationWorkspace() {
   const [teamSection] = useQueryValue("teamView");
   const activity = useConversationsById(
     pane === "teams" ? Array.from(directory.channels.keys()).sort() : [],
+    "channels",
   );
   const client = useQueryClient();
   const [selected, select] = useQueryValue("conversation");
@@ -150,12 +149,14 @@ function CommunicationWorkspace() {
     !directory.teams.data.length
   )
     return (
-      <WorkspaceDocument>
-        <EmptyState
-          title={t("noTeams")}
-          action={<CreateButton onClick={() => openTeam("new")}>{t("newTeam")}</CreateButton>}
-        />
-      </WorkspaceDocument>
+      <div className="communication-team-start">
+        <section className="communication-home">
+          <Users aria-hidden="true" size={36} />
+          <h2>{t("teams")}</h2>
+          <p>{t("noTeams")}</p>
+          <CreateButton onClick={() => openTeam("new")}>{t("newTeam")}</CreateButton>
+        </section>
+      </div>
     );
   return (
     <MasterDetail
@@ -175,6 +176,18 @@ function CommunicationWorkspace() {
           />
         ) : (
           <ConversationDirectory
+            onThread={(conversation, thread) => {
+              const channel = directory.channels.get(conversation);
+              select(conversation, {
+                message: thread,
+                thread,
+                panel: "thread",
+                search: "",
+                pane: channel ? "teams" : "chats",
+                team: channel?.team_id ?? "",
+                teamView: "",
+              });
+            }}
             onResume={(conversation, thread) => {
               session.composeFor = draftKey(conversation, thread);
               select(conversation, {
@@ -188,8 +201,6 @@ function CommunicationWorkspace() {
               });
             }}
             onNotice={openMessage}
-            saved={saved}
-            onSaved={showSaved}
             selected={selected}
             channels={directory.channels}
             onOpen={(item) => {
@@ -236,6 +247,17 @@ function CommunicationWorkspace() {
           retry={() => void activity.refetch()}
           navigate={openTeam}
         />
+      ) : !selected ? (
+        <Panel surface="plain" className="communication-welcome">
+          <section className="communication-home">
+            <MessagesSquare aria-hidden="true" size={36} />
+            <h2>{t("chat.startTitle")}</h2>
+            <p>{t("chat.startHint")}</p>
+            <CreateButton onClick={() => openConversation("new")}>
+              {t("newConversation")}
+            </CreateButton>
+          </section>
+        </Panel>
       ) : selected === "new" ? (
         <ConversationForm onClose={() => openConversation("")} onCreated={acceptConversation} />
       ) : conversation?.kind === "group" && directory.error ? (
@@ -259,84 +281,20 @@ function CommunicationWorkspace() {
         <ConversationSkeleton />
       ) : (
         <Panel scrollable surface="plain" className="communication-welcome">
-          {selected ? (
-            detail.isError ? (
-              <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
-            ) : (
-              <EmptyState
-                title={t("conversationUnavailable")}
-                action={
-                  <NavigationButton size="default" onClick={() => openConversation("")}>
-                    {t("backToConversations")}
-                  </NavigationButton>
-                }
-              />
-            )
+          {detail.isError ? (
+            <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
           ) : (
-            <InboxStart
-              create={() => openConversation("new")}
-              saved={showSaved}
-              search={searchMessages}
+            <EmptyState
+              title={t("conversationUnavailable")}
+              action={
+                <NavigationButton size="default" onClick={() => openConversation("")}>
+                  {t("backToConversations")}
+                </NavigationButton>
+              }
             />
           )}
         </Panel>
       )}
     </MasterDetail>
-  );
-}
-
-// bez vyberu neotvirame automaticky soukromou konverzaci
-function InboxStart({
-  create,
-  saved,
-  search,
-}: {
-  create: () => void;
-  saved: () => void;
-  search: (term: string) => void;
-}) {
-  const { t } = useTranslation("communication");
-  const [term, setTerm] = useState("");
-  return (
-    <section className="communication-home">
-      <h2>{t("pageTitle")}</h2>
-      <p>{t("chat.startNote")}</p>
-      <form
-        className="communication-search-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          search(term.trim());
-        }}
-      >
-        <Input
-          type="search"
-          maxLength={200}
-          enterKeyHint="search"
-          aria-label={t("searchMessages")}
-          placeholder={t("workspace.searchAll")}
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-        />
-        <Button
-          size="icon"
-          variant="secondary"
-          type="submit"
-          aria-label={t("searchMessages")}
-          title={t("searchMessages")}
-        >
-          <ArrowRight size={18} />
-        </Button>
-      </form>
-      <div className="communication-home-actions">
-        <Button onClick={create}>
-          <SquarePen size={18} />
-          {t("chat.friends")}
-        </Button>
-        <NavigationButton size="default" onClick={saved}>
-          <Bookmark size={18} />
-          {t("savedMessages")}
-        </NavigationButton>
-      </div>
-    </section>
   );
 }

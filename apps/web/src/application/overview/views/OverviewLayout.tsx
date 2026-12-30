@@ -6,6 +6,7 @@ import { createContext, type ReactNode, useContext, useRef, useState } from "rea
 import { OverviewHeader } from "../components/OverviewHeader";
 import { OverviewSettings } from "../components/OverviewSettings";
 import "../overview.css";
+import { WidgetGrid } from "../widgets/WidgetGrid";
 
 const LayoutContext = createContext({ stacked: false, sideFirst: false });
 
@@ -60,7 +61,9 @@ export function OverviewLayout({
       )}
       <LayoutContext.Provider value={{ stacked: layout === "stack", sideFirst }}>
         <div className="ui-stack overview-body" aria-busy={loading}>
+          {!model.preferences.values.widgetsLast && <WidgetGrid model={model} loading={loading} />}
           {children}
+          {model.preferences.values.widgetsLast && <WidgetGrid model={model} loading={loading} />}
         </div>
       </LayoutContext.Provider>
     </ModuleLayout>

@@ -74,6 +74,8 @@ export function ActivityLibrary({
               key={row.id}
               due={row.due_at}
               title={row.title}
+              onOpen={() => onOpen(row.id)}
+              group={"group_name" in row ? row.group_name : undefined}
               byline={[
                 t(row.kind === "quiz" ? "board.quiz" : "board.poll"),
                 row.delivery_mode === "live" ? t("activity.live") : null,
@@ -104,7 +106,7 @@ export function ActivityLibrary({
                 {"questions" in row ? (
                   <span>{t("board.activityQuestions", { count: row.questions.length })}</span>
                 ) : (
-                  <span>{[row.group_name, row.subject_name].filter(Boolean).join(", ")}</span>
+                  <span>{row.subject_name}</span>
                 )}
                 {"group_name" in row ? (
                   <span>{t("author.version", { number: row.number })}</span>

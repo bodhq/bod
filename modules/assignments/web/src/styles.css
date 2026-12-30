@@ -58,6 +58,46 @@
     overflow-wrap: anywhere;
   }
 
+  .assignment-lane .assignment-card + .assignment-card {
+    border-block-start: var(--panel-edge) solid var(--theme-border-subtle);
+  }
+
+  .assignment-card .assignment-title.ui-navigation-button[data-size="default"] {
+    padding: var(--bod-space-1) var(--related-gap);
+    margin-inline-start: calc(-1 * var(--related-gap));
+    justify-content: flex-start;
+    white-space: normal;
+    text-align: start;
+    color: var(--color-text-primary);
+    font-size: var(--bod-type-emphasis);
+    font-weight: var(--bod-type-semibold);
+    min-block-size: var(--bod-layout-touch);
+  }
+
+  .assignment-title > .ui-value-text {
+    flex-shrink: 0;
+    max-inline-size: 45%;
+    color: var(--color-text-secondary);
+    padding-inline-end: var(--related-gap);
+    border-inline-end: var(--panel-edge) solid var(--theme-border-subtle);
+    font-size: var(--bod-type-navigation);
+  }
+
+  .assignment-title > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .assignment-time {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bod-space-1);
+  }
+
+  .assignment-lane .assignment-card .page-actions {
+    align-items: center;
+  }
+
   .assignment-copy {
     display: grid;
     gap: var(--bod-space-1);
@@ -73,8 +113,8 @@
 
   .assignment-deadline {
     display: flex;
-    align-items: baseline;
-    gap: var(--bod-space-1) var(--bod-space-2);
+    align-items: center;
+    gap: var(--bod-space-1) var(--related-gap);
     flex-wrap: wrap;
     font-variant-numeric: tabular-nums;
   }
@@ -89,6 +129,12 @@
     color: var(--status-warning);
   }
 
+  @container (width < 33rem) {
+    .assignment-card .page-actions > :is(.ui-button, .ui-navigation-button) {
+      flex: 1 1 auto;
+    }
+  }
+
   @container (min-width: 33rem) {
     .ui-record-row.assignment-card {
       grid-template-columns: 7.5rem minmax(0, 1fr);
@@ -101,7 +147,8 @@
 
     .assignment-deadline {
       flex-direction: column;
-      align-self: start;
+      align-items: flex-start;
+      align-self: center;
     }
   }
 

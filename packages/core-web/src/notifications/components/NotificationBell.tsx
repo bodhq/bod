@@ -1,9 +1,10 @@
-import { Bell, BellDot, Settings } from "lucide-react";
+import { Bell, Settings } from "lucide-react";
 
 import { accountPaths } from "../../account/navigation";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
+import { CountIndicator } from "../../ui/feedback/CountIndicator";
 import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { DetailBar } from "../../ui/overlays/DetailPopover";
 import { Popover } from "../../ui/overlays/Popover";
@@ -34,13 +35,11 @@ function InboxBell({ className }: { className?: string }) {
       label={t("notifications.title")}
       trigger={(props) => (
         <Tooltip label={label} side="right" disabled={props["aria-expanded"]}>
-          <NavigationButton
-            {...props}
-            className={className}
-            aria-label={label}
-            data-unread={count > 0 || undefined}
-          >
-            {count ? <BellDot size={18} /> : <Bell size={18} />}
+          <NavigationButton {...props} className={className} aria-label={label}>
+            <span className="inbox-bell" aria-hidden="true">
+              <Bell size={18} />
+              <CountIndicator compact count={count} />
+            </span>
           </NavigationButton>
         </Tooltip>
       )}

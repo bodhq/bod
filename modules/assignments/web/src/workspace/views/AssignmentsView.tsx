@@ -6,7 +6,6 @@ import {
   FormNavigation,
   LoadingState,
   ModuleLayout,
-  NavigationButton,
   Panel,
   queryContent,
   Stack,
@@ -27,6 +26,7 @@ import { useAssignments } from "../../workflow/hooks/useAssignments";
 import { AssignmentBoard } from "../../workflow/views/AssignmentBoard";
 import { AssignmentDetail } from "../../workflow/views/AssignmentDetail";
 import { useAssignmentNavigation } from "../hooks/useAssignmentNavigation";
+import { AssignmentDialog } from "./AssignmentDialog";
 
 export function AssignmentsView() {
   return (
@@ -39,19 +39,11 @@ export function AssignmentsView() {
 function AssignmentWorkspace() {
   const navigate = useFormNavigation();
   const { t } = useTranslation("assignments");
-  const [document] = useQueryValue("assignment");
-  const [activity] = useQueryValue("activity");
-  const [liveSession] = useQueryValue("liveSession");
-  const [submission] = useQueryValue("submission");
   const { area, items, canHost, setArea } = useAssignmentNavigation();
   return (
     <ModuleLayout
       title={t("activity.workspaceTitle")}
-      contentKey={
-        area === "assignments"
-          ? [area, document, submission].join(":")
-          : [area, area === "live" ? liveSession : activity].join(":")
-      }
+      contentKey={area}
       navigation={
         items.length > 1 ? (
           <ViewSwitcher
@@ -99,62 +91,53 @@ function AssignmentAgenda() {
     list.data?.find((item) => item.id === selected) ??
     (created?.id === selected ? created : undefined);
 
+  const reset = {
+    assignmentTab: "",
+    submission: "",
+    attempt: "",
+    progressState: "",
+    progressSearch: "",
+    progressPage: "",
+  };
+  const close = () => select("", reset);
   return (
     <Stack>
+      <AssignmentBoard
+        onCreate={() => select("new", reset)}
+        active={!selected}
+        onOpen={(row, progress, submission) =>
+          select(row.id, {
+            ...reset,
+            assignmentTab: progress ? "progress" : "instructions",
+            submission: submission ?? "",
+          })
+        }
+      />
       {selected === "new" && canWrite ? (
         <AssignmentForm
-          onClose={() => select("")}
+          onClose={close}
           onCreated={(item) => {
             setCreated(item);
-            select(item.id, {
-              assignmentTab: "",
-              submission: "",
-              attempt: "",
-              filter: "",
-              search: "",
-              subject: "",
-              assignmentGroup: "",
-            });
+            select(item.id, reset, { replace: true });
           }}
         />
       ) : selected ? (
-        record ? (
-          <AssignmentDetail key={record.id} assignment={record} onClose={() => select("")} />
-        ) : (
-          <Panel>
+        <AssignmentDialog title={record?.title || t("pageTitle")} onClose={close}>
+          {record ? (
+            <AssignmentDetail key={record.id} assignment={record} />
+          ) : (
             <AsyncContent state={queryContent(list)} onRetry={() => list.refetch()}>
               {(state) =>
                 state.status === "loading" ? (
                   <LoadingState layout="detail" />
                 ) : (
-                  <EmptyState
-                    title={t("unavailable")}
-                    action={
-                      <NavigationButton size="default" onClick={() => select("")}>
-                        {t("back")}
-                      </NavigationButton>
-                    }
-                  />
+                  <EmptyState title={t("unavailable")} />
                 )
               }
             </AsyncContent>
-          </Panel>
-        )
-      ) : (
-        <AssignmentBoard
-          onCreate={() => select("new")}
-          onOpen={(row, progress, submission) =>
-            select(row.id, {
-              assignmentTab: progress ? "progress" : "instructions",
-              submission: submission ?? "",
-              progressState: "",
-              progressSearch: "",
-              progressPage: "",
-              attempt: "",
-            })
-          }
-        />
-      )}
+          )}
+        </AssignmentDialog>
+      ) : null}
     </Stack>
   );
 }

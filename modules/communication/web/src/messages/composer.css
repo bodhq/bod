@@ -27,8 +27,45 @@
   position: relative;
   flex: none;
   display: flex;
-  gap: var(--control-gap);
+  gap: var(--bod-space-1);
   align-items: flex-end;
+  padding: var(--track-inset);
+  border-radius: var(--radius-menu);
+  border: var(--menu-edge) solid var(--theme-border-subtle);
+  background: var(--chat-received, var(--surface-elevated));
+  transition: border-color var(--bod-motion-fast);
+}
+
+.communication-compose-line:has(textarea:focus) {
+  border-color: var(--theme-border-hover);
+}
+
+.communication-compose-line:has(textarea:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.communication-compose-line > .communication-attach,
+.communication-compose-line > .communication-mention {
+  display: none;
+}
+
+@container thread (width >= 26rem) {
+  .communication-compose-line > .communication-attach {
+    display: inline-flex;
+  }
+}
+
+@container thread (width >= 36rem) {
+  .communication-compose-line > .communication-mention {
+    display: inline-flex;
+  }
+}
+
+.communication-compose-form {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
 }
 
 .communication-compose-line > .ui-skeleton:first-child {
@@ -41,16 +78,44 @@
   block-size: calc(var(--control-size) + 2 * (var(--track-inset) + var(--menu-edge)));
 }
 
-.communication-compose-line > .ui-navigation-button {
-  background: var(--chat-received, var(--surface-elevated));
-  margin-block-end: calc(var(--track-inset) + var(--menu-edge));
-  border-radius: var(--radius-control);
+.communication-compose-line > .ui-navigation-button[aria-expanded="true"] {
+  background: var(--selection-background);
+  color: var(--color-primary-accessible);
 }
 
-.communication-editor {
+.communication-editor.ui-composer-field {
   flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 0;
+  gap: var(--bod-space-1);
+}
+
+.communication-compose-extras .media-queue {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--control-gap);
+  max-block-size: none;
+  overflow: visible;
+}
+
+.communication-compose-extras .media-queue > li {
+  max-inline-size: none;
   background: var(--chat-received, var(--surface-elevated));
-  box-shadow: var(--surface-outline);
+}
+
+.communication-compose-extras .media-local.ui-navigation-button[data-size="default"] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.communication-compose-extras .media-local img {
+  flex: none;
+  inline-size: calc(var(--control-size) + var(--bod-space-2));
+  block-size: calc(var(--control-size) + var(--bod-space-2));
+  border-radius: var(--radius-control);
+  object-fit: cover;
 }
 
 .communication-limit {
@@ -87,15 +152,13 @@
   inset-inline: var(--group-gap);
   z-index: 2;
   background: var(--theme-surface-100);
-  border: 1px solid var(--theme-border-subtle);
+  border: var(--menu-edge) solid var(--theme-border-subtle);
   border-radius: var(--radius-menu);
   overscroll-behavior: contain;
   max-height: min(28dvh, 12rem);
 }
 
-.communication-compose-form {
-  display: contents;
-}
+
 
 .communication-reply-draft,
 .communication-composer-error {
@@ -116,16 +179,29 @@
 .communication-reply-draft {
   min-block-size: var(--bod-layout-touch);
   background: var(--chat-received, var(--surface-elevated));
-  border-radius: var(--radius-control);
-  transition:
-    opacity var(--bod-motion-control),
-    translate var(--bod-motion-control) var(--bod-easing-enter);
+  border-radius: var(--radius-track);
+  padding: var(--track-inset);
 }
 
-@starting-style {
-  .communication-reply-draft {
-    opacity: 0;
-    translate: 0 0.25rem;
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"])
+    :is(.communication-compose-extras .media-queue > li, .communication-reply-draft, .communication-suggestions) {
+    transition:
+      opacity var(--bod-motion-control),
+      translate var(--bod-motion-control) var(--bod-easing-enter);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 var(--bod-space-2);
+    }
+  }
+
+  :root:not([data-reduce-motion="true"]) .communication-compose-line > .ui-navigation-button:first-child svg {
+    transition: rotate var(--bod-motion-control) var(--bod-easing-settle);
+  }
+
+  :root:not([data-reduce-motion="true"]) .communication-compose-line > .ui-navigation-button:first-child[aria-expanded="true"] svg {
+    rotate: 45deg;
   }
 }
 

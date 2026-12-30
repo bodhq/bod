@@ -197,3 +197,17 @@ export function useTeamActions() {
       command.mutateAsync({ path: `${path}/${id}/sync`, body }) as Promise<TeamSyncPreview>,
   };
 }
+
+export function useOwnershipImpact(user: string) {
+  return useQuery({
+    queryKey: ["communication", "ownership-impact", user],
+    enabled: !!user,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      request<import("@bod/api-client").OwnershipImpact[]>(
+        "GET",
+        `${path}/ownership-impact/${user}`,
+        { signal },
+      ),
+  });
+}

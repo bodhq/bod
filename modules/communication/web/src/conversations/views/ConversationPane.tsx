@@ -32,7 +32,6 @@ import {
   PanelRight,
   Paperclip,
   Search,
-  Users,
 } from "lucide-react";
 import { type ReactElement, useCallback, useMemo, useRef } from "react";
 
@@ -50,6 +49,7 @@ import { ConnectionNotice } from "../../realtime/components/CommunicationUpdates
 import { ReferenceCards, ReferenceCardsError } from "../../references/components/ReferenceCards";
 import { MessagePlaceholder } from "../../workspace/views/CommunicationLoadingView";
 import { useMembers } from "../api";
+import { GroupMark } from "../components/GroupMark";
 
 export function ConversationPane({
   conversation,
@@ -194,6 +194,17 @@ export function ConversationPane({
       .map((person) => person.name)
       .join(", ") ||
     t("conversation");
+  const groupNames =
+    !direct &&
+    !channel &&
+    !threadId &&
+    !relatedReplies &&
+    (conversation.title || conversation.display_title)
+      ? participants
+          .filter((person) => person.id !== user?.id)
+          .map((person) => person.name)
+          .join(", ")
+      : "";
   const actions = [
     { id: "files", label: t("chat.sharedFiles"), icon: Paperclip, run: onFiles },
     { id: "search", label: t("chat.searchChat"), icon: Search, run: onSearch },
@@ -212,7 +223,10 @@ export function ConversationPane({
       title={
         profile ?? (
           <Tooltip label={title}>
-            <span className="communication-thread-title">{title}</span>
+            <span className="communication-discussion-title">
+              <span className="communication-thread-title">{title}</span>
+              {groupNames && groupNames !== title && <small>{groupNames}</small>}
+            </span>
           </Tooltip>
         )
       }
@@ -242,7 +256,7 @@ export function ConversationPane({
               ) : channel ? (
                 <Hash size={20} />
               ) : (
-                <Users size={20} />
+                <GroupMark conversation={conversation} />
               )}
             </span>
           )}

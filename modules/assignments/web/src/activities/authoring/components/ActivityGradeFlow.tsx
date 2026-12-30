@@ -11,7 +11,6 @@ import {
   isSchoolDate,
   LoadingState,
   NavigationButton,
-  NavigationLink,
   Panel,
   PanelHeader,
   Select,
@@ -21,6 +20,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { AssignmentGradeButton } from "../../../workspace/views/AssignmentGradeButton";
 import { activityQueries, useActivityActions } from "../../api";
 
 export function ActivityGradeFlow({
@@ -86,9 +86,7 @@ export function ActivityGradeFlow({
         </p>
         <p>{t("author.gradeDraftHint")}</p>
         <div className="page-actions">
-          <NavigationLink href={`/app/grading?grade=${encodeURIComponent(gradeId)}`}>
-            {t("author.openGrade")}
-          </NavigationLink>
+          <AssignmentGradeButton id={gradeId}>{t("author.openGrade")}</AssignmentGradeButton>
           <NavigationButton size="default" onClick={onClose}>
             {t("back")}
           </NavigationButton>
