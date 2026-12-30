@@ -143,9 +143,11 @@ def plan(action: str, target: str | None) -> list[tuple[str, ...]]:
         commands = {"dev": DEV, "test": TEST, "build": BUILD, "format": FORMAT}
         return [(*PNPM, commands[action][target])]
     if action == "dev":
-        names = ("api", "web", "modules")
+        federated = os.environ.get("BOD_FEDERATED") == "1"
+        names = ("api", "web", "modules") if federated else ("api", "web")
+        steps = [(*PNPM, "modules:build:dev")] if federated else []
         return [
-            (*PNPM, "modules:build:dev"),
+            *steps,
             (
                 "concurrently",
                 "-k",

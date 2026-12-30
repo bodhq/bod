@@ -202,7 +202,9 @@ def main():
     os.chdir(ROOT)
     os.umask(0o077)
     HOME.mkdir(mode=0o700, exist_ok=True)
-    for port in (WEB_PORT, API_PORT, ASSETS_PORT):
+    federated = os.environ.get("BOD_FEDERATED") == "1"
+    ports = (WEB_PORT, API_PORT, ASSETS_PORT) if federated else (WEB_PORT, API_PORT)
+    for port in ports:
         with socket.socket() as probe:
             if probe.connect_ex(("127.0.0.1", port)) == 0:
                 raise DemoError(f"Port {port} je obsazený. Zkontroluj běžící ukázku.")
@@ -238,15 +240,18 @@ def main():
         ],
         check=True,
     )
-    if any(
+    if federated and any(
         not (p.parent / "web/dist/mf-manifest.json").exists()
         for p in Path("modules").glob("*/module.json")
     ):
         subprocess.run(["pnpm", "modules:build:dev"], check=True)
     with ExitStack() as stack:
-        assets = stack.enter_context(ModuleServer(("127.0.0.1", ASSETS_PORT), Assets))
-        Thread(target=assets.serve_forever, daemon=True).start()
-        stack.callback(assets.shutdown)
+        if federated:
+            assets = stack.enter_context(
+                ModuleServer(("127.0.0.1", ASSETS_PORT), Assets)
+            )
+            Thread(target=assets.serve_forever, daemon=True).start()
+            stack.callback(assets.shutdown)
         api = launch(
             stack,
             [

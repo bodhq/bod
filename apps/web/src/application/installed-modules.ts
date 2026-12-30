@@ -1,13 +1,7 @@
 import type { FrontendModule, ModuleDefinition, PluginCatalog } from "@bod/core";
 
-import {
-  loadRemote,
-  preloadRemote,
-  registerPlugins,
-  registerRemotes,
-} from "@module-federation/enhanced/runtime";
-
 import { version } from "../../package.json";
+import { prepareRemotes } from "./federated-runtime";
 import { validDefinition, validPlugin } from "./module-contract";
 import { warnModule } from "./module-diagnostics";
 import { collectModuleExtensions } from "./module-extensions";
@@ -39,11 +33,15 @@ export interface ModuleFailure {
 const entryTimeout = 8_000;
 const timeout = Symbol("module_timeout");
 
-async function loadEntry<T>(id: string, entry: "public" | "definition" | "plugin") {
+async function loadEntry<T>(
+  load: ReturnType<typeof prepareRemotes>,
+  id: string,
+  entry: "public" | "definition" | "plugin",
+) {
   let timer: number | undefined;
   try {
     return await Promise.race([
-      loadRemote<T>(`${id}/${entry}`),
+      load<T>(id, entry),
       new Promise<never>((_, reject) => {
         timer = window.setTimeout(() => reject(timeout), entryTimeout);
       }),
@@ -54,28 +52,6 @@ async function loadEntry<T>(id: string, entry: "public" | "definition" | "plugin
   } finally {
     window.clearTimeout(timer);
   }
-}
-
-function prepareRemotes(catalog: PluginCatalog) {
-  // prednacteni musi mit stejny rezim jako importy JS a CSS ve Vite
-  registerPlugins([
-    {
-      name: "bod-module-preload",
-      createLink({ attrs }) {
-        if (attrs?.rel !== "preload") return;
-        if (attrs.as === "script" || attrs.as === "style") attrs.crossorigin ??= "anonymous";
-      },
-    },
-  ]);
-  registerRemotes(catalog.modules.map((item) => ({ name: item.id, entry: item.entry })));
-  // prednacteni je jen optimalizace, o dostupnosti rozhoduje konkretni vstup
-  void preloadRemote(
-    catalog.modules.map((item) => ({
-      nameOrAlias: item.id,
-      exposes: ["definition", "plugin", "public"],
-      resourceCategory: "sync",
-    })),
-  ).catch(() => warnModule({ code: "module_preload_failed" }));
 }
 
 export async function loadModules(
@@ -105,7 +81,7 @@ export async function loadModules(
   }
   if (!catalog.modules.length)
     return { modules: [], failures: [], extensions: {}, publicApis: new Map() };
-  prepareRemotes(catalog);
+  const load = prepareRemotes(catalog);
   const publicApis = new Map<string, unknown>();
   const definitions = new Map<string, ModuleDefinition>();
   const failures: ModuleFailure[] = [];
@@ -130,12 +106,12 @@ export async function loadModules(
       fail(item, "dependency", missing);
       continue;
     }
-    const api = await loadEntry<unknown>(item.id, "public");
+    const api = await loadEntry<unknown>(load, item.id, "public");
     if (!api) {
       fail(item, "public");
       continue;
     }
-    const entry = await loadEntry<{ definition: ModuleDefinition }>(item.id, "definition");
+    const entry = await loadEntry<{ definition: ModuleDefinition }>(load, item.id, "definition");
     if (!validDefinition(entry?.definition, item.id)) {
       fail(item, "definition");
       continue;
@@ -153,7 +129,7 @@ export async function loadModules(
       fail(item, "dependency", missing);
       continue;
     }
-    const entry = await loadEntry<{ default: FrontendModule }>(item.id, "plugin");
+    const entry = await loadEntry<{ default: FrontendModule }>(load, item.id, "plugin");
     const definition = definitions.get(item.id);
     if (!definition || !validPlugin(entry?.default, definition)) {
       fail(item, "plugin");

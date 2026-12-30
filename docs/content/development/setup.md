@@ -73,7 +73,7 @@ Po instalaci závislostí a přípravě prostředí pomocí `pnpm dev:setup`
 spusťte Docker a z kořene projektu příkaz `scripts/demo`. Ukázka používá
 samostatný projekt Compose `bod-demo`, PostgreSQL na portu 55434 a Redis
 na portu 56380. Web běží na [localhost:3100](http://localhost:3100) i na [127.0.0.1:3100](http://127.0.0.1:3100),
-API na portu 8100 a soubory agend na 8180. Pro kontrolu příloh musí běžet
+API na portu 8100. Vite obsluhuje i zdroje agend. Pro kontrolu příloh musí běžet
 také místní ClamAV podle pokynů výše.
 
 Pro oběd mezi hodinami a odpolední výuku použijte `scripts/demo --afternoon`.
@@ -85,12 +85,12 @@ První příprava trvá několik minut. Přístupové údaje a stav zůstanou v
 `~/bod-demo/password`. Nepoužívejte skutečná školní data. Všechny účty
 sdílejí heslo, včetně správce. Ukázku nezpřístupňujte mimo počítač.
 
-| Účet | Co vyzkoušet |
-| --- | --- |
-| `skola.admin` | V Rozvrhu vyberte plán Dílna rozvrhu, přesuňte hodinu a spusťte kontrolu. Projděte školu, učebny a suplování. |
-| `skola.ucitel01` | Dokončete zápis v třídnici, vyřiďte omluvenku, zkontrolujte úkoly a výsledky ankety. |
-| `skola.zak001` | Hlasujte o výletu, odevzdejte rozpočet, opravte vrácenou rovnici a projděte známky. |
-| `skola.rodic01` | Přepněte mezi dětmi, otevřete docházku, omluvte hodiny a přečtěte si zprávu o konzultacích. |
+| Účet             | Co vyzkoušet                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `skola.admin`    | V Rozvrhu vyberte plán Dílna rozvrhu, přesuňte hodinu a spusťte kontrolu. Projděte školu, učebny a suplování. |
+| `skola.ucitel01` | Dokončete zápis v třídnici, vyřiďte omluvenku, zkontrolujte úkoly a výsledky ankety.                          |
+| `skola.zak001`   | Hlasujte o výletu, odevzdejte rozpočet, opravte vrácenou rovnici a projděte známky.                           |
+| `skola.rodic01`  | Přepněte mezi dětmi, otevřete docházku, omluvte hodiny a přečtěte si zprávu o konzultacích.                   |
 
 Pro současné přihlášení do různých rolí použijte oddělené profily prohlížeče.
 Ve třídě 1.A navazuje hlasování o výletu na konverzaci a úkol z matematiky.
@@ -98,8 +98,8 @@ V kalendáři jsou zveřejněné akce i návrhy. V rezervacích vyzkoušejte zm�
 počtu tabletů a střet s rezervací projektoru.
 
 Běh ukončíte pomocí Ctrl+C. Další spuštění otevře stejnou školu včetně
-vašich změn. Termíny zůstanou vztažené k prvnímu spuštění. Po změně zdrojů
-agend obnovte sestavení pomocí `pnpm modules:build:dev`. Při přerušení
+vašich změn. Termíny zůstanou vztažené k prvnímu spuštění. Změny webu agend
+se projeví po uložení souboru. Při přerušení
 přípravy zachovejte databázi i soubory stavu a spusťte příkaz znovu.
 
 ## Místní ukázková škola
@@ -165,19 +165,19 @@ První příkaz sestaví host i agendy. Druhý připraví pouze balíček školy
 Obraz samotného API jádra sestaví `pnpm build:api`.
 
 Ve vývoji API načítá všechny workspace wheels (`scripts/run uv run --all-packages`).
-Web načítá stejná MF rozhraní jako produkce; `pnpm dev` před spuštěním
-sestaví moduly a spustí jejich lokální statický server. Po úpravě frontendové
-agendy zopakujte `pnpm --filter @bod/school build --mode development`.
-Pro všechny agendy použijte `pnpm modules:build:dev`. Vývojové sestavení
-zachovává starší soubory s hashem pro již otevřené stránky. Produkční
-`pnpm modules:build` výstup čistí a vytváří samostatný aktuální balíček.
+Příkazy `pnpm dev`, `pnpm dev web` a `scripts/demo` načítají agendy přímo
+z `modules/*/web/src`. Po uložení CSS se změní styly otevřené stránky.
+React Fast Refresh u podporovaných komponent zachová i jejich stav.
+Změny sdílených exportů mohou vyvolat obnovení celé stránky. Při přidání
+nebo odebrání agendy restartujte vývojové prostředí kvůli registraci API a rozšíření.
 
-Při delší práci na jedné agendě můžete v dalším terminálu spustit
-`pnpm --filter @bod/school build --mode development --watch`. Po dokončení
-sestavení hostitel automaticky obnoví stránku. Při přepnutí větve nebo přesunu
-agendy mezi moduly ukončete sledování a znovu spusťte `pnpm dev`, aby se
-obnovily také odstraněné vstupy, seznam tras API a registrace oprávnění.
-Samotné obnovení záložky nezmění soubory poskytované z `web/dist`.
+Pro ověření distribuovaných balíčků spusťte `BOD_FEDERATED=1 pnpm dev`.
+Tento režim sestaví agendy a spustí server na portu 8080. Pro průběžné
+sestavování jedné agendy použijte v dalším terminálu například
+`pnpm --filter @bod/school build --mode development --watch`.
+Po změně manifestu se stránka obnoví. V ukázce lze stejný režim zapnout
+přes `BOD_FEDERATED=1 scripts/demo`. Ukázka využije existující balíčky,
+které lze aktualizovat příkazem `pnpm modules:build:dev`.
 
 Bez školních agend lze API spustit s `BOD_MODULES=none`. V produkci určuje
 skutečně nainstalované wheels a jejich verze `BOD_MODULES_FILE`; nejde o
@@ -230,8 +230,7 @@ zastavte vývojový server webu a spusťte ho jednou s obnovením optimalizace:
 pnpm --filter @bod/web dev --force
 ```
 
-Není potřeba mazat `node_modules` ani lockfiles. Samostatně sestavované agendy
-obnovte příkazem `pnpm modules:build:dev`. Produkční sestavení vzniká přímo ze zdrojů.
+Není potřeba mazat `node_modules` ani lockfiles. Produkční sestavení vzniká přímo ze zdrojů.
 
 ## Když se něco nedaří
 
@@ -247,7 +246,7 @@ Soubor `.env` nesdílejte.
 původní rozsah. `pnpm dev doctor` ověří dostupnost nástrojů, Dockeru,
 konfigurace a vytvořeného klienta. Nečte hodnoty z `.env` ani nespouští služby.
 
-- `pnpm dev db` připraví místní služby. `pnpm dev` sestaví agendy a spustí IS.
+- `pnpm dev db` připraví místní služby. `pnpm dev` spustí web a API.
 - `pnpm test api` a `pnpm test web` spouštějí oddělené sady. Pouze web potřebuje
   generování klienta. `pnpm test e2e` běží samostatně přes Playwright.
 - `pnpm run test --help` vypíše také instalační a integrační sady.
@@ -286,7 +285,7 @@ krok se stejnou konfigurací. Kontroly v CI mají [vlastní výběr sad](release
 | `hooks:install`, `dev:setup`                        | První nastaví místní Git na `.githooks`. Druhý navíc synchronizuje uzamčené prostředí uv a generuje klienta. Hooky kontrolují zprávu commitu a rozsah před odesláním přes `scripts/commit_conventions.py`. |
 | `python:path`                                       | Vypíše cestu k Pythonu ve workspace pro nastavení editoru.                                                                                                                                                 |
 | `db:dev`, `db:seed`                                 | Docker Compose načte `.env` a čeká na vývojové služby. Seed zapisuje do nakonfigurované databáze. Používejte pouze samostatnou cvičnou databázi.                                                           |
-| `dev`, `web:dev`, `api:dev`                         | První sestaví agendy a spustí web, API a server agend současně. Druhý spouští samotný Vite. Třetí spouští Uvicorn s migracemi a automatickým restartem na portu 8000.                                      |
+| `dev`, `web:dev`, `api:dev`                         | První spustí web s živými změnami agend a API. Druhý spouští samotný Vite. Třetí spouští Uvicorn s migracemi a automatickým restartem na portu 8000.                                                       |
 | `modules:build:dev`, `modules:build`, `modules:dev` | První dvě varianty sestaví vývojové nebo produkční soubory agend. Poslední poskytuje již sestavený obsah na lokálním portu 8080.                                                                           |
 | `api:openapi`, `check:api`                          | První přepíše verzované schéma podle Pythonu. Druhý pouze porovná definice a vrátí chybu při odchylce.                                                                                                     |
 | `gen:client`, `gen:api`                             | Obnoví klienta z uloženého schématu. Druhá varianta předtím spustí také export OpenAPI.                                                                                                                    |

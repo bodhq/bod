@@ -20,6 +20,7 @@ import { schemaBuild } from "./config/schema-build.ts";
 // spolecne sestaveni hostitele i samostatne distribuovanych agend
 export default defineConfig(({ command, mode }): import("vite").UserConfig => {
   const id = process.env.BOD_MODULE;
+  const local = command === "serve" && !id && process.env.BOD_FEDERATED !== "1";
   const { root, source, pkg, pluginEntry, publicEntry } = webPackage(id);
   const shared: Record<string, object> = {};
   for (const name of [
@@ -72,7 +73,7 @@ export default defineConfig(({ command, mode }): import("vite").UserConfig => {
       projectLicense(),
       mode === "production" && chunkBudget(id),
       !id && emojiData(),
-      command === "serve" && !id && refreshWorkspace(),
+      !local && command === "serve" && !id && refreshWorkspace(),
       !id && appShell(root),
       process.env.BOD_SBOM === "1" &&
         sbom({
@@ -93,27 +94,41 @@ export default defineConfig(({ command, mode }): import("vite").UserConfig => {
             }
           },
         }),
-      federation({
-        name: id ?? "bod",
-        filename: "remoteEntry.js",
-        // host inicializuje sdileni jen ve vstupu aplikace, aby HMR zachovalo exporty komponent
-        hostInitInjectLocation: id ? "html" : "entry",
-        manifest: true,
-        dts: false,
-        exposes:
-          id && publicEntry
-            ? {
-                "./plugin": pluginEntry,
-                "./definition": resolve(source, "module.ts"),
-                "./public": publicEntry,
-              }
-            : {},
-        shared,
-      }),
+      !local &&
+        federation({
+          name: id ?? "bod",
+          filename: "remoteEntry.js",
+          // host inicializuje sdileni jen ve vstupu aplikace, aby HMR zachovalo exporty komponent
+          hostInitInjectLocation: id ? "html" : "entry",
+          manifest: true,
+          dts: false,
+          exposes:
+            id && publicEntry
+              ? {
+                  "./plugin": pluginEntry,
+                  "./definition": resolve(source, "module.ts"),
+                  "./public": publicEntry,
+                }
+              : {},
+          shared,
+        }),
     ],
     optimizeDeps: { exclude: ["pdfjs-dist/build/pdf.worker.min.mjs?url"] },
     css: { postcss: { plugins: [tailwind()] } },
-    resolve: { alias: { "@": resolve(workspace, "apps/web/src") } },
+    resolve: {
+      alias: [
+        ...(local
+          ? [
+              {
+                find: /^\.\/federated-runtime$/,
+                replacement: resolve(root, "config/local-runtime.ts"),
+              },
+            ]
+          : []),
+        { find: "@", replacement: resolve(workspace, "apps/web/src") },
+      ],
+      dedupe: local ? ["react", "react-dom", "@tanstack/react-query"] : [],
+    },
     build: {
       target: "es2022",
       // vychozi adresar .vite se do archivu webu nepribaluje
