@@ -5,6 +5,45 @@ import { useDemoSchool } from "../school";
 useDemoSchool();
 
 test("channel and thread share composer and header axes across breakpoints", async ({ page }) => {
+  // The demo school seeds a group conversation but no teams. Keep its real messages.
+  const response = await page.request.get("/api/v1/communication/conversations?offset=0&limit=50");
+  expect(response.ok()).toBeTruthy();
+  const chat = (await response.json()).find(
+    (row: { display_title?: string; title: string }) =>
+      (row.display_title || row.title) === "Organizace projektového dne",
+  );
+  expect(chat).toBeDefined();
+  const team = {
+    id: "00000000-0000-4000-8000-000000000001",
+    name: "Projektový den",
+    kind: "project",
+    my_role: "owner",
+    can_manage: true,
+    created_at: chat.created_at,
+    created_by: chat.created_by,
+    context_date: null,
+    group_id: null,
+    school_year_id: null,
+    subject_id: null,
+  };
+  await page.route("**/api/v1/communication/teams?*", (route) => route.fulfill({ json: [team] }));
+  await page.route(`**/api/v1/communication/teams/${team.id}/channels?*`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "00000000-0000-4000-8000-000000000002",
+          team_id: team.id,
+          name: "Organizace",
+          mode: "discussion",
+          can_read: true,
+          can_write: true,
+          conversation_id: chat.id,
+          created_at: team.created_at,
+          created_by: team.created_by,
+        },
+      ],
+    }),
+  );
   await page.setViewportSize({ width: 1410, height: 832 });
   await page.goto("/app/communication");
   await page.getByText("Týmy", { exact: true }).first().click();

@@ -119,7 +119,11 @@ test("school typography and subnavigation survive direct links and narrow layout
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".dialog-title")).toHaveCSS("font-size", titleSize);
-  await expect(dialog.locator('.ui-form-grid[data-layout="filters"] > .ui-field')).toHaveCount(4);
+  const toolbar = dialog
+    .locator(".ui-panel-toolbar")
+    .filter({ has: page.getByRole("searchbox", { name: "Najít žáka" }) });
+  await expect(toolbar.locator(":scope > .ui-field")).toHaveCount(4);
+  await expect(toolbar.getByRole("button", { name: "Přidat žáky do třídy" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/app/school?evidence=parent_students");
   await page
