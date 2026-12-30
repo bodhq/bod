@@ -384,10 +384,11 @@ Od `97f9e3a9` lze doplnit kontrolu doručení o pozdější výpisy sběrače a 
 python -m server.scripts.check_log_delivery \
   --api "$API_LOG" --collector "$COLLECTOR_LOG" \
   --as-of "$EXPORT_TIME" --max-age-hours "$APPROVED_HOURS" \
-  --follow-up-at "$LATER_TIME" --follow-up "$LATER_LOG" --follow-up "$LATER_COPY"
+  --follow-up-at "$LATER_TIME" --follow-up-api "$LATER_API" \
+  --follow-up "$LATER_LOG" --follow-up "$LATER_COPY"
 ```
 
-Každý pozdější výpis musí obsahovat čerstvý vzorek chyb API. Přetrvávající původní ID, prošlý záznam nebo prázdný zdroj zabrání kladnému výsledku `retention_sample_passed`. Kontrola platí pro předložené výpisy. Produkční sběr, rozsah kopií a skutečné mazání musí doložit provozovatel po nasazení.
+Od `bce4b742` lze parametrem `--follow-up-api` dodat nezávislý čerstvý výpis API ze stejné instalace. S tímto parametrem musí každý pozdější výpis sběrače obsahovat pro každý vzorek právě jeden záznam se shodným ID, časem, operací a stavem. Bez parametru se u čerstvých záznamů ověřuje pouze jejich přítomnost a formát. Přetrvávající původní ID, prošlý záznam nebo prázdný zdroj zabrání kladnému výsledku `retention_sample_passed`. Kontrola platí pro předložené výpisy. Produkční sběr, rozsah kopií a skutečné mazání musí doložit provozovatel po nasazení.
 
 ### Rozvrh, rodina a souběh změn
 
@@ -456,3 +457,65 @@ python -m pytest --no-cov -q -rs -m 'not postgres and not redis' tests/api
 scripts/run python3 scripts/checks.py unit --suite integration
 scripts/run python3 scripts/checks.py unit --suite deploy
 ```
+
+## Doplnění předávky po `d272d898`
+
+### Přechod matriky a účtů
+
+**AUD-005, AUD-018, AUD-021 a AUD-112** (`c5552288`). Před přepnutím pravidel spusťte na izolované kopii PostgreSQL se stejnou sadou modulů a konfigurací následující příkaz.
+
+```sh
+python -m server.scripts.transition_impact
+```
+
+Transakce pouze pro čtení spočítá aktivní dočasná hesla, vazby osob k prověření, čekající aktivace a problematické pozvánky. Ověří formát klíče a přítomnost nastavení SMTP. Doručení ani možnost dešifrovat dříve uložená data tím ověřena není. Ve studijních událostech kontroluje kódy podle pravidel importu, vynechá nahrazené verze a rozliší chybějící a neznámé hodnoty. Jedna událost může mít více nálezů.
+
+Na SQLite i PostgreSQL po opravě klesl počet událostí s chybějícím důvodem z jedné na nulu. Po odvolání pozvánky vzrostl počet čekajících účtů k prověření z nuly na jeden. Výstup obsahoval jen souhrny. Matrikářka rozhodne o důvodech nástupu a odchodu. Správce a Eliáš připraví přechod klientů na pozvánky. Obě výchozí volby zůstávají vypnuté.
+
+### K07 a K08 na fiktivních datech
+
+**Generátor** (`fc685fbc`, PostgreSQL 16). Rozšířená varianta má 24 žáků ve třídě, dvě poloviny pro dělené hodiny, společnou výuku a dvakrát více učitelů než tříd. Cílem je umístit všechny hodiny bez povinných chyb a nezhoršit celkovou penalizaci. V každém běhu porovnáváme stejné vstupy před optimalizací a po ní. Původní zadání z předávky chybí, proto nelze srovnávat historická skóre.
+
+| Třídy | Žáci / učitelé |      Umístěno | Limit / celkový čas | Penalizace před → po | Nad limitem oken U / Ž | Pozdní konce U / Ž | Neznámé přesuny / neověřené kvalifikace |
+| ----: | -------------: | ------------: | ------------------: | -------------------: | ---------------------: | -----------------: | --------------------------------------: |
+|     3 |         72 / 6 |     132 / 132 |        20 / 21,81 s |     129 968 → 35 889 |                  6 / 0 |             6 / 72 |                                67 / 132 |
+|    12 |       288 / 24 |     528 / 528 |        20 / 20,18 s |    519 872 → 177 395 |                17 / 24 |           24 / 288 |                               337 / 528 |
+|    42 |     1 008 / 84 | 1 848 / 1 848 |        60 / 65,47 s |  1 819 552 → 583 107 |                62 / 36 |         83 / 1 008 |                           1 178 / 1 848 |
+
+U a Ž udávají počty učitelů a žáků po optimalizaci. Všechny tři výpočty skončily skutečným časovým limitem řešiče a s nulou povinných chyb. Čas celé operace zahrnuje i přípravu a kontrolu. U 42 tříd zůstalo 1 008 žáků s pozdním koncem. Rozvrhář prověří kvalitu po doplnění přesunů a kvalifikací. Jednotlivý běh neposkytuje průměr ani záruku vhodnosti pro školu.
+
+**Suplování** (`3e4da046`). Na SQLite a PostgreSQL byly ze tří náhrad po kontrole kvalifikace dostupné dvě. Omezení výstupu na jednu odpověď ponechalo hledání úplné. Omezení počtu kontrol i simulovaný posun hodin na hranici pěti sekund ukončily hledání po prvním kandidátovi s různými důvody. Po dvou změnách byl aktuální pouze druhý suplující a nebyl mezi doporučenými. Původní a první suplující měli stav `replaced`. Rozvrhář ověří zobrazení výsledků ve webu.
+
+### K15 a vazba známky na pokus
+
+Od `58ed9fc9` přehled práce i seznam úkolů používají stav konceptu přihlášeného žáka a stejné podmínky odevzdání. Před opravou vrátilo `GET /notifications/work` po uložení konceptu `missing`, zatímco `GET /assignments` vrátilo `draft`. Oba scénáře na PostgreSQL prošly s povoleným i zakázaným opakováním. Po vrácení bylo možné odevzdat druhý pokus s přílohou přesně v termínu. Opakování požadavku zachovalo pokus. Zveřejněná známka odkazovala pouze na druhý pokus a odkaz fungoval oběma směry. Při dodatečném zákazu opakování zůstal koncept viditelný bez možnosti odeslání. Po termínu API odmítlo vrácení práce, nové odevzdání i uložení konceptu se stavem 422. Test používá dotaz na příjemce s operátorem JSONB, který zkušební SQLite nepodporuje. Eliáš s učitelem a žákem ověří shodu obrazovek.
+
+### Ztráta zdroje, izolace a uchování
+
+**AUD-012, AUD-111, AUD-112, N01 až N04 a K29** (`b22822bc`). Na místním Dockeru s PostgreSQL 16 a Resticem 0.20.0 zkouška použila `Backup.capture`, `Archive.capture`, kontrolu stáří a `check --read-data`. Pro každou fiktivní školu odstranila výhradně svůj dočasný zdrojový kontejner a adresář instalace včetně médií. Na čistý cíl vrátila vybraný snímek přes `restore --verify`, ověřila balík a spustila `pg_restore` a dvakrát migrace. Ověření zahrnuje vazby, vyřazení a výjimky v auditu, přenosný export s přílohou, odmítnutí zakázaných operací v obou relacích po odebrání práv, OTP a nové přihlášení.
+
+| Škola | Od zahájení zálohy po simulaci ztráty | Obnova a porovnání | Od simulace po přihlášení | Shoda tabulek instalace / exportu |
+| ----- | ------------------------------------: | -----------------: | ------------------------: | --------------------------------: |
+| 1     |                                4,91 s |             8,45 s |                   12,51 s |                          165 / 55 |
+| 2     |                                4,86 s |             7,44 s |                    9,92 s |                          165 / 55 |
+
+Časy pocházejí ze souběhu s integrační sadou a měřením generátoru na revizi zkoušky `723758da`. Konfigurace a údaje vydání jsou zkušební. Místní adaptér nahrazuje volání Compose pro databázi a média. Součástí runtime je kopie OpenAPI. Archiv, registr schválených vyřazení a klíče byly oddělené na jednom počítači. Správce se školou musí ověřit ztrátu celého hostitele, nezávislou úschovu, plánovač, doručení výstrah a splnění schválených RPO a RTO.
+
+**AUD-110** (`bce4b742`, `b8281755`). Místní Uvicorn a PostgreSQL zpracovaly fiktivní chyby 500 a 503. Dvě samostatné instance Redis 7 bez perzistence převzaly záznamy. Ověření výpisů API, databáze a obou kopií nenašlo testovací citlivé hodnoty. Při zkušební době pěti sekund byly oba sběrače prázdné po 5,19 s a při opakování po 5,14 s od posledního zápisu. Přijaly dvě další chyby bez návratu starých ID. Nástroj pro kontrolu provozních výpisů záměrně odmítá `diagnostics_probe`. Produkční instalace zatím neexistuje. Škola schválí dobu uchování a správce ověří skutečný sběr i všechny kopie podle postupu výše.
+
+**K30** (`723758da`). Dvě souběžné instalace měly vlastní PostgreSQL, Redis a adresář médií. Sdílely stejné hodnoty ID účtu, přílohy a položky fronty i stejný název souboru v úložišti. Obsah a uživatelé se lišili. Zablokování přihlášení v první instalaci neomezilo druhou. Čtyři přenosné exporty obsahovaly vždy správné bajty přílohy. Během zálohy a obnovy první instalace proběhlo ve druhé 55 úspěšných kontrol uživatele, souboru, stavu fronty a počítadla přihlášení. Obnovená fronta měla čekající položku, kterou šlo převzít. Druhá instalace si zachovala jediný pokus. Test povolil jen převzetí z fronty, skutečné doručování bylo vypnuté. Správce před případnou centralizací ověří také směrování mezi skutečnými instalacemi.
+
+```sh
+python -m pytest --no-cov -q -s tests/api/application/drill_school_isolation.py \
+  tests/api/application/drill_school_restore.py tests/api/application/drill_log_retention.py
+```
+
+Zkoušky vyžadují Docker s obrazy `postgres:16-alpine` a `redis:7-alpine` a místní Restic. Používají vlastní dočasné služby na místní smyčce.
+
+### Rozsah kontrol
+
+Na Pythonu 3.12.2 prošlo na aplikačním kódu `3e4da046` všech 111 integračních testů na PostgreSQL 16 a Redis 7 a všech 52 testů nasazení. Žádné se nepřeskočily. Integrační sada uvedla tři varování. Ze souborů předepsaných v předávce prošlo 64 místních případů, zbývajících 26 patří do integračního výběru. Další výběr pro úkoly, známky, suplování, inventuru a diagnostiku měl 64 úspěšných případů. Výběry se překrývají. Celá místní sada bez PostgreSQL a Redisu se v tomto kole neopakovala.
+
+Mimo běžnou sadu prošly tři rozšířené a tři menší scénáře generátoru i restart po dosažení limitu se zamítnutím zastaralého převzetí. Na `723758da` prošly všechny čtyři samostatné zkoušky obnovy, izolace a logování. Běhy byly bez měření pokrytí. TestClient upozornil na budoucí změnu podpory httpx.
+
+Prošly kontrola OpenAPI, mypy nad 525 soubory a Ruff nad 16 změněnými soubory Pythonu od `d272d898`. Tyto změny nevyžadují migraci schématu ani regeneraci klienta. Při návratu ke kódu `d272d898` se dříve uložené koncepty zachovají, přehled práce ale znovu přestane zohledňovat jejich stav. Klient, demo a konfigurace nasazení se neměnily.
