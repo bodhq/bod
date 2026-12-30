@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { version } from "../../apps/web/package.json";
+import { version } from "../../../apps/web/package.json";
 
 const security = "/app/settings/security";
 const methods = "/api/v1/auth/methods";

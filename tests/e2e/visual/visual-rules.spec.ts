@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { example } from "./support/visual-example";
-import { inspectSpacing, rules, scan, settle } from "./support/visual-scan";
+import { example } from "../support/visual-example";
+import { inspectSpacing, rules, scan, settle } from "../support/visual-scan";
 
 // porovnavame hotovou geometrii po aplikaci motivu, vcetne skutecne hrany rodice
 async function measure(page: Page, sample: "records" | "steps") {
@@ -532,7 +532,7 @@ for (const rule of rules) {
 
 // Include new gallery fixtures automatically, also when CI has no demo session.
 const examples = globSync(["apps/web/tests/*.tsx", "modules/*/web/tests/*.tsx"], {
-  cwd: resolve(__dirname, "../.."),
+  cwd: resolve(__dirname, "../../.."),
 }).sort();
 
 for (const source of examples) {

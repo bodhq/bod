@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { capture, compare } from "./support/visual-capture";
-import { example } from "./support/visual-example";
+import { capture, compare } from "../support/visual-capture";
+import { example } from "../support/visual-example";
 
 test.use({ timezoneId: "Europe/Prague" });
 test.beforeEach(async ({ page }) => {

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { version } from "../../apps/web/package.json";
-import { inspectSpacing } from "./support/visual-scan";
+import { version } from "../../../apps/web/package.json";
+import { inspectSpacing } from "../support/visual-scan";
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/**", (route) => route.abort());

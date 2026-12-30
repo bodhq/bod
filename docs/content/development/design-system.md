@@ -358,7 +358,7 @@ Před sloučením pravidel zkontrolujte pořadí v kaskádě, motivy a zobrazen�
 ## Jak zabránit návratu vizuální chyby
 
 - Pevné hodnoty poloměrů v px, rem a em hlídá Stylelint ve stylech aplikace, jádra a agend. Poloměr odvoďte z proměnných v `tokens.css`. Nulování, dědění a kruhy v procentech zůstávají dostupné.
-- Vztahy mezi prvky měřte po vykreslení. V `tests/e2e/visual-rules.spec.ts` porovnáváme střed každého vnějšího rohu seznamu se zvýrazněním krajního řádku, shodu plochy odkazu se zvýrazněním a výšku sousedů s popiskem i bez něj. U kroků kontrolujeme polohu značky vedle názvu i při složení nad název.
+- Vztahy mezi prvky měřte po vykreslení. V `tests/e2e/visual/visual-rules.spec.ts` porovnáváme střed každého vnějšího rohu seznamu se zvýrazněním krajního řádku, shodu plochy odkazu se zvýrazněním a výšku sousedů s popiskem i bez něj. U kroků kontrolujeme polohu značky vedle názvu i při složení nad název.
 - Při doplnění pravidla připravte fiktivní příklad se skutečnými komponentami. Chybějící příklad musí test zastavit. Ověřte i porušenou variantu v izolaci. Pokud chybu nelze vyjádřit jednoznačnou podmínkou, přiložte k revizi ukázku před změnou a po ní se stejnými daty.
 
 Pro rychlé ověření spusťte `pnpm lint:css` a `pnpm --filter @bod/e2e exec playwright test visual-rules.spec.ts`. Webové CI spouští Chromium a sedm sad také ve WebKitu. Při změně rozložení vždy ověřte také srozumitelnost a pořadí akcí na cílové obrazovce.

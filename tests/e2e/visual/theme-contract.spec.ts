@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { accentOptions } from "../../packages/core-web/src/ui/styles/accents";
-import { contrast } from "./support/contrast";
+import { accentOptions } from "../../../packages/core-web/src/ui/styles/accents";
+import { contrast } from "../support/contrast";
 
 test("semantic colors stay readable across themes, accents and contrast settings", async ({
   page,

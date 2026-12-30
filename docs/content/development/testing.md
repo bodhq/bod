@@ -9,6 +9,19 @@ Příkazy spouštěj z kořene repozitáře po instalaci podle
 [vývojového návodu](setup.md). Testy používají dočasné databáze
 nebo explicitní `TEST_*` adresy.
 
+## Kam patří prohlížečový test
+
+V `tests/e2e` vybírá Playwright soubory `*.spec.ts` i v podadresářích.
+Do `application` patří tok aplikace, relace a účty. Do `controls` patří
+chování sdílených ovladačů. Do `visual` patří průřezová pravidla vzhledu
+a přístupnosti. Scénáře nad přihlášenou ukázkovou školou jsou v `demo`.
+Pomůcky sdílené několika sadami patří do `support`. Samostatné průchody
+v `scenarios` mají vlastní vstup a Playwright je jako testy neobjeví.
+
+Po přesunu porovnejte výstup `BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test --list`
+pro každý prohlížeč podle názvů testů. Při přejmenování souborů zkontrolujte
+i výběr WebKitu v `playwright.config.ts`.
+
 ## Kontrolní příkazy
 
 | Příkaz           | Rozsah                                                                       |
@@ -306,4 +319,4 @@ corepack pnpm test:e2e
 [Minima vydání](releases.md#povinné-pokrytí) platí pro celé sady. Cílené běhy
 slouží k diagnostice. Přidejte i případ chybného vstupu, odmítnutého oprávnění
 nebo přerušení. U sdíleného pole ověřte v prohlížeči oba motivy, fokus, otevření
-nabídky a stabilitu okolního obsahu. Příklad je v tests/e2e/control-geometry.spec.ts.
+nabídky a stabilitu okolního obsahu. Příklad je v tests/e2e/controls/control-geometry.spec.ts.
