@@ -23,8 +23,9 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
-import { lessonKey, useReplacement } from "../hooks/useReplacement";
+import { useReplacement } from "../hooks/useReplacement";
 import { publicationTitle } from "../publication";
+import { lessonKey } from "../transfers";
 import { TransferOutcomes } from "./TransferOutcomes";
 
 export function ReplacePublishedButton({ overview }: { overview: VersionOverview }) {

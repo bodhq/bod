@@ -24,11 +24,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
-import { transferOutcomes } from "../transfers";
-
-export function lessonKey(lesson: { timetable_entry_id: string; scheduled_date?: string | null }) {
-  return `${lesson.timetable_entry_id}:${lesson.scheduled_date}`;
-}
+import { lessonKey, transferOutcomes } from "../transfers";
 
 export function useReplacement(overview: VersionOverview, onClose: () => void) {
   const { t } = useTranslation("timetable");
@@ -61,17 +57,21 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
         String(version.valid_from) < overview.version.valid_to),
   );
   const original = choices.find((version) => version.id === selected) ?? choices[0];
-  const body = {
-    original_version_id: String(original?.id ?? ""),
-    mappings,
-    retire_occurrence_ids: retired,
-  };
+  const originalId = String(original?.id ?? "");
+  const body = useMemo(
+    () => ({
+      original_version_id: originalId,
+      mappings,
+      retire_occurrence_ids: retired,
+    }),
+    [originalId, mappings, retired],
+  );
   const save = useMutation({
     retry: false,
     mutationFn: async (result: ReplacementPreview) => {
       if (
         !result.can_confirm ||
-        transferOutcomes(result)?.incomplete ||
+        transferOutcomes(result, body)?.incomplete ||
         acknowledged !== result.preview_revision
       )
         throw new Error(t("replacement.acknowledge"));
@@ -112,6 +112,16 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
         ),
       );
     },
+    select: (data) => {
+      if (
+        data.original.id !== originalId ||
+        data.replacement.id !== overview.version.id ||
+        !data.preview_revision ||
+        !data.revision
+      )
+        throw new Error(t("replacement.incomplete"));
+      return data;
+    },
     // po zverejneni uz by opakovani nahledu nad puvodni verzi nebylo platne
     enabled: !!original && !save.isPending && !save.isSuccess,
     gcTime: 0,
@@ -123,8 +133,8 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
     retry: false,
   });
   const outcomes = useMemo(
-    () => (preview.data ? transferOutcomes(preview.data) : null),
-    [preview.data],
+    () => (preview.data ? transferOutcomes(preview.data, body) : null),
+    [preview.data, body],
   );
   const choose = (id: string, value: ReplacedLesson | "retire" | undefined) => {
     setAcknowledged("");
@@ -197,7 +207,14 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
     preview,
     save,
     submit: () => {
-      if (preview.isSuccess && !preview.isFetching && !preview.isPlaceholderData && !save.isPending)
+      if (
+        original &&
+        preview.isSuccess &&
+        preview.fetchStatus === "idle" &&
+        !preview.isPlaceholderData &&
+        !save.isPending &&
+        !save.isSuccess
+      )
         save.mutate(preview.data);
     },
     dirty,
