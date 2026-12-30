@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { inspectSpacing } from "../support/visual-scan";
+
 test("type, spacing and icon axes follow independent preferences", async ({ page }) => {
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -128,7 +130,6 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
       const icon = el.querySelector(".ui-search-control > svg");
       if (!icon) throw new Error("Missing menu search icon");
       return {
-        spacing: [css.rowGap, getComputedStyle(list).rowGap, css.paddingInlineStart],
         labelInset: parseFloat(option.paddingInlineStart),
         iconInset: parseFloat(getComputedStyle(icon).insetInlineStart),
         outside: parseFloat(css.borderTopLeftRadius),
@@ -138,7 +139,7 @@ test("menu corners share an axis and interrupted motion leaves no open layer", a
         curve: css.transitionTimingFunction,
       };
     });
-    expect(metrics.spacing).toEqual(["6px", "6px", "6px"]);
+    expect((await inspectSpacing(page)).issues).toEqual([]);
     expect(metrics.labelInset).toBeCloseTo(metrics.iconInset);
     expect(metrics.outside).toBe(metrics.inside + metrics.inset);
     if (reduction === "none") {

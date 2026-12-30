@@ -76,6 +76,7 @@ function inspect(rule: Rule) {
       "--related-gap",
       "--group-gap",
       "--content-gap",
+      "--context-inset",
       "--section-gap",
     ]) {
       if (root.getPropertyValue(key)) scale.add(token(document.body, key));
@@ -301,7 +302,10 @@ function inspect(rule: Rule) {
       }
       visit(rail);
       if (rows.length < 2) continue;
-      const gap = token(rail, "--nav-gap");
+      const gap = token(
+        rail,
+        rail.closest(".ui-select-popup, .ui-command-results") ? "--menu-inset" : "--nav-gap",
+      );
       for (const [i, row] of rows.entries()) {
         const previous = rows[i - 1];
         if (!previous) continue;
@@ -347,9 +351,15 @@ function inspect(rule: Rule) {
           inset,
         );
     }
+    for (const el of document.querySelectorAll(
+      ".ui-select-popup, .ui-select-popup .ui-selection-list",
+    )) {
+      if (!el.getClientRects().length) continue;
+      check(el, "menu gap", parseFloat(getComputedStyle(el).rowGap), token(el, "--menu-inset"));
+    }
     const surfaces = [
       [".ui-panel[data-padded=true]", "--panel-padding"],
-      [".ui-control-surface", "--menu-inset"],
+      [".ui-control-surface, .ui-select-popup", "--menu-inset"],
       [filters, "--track-inset"],
       [".ui-detail-body", "--context-inset"],
       [".ui-settings-navigation > .ui-pane-scroll", "--sidebar-inset"],
