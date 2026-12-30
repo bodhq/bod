@@ -69,7 +69,7 @@ def interrupt_worker(engine, uid):
         worker.close()
 
 
-def queue_after_restart(api, engine, draft):
+def queue_after_restart(api, engine, draft, *, mode="full", limit=10):
     from bod_timetable.generation.service import _claim
 
     base = BASE + "/timetable-versions/" + draft
@@ -78,8 +78,8 @@ def queue_after_restart(api, engine, draft):
         json=dict(
             command_id=str(uuid4()),
             expected_revision=api.get(base + "/overview").json()["revision"],
-            mode="full",
-            time_limit_seconds=10,
+            mode=mode,
+            time_limit_seconds=limit,
         ),
     )
     assert queued.status_code == 202, queued.text
