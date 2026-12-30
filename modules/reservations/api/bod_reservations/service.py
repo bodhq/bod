@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -90,8 +90,8 @@ def room_change_impact(
         select(reservations).where(
             reservations.c.resource_id.in_(resource_ids),
             reservations.c.status == "active",
-            reservations.c.starts_at < ends_at,
-            reservations.c.ends_at > starts_at,
+            reservations.c.starts_at < instant(ends_at).astimezone(UTC),
+            reservations.c.ends_at > instant(starts_at).astimezone(UTC),
         )
     ).mappings()
     return [
