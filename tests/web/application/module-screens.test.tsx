@@ -1,6 +1,7 @@
 import type {
   ActivityCatalogPage,
   ChangePage,
+  FormFieldRules,
   LiveCatalogPage,
   PendingPage,
   SubstitutionWorkSummary,
@@ -65,6 +66,14 @@ const listEndpoints = new Set(
 function emptyResult(url: URL) {
   if (listEndpoints.has(url.pathname)) return [];
   switch (url.pathname) {
+    case "/api/v1/forms/field-rules":
+      return {
+        default_text_max_length: { text: 10000, short_text: 500, long_text: 10000 },
+        default_max_files: 1,
+        max_option_length: 1000,
+        max_rating_label_length: 500,
+        min_rating_labels: 2,
+      } satisfies FormFieldRules;
     case "/api/v1/activities/catalog":
     case "/api/v1/activities/live/catalog":
       return { items: [], has_more: false, next_cursor: null } satisfies ActivityCatalogPage &
@@ -140,6 +149,22 @@ for (const mode of ["unavailable", "empty"] as const) {
     expect([...missing]).toEqual([]);
     if (mode === "empty") {
       expect(container.querySelector("[role=alert]")).toBeNull();
+      // Exercise creation from each toolbar without submitting a record.
+      const actions = within(container)
+        .queryAllByRole("button", {
+          name: /^(Nov[áýé]|Vytvořit|Zadat|Přidat|Založit|Zaznamenat|Navrhnout|Rozdělit|Rezervovat)( |$)/,
+        })
+        .filter((button) => button.dataset.variant === "primary" && !button.matches(":disabled"));
+      for (const action of actions) {
+        fireEvent.click(action);
+        const dialog = await within(document.body).findByRole("dialog");
+        expect(dialog).toHaveAccessibleName();
+        await waitFor(() => expect(client.isFetching()).toBe(0));
+        expect([...missing]).toEqual([]);
+        expect(within(dialog).queryByRole("alert")).toBeNull();
+        fireEvent(dialog, new Event("cancel", { cancelable: true }));
+        await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+      }
       expect(
         client
           .getQueryCache()
