@@ -30,7 +30,7 @@ export default function NavigationExample() {
   const [expanded, setExpanded] = useState(false);
   const items = ["prepare", "versions", "review"].map((id) => ({
     title: id,
-    href: `/app/dev/ui?step=${id}`,
+    href: `?step=${id}`,
     icon: CalendarDays,
     isActive: () => id === step,
   }));
