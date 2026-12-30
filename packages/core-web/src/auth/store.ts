@@ -26,6 +26,7 @@ export function hasSameAuthContext(previous: User | null, next: User | null): bo
     personIdFor(previous) === personIdFor(next) &&
     previous?.active_role === next?.active_role &&
     previous?.active_context === next?.active_context &&
+    Boolean(previous?.must_change_password) === Boolean(next?.must_change_password) &&
     previousPermissions.length === nextPermissions.length &&
     previousPermissions.every((permission) => nextPermissions.includes(permission))
   );

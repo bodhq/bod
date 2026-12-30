@@ -79,3 +79,19 @@ test("a visible protected tab checks access without extending an expired session
   expect(checks.filter((value) => value === "skip")).toHaveLength(1);
   await expect(page.locator('input[name="username"]')).toBeVisible();
 });
+
+test("a mandatory password change interrupts an open workspace", async ({ page }) => {
+  await page.clock.install();
+  let required = false;
+  await page.route("**/api/v1/auth/me", async (route) => {
+    if (route.request().headers()["x-session-refresh"] === "skip") required = true;
+    await route.fulfill({ json: { ...user, must_change_password: required } });
+  });
+  await page.goto("/app/settings/appearance");
+  await expect(page.locator("main").first()).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await expect(page).toHaveURL(/\/app\/settings\/security$/);
+  await expect(page.locator("input[type=password]").first()).toBeVisible();
+  await page.goto("/app/settings/appearance");
+  await expect(page).toHaveURL(/\/app\/settings\/security$/);
+});

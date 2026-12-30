@@ -22,7 +22,7 @@ import {
   useTranslation,
   WorkspaceLoading,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { type ReactNode, Suspense, useMemo } from "react";
 import { Navigate } from "react-router";
 
@@ -76,13 +76,13 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     role === "teacher" && can("attendance.excuse") && !can("classbook.manage") && !firstPassword;
   const scopeQuery = apis?.classbook?.excuseScopeQuery?.(session);
   const scope = useQuery({
-    ...(scopeQuery ?? { queryKey: ["navigation", "no-classbook"] }),
+    ...(scopeQuery ?? { queryKey: ["navigation", "no-classbook"], queryFn: skipToken }),
     enabled: checkClasses && !!scopeQuery,
   }).data?.scope;
   const recordsQuery = apis?.school?.myRecordsQuery?.();
   const checkRecords = personal && can("profile.self.read") && !!recordsQuery && !firstPassword;
   const records = useQuery({
-    ...(recordsQuery ?? { queryKey: ["navigation", "no-school"] }),
+    ...(recordsQuery ?? { queryKey: ["navigation", "no-school"], queryFn: skipToken }),
     enabled: checkRecords,
     select: (rows) => rows.length > 0,
   });
