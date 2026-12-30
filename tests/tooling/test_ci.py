@@ -150,6 +150,7 @@ class ScopeTests(unittest.TestCase):
             "pnpm-lock.yaml",
             "uv.lock",
             "scripts/packages.py",
+            "scripts/release/artifacts.py",
             "scripts/release/wheels.py",
             "scripts/build.py",
             "deploy/manager/images.py",

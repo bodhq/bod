@@ -88,6 +88,7 @@ class ChangeSet:
             "scripts/quality/coverage_policy.py",
             "scripts/build.py",
             "scripts/packages.py",
+            "scripts/release/artifacts.py",
             "scripts/release/wheels.py",
             "LICENSE",
             ".github/actions/setup-env/",

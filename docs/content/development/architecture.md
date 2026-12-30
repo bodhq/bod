@@ -34,7 +34,7 @@ rozvrhu. Podrobný postup, hranice kontrol a mapa implementace jsou v
 | `scripts`                      | Vstupní příkazy pro vývoj, sestavení, kontroly a CI          |
 | `scripts/quality`              | Politika pokrytí, čtení výsledků a sdílené texty kontrol     |
 | `scripts/lint`                 | Statická pravidla pro zdroje, styly a strukturu              |
-| `scripts/release`              | Příprava balíčků Pythonu a přehled agend vydání               |
+| `scripts/release`              | Balíčky, obrazy, instalátory a katalog vydání                  |
 | `scripts/playground`           | Ukázková škola, účty a scénáře nad syntetickými daty         |
 | `scripts/school_calendar`      | Kontrola školního kalendáře, zdroje a závislosti čtečky PDF |
 | `tests`                        | Stávající kontroly API, webu, prohlížeče a provozu            |

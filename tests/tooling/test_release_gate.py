@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from scripts import ci, packages
+from scripts import ci
+from scripts.release import artifacts as packages
 
 
 class GateTests(unittest.TestCase):
