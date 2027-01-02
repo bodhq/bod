@@ -12,7 +12,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 os.environ["DATABASE_URL"] = "sqlite://"
-os.environ["DEBUG"] = "false"
 
 from bod_core import database
 from bod_core.access.catalog import PERMISSIONS

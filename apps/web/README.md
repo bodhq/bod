@@ -21,5 +21,7 @@ vedlejší účinky. Po aktualizaci generátoru ověř výstup i
 [velikosti balíčků](../../docs/content/development/testing.md#velikost-frontendových-balíčků).
 Přehled emoji si ponechává názvy, hledané výrazy a varianty, které využívá výběr v aplikaci.
 
+Adresář `apps/web/tests/` (obdobně `modules/<id>/web/tests/`) obsahuje vizuální ukázky pro E2E testy; samotné jednotkové testy webu žijí v kořenovém `tests/web/`.
+
 [Vývoj](../../docs/content/development/setup.md) | [Architektura](../../docs/content/development/architecture.md) |
 [Sdílené rozhraní](../../docs/content/development/design-system.md) | [Nasazení](../../docs/content/operations/deployment.md)

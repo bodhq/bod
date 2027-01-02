@@ -59,7 +59,6 @@ class Settings(BaseSettings):
 
     project_name: str = "bod API"
     version: str = version("bod-core")
-    debug: bool = True
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"

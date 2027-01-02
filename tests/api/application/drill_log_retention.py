@@ -26,7 +26,6 @@ def probe(folder, engine, container, stores):
         PATH=os.environ["PATH"],
         HOME=str(folder),
         PYTHONPATH=str(Path.cwd()),
-        DEBUG="false",
         BOD_DISPOSABLE_PROBE="1",
         DATABASE_URL=engine.url.render_as_string(hide_password=False),
     )

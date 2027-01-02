@@ -11,7 +11,15 @@ from .files import read_env
 from .service_logs import stream_logs
 
 # hodnoty, ktere mohou mit v sablone vychozi nastaveni i bez zaznamu v config.env
-SCHOOL_PREFIXES = ("BOD_", "SMTP_", "OIDC_", "PUSH_", "SESSION_", "LOGIN_")
+SCHOOL_PREFIXES = (
+    "BOD_",
+    "SMTP_",
+    "OIDC_",
+    "PUSH_",
+    "SESSION_",
+    "LOGIN_",
+    "COMMUNITY_",
+)
 SCHOOL_DEFAULTS = {"COOKIE_SECURE", "REQUIRE_PRIVILEGED_MFA", "CADDY_DEFAULT_SNI"}
 
 

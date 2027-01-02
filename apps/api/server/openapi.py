@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 
 os.environ["DATABASE_URL"] = "sqlite://"
-os.environ["DEBUG"] = "false"
 os.environ["BOD_MODULES"] = "all"
 os.environ.pop("BOD_MODULES_FILE", None)
 

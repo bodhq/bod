@@ -181,8 +181,6 @@ def install_wheels(staging: Path, api_image: str, *, has_modules: bool) -> None:
         "BOD_MODULES_FILE=/extensions/modules.json",
         "--env",
         "DATABASE_URL=sqlite://",
-        "--env",
-        "DEBUG=false",
         "--entrypoint",
         "sh",
         api_image,

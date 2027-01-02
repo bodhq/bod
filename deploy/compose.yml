@@ -116,6 +116,9 @@ services:
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?Missing identity encryption key}
       AUDIT_RECEIPTS_DIRECTORY: /run/bod-audit
       AUDIT_RECEIPTS_FILE:
+      COMMUNITY_VIEW_FILE:
+      COMMUNITY_VISIBILITY_FILE:
+      COMMUNITY_WORKER_DIRECTORY:
       REQUIRE_PRIVILEGED_MFA: ${REQUIRE_PRIVILEGED_MFA:-false}
 
       # skolni instalace muze bezet i bez odesilani upozorneni
@@ -140,7 +143,6 @@ services:
       LOGIN_IP_MAX_FAILURES:
       LOGIN_LOCK_MINUTES:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      DEBUG: "false"
       MEDIA_ROOT: /var/lib/bod/media
       CLAMAV_HOST: clamav
       BOD_MODULES_FILE: /extensions/modules.json
