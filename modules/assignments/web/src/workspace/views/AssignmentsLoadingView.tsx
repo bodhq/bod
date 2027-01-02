@@ -32,7 +32,7 @@ export function AssignmentBoardPlaceholder() {
 export function AssignmentsLoadingView() {
   const { t } = useTranslation("assignments");
   const canWrite = usePermissions()("assignments.write");
-  const { area, items, setArea } = useAssignmentNavigation();
+  const { area, items, canHost, setArea } = useAssignmentNavigation();
   const board = area === "assignments";
   return (
     <ModuleLayout
@@ -58,6 +58,24 @@ export function AssignmentsLoadingView() {
           </Panel>
           <AssignmentBoardPlaceholder />
         </>
+      ) : area === "quizzes" ? (
+        <Panel stack>
+          <PanelHeader
+            variant="page"
+            title={t(canHost ? "author.title" : "activity.quizzes")}
+            description={t(canHost ? "author.titleHint" : "activity.listHint")}
+          />
+          <LoadingState layout="list" />
+        </Panel>
+      ) : area === "live" ? (
+        <Panel stack>
+          <PanelHeader
+            variant="page"
+            title={t(canHost ? "host.title" : "game.join")}
+            description={canHost ? t("host.titleHint") : undefined}
+          />
+          <LoadingState layout="list" />
+        </Panel>
       ) : (
         <LoadingState layout="detail" />
       )}

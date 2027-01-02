@@ -73,7 +73,7 @@ export default class VisualReporter implements Reporter {
     writeFileSync(file, JSON.stringify(summary, null, 2), {
       mode: 0o600,
     });
-    console.log("Visual report", file);
+    if (!process.env.CI) console.log("Visual report", file);
     if (summary.status !== result.status) return { status: summary.status };
   }
 }

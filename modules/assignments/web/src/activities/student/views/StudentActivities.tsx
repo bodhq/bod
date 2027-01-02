@@ -18,24 +18,11 @@ export function StudentActivities() {
   const { t } = useTranslation("assignments");
   const query = useQuery(activityQueries.student());
   const [selected, select] = useQueryValue("activity");
-
-  if (query.isPending)
-    return (
-      <Panel>
-        <LoadingState />
-      </Panel>
-    );
-  if (query.error)
-    return (
-      <Panel>
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      </Panel>
-    );
-  const rows = query.data;
+  const rows = query.data ?? [];
   const row = rows.find((item) => item.id === selected);
   return (
     <Panel stack>
-      {selected && (
+      {selected && query.data && (
         <AssignmentDialog title={row?.title || t("activity.quizzes")} onClose={() => select("")}>
           {row ? (
             <StudentActivity activity={row} />
@@ -49,7 +36,11 @@ export function StudentActivities() {
         title={t("activity.quizzes")}
         description={t("activity.listHint")}
       />
-      {!rows.length ? (
+      {query.isPending ? (
+        <LoadingState layout="list" />
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : !rows.length ? (
         <EmptyState title={t("activity.empty")} />
       ) : (
         <ActivityLibrary rows={rows} onOpen={select} />
