@@ -42,6 +42,8 @@ def manifest(db: sqlite3.Connection) -> dict[str, Any]:
 
 
 def rows(db: sqlite3.Connection, name: str, spec: dict[str, Any]) -> sqlite3.Cursor:
+    if name not in TABLES:
+        raise ValueError("Unexpected table")
     columns = db.execute(
         "SELECT name, pk, cid FROM pragma_table_info(?) ORDER BY cid", (name,)
     ).fetchall()
@@ -55,7 +57,7 @@ def rows(db: sqlite3.Connection, name: str, spec: dict[str, Any]) -> sqlite3.Cur
         raise ValueError("Schema mismatch")
     # Only allowlisted table names and numeric column positions reach SQL.
     order = ", ".join(str(index + 1) for _, _, index in keys)
-    return db.execute(f'SELECT * FROM "{name}" ORDER BY {order}')
+    return db.execute(f'SELECT * FROM "{name}" ORDER BY {order}')  # nosec B608
 
 
 def compare(source: Path, target: Path) -> dict[str, Any]:
