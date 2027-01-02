@@ -1,15 +1,17 @@
-# Nasazení a provoz (`deploy/`)
+# Nasazení a instalátor (`deploy/`)
 
-Produkční a vývojová konfigurace jednoškolní instalace `bod` (Caddy, FastAPI, PostgreSQL 16, dočasný Redis 7, ClamAV 1.5).
+Produkční instalace, provozní správce a šablony Docker Compose pro jednu školní instanci systému `bod`:
 
-## Struktura
+- `compose.yml` a `Caddyfile` — produkční sestava služeb (API, PostgreSQL 16, Redis 7, ClamAV, Caddy).
+- `compose.dev.yml` — lokální vývojová databáze, Redis a ClamAV (`pnpm db:dev`).
+- `install.sh` a `Dockerfile` — stahovací a sestavovací skript samostatné binárky správce `bod`.
+- `VERSION` — vydávaná verze instalátoru a katalogu `release.json`.
+- `systemd/` — jednotky časovaných záloh a kontroly stáří záloh (`bod-archive`, `bod-backup-health`).
+- `manager/` — Python CLI správce školní instalace:
+  - `cli.py`, `console.py` — rozhraní příkazové řádky, výpis agend a výstup (text/JSON).
+  - `deployment.py`, `installation.py`, `operations.py` — instalace, aktualizace, životní cyklus a údržba.
+  - `backup.py`, `scheduled_backup.py` — zálohy, ověření, obnova a Restic archiv.
+  - `release.py`, `runtime.py`, `artifacts.py`, `self_update.py` — OCI balíčky, katalog vydání a samoudržba.
+  - `compose.py`, `service_logs.py`, `files.py`, `images.py`, `platforms.py` — Docker Compose, logy, soubory a platformy.
 
-- `compose.yml` — produkční sestava (read-only rootfs API, interní síť `data` pro DB a Redis, síť `scanner` pro ClamAV, read-only `/extensions` a `/run/bod-audit`).
-- `compose.dev.yml` — lokální vývojové služby (`db` `:5433`, `redis` `:6379`, `clamav` `:3310`, vše na `127.0.0.1`).
-- `Caddyfile` — reverzní proxy, bezpečnostní hlavičky a roční `immutable` cache pro `/modules/*` a `/assets/*`.
-- `manager/` — zdrojový kód binárního správce `bod` (`install`, `update`, `export`, `backup`, `archive`, `restore`, `verify`, `status`, `modules`).
-- `Dockerfile` a `install.sh` — sestavení samostatného binárního správce (PyInstaller + ORAS) a ověřená instalace z GitHub Releases.
-- `systemd/` — ukázkové jednotky a časovače pro pravidelné zálohy Restic a kontrolu jejich zdraví.
-- `VERSION` — verze instalační sestavy.
-
-Podrobný provozní postup najdeš v `docs/content/operations/deployment.md`.
+Podrobný provozní postup najdete v [docs/content/operations/deployment.md](../docs/content/operations/deployment.md).

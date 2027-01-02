@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import DEPLOY_ROOT, console
-from .backup import BACKUP, Backup
+from .backup import BACKUP, Backup, RestoreCandidate
 from .compose import ComposeProject, validate_limits
 from .files import (
     TEMPLATES,
@@ -29,7 +29,6 @@ from .files import (
     write_file,
 )
 from .release import Release
-from .restore import RestoreCandidate
 
 # nastroje pro nasazeni pouzivaji stejny vstup i po rozdeleni spravce
 __all__ = [
