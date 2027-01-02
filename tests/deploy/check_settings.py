@@ -14,7 +14,6 @@ DEFAULTS = {
     "session_activity_interval_seconds": 300,
     "require_privileged_mfa": False,
     "cookie_secure": True,
-    "debug": False,
 }
 CUSTOM = {
     **DEFAULTS,
