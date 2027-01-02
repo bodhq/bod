@@ -2,7 +2,7 @@ import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { chromium, type FullConfig } from "@playwright/test";
+import { chromium, type FullConfig, webkit } from "@playwright/test";
 
 import { signIn } from "../scenarios/workflow-helpers";
 
@@ -14,7 +14,10 @@ export default async function demoSession(config: FullConfig) {
   const directory = await mkdtemp(join(tmpdir(), "bod-e2e-"));
   const clean = () => rm(directory, { recursive: true, force: true });
   try {
-    const browser = await chromium.launch();
+    const browser = await (process.env.BOD_VISUAL_PROJECT === "webkit-ui"
+      ? webkit
+      : chromium
+    ).launch();
     try {
       const passwordFile = process.env.BOD_E2E_DEMO_PASSWORD_FILE;
       if (!passwordFile) throw new Error("Missing password file");
@@ -32,8 +35,8 @@ export default async function demoSession(config: FullConfig) {
         return path;
       };
       process.env.BOD_DEMO_STORAGE_STATE = await session("skola.admin");
+      process.env.BOD_TEACHER_STORAGE_STATE = await session("skola.ucitel02");
       if (process.env.BOD_FULL_BRAND_AUDIT === "1") {
-        process.env.BOD_TEACHER_STORAGE_STATE = await session("skola.ucitel02");
         process.env.BOD_STUDENT_STORAGE_STATE = await session("skola.zak001");
         process.env.BOD_PARENT_STORAGE_STATE = await session("skola.rodic01");
       }

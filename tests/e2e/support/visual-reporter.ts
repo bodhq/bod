@@ -53,7 +53,14 @@ export default class VisualReporter implements Reporter {
         for (const counts of browsers.values()) {
           if (counts.expected !== counts.planned) throw new Error("Skipped or flaky pilot test");
         }
-        const totals = verifyPilot(reports, fixtures(resolve(__dirname, "../../..")));
+        const expectedBrowsers = process.env.BOD_VISUAL_PROJECT
+          ? [process.env.BOD_VISUAL_PROJECT]
+          : ["chromium", "webkit-ui"];
+        const totals = verifyPilot(
+          reports,
+          fixtures(resolve(__dirname, "../../..")),
+          expectedBrowsers,
+        );
         const line = `Visual checks: ${totals.checks}, element observations: ${totals.elements}, violations: 0.`;
         console.log(line);
         if (process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_STEP_SUMMARY)

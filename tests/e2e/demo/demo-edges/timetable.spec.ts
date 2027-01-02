@@ -58,13 +58,17 @@ for (const failed of ["timetable", "rooms", "forms"]) {
 
 test("substitution filters share the desktop axis and fit small screens", async ({ page }) => {
   await page.setViewportSize({ width: 1410, height: 820 });
-  await page.goto("/app/timetable");
+  const now = new Date();
+  const day = (now.getDay() + 6) % 7;
+  const monday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - day));
+  const friday = new Date(monday.getTime() + 4 * 86400000);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  await page.goto(
+    `/app/timetable?view=changes&changesTab=lessons&changesFrom=${iso(monday)}&changesTo=${iso(friday)}`,
+  );
   await expect(
     page.locator("main").getByText("Rozvrh", { exact: true }).filter({ visible: true }).first(),
   ).toBeVisible();
-  const tab = page.getByText("Suplování", { exact: true }).filter({ visible: true }).first();
-  test.skip(!(await tab.isVisible()), "Vyžaduje správu suplování");
-  await tab.click();
   const bar = page
     .locator(".substitution-workspace .ui-panel-toolbar")
     .filter({ hasText: "Vybrané" })
@@ -98,13 +102,17 @@ test.describe("teacher workspace", () => {
 
   test("teacher request search can be cleared on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 1410, height: 820 });
-    await page.goto("/app/timetable");
+    const now = new Date();
+    const day = (now.getDay() + 6) % 7;
+    const monday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - day));
+    const friday = new Date(monday.getTime() + 4 * 86400000);
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    await page.goto(
+      `/app/timetable?view=changes&changesTab=requests&changesFrom=${iso(monday)}&changesTo=${iso(friday)}`,
+    );
     await expect(
       page.locator("main").getByText("Rozvrh", { exact: true }).filter({ visible: true }).first(),
     ).toBeVisible();
-    const tab = page.getByText("Moje požadavky", { exact: true }).filter({ visible: true }).first();
-    if (!teacher) test.skip(!(await tab.isVisible()), "Vyžaduje učitele");
-    await tab.click();
     await page.getByText("Návrhy změn", { exact: true }).filter({ visible: true }).first().click();
     await page.setViewportSize({ width: 320, height: 680 });
     const search = page.locator(".ui-pane-filters input[type=search]");

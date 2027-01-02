@@ -214,19 +214,29 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit-ui]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
       - run: corepack pnpm gen:client
-      - run: corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell chromium webkit
-      - name: E2E · Chromium + WebKit UI
+      - name: Install Playwright browser
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          browser="${PROJECT%%-*}"
+          corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell "$browser"
+      - name: E2E · ${{ matrix.project }}
         env:
           BOD_WEBKIT_UI: "1"
           BOD_REQUIRE_VISUAL_INVENTORY: "1"
+          BOD_VISUAL_PROJECT: ${{ matrix.project }}
         run: |
           export BOD_E2E_DEMO_PASSWORD_FILE="$HOME/bod-demo/password"
-          corepack pnpm test:e2e --workers=2 --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
+          corepack pnpm test:e2e --project="${{ matrix.project }}" --workers=4 --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'

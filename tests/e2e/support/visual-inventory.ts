@@ -26,9 +26,13 @@ type Measurement = { browser: string; planned: number; scanned: number } & (
     }
 );
 
-export function verifyPilot(reports: Measurement[], sources: string[]) {
+export function verifyPilot(
+  reports: Measurement[],
+  sources: string[],
+  browsers: readonly string[] = ["chromium", "webkit-ui"],
+) {
   const expected = new Set<string>();
-  for (const browser of ["chromium", "webkit-ui"]) {
+  for (const browser of browsers) {
     for (const rule of rules)
       for (const auth of [true, false]) expected.add(JSON.stringify([browser, rule, auth]));
     for (const source of sources)

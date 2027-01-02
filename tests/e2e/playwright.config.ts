@@ -34,7 +34,7 @@ export default defineConfig({
   globalSetup: demo ? "./support/demo-session.ts" : undefined,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
   workers: 1,
   outputDir: path.join(directory, "results"),
   preserveOutput: diagnostics ? "failures-only" : "never",

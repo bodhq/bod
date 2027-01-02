@@ -52,7 +52,10 @@ test("room directory keeps filters usable with enlarged text and restores the bu
   await filters.click();
   await expect(capacity).toHaveValue("");
   await page.goto("/app/rooms?evidence=buildings");
-  await page.getByRole("button", { name: /Otevřít učebnu D201/ }).click({ timeout: 15000 });
+  await page
+    .locator(".room-directory")
+    .getByRole("button", { name: /^D201\b/ })
+    .click({ timeout: 15000 });
   const detail = page.getByRole("dialog", { name: /D201.*Matematika/ });
   await expect(detail.getByRole("button", { name: "Ověřit dostupnost" })).toBeVisible({
     timeout: 12000,
@@ -60,7 +63,9 @@ test("room directory keeps filters usable with enlarged text and restores the bu
   await expect(detail.getByText("Hlavní budova, První patro")).toBeVisible();
   await detail.getByRole("button", { name: "Zpět na budovy" }).click();
   await expect(detail).toBeHidden();
-  await expect(page.getByRole("button", { name: /Otevřít učebnu D201/ })).toBeVisible();
+  await expect(
+    page.locator(".room-directory").getByRole("button", { name: /^D201\b/ }),
+  ).toBeVisible();
 });
 
 test("room finder preserves the search across results, room detail and return", async ({
@@ -148,8 +153,10 @@ test("building directory aligns floors, searches rooms and scopes floor actions"
   const search = page.getByRole("searchbox", { name: "Budova, patro, učebna" });
   await search.fill("pocitacova");
   await expect(other).toBeHidden();
-  await expect(main.getByRole("button", { name: /Otevřít učebnu/ })).toHaveCount(1);
-  await expect(main.getByRole("button", { name: /Otevřít učebnu D204/ })).toBeVisible();
+  await expect(main.locator(".room-directory button")).toHaveCount(1);
+  await expect(
+    main.locator(".room-directory").getByRole("button", { name: /^D204\b/ }),
+  ).toBeVisible();
   await search.fill("zxy987");
   await expect(buildings).toHaveCount(0);
 });
