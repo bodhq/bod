@@ -16,15 +16,6 @@ from tests.api.factories.accounts import role_revision
 
 
 def test_active_roles_apply_to_canonical_schedule(school_admin):
-    response = school_admin.post(
-        "/api/v1/admin/users",
-        json={
-            "username": "two.roles",
-            "role_codes": ["teacher", "parent"],
-        },
-    )
-    assert response.status_code == 201
-    issued = response.json()
     assert (
         school_admin.put(
             "/api/v1/admin/roles/parent",
@@ -36,6 +27,15 @@ def test_active_roles_apply_to_canonical_schedule(school_admin):
         ).status_code
         == 200
     )
+    response = school_admin.post(
+        "/api/v1/admin/users",
+        json={
+            "username": "two.roles",
+            "role_codes": ["teacher", "parent"],
+        },
+    )
+    assert response.status_code == 201
+    issued = response.json()
     with (
         TestClient(app, headers={"X-Requested-With": "bod"}) as teacher,
         TestClient(app, headers={"X-Requested-With": "bod"}) as parent,
