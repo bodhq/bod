@@ -290,8 +290,8 @@ def calendar_content(
         item = CalendarEvent(
             timetable_entry_id=extra["id"],
             scheduled_date=day,
-            starts_at=extra["starts_at"],
-            ends_at=extra["ends_at"],
+            starts_at=instant(extra["starts_at"]),
+            ends_at=instant(extra["ends_at"]),
             last_modified=max(
                 [
                     instant(extra["created_at"]),

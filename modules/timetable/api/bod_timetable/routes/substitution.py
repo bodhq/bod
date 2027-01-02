@@ -36,6 +36,7 @@ from ..substitution import (
     RequestLessonView,
     SubstituteRecommendation,
     SubstituteRecommendations,
+    SubstituteRejection,
     SubstituteRequest,
     SubstitutionPreview,
     SubstitutionPreviewRequest,
@@ -428,7 +429,17 @@ def recommendations(
             base_change["note"] = None
         candidates = []
         evaluated = 0
-        rejected: Counter[str] = Counter()
+        rejected: list[SubstituteRejection] = []
+
+        def exclude(identity: UUID, reasons: list[str]) -> None:
+            rejected.append(
+                SubstituteRejection(
+                    candidate_id=identity,
+                    kind=payload.replace,
+                    reasons=sorted(set(reasons)),
+                )
+            )
+
         stopped: Literal["evaluation_limit", "time_limit"] | None = None
         started = monotonic()
         for choice in sorted(choices, key=lambda r: str(r["id"])):
@@ -454,7 +465,7 @@ def recommendations(
                 )
                 == "not_qualified"
             ):
-                rejected["teacher_not_qualified"] += 1
+                exclude(choice["id"], ["teacher_not_qualified"])
                 continue
             change = LessonChangesCreate.model_validate(base_change | fields)
             try:
@@ -465,10 +476,10 @@ def recommendations(
                     fresh if can_substitute else None,
                 )
             except AccessError:
-                rejected["candidate_validation_failed"] += 1
+                exclude(choice["id"], ["candidate_validation_failed"])
                 continue
             if not result.can_apply:
-                rejected.update(result.blocking_reasons)
+                exclude(choice["id"], result.blocking_reasons)
                 continue
             candidates.append(
                 SubstituteRecommendation(
@@ -515,13 +526,15 @@ def recommendations(
                 str(c.change),
             )
         )
+        counts = Counter(reason for item in rejected for reason in item.reasons)
         return SubstituteRecommendations(
             revision=snapshot.revision(),
             candidates=candidates[: payload.limit],
             evaluated_candidates=evaluated,
             search_complete=stopped is None,
             stop_reason=stopped,
-            rejection_counts=dict(sorted(rejected.items())),
+            rejected_candidates=rejected,
+            rejection_counts=dict(sorted(counts.items())),
         )
 
     return current.transaction(

@@ -6,10 +6,15 @@ from bod_core.access.service import AccessContext
 from bod_core.domain.service import DomainService, conflict, overlaps, require
 from bod_core.modules import run_hooks
 from bod_core.users.models import utcnow
+from sqlmodel import SQLModel
 
 from .checks import block_occurrence_issues
 from .cycles import cycle_type, mondays
-from .models import TeachingPlanCalendarWeeks, TimetableVersions
+from .models import (
+    TeachingPlanCalendarDays,
+    TeachingPlanCalendarWeeks,
+    TimetableVersions,
+)
 from .repository import filtered_page, resolved_lessons
 from .room_selection import room_equipment_matches, room_type_matches
 from .validation import validate_collisions
@@ -449,6 +454,12 @@ class TimetableService(DomainService):
             room = self.repo.one("rooms", id=data["replacement_room_id"])
             require(room["is_active"], "Náhradní místnost není aktivní.")
         validate_replacements(data)
+
+    def touch(self, entity: SQLModel, actor: AccessContext) -> None:
+        super().touch(entity, actor)
+        if isinstance(entity, TeachingPlanCalendarDays):
+            # Even restoring the same text later is a new manual decision.
+            entity.calendar_batch_id = None
 
     def validate_delete(self, old: dict[str, Any], actor: AccessContext) -> None:
         self.frozen(old)

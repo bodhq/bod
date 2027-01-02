@@ -29,7 +29,12 @@ from .schemas import (
     SubmissionRead,
     SubmitAssignment,
 )
-from .service import editable, project_submissions, within_submission_window
+from .service import (
+    editable,
+    project_submissions,
+    submission_allowed,
+    within_submission_window,
+)
 
 
 def current_submission(
@@ -104,9 +109,10 @@ def submit(
                 student_id=fresh.person_id,
             )
             require(
-                not old
-                or assignment["allow_resubmission"]
-                or old[0]["workflow_status"] == "returned",
+                submission_allowed(
+                    old[0]["workflow_status"] if old else None,
+                    assignment["allow_resubmission"],
+                ),
                 "Opakované odevzdání není povolené.",
             )
             entity = (

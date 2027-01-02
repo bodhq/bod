@@ -124,49 +124,47 @@ def test_permissions_survive_sync(admin, db_engine, backend):
                 with db_engine.begin() as connection:
                     sync_access_catalog(connection)
             for client in (admin, other):
-                assert set(client.get(AUTH + "me").json()["permissions"]) == expected
-                for path in [
-                    "people",
-                    "accounts/issued-batches",
-                    f"accounts/{me['id']}/roles",
-                ]:
-                    assert client.get("/api/v1/" + path).status_code == 403
-                assert (
-                    client.post(
-                        "/api/v1/people",
-                        json={
-                            "command_id": str(uuid4()),
-                            "first_name": "Demo",
-                            "last_name": "Test",
-                        },
-                    ).status_code
-                    == 403
-                )
-                assert (
-                    client.post(
-                        "/api/v1/accounts/issue-preview", json=choice
-                    ).status_code
-                    == 403
-                )
-                assert (
-                    client.post(
-                        "/api/v1/accounts/issue",
-                        json=choice
-                        | {"command_id": str(uuid4()), "expected_revision": "0" * 64},
-                    ).status_code
-                    == 403
-                )
-                assert (
-                    client.put(
-                        role_path,
-                        json={
-                            "command_id": str(uuid4()),
-                            "expected_revision": revision,
-                            "role_codes": ["admin"],
-                        },
-                    ).status_code
-                    == 403
-                )
+                assert_restricted(client, expected, role_path, revision, choice)
+
+
+def assert_restricted(client, expected, role_path, revision, choice):
+    assert set(client.get(AUTH + "me").json()["permissions"]) == expected
+    for path in [
+        "people",
+        "accounts/issued-batches",
+        role_path.removeprefix("/api/v1/"),
+    ]:
+        assert client.get("/api/v1/" + path).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/people",
+            json={
+                "command_id": str(uuid4()),
+                "first_name": "Demo",
+                "last_name": "Test",
+            },
+        ).status_code
+        == 403
+    )
+    assert client.post("/api/v1/accounts/issue-preview", json=choice).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/accounts/issue",
+            json=choice | {"command_id": str(uuid4()), "expected_revision": "0" * 64},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.put(
+            role_path,
+            json={
+                "command_id": str(uuid4()),
+                "expected_revision": revision,
+                "role_codes": ["admin"],
+            },
+        ).status_code
+        == 403
+    )
 
 
 @pytest.mark.postgres

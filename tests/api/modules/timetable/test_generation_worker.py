@@ -119,3 +119,44 @@ def test_solver_places_unassigned_lessons_in_room_outside_teacher_absence(
         if row["cycle_week_id"] == data["weeks"][0]["id"]
     )
     assert all(term["day_of_week"] != 2 for term in first_week["terms"])
+
+
+@pytest.mark.postgres
+@pytest.mark.usefixtures("manual_generation_worker")
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_concurrent_restart_claims_one_attempt(api, teacher, student, engine):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    data = setup_plan(api, teacher, student)
+    base = "/api/v1/timetable/timetable-versions/" + data["version"]["id"]
+    revision = api.get(base + "/overview").json()["revision"]
+    request = dict(
+        command_id=str(uuid4()), expected_revision=revision, time_limit_seconds=10
+    )
+    queued = api.post(base + "/generation-runs", json=request)
+    assert queued.status_code == 202
+    path = "/api/v1/timetable/generation-runs/" + queued.json()["id"]
+    cancelled = api.post(
+        path + "/cancel", json=dict(command_id=str(uuid4()), expected_revision=revision)
+    )
+    assert cancelled.json()["status"] == "cancelled"
+    gate = Barrier(2, timeout=10)
+    commands = [
+        dict(command_id=str(uuid4()), expected_revision=revision) for _ in range(2)
+    ]
+
+    def restart(command):
+        gate.wait()
+        return api.post(path + "/restart", json=command)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(restart, commands))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    for command, response in zip(commands, results, strict=True):
+        if response.status_code == 200:
+            assert api.post(path + "/restart", json=command).json() == response.json()
+        else:
+            assert response.json()["error"]["reason"] == "generation_already_active"
+    assert _claim(engine, uuid4()) == UUID(queued.json()["id"])
+    assert _claim(engine, uuid4()) is None

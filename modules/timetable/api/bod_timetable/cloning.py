@@ -40,6 +40,7 @@ def clone_version(
                 "created_at",
                 "updated_at",
                 "frozen_at",
+                "calendar_batch_id",
                 "published_at",
             ):
                 data.pop(field, None)

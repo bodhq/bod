@@ -144,5 +144,6 @@ class StudentContextRead(DomainRead):
     on_date: date
     registry_link_accessible: bool
     enrollment: StudentEnrollmentContext | None
+    enrollments: list[StudentEnrollmentContext]
     groups: list[ClassContextGroup]
     authorized_contacts: list[ClassContextContact]

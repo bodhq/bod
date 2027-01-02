@@ -413,7 +413,9 @@ def confirm(
                 plan_id=plan_id,
                 class_ids=applied["class_ids"],
                 student_count=len(moving),
-                graduated_student_ids=[p.student_id for p in projected if p.graduated],
+                graduated_student_ids=sorted(
+                    {p.student_id for p in projected if p.graduated} - moving
+                ),
                 group_ids=applied["group_ids"],
                 team_ids=applied["team_ids"],
             ).model_dump(mode="json")

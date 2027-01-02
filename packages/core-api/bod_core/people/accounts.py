@@ -6,7 +6,13 @@ from pydantic import EmailStr, Field
 from sqlalchemy import select
 
 from bod_core.access.catalog import ADMIN_PERMISSIONS, PERSON_PERMISSIONS
+from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
+from bod_core.auth.identity import (
+    CODE_VALIDITY_MINUTES,
+    MAX_TOKEN_FAILURES,
+    activation_allowed,
+)
 from bod_core.auth.mfa import cipher
 from bod_core.config import settings
 from bod_core.domain.schemas import DomainInput, DomainRead
@@ -46,6 +52,9 @@ def mask_address(address: str) -> str:
 
 
 class IssueRow(DomainRead):
+    delivery_method: Literal["handoff", "email"] | None
+    validity_minutes: int | None
+    status: Literal["invite", "reissue", "already_issued", "conflict"]
     masked_target: str | None = None
     address_source: Literal["request", "person"] | None = None
     person_id: UUID
@@ -66,6 +75,8 @@ class AccountIssueCommand(AccountIssuePreviewRequest, RevisionCommand):
 
 
 class AccountIssued(DomainRead):
+    # Older committed responses predate delivery metadata.
+    delivery_method: Literal["handoff", "email"] | None = None
     person_id: UUID
     account_id: UUID
     username: str
@@ -79,6 +90,13 @@ class AccountIssueResult(DomainRead):
     people: list[AccountIssued]
 
 
+def protected_role_permissions() -> set[str]:
+    permissions = ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+    for adapter in role_scopes():
+        permissions.update(getattr(adapter, "PROTECTED_ROLE_PERMISSIONS", ()))
+    return permissions
+
+
 def allowed_roles(
     current: DomainService,
     actor: AccessContext,
@@ -90,10 +108,9 @@ def allowed_roles(
         return {key: codes for key in identities}
     if "accounts.roles.assign" not in actor.permissions:
         return {key: set() for key in identities}
+    restricted = protected_role_permissions()
     protected = {
-        row["role_code"]
-        for row in permissions
-        if row["permission_code"] in ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+        row["role_code"] for row in permissions if row["permission_code"] in restricted
     }
     available = codes - protected
     results = batch_hook_results("people.account_roles", current.repo, identities)
@@ -138,7 +155,11 @@ def calculate(
 ) -> tuple[AccountIssuePreview, dict[UUID, dict[str, Any]]]:
     repo = current.repo
     # Podklady revize se načtou znovu při potvrzení pod zámkem transakce.
-    people = {row["id"]: row for row in repo.rows("persons")}
+    selected = {item.person_id for item in payload.people}
+    names = {item.username for item in payload.people}
+    persons = repo.table("persons")
+    person_query = select(persons).where(persons.c.id.in_(selected))
+    people = {row["id"]: dict(row) for row in repo.db.execute(person_query).mappings()}
     users = repo.table("users").c
     account_query = select(
         users.id,
@@ -148,16 +169,18 @@ def calculate(
         users.must_change_password,
         users.activation_pending,
         users.email,
-    )
+    ).where(users.person_id.in_(selected) | users.username.in_(names))
     accounts = [dict(row) for row in repo.db.execute(account_query).mappings()]
     by_person = {row["person_id"]: row for row in accounts}
     by_name = {row["username"]: row["id"] for row in accounts}
     roles = repo.rows("roles")
     permissions = repo.rows("role_permissions")
     known = {row["code"] for row in roles}
-    selected = {item.person_id for item in payload.people}
     checks = batch_hook_results(
         "people.identity_conflict", repo, selected & people.keys()
+    )
+    assigned = current.access.repo.roles_for_users(
+        [by_person[key]["id"] for key in selected if key in by_person]
     )
     allowed = allowed_roles(
         current,
@@ -165,7 +188,8 @@ def calculate(
         {
             item.person_id
             for item in payload.people
-            if item.role_codes and item.person_id not in by_person
+            if item.role_codes
+            or by_person.get(item.person_id, {}).get("activation_pending")
         },
         known,
         permissions,
@@ -223,8 +247,27 @@ def calculate(
             conflicts.extend(
                 role_conflicts(actor, item.role_codes, known, allowed[item.person_id])
             )
+        if existing and invited:
+            # Reissuing an invitation grants access to the actual roles even
+            # when the caller supplied an empty role list.
+            actual = assigned[existing["id"]]
+            if actual:
+                conflicts.extend(
+                    role_conflicts(actor, actual, known, allowed[item.person_id])
+                )
+            if item.role_codes and set(item.role_codes) != set(actual):
+                conflicts.append("account_role_mismatch")
         rows.append(
             IssueRow(
+                status="conflict"
+                if conflicts
+                else "invite"
+                if not existing
+                else "reissue"
+                if invited
+                else "already_issued",
+                delivery_method=item.delivery_method if invited else None,
+                validity_minutes=CODE_VALIDITY_MINUTES if invited else None,
                 masked_target=mask_address(address) if invited and address else None,
                 address_source=("request" if item.email else "person")
                 if invited and address
@@ -238,9 +281,6 @@ def calculate(
         )
     # A pending invitation activates the roles already assigned to the account.
     # A custom role's school context can change without altering its permissions.
-    assigned = current.access.repo.roles_for_users(
-        [row.account_id for row in rows if row.account_id is not None]
-    )
     requested = {code for item in payload.people for code in item.role_codes}
     requested.update(code for codes in assigned.values() for code in codes)
     role_codes = requested & known
@@ -250,6 +290,18 @@ def calculate(
         else {code: adapter.get_scope(repo.db, code) for code in role_codes}
         for adapter in role_scopes()
     ]
+    tokens = repo.table("identity_tokens").c
+    invitation_query = select(
+        tokens.id,
+        tokens.user_id,
+        tokens.expires_at,
+        tokens.consumed_at,
+        tokens.revoked_at,
+    ).where(
+        tokens.purpose == "account_activation",
+        tokens.user_id.in_(list(assigned)),
+    )
+    invitations = [dict(row) for row in repo.db.execute(invitation_query).mappings()]
     revision = digest(
         {
             "request": payload.model_dump(mode="json"),
@@ -257,26 +309,10 @@ def calculate(
             "role_contexts": contexts,
             "persons": sorted(people.values(), key=digest),
             "accounts": sorted(accounts, key=digest),
-            "invitations": sorted(
-                (
-                    {
-                        key: token[key]
-                        for key in (
-                            "id",
-                            "user_id",
-                            "expires_at",
-                            "consumed_at",
-                            "revoked_at",
-                        )
-                    }
-                    for token in repo.rows(
-                        "identity_tokens", purpose="account_activation"
-                    )
-                ),
-                key=digest,
-            ),
+            "invitations": sorted(invitations, key=digest),
             "roles": sorted(roles, key=digest),
             "permissions": sorted(permissions, key=digest),
+            "actor_id": actor.user.id,
             "capabilities": sorted(actor.permissions),
             "rows": [row.model_dump(mode="json") for row in rows],
         }
@@ -308,7 +344,7 @@ class InvitationRead(DomainRead):
 def invitation_view(row: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     status = (
         "revoked"
-        if row["revoked_at"]
+        if row["revoked_at"] or row["failed_attempts"] >= MAX_TOKEN_FAILURES
         else "used"
         if row["consumed_at"]
         else "expired"
@@ -331,6 +367,20 @@ def invitation_access(actor: AccessContext, row: dict[str, Any]) -> None:
         and (row["issued_by"] == actor.user.id or "users.manage" in actor.permissions),
         "Pozvánka není dostupná.",
     )
+
+
+def authorize_handoff(
+    current: DomainService, actor: AccessContext, row: dict[str, Any]
+) -> None:
+    user = current.repo.entity(User, {"id": row["user_id"]})
+    identity = user.person_id
+    message = "Pozvánku nelze předat."
+    if identity is None:
+        raise AccessError("forbidden", message)
+    authorize(activation_allowed(current.repo, user, row["address"]), message)
+    roles = set(current.access.repo.role_codes(user.id))
+    if roles:
+        authorize(roles <= delegable_roles(current, actor, identity), message)
 
 
 class InvitationHandoff(DomainRead):
@@ -384,8 +434,9 @@ def apply_assign_account_roles(
             for code in current.access.repo.role_codes(user.id)
         )
     )
-    if "roles.manage" not in fresh.permissions and protected & (
-        ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+    if (
+        "roles.manage" not in fresh.permissions
+        and protected & protected_role_permissions()
     ):
         conflicts.append("privileged_account_forbidden")
     if conflicts:
@@ -396,6 +447,8 @@ def apply_assign_account_roles(
         )
     current.access.validate_roles(set(payload.role_codes))
     current.access.protect_last_admin(user, set(payload.role_codes), user.is_active)
+    if user.activation_pending and set(before["role_codes"]) != set(payload.role_codes):
+        current.access.repo.revoke_activation(user.id)
     current.access.repo.replace_user_roles(user.id, set(payload.role_codes))
     current.access.repo.audit(
         fresh,

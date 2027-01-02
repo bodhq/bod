@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import ClassVar, Literal
 from uuid import UUID
 
@@ -51,8 +51,34 @@ class EnrollmentCalendarImpactRead(DomainRead):
     events: list[EnrollmentCalendarImpactItem]
 
 
+TeachingMode = Literal["information", "day_off", "teaching_change", "extra_day"]
+Activity = Literal[
+    "principal_day_off", "excursion", "course", "trip", "graduation_exam", "other"
+]
+
+
+class TeachingContext(DomainInput):
+    mode: TeachingMode
+    activity: Activity = "other"
+    institution_id: UUID | None = None
+    workplace_id: UUID | None = None
+    escort_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    room_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    source_date: date | None = Field(default=None, lt=date.max)
+
+
+class TeachingDescription(DomainRead):
+    mode: TeachingMode
+    activity: Activity
+    source_date: date | None = None
+
+
 class CreateEvent(IdempotentCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"publish"})
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"publish", "teaching"})
+    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
+        frozenset({"teaching"}),
+    )
+    teaching: TeachingContext | None = None
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=20000)
     starts_at: datetime
@@ -70,6 +96,7 @@ class EventGroupRead(DomainRead):
 
 
 class EventRead(DomainRead):
+    teaching: TeachingDescription | None = None
     id: UUID
     title: str
     description: str | None
@@ -92,8 +119,12 @@ class EventRead(DomainRead):
 
 class ChangeEvent(RevisionCommand):
     legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
-        {"target_group_ids", "audience_revision"}
+        {"target_group_ids", "audience_revision", "teaching"}
     )
+    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
+        frozenset({"teaching"}),
+    )
+    teaching: TeachingContext | None = None
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=20000)
     starts_at: datetime

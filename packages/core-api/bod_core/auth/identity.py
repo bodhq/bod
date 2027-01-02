@@ -9,6 +9,7 @@ from email.message import EmailMessage
 from uuid import UUID
 
 from pydantic import EmailStr, Field
+from sqlalchemy import update
 
 from bod_core.access.repository import AccessError
 from bod_core.config import settings
@@ -16,6 +17,7 @@ from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.service import instant
 from bod_core.exceptions import AppException, ErrorCode, InvalidCredentialsException
+from bod_core.modules import batch_hook_results
 from bod_core.users.models import User, utcnow
 
 from .mfa import cipher
@@ -23,6 +25,7 @@ from .models import IdentityDelivery, IdentityRateBucket, IdentityToken
 from .reset_email import compose_reset_email
 
 CODE_VALIDITY_MINUTES = 15
+MAX_TOKEN_FAILURES = 5
 
 
 def rate_limit(repo: DomainRepository, key: str, maximum: int) -> IdentityRateBucket:
@@ -118,12 +121,55 @@ def issue(
     delivery_method: str = "email",
     issued_by: UUID | None = None,
 ) -> str:
+    token, delivery, raw = _prepare(user, purpose, delivery_method, issued_by)
+    store_issued(repo, [(token, delivery)])
+    return raw
+
+
+def issue_activation(
+    user: User, *, delivery_method: str, issued_by: UUID
+) -> tuple[IdentityToken, IdentityDelivery]:
+    """Only the delivery service needs the plaintext activation code."""
+    token, delivery, _ = _prepare(
+        user, "account_activation", delivery_method, issued_by
+    )
+    return token, delivery
+
+
+def store_issued(
+    repo: DomainRepository, issued: list[tuple[IdentityToken, IdentityDelivery]]
+) -> None:
+    """Replace codes of one purpose for distinct users in a single transaction."""
+    if not issued:
+        return
+    purpose = issued[0][0].purpose
+    users = {token.user_id for token, _ in issued}
+    if len(users) != len(issued) or any(t.purpose != purpose for t, _ in issued):
+        raise ValueError("Invalid token batch")
     now = utcnow()
-    for previous in repo.rows("identity_tokens", user_id=user.id, purpose=purpose):
-        if previous["consumed_at"] is None:
-            entity = repo.entity(IdentityToken, {"id": previous["id"]})
-            entity.consumed_at = now
-            repo.add(entity)
+    tokens = repo.table("identity_tokens")
+    repo.db.execute(
+        update(tokens)
+        .where(
+            tokens.c.user_id.in_(users),
+            tokens.c.purpose == purpose,
+            tokens.c.consumed_at.is_(None),
+        )
+        .values(
+            consumed_at=now,
+            **({"revoked_at": now} if purpose == "account_activation" else {}),
+        )
+    )
+    repo.db.add_all([token for token, _ in issued])
+    repo.flush()
+    repo.db.add_all([delivery for _, delivery in issued])
+    repo.flush()
+
+
+def _prepare(
+    user: User, purpose: str, delivery_method: str, issued_by: UUID | None
+) -> tuple[IdentityToken, IdentityDelivery, str]:
+    now = utcnow()
     token = secrets.token_urlsafe(32)
     entity = IdentityToken(
         user_id=user.id,
@@ -134,24 +180,19 @@ def issue(
         token_hash=hashlib.sha256(token.encode()).hexdigest(),
         expires_at=now + timedelta(minutes=CODE_VALIDITY_MINUTES),
     )
-    repo.add(entity)
-    repo.flush()
     raw_token = str(entity.id) + "." + token
-    repo.add(
-        IdentityDelivery(
-            token_id=entity.id,
-            status="handoff" if delivery_method == "handoff" else "pending",
-            encrypted_payload=cipher()
-            .encrypt(
-                json.dumps(
-                    {"address": entity.address, "purpose": purpose, "token": raw_token}
-                ).encode()
-            )
-            .decode(),
+    delivery = IdentityDelivery(
+        token_id=entity.id,
+        status="handoff" if delivery_method == "handoff" else "pending",
+        encrypted_payload=cipher()
+        .encrypt(
+            json.dumps(
+                {"address": entity.address, "purpose": purpose, "token": raw_token}
+            ).encode()
         )
+        .decode(),
     )
-    repo.flush()
-    return raw_token
+    return entity, delivery, raw_token
 
 
 class RequestReset(DomainInput):
@@ -168,23 +209,54 @@ class TokenInput(DomainInput):
     )
 
 
+def activation_allowed(repo: DomainRepository, user: User, address: str) -> bool:
+    """Check current identity links before disclosing or accepting a code."""
+    identity = user.person_id
+    if (
+        identity is None
+        or user.is_active
+        or not user.must_change_password
+        or not user.activation_pending
+        or user.email != (address or None)
+    ):
+        return False
+    people = repo.rows("persons", id=identity)
+    if (
+        not people
+        or not people[0]["is_active"]
+        or people[0]["redirected_to_id"] is not None
+    ):
+        return False
+    conflicts = batch_hook_results("people.identity_conflict", repo, {identity})
+    return not any(conflicts[identity])
+
+
+def token_available(token: IdentityToken) -> bool:
+    return (
+        token.revoked_at is None
+        and token.consumed_at is None
+        and token.failed_attempts < MAX_TOKEN_FAILURES
+        and instant(token.expires_at) > utcnow()
+    )
+
+
 def consume(repo: DomainRepository, raw: str, purpose: str) -> IdentityToken:
     try:
         identity, secret = raw.split(".", 1)
         token = repo.entity(IdentityToken, {"id": UUID(identity)})
     except (ValueError, AccessError) as error:
         raise InvalidCredentialsException() from error
-    if (
-        token.purpose != purpose
-        or token.consumed_at is not None
-        or token.failed_attempts >= 5
-        or instant(token.expires_at) <= utcnow()
-    ):
+    if token.purpose != purpose or not token_available(token):
         raise InvalidCredentialsException()
     if not hmac.compare_digest(
         hashlib.sha256(secret.encode()).hexdigest(), token.token_hash
     ):
         token.failed_attempts += 1
+        if (
+            purpose == "account_activation"
+            and token.failed_attempts >= MAX_TOKEN_FAILURES
+        ):
+            token.revoked_at = token.consumed_at = utcnow()
         repo.add(token)
         repo.commit()
         raise InvalidCredentialsException()

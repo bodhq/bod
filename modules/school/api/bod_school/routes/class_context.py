@@ -187,28 +187,32 @@ def student_context(
             if enrollment["valid_from"] <= on_date
             and (enrollment["valid_to"] is None or on_date < enrollment["valid_to"])
         ]
+        registry_ids = {
+            row["registry_student_id"] for row in active if row["registry_student_id"]
+        }
         require(
-            len(active) <= 1,
-            "Žák má k datu více souběžných zařazení.",
+            len(registry_ids) <= 1,
+            "Zařazení žáka odkazují na různé matriční osoby.",
             reason="school_student_context_enrollment_conflict",
         )
-        enrollment_context = None
-        if active:
-            enrollment = active[0]
+        enrollment_contexts = []
+        for enrollment in active:
             cls = repo.one("classes", id=enrollment["class_id"])
             require(
                 cls["school_year_id"] == school_year_id,
                 "Zařazení žáka neodpovídá zvolenému školnímu roku.",
                 reason="school_student_context_year_conflict",
             )
-            enrollment_context = StudentEnrollmentContext(
-                id=enrollment["id"],
-                class_id=cls["id"],
-                class_name=cls["name"],
-                valid_from=enrollment["valid_from"],
-                valid_to=enrollment["valid_to"],
-                study_field_id=enrollment["study_field_id"],
-                specialization_id=enrollment["specialization_id"],
+            enrollment_contexts.append(
+                StudentEnrollmentContext(
+                    id=enrollment["id"],
+                    class_id=cls["id"],
+                    class_name=cls["name"],
+                    valid_from=enrollment["valid_from"],
+                    valid_to=enrollment["valid_to"],
+                    study_field_id=enrollment["study_field_id"],
+                    specialization_id=enrollment["specialization_id"],
+                )
             )
         groups, contacts = context_groups_and_contacts(
             repo, {student_id}, on_date, school_year_id
@@ -218,12 +222,12 @@ def student_context(
         registry_identity = (
             repo.db.execute(
                 select(registry_students).where(
-                    registry_students.c.id == active[0]["registry_student_id"]
+                    registry_students.c.id.in_(registry_ids)
                 )
             )
             .mappings()
             .one_or_none()
-            if active and active[0]["registry_student_id"]
+            if registry_ids
             else repo.db.execute(
                 select(registry_students).where(
                     registry_students.c.linked_user_id == student_id
@@ -250,7 +254,12 @@ def student_context(
             school_year_id=school_year_id,
             on_date=on_date,
             registry_link_accessible=registry_access,
-            enrollment=enrollment_context,
+            enrollment=enrollment_contexts[0]
+            if len(enrollment_contexts) == 1
+            else None,
+            enrollments=sorted(
+                enrollment_contexts, key=lambda row: (row.class_name, row.id)
+            ),
             groups=sorted(
                 groups[student_id],
                 key=lambda item: (item.name.casefold(), str(item.id)),

@@ -72,3 +72,77 @@ def test_real_request_does_not_log_untrusted_diagnostics(caplog):
     assert response.headers["x-request-id"] in caplog.text
     assert "operation=simulate" in caplog.text
     assert MARKER not in caplog.text + response.text + str(response.headers)
+
+
+def test_uvicorn_socket_excludes_request_and_bound_sql_values(caplog):
+    """Exercise the real HTTP parser, application handlers and ASGI logger."""
+    import socket
+    from http.client import HTTPConnection
+    from threading import Thread
+    from time import monotonic, sleep
+
+    import uvicorn
+    from fastapi import FastAPI
+    from server.main import app
+    from sqlalchemy import create_engine, text
+
+    probe = FastAPI(exception_handlers=app.exception_handlers)
+    db = create_engine("sqlite://", hide_parameters=True)
+
+    @probe.post("/probe/{mode}/{value}")
+    async def diagnostics_probe(request: Request, mode: str, value: str):
+        data = await request.body()
+        if mode == "sql":
+            with db.connect() as connection:
+                connection.execute(
+                    text("SELECT missing_column FROM missing_table WHERE id=:key"),
+                    dict(key=value),
+                )
+        raise RuntimeError(value, request.headers["authorization"], data)
+
+    config = uvicorn.Config(
+        probe, log_config=None, lifespan="off", access_log=True, ws="none"
+    )
+    server = uvicorn.Server(config)
+    caplog.set_level(logging.INFO)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            deadline = monotonic() + 10
+            while not server.started and thread.is_alive() and monotonic() < deadline:
+                sleep(0.01)
+            assert server.started
+            for mode, expected in [("sql", 503), ("error", 500)]:
+                client = HTTPConnection(*sock.getsockname(), timeout=5)
+                try:
+                    client.request(
+                        "POST",
+                        f"/probe/{mode}/{MARKER}-url?q={MARKER}-query",
+                        body=MARKER + "-body",
+                        headers={
+                            "Authorization": MARKER + "-header",
+                            "X-Request-ID": MARKER,
+                        },
+                    )
+                    response = client.getresponse()
+                    assert response.status == expected
+                    assert MARKER not in response.read().decode() + str(
+                        response.headers
+                    )
+                    request_id = response.getheader("X-Request-ID")
+                    assert request_id and request_id in caplog.text
+                    assert (
+                        f"service=api operation=diagnostics_probe status={expected}"
+                        in caplog.text
+                    )
+                finally:
+                    client.close()
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+            db.dispose()
+    assert not thread.is_alive()
+    assert MARKER not in caplog.text
+    assert "missing_table" not in caplog.text

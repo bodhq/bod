@@ -39,7 +39,7 @@ def migration_profile() -> MigrationProfile:
     return MigrationProfile(
         profile_id="school-person-csv",
         revision=1,
-        core_version="0.2.1",
+        core_version=version("bod-core"),
         permissions=["school.manage", "people.manage"],
         dependencies=["school"],
         source="school-person-csv",

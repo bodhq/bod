@@ -99,3 +99,171 @@ def test_recovery_drill_measures_age_and_inventory_without_assuming_school_targe
         )
     with pytest.raises(ValueError):
         RecoveryDrill(recovery_point_at=point, incident_at=incident, rto_seconds=-1)
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_restore_detects_edit_to_signed_attendance_at_same_counts(
+    api, teacher, student, engine
+):
+    from sqlalchemy import text
+
+    from tests.api.factories.classbook import make_lesson, mark
+
+    _, entry = make_lesson(api, teacher, student)
+    assert (
+        mark(teacher, entry, student, status="late", late_minutes=5).status_code == 200
+    )
+    assert (
+        teacher.post(
+            "/api/v1/classbook/classbook-entries/" + entry["id"] + "/sign"
+        ).status_code
+        == 200
+    )
+    with Session(engine) as db:
+        before = snapshot(db)["inventory"]
+        assert {
+            "attendance_records",
+            "school_event_occurrences",
+            "resource_reservations",
+            "retired_class_enrollments",
+        } <= before["links"].keys()
+        db.execute(text("UPDATE attendance_records SET late_minutes=6"))
+        after = snapshot(db)["inventory"]
+        assert before["counts"] == after["counts"]
+        assert (
+            before["links"]["attendance_records"]
+            != after["links"]["attendance_records"]
+        )
+        db.rollback()
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_restore_detects_changed_grade_and_revision(api, teacher, student, engine):
+    from datetime import date
+    from uuid import UUID
+
+    from bod_core.modules import definitions
+    from bod_grading.models import GradeRevision, StudentGrade
+    from sqlalchemy import text
+
+    from tests.api.factories.timetable import publish, setup_plan
+
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    with Session(engine) as db:
+        grade = StudentGrade(
+            group_id=UUID(data["group"]["id"]),
+            student_id=student.actor_id,
+            subject_id=UUID(data["subject"]["id"]),
+            period_from=date(2026, 9, 1),
+            period_to=date(2027, 1, 31),
+            graded_on=date(2026, 9, 1),
+            scale=["1", "2"],
+            value="1",
+            status="published",
+            created_by=teacher.actor_id,
+        )
+        db.add(grade)
+        db.flush()
+        db.add(
+            GradeRevision(
+                grade_id=grade.id,
+                changed_by=teacher.actor_id,
+                reason="test",
+                data={"value": "1"},
+            )
+        )
+        db.flush()
+        before = snapshot(db)["inventory"]
+        assert set(definitions["grading"]["tables"]) <= before["links"].keys()
+        for name, stmt in [
+            ("grade_revisions", """UPDATE grade_revisions SET data='{"value":"2"}'"""),
+            ("student_grades", "UPDATE student_grades SET value='2'"),
+        ]:
+            with db.begin_nested() as sp:
+                assert db.execute(text(stmt)).rowcount == 1
+                after = snapshot(db)["inventory"]
+                assert before["counts"] == after["counts"]
+                assert before["links"][name] != after["links"][name]
+                sp.rollback()
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+@pytest.mark.parametrize(
+    ("table", "statement"),
+    [
+        ("classes", "UPDATE classes SET class_teacher_id = NULL"),
+        ("classes", "UPDATE classes SET name = '1.B'"),
+        ("school_years", "UPDATE school_years SET name = 'Jiný rok'"),
+        ("school_years", "UPDATE school_years SET ends_on = ends_on + 1"),
+    ],
+    ids=["class-teacher", "class-name", "year-name", "year-end"],
+)
+def test_restore_comparison_rejects_school_edits_at_equal_counts(
+    api, teacher, student, engine, tmp_path, monkeypatch, capsys, table, statement
+):
+    import json
+    import sys
+
+    from bod_core.modules import definitions
+    from server.scripts import check_restore
+    from sqlalchemy import text
+
+    from tests.api.factories.timetable import publish, setup_plan
+
+    publish(api, setup_plan(api, teacher, student))
+    monkeypatch.setattr(check_restore, "engine", engine)
+
+    def run(*args, expected):
+        monkeypatch.setattr(sys, "argv", ["check_restore", *args])
+        with pytest.raises(SystemExit) as result:
+            check_restore.main()
+        report = json.loads(capsys.readouterr().out)
+        assert result.value.code == expected
+        return report
+
+    baseline = tmp_path / "source.json"
+    source = run(expected=0)
+    assert set(definitions["school"]["tables"]) <= source["inventory"]["links"].keys()
+    baseline.write_text(json.dumps(source), encoding="utf-8")
+    assert run("--compare", str(baseline), expected=0)["ok"]
+    with engine.begin() as conn:
+        assert conn.execute(text(statement)).rowcount == 1
+    changed = run("--compare", str(baseline), expected=1)
+    assert not changed["ok"]
+    assert changed["changed_counts"] == []
+    assert changed["changed_sections"] == ["links"]
+    assert changed["changed_links"] == [table]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_restore_includes_every_installed_agenda_and_teacher_identity(
+    engine, api, teacher, student
+):
+    from bod_core.modules import definitions
+    from sqlalchemy import text
+
+    from tests.api.factories.timetable import setup_plan
+
+    setup_plan(api, teacher, student)
+    with Session(engine) as db:
+        before = snapshot(db)["inventory"]
+        assert {
+            name for definition in definitions.values() for name in definition["tables"]
+        } <= before["links"].keys()
+        db.execute(
+            text("UPDATE persons SET last_name='Modified' WHERE id=:uid"),
+            {"uid": teacher.actor_id},
+        )
+        db.execute(text("UPDATE teaching_assignment_weeks SET periods=periods+1"))
+        db.execute(text("UPDATE time_slots SET end_time='08:46'"))
+        after = snapshot(db)["inventory"]
+        assert before["counts"] == after["counts"]
+        changed = {
+            key for key, old in before["links"].items() if old != after["links"][key]
+        }
+        assert changed == {"persons", "teaching_assignment_weeks", "time_slots"}

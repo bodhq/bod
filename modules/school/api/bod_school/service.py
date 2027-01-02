@@ -237,7 +237,12 @@ class SchoolDomainService(DomainService):
             year = years_by_id[classes[row["class_id"]]["school_year_id"]]
             self.within_year(row["valid_from"], row["valid_to"], year)
             for other in enrollments_by_student[row["student_id"]]:
-                if row["id"] == other["id"] or row["student_id"] != other["student_id"]:
+                if row["id"] == other["id"] or (
+                    row["class_id"] != other["class_id"]
+                    and row["study_field_id"] is not None
+                    and other["study_field_id"] is not None
+                    and row["study_field_id"] != other["study_field_id"]
+                ):
                     continue
                 conflict(
                     overlaps(

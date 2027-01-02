@@ -28,6 +28,7 @@ from ..identity import (
     RecoveryCodes,
     RequestReset,
     TokenInput,
+    activation_allowed,
     consume,
     issue,
     mail_available,
@@ -305,13 +306,9 @@ def activate_account(
         repo.commit()
         raise
     user = access.user(token.user_id, lock=True)
-    if (
-        user.is_active
-        or not user.must_change_password
-        or not user.activation_pending
-        or user.email != (token.address or None)
-    ):
-        repo.rollback()
+    if not activation_allowed(repo, user, token.address):
+        token.revoked_at = utcnow()
+        repo.commit()
         raise InvalidCredentialsException()
     user.hashed_password = get_password_hash(payload.new_password)
     user.must_change_password = False

@@ -105,3 +105,14 @@ def stable_person_references(connection: Connection) -> None:
 
 
 UPGRADES = UPGRADES + (stable_person_references,)
+
+
+def event_teaching_context(connection: Connection) -> None:
+    from sqlalchemy import text
+
+    connection.execute(
+        text("ALTER TABLE school_events ADD COLUMN IF NOT EXISTS teaching jsonb")
+    )
+
+
+UPGRADES += (event_teaching_context,)

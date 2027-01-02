@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+import pytest
+
 from tests.api.support.http import post
 
 
@@ -297,3 +299,124 @@ def test_channel_pinning_is_independent_of_moderation(clients):
         == 403
     )
     assert hide().status_code == 200
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_thread_access_follows_team_membership(clients, engine):
+    from tests.api.factories.forms import upload
+
+    owner = clients(
+        "teacher", {"communication.use", "media.upload", "profile.self.read"}
+    )
+    student = clients("student", {"communication.use", "profile.self.read"})
+    team = post(
+        owner,
+        "communication/teams",
+        dict(
+            command_id=str(uuid4()),
+            name="Projekt",
+            kind="project",
+            member_ids=[str(student.actor_id)],
+        ),
+    )
+    team_path = "communication/teams/" + team["id"]
+    channel = post(
+        owner, team_path + "/channels", dict(command_id=str(uuid4()), name="Diskuse")
+    )
+    conversation = "communication/conversations/" + channel["conversation_id"]
+    messages = conversation + "/messages"
+    root = post(owner, messages, dict(command_id=str(uuid4()), body="Pokyny"))
+    base = "/api/v1/communication/"
+    thread = base + "threads/" + root["id"]
+    state = student.get(thread).json()
+    assert (
+        student.put(
+            thread,
+            json=dict(
+                command_id=str(uuid4()),
+                expected_revision=state["revision"],
+                following=True,
+            ),
+        ).status_code
+        == 200
+    )
+    file_id = upload(owner)
+    path = "/api/v1/" + messages
+    content = dict(
+        attachments=[dict(kind="file", file_id=file_id)], reply_to_id=root["id"]
+    )
+    preview = owner.post(path + "/preview", json=content).json()
+    reply = post(
+        owner,
+        messages,
+        content
+        | dict(
+            command_id=str(uuid4()),
+            body="Exkurze",
+            expected_preview_revision=preview["preview_revision"],
+        ),
+    )
+    inbox = "/api/v1/notifications"
+
+    def notices():
+        result = student.get(inbox)
+        assert result.status_code == 200
+        return [
+            r
+            for r in result.json()["items"]
+            if r["event_type"] == "communication.thread_reply"
+        ]
+
+    (notice,) = notices()
+    assert notice["parameters"]["message_id"] == reply["id"]
+    link = base + "messages/" + notice["parameters"]["message_id"]
+    download = "/api/v1/media/files/" + file_id
+
+    def change(active, history=None):
+        response = owner.post(
+            "/api/v1/" + team_path + "/members",
+            json=dict(
+                command_id=str(uuid4()),
+                user_id=str(student.actor_id),
+                active=active,
+                history_access=history,
+            ),
+        )
+        assert response.status_code == 200, response.text
+
+    def check(visible):
+        result = student.get(base + "search/messages", params={"q": "Exkurze"})
+        assert result.status_code == 200
+        assert [row["id"] for row in result.json()] == (
+            [reply["id"]] if visible else []
+        )
+        assert [row["id"] for row in notices()] == ([notice["id"]] if visible else [])
+        for url in (link, thread, base + "messages/" + root["id"], download):
+            response = student.get(url)
+            assert response.status_code == (200 if visible else 403), url
+        if visible:
+            assert student.get(link).json()["thread_root_id"] == root["id"]
+            assert student.get(download).content == b"%PDF-1.4\n%%EOF"
+        else:
+            assert (
+                student.post(
+                    inbox + "/" + notice["id"] + "/read",
+                    json=dict(command_id=str(uuid4())),
+                ).status_code
+                == 403
+            )
+
+    check(True)
+    change(False)
+    check(False)
+    change(True, "since_join")
+    check(False)
+    new = post(owner, messages, dict(command_id=str(uuid4()), body="Nový rozvrh"))
+    assert [r["id"] for r in student.get(path).json()] == [new["id"]]
+    change(False)
+    change(True, "all")
+    check(True)

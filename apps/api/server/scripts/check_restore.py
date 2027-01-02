@@ -10,7 +10,7 @@ from bod_core.database import engine
 from bod_core.exceptions import AppException
 from bod_core.media.storage import MediaStorage
 from bod_core.migrations import module_upgrades
-from bod_core.modules import installed
+from bod_core.modules import definitions, installed
 from bod_core.operations.service import digest
 from bod_core.users.avatar_storage import LocalAvatarStorage
 from bod_core.users.models import utcnow
@@ -31,59 +31,26 @@ LINKS = {
         "purpose lawful_basis source recipients retention_days retention_rule "
         "reviewed_by reviewed_at"
     ),
-    "persons": "redirected_to_id is_active",
+    "persons": "*",
     "users": (
-        "person_id is_active activation_pending must_change_password "
+        "person_id username is_active activation_pending must_change_password "
         "avatar_kind avatar_url avatar_style_version"
     ),
-    "user_roles": "",
-    "role_permissions": "",
-    "school_person_roles": "",
-    "role_school_scopes": "school_role_code",
-    "school_import_identities": "person_id user_id",
-    "registry_students": "person_id linked_user_id",
-    "class_enrollments": "student_id class_id valid_from valid_to",
-    "teaching_group_memberships": "student_id group_id valid_from valid_to",
-    "parent_students": "",
-    "student_access_contexts": "adulthood_on",
-    "parent_access_grants": (
-        "parent_id student_id school_year_id access_from access_until record_from "
-        "record_to can_read can_request_excuse adult_consent relationship revoked_at"
-    ),
-    "timetable_read_grants": (
-        "user_id group_id valid_from valid_to starts_at ends_at revoked_at"
-    ),
-    "classbook_teacher_delegations": (
-        "class_id delegate_id starts_at ends_at can_decide can_view_reason revoked_at"
-    ),
-    "timetable_calendar_subscriptions": "owner_id student_id role_code revoked_at",
-    "timetable_lesson_change_history": (
-        "lesson_occurrence_id changed_at previous_teacher_id next_teacher_id "
-        "previous_date previous_time_slot_id cancelled"
-    ),
-    "timetable_calendar_archives": "cutoff previous_end",
-    "media_links": "file_id source_type source_id",
-    "media_files": "uploaded_by size_bytes sha256",
+    "roles": "*",
+    "user_roles": "*",
+    "role_permissions": "*",
+    "media_links": "*",
+    "media_files": "*",
 }
 
 
 def link_fingerprints(db: Session) -> dict[str, str]:
     result = {}
-    # Include the entire history and encrypted report payload, not just row counts.
+    # Use the installed manifests so new agenda tables cannot silently lose
+    # coverage. Core authentication secrets stay outside this inventory.
     links = dict(LINKS)
-    for name in SQLModel.metadata.tables:
-        if name.startswith(("registry_", "calendar_", "timetable_")) or name in {
-            "lesson_changes",
-            "lesson_occurrences",
-            "timetable_versions",
-            "classbook_entries",
-            "class_enrollments",
-            "teaching_group_memberships",
-            "media_files",
-            "media_links",
-            "messages",
-        }:
-            links[name] = "*"
+    for definition in definitions.values():
+        links.update(dict.fromkeys(definition["tables"], "*"))
     for name, fields in links.items():
         table = SQLModel.metadata.tables.get(name)
         if table is None:

@@ -10,9 +10,16 @@ from bod_core.access.dependencies import (
     RolesManager,
     UsersManager,
 )
-from bod_core.auth.dependencies import CurrentContextDep
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.router import domain_router
 from bod_core.domain.schemas import Pagination
+from bod_core.people.accounts import (
+    AccountIssueCommand,
+    AccountIssuePreview,
+    AccountIssuePreviewRequest,
+    AccountIssueResult,
+)
+from bod_core.people.routes.accounts import confirm_issuance, preview_issuance
 from bod_core.validation import RoleCode
 
 from .models import Permission
@@ -69,7 +76,18 @@ def users(
     return service.list_users(context, page.offset, page.limit)
 
 
-@admin_router.post("/users", response_model=AccountInvitation, status_code=201)
+LEGACY_ISSUANCE = (
+    "V režimu REQUIRE_ACCOUNT_INVITATIONS vrací 409 account_invitation_required. "
+    "Pro výběr existující osoby použij /admin/users/issue-preview a /admin/users/issue."
+)
+
+
+@admin_router.post(
+    "/users",
+    response_model=AccountInvitation,
+    status_code=201,
+    description=LEGACY_ISSUANCE,
+)
 def create_user(
     payload: UserCreate, context: UsersManager, service: ServiceDep
 ) -> AccountInvitation:
@@ -77,7 +95,10 @@ def create_user(
 
 
 @admin_router.post(
-    "/users/generate", response_model=list[AccountInvitation], status_code=201
+    "/users/generate",
+    response_model=list[AccountInvitation],
+    status_code=201,
+    description=LEGACY_ISSUANCE,
 )
 def generate_users(
     payload: BatchCreate, context: UsersManager, service: ServiceDep
@@ -90,6 +111,27 @@ def reissue_invitation(
     user_id: UUID, context: UsersManager, service: ServiceDep
 ) -> AccountInvitation:
     return service.reissue_invitation(context, user_id)
+
+
+@admin_router.post(
+    "/users/issue-preview",
+    response_model=AccountIssuePreview,
+    description=(
+        "Vyber osobu podle ID nebo ji nejprve výslovně založ přes "
+        "POST /people. Shoda jména osoby nepropojuje."
+    ),
+)
+def preview_user_invitations(
+    payload: AccountIssuePreviewRequest, context: UsersManager, session: SessionDep
+) -> object:
+    return preview_issuance(payload, context, session, administration=True)
+
+
+@admin_router.post("/users/issue", response_model=AccountIssueResult)
+def issue_user_invitations(
+    payload: AccountIssueCommand, context: UsersManager, session: SessionDep
+) -> object:
+    return confirm_issuance(payload, context, session, administration=True)
 
 
 @admin_router.get("/users/{user_id}", response_model=UserRead)

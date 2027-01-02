@@ -5,6 +5,7 @@
   "requires": [],
   "routers": [
     "routes.people",
+    "routes.personnel",
     "routes.parent_access",
     "routes.identity",
     "routes.teacher_qualifications",
@@ -26,6 +27,8 @@
   ],
   "tables": [
     "school_person_roles",
+    "school_workplaces",
+    "school_employments",
     "school_years",
     "study_fields",
     "specializations",
@@ -67,6 +70,10 @@
     "registry_ministry_receipts"
   ],
   "permissions": {
+    "personnel.read": "Číst pracovní vztahy a historii oprav",
+    "personnel.write": "Evidovat a opravovat pracovní vztahy",
+    "personnel.export": "Exportovat souhrny pracovních vztahů",
+    "personnel.planning": "Číst rozsah výuky pro plánování",
     "school.identity.verify": "Ověřovat identifikační údaje a zastoupení žáků",
     "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
     "school.manage": "Spravovat evidenci školy, tříd a skupin",
@@ -99,10 +106,11 @@
     "role_scope": "access",
     "hooks": {
       "access.role_added": "people.account_role_added",
+      "access.role_added_batch": "people.account_roles_added",
       "people.has_role": "people.has_role",
       "people.account_roles": "people.account_roles",
       "people.account_roles_batch": "people.account_roles_batch",
-      "people.account_issued": "people.account_issued",
+      "people.account_issued_batch": "people.accounts_issued",
       "people.identity_conflict": "people.identity_conflict",
       "people.identity_conflict_batch": "people.identity_conflict_batch",
       "communication.direct": "people.check_direct",

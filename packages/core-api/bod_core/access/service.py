@@ -320,6 +320,12 @@ class AccessService:
         self, actor: AccessContext, payloads: list[UserCreate]
     ) -> list[AccountInvitation]:
         actor = self.manage(actor, "users.manage")
+        if settings.require_account_invitations:
+            raise AccessError(
+                "conflict",
+                "Vyber osobu a před vydáním pozvánky ověř náhled.",
+                reason="account_invitation_required",
+            )
         issued = []
         for payload in payloads:
             roles = set(payload.role_codes)
@@ -390,7 +396,9 @@ class AccessService:
                 "Nejdříve dokončete aktivaci účtu.",
                 reason="account_activation_required",
             )
-        roles = set(fields.pop("role_codes", self.repo.role_codes(user_id)))
+        previous_email = user.email
+        previous_roles = set(self.repo.role_codes(user_id))
+        roles = set(fields.pop("role_codes", previous_roles))
         self.validate_roles(roles)
         self.protect_last_admin(user, roles, fields.get("is_active", user.is_active))
         from bod_core.modules import run_hooks
@@ -408,6 +416,10 @@ class AccessService:
         for field, value in fields.items():
             setattr(user, field, value)
         user.updated_at = utcnow()
+        if user.activation_pending and (
+            previous_roles != roles or previous_email != user.email
+        ):
+            self.repo.revoke_activation(user_id)
         self.repo.replace_user_roles(user_id, roles)
         if not user.is_active:
             self.repo.revoke_sessions(user_id)
@@ -543,6 +555,11 @@ class AccessService:
         if code not in DEFAULT_ROLES:
             self.repo.set_role_context(code, payload.school_role_code)
         after = self.role_data(role)
+        if before is not None and any(
+            before[key] != after[key]
+            for key in ("permission_codes", "school_role_code")
+        ):
+            self.repo.revoke_role_activations(code)
         self.repo.audit(
             actor,
             "role.created" if create else "role.updated",

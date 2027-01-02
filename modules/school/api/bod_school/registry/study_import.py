@@ -14,8 +14,8 @@ from bod_core.operations.service import digest, reject
 from pydantic import Field, field_validator
 
 from .models import RegistryStudyEvent
-from .study_codes import ADMISSIONS, CHANGES, DEPARTURES, bundle_revision, code_indexes
-from .study_events import EventType
+from .study_codes import bundle_revision, check_codes
+from .study_events import EventType, timeline_conflict
 
 
 class EventValues(DomainInput):
@@ -102,30 +102,13 @@ def prepare(current: DomainService, payload: StudyImport | StudyTransfer) -> Imp
         by_reference[(event["source_reference"] or "").strip()].append(event)
         by_slot[event["event_type"], event["effective_on"]].append(event)
     rows = []
-    indexes = code_indexes()
     for item in payload.events:
         kind = item.event_type
-        required = {}
-        if kind in ADMISSIONS or kind == "form_changed" or item.form_code:
-            required["form_code"] = "RAFS"
-        if kind in ADMISSIONS or kind == "field_changed" or item.field_code:
-            required["field_code"] = "RASO"
-        if kind in DEPARTURES:
-            required["reason_code"] = "RAUV"
-        elif kind in ADMISSIONS:
-            required["reason_code"] = "RAZV"
-        elif item.reason_code:
-            required["reason_code"] = "RAKZ" if kind in CHANGES else "unspecified"
-        row = ImportRow(source_id=item.source_id, status="new", codes={})
-        for key, catalog in required.items():
-            value = getattr(item, key)
-            row.codes[key] = (
-                "missing"
-                if not value
-                else "valid"
-                if value in indexes.get(catalog, [])
-                else "unknown"
-            )
+        row = ImportRow(
+            source_id=item.source_id,
+            status="new",
+            codes=check_codes(item, importing=True),
+        )
         ref = reference(payload, item)
         slot = (kind, item.effective_on)
         prior = by_reference.get(ref, [])
@@ -147,9 +130,24 @@ def prepare(current: DomainService, payload: StudyImport | StudyTransfer) -> Imp
                 row.status = "conflict"
         elif isinstance(item, TransferEvent) and ref.startswith("import-v1:"):
             row.status = "conflict"
-        elif any(value != "valid" for value in row.codes.values()):
+        if row.status in {"new", "existing"} and any(
+            value != "valid" for value in row.codes.values()
+        ):
             row.status = "invalid"
         rows.append(row)
+    candidates = [
+        ((item.event_type, item.effective_on), row)
+        for item, row in zip(payload.events, rows, strict=True)
+        if row.status in {"new", "existing"}
+    ]
+    conflict = timeline_conflict(
+        saved, [slot for slot, row in candidates if row.status == "new"]
+    )
+    if conflict:
+        # Even a replay of legacy data must not endorse an invalid timeline.
+        affected = [row for slot, row in candidates if slot in conflict]
+        for row in affected or [row for _, row in candidates]:
+            row.status = "conflict"
     bundle = bundle_revision()
     revision = digest(
         [

@@ -28,6 +28,9 @@ class SchoolEvent(SQLModel, table=True):
     all_day: bool = False
     timezone: str = "Europe/Prague"
     location: str | None = None
+    teaching: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSONB, nullable=True)
+    )
     target_group_ids: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     recipient_ids: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     status: str = "active"

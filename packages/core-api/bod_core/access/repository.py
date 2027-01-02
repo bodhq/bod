@@ -5,14 +5,14 @@ from uuid import UUID
 from sqlalchemy import delete, func, text, update
 from sqlalchemy.engine import Result
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.sql import Executable
+from sqlalchemy.sql import ColumnElement, Executable
 from sqlmodel import Session, SQLModel, col, select
 
 from bod_core.audit.models import AuditEvent
 from bod_core.audit.privacy import project
 from bod_core.auth.models import AuthSession, IdentityDelivery, IdentityToken
 from bod_core.exceptions import AppException, ErrorCode
-from bod_core.users.models import User
+from bod_core.users.models import User, utcnow
 
 from .models import Permission, Role, RolePermission, UserRole
 from .schemas import AuditEventRead
@@ -200,6 +200,27 @@ class AccessRepository:
 
     def revoke_sessions(self, user_id: UUID) -> None:
         self.execute(delete(AuthSession).where(col(AuthSession.user_id) == user_id))
+
+    def revoke_activation(self, user_id: UUID) -> None:
+        self._revoke_activations(col(IdentityToken.user_id) == user_id)
+
+    def revoke_role_activations(self, code: str) -> None:
+        accounts = select(col(UserRole.user_id)).where(col(UserRole.role_code) == code)
+        self._revoke_activations(col(IdentityToken.user_id).in_(accounts))
+
+    def _revoke_activations(self, affected: ColumnElement[bool]) -> None:
+        now = utcnow()
+        self.execute(
+            update(IdentityToken)
+            .where(
+                affected,
+                col(IdentityToken.purpose) == "account_activation",
+                col(IdentityToken.expires_at) > now,
+                col(IdentityToken.revoked_at).is_(None),
+                col(IdentityToken.consumed_at).is_(None),
+            )
+            .values(revoked_at=now, consumed_at=now)
+        )
 
     def replace_user_roles(self, user_id: UUID, codes: set[str]) -> None:
         # Composite FK vyžaduje zrušit aktivní výběr před smazáním user_roles.

@@ -179,7 +179,12 @@ def copy_groups(
     divisions = {r["id"]: r for r in repo.rows("group_divisions")}
     year = repo.one("school_years", id=request.target_school_year_id)
     source = repo.one("school_years", id=request.source_school_year_id)
-    targets = {s.student_id: s.target_class_name for s in students if not s.graduated}
+    targets = {
+        (s.student_id, s.source_class_id): s.target_class_name
+        for s in students
+        if not s.graduated
+    }
+    moving = {student for student, _ in targets}
     created_groups: dict[tuple[str | None, str], Any] = {}
     created_divisions: dict[tuple[UUID, str], UUID] = {}
     mapping: dict[UUID, list[UUID]] = {}
@@ -242,8 +247,14 @@ def copy_groups(
             members = group_students(
                 repo, group["id"], source["ends_on"] - timedelta(days=1)
             )
-            for student_id in sorted(members & targets.keys(), key=str):
-                if target_name is not None and targets[student_id] != target_name:
+            for student_id in sorted(members & moving, key=str):
+                if (
+                    group["division_id"]
+                    and targets.get(
+                        (student_id, divisions[group["division_id"]]["class_id"])
+                    )
+                    != target_name
+                ):
                     continue
                 if repo.rows(
                     "teaching_group_memberships",

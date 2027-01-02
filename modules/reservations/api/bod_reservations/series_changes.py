@@ -15,6 +15,7 @@ from pydantic import Field
 from .models import ResourceReservation
 from .series import (
     SeriesIntervalInput,
+    preview_resource,
     series_view,
     validate_aware_interval,
     validate_local_interval,
@@ -232,7 +233,7 @@ def calculate_change(
         {
             "request": payload.model_dump(mode="json"),
             "series_revision": current["revision"],
-            "resource": resource,
+            "resource": preview_resource(repo, resource),
             "entries": [item.model_dump(mode="json") for item in entries],
             "issues": [issue.model_dump(mode="json") for issue in issues],
         }

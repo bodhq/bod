@@ -126,6 +126,18 @@ def student_scope(
         return student == actor.person_id  # type: ignore[no-any-return]
     if actor.context_type != "parent":
         return not_(true())
+    return parent_student_scope(repo, actor.person_id, student, day, year, purpose)
+
+
+def parent_student_scope(
+    repo: DomainRepository,
+    parent: Any,
+    student: Any,
+    day: Any,
+    year: Any = None,
+    purpose: Purpose = "read",
+) -> ColumnElement[bool]:
+    """Apply the same record window to one parent or a query of recipients."""
     grants, links, contexts = (
         repo.table(n)
         for n in ("parent_access_grants", "parent_students", "student_access_contexts")
@@ -151,13 +163,13 @@ def student_scope(
     return and_(
         exists(
             select(1)
-            .where(links.c.parent_id == actor.person_id, links.c.student_id == student)
+            .where(links.c.parent_id == parent, links.c.student_id == student)
             .correlate_except(links)
         ),
         exists(
             select(1)
             .where(
-                grants.c.parent_id == actor.person_id,
+                grants.c.parent_id == parent,
                 grants.c.student_id == student,
                 grants.c.revoked_at.is_(None),
                 grants.c.access_from <= today,

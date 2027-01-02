@@ -498,3 +498,113 @@ def test_series_change_invalid_fields_do_not_mutate_reservations(
         assert error["reason"] == reason
         assert error["context"]["path"] == path
     assert user.get(base_path).json() == saved
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_room_capacity_and_outage_invalidate_series(
+    api, teacher, student, clients, engine, monkeypatch
+):
+    from bod_reservations import series_changes
+    from bod_rooms import service as room_service
+    from bod_rooms.routes import search as room_search
+
+    from tests.api.factories.timetable import publish, setup_plan
+
+    monkeypatch.setattr(
+        series_changes, "utcnow", lambda: datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    monkeypatch.setattr(room_search, "utcnow", series_changes.utcnow)
+    monkeypatch.setattr(room_service, "utcnow", series_changes.utcnow)
+    publish(api, setup_plan(api, teacher, student))
+    user = clients("booking", {"reservations.use"})
+    post(api, "rooms/room-types", dict(code="STD", name="Třída"))
+    room = post(api, "rooms", dict(code="B12", room_type_code="STD", capacity=30))
+    path = "/api/v1/rooms/" + room["id"]
+    item = post(
+        api,
+        "reservations/resources",
+        dict(command_id=str(uuid4()), name="B12", kind="room", room_id=room["id"]),
+    )
+    data = request(item)
+    initial = preview(user, data)
+    assert initial["confirmation_available"], initial
+
+    def stale(url, values, plan):
+        result = user.post(
+            url,
+            json=values
+            | dict(
+                command_id=str(uuid4()),
+                expected_preview_revision=plan["preview_revision"],
+            ),
+        )
+        assert result.status_code == 409, result.text
+        assert result.json()["error"]["reason"] == "reservation_series_stale"
+
+    assert api.patch(path, json={"capacity": 24}).status_code == 200
+    series = "/api/v1/reservations/series"
+    stale(series, data, initial)
+    assert counts(engine) == (0, 0)
+    saved, _ = confirm(user, data)
+    rows = saved["reservations"]
+    move = dict(
+        anchor_reservation_id=rows[0]["id"],
+        scope="following",
+        decision="reschedule",
+        starts_at="2027-01-05T10:00:00+01:00",
+        ends_at="2027-01-05T11:00:00+01:00",
+    )
+    proposal = change_preview(user, saved["id"], move)
+    assert proposal["confirmation_available"], proposal
+    impact = api.post(
+        path + "/impact-preview",
+        json=dict(
+            starts_at=data["starts_at"],
+            ends_at="2027-01-19T10:00:00+01:00",
+            changes={"capacity": 20},
+        ),
+    )
+    assert impact.status_code == 200, impact.text
+    assert [(r["object_id"], r["reasons"]) for r in impact.json()["impacts"]] == [
+        (r["id"], ["capacity_review"]) for r in rows
+    ]
+    blocked = api.patch(path, json={"capacity": 20})
+    assert (
+        blocked.status_code == 409
+        and blocked.json()["error"]["reason"] == "room_impact_required"
+    )
+    confirmation = {
+        k: impact.json()[k] for k in ("starts_at", "ends_at", "preview_revision")
+    }
+    changed = api.patch(
+        path, json={"capacity": 20, "impact_confirmation": confirmation}
+    )
+    assert changed.status_code == 200, changed.text
+    url = series + "/" + saved["id"]
+    stale(url + "/change", move, proposal)
+    renewed = change_preview(user, saved["id"], move)
+    assert renewed["confirmation_available"]
+    post(
+        api,
+        "rooms/room-unavailability",
+        dict(
+            room_id=room["id"],
+            starts_at="2027-01-12T10:00:00+01:00",
+            ends_at="2027-01-12T11:00:00+01:00",
+            reason="Oprava",
+        ),
+    )
+    stale(url + "/change", move, renewed)
+    check = preview(
+        user, request(item, starts_at=move["starts_at"], ends_at=move["ends_at"])
+    )
+    assert [
+        r["local_date"] for r in check["entries"] if "room_unavailable" in r["reasons"]
+    ] == ["2027-01-12"]
+    assert not change_preview(user, saved["id"], move)["confirmation_available"]
+    assert user.get(url).json()["revision"] == saved["revision"]
+    assert counts(engine) == (1, 3)

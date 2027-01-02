@@ -245,6 +245,12 @@ def control_run(
     def action(fresh: AccessContext, snapshot: PlanningSnapshot) -> GenerationRunRead:
         run = current.repo.entity(TimetableRuns, {"id": run_id})
         if restart:
+            if run.status in {"queued", "running"}:
+                fail(
+                    "generation_already_active",
+                    "Výpočet už byl zařazen. Načti aktuální stav.",
+                    run_id=str(run.id),
+                )
             require(
                 run.accepted_at is None
                 and (
