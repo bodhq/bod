@@ -7,6 +7,37 @@ Agenda obsahuje manifest a Python balíček. Pokud zatím poskytuje jen API,
 nastavte v manifestu `web.enabled` na `false`.
 Před distribucí se sestaví, ověří a zařadí do release katalogu.
 
+## Vyzkoušejte první modul lokálně
+
+Pro vlastní agendu použijte [bodx](https://github.com/bodhq/bodx).
+Potřebujete Git, Python 3.12, uv a verze Node.js a pnpm uvedené
+v [návodu pro lokální vývoj](./setup.md). Pro náhled vyberte revizi
+bodu s exportem `@bod/core/preview-v1`. Ověřená vývojová revize je
+`67e32c57`. Samotné číslo jádra 0.2.1 nestačí k určení podpory náhledu.
+
+V prázdném pracovním adresáři spusťte následující příkazy.
+
+```sh
+git clone https://github.com/bodhq/bod.git bod
+git -C bod checkout --detach 67e32c57ad23908424bc88d3c67fd529e3a454da
+(cd bod && pnpm install --frozen-lockfile && pnpm gen:client)
+git clone https://github.com/bodhq/bodx.git bodx
+cd bodx
+git checkout --detach 379d176f2f9ebdad02bef7aeff2e0d3da5893e74
+uv sync --locked
+uv run --locked bodx init ../library --title Knihovna --title-en Library --requires school --against ../bod
+uv run --locked bodx check ../library --against ../bod
+uv run --locked bodx dev ../library --against ../bod
+```
+
+Zdroje vlastní agendy jsou v adresáři `library` vedle obou klonů.
+Kontrola vypíše pořadí `school, library`. Na adrese `http://127.0.0.1:4175`
+je výchozí účet bez práv. Otevřete **Vývojový náhled** a u **Oprávnění modulu**
+vyberte **Všechna deklarovaná**. Po přidělení `library.read` uvidíte prázdnou
+Knihovnu. Účet i data jsou simulované. Před předáním škole doplňte licenci,
+ověřte serverová oprávnění a otestujte modul proti přesné cílové sestavě.
+Pro místní vývoj nepotřebujete záznam ve veřejném registru.
+
 ## Nejdřív určete vlastníka
 
 Agenda řeší samostatnou školní oblast. Přihlášení, účet, audit nebo obecné

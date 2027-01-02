@@ -68,13 +68,13 @@ U specifických vizualizací začněte ve stylopisu modulu. [Komunikace](../../.
 
 ## Rozložení
 
-| Potřeba                        | Komponenty                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------ |
-| Běžná stránka nebo nastavení   | `ModuleLayout`, `Page`, `Section`, `Panel` a `PanelHeader`                     |
-| Přehled s více sloupci         | `ModuleLayout` s variantou `wide`, případně `ContentColumns`                   |
-| Souvislá pracovní plocha       | `MasterDetail` s variantou `workspace`, `WorkspaceHeader`                      |
-| Filtrování a porovnání záznamů | `PanelToolbar`, `DataTable` s popiskem a stabilním klíčem řádku                |
-| Delší postup                   | `StepProgress` a samostatný obsah kroku                                        |
+| Potřeba                        | Komponenty                                                      |
+| ------------------------------ | --------------------------------------------------------------- |
+| Běžná stránka nebo nastavení   | `ModuleLayout`, `Page`, `Section`, `Panel` a `PanelHeader`      |
+| Přehled s více sloupci         | `ModuleLayout` s variantou `wide`, případně `ContentColumns`    |
+| Souvislá pracovní plocha       | `MasterDetail` s variantou `workspace`, `WorkspaceHeader`       |
+| Filtrování a porovnání záznamů | `PanelToolbar`, `DataTable` s popiskem a stabilním klíčem řádku |
+| Delší postup                   | `StepProgress` a samostatný obsah kroku                         |
 
 Pro hlavní nadpis obrazovky použijte `<PanelHeader variant="page">` uvnitř
 `Panel`. Název a hlavní akci v `actions` ponechte na místě i u prázdného seznamu.

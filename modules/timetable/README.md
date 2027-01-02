@@ -61,6 +61,7 @@ Při změně dat v pull requestu běží `python3 scripts/school_calendar/check.
    ```
 
    Při rozdílu porovnejte návrh s [poslední přijatou verzí](../../scripts/school_calendar/sources.json). Při výpadku zdroje běh zopakujte později.
+
 2. Ověřte původní dokumenty. V [datech kalendáře](web/src/preparation/calendar/czech-terms.json) uveďte ročník podle roku začátku výuky. Každá položka `springStarts` je pondělí pro odpovídající skupinu v `groups`. Živá kontrola čte z PDF začátky a konce prázdnin a přiřazuje jarní týdny podle okresů a poznámek k Praze. Neznámý formát vyžaduje ruční revizi. Zkontrolujte i rozdělení Prahy, přechod roku, velikonoční čtvrtek a hranice léta. Pokud se změní rozdělení okresů, zachovejte starým ročníkům původní mapování.
 3. Po úpravě spusťte kontrolu znovu. Teprve po věcné kontrole přeneste úplný návrh otisků do repozitáře. Ověřte čistý běh, náhled, zachování existujících výjimek a přerušení zápisu na fiktivních datech. Předejte změny ke kontrole v pull requestu.
 

@@ -306,8 +306,13 @@ i starší formát bez času kontrolu zastaví. Bez volby zůstává původní k
 i obnova dostupná. Ověření souborů nenahrazuje zkoušku obnovy.
 
 Záloha zahrnuje databázi, média, konfiguraci a přesný runtime včetně agend.
-Obsahuje citlivá školní data, proto ji ukládej s odpovídajícím přístupem mimo
-server. Obnova používá nový databázový projekt; původní volumes zachovává.
+Obsahuje citlivá školní data, proto ji uložte mimo server a omezte k ní přístup.
+Obnova používá nový projekt Compose a zachovává původní datové svazky.
+Před přepnutím správce zastaví běžící služby Caddy, API a ClamAV původního projektu.
+Při neúspěšném přepnutí se je pokusí znovu spustit. Po úspěšné obnově zastaví
+také původní PostgreSQL a Redis. Pomocí `docker compose ls` ověřte, že ze školních
+projektů běží jen obnovená sestava. Další instance ClamAV by zbytečně zabírala paměť.
+
 Před každou změnou verze vzniká místní záloha automaticky. Přidání agendy
 restartuje API a Caddy. Compose při novém vydání přepne také pomocné služby,
 pokud se změnil jejich schválený digest; samotné přidání agendy databázi

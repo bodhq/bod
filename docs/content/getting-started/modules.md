@@ -19,6 +19,18 @@ V nabídce importních profilů se zobrazí také důvod, proč nelze konkrétn�
 revizi schválit. Při změně požadovaných oprávnění nebo sloupců importu
 zkontrolujte, zda má škola odpovídající verzi webu a serveru.
 
+## Co znamená nabídka Komunita
+
+V knihovně otevřete **Komunita**. Školní web používá kopii přehledu
+z [registru modulů](https://registry.bodhq.cz/), kterou dostal při sestavení.
+Při prohlížení seznamu neposílá registru údaje školy. Odkaz na registr
+otevře externí web. Číslo revize označuje verzi přehledu, nikoli verzi jádra.
+
+Plánovaný modul zatím nemá vydání. U vydaného modulu porovnejte požadovanou
+verzi jádra, závislosti a oprávnění. Staženou verzi nepřebírejte. Zobrazení
+modulu v přehledu nic neinstaluje. Po převzetí balíčku správcem zkontrolujte
+v části **Agendy**, co je ve škole skutečně dostupné.
+
 ## Jak poznat dostupnost webu
 
 Tabulka níže popisuje zdrojové soubory v této větvi. Před instalací

@@ -336,8 +336,10 @@ serveru, instalaci přes `install.sh` ani výměnu správce.
 
 ## Zkouška aktualizace na Linuxu
 
-Workflow `Deployment rehearsal` se spouští ručně nebo při změně jeho definice
-či souboru `tests/deploy/rehearse.sh` v pull requestu. Používá stejné čtyři
+Workflow `Deployment rehearsal` se spouští ručně nebo při změnách v pull requestu.
+Sleduje `deploy/`, sestavení balíčků v `scripts/packages.py`, kontrolu původu obrazu,
+vlastní definici a soubory zkoušky uvedené ve workflow. Po obnově ověřuje,
+že v původním projektu nezůstaly běžet žádné služby. Používá stejné čtyři
 varianty správce jako vydání. Každá má vlastní dočasný registr přístupný
 jen na místním rozhraní runneru. Úloha nemá oprávnění zapisovat do GHCR
 ani vytvářet vydání.
@@ -390,8 +392,10 @@ scripts/run uv run --all-packages python -m scripts.packages build school
 Lint a typy mají vlastní příkazy. `pnpm test` spouští jednotkové sady,
 `pnpm test:e2e` scénáře prohlížeče. `pnpm build` sestaví produkční frontend.
 
-Příkaz `pnpm test:visual` spouští Stylelint, vizuální pravidla Playwrightu,
-kontrolu tokenů a nastavení i testy přístupnosti přes axe. Stylelint kontroluje
+Příkaz `pnpm test:visual` spouští Stylelint, všechny sady z `tests/e2e/visual/`
+včetně pixelových kontrol a axe, všechny scénáře z `tests/e2e/controls/` a
+`settings-layout`. Výchozím prohlížečem je Chromium. Pro výběr scénářů ve WebKitu
+přidejte `BOD_WEBKIT_UI=1` stejně jako v CI. Stylelint kontroluje
 zdrojové CSS webu, jádra a modulů včetně pravidel pro barvy a typografii.
 Výjimky pro masky, tisk a definice tokenů jsou ve `stylelint.config.mjs`.
 Prohlížeč porovnává velikost, tloušťku, rodinu a barvu vykresleného textu
@@ -405,6 +409,14 @@ Rozestupy ověří `pnpm test:spacing`. Playwright měří vykreslené prvky v �
 s testovacími daty a všechny ukázky v `apps/web/tests/*.tsx` a
 `modules/*/web/tests/*.tsx` běží i bez účtu. Novou ukázku exportujte jako
 výchozí React komponentu. Pravidla jsou v `tests/e2e/support/visual-scan.ts`.
+
+U izolovaných ukázek Playwright zablokuje volání školního API a sestaví
+seznam viditelných aktivních tlačítek s `aria-haspopup` pro dialog,
+nabídku či seznam a tlačítek s rolí `combobox`. Každé otevře, změří
+celou stránku se zobrazeným překryvem a ověří zavření klávesou Escape.
+Příloha `visual-specimen` uvádí plán a výsledky po šířkách a pravidlech.
+Vnořené nabídky, editory bez takového spouštěče a stavy po uložení
+potřebují vlastní scénář. V přihlášené škole tento automat tlačítka nezkouší.
 
 Navigace obou úrovní, samostatné přepínače a filtry sdílejí okraj
 `--track-inset` (6 px). U vnořeného přepínače zajišťuje okraj rodič.
@@ -420,16 +432,44 @@ tvoří jednu řadu s mezerami `--nav-gap` (6 px), i když jsou v různých obal
 
 Pro průchod přihlášenou aplikací nastavte `BOD_DEMO_STORAGE_STATE` na cestu
 k soukromé relaci Playwrightu mimo repozitář a spusťte stejný příkaz nad lokálním
-demem. Bez relace Playwright tuto část označí jako přeskočenou. Test sleduje
-odkazy navigace dostupné dané roli a otevírá náhled oznámení. Stavy dostupné
+demem. Použijte správce s přístupem ke všem dodávaným agendám.
+Bez relace chráněná část skončí chybou. Test sbírá odkazy v navigaci
+na obou šířkách a otevírá náhled oznámení. V každém průchodu porovnává
+navštívené vstupy agend s identifikátory v `modules/*/module.json`.
+Pokud některá agenda na jedné ze šířek chybí, test selže. Pole
+`moduleInventory` uvádí počet očekávaných a změřených agend, procento
+a seznam chybějících identifikátorů. Tento podíl se týká vstupů do agend. Stavy dostupné
 jen po dalších akcích vyžadují scénář nebo ukázku. Vizuální měření se nezapočítávají
 do pokrytí řádků webu ani příkazů API.
+
+Každý průchod vypíše souhrn `visual-scan` a přiloží JSON k výsledku testu.
+Příkaz `pnpm test:visual` vypíše i cestu ke společnému `report.json`
+v soukromé složce Playwrightu. Pole `tests` uvádí pro každý prohlížeč počet
+naplánovaných testů, očekávaných a neočekávaných výsledků, nestabilních
+a přeskočených testů. Pole `reports` obsahuje měření z posledního pokusu
+scénářů se skenerem. Při chybě může část měření chybět. Jednotlivé průchody
+měří stejnou stránku různými pravidly, takže součet návštěv neudává počet
+unikátních obrazovek.
+Položka `discoveredStatePercent` udává podíl změřených kombinací stránky,
+stavu a šířky ze všech kombinací objevených tímto během. Nevyjadřuje podíl
+celé aplikace. Počet prvků se počítá jednou na prvek v každém vzorku.
+Počet kontrol zahrnuje i různá pravidla na stejném prvku. Porušení se
+počítají zvlášť. Procento proto může dosáhnout 100 i při chybách vzhledu.
+Pro porovnání se samostatnou referenční verzí nastavte `BOD_UI_REFERENCE`.
 
 Instalátory sestavuje `scripts/run python3 -m scripts.packages installer --arch arm64 --libc musl`
 (nebo `amd64` a `gnu`). Docker dodá sestavovací toolchain; výsledky patří do
 `dist`. Školní správce používá hotový binární instalátor.
 
 ## Co ověřuje CI před vydáním
+
+Úloha `browser` spouští přes Playwright místní `scripts/demo` s PostgreSQL
+a Redisem. V proměnné `BOD_E2E_DEMO_PASSWORD_FILE` předává cestu k souboru
+vytvořenému při založení školy. Příprava otevře dvě samostatné relace.
+Správce prochází agendy, učitel ověřuje živou aktivitu. Soubory relací
+jsou v soukromé dočasné složce mimo repozitář a při ukončení běhu se smažou.
+Při ručním spuštění nad vlastní ukázkou můžete vedle `BOD_DEMO_STORAGE_STATE`
+zadat `BOD_TEACHER_STORAGE_STATE` pro učitele. Používejte výhradně testovací účty.
 
 Úloha `deployment` volá přímo správce instalace v Pythonu. Na amd64 i arm64
 ověřuje instalaci jádra, přidání agend, přihlášení přes HTTPS, aktualizaci,

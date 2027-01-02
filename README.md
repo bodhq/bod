@@ -3,12 +3,11 @@
   <img src="docs/assets/banner.svg" alt="bod" width="100%">
 </picture>
 
-<h1 align="center">bod</h1>
-
-<p align="center">Školní informační systém od plánování výuky po třídnici. Maturitní projekt ve vývoji.</p>
+<p align="center">Školní informační systém od plánování výuky po třídnici. Připravujeme první pilot na fiktivní škole.</p>
 
 <p align="center">
   <a href="#první-spuštění">Spuštění</a> &nbsp;
+  <a href="docs/content/getting-started/introduction.md">Průchod pilotem</a> &nbsp;
   <a href="#kde-hledat-v-kódu">Architektura</a> &nbsp;
   <a href="#příkazy-pro-vývoj">Vývoj</a> &nbsp;
   <a href="#provoz-a-podpora">Podpora</a>

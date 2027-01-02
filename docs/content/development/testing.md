@@ -43,6 +43,12 @@ hlavičky soukromých klíčů. V běhovém kódu hlídá také odkazy na místn
 Výchozí povolený původ pro vývoj patří do nastavení API. Nález vypíše cestu,
 řádek a pravidlo. Pro kontrolu tajemství používejte také Gitleaks.
 
+Pravidlo `tracked-ignored-file` označí také soubor, který Git sleduje,
+ačkoli ho projektový `.gitignore` vylučuje. Platí i pro binární výstupy
+přidané přes `git add -f`. Vypíše jen cestu a název pravidla. Seznam
+ověříte příkazem `git ls-files -ci --exclude-per-directory=.gitignore`.
+Lokální nastavení ignorovaných cest jednotlivých vývojářů tuto kontrolu neovlivní.
+
 Mimo testy kontroluje shodná těla funkcí Pythonu od 12 příkazů. Součástí je
 `pnpm audit:ui`, který kontroluje přímá formulářová pole mimo sdílené
 prvky a stejné stromy JSX od pěti prvků i uvnitř jednoho souboru.
@@ -195,23 +201,101 @@ opakování je uveden zvlášť. Při běžném spuštění se nevytváří HTML
 ani záznam průchodu. Playwright po dokončení jednotlivých scénářů zahodí
 jejich přílohy. Příkaz `pnpm test:e2e --list` pouze vypíše scénáře.
 
+### Úplnost vizuálních kontrol v CI
+
+Úloha `browser` spouští Chromium a WebKit nad jednorázovou školou.
+Při `BOD_REQUIRE_VISUAL_INVENTORY=1` musí oba prohlížeče dodat výsledky
+každého pravidla pro veřejnou i přihlášenou část a pro všechny ukázky
+na obou šířkách. Kontrola ověřuje i jednotlivé vzorky otevřených nabídek.
+Vynechaný scénář nebo úspěch až po opakování zastaví pilotní kontrolu.
+Souhrn na GitHubu obsahuje počty kontrol, měření prvků a porušení.
+Stejný prvek může být změřen vícekrát. [Rozsah měření](./releases.md)
+se odvíjí od nalezených obrazovek a stavů.
+
+Při lokálním ověření celé sady nastavte také `BOD_WEBKIT_UI=1`
+a `BOD_E2E_DEMO_PASSWORD_FILE` pro testovací školu. Použijte oba reportéry
+ve stejném pořadí jako v CI, aby se chyba měření promítla do souhrnu.
+
+```sh
+BOD_REQUIRE_VISUAL_INVENTORY=1 pnpm test:e2e --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
+```
+
+### Odebrání oprávnění na otevřené kartě
+
+V jednorázové škole vytvořené nástrojem `scripts.playground` použijte
+adresář s jejími soubory `state.json`, `admin.json` a `password`.
+Cestu ani obsah souborů neukládejte do repozitáře. Web musí být připojený
+ke stejné místní škole. Učitel `skola.ucitel01` musí mít pouze roli učitele.
+
+```sh
+node tests/e2e/scenarios/timetable-revocation.cjs --disposable "$PLAYGROUND_DIR" "$WEB_ORIGIN" chromium
+node tests/e2e/scenarios/timetable-revocation.cjs --disposable "$PLAYGROUND_DIR" "$WEB_ORIGIN" webkit
+```
+
+Správce vytvoří pro učitele dočasnou roli a odebere jí správu suplování
+a tvorbu rozvrhu. Test ověří zamítnutí požadavku serverem i zavření
+pracovní plochy bez ručního obnovení. Čtení rozvrhu musí fungovat dál.
+Na konci scénář vrátí původní přiřazení a odstraní dočasnou roli.
+V historii zůstanou záznamy o změnách. Po přerušení ověřte přiřazení
+učitele a výskyt role s názvem „Přejímka rozvrhu“.
+
+### Nedostupná agenda
+
+Soubor `demo/demo-edges/timetable.spec.ts` zkouší tři výpadky na přihlášené škole.
+Když se nenačte Rozvrh nebo jeho závislost Učebny, stránka má nabídnout opakování
+a do té doby se nesmí dotázat na rozvrh hodin. Při výpadku Formulářů musí
+rozvrh fungovat rovnou. Test zachytává požadavky na vstup agendy v prohlížeči.
+Služby školy zůstávají spuštěné.
+
 ### Ztracená odpověď při suplování
 
 Pouze v jednorázové české ukázkové škole spusťte samostatný scénář.
+Všechny zápisy do rozvrhu téže školy spouštějte postupně i při různých
+datech výuky. Revize náhledu zahrnuje celý plán. Po odpovědi 409 znovu
+načtěte stav a před případnou opravou ověřte, kdo hodinu převzal.
 Přesune výuku žáka do volné místnosti a po úspěšném zápisu přeruší odpověď.
-Ověří opakování příkazu dvojklikem a vrátí původní učebnu. Historie změn
+Ověří opakování příkazu dvojklikem. Ve druhé kartě správce zkusí potvrdit
+starý náhled téže změny s novým identifikátorem příkazu. Server musí
+vrátit 409 a rozhraní upozornit na změnu rozvrhu. Scénář potom vrátí
+původní učebnu. V rozvrhu žáka i učitele po obnovení stránky
+kontroluje tutéž hodinu podle ID a data v týdnu i ve dni před potvrzením,
+po zápisu, opakování i opravě. V denním pohledu ověřuje i označení změny
+učebny a jeho zmizení po návratu do původní místnosti. Historie změn
 zůstane uložená. Po chybě může zůstat i přesunutá hodina.
 
 Mimo repozitář připravte soukromý soubor JSON s poli `origin` (místní HTTP
 adresa s portem), `date` (školní den ve formátu YYYY-MM-DD) a objekty
-`admin` a `student`. Každý účet obsahuje `username` a `password`. Správce
-musí vidět souběžnou výuku i volnou místnost. Žák potřebuje alespoň jednu
-nezměněnou hodinu v daný den.
+`admin`, `teacher` a `student`. Každý objekt obsahuje `username` a `password`.
+Použijte tři různé účty s aktivní rolí správce, učitele a žáka. Správce
+musí vidět souběžnou výuku i volnou místnost. Pro každý běh potřebujete
+dosud nezměněnou hodinu, kterou daný učitel učí a žák navštěvuje.
+Pokud už taková hodina nezbývá, změňte před dalším během datum.
 
 ```sh
 node tests/e2e/scenarios/substitution-retry.cjs --disposable "$ACCESS_FILE" chromium
 node tests/e2e/scenarios/substitution-retry.cjs --disposable "$ACCESS_FILE" webkit
 ```
+
+### Absence a výměna vyučujícího
+
+Pro samostatnou zkoušku výměny přidejte do kopie vstupního souboru čtvrtý
+účet `substitute` se stejnými poli jako `teacher`. Tím se scénář přepne
+z přesunu učebny na výměnu učitele. Náhradník musí mít v daný den výuku
+a v čase zkoušené hodiny musí být volný. Oba učitelé potřebují v daný den
+ještě jinou hodinu, podle které test pozná načtený rozvrh. Pro každý běh
+použijte čerstvou hodinu.
+
+```sh
+node tests/e2e/scenarios/substitution-retry.cjs --disposable "$SUBSTITUTE_FILE" chromium
+node tests/e2e/scenarios/substitution-retry.cjs --disposable "$SUBSTITUTE_FILE" webkit
+```
+
+Správce přes API založí absenci na dobu jedné hodiny. V prohlížeči připraví
+náhled a potvrdí náhradníka. Po obnovení denního rozvrhu má žák vidět jméno
+náhradníka a štítek Suplování. Hodina má zmizet původnímu učiteli a objevit
+se náhradníkovi. Test kontroluje i ostatní hodiny téhož dne. Při ukončení
+odebere svou absenci a přes rozhraní vrátí původního učitele. Po násilném
+přerušení ověřte v testovací škole absenci i přiřazení hodiny.
 
 Po kontrole odstraňte soubor s účty i dočasnou školu.
 

@@ -6,6 +6,28 @@ description: Po přihlášení uvidíte části systému, které škola použív
 Po přihlášení uvidíte části systému, které škola používá a ke kterým vám
 dala přístup. Žák, rodič a učitel proto mohou mít v nabídce různé možnosti.
 
+## Jak si projít pilot
+
+Pilot připravujeme pro fiktivní školu. Používejte vymyšlené osoby, kontakty
+a soubory. Pokud školu teprve připravujete, začněte [spuštěním ze zdrojů](../development/setup.md)
+a [nastavením školy](school-setup.md).
+
+1. Jako rozvrhář vyberte v [plánování](../guides/planning.md) jednu třídu.
+   Poznamenejte si den, hodinu a učebnu. Ve druhém prohlížeči otevřete
+   [rozvrh](../guides/timetable.md) přihlášeného žáka téže třídy.
+2. Připravte změnu učebny. Žák má až do zveřejnění vidět původní rozvrh.
+   Po zveřejnění zkontrolujte stejný den a hodinu u obou účtů.
+3. Učitel otevře [třídnici](../guides/journal.md) a zapíše absenci.
+   Rodič [odešle omluvenku](../guides/attendance.md) a třídní učitel ji
+   [vyřídí](../guides/excuses.md). Porovnejte výsledek u rodiče i učitele.
+
+Pokud se změna objeví u jiné hodiny nebo jiného žáka, přerušte zkoušku.
+K hlášení připojte verzi, roli, postup a očekávaný výsledek. Vynechte
+přihlašovací údaje a obsah zpráv.
+
+Správce najde [postup zálohy a obnovy](../operations/deployment.md#záloha-a-obnova)
+i [kontrolu původu balíčků](../operations/deployment.md#původ-artefaktů) v provozní dokumentaci.
+
 ## Jsem žák nebo rodič
 
 - [Najít dnešní učebnu, vytisknout rozvrh nebo přidat hodiny do kalendáře](../guides/timetable.md)

@@ -31,12 +31,12 @@ rozvrhu. Podrobný postup, hranice kontrol a mapa implementace jsou v
 | `modules/<agenda>/web`         | Samostatně sestavovaný frontend agendy                        |
 | `modules/<agenda>/module.json` | Identita, závislosti, oprávnění a vlastnictví tabulek         |
 | `deploy`                       | Compose, Caddy, instalátor a OCI transport                    |
-| `scripts`                      | Vstupní příkazy pro vývoj, sestavení, kontroly a CI          |
-| `scripts/quality`              | Spouštění kontrol, zpracování výsledků a limity pokrytí      |
-| `scripts/lint`                 | Statická pravidla pro zdroje, styly a strukturu              |
-| `scripts/release`              | Balíčky, obrazy, instalátory a katalog vydání                  |
-| `scripts/playground`           | Ukázková škola, účty a scénáře nad syntetickými daty         |
-| `scripts/school_calendar`      | Kontrola školního kalendáře, zdroje a závislosti čtečky PDF |
+| `scripts`                      | Vstupní příkazy pro vývoj, sestavení, kontroly a CI           |
+| `scripts/quality`              | Spouštění kontrol, zpracování výsledků a limity pokrytí       |
+| `scripts/lint`                 | Statická pravidla pro zdroje, styly a strukturu               |
+| `scripts/release`              | Balíčky, obrazy, instalátory a katalog vydání                 |
+| `scripts/playground`           | Ukázková škola, účty a scénáře nad syntetickými daty          |
+| `scripts/school_calendar`      | Kontrola školního kalendáře, zdroje a závislosti čtečky PDF   |
 | `tests`                        | Stávající kontroly API, webu, prohlížeče a provozu            |
 
 Nový příkaz zapojte přes existující vstup v `scripts`. Implementaci uložte

@@ -76,6 +76,12 @@ na portu 56380. Web běží na [localhost:3100](http://localhost:3100) i na [127
 API na portu 8100. Vite obsluhuje i zdroje agend. Pro kontrolu příloh musí běžet
 také místní ClamAV podle pokynů výše.
 
+Při prvním spuštění si nová škola vytvoří soukromý soubor `identity.key`
+ve svém adresáři vedle hesla. Slouží k šifrování pozvánek i při předání
+bez e-mailu. Při obnově zachovejte stejný klíč. Starší ukázky bez tohoto
+souboru dál používají původní `CREDENTIAL_ENCRYPTION_KEY` z prostředí
+nebo z místního `.env`. Klíč nepatří do repozitáře ani do protokolů.
+
 Pro oběd mezi hodinami a odpolední výuku použijte `scripts/demo --afternoon`.
 Druhá škola běží na [127.0.0.1:3101](http://127.0.0.1:3101) a ukládá
 stav i heslo do `~/bod-demo-afternoon`. Původní škola zůstane beze změny.
@@ -304,7 +310,8 @@ krok se stejnou konfigurací. Kontroly v CI mají [vlastní výběr sad](release
 | `lint:css`, `audit:css`                             | Oba spustí Stylelint a kontrolu stylů. Druhý vypíše všechny nálezy k revizi.                                                                                                                               |
 | `test:deployment`, `test:load`                      | Zkouška instalace v dočasných projektech Dockeru a samostatný zátěžový scénář. Obojí spouštějte na izolovaném stroji s dostatkem místa.                                                                    |
 | `build:web`, `build:api`, `build`                   | Sestavení webu, místního obrazu Dockeru `bod-api:local` nebo kontrola smlouvy API s vygenerováním klienta a sestavením webu. Obraz API se při souhrnném sestavení nevytváří.                               |
-| `catalog:check`                                     | Node ověří místní přehled komunitních modulů. Do školní instalace nic nepřidává.                                                                                                                           |
+| `catalog:check`                                     | Ověří místní přehled komunitních modulů. Do školní instalace nic nepřidává.                                                                                                                                |
+| `catalog:pilot`                                     | Porovná přehled aplikace se souborem `../registry/public.json`. Při rozdílu skončí chybou. S volbou `--preview` vypíše změny, s `--write` aktualizuje místní kopii po kontrole historie.                   |
 | `check`                                             | Ověří schéma, vytvoří klienta, zkontroluje pravidla a typy, spustí jednotkové sady a sestaví web. Prohlížeč, integrace a vydání mají samostatné kontroly.                                                  |
 | `docs:dev`, `docs:build`, `docs:preview`            | Vývojový server příruček, statická sestava Astro a její místní náhled. Samostatný `scripts/docs` vytváří maturitní práci v kontejneru TeX Live.                                                            |
 | `help`, `doctor`                                    | Spouštějte přes `pnpm run help` a `pnpm run doctor`. Jde o přehled a diagnostiku. Samotné `pnpm doctor` patří správci balíčků.                                                                             |
