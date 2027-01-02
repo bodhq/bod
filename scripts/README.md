@@ -1,15 +1,14 @@
 # Nástroje pracovního prostoru (`scripts/`)
 
-Skripty pro lokální vývoj, kontrolu kvality, sestavení, balení a vydávání. Všechny hlavní vstupy jsou dostupné přes kořenové `package.json` (`pnpm run help`).
+Vývojové, kontrolní a vydávací skripty pro celé monorepo `bod`, sjednocené na **Python 3** (workspace, CI, kvalita, vydání, demo) a **TypeScript pod Node 22** (webové/CSS kontroly):
 
-## Rozdělení
+- `workspace.py` — jednotný vstup pro `pnpm dev`, `pnpm demo`, `pnpm test`, `pnpm build`, `pnpm check`, `pnpm bodx` a `python3 -m scripts.workspace thesis`.
+- `checks.py`, `ci.py`, `build.py`, `packages.py` — orchestrátor lokálních a CI kontrol, sestavení webu a vydávání OCI balíčků včetně generování tabulky agend (`modules-table`).
+- `lint/` — kontroly konfigurace, repozitáře (Python), CSS/Stylelint/rozestupů/e-mailů (TypeScript) a Biome pravidlo `localized-ui.grit`.
+- `quality/` — spouštěč testovacích sad, hlášení a prahy pokrytí.
+- `release/` — sestavení wheelů, OCI artefaktů, ověření obrazů a registru.
+- `playground/` — lokální ukázková škola (`pnpm demo -- --help`).
+- `school_calendar/` — kontrola veřejných zdrojů českého školního kalendáře.
+- `latex` — pomocný skript spouštěný přímo uvnitř kontejneru TeX Live (`python3 -m scripts.workspace thesis`).
 
-- `run` — spouštěč izolující `.venv` a mezipaměti mimo pracovní kopii (`$BOD_CACHE_DIR` / `$XDG_CACHE_HOME/bod/<hash>`).
-- `workspace.py`, `checks.py`, `build.py`, `ci.py` — jednotný spouštěč příkazů `dev`, `lint`, `typecheck`, `test`, `build`, `check` a výběru CI.
-- `lint/` — statické kontroly konfigurace, repozitáře (tajemství, cesty, ignorované soubory), CSS, rozložení a e-mailových šablon.
-- `quality/` — společný běh kontrol, pravidla pokrytí a hlášení.
-- `playground/` a `demo` — lokální ukázková škola (`./scripts/demo --help`).
-- `release/` a `packages.py` — sestavení a ověření OCI balíčků agend, obrazů API a podpisů.
-- `school_calendar/` — kontrola oficiálních termínů českých prázdnin.
-- `serve_modules.py` — místní server modulů (`:8080`) pro režim `BOD_FEDERATED=1`.
-- `commit_conventions.py` — kontrola Conventional Commits pro `.githooks/` a CI.
+Podrobný přehled příkazů z kořene najdete v [docs/content/development/setup.md](../docs/content/development/setup.md).

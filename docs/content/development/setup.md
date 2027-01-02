@@ -70,7 +70,7 @@ jeho změnu. Přihlašovací údaje neukládejte do repozitáře.
 ## Interaktivní ukázka všech deseti agend
 
 Po instalaci závislostí a přípravě prostředí pomocí `pnpm dev:setup`
-spusťte Docker a z kořene projektu příkaz `scripts/demo`. Ukázka používá
+spusťte Docker a z kořene projektu příkaz `pnpm demo`. Ukázka používá
 samostatný projekt Compose `bod-demo`, PostgreSQL na portu 55434 a Redis
 na portu 56380. Web běží na [localhost:3100](http://localhost:3100) i na [127.0.0.1:3100](http://127.0.0.1:3100),
 API na portu 8100. Vite obsluhuje i zdroje agend. Pro kontrolu příloh musí běžet
@@ -82,15 +82,15 @@ bez e-mailu. Při obnově zachovejte stejný klíč. Starší ukázky bez tohoto
 souboru dál používají původní `CREDENTIAL_ENCRYPTION_KEY` z prostředí
 nebo z místního `.env`. Klíč nepatří do repozitáře ani do protokolů.
 
-Pro oběd mezi hodinami a odpolední výuku použijte `scripts/demo --afternoon`.
+Pro oběd mezi hodinami a odpolední výuku použijte `pnpm demo -- --afternoon`.
 Druhá škola běží na [127.0.0.1:3101](http://127.0.0.1:3101) a ukládá
 stav i heslo do `~/bod-demo-afternoon`. Původní škola zůstane beze změny.
 
 Pokud už běží databáze a Redis připravené odpolední školy a samostatný
-Vite na portu 3101, spustí `scripts/demo --afternoon --api-only` pouze API
+Vite na portu 3101, spustí `pnpm demo -- --afternoon --api-only` pouze API
 na portu 8000 pro výchozí proxy Vite. Příkaz zachová data i běžící web.
 Pro samostatné Vite na portu 3000 spusťte místo toho
-`scripts/demo --afternoon --api-only --web-port 3000`. Běžné vývojové API
+`pnpm demo -- --afternoon --api-only --web-port 3000`. Běžné vývojové API
 používá jinou databázi, ve které ukázkové účty nemusí existovat.
 API spouštějte přes modul Uvicornu. Při spuštění přes `python -` nedokáže
 samostatný proces generátoru rozvrhu načíst vstupní soubor.
@@ -180,7 +180,7 @@ První příkaz sestaví host i agendy. Druhý připraví pouze balíček školy
 Obraz samotného API jádra sestaví `pnpm build:api`.
 
 Ve vývoji API načítá všechny workspace wheels (`scripts/run uv run --all-packages`).
-Příkazy `pnpm dev`, `pnpm dev web` a `scripts/demo` načítají agendy přímo
+Příkazy `pnpm dev`, `pnpm dev web` a `pnpm demo` načítají agendy přímo
 z `modules/*/web/src`. Po uložení CSS se změní styly otevřené stránky.
 React Fast Refresh u podporovaných komponent zachová i jejich stav.
 Změny sdílených exportů mohou vyvolat obnovení celé stránky. Při přidání
@@ -191,7 +191,7 @@ Tento režim sestaví agendy a spustí server na portu 8080. Pro průběžné
 sestavování jedné agendy použijte v dalším terminálu například
 `pnpm --filter @bod/school build --mode development --watch`.
 Po změně manifestu se stránka obnoví. V ukázce lze stejný režim zapnout
-přes `BOD_FEDERATED=1 scripts/demo`. Ukázka využije existující balíčky,
+přes `BOD_FEDERATED=1 pnpm demo`. Ukázka využije existující balíčky,
 které lze aktualizovat příkazem `pnpm modules:build:dev`.
 
 Bez školních agend lze API spustit s `BOD_MODULES=none`. V produkci určuje
@@ -300,7 +300,7 @@ krok se stejnou konfigurací. Kontroly v CI mají [vlastní výběr sad](release
 | `hooks:install`, `dev:setup`                        | První nastaví místní Git na `.githooks`. Druhý navíc synchronizuje uzamčené prostředí uv a generuje klienta. Hooky kontrolují zprávu commitu a rozsah před odesláním přes `scripts/commit_conventions.py`. |
 | `python:path`                                       | Vypíše cestu k Pythonu ve workspace pro nastavení editoru.                                                                                                                                                 |
 | `db:dev`, `db:seed`                                 | Docker Compose načte `.env` a čeká na vývojové služby. Seed zapisuje do nakonfigurované databáze. Používejte pouze samostatnou cvičnou databázi.                                                           |
-| `dev`, `web:dev`, `api:dev`                         | První spustí web s živými změnami agend a API. Druhý spouští samotný Vite. Třetí spouští Uvicorn s migracemi a automatickým restartem na portu 8000.                                                       |
+| `dev`, `demo`, `web:dev`, `api:dev`                 | První spustí web s živými změnami agend a API. `demo` spustí místní ukázkovou školu (`scripts.playground`). Další dvě varianty spouštějí samotný Vite nebo Uvicorn na portu 8000.                          |
 | `modules:build:dev`, `modules:build`, `modules:dev` | První dvě varianty sestaví vývojové nebo produkční soubory agend. Poslední poskytuje již sestavený obsah na lokálním portu 8080.                                                                           |
 | `api:openapi`, `check:api`                          | První přepíše verzované schéma podle Pythonu. Druhý pouze porovná definice a vrátí chybu při odchylce.                                                                                                     |
 | `gen:client`, `gen:api`                             | Obnoví klienta z uloženého schématu. Druhá varianta předtím spustí také export OpenAPI.                                                                                                                    |
@@ -313,7 +313,7 @@ krok se stejnou konfigurací. Kontroly v CI mají [vlastní výběr sad](release
 | `catalog:check`                                     | Ověří místní přehled komunitních modulů. Do školní instalace nic nepřidává.                                                                                                                                |
 | `catalog:pilot`                                     | Porovná přehled aplikace se souborem `../registry/public.json`. Při rozdílu skončí chybou. S volbou `--preview` vypíše změny, s `--write` aktualizuje místní kopii po kontrole historie.                   |
 | `check`                                             | Ověří schéma, vytvoří klienta, zkontroluje pravidla a typy, spustí jednotkové sady a sestaví web. Prohlížeč, integrace a vydání mají samostatné kontroly.                                                  |
-| `docs:dev`, `docs:build`, `docs:preview`            | Vývojový server příruček, statická sestava Astro a její místní náhled. Samostatný `scripts/docs` vytváří maturitní práci v kontejneru TeX Live.                                                            |
+| `docs:dev`, `docs:build`, `docs:preview`            | Vývojový server příruček, statická sestava Astro a její místní náhled. Maturitní práci v kontejneru TeX Live sestaví `python3 -m scripts.workspace thesis`.                                                |
 | `help`, `doctor`                                    | Spouštějte přes `pnpm run help` a `pnpm run doctor`. Jde o přehled a diagnostiku. Samotné `pnpm doctor` patří správci balíčků.                                                                             |
 | `bodx`                                              | Předá argumenty nástroji pro komunitní moduly a nastaví cíl na aktuální IS.                                                                                                                                |
 | `audit:repo`                                        | Prověří pevně zapsané adresy a přístupy, kopie funkcí Pythonu a strukturu JSX.                                                                                                                             |

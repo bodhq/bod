@@ -40,7 +40,7 @@ použijte následující příkazy v Bashi s Pythonem 3.11 nebo novějším a jq
 ```bash
 set -eo pipefail
 BOD_RELEASE=true BOD_VERSION="$(cat deploy/VERSION)" python3 -m scripts.ci scope
-python3 -m scripts.packages preview | jq -er -f scripts/release/modules.jq
+python3 -m scripts.packages preview | python3 -m scripts.packages modules-table
 ```
 
 První příkaz ověří verzi instalátoru a vypíše plán sestavení. Druhý
@@ -463,7 +463,7 @@ Instalátory sestavuje `scripts/run python3 -m scripts.packages installer --arch
 
 ## Co ověřuje CI před vydáním
 
-Úloha `browser` spouští přes Playwright místní `scripts/demo` s PostgreSQL
+Úloha `browser` spouští přes Playwright místní `pnpm demo` s PostgreSQL
 a Redisem. V proměnné `BOD_E2E_DEMO_PASSWORD_FILE` předává cestu k souboru
 vytvořenému při založení školy. Příprava otevře dvě samostatné relace.
 Správce prochází agendy, učitel ověřuje živou aktivitu. Soubory relací
@@ -502,7 +502,7 @@ Ověření původu přes GitHub se provádí samostatně.
 
 Do poznámek návrhu přidá CI tabulku agend z přiloženého katalogu.
 Stejnou tabulku zobrazíte z kořene repozitáře příkazem
-`jq -er -f scripts/release/modules.jq dist/release.json`.
+`python3 -m scripts.packages modules-table dist/release.json`.
 Při ručním převzetí ještě
 ověřte stažení pro konkrétní server, instalaci z binárky a
 [obnovu v odděleném prostředí](../operations/deployment.md#zkouška-obnovy).

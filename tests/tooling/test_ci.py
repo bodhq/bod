@@ -37,7 +37,6 @@ def select(*paths, target="develop"):
 class ScopeTests(unittest.TestCase):
     def test_browser_runs_when_its_demo_changes(self):
         for path in (
-            "scripts/demo",
             "scripts/playground/__main__.py",
             "scripts/playground/school.py",
         ):
@@ -221,7 +220,6 @@ class ScopeTests(unittest.TestCase):
         for path, expected in [
             ("docs/assets/banner.svg", {"docs"}),
             ("apps/docs/package.json", {"docs"}),
-            ("scripts/release/modules.jq", {"release_notes"}),
             ("deploy/VERSION", {"api", "deploy_tests", "installer_check"}),
             ("deploy/install.sh", {"api", "deploy_tests", "installer_check"}),
             (

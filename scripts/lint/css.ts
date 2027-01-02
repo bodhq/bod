@@ -3,8 +3,8 @@ import { lstatSync, readFileSync } from "node:fs";
 
 import stylelint from "stylelint";
 
-import { auditCss } from "./css-audit.mjs";
-import { checkMailStyles } from "./mail.mjs";
+import { auditCss } from "./css-audit.ts";
+import { checkMailStyles } from "./mail.ts";
 
 checkMailStyles(readFileSync("packages/core-api/bod_core/auth/templates/reset.html", "utf8"));
 

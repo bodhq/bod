@@ -22,9 +22,7 @@ from scripts.serve_modules import Assets, ModuleServer
 
 # Oddělená ukázka zachová zveřejněné rozvrhy původní školy.
 def demo_options():
-    parser = ArgumentParser(
-        prog="scripts/demo", description=__doc__, allow_abbrev=False
-    )
+    parser = ArgumentParser(prog="pnpm demo", description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "--afternoon",
         action="store_true",
@@ -252,7 +250,7 @@ def main():
     ports = (WEB_PORT, API_PORT, ASSETS_PORT) if federated else (WEB_PORT, API_PORT)
     if OPTIONS.api_only:
         if not (HOME / "ready").exists():
-            raise DemoError("Nejprve připrav ukázkovou školu pomocí scripts/demo.")
+            raise DemoError("Nejprve připrav ukázkovou školu pomocí pnpm demo.")
         ports = (API_PORT,)
     for port in ports:
         with socket.socket() as probe:

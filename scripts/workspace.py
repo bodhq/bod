@@ -20,6 +20,10 @@ DEV = {
     "modules": "modules:dev",
     "docs": "docs:dev",
 }
+TEXLIVE_IMAGE = (
+    "ghcr.io/xu-cheng/texlive-full:20260701"
+    "@sha256:11383430b9a3e48c0b79339f34d8092f942f897d91ab3749d4899d06731fea7f"
+)
 BUILD = {
     "web": "build:web",
     "api": "build:api",
@@ -171,9 +175,57 @@ def plan(action: str, target: str | None) -> list[tuple[str, ...]]:
     raise ValueError(action)
 
 
+def demo(args: list[str]) -> None:
+    os.chdir(ROOT)
+    command = [
+        str(ROOT / "scripts/run"),
+        *UV,
+        "python",
+        "-m",
+        "scripts.playground",
+        *args,
+    ]
+    os.execvp(command[0], command)
+
+
+def thesis() -> None:
+    os.chdir(ROOT)
+    (ROOT / "dist/docs").mkdir(parents=True, exist_ok=True)
+    command = [
+        "docker",
+        "run",
+        "--rm",
+        "--platform",
+        "linux/amd64",
+        "--network",
+        "none",
+        "--user",
+        f"{os.getuid()}:{os.getgid()}",
+        "--entrypoint",
+        "bash",
+        "-v",
+        f"{ROOT / 'docs'}:/work/docs:ro",
+        "-v",
+        f"{ROOT / 'scripts/latex'}:/work/scripts/latex:ro",
+        "-v",
+        f"{ROOT / 'dist/docs'}:/work/dist/docs",
+        "-w",
+        "/work",
+        TEXLIVE_IMAGE,
+        "scripts/latex",
+    ]
+    os.execvp(command[0], command)
+
+
 def main(args: list[str]) -> None:
     if args[:1] == ["bodx"]:
         bodx(args[1:])
+        return
+    if args[:1] == ["demo"]:
+        demo(args[1:])
+        return
+    if args[:1] == ["thesis"]:
+        thesis()
         return
     if args[:2] == ["test", "--suite"] and len(args) == 3:
         args = ["test", args[2]]
@@ -203,6 +255,7 @@ def main(args: list[str]) -> None:
             command.add_argument("target", nargs="?", choices=choices)
     parser.epilog = (
         "pnpm dev doctor    Prověřit prostředí bez spuštění služeb\n"
+        "pnpm demo          Spustit místní ukázkovou školu\n"
         "pnpm lint          Kontrola pravidel bez zápisu\n"
         "pnpm bodx          Vývoj komunitních modulů\n"
         "pnpm run help test    Přehled testovacích sad"

@@ -2,11 +2,13 @@
 
 import gzip
 import hashlib
+import html
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tomllib
 from pathlib import Path
@@ -468,3 +470,43 @@ def assemble(version: str) -> None:
         shutil.copy(path, output)
     (output / "version.txt").write_bytes(expected_version)
     print(output)
+
+
+def render_modules_markdown(data: Any) -> str:
+    """Sestavi Markdown tabulku agend z katalogu vydani."""
+    if (
+        not isinstance(data, dict)
+        or data.get("format") != 1
+        or not isinstance(data.get("modules"), dict)
+    ):
+        raise OperationError("Neznámý formát katalogu.")
+    lines = [
+        "## Agendy ve vydání",
+        "",
+        "Web v balíčku uvádí, zda vydání obsahuje webové rozhraní agendy. "
+        "Ve škole záleží také na instalaci a oprávněních účtu.",
+        "",
+        "| Agenda | Identifikátor | Verze | Web v balíčku |",
+        "| --- | --- | --- | --- |",
+    ]
+    for module_id in sorted(data["modules"]):
+        entry = data["modules"][module_id]
+        if not isinstance(entry, dict) or entry.get("id") != module_id:
+            raise OperationError(f"Neplatná agenda v katalogu: {module_id}")
+        web = entry.get("web")
+        web_enabled = (
+            web["enabled"] if isinstance(web, dict) and "enabled" in web else True
+        )
+        if not isinstance(web_enabled, bool):
+            raise OperationError(f"Neplatná agenda v katalogu: {module_id}")
+        raw_title = str(entry.get("title", ""))
+        clean_title = html.escape(re.sub(r"[|\r\n]", " ", raw_title), quote=True)
+        version = str(entry.get("version", ""))
+        web_label = "ano" if web_enabled else "ne"
+        lines.append(f"| {clean_title} | `{module_id}` | {version} | {web_label} |")
+    return "\n".join(lines)
+
+
+def modules_table(source: Path | None = None) -> None:
+    raw = source.read_text(encoding="utf-8") if source else sys.stdin.read()
+    print(render_modules_markdown(json.loads(raw)))

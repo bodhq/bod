@@ -45,7 +45,7 @@ Potřebuješ Docker s podporou `linux/amd64`, na Apple Silicon také emulaci.
 Při prvním spuštění Docker stáhne obraz s TeX Live.
 
 ```sh
-scripts/docs
+python3 -m scripts.workspace thesis
 ```
 
 Oba postupy zapisují do `dist/docs/bod-dokumentace.pdf`. Počkej na úspěšné

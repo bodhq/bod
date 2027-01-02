@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import tomllib
+from pathlib import Path
 
 from deploy.manager.images import INSTALLER_IMAGES
 from deploy.manager.platforms import ARCHITECTURES, host_architecture
@@ -15,6 +16,7 @@ from scripts.release.artifacts import (
     build,
     catalog,
     installer,
+    modules_table,
     package_checksums,
     preview,
     publish,
@@ -53,6 +55,8 @@ def main() -> None:
     binary.add_argument("--libc", choices=tuple(INSTALLER_IMAGES), default="gnu")
     assets = commands.add_parser("assemble")
     assets.add_argument("--version", required=True)
+    table = commands.add_parser("modules-table")
+    table.add_argument("source", nargs="?", type=Path)
     args = parser.parse_args()
     if (
         args.action in {"build", "publish", "checksums"}
@@ -90,6 +94,8 @@ def execute(args: argparse.Namespace) -> None:
         catalog(api, args.registry)
     elif args.action == "assemble":
         assemble(args.version)
+    elif args.action == "modules-table":
+        modules_table(args.source)
     else:
         installer(args.arch, args.libc)
 

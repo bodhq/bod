@@ -11,6 +11,6 @@ Zdrojové texty veřejné a vývojářské dokumentace i podklady maturitního p
   - `operations/` — nasazení, zálohování a obnova;
   - `preview/` — ukázkové průchody.
 - `assets/` — responzivní SVG bannery pro `README.md`.
-- `project/` — zadání a LaTeX zdroje maturitní práce (sestavení PDF přes `scripts/docs`, odděleno od webu `apps/docs`).
+- `project/` — zadání a LaTeX zdroje maturitní práce (sestavení PDF přes `python3 -m scripts.workspace thesis`, odděleno od webu `apps/docs`).
 
 Místní náhled webové dokumentace spustíš z kořene repozitáře příkazem `pnpm docs:dev`.

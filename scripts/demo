@@ -1,4 +1,0 @@
-#!/bin/sh
-set -eu
-cd "$(dirname "$0")/.."
-exec scripts/run sh -c 'exec "$UV_PROJECT_ENVIRONMENT/bin/python" -m scripts.playground "$@"' demo "$@"

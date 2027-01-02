@@ -3,8 +3,8 @@ import { test } from "node:test";
 
 import stylelint from "stylelint";
 
-import { auditCss } from "../../scripts/lint/css-audit.mjs";
-import { checkMailStyles } from "../../scripts/lint/mail.mjs";
+import { auditCss } from "../../scripts/lint/css-audit.ts";
+import { checkMailStyles } from "../../scripts/lint/mail.ts";
 
 test("email overrides require a matching media query and inline fallback on every target", () => {
   const mail = (css) => `<style>${css}</style><p style="padding:16px">A</p><p>B</p>`;

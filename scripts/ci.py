@@ -103,7 +103,6 @@ class ChangeSet:
             ".python-version",
             "uv.lock",
             "pyproject.toml",
-            "scripts/demo",
             "scripts/playground/",
             "apps/api/",
             "packages/core-api/",
@@ -162,11 +161,10 @@ class ChangeSet:
     def web_changed(self) -> bool:
         return self.touches(
             "scripts/lint/",
-            "scripts/demo",
             "scripts/playground/",
             "packages/core-api/bod_core/auth/templates/reset.html",
             "stylelint.config.mjs",
-            "tests/tooling/css.test.mjs",
+            "tests/tooling/css.test.ts",
             "tests/web/",
             "tests/e2e/",
             *(f"modules/{name}/web/" for name in self.modules),
@@ -239,7 +237,7 @@ class ChangeSet:
             "release": release,
             "build_packages": bool(packages),
             "release_notes": bool(packages)
-            or self.touches("scripts/release/modules.jq"),
+            or self.touches("scripts/packages.py", "scripts/release/artifacts.py"),
             **build_matrices(packages, release),
         }
 

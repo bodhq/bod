@@ -57,7 +57,7 @@ jobs:
         if: steps.scope.outputs.release_notes == 'true'
         shell: bash
         run: |
-          python3 -m scripts.packages preview | jq -er -f scripts/release/modules.jq > /dev/null
+          python3 -m scripts.packages preview | python3 -m scripts.packages modules-table > /dev/null
   api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
@@ -154,7 +154,7 @@ jobs:
       - uses: ./.github/actions/setup-env
         with:
           python: "false"
-      - run: node --test tests/tooling/css.test.mjs
+      - run: node --test tests/tooling/css.test.ts
       - run: corepack pnpm catalog:check
       - run: corepack pnpm gen:client
       - run: scripts/run python3 scripts/checks.py lint
@@ -783,7 +783,7 @@ jobs:
         run: scripts/run python3 -m scripts.packages assemble --version "$VERSION"
       - name: Create the draft with the catalog inventory
         run: |
-          jq -er -f scripts/release/modules.jq dist/release.json > dist/modules.md
+          python3 -m scripts.packages modules-table dist/release.json > dist/modules.md
           gh release create "$VERSION" dist/verified-installers/* \
             dist/release.json dist/sbom.tar.gz --draft --verify-tag --generate-notes \
             --notes "$(cat dist/modules.md)"
