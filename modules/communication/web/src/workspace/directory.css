@@ -98,7 +98,6 @@
 }
 
 .communication-directory-body > .communication-conversations {
-  scrollbar-gutter: stable;
   --underlay-inset: 0px;
 }
 

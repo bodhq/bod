@@ -81,7 +81,6 @@
 
       & > .ui-pane-scroll {
         overflow: auto;
-        scrollbar-gutter: stable;
         scroll-padding-block: var(--context-inset);
       }
     }

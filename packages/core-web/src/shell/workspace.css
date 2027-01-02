@@ -9,7 +9,6 @@
     padding-inline: var(--main-safe-start) var(--main-safe-end);
     padding-bottom: var(--bod-safe-bottom);
     overflow: auto;
-    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     scroll-padding-block: var(--module-topbar-height) var(--bod-safe-bottom);
     outline: none;
@@ -20,6 +19,10 @@
     /* prekryvny posuvnik nezabira misto v rozvrzeni. druhou polovinu mezery dava stranka */
     .app-main:not(:has([data-fullscreen-workspace])) {
       --main-safe-end: max(var(--bod-safe-right), var(--shell-inset));
+    }
+
+    .app-main:not(:has([data-fullscreen-workspace], .ui-master-detail[data-fill="true"])) {
+      scrollbar-gutter: stable;
     }
   }
 
