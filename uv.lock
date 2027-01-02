@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
@@ -355,7 +355,7 @@ requires-dist = [{ name = "bod-api", editable = "apps/api" }]
 
 [[package]]
 name = "bod-api"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "bod-core" },
@@ -458,7 +458,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-core"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "packages/core-api" }
 dependencies = [
     { name = "bod-module-kit" },
