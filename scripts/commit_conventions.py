@@ -119,10 +119,14 @@ def pre_push(remote: str, updates: str) -> None:
                     f"fetch the named remote {remote} before pushing a new ref"
                 )
             commits.extend(
-                git("rev-list", tip, "--not", f"--remotes={remote}").splitlines()
+                git(
+                    "rev-list", "--no-merges", tip, "--not", f"--remotes={remote}"
+                ).splitlines()
             )
         else:
-            commits.extend(git("rev-list", f"{previous}..{tip}").splitlines())
+            commits.extend(
+                git("rev-list", "--no-merges", f"{previous}..{tip}").splitlines()
+            )
     check_commits(commits)
 
 
@@ -141,7 +145,9 @@ def main() -> None:
         if args.command == "message":
             validate_message(args.file.read_text(encoding="utf-8"))
         elif args.command == "range":
-            check_commits(git("rev-list", f"{args.base}..{args.head}").splitlines())
+            check_commits(
+                git("rev-list", "--no-merges", f"{args.base}..{args.head}").splitlines()
+            )
         else:
             pre_push(args.remote, sys.stdin.read())
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
