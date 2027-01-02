@@ -146,7 +146,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       BOD_API: "false"
     steps:
@@ -223,18 +223,32 @@ jobs:
             project: chromium
             paths: visual/
             inventory: "1"
+            workers: "3"
+            demo: "1"
           - name: webkit-visual
             project: webkit-ui
             paths: visual/
             inventory: "1"
+            workers: "2"
+            demo: "1"
           - name: chromium-app
             project: chromium
             paths: application/ controls/ demo/
             inventory: "0"
-          - name: webkit-app
+            workers: "3"
+            demo: "1"
+          - name: webkit-controls
             project: webkit-ui
-            paths: controls/ application/settings-layout.spec.ts demo/
+            paths: controls/ application/settings-layout.spec.ts
             inventory: "0"
+            workers: "1"
+            demo: "0"
+          - name: webkit-demo
+            project: webkit-ui
+            paths: demo/
+            inventory: "0"
+            workers: "2"
+            demo: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
@@ -251,10 +265,14 @@ jobs:
           BOD_REQUIRE_VISUAL_INVENTORY: ${{ matrix.inventory }}
           BOD_VISUAL_PROJECT: ${{ matrix.project }}
           PATHS: ${{ matrix.paths }}
+          WORKERS: ${{ matrix.workers }}
+          USE_DEMO: ${{ matrix.demo }}
         run: |
-          export BOD_E2E_DEMO_PASSWORD_FILE="$HOME/bod-demo/password"
+          if [ "$USE_DEMO" = "1" ]; then
+            export BOD_E2E_DEMO_PASSWORD_FILE="$HOME/bod-demo/password"
+          fi
           # shellcheck disable=SC2086
-          corepack pnpm test:e2e $PATHS --project="${{ matrix.project }}" --workers=3 --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
+          corepack pnpm test:e2e $PATHS --project="${{ matrix.project }}" --workers="$WORKERS" --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'

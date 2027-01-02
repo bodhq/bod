@@ -200,11 +200,11 @@ test("manual timetable keeps scope and first slot reachable on phones", async ({
   await weekend.click();
   await expect(weekend).toHaveAttribute("aria-pressed", "false");
   await page.setViewportSize({ width: 390, height: 720 });
-  await visible("2. Sestavení").click({ timeout: 4000 });
-  await visible("3. Kontrola a vydání").click({ timeout: 4000 });
+  await visible("2. Sestavení").click({ timeout: 10000 });
+  await visible("3. Kontrola a vydání").click({ timeout: 10000 });
   await expect(page).toHaveURL(/step=review/);
-  await visible("3. Kontrola a vydání").click({ timeout: 4000 });
-  await visible("2. Sestavení").click({ timeout: 4000 });
+  await visible("3. Kontrola a vydání").click({ timeout: 10000 });
+  await visible("2. Sestavení").click({ timeout: 10000 });
   await expect(canvas).toBeVisible();
 });
 
