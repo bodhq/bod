@@ -1,5 +1,6 @@
 import type { ControlLive, LiveProgress } from "@bod/api-client";
 
+import { zControlLive } from "@bod/api-client/zod.gen";
 import {
   Button,
   CommandForm,
@@ -14,6 +15,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  requireValue,
   usePagedRows,
   useTranslation,
 } from "@bod/core";
@@ -27,6 +29,12 @@ import { LiveFailure } from "./LiveFailure";
 import { Projection } from "./Projection";
 
 type HostAction = ControlLive["action"] | "code";
+
+const durationSchema = zControlLive.shape.duration_seconds.unwrap().unwrap();
+const durationRange = {
+  min: requireValue(durationSchema.minValue),
+  max: requireValue(durationSchema.maxValue),
+};
 
 export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation("assignments");
@@ -175,7 +183,8 @@ function HostControls({
       ),
     );
   }
-  const valid = Number.isInteger(seconds) && seconds >= 5 && seconds <= 3600;
+  const valid =
+    Number.isInteger(seconds) && seconds >= durationRange.min && seconds <= durationRange.max;
   const canOpen = allowed.includes("open");
   const next = allowed.find((action) => action !== "finish");
   // Observe the projection cache without starting a second poll.
@@ -243,8 +252,8 @@ function HostControls({
                   <Input
                     label={t("host.duration")}
                     type="number"
-                    min={5}
-                    max={3600}
+                    min={durationRange.min}
+                    max={durationRange.max}
                     step={1}
                     required
                     disabled={blocked}
@@ -297,10 +306,7 @@ function HostControls({
               <Button
                 size="lg"
                 isLoading={step.isPending && step.variables === next}
-                disabled={
-                  blocked ||
-                  (next === "open" && (!Number.isInteger(seconds) || seconds < 5 || seconds > 3600))
-                }
+                disabled={blocked || (next === "open" && !valid)}
                 onClick={() => (next === "open" ? beginCountdown() : run(next))}
               >
                 {t(
