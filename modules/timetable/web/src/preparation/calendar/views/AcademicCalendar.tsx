@@ -28,6 +28,7 @@ import { ChevronLeft, ChevronRight, Eye, Pencil } from "lucide-react";
 import { useMemo } from "react";
 
 import { cycleWeek } from "../../cycles/cycle";
+import { CalendarBatchHistory } from "../components/CalendarBatchHistory";
 import { DaysOffForm } from "../components/DaysOffForm";
 import { MonthAgenda } from "../components/MonthAgenda";
 import { useAcademicCalendar } from "../hooks/useAcademicCalendar";
@@ -291,6 +292,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
           {pending ? <Skeleton /> : <MonthAgenda {...agenda} locked={locked} />}
         </div>
       </Panel>
+      <CalendarBatchHistory planId={String(plan.id)} locked={locked} />
       {addingDaysOff && year && !locked && (
         <DaysOffForm
           initialMode={addingDaysOff}

@@ -7,7 +7,9 @@ import "./i18n";
 import { resources, workflows } from "./workspace/resources";
 import { schoolRole } from "./workspace/roles";
 import {
+  canAccessSection,
   peopleSections,
+  personnelPermissions,
   schoolAdministrationSections,
   schoolResourceLabels,
   schoolSections,
@@ -55,7 +57,7 @@ export const definition: ModuleDefinition = {
         ...entries,
         ...areas.flatMap((area) =>
           area.items
-            .filter((item) => can(item.permission))
+            .filter((item) => canAccessSection(can, item))
             .map((item) => ({
               group: area.title,
               title: moduleI18n.t(`school:${item.titleKey}`),
@@ -81,5 +83,6 @@ export const definition: ModuleDefinition = {
     can("registry.manage") ||
     can("incidents.manage") ||
     can("people.manage") ||
-    can("accounts.issue"),
+    can("accounts.issue") ||
+    personnelPermissions.some((permission) => can(permission)),
 };

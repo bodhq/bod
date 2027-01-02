@@ -1,4 +1,5 @@
 import {
+  BriefcaseBusiness,
   Building2,
   ClipboardCheck,
   FileCheck2,
@@ -54,6 +55,22 @@ export const schoolResourceAliases = {
 
 export const schoolYearResources = new Set(["classes", "teaching_groups", "group_divisions"]);
 
+export const personnelPermissions = [
+  "personnel.read",
+  "personnel.write",
+  "personnel.export",
+  "personnel.planning",
+] as const;
+
+export function canAccessSection(
+  can: (permission: string) => boolean,
+  section: { permission: string | readonly string[] },
+) {
+  return typeof section.permission === "string"
+    ? can(section.permission)
+    : section.permission.some((permission) => can(permission));
+}
+
 export const schoolAdministrationSections = [
   { id: "profile", titleKey: "admin.profile", icon: Building2, permission: "registry.manage" },
   {
@@ -74,6 +91,12 @@ export const schoolAdministrationSections = [
     titleKey: "admin.incidents",
     icon: ShieldPlus,
     permission: "incidents.manage",
+  },
+  {
+    id: "personnel",
+    titleKey: "personnel.title",
+    icon: BriefcaseBusiness,
+    permission: personnelPermissions,
   },
 ] as const;
 
