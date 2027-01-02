@@ -22,6 +22,7 @@ import { ClipboardCheck, List } from "lucide-react";
 import { ClassDirectoryPlaceholder } from "../../classes/components/ClassDirectoryPanel";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import {
+  canAccessSection,
   peopleSections,
   type SchoolAdministrationSection,
   schoolAdministrationSections,
@@ -46,10 +47,10 @@ export function SchoolWorkspace({
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const administration = schoolAdministrationSections.filter((section) => {
-    return can(section.permission);
-  });
-  const people = peopleSections.filter((section) => can(section.permission));
+  const administration = schoolAdministrationSections.filter((section) =>
+    canAccessSection(can, section),
+  );
+  const people = peopleSections.filter((section) => canAccessSection(can, section));
   const area = params.get("schoolArea");
   const requested = params.get("adminSection");
   const hasEvidence = can("school.manage") || can("registry.manage");

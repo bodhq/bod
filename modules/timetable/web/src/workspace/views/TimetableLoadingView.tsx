@@ -24,7 +24,14 @@ import { bellKey } from "../../schedule/bell-key";
 import { ScheduleBar } from "../../schedule/components/ScheduleBar";
 import { WeekChanges } from "../../schedule/components/WeekChanges";
 import "../../schedule/workspace.css";
+import { WorkspaceNavigation } from "../components/WorkspaceNavigation";
 import { useTimetableNavigation } from "../hooks/useTimetableNavigation";
+import {
+  availableTimetableItem,
+  dailySection,
+  dailySections,
+  personalRequests,
+} from "../navigation";
 import "../visuals.css";
 import { PlannerLoadingView } from "./PlannerLoadingView";
 
@@ -33,10 +40,14 @@ export function TimetableLoadingView() {
   const [selected] = useQueryValue("den");
   const [view, setView] = useQueryValue("scheduleView");
   const [variant] = useQueryValue("scheduleVariant");
+  const [changesTab] = useQueryValue("changesTab");
   const navigation = useTimetableNavigation();
   const cache = useQueryClient();
-  const parent = schoolRole(useAuthUser()) === "parent";
+  const user = useAuthUser();
+  const parent = schoolRole(user) === "parent";
   const { selected: mode, manage, can } = navigation;
+  const ownRequests =
+    (user?.active_context ?? user?.active_role) === "teacher" && can("timetable.read");
   const tabs = manage ? (
     <ViewSwitcher
       label={t("navigation.title")}
@@ -48,12 +59,29 @@ export function TimetableLoadingView() {
   const day = isSchoolDate(selected) ? selected : today();
   const start = monday(day);
   if (mode !== "schedule") {
+    const activeChange = dailySection(changesTab, can, ownRequests);
+    const personal = personalRequests(can, ownRequests);
     return (
       <ModuleLayout title={t("navigation.title")} navigation={tabs} variant="wide">
         {mode === "manage" && can("timetable.edit") ? (
           <PlannerLoadingView />
         ) : (
-          <LoadingState layout="list" />
+          <div className="ui-stack substitution-workspace">
+            <div inert>
+              <WorkspaceNavigation
+                label={t(personal ? "requests.title" : "navigation.changes")}
+                items={dailySections
+                  .filter((item) => availableTimetableItem(item, can, ownRequests))
+                  .map((item) => ({
+                    title: t(item.titleKey),
+                    icon: item.icon,
+                    href: `/app/timetable?view=changes&changesTab=${item.id}`,
+                    isActive: () => item.id === activeChange,
+                  }))}
+              />
+            </div>
+            <LoadingState layout="list" />
+          </div>
         )}
       </ModuleLayout>
     );

@@ -16,6 +16,7 @@ import { useState } from "react";
 
 import { CorrectionQueue } from "../../identity/views/CorrectionQueue";
 import { PeopleView } from "../../people/views/PeopleView";
+import { PersonnelView } from "../../personnel/views/PersonnelView";
 import { IssuedAccess } from "../../registry/students/views/IssuedAccess";
 import {
   type SchoolAdministrationSection,
@@ -39,6 +40,7 @@ export function SchoolAdministration({
   if (section === "incidents") return <IncidentsView />;
   if (section === "people") return <PeopleView />;
   if (section === "issuance") return <IssuedAccess />;
+  if (section === "personnel") return <PersonnelView onProfile={onProfile} />;
   return <RegistryAdministration key={section} section={section} onProfile={onProfile} />;
 }
 

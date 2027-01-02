@@ -1,6 +1,8 @@
 import {
   LoadingState,
   ModuleLayout,
+  Panel,
+  PanelHeader,
   Stack,
   usePermissions,
   useQueryValue,
@@ -21,8 +23,20 @@ export function ReservationsLoadingView() {
       title={t("pageTitle")}
       navigation={<ReservationNavigation view={view} listTitle={listTitle} onChange={setView} />}
     >
-      {view === "series" || view === "mine" ? (
-        <LoadingState />
+      {view === "series" ? (
+        <Panel stack>
+          <PanelHeader
+            variant="page"
+            title={t("booking.series")}
+            description={t("booking.seriesHint")}
+          />
+          <LoadingState layout="list" />
+        </Panel>
+      ) : view === "mine" ? (
+        <Panel stack>
+          <PanelHeader variant="page" title={listTitle} />
+          <LoadingState layout="list" />
+        </Panel>
       ) : (
         <Stack>
           <ResourceCatalogHeader showFilters />

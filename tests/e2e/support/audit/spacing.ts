@@ -498,6 +498,101 @@ export async function auditSpacing(page: Page): Promise<RuleAuditResult> {
       }
     }
 
+    // 9. Sousední viditelná tlačítka ve stejném řádku se nesmí dotýkat (např. DialogActions bez FormActions)
+    for (const parent of document.querySelectorAll("body *")) {
+      if (parent.childElementCount < 2) continue;
+      if (
+        parent.matches(
+          ".ui-choice-group, .visual-calendar-row, .visual-calendar, .rdp-week, [role=radiogroup]",
+        )
+      )
+        continue;
+      const buttons = [...parent.children].filter(
+        (el) =>
+          el.matches(".ui-button, .ui-navigation-button") &&
+          el.getBoundingClientRect().width > 0 &&
+          el.getBoundingClientRect().height > 0 &&
+          getComputedStyle(el).visibility === "visible",
+      );
+      if (buttons.length < 2) continue;
+      for (let i = 1; i < buttons.length; i++) {
+        const prev = buttons[i - 1]?.getBoundingClientRect();
+        const curr = buttons[i]?.getBoundingClientRect();
+        if (!prev || !curr) continue;
+        const verticalOverlap = Math.min(prev.bottom, curr.bottom) - Math.max(prev.top, curr.top);
+        if (verticalOverlap < Math.min(prev.height, curr.height) * 0.5) continue;
+        const gap = curr.left - prev.right;
+        measured.add(parent);
+        checked++;
+        if (gap < 3.5) {
+          findings.push({
+            rule: "spacing",
+            code: "adjacent-buttons-touching",
+            severity: "error",
+            selector: describe(parent),
+            message: `Sousední tlačítka mají nedostatečný rozestup ${gap.toFixed(1)}px (očekáváno >= 4px)`,
+            measured: `${gap.toFixed(1)}px`,
+            expected: ">= 4px",
+          });
+        }
+      }
+    }
+
+    // 10. Paticka dialogu musi mit akce v .form-actions nebo flex/grid rozvrzeni s mezerou
+    for (const footer of document.querySelectorAll(".dialog-footer")) {
+      if (!footer.getClientRects().length || !footer.childElementCount) continue;
+      const directButtons = [...footer.children].filter((el) =>
+        el.matches(".ui-button, .ui-navigation-button"),
+      );
+      if (directButtons.length >= 2) {
+        const style = getComputedStyle(footer);
+        const gap = Number.parseFloat(style.columnGap) || 0;
+        measured.add(footer);
+        checked++;
+        if (!/(flex|grid)$/.test(style.display) || gap < 4) {
+          findings.push({
+            rule: "spacing",
+            code: "dialog-footer-missing-form-actions",
+            severity: "error",
+            selector: describe(footer),
+            message:
+              "Tlačítka v .dialog-footer nejsou zabalená ve FormActions a nemají definovanou mezeru",
+            measured: `${style.display} / ${gap.toFixed(1)}px`,
+            expected: "FormActions (flex gap >= 4px)",
+          });
+        }
+      }
+    }
+
+    // 11. Sousední řádky seznamu s odznaky (.ui-badge) nesmí mít 0px svislou mezeru
+    for (const list of document.querySelectorAll("ul, ol")) {
+      if (!list.getClientRects().length || list.childElementCount < 2) continue;
+      const badgeRects = [...list.children]
+        .filter((li) => li.getBoundingClientRect().height > 0)
+        .map((li) => li.querySelector(":scope > .ui-badge")?.getBoundingClientRect() ?? null);
+      for (let i = 1; i < badgeRects.length; i++) {
+        const prev = badgeRects[i - 1];
+        const curr = badgeRects[i];
+        if (!prev || !curr) continue;
+        const horizontalOverlap = Math.min(prev.right, curr.right) - Math.max(prev.left, curr.left);
+        if (horizontalOverlap <= 0) continue;
+        const vGap = curr.top - prev.bottom;
+        measured.add(list);
+        checked++;
+        if (vGap < 2) {
+          findings.push({
+            rule: "spacing",
+            code: "adjacent-list-badges-touching",
+            severity: "error",
+            selector: describe(list),
+            message: `Odznaky v sousedních řádcích seznamu se dotýkají (${vGap.toFixed(1)}px, očekáváno >= 2px)`,
+            measured: `${vGap.toFixed(1)}px`,
+            expected: ">= 2px",
+          });
+        }
+      }
+    }
+
     return {
       rule: "spacing" as const,
       checked,

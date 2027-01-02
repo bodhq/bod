@@ -42,8 +42,10 @@ neobsahuje její webové rozhraní. Samotná přítomnost agendy ve výpisu
 
 Ve zdrojích pod značkou [v0.2.1](https://github.com/bodhq/bod/tree/v0.2.1/modules)
 mají webové rozhraní jen evidence školy, učebny, rozvrh a třídnice.
-Web úkolů, školního kalendáře, komunikace, formulářů, hodnocení a rezervací
-je součástí dalšího vývoje.
+V kandidátu `0.2.2` (pre-release) mají API i webové rozhraní všech deset agend;
+hlavním ověřovaným rozsahem pilotu a první stabilní verze je jádro, evidence školy,
+učebny, rozvrh (včetně suplování) a třídnice, zatímco zbývajících šest agend je
+zahrnuto jako náhled k postupnému dotažení.
 
 Pro první vyzkoušení použijte [spuštění ze zdrojů](../development/setup.md).
 
@@ -52,19 +54,19 @@ Pro první vyzkoušení použijte [spuštění ze zdrojů](../development/setup.
 Učebny potřebují evidenci školy, rozvrh potřebuje učebny a třídnice potřebuje
 rozvrh. Instalátor dopočítá skutečné závislosti.
 
-| Zadaný výběr    | Výsledná sestava                         | Rozhraní v této větvi |
-| --------------- | ---------------------------------------- | --------------------- |
-| `none`          | Pouze jádro                              | Web a API jádra       |
-| `school`        | Jádro a evidence školy                   | Web a API             |
-| `rooms`         | Jádro, evidence školy a prostory         | Web a API             |
-| `timetable`     | Jádro, evidence školy, prostory a rozvrh | Web a API             |
-| `classbook`     | Jádro, škola, učebny, rozvrh a třídnice  | Web a API             |
-| `communication` | Jádro, škola a komunikace                | Web a API             |
-| `grading`       | Jádro, škola a hodnocení                 | Web a API             |
-| `assignments`   | Jádro, škola a úkoly                     | Web a API             |
-| `calendar`      | Jádro, škola a školní kalendář           | Web a API             |
-| `forms`         | Jádro, škola a formuláře                 | Web a API             |
-| `reservations`  | Jádro, škola, učebny a rezervace         | Web a API             |
+| Zadaný výběr    | Výsledná sestava                         | `v0.2.1`  | Kandidát `0.2.2`          |
+| --------------- | ---------------------------------------- | --------- | ------------------------- |
+| `none`          | Pouze jádro                              | Web a API | Jádro (hlavní rozsah)     |
+| `school`        | Jádro a evidence školy                   | Web a API | Web a API (hlavní rozsah) |
+| `rooms`         | Jádro, evidence školy a prostory         | Web a API | Web a API (hlavní rozsah) |
+| `timetable`     | Jádro, evidence školy, prostory a rozvrh | Web a API | Web a API (hlavní rozsah) |
+| `classbook`     | Jádro, škola, učebny, rozvrh a třídnice  | Web a API | Web a API (hlavní rozsah) |
+| `communication` | Jádro, škola a komunikace                | Pouze API | Web a API (náhled)        |
+| `grading`       | Jádro, škola a hodnocení                 | Pouze API | Web a API (náhled)        |
+| `assignments`   | Jádro, škola a úkoly                     | Pouze API | Web a API (náhled)        |
+| `calendar`      | Jádro, škola a školní kalendář           | Pouze API | Web a API (náhled)        |
+| `forms`         | Jádro, škola a formuláře                 | Pouze API | Web a API (náhled)        |
+| `reservations`  | Jádro, škola, učebny a rezervace         | Pouze API | Web a API (náhled)        |
 
 Dostupnost konkrétní agendy ověřte v katalogu svého vydání. Nové agendy
 nepřidělují oprávnění stávajícím rolím automaticky. Správce je nastaví

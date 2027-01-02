@@ -133,6 +133,10 @@
     align-items: baseline;
   }
 
+  .month-entry:has(> .ui-badge) {
+    align-items: center;
+  }
+
   .month-entry > svg {
     flex: none;
     align-self: flex-start;

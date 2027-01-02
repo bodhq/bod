@@ -77,6 +77,10 @@ export async function auditConcentricity(page: Page): Promise<RuleAuditResult> {
     // Zaoblené vnější povrchy v design systému + obecné zaoblené dialogy/panely/nabídky
     const outerSelector = [
       ".ui-panel",
+      ".ui-panel-toolbar",
+      ".ui-plain-list",
+      ".ui-group-list",
+      ".record-list",
       ".ui-select-popup",
       ".ui-popover",
       ".ui-control-surface",
@@ -93,6 +97,7 @@ export async function auditConcentricity(page: Page): Promise<RuleAuditResult> {
 
     const innerSelector = [
       ".ui-panel",
+      ".ui-detail-list",
       ".ui-control",
       ".ui-button",
       ".ui-select-control",
