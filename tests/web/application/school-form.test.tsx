@@ -92,7 +92,7 @@ it("only submits the approved summary on demand and clears a stale result", asyn
   expect(checkSummary).toHaveBeenCalledWith({ ...target, access_id: access.id });
   fireEvent.click(button);
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("status")?.textContent).toBe("");
   expect(checkSummary).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: /Odvolat přístup|Revoke access/ }));
   await vi.waitFor(() =>

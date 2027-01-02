@@ -45,7 +45,7 @@
     "format:python": "scripts/run uv run --locked --all-packages ruff check --select I --fix . && scripts/run uv run --locked --all-packages ruff format .",
     "format:docs": "prettier --write \"**/*.{md,yml,yaml}\"",
     "test:visual": "pnpm lint:css && scripts/run pnpm --filter @bod/e2e run test visual/ controls/ settings-layout.spec.ts --reporter=line,./support/visual-reporter.ts",
-    "test:visual:audit": "scripts/run pnpm --filter @bod/e2e exec playwright test visual/brand-audit-engine.spec.ts visual/full-brand-audit.spec.ts --project=chromium --reporter=line",
+    "test:visual:audit": "BOD_FULL_BRAND_AUDIT=1 scripts/run pnpm --filter @bod/e2e exec playwright test visual/brand-audit-engine.spec.ts visual/full-brand-audit.spec.ts --project=chromium --reporter=line",
     "test:visual:snapshots": "python3 scripts/visual_snapshots.py",
     "test:visual:snapshots:update": "python3 scripts/visual_snapshots.py --update",
     "test:spacing": "scripts/run pnpm --filter @bod/e2e run test visual-rules.spec.ts settings-layout.spec.ts --reporter=line --grep spacing",

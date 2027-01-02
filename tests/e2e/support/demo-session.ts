@@ -32,9 +32,11 @@ export default async function demoSession(config: FullConfig) {
         return path;
       };
       process.env.BOD_DEMO_STORAGE_STATE = await session("skola.admin");
-      process.env.BOD_TEACHER_STORAGE_STATE = await session("skola.ucitel02");
-      process.env.BOD_STUDENT_STORAGE_STATE = await session("skola.zak001");
-      process.env.BOD_PARENT_STORAGE_STATE = await session("skola.rodic01");
+      if (process.env.BOD_FULL_BRAND_AUDIT === "1") {
+        process.env.BOD_TEACHER_STORAGE_STATE = await session("skola.ucitel02");
+        process.env.BOD_STUDENT_STORAGE_STATE = await session("skola.zak001");
+        process.env.BOD_PARENT_STORAGE_STATE = await session("skola.rodic01");
+      }
     } finally {
       await browser.close();
     }

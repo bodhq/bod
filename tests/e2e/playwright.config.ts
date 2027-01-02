@@ -27,6 +27,10 @@ if (!listing) {
 
 export default defineConfig({
   testDir: ".",
+  testIgnore: [
+    ...(process.env.BOD_VISUAL_SNAPSHOTS === "1" ? [] : ["**/visual/pixel-regression.spec.ts"]),
+    ...(process.env.BOD_FULL_BRAND_AUDIT === "1" ? [] : ["**/visual/full-brand-audit.spec.ts"]),
+  ],
   globalSetup: demo ? "./support/demo-session.ts" : undefined,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -72,6 +76,7 @@ export default defineConfig({
       ? undefined
       : {
           command: demo ? "pnpm demo" : "pnpm --filter @bod/web dev",
+          cwd: path.resolve(__dirname, "../.."),
           url: baseURL,
           reuseExistingServer: !process.env.CI,
           timeout: (demo ? 480 : 120) * 1000,

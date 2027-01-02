@@ -28,7 +28,9 @@ from bod_core.security import (
     hash_session_token,
 )
 from bod_core.users.models import User
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from server import main
 from server.compat.migrations import migrate as migrate_legacy
 from server.database import convert_legacy
@@ -54,6 +56,12 @@ def isolated_media(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "media_root", tmp_path / "media")
     # testy pristupu k mediim nesmi odesilat data skeneru z mistniho .env
     monkeypatch.setattr(settings, "clamav_host", None)
+    # izolovany klic pro sifrovani identit i v prostredi bez mistniho .env (CI)
+    monkeypatch.setattr(
+        settings,
+        "credential_encryption_key",
+        SecretStr(Fernet.generate_key().decode()),
+    )
 
 
 @pytest.fixture
