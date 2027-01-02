@@ -1,17 +1,18 @@
 // Disposable local school only. Saves and restores the teacher's attendance fixture.
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const assert = require("node:assert/strict");
-const { chromium, expect } = require("@playwright/test");
-const { default: AxeBuilder } = require("@axe-core/playwright");
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
 
-const { signIn, openPage, attendanceRoster, wcagTags } = require("./workflow-helpers.cjs");
+import AxeBuilder from "@axe-core/playwright";
+import { type BrowserContext, chromium, expect } from "@playwright/test";
+
+import { attendanceRoster, openPage, signIn, wcagTags } from "./workflow-helpers";
 
 async function main() {
   const [fixturePath, output] = process.argv.slice(2);
   if (!fixturePath || !output)
     throw new Error(
-      "Usage: node tests/e2e/scenarios/mobile-workflows.cjs access.json output-directory",
+      "Usage: node tests/e2e/scenarios/mobile-workflows.ts access.json output-directory",
     );
   const fixture = JSON.parse(await fs.readFile(fixturePath, "utf8"));
   assert(
@@ -20,9 +21,11 @@ async function main() {
   );
   await fs.mkdir(output, { recursive: true });
   const browser = await chromium.launch();
-  const errors = [],
-    report = [];
-  let teacherContext, baseline, lessonId;
+  const errors: string[] = [],
+    report: Record<string, unknown>[] = [];
+  let teacherContext: BrowserContext | undefined;
+  let baseline: unknown;
+  let lessonId: string | undefined;
   const headers = { Origin: fixture.origin, "X-Requested-With": "bod" };
   try {
     for (const role of [
@@ -47,7 +50,7 @@ async function main() {
         [390, 844],
         [320, 568],
         [844, 390],
-      ]) {
+      ] as const) {
         await page.setViewportSize({ width, height });
         await page.getByRole("button", { name: "Otevřít navigaci" }).click();
         const menu = page.getByRole("dialog", { name: "Navigace", exact: true });
@@ -59,6 +62,7 @@ async function main() {
         const logoutButton = menu.getByRole("button", { name: "Odhlásit se" });
         await expect(logoutButton).toBeInViewport({ ratio: 1 });
         const logout = await logoutButton.boundingBox();
+        assert(logout, `${role}: missing logout box`);
         assert(
           logout.y >= 0 && logout.y + logout.height <= height,
           `${role}: logout outside ${width}×${height}`,
@@ -100,7 +104,7 @@ async function main() {
               layout.scrollWidth <= layout.width + 1,
               `${role}: overflow ${target} ${width}/${fontSize}`,
             );
-            report.push({ role, target, width, fontSize, ...layout });
+            report.push({ role, target, viewportWidth: width, fontSize, ...layout });
           }
         await page.locator("html").evaluate((el) => (el.style.fontSize = "100%"));
         await page.setViewportSize({ width: 390, height: 844 });
@@ -123,6 +127,7 @@ async function main() {
           actions.first().boundingBox(),
           actions.last().boundingBox(),
         ]);
+        assert(first && bar && saveBox && signBox, "Missing classbook control bounds.");
         assert(
           Math.abs(saveBox.y - signBox.y) < 1 && Math.abs(saveBox.width - signBox.width) < 1,
           "Save and sign must share a row at 320px.",
@@ -138,19 +143,29 @@ async function main() {
             `/api/v1/classbook/my-lessons?date_from=${fixture.day}&date_to=${new Date(Date.parse(`${fixture.day}T12:00:00Z`) + 86400000).toISOString().slice(0, 10)}`,
           )
         ).json();
-        const lesson = details.find((entry) => entry.status === "draft");
+        const lesson = details.find((entry: { status: string }) => entry.status === "draft");
         assert(lesson);
         lessonId = lesson.id;
         const read = await (
           await context.request.get(`/api/v1/classbook/lessons/${lessonId}`)
         ).json();
-        baseline = read.participants.map((person) => ({
-          student_id: person.student_id,
-          status: person.attendance?.status ?? "present",
-          late_minutes: person.attendance?.late_minutes ?? null,
-          missed_minutes: person.attendance?.missed_minutes ?? null,
-          note: person.attendance?.note ?? null,
-        }));
+        baseline = read.participants.map(
+          (person: {
+            student_id: string;
+            attendance?: {
+              status?: string;
+              late_minutes?: number | null;
+              missed_minutes?: number | null;
+              note?: string | null;
+            };
+          }) => ({
+            student_id: person.student_id,
+            status: person.attendance?.status ?? "present",
+            late_minutes: person.attendance?.late_minutes ?? null,
+            missed_minutes: person.attendance?.missed_minutes ?? null,
+            note: person.attendance?.note ?? null,
+          }),
+        );
         const before = await checkbox.isChecked();
         await checkbox.setChecked(!before);
         await page.route("**/api/v1/classbook/lessons/*/attendance", (route) =>

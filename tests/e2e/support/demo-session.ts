@@ -1,20 +1,25 @@
-const { chmod, mkdtemp, readFile, rm } = require("node:fs/promises");
-const { tmpdir } = require("node:os");
-const { join } = require("node:path");
-const { chromium } = require("@playwright/test");
-const { signIn } = require("../scenarios/workflow-helpers.cjs");
+import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { chromium, type FullConfig } from "@playwright/test";
+
+import { signIn } from "../scenarios/workflow-helpers";
 
 // Only the local disposable school started by the browser job can receive its password.
-module.exports = async function demoSession(config) {
+export default async function demoSession(config: FullConfig) {
   const baseURL = config.projects[0]?.use.baseURL;
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL)) throw new Error("Local demo required");
+  if (!baseURL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL))
+    throw new Error("Local demo required");
   const directory = await mkdtemp(join(tmpdir(), "bod-e2e-"));
   const clean = () => rm(directory, { recursive: true, force: true });
   try {
     const browser = await chromium.launch();
     try {
-      const password = (await readFile(process.env.BOD_E2E_DEMO_PASSWORD_FILE, "utf8")).trim();
-      const session = async (username) => {
+      const passwordFile = process.env.BOD_E2E_DEMO_PASSWORD_FILE;
+      if (!passwordFile) throw new Error("Missing password file");
+      const password = (await readFile(passwordFile, "utf8")).trim();
+      const session = async (username: string) => {
         const page = await browser.newPage({ baseURL, locale: "cs-CZ" });
         await page.route("**/*", (route) =>
           new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
@@ -36,4 +41,4 @@ module.exports = async function demoSession(config) {
     await clean();
     throw new Error("Could not initialize the local school session");
   }
-};
+}

@@ -1,28 +1,28 @@
 // Run against a disposable school fixture; credentials stay outside the repository.
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const { default: AxeBuilder } = require("@axe-core/playwright");
-const { chromium, expect } = require("@playwright/test");
+import fs from "node:fs/promises";
+import path from "node:path";
 
-const {
-  roomFinderLayout,
-  signIn,
-  openPage,
-  attendanceRoster,
-  wcagTags,
-} = require("./workflow-helpers.cjs");
+import AxeBuilder from "@axe-core/playwright";
+import { chromium, expect } from "@playwright/test";
+
+import { attendanceRoster, openPage, roomFinderLayout, signIn, wcagTags } from "./workflow-helpers";
 
 async function main() {
   const [fixtureFile, outputDirectory] = process.argv.slice(2);
   if (!fixtureFile || !outputDirectory)
     throw new Error(
-      "Usage: node tests/e2e/scenarios/school-workflows.cjs access.json output-directory",
+      "Usage: node tests/e2e/scenarios/school-workflows.ts access.json output-directory",
     );
   const fixture = JSON.parse(await fs.readFile(fixtureFile, "utf8"));
   await fs.mkdir(outputDirectory, { recursive: true });
   const browser = await chromium.launch();
-  const reports = [];
-  const errors = [];
+  const reports: {
+    target: string;
+    title: string;
+    violations: { id: string; impact: string | null | undefined; targets: unknown[] }[];
+    layouts: { width: number; fontSize: string; overflow: boolean; clippedControls: string[] }[];
+  }[] = [];
+  const errors: string[] = [];
   try {
     const context = await browser.newContext({
       baseURL: fixture.origin,
@@ -45,7 +45,7 @@ async function main() {
     for (const target of pages) {
       await openPage(page, target);
       const axe = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-      const entry = {
+      const entry: (typeof reports)[number] = {
         target,
         title: await page.locator("h1").first().innerText(),
         violations: axe.violations.map(({ id, impact, nodes }) => ({
@@ -56,7 +56,7 @@ async function main() {
         layouts: [],
       };
       reports.push(entry);
-      const slug = target.split("?")[0].replaceAll("/", "-");
+      const slug = (target.split("?")[0] ?? target).replaceAll("/", "-");
       await page.screenshot({ path: path.join(outputDirectory, `${slug}-desktop.png`) });
       for (const fontSize of ["100%", "200%"])
         for (const width of [1440, 390, 320]) {
@@ -75,7 +75,7 @@ async function main() {
                   (button) =>
                     button.getClientRects().length && button.scrollWidth > button.clientWidth + 2,
                 )
-                .map((button) => button.textContent.trim()),
+                .map((button) => button.textContent?.trim() ?? ""),
             );
           entry.layouts.push({ width, fontSize, overflow, clippedControls });
           if (clippedControls.length)
@@ -126,8 +126,9 @@ async function main() {
     await expect(radio).toBeChecked();
     await expect(checkbox).not.toBeChecked();
     const metrics = await page.evaluate(() => {
-      const measure = (selector) => {
+      const measure = (selector: string) => {
         const element = document.querySelector(selector);
+        if (!element) throw new Error(`Missing element: ${selector}`);
         const box = element.getBoundingClientRect();
         return {
           fontSize: getComputedStyle(element).fontSize,
@@ -147,8 +148,8 @@ async function main() {
     await lastNote.focus();
     const focusVisible = await lastNote.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      const bar = document.querySelector(".lesson-save-bar").getBoundingClientRect();
-      return box.top >= 0 && box.bottom <= bar.top;
+      const bar = document.querySelector(".lesson-save-bar")?.getBoundingClientRect();
+      return Boolean(bar && box.top >= 0 && box.bottom <= bar.top);
     });
     if (!focusVisible) errors.push("Attendance note focus is covered by the save bar.");
     await roster.evaluate((element) => element.scrollIntoView({ block: "start" }));

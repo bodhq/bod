@@ -383,9 +383,9 @@ Na lokální demo škole projde `demo-edges` vstupní obrazovky dostupné v navi
 
 ### Porovnání snímků
 
-`visual-pixels.spec.ts` snímá sadu ovladačů, ploch, záznamů a navigace ve třech šířkách. Při pevném čase a omezeném pohybu musí každý motiv po návratu vykreslit stejné pixely. Test při rozdílu vypíše počet pixelů a souřadnice obdélníku nebo změnu rozměrů. Obrázky porovnává v paměti. Trvalou změnu společnou všem přepnutím taková kontrola sama neodhalí.
+`app-screens.spec.ts` ověřuje skutečné obrazovky aplikace (přihlášení, profil, moduly, vzhled, přístupy) ve dvou šířkách (`1280 × 800` a `375 × 812`) a obou motivech. Na každé obrazovce kontroluje nulové chyby konzole, nulové vodorovné přetečení, sbalení prázdných zpětných vazeb a přístupnost WCAG 2.2 AA přes `@axe-core/playwright`.
 
-Pro porovnání dvou revizí spusťte druhý místní web s ověřenou verzí na jiném portu. Například `BOD_UI_REFERENCE=http://localhost:3001 BOD_WEBKIT_UI=1 pnpm --filter @bod/e2e exec playwright test visual-pixels --reporter=line` porovná oba weby ve stejném prohlížeči a se stejnými písmy. Používejte pouze syntetické příklady. Záměrnou změnu posuďte na obou verzích před přijetím nové předlohy.
+Pro obrazové srovnání snímků spusťte sadu s `BOD_VISUAL_SNAPSHOTS=1` (`BOD_VISUAL_SNAPSHOTS=1 pnpm --filter @bod/e2e exec playwright test visual/app-screens.spec.ts --project=chromium`), případně s `--update-snapshots` při vědomé vizuální změně.
 
 Při porovnání revizí se vedle celé stránky měří také výřez příkladu se stejným textem. Když se text změní, test oznámí změnu obsahu. U shodného textu porovná rozměry a pixely. Změna šířky rodiče může změnit i výřez. Před schválením proto zkontrolujte také okolí prvku. Odchylky se sbírají pro všechny šířky a motivy v jednom běhu.
 

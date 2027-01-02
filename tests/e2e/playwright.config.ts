@@ -27,7 +27,7 @@ if (!listing) {
 
 export default defineConfig({
   testDir: ".",
-  globalSetup: demo ? "./support/demo-session.cjs" : undefined,
+  globalSetup: demo ? "./support/demo-session.ts" : undefined,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -71,7 +71,7 @@ export default defineConfig({
     process.env.PLAYWRIGHT_SKIP_WEBSERVER === "1"
       ? undefined
       : {
-          command: demo ? "../../scripts/demo" : "pnpm --filter @bod/web dev",
+          command: demo ? "pnpm demo" : "pnpm --filter @bod/web dev",
           url: baseURL,
           reuseExistingServer: !process.env.CI,
           timeout: (demo ? 480 : 120) * 1000,

@@ -1,8 +1,8 @@
-const { expect } = require("@playwright/test");
+import { expect, type Locator, type Page } from "@playwright/test";
 
-const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+export const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-async function signIn(page, account) {
+export async function signIn(page: Page, account: { username: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Uživatelské jméno").fill(account.username);
   await page.getByLabel("Heslo", { exact: true }).fill(account.password);
@@ -11,7 +11,7 @@ async function signIn(page, account) {
   await expect(page.locator(".app-main .overview")).toBeVisible();
 }
 
-async function openPage(page, target) {
+export async function openPage(page: Page, target: string) {
   await page.goto(target);
   const main = page.locator(".app-main");
   await expect(main.getByRole("heading", { level: 1 }).first()).toBeAttached();
@@ -19,7 +19,7 @@ async function openPage(page, target) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-async function attendanceRoster(page, fixture) {
+export async function attendanceRoster(page: Page, fixture: { rosterSize?: number }) {
   const size = fixture.rosterSize ?? 30;
   expect(size).toBeGreaterThanOrEqual(30);
   const roster = page.getByRole("region", { name: "Docházka hodiny" });
@@ -31,6 +31,7 @@ async function attendanceRoster(page, fixture) {
     })
     .first();
   const label = await row.getByRole("checkbox").getAttribute("aria-label");
+  if (!label) throw new Error("Missing attendance checkbox label");
   const checkbox = roster.getByRole("checkbox", { name: label, exact: true });
   return {
     roster,
@@ -41,7 +42,7 @@ async function attendanceRoster(page, fixture) {
   };
 }
 
-async function roomFinderLayout(page) {
+export async function roomFinderLayout(page: Page) {
   const trigger = page.getByRole("button", { name: "Najít volnou učebnu", exact: true });
   await expect(trigger).toBeVisible();
   for (const width of [1440, 320]) {
@@ -52,11 +53,12 @@ async function roomFinderLayout(page) {
     await search.fill("D201");
     const submit = finder.getByRole("button", { name: "Najít učebnu", exact: true });
     await expect(submit).toBeInViewport({ ratio: 1 });
-    const frame = (dialog) =>
+    const frame = (dialog: Locator) =>
       dialog.evaluate(async (node) => {
         await new Promise(requestAnimationFrame);
         await Promise.allSettled(node.getAnimations().map((animation) => animation.finished));
-        return [node.offsetTop, node.offsetHeight, node.offsetWidth];
+        const el = node as HTMLElement;
+        return [el.offsetTop, el.offsetHeight, el.offsetWidth] as const;
       });
     const initial = await frame(finder);
     await submit.click();
@@ -77,5 +79,3 @@ async function roomFinderLayout(page) {
   }
   await page.setViewportSize({ width: 1440, height: 1050 });
 }
-
-module.exports = { roomFinderLayout, signIn, openPage, attendanceRoster, wcagTags };
