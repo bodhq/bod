@@ -5,9 +5,9 @@ import {
   Badge,
   Button,
   CommandForm,
+  CreateButton,
   DatePicker,
   DateText,
-  DetailList,
   EmptyState,
   ErrorState,
   FormGrid,
@@ -19,6 +19,7 @@ import {
   RecordRow,
   rowLabel,
   Select,
+  SupportingText,
   Textarea,
   toast,
   useAuthUser,
@@ -96,9 +97,12 @@ export function EmploymentsPanel({
         align="end"
         actions={
           canWrite ? (
-            <Button disabled={!organizationId || !validPersonId} onClick={() => setForm("new")}>
+            <CreateButton
+              disabled={!organizationId || !validPersonId}
+              onClick={() => setForm("new")}
+            >
               {t("personnel.employments.add")}
-            </Button>
+            </CreateButton>
           ) : undefined
         }
       >
@@ -147,6 +151,33 @@ export function EmploymentsPanel({
                     )}
                   </Badge>
                 }
+                metadata={
+                  <>
+                    <span>{t("personnel.employments.version", { version: row.version })}</span>
+                    <span>{workplaceNames.get(row.workplace_id) ?? row.workplace_id}</span>
+                    <span>
+                      {row.amount} {t(`personnel.employments.unit.${row.unit}`)}
+                    </span>
+                    <span>
+                      {t("personnel.employments.teachingPeriods")}: {row.teaching_periods}
+                    </span>
+                    <span>
+                      <DateText value={row.valid_from} />
+                      {" – "}
+                      {row.valid_to ? (
+                        <DateText value={row.valid_to} />
+                      ) : (
+                        t("personnel.employments.openEnded")
+                      )}
+                    </span>
+                    <span>
+                      {row.source} / {row.reference}
+                    </span>
+                    <span>
+                      <DateText value={row.recorded_at} includeTime />
+                    </span>
+                  </>
+                }
                 actions={
                   canWrite && !superseded ? (
                     <Button variant="secondary" onClick={() => setForm(row)}>
@@ -155,65 +186,11 @@ export function EmploymentsPanel({
                   ) : undefined
                 }
               >
-                <DetailList
-                  layout="summary"
-                  items={[
-                    {
-                      key: "version",
-                      label: t("admin.version"),
-                      value: t("personnel.employments.version", { version: row.version }),
-                    },
-                    {
-                      key: "workplace",
-                      label: t("personnel.employments.workplace"),
-                      value: workplaceNames.get(row.workplace_id) ?? row.workplace_id,
-                    },
-                    {
-                      key: "amount",
-                      label: t("personnel.employments.amount"),
-                      value: `${row.amount} ${t(`personnel.employments.unit.${row.unit}`)}`,
-                    },
-                    {
-                      key: "teachingPeriods",
-                      label: t("personnel.employments.teachingPeriods"),
-                      value: String(row.teaching_periods),
-                    },
-                    {
-                      key: "validity",
-                      label: t("admin.period"),
-                      value: (
-                        <>
-                          <DateText value={row.valid_from} />
-                          {" – "}
-                          {row.valid_to ? (
-                            <DateText value={row.valid_to} />
-                          ) : (
-                            t("personnel.employments.openEnded")
-                          )}
-                        </>
-                      ),
-                    },
-                    {
-                      key: "source",
-                      label: t("personnel.employments.source"),
-                      value: `${row.source} / ${row.reference}`,
-                    },
-                    {
-                      key: "recorded",
-                      label: t("personnel.employments.recordedAt"),
-                      value: <DateText value={row.recorded_at} includeTime />,
-                    },
-                    ...(row.correction_reason
-                      ? [
-                          {
-                            key: "reason",
-                            label: t("personnel.employments.correctionReason"),
-                            value: row.correction_reason,
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
+                {row.correction_reason && (
+                  <SupportingText>
+                    {t("personnel.employments.correctionReason")}: {row.correction_reason}
+                  </SupportingText>
+                )}
               </RecordRow>
             );
           })}

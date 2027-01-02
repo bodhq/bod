@@ -247,4 +247,33 @@ test.describe("Brand Audit Engine · self-tests všech 10 pravidel", () => {
     expect(codes).toContain("stuck-skeleton");
     expect(codes).toContain("color-only-status-badge");
   });
+
+  test("11. spacing a concentricity odhalí dotýkající se tlačítka, odznaky a nesoustředné vnořené boxy", async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <style>
+        .dialog-footer { display: block; }
+        .ui-button { display: inline-flex; height: 40px; padding: 0 12px; border: 0; }
+        .ui-plain-list { list-style: none; margin: 0; padding: 16px; border-radius: 16px; background: #222; }
+        .ui-badge { display: inline-flex; height: 24px; padding: 0 8px; border: 1px solid #555; border-radius: 999px; }
+        .ui-detail-list { margin: 0; padding: 8px; border-radius: 12px; background: #333; height: 48px; }
+      </style>
+      <div class="dialog-footer"><button class="ui-button">Zrušit</button><button class="ui-button">Spustit</button></div>
+      <ul class="ui-plain-list">
+        <li><span class="ui-badge">Odstranit volno</span></li>
+        <li><span class="ui-badge">Odstranit volno</span></li>
+      </ul>
+      <div class="ui-plain-list">
+        <dl class="ui-detail-list"><dt>Kód</dt><dd>HB</dd></dl>
+      </div>
+    `);
+    const spacingCodes = (await auditSpacing(page)).findings.map((f) => f.code);
+    expect(spacingCodes).toContain("adjacent-buttons-touching");
+    expect(spacingCodes).toContain("dialog-footer-missing-form-actions");
+    expect(spacingCodes).toContain("adjacent-list-badges-touching");
+
+    const concentricityCodes = (await auditConcentricity(page)).findings.map((f) => f.code);
+    expect(concentricityCodes.some((code) => code.startsWith("non-concentric-"))).toBe(true);
+  });
 });

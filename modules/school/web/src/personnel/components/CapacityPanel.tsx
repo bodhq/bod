@@ -1,6 +1,7 @@
 import type { WorkplaceRead } from "@bod/api-client";
 
 import {
+  DataTable,
   DatePicker,
   DateText,
   DetailList,
@@ -10,7 +11,6 @@ import {
   Panel,
   PanelHeader,
   PanelToolbar,
-  RecordRow,
   rowLabel,
   today,
   usePermissions,
@@ -85,7 +85,7 @@ export function CapacityPanel({
       ) : (
         <>
           <DetailList
-            layout="summary"
+            layout="metrics"
             items={[
               {
                 key: "records",
@@ -99,45 +99,44 @@ export function CapacityPanel({
               },
             ]}
           />
-          <ul className="ui-plain-list">
-            {rows.map((row) => (
-              <RecordRow
-                key={`${row.person_id}:${row.workplace_id}:${row.valid_from}`}
-                title={personNames.get(row.person_id) ?? row.person_id}
-              >
-                <DetailList
-                  layout="summary"
-                  items={[
-                    {
-                      key: "workplace",
-                      label: t("personnel.employments.workplace"),
-                      value: workplaceNames.get(row.workplace_id) ?? row.workplace_id,
-                    },
-                    {
-                      key: "periods",
-                      label: t("personnel.employments.teachingPeriods"),
-                      value: String(row.teaching_periods),
-                    },
-                    {
-                      key: "validity",
-                      label: t("admin.period"),
-                      value: (
-                        <>
-                          <DateText value={row.valid_from} />
-                          {" – "}
-                          {row.valid_to ? (
-                            <DateText value={row.valid_to} />
-                          ) : (
-                            t("personnel.employments.openEnded")
-                          )}
-                        </>
-                      ),
-                    },
-                  ]}
-                />
-              </RecordRow>
-            ))}
-          </ul>
+          <DataTable
+            label={t("personnel.capacity.title")}
+            rows={rows}
+            getKey={(row) => `${row.person_id}:${row.workplace_id}:${row.valid_from}`}
+            columns={[
+              {
+                key: "person",
+                label: t("admin.person"),
+                render: (row) => personNames.get(row.person_id) ?? row.person_id,
+              },
+              {
+                key: "workplace",
+                label: t("personnel.employments.workplace"),
+                render: (row) => workplaceNames.get(row.workplace_id) ?? row.workplace_id,
+              },
+              {
+                key: "periods",
+                label: t("personnel.employments.teachingPeriods"),
+                numeric: true,
+                render: (row) => String(row.teaching_periods),
+              },
+              {
+                key: "validity",
+                label: t("admin.period"),
+                render: (row) => (
+                  <>
+                    <DateText value={row.valid_from} />
+                    {" – "}
+                    {row.valid_to ? (
+                      <DateText value={row.valid_to} />
+                    ) : (
+                      t("personnel.employments.openEnded")
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
         </>
       )}
     </Panel>

@@ -1,8 +1,8 @@
 import { zWorkplaceCreate } from "@bod/api-client/zod.gen";
 import {
-  Button,
   CommandForm,
-  DetailList,
+  CreateButton,
+  DataTable,
   EmptyState,
   ErrorState,
   FormGrid,
@@ -11,7 +11,6 @@ import {
   Panel,
   PanelHeader,
   PanelToolbar,
-  RecordRow,
   toast,
   usePermissions,
   useTranslation,
@@ -36,15 +35,10 @@ export function WorkplacesPanel({ institutionId }: { institutionId: string }) {
         description={t("personnel.workplaces.hint")}
       />
       {canWrite && (
-        <PanelToolbar
-          align="end"
-          actions={
-            <Button disabled={!institutionId} onClick={() => setCreating(true)}>
-              {t("personnel.workplaces.add")}
-            </Button>
-          }
-        >
-          {null}
+        <PanelToolbar>
+          <CreateButton disabled={!institutionId} onClick={() => setCreating(true)}>
+            {t("personnel.workplaces.add")}
+          </CreateButton>
         </PanelToolbar>
       )}
       {!institutionId ? (
@@ -58,22 +52,23 @@ export function WorkplacesPanel({ institutionId }: { institutionId: string }) {
       ) : !query.data.length ? (
         <EmptyState title={t("personnel.workplaces.empty")} />
       ) : (
-        <ul className="ui-plain-list">
-          {query.data.map((workplace) => (
-            <RecordRow key={workplace.id} title={workplace.name}>
-              <DetailList
-                layout="summary"
-                items={[
-                  {
-                    key: "code",
-                    label: t("personnel.workplaces.code"),
-                    value: workplace.code,
-                  },
-                ]}
-              />
-            </RecordRow>
-          ))}
-        </ul>
+        <DataTable
+          label={t("personnel.workplaces.title")}
+          rows={query.data}
+          getKey={(row) => row.id}
+          columns={[
+            {
+              key: "name",
+              label: t("personnel.workplaces.name"),
+              render: (row) => row.name,
+            },
+            {
+              key: "code",
+              label: t("personnel.workplaces.code"),
+              render: (row) => row.code,
+            },
+          ]}
+        />
       )}
       {creating && institutionId && (
         <WorkplaceForm institutionId={institutionId} onClose={() => setCreating(false)} />

@@ -13,18 +13,18 @@ import {
   addDays,
   Badge,
   Button,
+  DataTable,
   DatePicker,
   DateRangePicker,
   DateText,
   DetailList,
   DetailSection,
   Dialog,
-  DialogActions,
   dateLabel,
   downloadText,
   EmptyState,
   ErrorState,
-  Inline,
+  FormActions,
   InlineNotice,
   LoadingState,
   Panel,
@@ -121,7 +121,7 @@ export function PersonnelSummaryPanel({
         <PanelToolbar
           align="end"
           actions={
-            <Inline>
+            <>
               {canRead && summaryQuery.data && (
                 <Button variant="secondary" onClick={() => setComparingSummary(true)}>
                   {t("personnel.summary.compareAction")}
@@ -139,7 +139,7 @@ export function PersonnelSummaryPanel({
                   {t("personnel.summary.exportPrepare")}
                 </Button>
               )}
-            </Inline>
+            </>
           }
         >
           <DatePicker
@@ -231,19 +231,52 @@ export function PersonnelSummaryPanel({
             <DetailSection
               title={t("personnel.period.segments", { count: periodQuery.data.periods.length })}
             >
-              <ul className="ui-plain-list">
-                {periodQuery.data.periods.map((segment) => (
-                  <RecordRow
-                    key={`${segment.valid_from}:${segment.valid_to}`}
-                    title={t("personnel.period.interval", {
-                      from: dateLabel(segment.valid_from),
-                      to: dateLabel(addDays(segment.valid_to, -1)),
-                    })}
-                  >
-                    <TotalsDetail totals={segment.organization} />
-                  </RecordRow>
-                ))}
-              </ul>
+              <DataTable
+                label={t("personnel.period.title")}
+                rows={periodQuery.data.periods}
+                getKey={(segment) => `${segment.valid_from}:${segment.valid_to}`}
+                columns={[
+                  {
+                    key: "interval",
+                    label: t("admin.period"),
+                    render: (segment) =>
+                      t("personnel.period.interval", {
+                        from: dateLabel(segment.valid_from),
+                        to: dateLabel(addDays(segment.valid_to, -1)),
+                      }),
+                  },
+                  {
+                    key: "people",
+                    label: t("personnel.summary.people"),
+                    numeric: true,
+                    render: (segment) => String(segment.organization.people),
+                  },
+                  {
+                    key: "relationships",
+                    label: t("personnel.summary.relationships"),
+                    numeric: true,
+                    render: (segment) => String(segment.organization.relationships),
+                  },
+                  {
+                    key: "fte",
+                    label: t("personnel.summary.fte"),
+                    numeric: true,
+                    render: (segment) => String(segment.organization.amounts.fte ?? "0"),
+                  },
+                  {
+                    key: "hours",
+                    label: t("personnel.summary.hoursPerWeek"),
+                    numeric: true,
+                    render: (segment) => String(segment.organization.amounts.hours_per_week ?? "0"),
+                  },
+                  {
+                    key: "periods",
+                    label: t("personnel.summary.teachingPeriods"),
+                    numeric: true,
+                    render: (segment) => String(segment.organization.teaching_periods),
+                  },
+                ]}
+              />
             </DetailSection>
           )}
         </Panel>
@@ -271,11 +304,11 @@ export function PersonnelSummaryPanel({
   );
 }
 
-function TotalsDetail({ totals }: { totals: TotalsOutput }) {
+function TotalsMetrics({ totals }: { totals: TotalsOutput }) {
   const { t } = useTranslation("school");
   return (
     <DetailList
-      layout="summary"
+      layout="metrics"
       items={[
         { key: "people", label: t("personnel.summary.people"), value: String(totals.people) },
         {
@@ -311,26 +344,61 @@ function SummaryDetails({
   workplaceNames: Map<string, string>;
 }) {
   const { t } = useTranslation("school");
-  const sites = Object.entries(summary.workplaces);
+  const sites = Object.entries(summary.workplaces).map(([id, totals]) => ({ id, totals }));
   return (
     <>
       <SupportingText>
         {t("personnel.summary.revision")}: {summary.revision.slice(0, 12)}
       </SupportingText>
       <DetailSection title={t("personnel.summary.organization")}>
-        <TotalsDetail totals={summary.organization} />
+        <TotalsMetrics totals={summary.organization} />
       </DetailSection>
       <DetailSection title={t("personnel.summary.workplaces")}>
         {!sites.length ? (
           <EmptyState title={t("personnel.summary.noWorkplaces")} />
         ) : (
-          <ul className="ui-plain-list">
-            {sites.map(([workplaceId, totals]) => (
-              <RecordRow key={workplaceId} title={workplaceNames.get(workplaceId) ?? workplaceId}>
-                <TotalsDetail totals={totals} />
-              </RecordRow>
-            ))}
-          </ul>
+          <DataTable
+            label={t("personnel.summary.workplaces")}
+            rows={sites}
+            getKey={(site) => site.id}
+            columns={[
+              {
+                key: "workplace",
+                label: t("personnel.employments.workplace"),
+                render: (site) => workplaceNames.get(site.id) ?? site.id,
+              },
+              {
+                key: "people",
+                label: t("personnel.summary.people"),
+                numeric: true,
+                render: (site) => String(site.totals.people),
+              },
+              {
+                key: "relationships",
+                label: t("personnel.summary.relationships"),
+                numeric: true,
+                render: (site) => String(site.totals.relationships),
+              },
+              {
+                key: "fte",
+                label: t("personnel.summary.fte"),
+                numeric: true,
+                render: (site) => String(site.totals.amounts.fte ?? "0"),
+              },
+              {
+                key: "hours",
+                label: t("personnel.summary.hoursPerWeek"),
+                numeric: true,
+                render: (site) => String(site.totals.amounts.hours_per_week ?? "0"),
+              },
+              {
+                key: "periods",
+                label: t("personnel.summary.teachingPeriods"),
+                numeric: true,
+                render: (site) => String(site.totals.teaching_periods),
+              },
+            ]}
+          />
         )}
       </DetailSection>
     </>
@@ -347,6 +415,7 @@ function CompareSummaryDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation("school");
+  const { t: core } = useTranslation();
   const [payloadText, setPayloadText] = useState(() =>
     JSON.stringify({ organization: summary.organization, workplaces: summary.workplaces }, null, 2),
   );
@@ -465,14 +534,13 @@ function CompareSummaryDialog({
             )}
           </Stack>
         )}
-        <DialogActions>
-          <Button variant="secondary" onClick={onClose}>
-            {t("admin.back")}
-          </Button>
-          <Button disabled={mutation.isPending} onClick={runComparison}>
-            {t("personnel.summary.compareRun")}
-          </Button>
-        </DialogActions>
+        <FormActions
+          onCancel={onClose}
+          cancelLabel={core("common.close")}
+          submitLabel={t("personnel.summary.compareRun")}
+          onSubmit={runComparison}
+          pending={mutation.isPending}
+        />
       </Stack>
     </Dialog>
   );
@@ -494,6 +562,7 @@ function ComparePeriodDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation("school");
+  const { t: core } = useTranslation();
   const [payloadText, setPayloadText] = useState(() => JSON.stringify(initialPeriods, null, 2));
   const [parseError, setParseError] = useState<string | null>(null);
   const [result, setResult] = useState<PeriodComparison | null>(null);
@@ -570,46 +639,35 @@ function ComparePeriodDialog({
                         )}
                       </Badge>
                     }
-                  >
-                    <DetailList
-                      layout="summary"
-                      items={[
-                        {
-                          key: "interval",
-                          label: t("admin.period"),
-                          value: (
-                            <>
-                              <DateText value={diff.valid_from} />
-                              {" – "}
-                              <DateText value={addDays(diff.valid_to, -1)} />
-                            </>
-                          ),
-                        },
-                        ...(diff.differences?.organization_fields.length
-                          ? [
-                              {
-                                key: "org",
-                                label: t("personnel.summary.orgDiff"),
-                                value: diff.differences.organization_fields.join(", "),
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                  </RecordRow>
+                    metadata={
+                      <>
+                        <span>
+                          <DateText value={diff.valid_from} />
+                          {" – "}
+                          <DateText value={addDays(diff.valid_to, -1)} />
+                        </span>
+                        {diff.differences?.organization_fields.length ? (
+                          <span>
+                            {t("personnel.summary.orgDiffValue", {
+                              fields: diff.differences.organization_fields.join(", "),
+                            })}
+                          </span>
+                        ) : null}
+                      </>
+                    }
+                  />
                 ))}
               </ul>
             )}
           </Stack>
         )}
-        <DialogActions>
-          <Button variant="secondary" onClick={onClose}>
-            {t("admin.back")}
-          </Button>
-          <Button disabled={mutation.isPending} onClick={runComparison}>
-            {t("personnel.summary.compareRun")}
-          </Button>
-        </DialogActions>
+        <FormActions
+          onCancel={onClose}
+          cancelLabel={core("common.close")}
+          submitLabel={t("personnel.summary.compareRun")}
+          onSubmit={runComparison}
+          pending={mutation.isPending}
+        />
       </Stack>
     </Dialog>
   );

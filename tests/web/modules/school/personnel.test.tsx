@@ -254,7 +254,7 @@ describe("school personnel integration", () => {
     expect(
       await screen.findByText("Porovnávaný souhrn přesně odpovídá evidenci školy."),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Zpět na seznam" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zavřít" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Porovnat období s podkladem" }));
     fireEvent.click(screen.getByRole("button", { name: "Spustit porovnání" }));

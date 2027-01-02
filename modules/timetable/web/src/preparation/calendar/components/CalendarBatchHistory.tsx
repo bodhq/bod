@@ -5,7 +5,6 @@ import {
   Button,
   CommandForm,
   DateText,
-  DetailList,
   DetailSection,
   EmptyState,
   ErrorState,
@@ -66,6 +65,23 @@ export function CalendarBatchHistory({ planId, locked }: { planId: string; locke
                     {t(batch.operation === "applied" ? "batches.applied" : "batches.reverted")}
                   </Badge>
                 }
+                metadata={
+                  <>
+                    <span>
+                      {t("batches.recordedAt")}: <DateText value={batch.recorded_at} includeTime />
+                    </span>
+                    <span>{t("batches.daysCount", { count: batch.days.length })}</span>
+                    <span>
+                      {batch.days.slice(0, 4).map((day, index) => (
+                        <span key={`${day.calendar_date}:${day.status}`}>
+                          {index > 0 && ", "}
+                          <DateText value={day.calendar_date} />
+                        </span>
+                      ))}
+                      {batch.days.length > 4 && ` (+${batch.days.length - 4})`}
+                    </span>
+                  </>
+                }
                 actions={
                   canUndo ? (
                     <Button variant="secondary" onClick={() => setUndoing(batch)}>
@@ -74,33 +90,7 @@ export function CalendarBatchHistory({ planId, locked }: { planId: string; locke
                     </Button>
                   ) : undefined
                 }
-              >
-                <DetailList
-                  layout="summary"
-                  items={[
-                    {
-                      key: "recorded",
-                      label: t("batches.recordedAt"),
-                      value: <DateText value={batch.recorded_at} includeTime />,
-                    },
-                    {
-                      key: "count",
-                      label: t("batches.daysCount", { count: batch.days.length }),
-                      value: (
-                        <>
-                          {batch.days.slice(0, 4).map((day, index) => (
-                            <span key={`${day.calendar_date}:${day.status}`}>
-                              {index > 0 && ", "}
-                              <DateText value={day.calendar_date} />
-                            </span>
-                          ))}
-                          {batch.days.length > 4 && ` (+${batch.days.length - 4})`}
-                        </>
-                      ),
-                    },
-                  ]}
-                />
-              </RecordRow>
+              />
             );
           })}
         </ul>
@@ -184,7 +174,7 @@ function UndoCalendarBatchDialog({
 export function DayDecisionList({ days }: { days: DayDecision[] }) {
   const { t } = useTranslation("timetable");
   return (
-    <ul className="ui-plain-list">
+    <ul className="ui-plain-list ui-stack" data-spacing="related">
       {days.map((day) => (
         <li key={`${day.calendar_date}:${day.status}`} className="month-entry">
           <Badge
