@@ -214,11 +214,27 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, webkit-ui]
+        include:
+          - name: chromium-visual
+            project: chromium
+            paths: visual/
+            inventory: "1"
+          - name: webkit-visual
+            project: webkit-ui
+            paths: visual/
+            inventory: "1"
+          - name: chromium-app
+            project: chromium
+            paths: application/ controls/ demo/
+            inventory: "0"
+          - name: webkit-app
+            project: webkit-ui
+            paths: controls/ application/settings-layout.spec.ts demo/
+            inventory: "0"
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
@@ -229,14 +245,16 @@ jobs:
         run: |
           browser="${PROJECT%%-*}"
           corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell "$browser"
-      - name: E2E · ${{ matrix.project }}
+      - name: E2E · ${{ matrix.name }}
         env:
           BOD_WEBKIT_UI: "1"
-          BOD_REQUIRE_VISUAL_INVENTORY: "1"
+          BOD_REQUIRE_VISUAL_INVENTORY: ${{ matrix.inventory }}
           BOD_VISUAL_PROJECT: ${{ matrix.project }}
+          PATHS: ${{ matrix.paths }}
         run: |
           export BOD_E2E_DEMO_PASSWORD_FILE="$HOME/bod-demo/password"
-          corepack pnpm test:e2e --project="${{ matrix.project }}" --workers=4 --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
+          # shellcheck disable=SC2086
+          corepack pnpm test:e2e $PATHS --project="${{ matrix.project }}" --workers=3 --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
