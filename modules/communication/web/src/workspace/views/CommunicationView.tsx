@@ -257,7 +257,9 @@ function CommunicationWorkspace() {
                 <MessagesSquare aria-hidden="true" size={36} />
                 <h2>{t("chat.startTitle")}</h2>
                 <p>{t("chat.startHint")}</p>
-                <CreateButton onClick={() => create("chat")}>{t("newConversation")}</CreateButton>
+                <CreateButton variant="secondary" onClick={() => create("chat")}>
+                  {t("newConversation")}
+                </CreateButton>
               </section>
             </Panel>
           ) : conversation?.kind === "group" && directory.error ? (

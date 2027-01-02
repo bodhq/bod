@@ -623,7 +623,6 @@ function EditorSession({
                               <Button
                                 variant={!writable && canClone ? "secondary" : "primary"}
                                 onClick={onReview}
-                                aria-label={t("studio.review")}
                                 title={t("studio.review")}
                               >
                                 <span className="planner-tool-label">{t("studio.review")}</span>

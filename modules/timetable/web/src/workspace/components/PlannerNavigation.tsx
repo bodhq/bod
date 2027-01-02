@@ -54,7 +54,7 @@ export function PlannerNavigation({
           className="planner-context-switch"
           size="default"
           menuChevron={!open && !compact}
-          aria-label={[action, ...(!open ? labels.map(([, label]) => label) : [])].join(" · ")}
+          aria-label={[action, ...(!open ? labels.map(([, label]) => label) : [])].join(" ")}
           aria-controls="planner-context-selectors"
           aria-expanded={open}
           onClick={() => setOpen(!open)}

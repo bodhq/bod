@@ -99,6 +99,7 @@ const PasswordControl = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInp
           aria-controls={props.id}
           aria-label={label}
           title={label}
+          tooltipSide="bottom"
           disabled={props.disabled}
           onBlur={hideOnExit}
           onMouseDown={(event) => {

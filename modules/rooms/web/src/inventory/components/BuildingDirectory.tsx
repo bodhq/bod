@@ -214,9 +214,6 @@ export function BuildingDirectory() {
                               aria-description={t("room.capacity", {
                                 count: Number(room.capacity),
                               })}
-                              aria-label={t("directory.open", {
-                                room: [room.code, room.name].filter(Boolean).join(", "),
-                              })}
                               onClick={() =>
                                 setEvidence("rooms", {
                                   roomBuilding: building.id,

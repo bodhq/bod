@@ -22,7 +22,7 @@ export function InboxDay({ day }: { day: string }) {
   const { t } = useTranslation();
   const now = today();
   return (
-    <h2 className="ui-eyebrow">
+    <p className="ui-eyebrow">
       <time dateTime={day}>
         {day === now
           ? t("time.today")
@@ -30,7 +30,7 @@ export function InboxDay({ day }: { day: string }) {
             ? t("notifications.yesterday")
             : dateLabel(day)}
       </time>
-    </h2>
+    </p>
   );
 }
 

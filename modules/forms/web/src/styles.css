@@ -81,7 +81,9 @@
 
   .form-field-copy > svg {
     inline-size: 1em;
-    block-size: 1lh;
+    block-size: 1em;
+    margin-block-start: calc((1lh - 1em) / 2);
+    flex-shrink: 0;
     color: var(--color-text-secondary);
   }
 

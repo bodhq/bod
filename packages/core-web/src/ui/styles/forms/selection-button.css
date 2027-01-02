@@ -168,6 +168,7 @@
   }
 
   /* webkit pri prepnuti sipkou ztraci :focus-visible na nativnim radiu */
+  button.ui-choice:focus-visible,
   .ui-selection:focus-visible > span,
   .ui-choice > input:focus-visible + span,
   :where(:root:not([data-pointer-focus])) .ui-choice > input:focus + span {

@@ -27,7 +27,10 @@ function InboxBell({ className }: { className?: string }) {
     preview: true,
   });
   const { count, summary } = model;
-  const label = count ? `${t("notifications.title")}, ${summary}` : t("notifications.title");
+  const badgeText = count > 99 ? "99+" : String(count);
+  const label = count
+    ? `${t("notifications.title")} ${badgeText} (${summary})`
+    : t("notifications.title");
   return (
     <Popover
       size="detail"

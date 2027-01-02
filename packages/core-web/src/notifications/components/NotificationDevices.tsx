@@ -34,7 +34,7 @@ export function NotificationDevices({ canEdit }: { canEdit: boolean }) {
       ) : devices.isError ? (
         <ErrorState error={devices.error} onRetry={devices.refetch} />
       ) : !devices.data.some((item) => !item.revoked_at) ? (
-        <p className="panel-description">{t("notifications.noDevices")}</p>
+        <p className="field-description">{t("notifications.noDevices")}</p>
       ) : (
         <ul className="ui-plain-list">
           {devices.data

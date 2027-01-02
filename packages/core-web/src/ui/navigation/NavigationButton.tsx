@@ -11,6 +11,7 @@ type NavigationProps = Omit<ComponentPropsWithRef<"button">, "type"> & {
   disclosure?: boolean;
   // jen pro nabidku s aria-expanded, nikoli pro rozbaleni vetve stromu
   menuChevron?: boolean;
+  tooltipSide?: "top" | "right" | "bottom" | "left";
 } & (
     | { size: "default" | "inline"; children: React.ReactNode }
     | { size?: "icon" | "default" | "inline"; "aria-label": string }
@@ -38,12 +39,13 @@ export function NavigationButton({
   size = "icon",
   disclosure,
   menuChevron,
+  tooltipSide,
   children,
   tabIndex = 0,
   ...props
 }: NavigationProps) {
   return (
-    <Tooltip label={title}>
+    <Tooltip label={title} side={tooltipSide}>
       <button
         {...props}
         type="button"

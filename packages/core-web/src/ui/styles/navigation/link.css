@@ -28,4 +28,12 @@
     outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: var(--focus-ring-offset);
   }
+
+  @media (max-width: 767px) {
+    button.ui-link:not(p button.ui-link) {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--bod-layout-touch);
+    }
+  }
 }
