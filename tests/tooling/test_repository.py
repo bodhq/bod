@@ -1,12 +1,15 @@
 """regrese kontrol zdrojoveho stromu"""
 
 import io
+import os
+import subprocess
 import unittest
 from contextlib import chdir, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from scripts.lint.repository import findings, functions, scan
+from scripts.lint.repository import check_repository, findings, functions, scan
 
 
 class RepositoryChecks(unittest.TestCase):
@@ -55,3 +58,32 @@ class RepositoryChecks(unittest.TestCase):
         with TemporaryDirectory() as root, chdir(root), redirect_stdout(io.StringIO()):
             Path("app.py").write_text(source)
             self.assertEqual(scan(["app.py"]), 1)
+
+    def test_force_added_build_output_is_found_even_if_binary(self):
+        with (
+            TemporaryDirectory() as root,
+            chdir(root),
+            redirect_stdout(io.StringIO()) as output,
+            patch.dict(
+                os.environ,
+                {"PATH": os.environ["PATH"], "HOME": root, "GIT_CONFIG_NOSYSTEM": "1"},
+                clear=True,
+            ),
+        ):
+            subprocess.run(["git", "init", "-q"], check=True)
+            Path(".gitignore").write_text(".env.*\n!.env.example\n")
+            Path(".env.example").write_text("DEMO=true\n")
+            Path("web").mkdir()
+            Path("web/.gitignore").write_text("dist/\n")
+            Path("web/dist").mkdir()
+            Path("web/dist/bundle").write_bytes(b"\x00secret")
+            subprocess.run(
+                ["git", "add", ".gitignore", ".env.example", "web/.gitignore"],
+                check=True,
+            )
+            self.assertEqual(check_repository(), 0)
+            subprocess.run(["git", "add", "-f", "web/dist/bundle"], check=True)
+            self.assertEqual(check_repository(), 1)
+            self.assertIn("tracked-ignored-file", output.getvalue())
+            self.assertIn("Nálezy  1", output.getvalue())
+            self.assertNotIn("secret", output.getvalue())

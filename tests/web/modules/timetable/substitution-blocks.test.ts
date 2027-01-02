@@ -12,10 +12,14 @@ import {
 } from "@modules/timetable/substitution/lessons/model";
 import { expect, it } from "vitest";
 
+import { regular } from "./schedule-fixture";
+
 const day = "2026-09-01";
 
 const lesson = (id: string) =>
   ({
+    ...regular,
+    change_type: null,
     scheduled_date: day,
     timetable_entry_id: id,
     lesson_occurrence_id: "occ-" + id,
@@ -24,7 +28,7 @@ const lesson = (id: string) =>
     timetable_version_id: "plan",
     subject_id: "subject",
     group_id: "group",
-    unresolved_reasons: ["teacher_absent"],
+    unresolved_reasons: ["teacher_unavailable"],
   }) as ScheduleLesson;
 
 const a = lesson("one"),

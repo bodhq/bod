@@ -1,12 +1,16 @@
 import type { ReplacementPreview, VersionOverview } from "@bod/api-client";
 
 import "@modules/timetable/i18n";
+import { ReplacePublishedButton } from "@modules/timetable/planning/versions/components/ReplacePublishedDialog";
 import { useReplacement } from "@modules/timetable/planning/versions/hooks/useReplacement";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { lesson } from "../../../../modules/timetable/web/tests/lesson";
+import { mustExist } from "../../must-exist";
+import { render } from "../../render";
+import { draft } from "./version-fixture";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), write: vi.fn(), confirm: vi.fn() }));
 vi.mock("@bod/api-client/sdk.gen", async (original) => ({
@@ -57,6 +61,7 @@ const transfer = {
   timetable_entry_id: target.timetable_entry_id,
   scheduled_date: target.scheduled_date,
 };
+
 function response(overrides: Partial<ReplacementPreview> = {}) {
   return {
     response: new Response(),
@@ -78,6 +83,7 @@ function response(overrides: Partial<ReplacementPreview> = {}) {
     },
   };
 }
+
 function open() {
   const client = new QueryClient();
   const close = vi.fn();
@@ -88,6 +94,7 @@ function open() {
   });
   return { result, close };
 }
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -106,6 +113,20 @@ it.each([
   ],
   ["missing history", { occurrence_transfers: [], transferred_lessons: [] }],
   ["missing target", { replacement_lessons: [] }],
+  [
+    "a room conflict",
+    {
+      publication_issues: [
+        {
+          code: "RESOURCE_CONFLICT",
+          message: "Kontrola",
+          reason: "room_collision",
+          context: { resource: "timetable_entries", timetable_version_id: "next" },
+        },
+      ],
+    },
+  ],
+  ["a blocking reason", { confirmation_reasons: ["history_requires_mapping"] }],
   ["wrong date", { occurrence_transfers: [{ ...transfer, scheduled_date: "2026-09-08" }] }],
   ["duplicate transfer", { occurrence_transfers: [transfer, transfer] }],
 ] satisfies [
@@ -186,7 +207,7 @@ it("keeps changes local until the new date has been reviewed and the transfer ac
     scheduled_date: later.scheduled_date,
     timetable_entry_id: later.timetable_entry_id,
   };
-  expect(api.post.mock.calls[0][0].body).toEqual({
+  expect(mustExist(api.post.mock.calls[0])[0].body).toEqual({
     original_version_id: "old",
     mappings: [mapping],
     retire_occurrence_ids: [],
@@ -205,7 +226,7 @@ it("keeps changes local until the new date has been reviewed and the transfer ac
   act(() => result.current.setAcknowledged("p2"));
   act(() => result.current.submit());
   await waitFor(() => expect(api.write).toHaveBeenCalledTimes(1));
-  expect(api.write.mock.calls[0][2].body).toMatchObject({
+  expect(mustExist(api.write.mock.calls[0])[2].body).toMatchObject({
     mappings: [mapping],
     expected_preview_revision: "p2",
   });
@@ -229,7 +250,7 @@ it("requires consent before discarding a retired occurrence and changing the pub
   await waitFor(() => expect(result.current.preview.data?.preview_revision).toBe("retire"));
   expect(result.current.page[0]?.value).toBe("retire");
   expect(result.current.outcomes).toBeNull();
-  expect(api.post.mock.calls[0][0].body.retire_occurrence_ids).toEqual(["lesson"]);
+  expect(mustExist(api.post.mock.calls[0])[0].body.retire_occurrence_ids).toEqual(["lesson"]);
   act(() => {
     result.current.setAcknowledged("retire");
     result.current.setOffset(10);
@@ -237,7 +258,7 @@ it("requires consent before discarding a retired occurrence and changing the pub
   act(() => result.current.setOriginal("second"));
   expect(result.current.original?.id).toBe("old");
   expect(result.current.dirty).toBe(true);
-  act(() => api.confirm.mock.calls[0][0].onConfirm());
+  act(() => mustExist(api.confirm.mock.calls[0])[0].onConfirm());
   await waitFor(() => expect(result.current.preview.data?.original.id).toBe("second"));
   expect(result.current.acknowledged).toBe("");
   expect(result.current.offset).toBe(0);
@@ -257,4 +278,39 @@ it("blocks a different target even when the response is internally consistent", 
   act(() => result.current.submit());
   await waitFor(() => expect(result.current.save.isError).toBe(true));
   expect(api.write).not.toHaveBeenCalled();
+});
+
+it("only submits the displayed replacement after explicit review", async () => {
+  const source = draft();
+  api.get.mockResolvedValue({
+    ...response(),
+    data: {
+      ...response().data,
+      affected_from: "2026-09-01",
+      affected_to: "2027-02-01",
+      original: { id: "old", name: "Starý" },
+      replacement: { ...overview.version, name: "Nový" },
+    },
+  });
+  api.write.mockResolvedValue({});
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReplacePublishedButton
+        overview={{ ...source, version: { ...source.version, id: "next" } }}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByText("Náhled nahrazení"));
+  const consent = await screen.findByRole("checkbox", { name: /Zkontroloval/ });
+  const button = screen.getByRole("button", { name: "Potvrdit nahrazení" });
+  expect(button).toBeDisabled();
+  fireEvent.click(consent);
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+  await waitFor(() => expect(api.write).toHaveBeenCalledTimes(1));
+  expect(mustExist(api.write.mock.calls[0])[2].body).toMatchObject({
+    original_version_id: "old",
+    expected_preview_revision: "p1",
+    expected_revision: "r1",
+  });
 });

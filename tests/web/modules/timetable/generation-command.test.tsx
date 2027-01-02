@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { mustExist } from "../../must-exist";
+
 const api = vi.hoisted(() => ({
   runs: vi.fn(),
   run: vi.fn(),
@@ -77,6 +79,7 @@ const blocks = {
     ["outside", "english"],
   ].map(([block_id, teaching_assignment_id]) => ({ block_id, teaching_assignment_id })),
 };
+
 function studio() {
   const model = {
     selected: assignments[0],
@@ -117,6 +120,7 @@ function studio() {
     ),
   }).result;
 }
+
 it("includes linked workloads transitively without adding a block from another week", async () => {
   const result = studio();
   await waitFor(() => expect(result.current.valid).toBe(true));
@@ -135,7 +139,7 @@ it("includes linked workloads transitively without adding a block from another w
   await waitFor(() => expect(result.current.start.isError).toBe(true));
   act(() => result.current.start.mutate());
   await waitFor(() => expect(result.current.runId).toBe("run"));
-  expect(api.generate.mock.calls[0][0]).toEqual({
+  expect(mustExist(api.generate.mock.calls[0])[0]).toEqual({
     path: { version_id: "draft" },
     body: {
       mode: "fill",
@@ -200,7 +204,7 @@ it("binds confirmation to the reviewed run even if two proposals have identical 
   expect(api.acceptRun).not.toHaveBeenCalled();
   api.acceptRun.mockResolvedValue({ revision: "new" });
   await act(async () => {
-    await confirm.mock.calls[0][0].onConfirm();
+    await mustExist(confirm.mock.calls[0])[0].onConfirm();
   });
   expect(api.acceptRun).toHaveBeenCalledExactlyOnceWith({
     path: { run_id: "run" },

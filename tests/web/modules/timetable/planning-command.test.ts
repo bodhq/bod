@@ -5,6 +5,8 @@ import { usePlanningCommand } from "@modules/timetable/workspace/hooks/usePlanni
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { mustExist } from "../../must-exist";
+
 afterEach(cleanup);
 
 it("shares an in-flight confirmation and preserves its identity after a lost response", async () => {
@@ -17,7 +19,7 @@ it("shares an in-flight confirmation and preserves its identity after a lost res
   const responses = await Promise.allSettled([apply(), apply()]);
   expect(send).toHaveBeenCalledTimes(1);
   expect(responses.map((r) => r.status)).toEqual(["rejected", "rejected"]);
-  const id = send.mock.calls[0][0].command_id;
+  const id = mustExist(send.mock.calls[0])[0].command_id;
   expect(await apply()).toBe(id);
   expect(await apply("r2")).not.toBe(id);
   expect(await apply("r1", "B")).not.toBe(id);
@@ -46,7 +48,7 @@ it("isolates pending writes across sessions", async () => {
     useAuthStore.setState({ sessionVersion: sessionVersion + 1 });
     const current = result.current("save", "r1", {}, send);
     await expect(previous).rejects.toThrow();
-    expect(await current).not.toBe(send.mock.calls[0][0].command_id);
+    expect(await current).not.toBe(mustExist(send.mock.calls[0])[0].command_id);
   } finally {
     useAuthStore.setState({ sessionVersion });
   }

@@ -21,6 +21,8 @@ export function record(id: string, fields: Partial<AttendanceView> = {}): Attend
     recorded_by: "teacher",
     excused_by: null,
     excused_at: null,
+    unexcused_at: null,
+    unexcused_by: null,
     recorded_at: "2026-11-17T08:00:00Z",
     updated_at: "2026-11-17T08:00:00Z",
     ...fields,

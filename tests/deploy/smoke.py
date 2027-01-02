@@ -30,6 +30,21 @@ def free_port():
         return sock.getsockname()[1]
 
 
+def assert_project_stopped(project: str) -> None:
+    running = subprocess.check_output(
+        [
+            "docker",
+            "ps",
+            "--filter",
+            f"label=com.docker.compose.project={project}",
+            "--format",
+            "{{.Names}}",
+        ],
+        text=True,
+    )
+    assert not running.strip(), f"Services left running after restore: {running}"
+
+
 def main(bundle=None, modules="all"):
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="bod-production-") as temporary:
@@ -93,6 +108,21 @@ def main(bundle=None, modules="all"):
             jar.clear()
             request("/api/v1/auth/login", {"username": "root", "password": value})
             assert any(cookie.secure for cookie in jar)
+
+        def schema(names):
+            result = school.compose(
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-",
+                *names,
+                input=Path(__file__).with_name("check_schema.py").read_bytes(),
+                stdout=subprocess.PIPE,
+            )
+            revisions = json.loads(result.stdout)
+            print("Verified migrations", revisions)
+            return revisions
 
         def media(value=None):
             script = (
@@ -192,26 +222,35 @@ def main(bundle=None, modules="all"):
             original_media = b"school-media\x00\n"
             media(original_media)
             selected = []
+            revisions = schema(selected)
+            rollback = None
+            snapshots = set((root / "backups").glob("*/.complete"))
             initial_image = bod.read_env(school.images)["API_IMAGE"]
             for identifier in release.selection(modules):
                 selected.append(identifier)
                 updated = release.prepare(root, selected, offline=bundle)
-                school.activate(release, updated, updating=True, offline=bool(bundle))
+                changed = school.activate(
+                    release, updated, updating=True, offline=bool(bundle)
+                )
+                assert changed
+                current = set((root / "backups").glob("*/.complete"))
+                (created,) = current - snapshots
+                rollback = created.parent, revisions
+                revisions = schema(selected)
+                snapshots = current
                 assert (
                     json.loads(request("/api/v1/system/modules"))["modules"] == selected
                 )
                 assert bod.read_env(school.images)["API_IMAGE"] == initial_image
                 login(current_password)
-            if selected:
-                assert list((root / "backups").glob("*/.complete"))
-            before = set((root / "backups").glob("*/.complete"))
-            school.activate(
+            changed = school.activate(
                 release,
                 updated if selected else runtime,
                 updating=True,
                 offline=bool(bundle),
             )
-            assert set((root / "backups").glob("*/.complete")) == before
+            assert not changed
+            assert set((root / "backups").glob("*/.complete")) == snapshots
             assert json.loads(request("/health"))["status"] == "ok"
             # stejny zdroj obrazu musi vydrzet az do obnovy medii
             backup = school.backup(root / "backup", offline=bool(bundle))
@@ -233,7 +272,28 @@ def main(bundle=None, modules="all"):
             login(current_password)
             request("/app")
             assert media() == hashlib.sha256(original_media).hexdigest()
-            assert bod.read_env(school.config)["BOD_PROJECT"] != prefix
+            recovered = bod.read_env(school.config)["BOD_PROJECT"]
+            assert recovered != prefix
+            assert_project_stopped(prefix)
+            assert json.loads(request("/api/v1/system/modules"))["modules"] == selected
+            assert schema(selected) == revisions
+            if rollback:
+                # Ověříme i automatickou zálohu před poslední změnou.
+                snapshot, previous_revisions = rollback
+                bod.Backup(snapshot).validate(max_age_hours=1)
+                media(b"after-recovery")
+                school.restore(snapshot, bundle=bundle)
+                assert_project_stopped(recovered)
+                assert bod.read_env(school.config)["BOD_PROJECT"] not in (
+                    prefix,
+                    recovered,
+                )
+                login(current_password)
+                active = json.loads(request("/api/v1/system/modules"))["modules"]
+                assert active == selected[:-1]
+                assert schema(active) == previous_revisions
+                assert media() == hashlib.sha256(original_media).hexdigest()
+                print("Verified rollback to the previous module selection.")
             passed = True
             print(
                 "Production smoke passed: HTTPS, assets, secure login, "

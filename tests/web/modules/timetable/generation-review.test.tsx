@@ -37,6 +37,7 @@ const first = {
 };
 const second = { ...first, id: "b", time_slot_id: "two", room_id: "102", room_code: "D102" };
 const moved = { ...first, id: "moved", day_of_week: 6, room_id: "201", room_code: "K201" };
+
 function preview() {
   const common = {
     version: { id: "draft" },
@@ -162,6 +163,7 @@ function load(data: GenerationPreview) {
     ),
   }).result;
 }
+
 it.each([
   "run",
   "before",

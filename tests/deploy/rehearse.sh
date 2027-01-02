@@ -36,9 +36,11 @@ stage() {
   docker run -d --name bod-registry -p 127.0.0.1:5000:5000 registry:2
   curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5000/v2/
   # pojmenovany vystup umozni BuildKit zapsat predmet dokladu o puvodu
-  docker buildx build --tag "$registry/api:$(cat deploy/VERSION)-$ARCH" --provenance=mode=min --platform "linux/$ARCH" -f apps/api/Dockerfile \
+  docker buildx build --tag "$registry/api:$(cat deploy/VERSION)-$ARCH" --provenance=mode=max --sbom=true --platform "linux/$ARCH" -f apps/api/Dockerfile \
     --output type=oci,dest=dist/api.tar --metadata-file dist/image.json .
   jq -er '."containerimage.digest"' dist/image.json > dist/api.digest
+  python3 -m scripts.release.verify_image dist/api.tar "$(cat dist/api.digest)" "$ARCH" \
+    --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --revision "$GITHUB_SHA"
   oras manifest fetch --oci-layout "dist/api.tar@$(cat dist/api.digest)" >/dev/null
   for name in core-web school rooms; do
     scripts/run python3 -m scripts.packages build "$name" --arch "$ARCH"
@@ -154,7 +156,9 @@ check_data() {
 
 interrupt_update() {
   # pozastavime pouze posledni prikaz Compose v kontejneru zkouseneho spravce
-  local pid result=0 snapshot
+  local pid result=0 snapshot previous running
+  previous=$(sed -n 's/^BOD_PROJECT=//p' "$school/config.env")
+  [[ $previous == bod-* ]]
   mkdir "$data/control"
   cat > "$data/control/docker" <<'SH'
 #!/bin/sh
@@ -194,6 +198,11 @@ SH
   jq -e --arg snapshot "$snapshot" '.status == "error" and
     .error.code == "invalid_request" and (.error.recovery_command | endswith($snapshot))' "$data/blocked.json"
   manager restore "$snapshot" --bundle "$data/old" --yes
+  running=$(docker ps --filter "label=com.docker.compose.project=$previous" --format '{{.Names}}')
+  if [[ -n $running ]]; then
+    printf 'Po obnově stále běží služby původního projektu: %s\n' "$running" >&2
+    return 1
+  fi
   test ! -e "$school/.pending-update"
   cmp "$snapshot/release.json" "$school/release.json"
   check_school "$data/old"

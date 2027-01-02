@@ -12,6 +12,7 @@ vi.mock("@application/module-diagnostics", () => ({ warnModule: vi.fn() }));
 function entry(id: string, requires: string[] = []) {
   return { id, version: "2", title: id, requires, entry: `/${id}`, roles: {}, role_contexts: {} };
 }
+
 const catalog = {
   core_version: version,
   modules: [
@@ -21,6 +22,7 @@ const catalog = {
     entry("other"),
   ],
 };
+
 function remote(id: string, stage: string) {
   const definition = {
     id,
@@ -34,6 +36,7 @@ function remote(id: string, stage: string) {
   if (stage === "definition") return { definition };
   return { default: { ...definition, pages: [{ path: "/", component: () => null }] } };
 }
+
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();

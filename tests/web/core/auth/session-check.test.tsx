@@ -31,11 +31,13 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.useRealTimers();
 });
+
 async function advance(ms = 0) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
 }
+
 async function mount() {
   const hook = renderHook(
     () => {
@@ -53,6 +55,7 @@ async function mount() {
   client.setQueryData(["restricted"], "draft");
   return hook;
 }
+
 it.each([
   ["permission withdrawal", { ...user, permissions: [] }],
   ["mandatory password change", { ...user, must_change_password: true }],

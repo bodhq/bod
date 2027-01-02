@@ -188,17 +188,21 @@ test("room booking checks the finder interval before accepting a reservation", a
     }),
   );
   let verified = false;
-  await page.route("**/api/v1/reservations/resources/*/availability?*", (route) =>
-    route.fulfill({
+  await page.route("**/api/v1/reservations/resources/*/availability?*", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill({
       json: {
+        resource_id: resource,
+        starts_at: params.get("starts_at"),
+        ends_at: params.get("ends_at"),
         available: true,
         verified,
         reasons: [],
         requested_quantity: 1,
         available_quantity: 1,
       },
-    }),
-  );
+    });
+  });
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/app/rooms?evidence=rooms");
   await page.getByRole("button", { name: "Najít volnou učebnu" }).click({ timeout: 18000 });

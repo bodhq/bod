@@ -2,6 +2,7 @@ import type { User } from "@core/auth/api";
 import type { HostExtensions } from "@core/modules/extension-types";
 import type { ReactNode } from "react";
 
+import { zUserPatch } from "@bod/api-client/zod.gen";
 import { AccountsPanel } from "@core/access/components/AccountsPanel";
 import { AuditPanel } from "@core/access/components/AuditPanel";
 import { useAccessManagement } from "@core/access/hooks/useAccessManagement";
@@ -326,6 +327,17 @@ it("edits account fields through the original PATCH and exposes authorized photo
   render(<Accounts />, { wrapper });
   fireEvent.click(await screen.findByRole("button", { name: "Upravit profil" }));
   const dialog = screen.getByRole("dialog", { name: "Upravit účet: Jan Novák" });
+  const profile = zUserPatch.def.right.shape;
+  for (const [label, field] of [
+    ["Jméno", profile.first_name],
+    ["Příjmení", profile.last_name],
+    ["Zobrazované jméno", profile.display_name],
+  ] as const) {
+    expect(within(dialog).getByLabelText(label)).toHaveAttribute(
+      "maxlength",
+      String(field.unwrap().unwrap().maxLength),
+    );
+  }
   fireEvent.change(within(dialog).getByLabelText("Jméno"), { target: { value: "Pavel" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Odstranit fotografii" }));
   await waitFor(() =>

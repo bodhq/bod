@@ -44,7 +44,11 @@ it("renders publisher text without mounting a remote and removes revoked rows", 
   const view = render(<ModuleLibrary />);
   expect(screen.getByText(label)).toBeTruthy();
   expect(screen.getByText("1.2.0")).toBeTruthy();
-  expect(view.container.querySelector("script,iframe,a")).toBeNull();
+  expect(view.container.querySelector("script,iframe")).toBeNull();
+  const registry = screen.getByRole("link", { name: "Otevřít registr modulů" });
+  expect([...view.container.querySelectorAll("a")]).toEqual([registry]);
+  expect(registry).toHaveAttribute("href", "https://registry.bodhq.cz/");
+  expect(registry).toHaveAttribute("rel", "noopener noreferrer");
   data.rows = [];
   view.rerender(<ModuleLibrary />);
   expect(screen.queryByText(label)).toBeNull();

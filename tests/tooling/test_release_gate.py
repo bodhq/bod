@@ -196,6 +196,48 @@ class PublicationTests(unittest.TestCase):
             packages.publish("core-web", self.registry, "any")
             self.assertTrue((self.dist / "metadata/core-web.json").exists())
 
+    def test_retry_only_records_the_manifest_verified_by_digest(self):
+        target = self.dist / "packages/core-web/any"
+        target.mkdir(parents=True)
+        payload = target / "web.tar.gz"
+        payload.write_bytes(b"web")
+        layer = {
+            "annotations": {"org.opencontainers.image.title": payload.name},
+            "digest": "sha256:" + packages.checksum(payload),
+        }
+        self.resolve.return_value = self.index
+        with patch.object(packages, "metadata", return_value="1.0.0"):
+            for actual in (None, {"layers": [{**layer, "digest": self.arm}]}):
+                self.fetch.side_effect = [{"layers": [layer]}, actual]
+                with (
+                    self.subTest(actual=actual),
+                    self.assertRaises(packages.OperationError),
+                ):
+                    packages.publish("core-web", self.registry, "any")
+                self.fetch.assert_called_with(f"{self.registry}/web@{self.index}")
+                self.assertFalse((self.dist / "metadata/core-web.json").exists())
+
+    def test_new_and_existing_index_must_contain_both_pinned_packages(self):
+        prefix = f"{self.registry}/web@"
+        for arch, digest in (("amd64", self.amd), ("arm64", self.arm)):
+            (self.dist / "metadata" / f"school-{arch}.json").write_text(
+                json.dumps({"version": "1.0.0", "artifact": prefix + digest})
+            )
+        self.resolve.return_value = self.index
+        members = [{"digest": self.arm}, {"digest": self.amd}]
+        with patch.object(packages, "metadata", return_value="1.0.0"):
+            for existing in (None, {"manifests": members}):
+                self.fetch.side_effect = [existing, {"manifests": members[:1]}]
+                with (
+                    self.subTest(existing=existing),
+                    self.assertRaises(packages.OperationError),
+                ):
+                    packages.combine("school", self.registry)
+                self.fetch.assert_called_with(prefix + self.index)
+            self.fetch.side_effect = [None, {"manifests": members}]
+            result = packages.combine("school", self.registry)
+            self.assertEqual(result["artifact"], prefix + self.index)
+
     def test_module_index_rejects_malformed_artifacts_and_duplicate_members(self):
         prefix = f"{self.registry}/web@"
         for arch, digest in (("amd64", self.amd), ("arm64", self.arm)):

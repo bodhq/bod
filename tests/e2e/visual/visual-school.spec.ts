@@ -109,6 +109,10 @@ for (const width of [320, 400, 1280]) {
         await expect(board).toHaveAttribute("data-view", view);
         await expect(board.locator(view === "day" ? ".timetable-agenda" : "thead")).toBeVisible();
         const key = `${view} ${theme}`;
+        // Keep the viewport origin stable after Playwright scrolls the mode switch into view.
+        await panel.evaluate((element) =>
+          element.scrollIntoView({ block: "start", behavior: "instant" }),
+        );
         const image = await capture(panel, theme);
         const first = snapshots.get(key);
         if (first) await compare(page, first, image, key);

@@ -42,7 +42,8 @@ class ApiPartition(unittest.TestCase):
     def test_combines_hit_lines_and_requires_both_reports(self):
         with TemporaryDirectory() as work:
             folder = Path(work).resolve()
-            source = folder / "example.py"
+            source = folder / "apps/api/server/example.py"
+            source.parent.mkdir(parents=True)
             source.write_text("x = 1\ny = 2\nz = 3\n")
             for part, lines in (("even", [1, 2]), ("odd", [2, 3])):
                 data = CoverageData(basename=str(folder / f"coverage.{part}"))
@@ -51,8 +52,30 @@ class ApiPartition(unittest.TestCase):
                 data.close()
                 if part == "even":
                     with self.assertRaisesRegex(ValueError, "odd"):
-                        combined_percent(folder)
-            self.assertEqual(combined_percent(folder), 100)
+                        combined_percent(folder, root=folder)
+            self.assertEqual(combined_percent(folder, root=folder), 100)
+
+    def test_api_parts_require_all_sources_even_when_merged_result_looks_complete(self):
+        with TemporaryDirectory() as work:
+            folder = Path(work).resolve()
+            shared = folder / "packages/demo/bod_demo/shared.py"
+            module = folder / "modules/example/api/main.py"
+            for source in (shared, module):
+                source.parent.mkdir(parents=True)
+                source.write_text("x = 1\n")
+            (module.parent / "alias.py").symlink_to(shared)
+            for part in ("even", "odd"):
+                data = CoverageData(basename=str(folder / f"coverage.{part}"))
+                data.add_lines({str(shared): [1]})
+                if part == "even":
+                    data.add_lines({str(module): [1]})
+                data.write()
+                data.close()
+            with self.assertRaisesRegex(ValueError, "odd.*Chybí 1, navíc 0"):
+                combined_percent(folder, root=folder)
+            module.unlink()
+            with self.assertRaisesRegex(ValueError, "even.*Chybí 0, navíc 1"):
+                combined_percent(folder, root=folder)
 
     def test_main_threshold_is_applied_before_rounding(self):
         with patch.dict(os.environ, BOD_COVERAGE_TARGET="main"):

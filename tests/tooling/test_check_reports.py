@@ -16,7 +16,7 @@ class ReportTests(unittest.TestCase):
     def test_incomplete_web_coverage_fails_even_with_a_total(self):
         summary = Path("summary.json")
         root = Path.cwd()
-        report = {"total": {}}
+        report = {"total": {"lines": {"total": 15, "covered": 12}}}
         for source in [
             "apps/web/src/main.ts",
             "packages/core-web/src/view.tsx",
@@ -25,10 +25,20 @@ class ReportTests(unittest.TestCase):
             path = root / source
             path.parent.mkdir(parents=True)
             path.touch()
-            report[str(path)] = {}
+            report[str(path)] = {"lines": {"total": 5, "covered": 4}}
         (root / "apps/web/src/env.d.ts").touch()
         summary.write_text(json.dumps(report))
         self.assertTrue(check_reports.complete_web_coverage(root, summary))
+        for invalid in (
+            {**report, str(path): {}},
+            {**report, str(path): {"lines": {"total": 5, "covered": 6}}},
+            {**report, "total": {"lines": {"total": 15, "covered": 15}}},
+            {**report, "total": {"lines": {"total": 12, "covered": 12}}},
+            {**report, "removed.ts": {"lines": {"total": 0, "covered": 0}}},
+        ):
+            with self.subTest(invalid=invalid):
+                summary.write_text(json.dumps(invalid))
+                self.assertFalse(check_reports.complete_web_coverage(root, summary))
         del report[str(path)]
         summary.write_text(json.dumps(report))
         self.assertFalse(check_reports.complete_web_coverage(root, summary))

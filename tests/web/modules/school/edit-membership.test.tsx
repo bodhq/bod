@@ -7,7 +7,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { render } from "../../render";
 
-vi.mock("@modules/school/groups/api", () => ({
+vi.mock("@modules/school/groups/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@modules/school/groups/api")>()),
   membershipPreview: vi.fn(),
   useMembershipChange: () => vi.fn(),
 }));

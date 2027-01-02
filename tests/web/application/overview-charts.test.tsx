@@ -3,6 +3,8 @@ import { buckets } from "@application/overview/widgets/data";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
+import { mustExist } from "../must-exist";
+
 afterEach(cleanup);
 const rows = [
   { key: "1", title: "A", group: "Lab", quantity: 20 },
@@ -18,7 +20,7 @@ it("distinguishes seats from rooms and keeps zero capacity", () => {
     ["Lab", 2],
     ["Hall", 1],
   ]);
-  expect(buckets([{ ...rows[0], quantity: 0 }])).toEqual([["Lab", 0]]);
+  expect(buckets([{ ...mustExist(rows[0]), quantity: 0 }])).toEqual([["Lab", 0]]);
 });
 it.each(["stacked", "ring"] as const)("shows quantities without relying on color in %s", (mode) => {
   const { rerender } = render(<Distribution mode={mode} total={100} groups={buckets(rows)} />);

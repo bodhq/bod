@@ -1,18 +1,25 @@
+import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { expect, type Page, test } from "@playwright/test";
 
 import { accountPaths } from "../../../packages/core-web/src/account/navigation";
 import { authPaths } from "../../../packages/core-web/src/auth/routes";
 import { controlsPath, openControls } from "./controls";
+import { rules, widths } from "./visual-inventory";
 
-export const rules = ["spacing", "field-gap", "document-width"] as const;
+export { rules };
+
 type Rule = (typeof rules)[number];
 
 // Runs in the browser. Only component contracts belong here, never routes or copy.
 function inspect(rule: Rule) {
   const issues: string[] = [];
+  const measured = new Set<Element>();
   let checked = 0;
   if (rule === "document-width") {
     const root = document.documentElement;
+    measured.add(root);
     checked++;
     if (root.scrollWidth > root.clientWidth + 1)
       issues.push(`document ${root.scrollWidth}px > ${root.clientWidth}px`);
@@ -23,10 +30,21 @@ function inspect(rule: Rule) {
         continue;
       const body = label.parentElement?.querySelector(":scope > .ui-field-body");
       if (!body) continue;
-      const control = [...body.children].find((el) => el.getBoundingClientRect().height > 0);
+      // Popovers can insert out-of-flow focus guards before the actual trigger.
+      const control = [...body.children].find((el) => {
+        const style = getComputedStyle(el);
+        return (
+          style.position !== "absolute" &&
+          style.position !== "fixed" &&
+          style.visibility !== "hidden" &&
+          el.getBoundingClientRect().height > 0
+        );
+      });
       if (!control) continue;
       const expected = parseFloat(getComputedStyle(label).getPropertyValue("--field-gap"));
       const actual = control.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
+      measured.add(label);
+      measured.add(control);
       checked++;
       if (!(Math.abs(actual - expected) <= 0.5))
         issues.push(
@@ -50,6 +68,7 @@ function inspect(rule: Rule) {
       return value;
     }
     function check(el: Element, key: string, value: number, expected: number) {
+      measured.add(el);
       checked++;
       if (Math.abs(value - expected) <= 0.5) return;
       const path = [];
@@ -115,6 +134,7 @@ function inspect(rule: Rule) {
       if (!mark.getClientRects().length || getComputedStyle(mark).visibility !== "visible")
         continue;
       const { width, height } = mark.getBoundingClientRect();
+      measured.add(mark);
       checked++;
       if (width <= 0 || height <= 0)
         issues.push(`chart ${mark.getAttribute("data-chart")} collapsed to ${width} × ${height}`);
@@ -205,17 +225,20 @@ function inspect(rule: Rule) {
           Math.abs(a - actual) < Math.abs(b - actual) ? a : b,
         );
         if (property === "fontSize" && Math.abs(actual - target) > 0.5 && fluidSize(el, actual)) {
+          measured.add(el);
           checked++;
           continue;
         }
         check(el, property, actual, target);
       }
       if (sizes.length) {
+        measured.add(el);
         checked++;
         if (style.fontFamily !== family)
           issues.push(`${el.localName}.${el.classList[0]} font-family ${style.fontFamily}`);
       }
       if (palette.size) {
+        measured.add(el);
         checked++;
         if (!palette.has(style.color))
           issues.push(`${el.localName}.${el.classList[0]} text color ${style.color}`);
@@ -411,6 +434,7 @@ function inspect(rule: Rule) {
       const lastField = fields.at(-1);
       const firstAction = actions[0];
       if (!firstField || !lastField || !firstAction) continue;
+      measured.add(bar);
       checked++;
       if (items.indexOf(lastField) > items.indexOf(firstAction))
         issues.push("toolbar action before filters");
@@ -433,6 +457,7 @@ function inspect(rule: Rule) {
       '[data-create], .panel-header > .page-actions > .ui-button[data-variant="primary"], .ui-panel-toolbar > .ui-button[data-variant="primary"]',
     )) {
       if (!action.getClientRects().length) continue;
+      measured.add(action);
       checked++;
       if (action.closest(".panel-header")) issues.push("primary action in heading");
       const bar = action.closest(".ui-panel-toolbar, .ui-filter-surface");
@@ -468,6 +493,7 @@ function inspect(rule: Rule) {
       const title = header.querySelector(":scope > :is(h1,h2,h3,h4,h5,h6)")?.textContent?.trim();
       const description = header.querySelector<HTMLElement>(":scope > .panel-description");
       if (!title || description?.querySelector(".ui-skeleton")) continue;
+      measured.add(header);
       checked++;
       if (
         !description?.checkVisibility({ checkVisibilityCSS: true }) ||
@@ -542,11 +568,63 @@ function inspect(rule: Rule) {
       }
     }
   }
-  return { checked, issues };
+  return { checked, issues, elements: measured.size };
 }
 
 export function inspectSpacing(page: Page) {
   return page.evaluate(inspect, "spacing" as const);
+}
+
+// Only open controls in isolated specimens where API traffic is blocked.
+export async function inspectSpecimen(page: Page, source: string, width: number) {
+  await settle(page, width);
+  const triggers = page.locator(
+    "button:is([aria-haspopup=dialog],[aria-haspopup=listbox],[aria-haspopup=menu],[aria-haspopup=true],[role=combobox]):visible:enabled:not([aria-disabled=true],[aria-expanded=true],[inert] *)",
+  );
+  const panels = page.locator(":is(dialog,[role=dialog],[role=listbox],[role=menu]):visible");
+  const count = await triggers.count();
+  const samples: {
+    state: string;
+    rule: Rule;
+    elements: number;
+    checks: number;
+    violations: number;
+  }[] = [];
+  const measure = async (state: string) => {
+    for (const rule of rules) {
+      const { issues, elements, checked } = await page.evaluate(inspect, rule);
+      samples.push({ state, rule, elements, checks: checked, violations: issues.length });
+      expect.soft(issues, `${source} @ ${width} ${state} ${rule}`).toEqual([]);
+    }
+  };
+  try {
+    await measure("page");
+    for (let i = 0; i < count; i++) {
+      const before = await panels.count();
+      await triggers.nth(i).click({ timeout: 3000 });
+      await expect.poll(() => panels.count(), { timeout: 3000 }).toBeGreaterThan(before);
+      await settle(page, width);
+      await measure(`popup-${i + 1}`);
+      await page.keyboard.press("Escape");
+      await expect(panels).toHaveCount(before, { timeout: 3000 });
+      await expect(triggers).toHaveCount(count);
+    }
+  } finally {
+    console.log(
+      "visual-specimen",
+      JSON.stringify({ source, width, planned: count + 1, scanned: samples.length / rules.length }),
+    );
+    await test.info().attach("visual-specimen", {
+      body: JSON.stringify({
+        source,
+        width,
+        planned: count + 1,
+        scanned: samples.length / rules.length,
+        samples,
+      }),
+      contentType: "application/json",
+    });
+  }
 }
 
 export async function settle(page: Page, width: number) {
@@ -559,80 +637,154 @@ export async function settle(page: Page, width: number) {
 
 export async function scan(page: Page, rule: Rule, authenticated: boolean) {
   const specimen = controlsPath;
+  // The pilot school enables every shipped module. A missing navigation link
+  // must not shrink the denominator when the module still ships.
+  const modules: string[] = authenticated
+    ? globSync("*/module.json", { cwd: resolve(__dirname, "../../../modules") })
+        .map((file) => {
+          const { id } = JSON.parse(
+            readFileSync(resolve(__dirname, "../../../modules", file), "utf8"),
+          );
+          if (typeof id !== "string" || !/^[a-z][a-z0-9_-]*$/.test(id))
+            throw new Error("Invalid module id");
+          return id;
+        })
+        .sort()
+    : [];
+  const moduleWidths = new Map(modules.map((id) => [id, new Set<number>()]));
   const routes = new Set<string>(
     authenticated
       ? [authPaths.home, authPaths.security, accountPaths.notifications]
       : [authPaths.login, authPaths.activate, authPaths.reset, specimen],
   );
-  let checked = 0;
-  let matched = 0;
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const path of routes) {
-    if (routes.size > 200) throw new Error("Unbounded navigation, inspect generated URLs");
-    const route = new URL(path, "http://localhost");
-    const id = [route.pathname, ...route.searchParams.keys()].join(" ");
-    await test.step(id, async () => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      const response = path.startsWith(specimen)
-        ? await openControls(page, path.slice(specimen.length))
-        : await page.goto(path);
-      expect(response?.ok(), id).toBe(true);
-      const main = page
-        .locator(
-          authenticated
-            ? "main.app-main"
-            : path.startsWith(specimen)
-              ? ".specimen-content"
-              : ".login-main form",
-        )
-        .first();
-      await main.waitFor({ timeout: 15000 });
-      await expect(main).not.toHaveText("");
-      await expect(
-        main.locator(".ui-skeleton:visible:not(.grading-average-cell *)"),
-        id,
-      ).toHaveCount(0, { timeout: 15000 });
-      expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
-      const links = await page.evaluate(
-        (prefix) => {
-          return [
-            ...document.querySelectorAll<HTMLAnchorElement>(
-              "nav a[href], [role=navigation] a[href]",
-            ),
-          ].flatMap((a) => {
-            const url = new URL(a.href);
-            if (url.origin !== location.origin || url.hash || !url.pathname.startsWith(prefix))
-              return [];
-            url.searchParams.sort();
-            return [url.pathname + url.search];
-          });
-        },
-        authenticated ? "/app/" : specimen,
-      );
-      for (const link of links)
-        if (authenticated || link.startsWith(`${specimen}/`)) routes.add(link);
-      let hits = 0;
-      for (const width of [1440, 390]) {
-        await settle(page, width);
-        const result = await page.evaluate(inspect, rule);
-        if (authenticated && path === authPaths.home && rule === "spacing") {
-          await page.locator("button:has(.inbox-bell):visible").first().click({ timeout: 5000 });
-          await page.locator(".ui-popover .ui-detail-body").waitFor({ timeout: 5000 });
-          await expect(page.locator(".ui-popover .ui-skeleton:visible")).toHaveCount(0);
-          const overlay = await page.evaluate(inspect, rule);
-          expect.soft(overlay.issues, `popover @ ${width}`).toEqual([]);
-          await page.keyboard.press("Escape");
+  const samples: {
+    screen: number;
+    width: number;
+    state: string;
+    elements: number;
+    checks: number;
+    violations: number;
+  }[] = [];
+  const visited = new Set<string>();
+  const planned = () => (routes.size + Number(authenticated)) * widths.length;
+  const record = (width: number, state: string, result: ReturnType<typeof inspect>) => {
+    samples.push({
+      screen: visited.size,
+      width,
+      state,
+      elements: result.elements,
+      checks: result.checked,
+      violations: result.issues.length,
+    });
+    expect.soft(result.issues, `${rule} #${visited.size} ${state} @ ${width}`).toEqual([]);
+  };
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const path of routes) {
+      if (routes.size > 200) throw new Error("Unbounded navigation, inspect generated URLs");
+      const route = new URL(path, "http://localhost");
+      const id = [route.pathname, ...route.searchParams.keys()].join(" ");
+      await test.step(id, async () => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const response = path.startsWith(specimen)
+          ? await openControls(page, path.slice(specimen.length))
+          : await page.goto(path);
+        expect(response?.ok(), id).toBe(true);
+        const main = page
+          .locator(
+            authenticated
+              ? "main.app-main"
+              : path.startsWith(specimen)
+                ? ".specimen-content"
+                : ".login-main form",
+          )
+          .first();
+        await main.waitFor({ timeout: 15000 });
+        await expect(main).not.toHaveText("");
+        await expect(
+          main.locator(".ui-skeleton:visible:not(.grading-average-cell *)"),
+          id,
+        ).toHaveCount(0, { timeout: 15000 });
+        expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
+        visited.add(path);
+        for (const width of widths) {
+          await settle(page, width);
+          const links = await page.evaluate(
+            (prefix) => {
+              return [
+                ...document.querySelectorAll<HTMLAnchorElement>(
+                  "nav a[href], [role=navigation] a[href]",
+                ),
+              ].flatMap((a) => {
+                const url = new URL(a.href);
+                if (url.origin !== location.origin || url.hash || !url.pathname.startsWith(prefix))
+                  return [];
+                url.searchParams.sort();
+                return [url.pathname + url.search];
+              });
+            },
+            authenticated ? "/app/" : specimen,
+          );
+          for (const link of links)
+            if (authenticated || link.startsWith(`${specimen}/`)) routes.add(link);
+          const result = await page.evaluate(inspect, rule);
+          const moduleId = route.pathname.split("/")[2];
+          if (moduleId && route.pathname === `/app/${moduleId}`)
+            moduleWidths.get(moduleId)?.add(width);
+          record(width, "page", result);
+          if (authenticated && path === authPaths.home) {
+            await page.locator("button:has(.inbox-bell):visible").first().click({ timeout: 5000 });
+            await page.locator(".ui-popover .ui-detail-body").waitFor({ timeout: 5000 });
+            await expect(page.locator(".ui-popover .ui-skeleton:visible")).toHaveCount(0);
+            const overlay = await page.evaluate(inspect, rule);
+            record(width, "notifications", overlay);
+            await page.keyboard.press("Escape");
+          }
+          if (result.issues.length) console.warn(id, width, result.issues.slice(0, 3));
         }
-        if (result.issues.length) console.warn(id, width, result.issues.slice(0, 3));
-        hits += result.checked;
-        expect.soft(result.issues, `${rule} ${id} @ ${width}`).toEqual([]);
-      }
-      checked += hits;
-      if (hits) matched++;
+      });
+    }
+    if (authenticated) {
+      expect(modules.length, "Empty module inventory").toBeGreaterThan(0);
+      expect(
+        modules.filter((id) => moduleWidths.get(id)?.size !== widths.length),
+        "Modules missing from pilot navigation",
+      ).toEqual([]);
+      expect(routes.size, "Missing application navigation").toBeGreaterThan(3);
+    } else expect(routes.size, "Missing specimen navigation").toBeGreaterThan(4);
+    expect(samples.length).toBe(planned());
+    expect(
+      samples.some((sample) => sample.checks > 0),
+      rule,
+    ).toBe(true);
+  } finally {
+    const completeModules = modules.filter((id) => moduleWidths.get(id)?.size === widths.length);
+    const summary = {
+      moduleInventory: authenticated
+        ? {
+            planned: modules.length,
+            scanned: completeModules.length,
+            percent: modules.length
+              ? Math.floor((10000 * completeModules.length) / modules.length) / 100
+              : 0,
+            missing: modules.filter((id) => !completeModules.includes(id)),
+          }
+        : undefined,
+      rule,
+      authenticated,
+      discovered: routes.size,
+      visited: visited.size,
+      planned: planned(),
+      scanned: samples.length,
+      discoveredStatePercent: Math.floor((10000 * samples.length) / planned()) / 100,
+      elements: samples.reduce((n, sample) => n + sample.elements, 0),
+      checks: samples.reduce((n, sample) => n + sample.checks, 0),
+      violations: samples.reduce((n, sample) => n + sample.violations, 0),
+    };
+    console.log("visual-scan", JSON.stringify(summary));
+    await test.info().attach("visual-scan", {
+      body: JSON.stringify({ ...summary, samples }),
+      contentType: "application/json",
     });
   }
-  if (authenticated) expect(routes.size, "Missing application navigation").toBeGreaterThan(3);
-  else expect(routes.size, "Missing specimen navigation").toBeGreaterThan(4);
-  console.log(`${rule}: ${routes.size} routes, ${matched} applicable, ${checked} checks`);
-  expect(checked, rule).toBeGreaterThan(0);
 }

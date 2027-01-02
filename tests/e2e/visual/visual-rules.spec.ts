@@ -1,11 +1,11 @@
-import { globSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
 import { openControls } from "../support/controls";
 import { example } from "../support/visual-example";
-import { inspectSpacing, rules, scan, settle } from "../support/visual-scan";
+import { fixtures, widths } from "../support/visual-inventory";
+import { inspectSpacing, inspectSpecimen, rules, scan, settle } from "../support/visual-scan";
 
 // porovnavame hotovou geometrii po aplikaci motivu, vcetne skutecne hrany rodice
 async function measure(page: Page, sample: "records" | "steps") {
@@ -444,6 +444,22 @@ test("page descriptions are visible and distinct on every page heading", async (
   ]);
 });
 
+test("field spacing measures the trigger past popup focus guards", async ({ page }) => {
+  await page.setContent(`
+    <div class="ui-field" style="display:grid;--field-gap:6px;gap:var(--field-gap)">
+      <label for="trigger">Date</label>
+      <div class="ui-field-body" style="display:grid">
+        <span tabindex="0" style="position:fixed;top:0;height:1px"></span>
+        <button id="trigger">Today</button>
+      </div>
+    </div>`);
+  expect(await inspectSpacing(page)).toMatchObject({ checked: 1, issues: [] });
+  await page.addStyleTag({ content: "button{margin-top:4px}" });
+  expect((await inspectSpacing(page)).issues).toEqual([
+    expect.stringContaining("10.00px expected 6px"),
+  ]);
+});
+
 test("spacing detects drift in a later instance even when the CSS gap is correct", async ({
   page,
 }) => {
@@ -454,7 +470,7 @@ test("spacing detects drift in a later instance even when the CSS gap is correct
     <div class="ui-stack"><span>A</span><span>B</span></div>
     <div class="ui-stack"><span>C</span><span>D</span><span>E</span></div>
   `);
-  expect(await inspectSpacing(page)).toEqual({ checked: 5, issues: [] });
+  expect(await inspectSpacing(page)).toEqual({ checked: 5, elements: 5, issues: [] });
   await page.addStyleTag({ content: ".ui-stack:last-of-type > :last-child { margin-top: 3px }" });
   expect((await inspectSpacing(page)).issues).toEqual([
     expect.stringContaining("vertical distance: 15.00px expected 12px"),
@@ -475,7 +491,7 @@ test("spacing catches extra navigation margins and a segmented border on any tra
     <div class="responsive-navigation-links"><div class="ui-sub-navigation"></div></div>
     <div class="ui-choice-group" data-segmented></div>
   `);
-  expect(await inspectSpacing(page)).toEqual({ checked: 12, issues: [] });
+  expect(await inspectSpacing(page)).toEqual({ checked: 12, elements: 3, issues: [] });
   await page.addStyleTag({
     content: `
     .responsive-navigation-links + .responsive-navigation-links > div { margin-top: 6px }
@@ -520,11 +536,11 @@ for (const rule of rules) {
   });
   test.describe(`global · ${rule} · app`, () => {
     test.use({ storageState: process.env.BOD_DEMO_STORAGE_STATE });
-    test.skip(
-      !process.env.BOD_DEMO_STORAGE_STATE,
-      "BOD_DEMO_STORAGE_STATE required for protected routes",
-    );
     test("navigation", async ({ page }) => {
+      expect(
+        process.env.BOD_DEMO_STORAGE_STATE,
+        "Incomplete visual scan: BOD_DEMO_STORAGE_STATE required for protected routes",
+      ).toBeTruthy();
       test.setTimeout(600000);
       await scan(page, rule, true);
     });
@@ -532,9 +548,7 @@ for (const rule of rules) {
 }
 
 // Include new specimen fixtures automatically, also when CI has no demo session.
-const examples = globSync(["apps/web/tests/*.tsx", "modules/*/web/tests/*.tsx"], {
-  cwd: resolve(__dirname, "../../.."),
-}).sort();
+const examples = fixtures(resolve(__dirname, "../../.."));
 
 for (const source of examples) {
   test(`global · spacing · fixture · ${source}`, async ({ page }) => {
@@ -543,10 +557,8 @@ for (const source of examples) {
       .locator("html[data-example-loaded] body :is(button,input,article,section,h1,h2,h3):visible")
       .first()
       .waitFor();
-    for (const width of [1440, 390]) {
-      await settle(page, width);
-      const result = await inspectSpacing(page);
-      expect.soft(result.issues, `spacing ${source} @ ${width}`).toEqual([]);
+    for (const width of widths) {
+      await inspectSpecimen(page, source, width);
     }
   });
 }

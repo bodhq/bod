@@ -13,6 +13,28 @@ it("rejects invalid clocks and a school day that would run past midnight", () =>
   expect(() => buildBellDay("08:00", 0, 45, 10, 20, 2)).toThrow();
 });
 
+it("accepts generator boundaries and rejects out-of-range or fractional settings", () => {
+  expect(buildBellDay("00:00", 12, 15, 90, 120, 12)).toHaveLength(12);
+  expect(buildBellDay("00:00", 1, 180, 0, 0, 0)[0]?.end_time).toBe("03:00:00");
+  for (const [index, invalid] of [
+    [0, 13],
+    [1, 14],
+    [1, 181],
+    [2, -1],
+    [2, 91],
+    [3, -1],
+    [3, 121],
+    [4, -1],
+    [4, 13],
+  ] as const) {
+    for (const value of [invalid, 1.5]) {
+      const settings: [number, number, number, number, number] = [2, 45, 10, 20, 1];
+      settings[index] = value;
+      expect(() => buildBellDay("00:00", ...settings)).toThrow();
+    }
+  }
+});
+
 import { pendingPeriods, schedulePeriods } from "@modules/timetable/grid/schedule-periods";
 
 function bells(count: number, start = "08:00", version = "one") {

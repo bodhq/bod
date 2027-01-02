@@ -13,6 +13,8 @@ from coverage import Coverage, CoverageData
 from scripts.quality.coverage_policy import MAIN_MINIMUM, main_required
 from tests.api.support.partition import selection_id
 
+ROOT = Path(__file__).resolve().parents[3]
+
 
 def selection_count(folder: Path) -> int:
     cases: list[str] = []
@@ -46,7 +48,23 @@ def selection_count(folder: Path) -> int:
     return len(cases)
 
 
-def combined_percent(folder: Path) -> float:
+def api_sources(root: Path) -> set[str]:
+    # Nezávisle na výběru coverage.py, aby zúžení konfigurace nezvýšilo výsledek.
+    roots = [
+        root / "apps/api/server",
+        *root.glob("packages/*/bod_*"),
+        *root.glob("modules/*/api"),
+    ]
+    return {
+        str(path.resolve())
+        for directory in roots
+        for path in directory.rglob("*.py")
+        if path.is_file()
+    }
+
+
+def combined_percent(folder: Path, *, root: Path = ROOT) -> float:
+    expected = api_sources(root)
     with TemporaryDirectory() as work:
         result = Coverage(data_file=str(Path(work) / ".coverage"), config_file=False)
         for name in ("even", "odd"):
@@ -55,14 +73,21 @@ def combined_percent(folder: Path) -> float:
                 raise ValueError(f"Chybí měření API {name}.")
             data = CoverageData(basename=str(path))
             data.read()
-            if not data.measured_files():
+            measured = data.measured_files()
+            if not measured:
                 raise ValueError(f"Prázdné měření API {name}.")
+            if measured != expected:
+                raise ValueError(
+                    f"Nesouhlasí zdroje API {name}. "
+                    f"Chybí {len(expected - measured)}, "
+                    f"navíc {len(measured - expected)}."
+                )
             result.get_data().update(data)
         return result.report(file=StringIO())
 
 
 def require_coverage(percent: float) -> None:
-    config = Path(__file__).resolve().parents[3] / "pyproject.toml"
+    config = ROOT / "pyproject.toml"
     report = tomllib.loads(config.read_text())["tool"]["coverage"]["report"]
     minimum = report["fail_under"]
     if not 0 < minimum <= 100:

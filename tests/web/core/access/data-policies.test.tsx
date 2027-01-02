@@ -1,9 +1,11 @@
+import { zPolicyWrite } from "@bod/api-client/zod.gen";
 import { DataPolicies } from "@core/system/components/DataPolicies";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { mustExist } from "../../must-exist";
 import { openActions, render } from "../../render";
 
 const { load, save } = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
@@ -118,4 +120,25 @@ it("offers read-only policy details without an editor to viewers", async () => {
   await preview.findByText("source");
   expect(preview.getByText("Pravidlo samo záznamy auditu nemaže")).toBeInTheDocument();
   expect(save).not.toHaveBeenCalled();
+});
+
+it("uses the API duration and recipient bounds for the editor and its feedback", async () => {
+  await mount();
+  const field = screen.getByRole("spinbutton");
+  const days = zPolicyWrite.shape.retention_days.unwrap().unwrap();
+  const maximum = mustExist(days.maxValue);
+  expect(field).toHaveAttribute("max", String(maximum));
+  fireEvent.change(field, { target: { value: String(maximum + 1) } });
+  expect(submit()).toBeDisabled();
+  expect(screen.getByText(new RegExp(`do ${maximum}`))).toBeVisible();
+  fireEvent.change(field, { target: { value: String(maximum) } });
+  expect(submit()).toBeEnabled();
+  const recipients = screen.getByLabelText(/^Příjemci/);
+  const limit = mustExist(zPolicyWrite.shape.recipients.toJSONSchema().maxItems);
+  const list = Array.from({ length: limit }, (_, i) => String(i)).join("\n");
+  fireEvent.change(recipients, { target: { value: `${list}\nextra` } });
+  expect(submit()).toBeDisabled();
+  expect(screen.getByText(new RegExp(`až ${limit} příjemců`))).toBeVisible();
+  fireEvent.change(recipients, { target: { value: list } });
+  expect(submit()).toBeEnabled();
 });

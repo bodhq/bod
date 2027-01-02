@@ -44,6 +44,13 @@ it.each([
     "timetable?scheduleView=day&den=2026-09-11",
   ],
   [
+    "timetable.lesson_changed",
+    "timetable_extra_lessons",
+    "extra_lesson_id",
+    { scheduled_date: "2027-01-04" },
+    "timetable?scheduleView=day&den=2027-01-04",
+  ],
+  [
     "classbook.excuse_submitted",
     "absence_excuse_requests",
     "request_id",
@@ -109,6 +116,15 @@ it.each([
   expect(notificationPresentation([]).href(source, "key", parameters, event)).toBeUndefined();
 });
 it("does not turn a malformed notification into an unrelated task or message", () => {
+  for (const parameters of [
+    { lesson_occurrence_id: "id", scheduled_date: "2027-01-04" },
+    { extra_lesson_id: "id", scheduled_date: "2027-02-29" },
+    { extra_lesson_id: "id" },
+  ]) {
+    expect(
+      inbox.href("timetable_extra_lessons", "id", parameters, "timetable.lesson_changed"),
+    ).toBeUndefined();
+  }
   expect(inbox.href("form_versions", "id", {}, "unknown.event")).toBeUndefined();
   expect(inbox.href("school_identity_requests", "id", {}, "school.correction_updated")).toBe(
     "/app/custom-school",

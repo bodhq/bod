@@ -4,6 +4,24 @@ import { test } from "node:test";
 import stylelint from "stylelint";
 
 import { auditCss } from "../../scripts/lint/css-audit.mjs";
+import { checkMailStyles } from "../../scripts/lint/mail.mjs";
+
+test("email overrides require a matching media query and inline fallback on every target", () => {
+  const mail = (css) => `<style>${css}</style><p style="padding:16px">A</p><p>B</p>`;
+  const small = (rule) => `@media (max-width: 480px) { ${rule} }`;
+  const padding = "padding:12px !important";
+  checkMailStyles(mail(small(`p:first-child { ${padding} }`)));
+  for (const css of [
+    `p:first-child { ${padding} }`,
+    small(`p { ${padding} }`),
+    small(`aside { ${padding} }`),
+    small("p:first-child { display:none !important }"),
+    small("p:first-child { padding:16px !important }"),
+    `@media (prefers-color-scheme: dark) { p:first-child { ${padding} } }`,
+  ])
+    assert.throws(() => checkMailStyles(mail(css)));
+  assert.throws(() => checkMailStyles(`<p style="${padding}">A</p>`));
+});
 
 function inspect(code, codeFilename = "modules/demo/web/src/demo.css") {
   return stylelint.lint({ code, codeFilename });

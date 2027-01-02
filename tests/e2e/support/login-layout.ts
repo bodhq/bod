@@ -9,7 +9,17 @@ export async function openLoginForMeasurement(page: Page) {
   await page.getByText("Jiné přihlášené zařízení").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.locator(".login-panel").evaluate(async (panel) => {
-    await new Promise(requestAnimationFrame);
-    await Promise.allSettled(panel.getAnimations().map((animation) => animation.finished));
+    // ResizeObserver spousti animaci vysky az po callbacku prvniho snimku.
+    // Pri zmene fontu muze novy prechod nahradit ten rozbehnuty.
+    const frame = () => new Promise(requestAnimationFrame);
+    await frame();
+    for (;;) {
+      await frame();
+      const running = panel
+        .getAnimations()
+        .filter((animation) => animation.playState === "running");
+      if (!running.length) break;
+      await Promise.allSettled(running.map((animation) => animation.finished));
+    }
   });
 }

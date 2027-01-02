@@ -33,7 +33,7 @@ test("school import reviews changes before confirming and preserves data on retu
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/confirm")) {
       confirmed++;
-      return route.fulfill({ json: { ...plan, status: "completed" } });
+      return route.fulfill({ json: { plan_id: plan.id, status: "completed", rows: [] } });
     }
     if (path.endsWith("/result"))
       return route.fulfill({

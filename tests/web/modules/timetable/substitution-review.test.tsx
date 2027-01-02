@@ -28,6 +28,7 @@ afterEach(() => {
 const changes: LessonChangesCreate[] = [
   { lesson_occurrence_id: "lesson", change_type: "cancelled", room_changed: false },
 ];
+
 function review(overrides: Partial<SubstitutionPreview> = {}) {
   vi.mocked(substitutionApi.previewSubstitution).mockResolvedValue({
     revision: "review-1",
@@ -61,6 +62,7 @@ function review(overrides: Partial<SubstitutionPreview> = {}) {
   );
   return { onSaved, onEdit };
 }
+
 it("returns to the editor after a concurrent revision without replaying the write", async () => {
   vi.mocked(substitutionApi.applySubstitution).mockRejectedValue(
     Object.assign(new Error(), { reason: "stale_revision" }),

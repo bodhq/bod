@@ -35,6 +35,21 @@ def select(*paths, target="develop"):
 
 
 class ScopeTests(unittest.TestCase):
+    def test_browser_runs_when_its_demo_changes(self):
+        for path in (
+            "scripts/demo",
+            "scripts/playground/__main__.py",
+            "scripts/playground/school.py",
+        ):
+            with self.subTest(path=path):
+                scope = select(path)
+                self.assertTrue(scope["web"])
+                self.assertTrue(scope["tooling_tests"])
+
+    def test_reset_email_runs_both_api_and_web_checks(self):
+        scope = select("packages/core-api/bod_core/auth/templates/reset.html")
+        self.assertTrue(scope["api"] and scope["web"])
+
     def test_main_checks_every_surface_even_for_docs(self):
         for target in ("main", "refs/heads/main", "refs/tags/v1.0.0"):
             with self.subTest(target=target):
@@ -153,6 +168,8 @@ class ScopeTests(unittest.TestCase):
             "scripts/packages.py",
             "scripts/release/artifacts.py",
             "scripts/quality/runner.py",
+            "scripts/release/verify_image.py",
+            "scripts/release/verify_registry.py",
             "scripts/release/wheels.py",
             "scripts/build.py",
             "deploy/manager/images.py",

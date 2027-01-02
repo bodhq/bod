@@ -4,7 +4,9 @@ import path from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+const demo = Boolean(process.env.BOD_E2E_DEMO_PASSWORD_FILE);
+const baseURL =
+  process.env.PLAYWRIGHT_BASE_URL ?? (demo ? "http://127.0.0.1:3100" : "http://localhost:3000");
 
 const listing = process.argv.includes("--list");
 const diagnostics = !process.env.CI && process.env.BOD_E2E_DIAGNOSTICS === "1";
@@ -25,6 +27,7 @@ if (!listing) {
 
 export default defineConfig({
   testDir: ".",
+  globalSetup: demo ? "./support/demo-session.cjs" : undefined,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -54,8 +57,12 @@ export default defineConfig({
           {
             name: "webkit-ui",
             use: { ...devices["Desktop Safari"] },
-            testMatch:
-              /\/(visual-workspace|demo-edges\/[^/]+|demo-live-activity|settings-layout|visual-school|visual-pixels|visual-rules|visual-tokens|choice-overlays|control-geometry|control-size|record-layout|responsive-dialog)\.spec\.ts$/,
+            testMatch: [
+              "**/visual/**/*.spec.ts",
+              "**/controls/**/*.spec.ts",
+              "**/application/settings-layout.spec.ts",
+              "**/demo/**/*.spec.ts",
+            ],
           },
         ]
       : []),
@@ -64,9 +71,9 @@ export default defineConfig({
     process.env.PLAYWRIGHT_SKIP_WEBSERVER === "1"
       ? undefined
       : {
-          command: "pnpm --filter @bod/web dev",
+          command: demo ? "../../scripts/demo" : "pnpm --filter @bod/web dev",
           url: baseURL,
           reuseExistingServer: !process.env.CI,
-          timeout: 120 * 1000,
+          timeout: (demo ? 480 : 120) * 1000,
         },
 });

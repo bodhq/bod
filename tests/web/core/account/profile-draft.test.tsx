@@ -40,3 +40,20 @@ it("starts with the new account's values when account identity changes", () => {
   act(() => useAuthStore.getState().setSessionUser({ ...user, id: "other", first_name: "Filip" }));
   expect(result.current.values.first_name).toBe("Filip");
 });
+
+it("follows refreshed fields after undoing an edit", () => {
+  const { result } = setup();
+  act(() => result.current.setField("first_name", "Petr"));
+  act(() => result.current.setField("first_name", "Eliáš"));
+  expect(result.current.dirty).toBe(false);
+  act(() => useAuthStore.getState().setUser({ ...user, first_name: "Jan" }));
+  expect(result.current.values.first_name).toBe("Jan");
+});
+
+it("clears the pending changes on a new login with the same account", () => {
+  const { result } = setup();
+  act(() => result.current.setField("email", "draft@example.org"));
+  act(() => useAuthStore.getState().setSessionUser(user));
+  expect(result.current.values.email).toBe("");
+  expect(result.current.dirty).toBe(false);
+});

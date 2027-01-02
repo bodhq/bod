@@ -8,6 +8,8 @@ import {
 } from "@modules/timetable/planning/editor/model";
 import { expect, it } from "vitest";
 
+import { mustExist } from "../../must-exist";
+
 const assignments = [
   { id: "math", teacher_id: "teacher", group_id: "1A" },
   { id: "physics", teacher_id: "teacher", group_id: "1B" },
@@ -178,7 +180,7 @@ it("compares preferences only for the same lessons across a fully scheduled cycl
   }));
   const weeks = [{ id: "A" }, { id: "B" }];
   const move = { kind: "changed" as const, before: entry, after: { ...entry, day_of_week: 2 } };
-  const math = [assignments[0]];
+  const math = [mustExist(assignments[0])];
   expect(canComparePreferences([{ kind: "added", after: entry }], math, weeks, workloads)).toBe(
     false,
   );
@@ -199,8 +201,12 @@ it("compares preferences only for the same lessons across a fully scheduled cycl
   for (const remaining of [1, -1]) {
     expect(
       canComparePreferences([move], math, weeks, [
-        workloads[0],
-        { ...workloads[1], remaining_periods: remaining, scheduled_periods: 1 - remaining },
+        mustExist(workloads[0]),
+        {
+          ...mustExist(workloads[1]),
+          remaining_periods: remaining,
+          scheduled_periods: 1 - remaining,
+        },
       ]),
     ).toBe(false);
   }

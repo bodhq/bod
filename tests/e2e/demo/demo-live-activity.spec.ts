@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const state = process.env.BOD_DEMO_STORAGE_STATE;
+const state = process.env.BOD_TEACHER_STORAGE_STATE ?? process.env.BOD_DEMO_STORAGE_STATE;
 test.skip(!state, "Vyžaduje relaci učitele demo školy.");
 test.use({ storageState: state, contextOptions: { reducedMotion: "reduce" }, locale: "cs-CZ" });
 

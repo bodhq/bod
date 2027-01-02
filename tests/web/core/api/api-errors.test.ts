@@ -1,4 +1,5 @@
 import { localizedApiError, parseApiError } from "@core/api/api-errors";
+import { i18n } from "@core/i18n/runtime";
 import { describe, expect, it } from "vitest";
 
 it("retains conflict metadata and the original cause when translating a command failure", () => {
@@ -16,6 +17,21 @@ it("retains conflict metadata and the original cause when translating a command 
 });
 
 describe("parseApiError", () => {
+  it("explains the required invitation workflow without changing conflict metadata", async () => {
+    const conflict = { code: "RESOURCE_CONFLICT", reason: "account_invitation_required" };
+    const error = parseApiError({ error: { ...conflict, message: "Backend conflict" } }, 409);
+    expect(error).toMatchObject({ ...conflict, status: 409 });
+    expect(error.message).toContain("Vydat přístup");
+    const language = i18n.language;
+    try {
+      await i18n.changeLanguage("en");
+      expect(error.message).toContain("Issue access");
+    } finally {
+      await i18n.changeLanguage(language);
+    }
+    expect(parseApiError({ error: conflict }, 500).message).not.toContain("Vydat přístup");
+  });
+
   it("localises known errors and preserves their error code", () => {
     const error = parseApiError({
       error: {

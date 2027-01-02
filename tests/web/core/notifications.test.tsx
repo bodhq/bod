@@ -4,6 +4,7 @@ import { NotificationBell } from "@core/notifications/components/NotificationBel
 import { NotificationFeed } from "@core/notifications/components/NotificationFeed";
 import { NotificationPreferences } from "@core/notifications/components/NotificationPreferences";
 import { useInbox } from "@core/notifications/hooks/useInbox";
+import { NotificationsView } from "@core/notifications/views/NotificationsView";
 import { CountIndicator } from "@core/ui/feedback/CountIndicator";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -117,4 +118,68 @@ it.each([
   expect(badge).toHaveAttribute("data-tone", "info");
   expect(badge).toHaveAttribute("data-variant", "soft");
   expect(badge?.closest("a")).toBe(screen.getAllByRole("link")[0]);
+});
+
+it("orders work across providers and only links actionable deadlines", async () => {
+  const original = location.href;
+  window.history.replaceState(null, "", "/app/notifications?tab=work");
+  try {
+    const item = {
+      source_type: "task",
+      source_id: "later",
+      state: "open",
+      title: "Referát",
+      action_available: false,
+      due_at: "2026-03-15T11:00:00Z",
+    };
+    vi.spyOn(notificationsApi, "work").mockResolvedValue({
+      providers: [
+        { provider: "activities", truncated: true, items: [item] },
+        {
+          provider: "forms",
+          truncated: false,
+          items: [
+            {
+              ...item,
+              title: "Souhlas",
+              source_type: "form",
+              source_id: "early",
+              action_available: true,
+              due_at: "2026-03-14T11:00:00Z",
+            },
+          ],
+        },
+      ],
+    });
+    const inbox = vi.spyOn(notificationsApi, "inbox");
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <ExtensionProvider
+          value={{
+            "notifications.presentation": {
+              href: (_type: string, id: string) => "/app/tasks/" + id,
+            },
+          }}
+        >
+          <NotificationsView />
+        </ExtensionProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Souhlas");
+    expect(screen.getByText(/Přehled obsahuje jen část/)).toBeVisible();
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector("time")?.dateTime)
+        .filter(Boolean),
+    ).toEqual(["2026-03-14T11:00:00Z", item.due_at]);
+    expect(document.querySelector('a[href="/app/tasks/early"]')).toBeTruthy();
+    expect(document.querySelector('a[href="/app/tasks/later"]')).toBeNull();
+    expect(inbox).not.toHaveBeenCalled();
+    client.setQueryData(["notifications", "work"], { providers: [] });
+    expect(await screen.findByText("Žádné úlohy k vyřízení")).toBeVisible();
+  } finally {
+    window.history.replaceState(null, "", original);
+  }
 });

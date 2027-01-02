@@ -33,6 +33,16 @@ async function main() {
   try {
     const p = await account(fixture.admin);
     const student = await account(fixture.student);
+    const teacher = await account(fixture.teacher);
+    const identity = async (page) => {
+      const response = await page.request.get("/api/v1/auth/me");
+      expect(response.ok()).toBe(true);
+      return response.json();
+    };
+    const [manager, pupil, instructor] = await Promise.all([p, student, teacher].map(identity));
+    expect(new Set([manager.id, pupil.id, instructor.id]).size).toBe(3);
+    expect(pupil.active_role).toBe("student");
+    expect(instructor.active_role).toBe("teacher");
     const schedule = async (page) => {
       const response = await page.request.get("/api/v1/timetable/schedule", {
         params: { date_from: date, date_to: tomorrow.toISOString().slice(0, 10) },
@@ -40,42 +50,223 @@ async function main() {
       expect(response.ok()).toBe(true);
       return response.json();
     };
-    const original = await schedule(student),
-      all = await schedule(p);
-    const lesson = original.find((l) => l.room_id && !l.change_type);
-    if (!lesson) throw new Error("No unchanged lesson with a room");
+    const key = (row) => `${row.timetable_entry_id}:${row.scheduled_date}`;
+    const [original, teaching, all] = await Promise.all([student, teacher, p].map(schedule));
+    const lesson = original.find(
+      (l) =>
+        l.scheduled_date === date &&
+        l.teacher_id === instructor.id &&
+        l.room_id &&
+        l.room_code &&
+        !l.change_type &&
+        teaching.some((row) => key(row) === key(l) && !row.change_type),
+    );
+    if (!lesson) throw new Error("No unchanged lesson shared by this teacher and student");
     const busy = all.filter((l) => l.starts_at === lesson.starts_at);
     const clash = busy.find((l) => l.room_code && l.room_id !== lesson.room_id);
-    const free = all.find((l) => l.room_id && !busy.some((r) => r.room_id === l.room_id));
-    if (!clash || !free) throw new Error("Need both a conflicting and an available room");
-    const current = async () => {
-      const rows = await schedule(student);
-      expect(rows.length).toBe(original.length);
-      for (const l of rows) {
-        const o = original.find((o) => o.timetable_entry_id === l.timetable_entry_id);
-        for (const k of ["teacher_id", "subject_id", "group_id", "starts_at", "ends_at"])
-          expect(l[k]).toBe(o[k]);
-        if (o !== lesson) expect(l.room_id).toBe(o.room_id);
+    const free = all.find(
+      (l) => l.room_id && l.room_code && !busy.some((r) => r.room_id === l.room_id),
+    );
+
+    const checkSchedule = async (page, baseline, room) => {
+      const rows = await schedule(page);
+      expect(rows.map(key).sort()).toEqual(baseline.map(key).sort());
+      const target = rows.filter((row) => key(row) === key(lesson));
+      expect(target).toHaveLength(1);
+      expect(target[0]).toMatchObject({
+        teacher_id: instructor.id,
+        subject_id: lesson.subject_id,
+        group_id: lesson.group_id,
+        starts_at: lesson.starts_at,
+        ends_at: lesson.ends_at,
+        room_id: room.room_id,
+        room_code: room.room_code,
+      });
+      for (const row of rows) {
+        if (key(row) === key(lesson)) continue;
+        const before = baseline.find((item) => key(item) === key(row));
+        for (const field of [
+          "teacher_id",
+          "subject_id",
+          "group_id",
+          "starts_at",
+          "ends_at",
+          "room_id",
+          "change_type",
+        ])
+          expect(row[field]).toBe(before[field]);
       }
-      return rows.find((r) => r.timetable_entry_id === lesson.timetable_entry_id);
+      await page.goto(`/app/timetable?scheduleView=week&den=${date}`);
+      const card = page.locator(`[data-lesson-id="${key(lesson)}"]:visible`);
+      await expect(card).toHaveCount(1, { timeout: 15000 });
+      await expect(card.locator(".timetable-context-room")).toHaveText(room.room_code);
+      await page.goto(`/app/timetable?scheduleView=day&den=${date}`);
+      await expect(card).toBeVisible({ timeout: 15000 });
+      const notice = card.locator(".timetable-agenda-change").filter({ hasText: "Změna učebny" });
+      if (room.room_id !== lesson.room_id) {
+        expect(target[0].change_type).toBe("modified");
+        expect(target[0].original_room_id).toBe(lesson.room_id);
+        await expect(notice).toBeVisible();
+        await expect(notice.locator('.timetable-agenda-values > [aria-hidden="true"]')).toHaveText(
+          room.room_code,
+        );
+      } else {
+        await expect(notice).toHaveCount(0);
+        await expect(card.locator(".timetable-context-room")).toHaveText(lesson.room_code);
+      }
+      return target[0].change_type;
     };
-    p.setDefaultTimeout(7500);
-    const go = async () => {
-      await p.goto(
-        `/app/timetable?view=changes&changesTab=lessons&changesFrom=${date}&focusLesson=${lesson.timetable_entry_id}:${date}`,
-      );
-      await p.locator(".substitution-lesson").first().waitFor({ timeout: 30000 });
-      const checkbox = p.locator(".substitution-lesson");
-      await expect(checkbox).toHaveCount(1);
-      await checkbox.click();
-      await p.getByRole("button", { name: "Upravit hodiny" }).click();
+    const current = async (room) => {
+      const [studentChange, teacherChange] = await Promise.all([
+        checkSchedule(student, original, room),
+        checkSchedule(teacher, teaching, room),
+      ]);
+      expect(teacherChange).toBe(studentChange);
     };
-    const button = (name) => p.getByRole("button", { name, exact: true });
-    const change = async (code) => {
-      await p.getByRole("combobox", { name: "Náhradní učebna" }).click();
-      await p.getByRole("option", { name: code, exact: true }).click();
-      await button("Zkontrolovat změnu").click();
+    const editor = (page) => {
+      page.setDefaultTimeout(7500);
+      const go = async () => {
+        await page.goto(
+          `/app/timetable?view=changes&changesTab=lessons&changesFrom=${date}&focusLesson=${lesson.timetable_entry_id}:${date}`,
+        );
+        await page.locator(".substitution-lesson").first().waitFor({ timeout: 30000 });
+        const checkbox = page.locator(".substitution-lesson");
+        await expect(checkbox).toHaveCount(1);
+        await checkbox.click();
+        await page.getByRole("button", { name: "Upravit hodiny" }).click();
+      };
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      const change = async (code, name = "Náhradní učebna") => {
+        await page.getByRole("combobox", { name }).click();
+        await page.getByRole("option", { name: code, exact: true }).click();
+        await button("Zkontrolovat změnu").click();
+      };
+      return { go, change, button };
     };
+    const { go, change, button } = editor(p);
+    if (fixture.substitute) {
+      const substitute = await account(fixture.substitute);
+      const replacement = await identity(substitute);
+      expect(replacement.active_role).toBe("teacher");
+      expect(new Set([manager.id, pupil.id, instructor.id, replacement.id]).size).toBe(4);
+      const extra = await schedule(substitute);
+      const candidate = all.find((row) => row.teacher_id === replacement.id);
+      if (
+        !candidate?.teacher_name ||
+        !lesson.teacher_name ||
+        busy.some((row) => row.teacher_id === replacement.id)
+      )
+        throw new Error("Choose an available teacher with a named lesson in this schedule");
+      const other = (rows) =>
+        rows.filter((row) => key(row) !== key(lesson)).sort((a, b) => key(a).localeCompare(key(b)));
+      const verify = async (page, baseline, assigned, changed) => {
+        const rows = await schedule(page);
+        expect(other(rows)).toEqual(other(baseline));
+        const target = rows.filter((row) => key(row) === key(lesson));
+        expect(target).toHaveLength(assigned ? 1 : 0);
+        const expected = changed ? candidate : lesson;
+        if (assigned) {
+          expect(target[0]).toMatchObject({
+            teacher_id: expected.teacher_id,
+            original_teacher_id: instructor.id,
+            teacher_name: expected.teacher_name,
+            subject_id: lesson.subject_id,
+            group_id: lesson.group_id,
+            starts_at: lesson.starts_at,
+            ends_at: lesson.ends_at,
+            room_id: lesson.room_id,
+          });
+        }
+        await page.goto(`/app/timetable?scheduleView=day&den=${date}`);
+        await expect(page.locator(".schedule-controls")).toBeVisible({ timeout: 15000 });
+        const card = (row) => page.locator(`[data-lesson-id="${key(row)}"]:visible`);
+        // Verify a neighbouring lesson has rendered before asserting absence.
+        if (!assigned) {
+          const neighbour = other(rows).find((row) => row.scheduled_date === date);
+          if (!neighbour) throw new Error("Need another visible lesson on this day");
+          await expect(card(neighbour)).toBeVisible({ timeout: 15000 });
+          await expect(card(lesson)).toHaveCount(0);
+          return;
+        }
+        await expect(card(lesson)).toBeVisible({ timeout: 15000 });
+        const notice = card(lesson)
+          .locator(".timetable-agenda-change")
+          .filter({ hasText: "Suplování" });
+        if (changed) {
+          await expect(notice).toBeVisible();
+          await expect(
+            notice.locator('.timetable-agenda-values > [aria-hidden="true"]'),
+          ).toHaveText(expected.teacher_name);
+        } else await expect(notice).toHaveCount(0);
+      };
+      const check = (changed) =>
+        Promise.all([
+          verify(student, original, true, changed),
+          verify(teacher, teaching, !changed, changed),
+          verify(substitute, extra, changed, changed),
+        ]);
+      const preview = async (name) => {
+        await go();
+        await change(name, "Náhradní učitel");
+        await expect(button("Potvrdit změnu")).toBeEnabled();
+      };
+      const commit = async () => {
+        const [response] = await Promise.all([
+          p.waitForResponse("**/api/v1/timetable/lesson-changes/batch-command"),
+          button("Potvrdit změnu").click(),
+        ]);
+        expect(response.status()).toBe(200);
+        await expect(button("Potvrdit změnu")).toHaveCount(0);
+      };
+      const verifyManager = async (assigned, unavailable) => {
+        const rows = await schedule(p);
+        expect(other(rows)).toEqual(other(all));
+        const affected = rows.filter((row) => key(row) === key(lesson));
+        expect(affected).toHaveLength(1);
+        expect(affected[0].teacher_id).toBe(assigned);
+        expect(affected[0].unresolved_reasons).toEqual(unavailable ? ["teacher_unavailable"] : []);
+      };
+      await verifyManager(instructor.id, false);
+      const endpoint = "/api/v1/timetable/teacher-unavailability";
+      const headers = { Origin: baseURL, "X-Requested-With": "bod" };
+      const created = await p.request.post(endpoint, {
+        headers,
+        data: { teacher_id: instructor.id, starts_at: lesson.starts_at, ends_at: lesson.ends_at },
+      });
+      expect(created.status()).toBe(201);
+      const { id } = await created.json();
+      expect(id).toBeTruthy();
+      try {
+        await verifyManager(instructor.id, true);
+        await preview(candidate.teacher_name);
+        await check(false);
+        console.log("absence confirmed and teacher preview hidden");
+        await commit();
+        await verifyManager(replacement.id, false);
+        await check(true);
+        console.log("reassignment verified");
+      } finally {
+        const removed = await p.request.delete(`${endpoint}/${id}`, { headers });
+        expect(removed.status()).toBe(204);
+        // Re-read after the write, including when a UI assertion timed out.
+        const actual = (await schedule(p)).find((row) => key(row) === key(lesson));
+        if (actual?.teacher_id === replacement.id) {
+          await preview(lesson.teacher_name);
+          await commit();
+        }
+        await verifyManager(instructor.id, false);
+        await check(false);
+        console.log("absence removed and original teacher restored");
+      }
+      return;
+    }
+    if (!clash || !free) throw new Error("Need both a conflicting and an available room");
+    await current(lesson);
+    const second = await p.context().newPage();
+    const competing = editor(second);
+    await competing.go();
+    await competing.change(free.room_code);
+    await expect(competing.button("Potvrdit změnu")).toBeEnabled();
     await go();
     await change(clash.room_code);
     await p
@@ -83,11 +274,12 @@ async function main() {
       .first()
       .waitFor();
     await expect(button("Potvrdit změnu")).toHaveCount(0);
+    await current(lesson);
     console.log("collision blocked");
     await button("Upravit změnu").click();
     await change(free.room_code);
-    expect((await current()).room_id).toBe(lesson.room_id);
-    console.log("student unchanged before confirmation");
+    await current(lesson);
+    console.log("teacher and student unchanged before confirmation");
     const requests = [],
       responses = [];
     await p.route("**/api/v1/timetable/lesson-changes/batch-command", async (route) => {
@@ -102,26 +294,44 @@ async function main() {
     });
     await button("Potvrdit změnu").click();
     await expect.poll(() => responses.length).toBe(1);
-    expect((await current()).room_id).toBe(free.room_id);
-    await button("Potvrdit změnu").dblclick();
-    await expect(button("Potvrdit změnu")).toHaveCount(0);
-    expect(requests.length).toBe(2);
-    expect(requests[0].command_id).toBeTruthy();
-    expect(requests[1]).toEqual(requests[0]);
-    expect(responses[1]).toEqual(responses[0]);
-    expect(responses[0].changes.length).toBe(1);
-    console.log("replay OK");
-    await go();
-    await change(lesson.room_code);
-    await button("Potvrdit změnu").click();
-    await expect(button("Potvrdit změnu")).toHaveCount(0);
-    expect(requests.length).toBe(3);
-    expect((await current()).room_id).toBe(lesson.room_id);
-    console.log("correction OK");
+    try {
+      await current(free);
+      await button("Potvrdit změnu").dblclick();
+      await expect(button("Potvrdit změnu")).toHaveCount(0);
+      expect(requests.length).toBe(2);
+      expect(requests[0].command_id).toBeTruthy();
+      expect(requests[1]).toEqual(requests[0]);
+      expect(responses[1]).toEqual(responses[0]);
+      expect(responses[0].changes.length).toBe(1);
+      await current(free);
+      console.log("replay OK");
+      // A separate preview has the same target but a different command ID.
+      const [stale] = await Promise.all([
+        second.waitForResponse("**/api/v1/timetable/lesson-changes/batch-command"),
+        competing.button("Potvrdit změnu").click(),
+      ]);
+      expect(stale.request().postDataJSON().command_id).not.toBe(requests[0].command_id);
+      expect(stale.status()).toBe(409);
+      await expect(
+        second.getByRole("alert").filter({ hasText: "Rozvrh se mezitím změnil" }),
+      ).toBeVisible();
+      await current(free);
+      console.log("stale preview rejected");
+    } finally {
+      const previousRequests = requests.length;
+      await go();
+      await change(lesson.room_code);
+      await button("Potvrdit změnu").click();
+      await expect(button("Potvrdit změnu")).toHaveCount(0);
+      expect(requests.length).toBe(previousRequests + 1);
+      await current(lesson);
+      console.log("correction OK");
+    }
   } finally {
     await browser.close();
   }
 }
+
 main().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;

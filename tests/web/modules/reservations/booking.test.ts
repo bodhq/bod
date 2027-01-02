@@ -1,6 +1,10 @@
+import type { SeriesPreview } from "@bod/api-client";
+
 import { schoolTimeZone, setSchoolTimeZone } from "@core/time/school";
-import { bookingInterval } from "@modules/reservations/booking/model";
+import { bookingInterval, matchesSeries } from "@modules/reservations/booking/model";
 import { afterEach, expect, it } from "vitest";
+
+import { mustExist } from "../../must-exist";
 
 const original = schoolTimeZone();
 afterEach(() => setSchoolTimeZone(original));
@@ -31,4 +35,75 @@ it("accepts exactly 31 days and rejects invalid, empty, reversed and longer peri
     "2026-02-30T12:00",
   ])
     expect(bookingInterval(start, end)).toBeNull();
+});
+
+it("keeps local lesson times across the spring clock change and checks each excluded date", () => {
+  setSchoolTimeZone("Europe/Prague");
+  const input = {
+    resource_id: "room",
+    timezone: "Europe/Prague",
+    quantity: 1,
+    purpose: "Výuka",
+    starts_at: "2026-03-23T08:00:00Z",
+    ends_at: "2026-03-23T08:45:00Z",
+    repeat_count: 3,
+    excluded_dates: ["2026-04-06"],
+  };
+  const entry = {
+    position: 0,
+    local_date: "2026-03-23",
+    starts_at: input.starts_at,
+    ends_at: input.ends_at,
+    status: "available" as const,
+    available_quantity: 1,
+    verified: true,
+    reasons: [],
+  };
+  const next = {
+    ...entry,
+    position: 1,
+    local_date: "2026-03-30",
+    starts_at: "2026-03-30T07:00:00Z",
+    ends_at: "2026-03-30T07:45:00Z",
+  };
+  const preview: SeriesPreview = {
+    ...input,
+    resource_name: "D201",
+    blockers: [],
+    confirmation_available: true,
+    preview_revision: "revision",
+    created_count: 2,
+    excluded_count: 1,
+    entries: [
+      entry,
+      next,
+      {
+        ...entry,
+        position: 2,
+        local_date: "2026-04-06",
+        status: "excluded",
+        verified: false,
+        starts_at: null,
+        ends_at: null,
+        available_quantity: null,
+      },
+    ],
+  };
+  expect(matchesSeries(input, preview)).toBe(true);
+  expect(matchesSeries({ ...input, excluded_dates: [next.local_date] }, preview)).toBe(false);
+  for (const change of [
+    { position: 0 },
+    { local_date: entry.local_date },
+    { starts_at: "2026-03-30T08:00:00Z" },
+    { ends_at: null },
+    { verified: false },
+    { available_quantity: 0 },
+  ]) {
+    expect(
+      matchesSeries(input, {
+        ...preview,
+        entries: [entry, { ...next, ...change }, mustExist(preview.entries[2])],
+      }),
+    ).toBe(false);
+  }
 });

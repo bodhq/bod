@@ -2,8 +2,12 @@ import type { MessageView } from "@bod/api-client";
 
 import { useConversations, useConversationsById } from "@modules/communication/conversations/api";
 import "@modules/communication/i18n";
-import { MessageAcknowledgement } from "@modules/communication/messages/components/Announcements";
+import {
+  MessageAcknowledgement,
+  PendingNotices,
+} from "@modules/communication/messages/components/Announcements";
 import { ThreadInbox } from "@modules/communication/messages/components/ThreadInbox";
+import { usePendingNotices } from "@modules/communication/messages/queries";
 import { TeamSuccession } from "@modules/communication/teams/components/TeamSuccession";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -25,10 +29,12 @@ vi.mock("@core/records/hooks/useRecordOptions", () => ({
     ],
   }),
 }));
+
 function view(element: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>{element}</QueryClientProvider>);
 }
+
 afterEach(() => {
   cleanup();
   request.mockReset();
@@ -142,4 +148,40 @@ it("keeps chat results, unread chats and pins separate from team channels", asyn
     ]);
     expect(queries).toContainEqual(expect.objectContaining({ scope: "chats", q: "Anna" }));
   });
+});
+
+it.each([
+  42,
+  Number.MAX_SAFE_INTEGER + 1,
+])("keeps notices visible when paging with cursor %s", async (cursor) => {
+  const row = {
+    message_id: "id",
+    title: "Výlet",
+    created_at: "2026-09-10T09:00:00Z",
+    conversation_id: "club",
+  };
+  request
+    .mockResolvedValueOnce({ items: [row], next_before_sequence: cursor })
+    .mockResolvedValueOnce({
+      items: [{ ...row, message_id: "second", title: "Schůzka" }],
+      next_before_sequence: null,
+    });
+  function Notices() {
+    return <PendingNotices pending={usePendingNotices(true)} open={vi.fn()} />;
+  }
+  view(<Notices />);
+  fireEvent.click(await screen.findByText("K potvrzení"));
+  fireEvent.click(screen.getByText("Načíst další"));
+  if (Number.isSafeInteger(cursor)) {
+    expect(await screen.findByText("Schůzka")).toBeVisible();
+    expect(request).toHaveBeenLastCalledWith(
+      "GET",
+      "/api/v1/communication/announcements/pending",
+      expect.objectContaining({ query: expect.objectContaining({ before_sequence: cursor }) }),
+    );
+  } else {
+    expect(await screen.findByText("Další záznamy se nepodařilo načíst.")).toBeInTheDocument();
+    expect(request).toHaveBeenCalledTimes(1);
+  }
+  expect(screen.getByText("Výlet")).toBeVisible();
 });

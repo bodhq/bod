@@ -563,17 +563,21 @@ class Operations(unittest.TestCase):
 
         def compose(*args, **kwargs):
             calls.append(args)
+            if args[0] == "ps":
+                return SimpleNamespace(
+                    stdout="api running\nclamav running\ncaddy exited\ndb running\n"
+                )
             if "--wait-timeout" in args:
                 raise KeyboardInterrupt()
 
         with (
             patch.object(self.school, "compose", side_effect=compose),
-            patch.object(self.school, "running", return_value=["api"]),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.school.restore(folder)
         self.assertEqual(self.school.config.read_bytes(), previous)
-        self.assertEqual(calls[-1], ("start", "api"))
+        self.assertIn(("stop", "api", "clamav"), calls)
+        self.assertEqual(calls[-1], ("start", "api", "clamav"))
         self.assertFalse((self.root / ".initialized").exists())
 
     def test_successful_restore_stops_old_database_without_deleting_volumes(self):

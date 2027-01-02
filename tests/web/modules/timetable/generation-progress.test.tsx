@@ -13,6 +13,7 @@ import { lunchMinutes, lunchOverlap } from "@modules/timetable/planning/preferen
 import { screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
+import { mustExist } from "../../must-exist";
 import { render } from "../../render";
 
 it("distinguishes an unexpected worker exit from a service shutdown", () => {
@@ -25,11 +26,21 @@ it("distinguishes an unexpected worker exit from a service shutdown", () => {
 
 it("keeps unplaced periods and missing rooms ahead of timing and preferences", () => {
   const run = {
+    id: "run",
+    timetable_version_id: "v",
+    revision: "initial",
+    created_by: "scheduler",
+    created_at: "2026-12-29T10:00:00Z",
+    cancel_requested: false,
+    evaluated_nodes: 0,
+    error_reason: null,
+    finished_at: null,
+    heartbeat_at: null,
     status: "running",
     attempt: 1,
     request: { time_limit_seconds: 60 },
     started_at: "2026-12-29T10:00:00Z",
-  } as GenerationRunRead;
+  } satisfies GenerationRunRead;
   const result = {
     placed_periods: 30,
     required_periods: 34,
@@ -73,7 +84,7 @@ it("requires review even when every period has a slot if a room or verification 
   );
   const missing = {
     ...result,
-    quality_history: [{ ...result.quality_history[0], missing_rooms: 2 }],
+    quality_history: [{ ...mustExist(mustExist(result.quality_history)[0]), missing_rooms: 2 }],
   };
   expect(generationStatus(run, missing)).toBe("generator.checkProposal");
   expect(generationStatus(run, missing, true)).toBe("generator.stale");

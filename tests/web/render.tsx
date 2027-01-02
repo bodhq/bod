@@ -34,7 +34,7 @@ export function openActions(trigger: HTMLElement) {
 }
 
 // ovlada skutecny seznam, ne skryte formularove pole knihovny
-export async function chooseOption(control: HTMLElement, name: string) {
+export async function chooseOption(control: HTMLElement, name: string | RegExp) {
   fireEvent.keyDown(control, { key: "ArrowDown" });
   const option = await screen.findByRole("option", { name });
   fireEvent.pointerDown(option, { pointerType: "mouse", button: 0 });
@@ -42,6 +42,13 @@ export async function chooseOption(control: HTMLElement, name: string) {
 }
 
 async function calendarDay(value: string) {
+  const visible = document.querySelector<HTMLButtonElement>(
+    `button[data-date="${value}"]:not(:disabled)`,
+  );
+  if (visible) {
+    fireEvent.click(visible);
+    return;
+  }
   const date = new Date(`${value}T12:00:00`);
   await chooseOption(screen.getByRole("combobox", { name: "Rok" }), String(date.getFullYear()));
   await chooseOption(

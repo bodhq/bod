@@ -4,6 +4,58 @@ import { useDemoSchool } from "../school";
 
 useDemoSchool();
 
+for (const failed of ["timetable", "rooms", "forms"]) {
+  test(`an unavailable ${failed} module is isolated or recoverable from the timetable`, async ({
+    page,
+  }) => {
+    let blocked = 0;
+    const entry = (url: URL) =>
+      url.pathname.endsWith(`/modules/${failed}/web/src/entry.tsx`) ||
+      new RegExp(`^/modules/${failed}/[^/]+/mf-manifest[.]json$`).test(url.pathname);
+    await page.route(entry, (route) => {
+      blocked++;
+      return failed === "timetable"
+        ? route.abort("failed")
+        : route.fulfill({ status: 503, body: "" });
+    });
+    let schedules = 0;
+    const statuses: number[] = [];
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname === "/api/v1/timetable/schedule")
+        statuses.push(response.status());
+    });
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/v1/timetable/schedule") schedules++;
+    });
+    await page.goto("/app/timetable");
+    const recovery = page.locator("main .ui-recovery-page");
+    const loaded = async () => {
+      await expect(page.locator(".schedule-controls")).toBeVisible({ timeout: 15000 });
+      await expect.poll(() => statuses).toContain(200);
+      await expect(recovery).toHaveCount(0);
+      await expect(page).toHaveURL(/\/app\/timetable(?:\?|$)/);
+    };
+    if (failed === "forms") {
+      await loaded();
+      expect(blocked).toBeGreaterThan(0);
+      return;
+    }
+    await expect(recovery.getByRole("alert")).toContainText(
+      failed === "rooms" ? "K otevření je potřeba agenda Učebny" : "Načtení se nezdařilo",
+      {
+        timeout: 15000,
+      },
+    );
+    expect(blocked).toBeGreaterThan(0);
+    await expect(page.locator(".schedule-controls")).toHaveCount(0);
+    await expect(recovery.getByRole("link")).toHaveAttribute("href", "/app");
+    expect(schedules).toBe(0);
+    await page.unroute(entry);
+    await recovery.getByRole("button", { name: "Zkusit znovu" }).click();
+    await loaded();
+  });
+}
+
 test("substitution filters share the desktop axis and fit small screens", async ({ page }) => {
   await page.setViewportSize({ width: 1410, height: 820 });
   await page.goto("/app/timetable");
@@ -40,30 +92,35 @@ test("substitution filters share the desktop axis and fit small screens", async 
   }
 });
 
-test("teacher request search can be cleared on mobile", async ({ page }) => {
-  await page.setViewportSize({ width: 1410, height: 820 });
-  await page.goto("/app/timetable");
-  await expect(
-    page.locator("main").getByText("Rozvrh", { exact: true }).filter({ visible: true }).first(),
-  ).toBeVisible();
-  const tab = page.getByText("Moje požadavky", { exact: true }).filter({ visible: true }).first();
-  test.skip(!(await tab.isVisible()), "Vyžaduje učitele");
-  await tab.click();
-  await page.getByText("Návrhy změn", { exact: true }).filter({ visible: true }).first().click();
-  await page.setViewportSize({ width: 320, height: 680 });
-  const search = page.locator(".ui-pane-filters input[type=search]");
-  await expect(
-    page.getByText("Navrhnout změnu", { exact: true }).filter({ visible: true }).first(),
-  ).toBeVisible();
-  await expect(page.locator("main .ui-skeleton:visible")).toHaveCount(0);
-  test.skip(!(await search.isVisible()), "Vyžaduje hodiny ve zvoleném období");
-  await search.fill("xyz-neexistuje");
-  await page
-    .getByRole("button", { name: "Vymazat hledání", exact: true })
-    .last()
-    .click({ timeout: 4000 });
-  await expect(search).toHaveValue("");
-  await expect(search).toBeFocused();
+test.describe("teacher workspace", () => {
+  const teacher = process.env.BOD_TEACHER_STORAGE_STATE;
+  if (teacher) test.use({ storageState: teacher });
+
+  test("teacher request search can be cleared on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 1410, height: 820 });
+    await page.goto("/app/timetable");
+    await expect(
+      page.locator("main").getByText("Rozvrh", { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
+    const tab = page.getByText("Moje požadavky", { exact: true }).filter({ visible: true }).first();
+    if (!teacher) test.skip(!(await tab.isVisible()), "Vyžaduje učitele");
+    await tab.click();
+    await page.getByText("Návrhy změn", { exact: true }).filter({ visible: true }).first().click();
+    await page.setViewportSize({ width: 320, height: 680 });
+    const search = page.locator(".ui-pane-filters input[type=search]");
+    await expect(
+      page.getByText("Navrhnout změnu", { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
+    await expect(page.locator("main .ui-skeleton:visible")).toHaveCount(0);
+    if (!teacher) test.skip(!(await search.isVisible()), "Vyžaduje hodiny ve zvoleném období");
+    await search.fill("xyz-neexistuje");
+    await page
+      .getByRole("button", { name: "Vymazat hledání", exact: true })
+      .last()
+      .click({ timeout: 4000 });
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+  });
 });
 
 test("automatic timetable keeps period counts readable when narrowing the scope", async ({

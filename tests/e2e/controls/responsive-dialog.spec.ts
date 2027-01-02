@@ -3,6 +3,20 @@ import { expect, test } from "@playwright/test";
 import { openControls } from "../support/controls";
 import { example } from "../support/visual-example";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.addEventListener("error", (event) => {
+      if (event.message.includes("ResizeObserver")) {
+        document.documentElement.dataset.resizeError = event.message;
+      }
+    });
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  await expect(page.locator("html")).not.toHaveAttribute("data-resize-error", /.+/);
+});
+
 test("detail dialog stays usable when a narrow layout hides its trigger", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
