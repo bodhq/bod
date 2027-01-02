@@ -16,9 +16,29 @@ type Screen = {
 const screens: Screen[] = [
   { id: "login", path: "/login", heading: "Přihlášení", public: true },
   {
+    id: "profile-details",
+    path: "/app/settings/profile",
+    heading: "Osobní informace",
+  },
+  {
     id: "profile-preferences",
     path: "/app/settings/profile?section=preferences",
     heading: "Jazyk rozhraní",
+  },
+  {
+    id: "security",
+    path: "/app/settings/security?section=password",
+    heading: "Změnit heslo",
+  },
+  {
+    id: "system-configuration",
+    path: "/app/settings/system?systemSection=configuration",
+    heading: "Jazyk a čas školy",
+  },
+  {
+    id: "system-policies",
+    path: "/app/settings/system?systemSection=policies",
+    heading: "Pravidla zpracování dat",
   },
   {
     id: "system-modules",
@@ -32,6 +52,8 @@ const screens: Screen[] = [
   },
   { id: "appearance", path: "/app/settings/appearance", heading: "Vzhled a přístupnost" },
   { id: "access-accounts", path: "/app/settings/access?section=accounts", heading: "Účty školy" },
+  { id: "access-roles", path: "/app/settings/access?section=roles", heading: "Role a oprávnění" },
+  { id: "notifications", path: "/app/notifications", heading: "Oznámení" },
 ];
 
 const viewports = [
@@ -48,7 +70,11 @@ async function mockApi(page: Page, isPublic: boolean) {
   const admin = {
     id: "admin",
     username: "test.admin",
+    first_name: "Správce",
+    last_name: "Školy",
     display_name: "Správce školy",
+    email: "spravce@skola.example",
+    email_verified_at: "2026-09-01T08:00:00Z",
     active_role: "admin",
     roles: ["admin"],
     is_active: true,
@@ -64,6 +90,25 @@ async function mockApi(page: Page, isPublic: boolean) {
     ],
   };
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: admin }));
+  await page.route("**/api/v1/auth/sessions", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "sess-1",
+          current: true,
+          user_agent: "Mozilla/5.0",
+          created_at: "2026-09-07T07:00:00Z",
+          last_seen_at: "2026-09-07T08:25:00Z",
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/auth/mfa/status", (route) =>
+    route.fulfill({ json: { enabled: false, recovery_codes_remaining: 0 } }),
+  );
+  await page.route("**/api/v1/auth/login-methods", (route) =>
+    route.fulfill({ json: { password: true, totp: false, passkey: false, email_code: false } }),
+  );
   await page.route("**/api/v1/system/plugins", (route) =>
     route.fulfill({
       json: {
@@ -91,9 +136,49 @@ async function mockApi(page: Page, isPublic: boolean) {
       },
     }),
   );
+  await page.route("**/api/v1/system/policies", (route) =>
+    route.fulfill({
+      json: [
+        {
+          dataset: "core.audit",
+          configured: true,
+          retention_days: 365,
+          legal_basis: "Zákonná povinnost",
+          purpose: "Bezpečnostní audit",
+          recipients: ["Správce školy"],
+          revision: "rev-1",
+        },
+      ],
+    }),
+  );
   await page.route("**/api/v1/admin/role-catalog", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/admin/roles", (route) =>
+    route.fulfill({
+      json: [
+        {
+          code: "admin",
+          name: "Administrátor",
+          description: "Správa systému",
+          permission_codes: ["users.manage", "roles.manage", "audit.read"],
+          revision: "rev-admin",
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/admin/permissions", (route) =>
+    route.fulfill({
+      json: [
+        { code: "users.manage", description: "Spravovat účty" },
+        { code: "roles.manage", description: "Spravovat role" },
+        { code: "audit.read", description: "Číst audit" },
+      ],
+    }),
+  );
   await page.route("**/api/v1/admin/user-directory**", (route) =>
     route.fulfill({ json: { items: [admin], total: 1 } }),
+  );
+  await page.route("**/api/v1/notifications**", (route) =>
+    route.fulfill({ json: { items: [], unread_count: 0, next_cursor: null } }),
   );
 }
 
