@@ -93,12 +93,14 @@
   }
 
   /* prazdny zivy region zustava dostupny ctecce i bez rezervace radku */
-  .form-action-status:has(> .ui-form-feedback:only-child > [role="status"]:only-child:empty) {
+  .form-action-status:has(> .ui-form-feedback:only-child > [role="status"]:only-child:empty),
+  .ui-form-feedback:has(> [role="status"]:only-child:empty) {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    min-block-size: 0;
   }
 
   @container (max-width: 26rem) {

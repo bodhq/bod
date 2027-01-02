@@ -1,20 +1,23 @@
 import {
   Badge,
   Button,
+  ButtonLink,
   ChoiceGroup,
   DetailList,
   Dialog,
+  DialogActions,
   EmptyState,
   ErrorState,
+  Inline,
+  InlineNotice,
   Input,
   LoadingState,
-  NavigationButton,
-  NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
   RecordRow,
   Select,
+  Stack,
   ValueText,
 } from "@bod/core";
 import { ExternalLink } from "lucide-react";
@@ -28,6 +31,7 @@ export default function ModuleLibrary() {
   const {
     t,
     catalog,
+    counts,
     Profiles,
     openImport,
     closeImport,
@@ -46,9 +50,7 @@ export default function ModuleLibrary() {
     release,
   } = useModuleLibrary();
   const dependency = current?.dependency;
-  if (catalog.isPending) return <LoadingState />;
-  if (catalog.isError)
-    return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />;
+  const coreVersion = catalog.data?.core_version;
   const statusBadge = (status: (typeof visible)[number]["status"]) => (
     <Badge
       kind="status"
@@ -63,27 +65,43 @@ export default function ModuleLibrary() {
       {t(status)}
     </Badge>
   );
+  const headerDescription =
+    section === "community"
+      ? coreVersion
+        ? t("installedHint", { version: coreVersion })
+        : undefined
+      : coreVersion
+        ? counts && counts.total > 0
+          ? t("installedSummary", {
+              version: coreVersion,
+              ready: counts.ready,
+              total: counts.total,
+            })
+          : t("installedHint", { version: coreVersion })
+        : undefined;
+  const hasDialogActions = Boolean(
+    current && (dependency || current.status === "failed" || openImport || current.href),
+  );
   return (
-    <Panel stack="compact">
+    <Panel stack>
       <PanelHeader
         title={t(section === "community" ? "community" : "installed")}
-        description={
-          section === "community"
-            ? revision
-              ? t("registryHint", { revision })
-              : t("communityHint")
-            : t("installedHint", { version: catalog.data.core_version })
+        description={headerDescription}
+        actions={
+          section === "community" ? (
+            <a
+              className="nav-link ui-navigation-button"
+              data-size="default"
+              href="https://registry.bodhq.cz/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("openRegistry")} <ExternalLink size={16} aria-hidden="true" />
+            </a>
+          ) : undefined
         }
       />
-      <PanelToolbar
-        actions={
-          section === "community" && (
-            <a href="https://registry.bodhq.cz/" target="_blank" rel="noopener noreferrer">
-              {t("openRegistry")} <ExternalLink aria-hidden="true" />
-            </a>
-          )
-        }
-      >
+      <PanelToolbar>
         <Input
           type="search"
           fieldWidth="standard"
@@ -95,96 +113,141 @@ export default function ModuleLibrary() {
         <ChoiceGroup
           label={t("libraryTitle")}
           variant="filter"
-          layout="scroll"
+          layout="grid"
           options={sections}
           value={section}
           onChange={changeSection}
         />
       </PanelToolbar>
-      {schoolModules.length > 0 && (
-        <Panel stack>
-          <PanelHeader title={t("schoolPackages")} description={t("schoolPackagesHint")} />
-          <DetailList
-            items={schoolModules.map((item) => ({
-              key: item.key,
-              label: item.label,
-              value: item.publisher
-                ? t(item.official ? "officialRelease" : "verifiedRelease", {
-                    version: item.value,
-                    publisher: item.publisher,
-                  })
-                : item.value,
-            }))}
-          />
-          {schoolModules.map(
-            (item) =>
-              item.summary && (
-                <RecordSummaryCheck
-                  key={JSON.stringify([
-                    item.session,
-                    item.key,
-                    item.summary.approval,
-                    item.access?.id,
-                  ])}
-                  title={item.label}
-                  target={{
-                    module: item.key,
-                    version: item.value,
-                    plan: item.summary.plan,
-                    approval: item.summary.approval,
-                  }}
-                  scope={item.summary}
-                  session={item.session}
-                  access={item.access}
-                />
-              ),
-          )}
-          {schoolModules.map(
-            (item) =>
-              item.formPlan && (
-                <SchoolForm
-                  key={JSON.stringify([item.session, item.key, item.formPlan])}
-                  title={item.label}
-                  target={{
-                    module: item.key,
-                    version: item.value,
-                    plan: item.formPlan,
-                  }}
-                />
-              ),
-          )}
-        </Panel>
-      )}
-      {visible.length > 0 ? (
-        <ul className="ui-plain-list" aria-label={t("choose")}>
-          {visible.map((item) => (
-            <RecordRow
-              key={item.value}
-              title={item.label}
-              badge={statusBadge(item.status)}
-              metadata={item.description && <ValueText>{item.description}</ValueText>}
-              open={{ label: t("detail"), onClick: () => select(item.value) }}
-            />
-          ))}
-        </ul>
-      ) : schoolModules.length ? null : (
-        <EmptyState
-          title={t("empty")}
-          description={query ? t("noMatch") : undefined}
-          action={
-            query && (
-              <Button variant="secondary" onClick={() => search("")}>
-                {t("clear")}
-              </Button>
-            )
+
+      {section === "installed" && counts && counts.failed > 0 && (
+        <InlineNotice
+          kind="locked"
+          title={t("unavailableTitle")}
+          description={t("unavailableHint", { count: counts.failed })}
+          actions={
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              {t("reload")}
+            </Button>
           }
         />
       )}
 
-      {Profiles ? (
+      {section === "community" && (
+        <InlineNotice
+          kind="info"
+          title={t(revision ? "registryNoticeTitle" : "communityNoticeTitle")}
+          description={revision ? t("registryHint", { revision }) : t("communityHint")}
+        />
+      )}
+
+      {catalog.isPending ? (
+        <LoadingState layout="list" />
+      ) : catalog.isError ? (
+        <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
+      ) : (
+        <>
+          {schoolModules.length > 0 && (
+            <Panel as="section" surface="card" padded stack>
+              <PanelHeader
+                level="h3"
+                title={t("schoolPackages")}
+                description={t("schoolPackagesHint")}
+              />
+              <DetailList
+                items={schoolModules.map((item) => ({
+                  key: item.key,
+                  label: item.label,
+                  value: item.publisher
+                    ? t(item.official ? "officialRelease" : "verifiedRelease", {
+                        version: item.value,
+                        publisher: item.publisher,
+                      })
+                    : item.value,
+                }))}
+              />
+              {schoolModules.map(
+                (item) =>
+                  item.summary && (
+                    <RecordSummaryCheck
+                      key={JSON.stringify([
+                        item.session,
+                        item.key,
+                        item.summary.approval,
+                        item.access?.id,
+                      ])}
+                      title={item.label}
+                      target={{
+                        module: item.key,
+                        version: item.value,
+                        plan: item.summary.plan,
+                        approval: item.summary.approval,
+                      }}
+                      scope={item.summary}
+                      session={item.session}
+                      access={item.access}
+                    />
+                  ),
+              )}
+              {schoolModules.map(
+                (item) =>
+                  item.formPlan && (
+                    <SchoolForm
+                      key={JSON.stringify([item.session, item.key, item.formPlan])}
+                      title={item.label}
+                      target={{
+                        module: item.key,
+                        version: item.value,
+                        plan: item.formPlan,
+                      }}
+                    />
+                  ),
+              )}
+            </Panel>
+          )}
+          {visible.length > 0 ? (
+            <ul className="ui-plain-list" aria-label={t("choose")}>
+              {visible.map((item) => {
+                const metadataItems = item.meta?.length
+                  ? item.meta
+                  : item.description
+                    ? [item.description]
+                    : [];
+                return (
+                  <RecordRow
+                    key={item.value}
+                    title={item.label}
+                    badge={statusBadge(item.status)}
+                    metadata={
+                      metadataItems.length > 0
+                        ? metadataItems.map((entry) => <ValueText key={entry}>{entry}</ValueText>)
+                        : undefined
+                    }
+                    open={{ label: t("detail"), onClick: () => select(item.value) }}
+                  />
+                );
+              })}
+            </ul>
+          ) : schoolModules.length ? null : (
+            <EmptyState
+              title={t("empty")}
+              description={query ? t("noMatch") : undefined}
+              action={
+                query && (
+                  <Button variant="secondary" onClick={() => search("")}>
+                    {t("clear")}
+                  </Button>
+                )
+              }
+            />
+          )}
+        </>
+      )}
+
+      {Profiles && coreVersion ? (
         <Dialog open size="wide" title={t("openImport")} onClose={closeImport}>
           <Suspense fallback={<LoadingState />}>
-            <Profiles coreVersion={catalog.data.core_version} activeModules={activeModules} />
+            <Profiles coreVersion={coreVersion} activeModules={activeModules} />
           </Suspense>
         </Dialog>
       ) : (
@@ -196,8 +259,8 @@ export default function ModuleLibrary() {
             onClose={() => select("")}
             contentKey={current.value}
           >
-            <Panel stack>
-              <div>{statusBadge(current.status)}</div>
+            <Stack>
+              <Inline>{statusBadge(current.status)}</Inline>
               {release && release.options.length > 1 && (
                 <Select label={t("version")} value={release.version} onValueChange={release.select}>
                   {release.options.map((item) => (
@@ -211,34 +274,42 @@ export default function ModuleLibrary() {
                 </Select>
               )}
               {release && (
-                <p>{t(current.status === "withdrawn" ? "withdrawnHint" : "listedHint")}</p>
+                <InlineNotice
+                  kind={current.status === "withdrawn" ? "locked" : "info"}
+                  title={t(
+                    current.status === "withdrawn" ? "withdrawnNoticeTitle" : "listedNoticeTitle",
+                  )}
+                  description={t(current.status === "withdrawn" ? "withdrawnHint" : "listedHint")}
+                />
               )}
               <DetailList items={current.details} />
-              {dependency && (
-                <div>
-                  <Button variant="secondary" onClick={() => inspectDependency(dependency.id)}>
-                    {t("inspect", { module: dependency.label })}
-                  </Button>
-                </div>
-              )}
-              {current.status === "failed" && (
-                <div>
-                  <Button variant="secondary" onClick={() => window.location.reload()}>
-                    {t("reload")}
-                  </Button>
-                </div>
-              )}
-              {(current.href || openImport) && (
+            </Stack>
+            {hasDialogActions && (
+              <DialogActions>
                 <div className="page-actions">
-                  {current.href && <NavigationLink href={current.href}>{t("open")}</NavigationLink>}
+                  {dependency && (
+                    <Button variant="secondary" onClick={() => inspectDependency(dependency.id)}>
+                      {t("inspect", { module: dependency.label })}
+                    </Button>
+                  )}
+                  {current.status === "failed" && (
+                    <Button variant="secondary" onClick={() => window.location.reload()}>
+                      {t("reload")}
+                    </Button>
+                  )}
                   {openImport && (
-                    <NavigationButton size="default" onClick={openImport}>
+                    <Button variant="secondary" onClick={openImport}>
                       {t("openImport")}
-                    </NavigationButton>
+                    </Button>
+                  )}
+                  {current.href && (
+                    <ButtonLink variant="primary" href={current.href}>
+                      {t("open")}
+                    </ButtonLink>
                   )}
                 </div>
-              )}
-            </Panel>
+              </DialogActions>
+            )}
           </Dialog>
         )
       )}

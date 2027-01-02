@@ -1,6 +1,14 @@
 import type { SummaryAccess, SummaryDecision, SummaryOffer } from "@bod/api-client/types.gen";
 
-import { Button, formatLocale, Panel, PanelHeader, useTranslation } from "@bod/core";
+import {
+  Button,
+  DetailSection,
+  FormFeedback,
+  formatLocale,
+  Stack,
+  SupportingText,
+  useTranslation,
+} from "@bod/core";
 
 import { useSummaryAccess } from "../hooks/useSummaryAccess";
 
@@ -36,32 +44,44 @@ export function RecordSummaryCheck({
       second: "2-digit",
     }).format(new Date(access.expires_at));
   return (
-    <Panel stack>
-      <PanelHeader
-        title={t("summaryTitle", { title })}
-        description={t("summaryScope", {
-          izo: scope.izo,
-          profile: scope.profile,
-          period: dates.formatRange(new Date(scope.start), new Date(scope.end)),
-        })}
-      />
-      <p>{t("summaryPrivacy")}</p>
-      <p>{time ? t("summaryWindow", { time }) : t("summaryConsent")}</p>
-      <div className="page-actions">
-        {access && (
+    <DetailSection
+      title={t("summaryTitle", { title })}
+      actions={
+        <>
+          {access && (
+            <Button
+              disabled={check.isPending || decision.isPending}
+              isLoading={check.isPending}
+              onClick={() => check.mutate(access.id)}
+            >
+              {t(check.isPending ? "runningForm" : "summaryCheck")}
+            </Button>
+          )}
           <Button
-            disabled={check.isPending || decision.isPending}
-            onClick={() => check.mutate(access.id)}
+            variant="secondary"
+            disabled={decision.isPending}
+            onClick={() => decision.mutate()}
           >
-            {t(check.isPending ? "runningForm" : "summaryCheck")}
+            {access ? t("revokeSummary") : t("allowSummary", { minutes: scope.duration_minutes })}
           </Button>
-        )}
-        <Button variant="secondary" disabled={decision.isPending} onClick={() => decision.mutate()}>
-          {access ? t("revokeSummary") : t("allowSummary", { minutes: scope.duration_minutes })}
-        </Button>
-      </div>
-      {(check.isError || decision.isError) && <p role="alert">{t("summaryFailed")}</p>}
-      {check.data && <p role="status">{t(messages[check.data.status])}</p>}
-    </Panel>
+        </>
+      }
+    >
+      <Stack spacing="compact">
+        <SupportingText>
+          {t("summaryScope", {
+            izo: scope.izo,
+            profile: scope.profile,
+            period: dates.formatRange(new Date(scope.start), new Date(scope.end)),
+          })}
+        </SupportingText>
+        <SupportingText>{t("summaryPrivacy")}</SupportingText>
+        <SupportingText>{time ? t("summaryWindow", { time }) : t("summaryConsent")}</SupportingText>
+        <FormFeedback
+          error={check.isError || decision.isError ? t("summaryFailed") : undefined}
+          status={check.data ? t(messages[check.data.status]) : undefined}
+        />
+      </Stack>
+    </DetailSection>
   );
 }

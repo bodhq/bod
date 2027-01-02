@@ -62,6 +62,7 @@ export function useCommunityModules(
         label: item.title,
         status: item.status,
         description: t("publisherName", { publisher: item.publisher }),
+        meta: [item.version, t("publisherName", { publisher: item.publisher })],
         dependency: undefined,
         href: undefined,
         selectedVersion: item.version,
@@ -115,6 +116,7 @@ export function useCommunityModules(
       label,
       status: "planned" as const,
       description: t(`scope.${value}`),
+      meta: [t(`category.${purpose}`), t(`scope.${value}`)],
       details: [
         { key: "purpose", label: t("purpose"), value: t(`category.${purpose}`) },
         { key: "limit", label: t("limit"), value: t(`limit.${value}`) },

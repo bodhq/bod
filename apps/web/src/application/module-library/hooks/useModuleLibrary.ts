@@ -60,15 +60,20 @@ export function useModuleLibrary() {
           const dependencyId = failure?.dependencyId;
           const dependency = catalog.data?.modules.find((row) => row.id === dependencyId);
           const consumers = catalog.data?.modules.filter((row) => row.requires.includes(id)) ?? [];
+          const failureText = failure
+            ? t(`failure.${failure.stage}`, {
+                module: dependencyId && name(dependencyId),
+              })
+            : undefined;
+          const requiresText = requires.length
+            ? t("requiresList", { modules: requires.map(name).join(", ") })
+            : t("standalone");
           return {
             value: id,
             label: name(id),
             status: module ? ("ready" as const) : ("failed" as const),
-            description: failure
-              ? t(`failure.${failure.stage}`, {
-                  module: dependencyId && name(dependencyId),
-                })
-              : undefined,
+            description: failureText,
+            meta: failureText ? [version, failureText] : [version, requiresText],
             dependency: dependency && {
               id: dependency.id,
               label: name(dependency.id),
@@ -106,8 +111,15 @@ export function useModuleLibrary() {
     ),
   );
   const current = items.find((item) => item.value === selection);
+  const installedCount = catalog.data?.modules.length ?? 0;
+  const readyCount = (catalog.data?.modules ?? []).filter((row) => active.has(row.id)).length;
   return {
     t,
+    counts: {
+      total: installedCount,
+      ready: readyCount,
+      failed: Math.max(0, installedCount - readyCount),
+    },
     schoolModules:
       section === "community" && user && local.isSuccess
         ? local.data

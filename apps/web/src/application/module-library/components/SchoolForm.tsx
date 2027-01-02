@@ -4,11 +4,13 @@ import { zCommunityFormRequest } from "@bod/api-client/zod.gen";
 import {
   Button,
   DetailList,
+  DetailSection,
+  FormFeedback,
   NavigationButton,
-  Panel,
-  PanelHeader,
   requireValue,
   Select,
+  Stack,
+  SupportingText,
   Textarea,
   useTranslation,
 } from "@bod/core";
@@ -20,17 +22,19 @@ export function SchoolForm({ title, target }: { title: string; target: Community
   const { fields, open, close, change, values, schema, run } = useSchoolForm(target);
   if (!schema.data)
     return (
-      <div>
-        <NavigationButton size="default" disabled={schema.isPending} onClick={open}>
-          {t(schema.isPending ? "loadingForm" : "openForm", { title })}
-        </NavigationButton>
-        {schema.isError && <p role="alert">{t("formFailed")}</p>}
-      </div>
+      <Stack spacing="compact">
+        <div className="page-actions">
+          <NavigationButton size="default" disabled={schema.isPending} onClick={open}>
+            {t(schema.isPending ? "loadingForm" : "openForm", { title })}
+          </NavigationButton>
+        </div>
+        <FormFeedback error={schema.isError ? t("formFailed") : undefined} />
+      </Stack>
     );
   const result = run.data;
   return (
-    <Panel stack>
-      <PanelHeader title={title} description={t("formPrivacy")} />
+    <DetailSection title={title}>
+      <SupportingText>{t("formPrivacy")}</SupportingText>
       <form
         autoComplete="off"
         onSubmit={(event) => {
@@ -38,7 +42,7 @@ export function SchoolForm({ title, target }: { title: string; target: Community
           if (!run.isPending) run.mutate();
         }}
       >
-        <Panel stack>
+        <Stack>
           {fields.map(([key, field]) =>
             field.choices ? (
               <Select
@@ -72,15 +76,15 @@ export function SchoolForm({ title, target }: { title: string; target: Community
             ),
           )}
           <div className="page-actions">
-            <Button type="submit" disabled={run.isPending}>
+            <Button type="submit" isLoading={run.isPending} disabled={run.isPending}>
               {t(run.isPending ? "runningForm" : "runForm")}
             </Button>
             <NavigationButton size="default" disabled={run.isPending} onClick={close}>
               {t("closeForm")}
             </NavigationButton>
           </div>
-          {run.isError && <p role="alert">{t("formFailed")}</p>}
-        </Panel>
+          <FormFeedback error={run.isError ? t("formFailed") : undefined} />
+        </Stack>
       </form>
       <div aria-live="polite">
         {result?.data && (
@@ -96,6 +100,6 @@ export function SchoolForm({ title, target }: { title: string; target: Community
           />
         )}
       </div>
-    </Panel>
+    </DetailSection>
   );
 }
