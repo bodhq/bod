@@ -3,8 +3,10 @@ import type { RegistryStudentRead, StudentAccount } from "@bod/api-client";
 import { CommandForm, Textarea, useTranslation, ValueText } from "@bod/core";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { useRegistryActions } from "../../api";
 import { AccountChoices } from "../../reconciliation/components/AccountChoices";
+
 export function AccountLinkForm({
   row,
   onClose,
@@ -66,7 +68,7 @@ export function AccountLinkForm({
       <Textarea
         required
         label={t("registry.reason")}
-        maxLength={1000}
+        maxLength={limits.linkReason}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       />

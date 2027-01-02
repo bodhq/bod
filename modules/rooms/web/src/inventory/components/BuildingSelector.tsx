@@ -2,6 +2,7 @@ import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import { ChoiceGroup, useTranslation } from "@bod/core";
 
+// pro vyber budovy pred vyberem mistnosti, zachovej rozsah skoly.
 export function BuildingSelector({
   locations,
   building,

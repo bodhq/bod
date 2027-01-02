@@ -12,6 +12,7 @@ from bod_school.repository import RosterSnapshot
 from pydantic import Field
 
 from .checks import COLLISION_MESSAGES, TimetableIssue, collision_codes
+from .lesson_classes import ScheduleClass
 from .planning_schemas import PlanningCommand
 from .repository import PlanningSnapshot, resolved_lessons
 
@@ -304,6 +305,7 @@ class ExtraPublicRead(DomainRead):
     id: UUID
     school_year_id: UUID
     group_id: UUID
+    classes: list[ScheduleClass] = Field(default_factory=list)
     group_name: str
     subject_id: UUID
     subject_name: str

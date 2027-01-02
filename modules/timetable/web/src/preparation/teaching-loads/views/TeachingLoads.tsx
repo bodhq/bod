@@ -1,37 +1,66 @@
+import type { useTeachingLoadDrafts } from "../hooks/useTeachingLoadDrafts";
+
 import {
-  Badge,
-  BadgeGroup,
   Button,
   ButtonLink,
-  Checkbox,
+  CancelButton,
+  ClearFiltersButton,
+  CreateButton,
   DataTable,
+  type DataTableColumn,
+  DetailPopover,
+  DetailSection,
+  Dialog,
   Distribution,
   EmptyState,
   ErrorState,
-  Input,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordDialog,
-  Select,
+  type Row,
+  SaveBar,
+  Stack,
+  SupportingText,
   usePermissions,
+  useRecordScope,
   useTranslation,
   ValueText,
 } from "@bod/core";
 import { TeacherQualifications } from "@bod/school";
+import { Info, Pencil, Settings2 } from "lucide-react";
+import { useState } from "react";
 
 import { AssignmentRequestsButton } from "../../assignment-requests/views/AssignmentRequests";
+import { TeachingLoadFilters } from "../components/TeachingLoadFilters";
 import { TeachingLoadValue } from "../components/TeachingLoadValue";
 import { WorkloadBatch } from "../components/WorkloadBatch";
 import { useTeachingLoads } from "../hooks/useTeachingLoads";
 
+// pri prvni zmene muze nova lista prekryt prave upravovane pole
+function revealEditedHours(status: HTMLElement | null) {
+  const bar = status?.parentElement;
+  const input = document.activeElement;
+  if (!bar || !(input instanceof HTMLInputElement) || !input.closest(".load-edit")) return;
+  if (
+    bar.parentElement?.contains(input) &&
+    input.getBoundingClientRect().bottom > bar.getBoundingClientRect().top
+  ) {
+    input.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  }
+}
+
 export function TeachingLoads({
+  drafts,
   planId,
   editingBatch,
   setBatchPlan,
   readOnly,
   onSetCycle,
 }: {
+  drafts: ReturnType<typeof useTeachingLoadDrafts>;
   planId: string;
   editingBatch: boolean;
   setBatchPlan: (id: string) => void;
@@ -39,23 +68,22 @@ export function TeachingLoads({
   onSetCycle?: () => void;
 }) {
   const { t } = useTranslation("timetable");
-  const canEdit = usePermissions()("timetable.edit");
+  const can = usePermissions();
+  const scope = useRecordScope();
+  const [toolsOpen, toggleTools] = useState(false);
+  const canEdit = can("timetable.edit");
+  const model = useTeachingLoads({ planId });
   const {
     focused,
-    clearFocus,
+    filtered,
+    clearFilters,
+    missingGroup,
     groupsAvailable,
     qualificationTeachers,
     qualificationSubjects,
     data,
-    search,
-    setSearch,
     teacher,
-    setTeacher,
     group,
-    setGroup,
-    groupOptions,
-    incompleteOnly,
-    setIncompleteOnly,
     editor,
     setEditor,
     assignments,
@@ -63,28 +91,35 @@ export function TeachingLoads({
     label,
     teacherName,
     rows,
-    missing,
+    loadByWeek,
+    initialTeacher,
     fields,
     equipmentControl: EquipmentControl,
     teacherTotals,
     saveAssignment,
-  } = useTeachingLoads({ planId });
-  const loadByWeek = new Map(
-    data.loads.map((load) => [`${load.teaching_assignment_id}:${load.cycle_week_id}`, load]),
-  );
-  if (data.loading) return <LoadingState>{t("loads.loading")}</LoadingState>;
+  } = model;
+  if (data.loading) return <LoadingState layout="list">{t("loads.loading")}</LoadingState>;
   if (data.error)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <ErrorState error={data.error} onRetry={data.retry} />
         {editingBatch && (
           <div className="page-actions">
-            <Button variant="secondary" onClick={() => setBatchPlan("")}>
+            <NavigationButton size="default" onClick={() => setBatchPlan("")}>
               {t("loads.title")}
-            </Button>
+            </NavigationButton>
           </div>
         )}
       </Panel>
+    );
+  if (missingGroup && !editingBatch)
+    return (
+      <EmptyState
+        title={t("loads.unavailableGroup")}
+        action={
+          <ClearFiltersButton onClick={clearFilters}>{t("loads.showAll")}</ClearFiltersButton>
+        }
+      />
     );
   if (!weeks.length && onSetCycle)
     return (
@@ -103,145 +138,159 @@ export function TeachingLoads({
         }
       />
     );
-  if (editingBatch)
-    return (
-      <WorkloadBatch
-        close={() => setBatchPlan("")}
-        key={planId}
-        plan={planId}
-        assignments={rows}
-        weeks={weeks}
-        loads={data.loads}
-        title={(row) =>
-          [
-            label(row.group_id, "teaching_groups", t("loads.group")),
-            label(row.subject_id, "subjects", t("loads.subject")),
-            teacherName(row.teacher_id),
-          ].join(" / ")
-        }
-      />
-    );
+  const overlay = editingBatch && (
+    <WorkloadBatch
+      close={() => setBatchPlan("")}
+      key={planId}
+      plan={planId}
+      assignments={drafts.count ? assignments : rows}
+      drafts={drafts.count ? drafts : undefined}
+      weeks={weeks}
+      loads={data.loads}
+      title={(row) =>
+        [
+          label(row.group_id, "teaching_groups", t("loads.group")),
+          label(row.subject_id, "subjects", t("loads.subject")),
+          teacherName(row.teacher_id),
+        ].join(" / ")
+      }
+    />
+  );
+  const hourColumn = (items: Row[]): DataTableColumn<Row> => ({
+    key: items.length === 1 ? String(items[0]?.id) : "hours",
+    numeric: readOnly || !canEdit,
+    label:
+      items.length === 1 ? t("loads.column", { code: String(items[0]?.code) }) : t("loads.hours"),
+    render: (row) => (
+      <Stack spacing="related">
+        {items.map((week) => (
+          <TeachingLoadValue
+            drafts={drafts}
+            review={() => setBatchPlan(planId)}
+            key={String(week.id)}
+            assignment={row}
+            label={t("loads.assignmentLabel", {
+              subject: label(row.subject_id, "subjects", t("loads.subject")),
+              group: label(row.group_id, "teaching_groups", t("loads.group")),
+            })}
+            showWeek={items.length > 1}
+            week={week}
+            current={loadByWeek.get(`${row.id}:${week.id}`)}
+            readOnly={readOnly || !canEdit}
+          />
+        ))}
+      </Stack>
+    ),
+  });
+  const hourColumns =
+    weeks.length <= 3 ? weeks.map((week) => hourColumn([week])) : [hourColumn(weeks)];
+  const editable = !readOnly && canEdit;
+  const summary = t("loads.summary", {
+    assignments: rows.length,
+    groups: new Set(rows.map((row) => row.group_id)).size,
+    teachers: new Set(rows.map((row) => row.teacher_id)).size,
+  });
+  const actions = (
+    <>
+      {editable && !!weeks.length && !!assignments.length && (
+        <Button
+          variant="secondary"
+          disabled={!!drafts.count || !rows.length}
+          onClick={() => setBatchPlan(planId)}
+        >
+          {t("workload.batch")}
+        </Button>
+      )}
+      {editable && groupsAvailable && (assignments.length > 0 || filtered) ? (
+        <CreateButton onClick={() => setEditor({})}>{t("loads.add")}</CreateButton>
+      ) : undefined}
+      <NavigationButton size="default" aria-haspopup="dialog" onClick={() => toggleTools(true)}>
+        <Settings2 size={16} aria-hidden="true" />
+        {t("loads.tools")}
+      </NavigationButton>
+    </>
+  );
+
   return (
-    <section className="ui-stack">
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={t("loads.title")}
-          description={t(readOnly ? "loads.lockedHint" : "loads.description")}
-          actions={
+    <Panel stack="compact">
+      {overlay}
+      <PanelHeader
+        variant="page"
+        title={t("loads.title")}
+        description={assignments.length ? summary : t("loads.description")}
+      />
+      {focused ? (
+        <ValueText emphasis tone="info">
+          {t("loads.focused")}
+        </ValueText>
+      ) : null}
+
+      {toolsOpen && (
+        <Dialog open title={t("loads.tools")} onClose={() => toggleTools(false)} showCancel>
+          <Stack spacing="compact">
             <div className="page-actions">
               <AssignmentRequestsButton />
-              {!readOnly && canEdit && !!weeks.length && !!rows.length && (
-                <Button variant="secondary" onClick={() => setBatchPlan(planId)}>
-                  {t("workload.batch")}
-                </Button>
-              )}
               <TeacherQualifications
                 teachers={qualificationTeachers}
                 subjects={qualificationSubjects}
                 initialTeacher={teacher}
               />
-              {focused && (
-                <Button variant="secondary" onClick={clearFocus}>
-                  {t("loads.showAll")}
-                </Button>
-              )}
-              {readOnly ? (
-                <ButtonLink
-                  variant="secondary"
-                  href={`/app/timetable?view=manage&step=versions&plan=${encodeURIComponent(planId)}`}
-                >
-                  {t("loads.openCanvas")}
-                </ButtonLink>
-              ) : groupsAvailable ? (
-                <Button onClick={() => setEditor({})}>{t("loads.add")}</Button>
-              ) : undefined}
             </div>
-          }
-        />
-        <BadgeGroup>
-          {readOnly && (
-            <Badge kind="locked" tone="info">
-              {t("loads.locked")}
-            </Badge>
+            {!focused && assignments.length > 0 && (
+              <DetailSection title={t("loads.distribution")}>
+                <SupportingText>{t("loads.distributionHint")}</SupportingText>
+                <Distribution label={t("loads.distributionLabel")} items={teacherTotals} />
+              </DetailSection>
+            )}
+            <SupportingText>{t("loads.hoursHint")}</SupportingText>
+            {editable && (
+              <>
+                <ValueText>{t("commands.loadHint")}</ValueText>
+                <ValueText>{t("loads.sessionHint")}</ValueText>
+                <ValueText>{t("loads.editorHint")}</ValueText>
+              </>
+            )}
+          </Stack>
+        </Dialog>
+      )}
+      {!focused && (assignments.length > 0 || filtered) ? (
+        <TeachingLoadFilters model={model} actions={actions} />
+      ) : (
+        <PanelToolbar actions={actions}>
+          {focused && (
+            <ClearFiltersButton onClick={clearFilters}>{t("loads.showAll")}</ClearFiltersButton>
           )}
-          <ValueText>
-            {t("loads.count", { count: focused ? rows.length : assignments.length })}
-          </ValueText>
-          {!focused && !!missing && (
-            <ValueText tone="warning">{t("loads.missingCount", { count: missing })}</ValueText>
-          )}
-        </BadgeGroup>
-        {focused ? (
-          <Badge kind="status" tone="info">
-            {t("loads.focused")}
-          </Badge>
-        ) : (
-          <>
-            <div className="ui-form-grid" data-layout="filters">
-              <Input
-                label={t("loads.search")}
-                placeholder={t("loads.searchPlaceholder")}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              <Select
-                searchable
-                label={t("loads.groupScope")}
-                value={group}
-                onValueChange={setGroup}
-              >
-                <option value="">{t("loads.allGroups")}</option>
-                {groupOptions.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                searchable
-                label={t("loads.teacher")}
-                value={teacher}
-                onValueChange={setTeacher}
-              >
-                <option value="">{t("loads.allTeachers")}</option>
-                {teacherTotals.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Checkbox
-              label={t("loads.incompleteOnly")}
-              checked={incompleteOnly}
-              onChange={(event) => setIncompleteOnly(event.target.checked)}
-            />
-          </>
-        )}
-        {!weeks.length ? (
-          <p className="text-sm text-(--color-warning)">{t("loads.noWeeks")}</p>
-        ) : (
-          !readOnly && (
-            <p className="text-sm text-(--color-muted-foreground)">
-              {t("loads.hoursHint")} {t("commands.loadHint")}
-            </p>
-          )
-        )}
-      </Panel>
-      {!groupsAvailable && (
+        </PanelToolbar>
+      )}
+
+      {!weeks.length && <ValueText tone="warning">{t("loads.noWeeks")}</ValueText>}
+      {!groupsAvailable && !!assignments.length && (
+        <ValueText tone="warning">{t("planner.groupsUnavailable")}</ValueText>
+      )}
+      {!groupsAvailable && !assignments.length && (
         <EmptyState
           title={t("setup.needGroups")}
-          description={t("setup.groupsHint")}
+          description={
+            can("school.manage")
+              ? t("setup.groupsHint")
+              : t("loads.askGroups", { year: scope?.interval.label ?? "" })
+          }
           action={
-            <ButtonLink variant="primary" href="/app/timetable?view=manage&step=groups">
-              {t("setup.openGroups")}
-            </ButtonLink>
+            can("school.manage") && (
+              <ButtonLink
+                variant="primary"
+                href={`/app/timetable?view=manage&step=groups&schoolYear=${encodeURIComponent(String(scope?.defaults.school_year_id ?? ""))}&plan=${encodeURIComponent(planId)}`}
+              >
+                {t("setup.openGroups")}
+              </ButtonLink>
+            )
           }
         />
       )}
       {rows.length > 0 && (
-        <Panel>
+        <div className="load-matrix ui-uniform-rows" data-weeks={hourColumns.length}>
           <DataTable
+            compact
             label={t("loads.title")}
             rows={rows}
             getKey={(row) => String(row.id)}
@@ -249,32 +298,64 @@ export function TeachingLoads({
               {
                 key: "subject",
                 label: t("loads.subject"),
-                render: (row) => (
-                  <div className="ui-stack gap-1">
-                    {label(row.subject_id, "subjects", t("loads.subject"))}
-                    {!!row.required_room_type_code && (
-                      <ValueText>
-                        {label(row.required_room_type_code, "room_types", t("loads.type"))}
-                      </ValueText>
-                    )}
-                    {EquipmentControl && (
-                      <EquipmentControl
-                        value={row.required_fixed_equipment}
-                        label={t("loads.equipment")}
-                      />
-                    )}
-                    {Number(row.consecutive_periods ?? 1) > 1 && (
-                      <ValueText>
-                        {t("loads.block", { count: Number(row.consecutive_periods) })}
-                      </ValueText>
-                    )}
-                    {row.preferred_start_position != null && (
-                      <ValueText>
-                        {t("loads.start", { position: String(row.preferred_start_position) })}
-                      </ValueText>
-                    )}
-                  </div>
-                ),
+                render: (row) => {
+                  const subject = label(row.subject_id, "subjects", t("loads.subject"));
+                  const hasEquipment =
+                    EquipmentControl &&
+                    row.required_fixed_equipment &&
+                    typeof row.required_fixed_equipment === "object" &&
+                    Object.keys(row.required_fixed_equipment).length > 0;
+                  const hasRequirements =
+                    !!row.required_room_type_code ||
+                    !!hasEquipment ||
+                    Number(row.consecutive_periods ?? 1) > 1 ||
+                    row.preferred_start_position != null;
+                  const title = t("loads.requirements", {
+                    subject,
+                    group: label(row.group_id, "teaching_groups", t("loads.group")),
+                  });
+                  return (
+                    <div className="load-subject">
+                      <span>{subject}</span>
+                      {hasRequirements && (
+                        <DetailPopover
+                          title={title}
+                          trigger={(trigger) => (
+                            <NavigationButton {...trigger} aria-label={title}>
+                              <Info size={16} aria-hidden="true" />
+                            </NavigationButton>
+                          )}
+                        >
+                          <Stack spacing="related">
+                            {!!row.required_room_type_code && (
+                              <ValueText>
+                                {label(row.required_room_type_code, "room_types", t("loads.type"))}
+                              </ValueText>
+                            )}
+                            {EquipmentControl && (
+                              <EquipmentControl
+                                value={row.required_fixed_equipment}
+                                label={t("loads.equipment")}
+                              />
+                            )}
+                            {Number(row.consecutive_periods ?? 1) > 1 && (
+                              <ValueText>
+                                {t("loads.block", { count: Number(row.consecutive_periods) })}
+                              </ValueText>
+                            )}
+                            {row.preferred_start_position != null && (
+                              <ValueText>
+                                {t("loads.start", {
+                                  position: String(row.preferred_start_position),
+                                })}
+                              </ValueText>
+                            )}
+                          </Stack>
+                        </DetailPopover>
+                      )}
+                    </div>
+                  );
+                },
               },
               {
                 key: "group",
@@ -286,71 +367,77 @@ export function TeachingLoads({
                 label: t("loads.teacher"),
                 render: (row) => teacherName(row.teacher_id),
               },
-              {
-                key: "hours",
-                label:
-                  weeks.length === 1
-                    ? t("loads.weekHours", { code: String(weeks[0]?.code) })
-                    : t("loads.hours"),
-                render: (row) => (
-                  <div className="ui-stack gap-2">
-                    {weeks.map((week) => (
-                      <TeachingLoadValue
-                        key={String(week.id)}
-                        assignment={row}
-                        label={t("loads.assignmentLabel", {
-                          subject: label(row.subject_id, "subjects", t("loads.subject")),
-                          group: label(row.group_id, "teaching_groups", t("loads.group")),
-                        })}
-                        showWeek={weeks.length > 1}
-                        week={week}
-                        current={loadByWeek.get(`${row.id}:${week.id}`)}
-                        readOnly={readOnly}
-                      />
-                    ))}
-                  </div>
-                ),
-              },
+              ...hourColumns,
             ]}
             actions={
-              readOnly
+              readOnly || !canEdit
                 ? undefined
-                : (row) => (
-                    <Button variant="secondary" size="sm" onClick={() => setEditor({ row })}>
-                      {t("loads.edit")}
-                    </Button>
-                  )
+                : (row) => {
+                    const editLabel = t("loads.editLabel", {
+                      subject: label(row.subject_id, "subjects", t("loads.subject")),
+                      group: label(row.group_id, "teaching_groups", t("loads.group")),
+                      teacher: teacherName(row.teacher_id),
+                    });
+                    return (
+                      <NavigationButton
+                        title={editLabel}
+                        aria-label={editLabel}
+                        onClick={() => setEditor({ row })}
+                      >
+                        <Pencil size={16} aria-hidden="true" />
+                      </NavigationButton>
+                    );
+                  }
             }
           />
-        </Panel>
+        </div>
       )}
-      {!rows.length && (
+      {(groupsAvailable || assignments.length > 0) && !rows.length && (
         <EmptyState
           title={t(assignments.length ? "loads.noMatches" : "loads.empty")}
           description={t(assignments.length ? "loads.noMatchesHint" : "loads.emptyHint")}
+          action={
+            !filtered &&
+            editable &&
+            groupsAvailable && (
+              <CreateButton onClick={() => setEditor({})}>{t("loads.add")}</CreateButton>
+            )
+          }
         />
       )}
-      {!focused && assignments.length > 0 && (
-        <Panel className="ui-stack">
-          <PanelHeader
-            level="h3"
-            title={t("loads.distribution")}
-            description={t("loads.distributionHint")}
-          />
-          <Distribution label={t("loads.distributionLabel")} items={teacherTotals} />
-        </Panel>
+      {drafts.count > 0 && (
+        <SaveBar className="load-review">
+          <strong ref={revealEditedHours} role="status">
+            {t("loads.unsaved", { count: drafts.count })}
+          </strong>
+          <CancelButton dirty onClick={drafts.discard}>
+            {t("loads.discard")}
+          </CancelButton>
+          {editable && (
+            <Button onClick={() => setBatchPlan(planId)}>{t("workload.preview")}</Button>
+          )}
+        </SaveBar>
       )}
       {editor && (
         <RecordDialog
           title={t(editor.row ? "loads.edit" : "loads.add")}
-          description={t("loads.editorHint")}
+          advancedFields={[
+            "required_room_type_code",
+            "required_fixed_equipment",
+            "preferred_start_position",
+          ]}
           editing={!!editor.row}
-          initial={editor.row ?? {}}
+          initial={
+            editor.row ?? {
+              ...(group ? { group_id: group } : {}),
+              ...(initialTeacher ? { teacher_id: initialTeacher } : {}),
+            }
+          }
           fields={fields}
           onClose={() => setEditor(null)}
           onSave={saveAssignment}
         />
       )}
-    </section>
+    </Panel>
   );
 }

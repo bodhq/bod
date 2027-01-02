@@ -5,18 +5,21 @@ import type {
   SeriesChangePreview,
 } from "@bod/api-client";
 
+import { zSeriesChangeInput } from "@bod/api-client/zod.gen";
 import {
+  Badge,
   Button,
   ChoiceGroup,
   CommandForm,
   ContentColumns,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailSection,
   ErrorState,
   Input,
   localInstant,
   RecordRow,
+  Stack,
   toast,
   useTranslation,
   ValueText,
@@ -25,6 +28,9 @@ import { useState } from "react";
 
 import { useReservationActions, useSeriesPreview } from "../../schedule/api";
 import { bookingInterval, reservationReasonKeys } from "../model";
+
+const quantityRule = zSeriesChangeInput.shape.quantity.unwrap().unwrap();
+const purposeRule = zSeriesChangeInput.shape.purpose.unwrap().unwrap();
 
 export function SeriesChange({
   series,
@@ -53,10 +59,8 @@ export function SeriesChange({
   const valid =
     !changing ||
     (interval &&
-      values.purpose.trim() &&
-      Number.isInteger(values.quantity) &&
-      values.quantity > 0 &&
-      values.quantity <= 10000);
+      purposeRule.safeParse(values.purpose.trim()).success &&
+      quantityRule.safeParse(values.quantity).success);
   const body: SeriesChangeInput = {
     scope,
     decision,
@@ -80,6 +84,7 @@ export function SeriesChange({
   };
   return (
     <CommandForm
+      feedback={false}
       title={series.resource_name}
       values={{ scope, decision, values }}
       recoverable
@@ -105,7 +110,7 @@ export function SeriesChange({
       }}
     >
       <ContentColumns layout="paired">
-        <div className="ui-stack">
+        <Stack>
           <DetailSection title={anchor.purpose}>
             <DateText value={anchor.starts_at} includeTime />
             <ChoiceGroup
@@ -139,17 +144,10 @@ export function SeriesChange({
           </DetailSection>
           {changing && (
             <>
-              <DateTimePicker
+              <DateTimeRangePicker
                 required
-                label={t("starts")}
-                value={values.starts_at}
-                onChange={(starts_at) => update({ starts_at })}
-              />
-              <DateTimePicker
-                required
-                label={t("ends")}
-                value={values.ends_at}
-                onChange={(ends_at) => update({ ends_at })}
+                value={{ from: values.starts_at, to: values.ends_at }}
+                onChange={({ from: starts_at, to: ends_at }) => update({ starts_at, ends_at })}
               />
               {!interval && <p role="alert">{t("booking.intervalHint")}</p>}
               {!room && (
@@ -157,15 +155,15 @@ export function SeriesChange({
                   required
                   type="number"
                   label={t("quantity")}
-                  min={1}
-                  max={10000}
+                  min={quantityRule.minValue ?? undefined}
+                  max={quantityRule.maxValue ?? undefined}
                   value={values.quantity}
                   onChange={(e) => update({ quantity: Number(e.target.value) })}
                 />
               )}
               <Input
                 required
-                maxLength={1000}
+                maxLength={purposeRule.maxLength ?? undefined}
                 label={t("purpose")}
                 value={values.purpose}
                 onChange={(e) => update({ purpose: e.target.value })}
@@ -183,7 +181,7 @@ export function SeriesChange({
             </Button>
           </div>
           {preview.isError && <ErrorState error={preview.error} />}
-        </div>
+        </Stack>
         <DetailSection title={t("booking.impact")}>
           {reviewed ? (
             <ChangeSummary room={room} result={reviewed} />
@@ -220,7 +218,9 @@ function ChangeSummary({ result, room }: { result: SeriesChangePreview; room: bo
             title={<DateText value={row.previous_starts_at} includeTime />}
           >
             {row.decision === "cancel" ? (
-              <ValueText tone="warning">{t("booking.willCancel")}</ValueText>
+              <Badge kind="status" tone="warning">
+                {t("booking.willCancel")}
+              </Badge>
             ) : (
               row.starts_at &&
               row.ends_at && (

@@ -1,10 +1,12 @@
 import type { PolicyDraftCreate, PolicyDraftRead } from "@bod/api-client";
 
+import { zPolicyDraftCreate } from "@bod/api-client/zod.gen";
 import {
   addDays,
   CommandForm,
   DateRangePicker,
   ErrorState,
+  FormGrid,
   Input,
   RecordPicker,
   Select,
@@ -14,6 +16,8 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
+
+// pro upravu pravidel hodnoceni, pro jejich kontrolu pouzij PolicyReview.
 export function PolicyForm({
   previous,
   initialYear,
@@ -48,6 +52,7 @@ export function PolicyForm({
   }));
   return (
     <CommandForm
+      presentation="dialog"
       title={t(previous ? "newPolicyVersion" : "newPolicy")}
       values={v}
       onSaved={() => onSaved(v.year)}
@@ -79,7 +84,7 @@ export function PolicyForm({
       }}
     >
       {!previous && (
-        <div className="ui-form-grid">
+        <FormGrid>
           <RecordPicker
             label={t("schoolYear")}
             resource="school_years"
@@ -107,22 +112,24 @@ export function PolicyForm({
                 ))}
             </Select>
           )}
-        </div>
+        </FormGrid>
       )}
-      <Input
-        label={t("policyTitle")}
-        value={v.title}
-        required
-        maxLength={200}
-        onChange={(event) => set({ ...v, title: event.target.value })}
-      />
-      <Input
-        label={t("policySource")}
-        value={v.source}
-        required
-        maxLength={500}
-        onChange={(event) => set({ ...v, source: event.target.value })}
-      />
+      <FormGrid>
+        <Input
+          label={t("policyTitle")}
+          value={v.title}
+          required
+          maxLength={zPolicyDraftCreate.shape.title.maxLength ?? undefined}
+          onChange={(event) => set({ ...v, title: event.target.value })}
+        />
+        <Input
+          label={t("policySource")}
+          value={v.source}
+          required
+          maxLength={zPolicyDraftCreate.shape.source_document_reference.maxLength ?? undefined}
+          onChange={(event) => set({ ...v, source: event.target.value })}
+        />
+      </FormGrid>
       <DateRangePicker
         label={t("policyEffective")}
         value={{ from: v.from, to: v.to }}
@@ -132,7 +139,7 @@ export function PolicyForm({
         label={t("policyText")}
         value={v.text}
         required
-        maxLength={50000}
+        maxLength={zPolicyDraftCreate.shape.policy_text.maxLength ?? undefined}
         rows={10}
         onChange={(event) => set({ ...v, text: event.target.value })}
       />

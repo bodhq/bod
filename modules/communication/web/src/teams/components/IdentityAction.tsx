@@ -1,12 +1,15 @@
 import type { ChannelRead, TeamRead } from "@bod/api-client";
 
+import { zChannelIdentity, zTeamIdentity } from "@bod/api-client/zod.gen";
 import {
   Avatar,
   AvatarCropDialog,
+  avatarAccept,
   Button,
   Checkbox,
   Dialog,
   ErrorState,
+  FileInput,
   FormActions,
   Input,
   NavigationButton,
@@ -61,15 +64,17 @@ function IdentityDialog({ team, channel, onClose }: Identity & { onClose: () => 
     archived !== !!channel?.archived_at ||
     position !== String(channel?.position ?? 0);
   const close = useDiscardChanges(dirty, actions.isPending, onClose);
+  const schema = channel ? zChannelIdentity.shape : zTeamIdentity.shape;
+  const order = zChannelIdentity.shape.position.unwrap().unwrap();
   const valid =
     dirty &&
     !!name.trim() &&
-    !!record.revision &&
+    schema.expected_revision.safeParse(record.revision).success &&
     (!channel ||
       (position !== "" &&
         Number.isInteger(Number(position)) &&
-        Number(position) >= 0 &&
-        Number(position) <= 100000));
+        order.safeParse(Number(position)).success));
+
   async function save() {
     if (!valid || actions.isPending || !record.revision) return;
     const base = {
@@ -115,16 +120,7 @@ function IdentityDialog({ team, channel, onClose }: Identity & { onClose: () => 
         {!channel && (
           <div className="page-actions">
             <Avatar name={name} src={image} />
-            <input
-              ref={input}
-              hidden
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => {
-                setFile(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
+            <FileInput ref={input} accept={avatarAccept} onFiles={([file]) => setFile(file)} />
             <Button
               variant="secondary"
               disabled={actions.isPending}
@@ -147,14 +143,14 @@ function IdentityDialog({ team, channel, onClose }: Identity & { onClose: () => 
           label={t(channel ? "channelName" : "name")}
           value={name}
           required
-          maxLength={200}
+          maxLength={schema.name.maxLength ?? undefined}
           disabled={actions.isPending}
           onChange={(event) => setName(event.target.value)}
         />
         <Textarea
           label={t("identityDescription")}
           value={description}
-          maxLength={500}
+          maxLength={schema.description.unwrap().unwrap().maxLength ?? undefined}
           disabled={actions.isPending}
           onChange={(event) => setDescription(event.target.value)}
         />
@@ -163,8 +159,8 @@ function IdentityDialog({ team, channel, onClose }: Identity & { onClose: () => 
             <Input
               type="number"
               label={t("channelPosition")}
-              min={0}
-              max={100000}
+              min={order.minValue ?? undefined}
+              max={order.maxValue ?? undefined}
               required
               value={position}
               disabled={actions.isPending}

@@ -8,7 +8,7 @@ class FakeRedis:
     def get(self, key: str) -> str | None:
         return self.values.get(key)
 
-    def pipeline(self, *, transaction: bool):
+    def pipeline(self, *, transaction: bool = True):
         assert transaction
         return FakePipeline(self)
 
@@ -20,7 +20,12 @@ class FakeRedis:
     def expire(self, key: str, seconds: int) -> bool:
         return True
 
-    def set(self, key: str, value: str, ex: int) -> bool:
+    def getdel(self, key: str) -> str | None:
+        return self.values.pop(key, None)
+
+    def set(self, key: str, value: str, ex: int, nx: bool = False) -> bool:
+        if nx and key in self.values:
+            return False
         self.values[key] = value
         return True
 
@@ -49,7 +54,7 @@ class FakePipeline:
     def incr(self, key):
         self.commands.append((self.redis.incr, (key,)))
 
-    def expire(self, key, seconds):
+    def expire(self, key, seconds, *, nx=False):
         self.commands.append((self.redis.expire, (key, seconds)))
 
     def execute(self):

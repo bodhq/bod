@@ -45,7 +45,7 @@ def create_review_draft(
                 "Období musí patřit do zvoleného školního roku.",
                 reason="grading_review_period_invalid",
             )
-            current.repo.one("users", id=payload.student_id)
+            current.repo.one("people", id=payload.student_id)
             current.repo.one("subjects", id=payload.subject_id)
             if payload.assigned_to is not None:
                 require(

@@ -4,6 +4,15 @@ export const cs = {
   "import.recent": "Moje poslední importy",
   "import.summary": "Podrobnosti importu",
   "import.draft": "Připravený náhled",
+
+  "import.revoked": "Náhled odvolán",
+  "import.revoke": "Odvolat náhled",
+  "import.revokeTitle": "Odvolat náhled importu?",
+  "import.revokeDescription":
+    "Tento náhled už nepůjde potvrdit. Pokud budete chtít pokračovat, vytvořte nový náhled.",
+  "import.revokedHint": "Tento náhled byl odvolán. Vraťte se k datům a vytvořte nový.",
+  "import.closePreview":
+    "Rozepsané úpravy ztratíte. Náhled na serveru zůstane aktivní. Nic se zatím neimportovalo.",
   "import.past": "Náhled vypršel",
   "import.historyCount": "Řádků {{count}}, nalezených problémů {{issues}}",
   "import.enrollment": "Zařazení v importu",
@@ -20,8 +29,17 @@ export const cs = {
   "import.relationship.authorized_contact": "Pověřená osoba",
   "import.open": "Importovat žáky a rodiče",
   "import.registry": "Importovat do matriky",
+  "import.field.record_code": "Evidenční kód",
+  "import.field.email": "E-mail",
+  "import.field.phone": "Telefon",
+  "import.field.gender": "Pohlaví",
+  "import.genderHint": "Sloupec pohlaví přijímá hodnoty {{values}}.",
+  "import.invalidRecord":
+    "Na řádku {{row}} zkontrolujte údaje osoby, datum a případné identifikátory.",
+  "import.invalidLink": "Na řádku {{row}} zkontrolujte údaje vazby, období, oprávnění a souhlas.",
   "import.recordsHint":
-    "Žáci se zaevidují bez účtů. Pošleme jen vybrané sloupce. Pro opakovaný import zachovejte zdroj a identifikátory žáků.",
+    "Import nevytvoří přihlašovací účty. Nejdřív zaevidujte žáky a rodiče, potom jejich vazby. Zachovejte stejný zdroj a jedinečné identifikátory osob. Odešlou se jen vybrané sloupce.",
+
   "import.newStudents": "Noví žáci",
   "import.recordClass":
     "Třídu můžete doplnit později. Pro více tříd přiřaďte sloupec s názvem třídy.",
@@ -32,7 +50,15 @@ export const cs = {
   "import.step.review": "Zkontrolovat změny",
   "import.step.result": "Výsledek",
   "import.description":
-    "Nejprve importujte žáky, potom rodiče a nakonec jejich vazby. Server připraví náhled změn a při uložení provede závěrečnou kontrolu. Existující účty ponechá.",
+    "Nejprve importujte žáky, potom rodiče a nakonec jejich vazby. Před uložením uvidíte změny.",
+  "import.sourceMissing": "Vyplňte zdroj dat.",
+  "import.mappingCount": "Přiřazené sloupce {{mapped}} z {{total}}",
+  "import.impact": "Dopad na matriku",
+  "import.impact.added": "Nové záznamy",
+  "import.impact.changed": "Změněné záznamy",
+  "import.impact.skipped": "Přeskočené záznamy",
+  "import.impact.unresolved": "Nevyřešené záznamy",
+  "import.names": "Změny jmen účtů",
   "import.source": "Zdroj dat",
   "import.sourceHint":
     "Stejný zdroj používejte při každém opakování importu i pro rodičovské vazby. Identifikátor osoby ve zdroji musí zůstat stálý.",
@@ -45,8 +71,20 @@ export const cs = {
   "import.delimiter.comma": "Čárka",
   "import.delimiter.tab": "Tabulátor",
   "import.template": "Stáhnout hlavičku CSV",
+  "import.fileName": "Soubor",
+  "import.loadedFile": "Načtený soubor {{name}}",
+  "import.failedFile": "Soubor {{name}} nelze načíst",
+  "import.keepText": "Použít předchozí data",
+  "import.previousData":
+    "V poli zůstala předchozí data. Potvrďte jejich použití, upravte text nebo nahrajte jiný soubor.",
+  "import.removedColumns":
+    "V hlavičce už nejsou tyto přiřazené sloupce: {{columns}}. Zkontrolujte přiřazení.",
+  "import.classUnavailable":
+    "Zvolená třída v tomto školním roce není dostupná. Vyberte jinou třídu nebo pokračujte bez společné třídy.",
+  "import.chooseClass": "Vyberte třídu",
+  "import.yearChanged": "Školní rok se změnil. Vraťte se k datům a zkontrolujte zařazení do tříd.",
   "import.file": "Nahrát CSV nebo TSV",
-  "import.fileError": "Soubor se nepodařilo načíst. Použijte UTF-8 CSV nebo TSV do 4 MB.",
+  "import.fileError": "Vyberte soubor CSV nebo TSV v kódování UTF-8 do 4 MB.",
   "import.data": "Data včetně hlavičky",
   "import.dataHint":
     "Vložte tabulku nebo nahrajte soubor v UTF-8. Nejvýše 2 000 řádků. Datum uvádějte jako RRRR-MM-DD.",
@@ -112,7 +150,7 @@ export const cs = {
   "import.issueCredentials": "Je potřeba vydat přístup",
   "import.credentialsRetained": "Přístup neměněn",
   "import.credentialsHint":
-    "Import nevydává hesla. Novým účtům vydejte přístupové údaje ve správě přístupu.",
+    "Nové účty čekají na aktivaci. Ve správě přístupu zvolte u každého účtu Vydat nový kód.",
   "import.manageAccess": "Otevřít správu přístupu",
   "import.preview": "Zkontrolovat na serveru",
   "import.confirm": "Potvrdit import",
@@ -155,6 +193,15 @@ export const en = {
   "import.recent": "My recent imports",
   "import.summary": "Import details",
   "import.draft": "Preview ready",
+
+  "import.revoked": "Preview revoked",
+  "import.revoke": "Revoke preview",
+  "import.revokeTitle": "Revoke this import preview?",
+  "import.revokeDescription":
+    "This preview can no longer be confirmed. Create a new preview to continue.",
+  "import.revokedHint": "This preview has been revoked. Return to the data and create a new one.",
+  "import.closePreview":
+    "Closing discards local edits. The server preview will remain active. Nothing has been imported yet.",
   "import.past": "Preview expired",
   "import.historyCount": "Rows {{count}}, issues {{issues}}",
   "import.enrollment": "Enrollment in import",
@@ -171,8 +218,16 @@ export const en = {
   "import.relationship.authorized_contact": "Authorized contact",
   "import.open": "Import students and parents",
   "import.registry": "Import into register",
+  "import.field.record_code": "Record code",
+  "import.field.email": "Email",
+  "import.field.phone": "Phone",
+  "import.field.gender": "Gender",
+  "import.genderHint": "The gender column accepts {{values}}.",
+  "import.invalidRecord": "Check the personal details, dates and identifiers on row {{row}}.",
+  "import.invalidLink": "Check the relationship, dates, permissions and consent on row {{row}}.",
   "import.recordsHint":
-    "Students are registered without accounts. Only mapped columns are sent. Reuse the same source and student identifiers when importing again.",
+    "This import does not create sign-in accounts. Import students and parents before linking them. Keep the same source and unique person identifiers. Only mapped columns are sent.",
+
   "import.newStudents": "New students",
   "import.recordClass":
     "You can assign classes later. To import multiple classes, map the class name column.",
@@ -183,7 +238,15 @@ export const en = {
   "import.step.review": "Review changes",
   "import.step.result": "Result",
   "import.description":
-    "Import students first, then parents and their links. The server previews changes and performs final validation when saving. Existing accounts are retained.",
+    "Import students first, then parents and their links. Review changes before saving.",
+  "import.sourceMissing": "Enter a data source.",
+  "import.mappingCount": "Mapped columns {{mapped}} of {{total}}",
+  "import.impact": "Registry impact",
+  "import.impact.added": "New records",
+  "import.impact.changed": "Changed records",
+  "import.impact.skipped": "Skipped records",
+  "import.impact.unresolved": "Unresolved records",
+  "import.names": "Account name changes",
   "import.source": "Data source",
   "import.sourceHint":
     "Use the same source for repeated imports and parent links. Each person’s source identifier must remain stable.",
@@ -196,8 +259,20 @@ export const en = {
   "import.delimiter.comma": "Comma",
   "import.delimiter.tab": "Tab",
   "import.template": "Download CSV header",
+  "import.fileName": "File",
+  "import.loadedFile": "Loaded file {{name}}",
+  "import.failedFile": "Could not load {{name}}",
+  "import.keepText": "Use previous data",
+  "import.previousData":
+    "The field still contains the previous data. Confirm you want to use it, edit the text or upload another file.",
+  "import.removedColumns":
+    "These mapped columns are no longer in the header: {{columns}}. Check the column mapping.",
+  "import.classUnavailable":
+    "The selected class is unavailable in this school year. Choose another class or continue without a shared class.",
+  "import.chooseClass": "Choose a class",
+  "import.yearChanged": "The school year changed. Return to the data and check class assignments.",
   "import.file": "Upload CSV or TSV",
-  "import.fileError": "Could not read the file. Use a UTF-8 CSV or TSV file up to 4 MB.",
+  "import.fileError": "Choose a UTF-8 CSV or TSV file up to 4 MB.",
   "import.data": "Data including header",
   "import.dataHint":
     "Paste a table or upload a UTF-8 file. Up to 2,000 rows. Use YYYY-MM-DD dates.",
@@ -263,7 +338,7 @@ export const en = {
   "import.issueCredentials": "Credentials must be issued",
   "import.credentialsRetained": "Access unchanged",
   "import.credentialsHint":
-    "Import does not issue passwords. Issue credentials for new accounts in access management.",
+    "New accounts are pending activation. Choose Issue new code for each account in access management.",
   "import.manageAccess": "Open access management",
   "import.preview": "Check on server",
   "import.confirm": "Confirm import",

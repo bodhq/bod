@@ -1,5 +1,7 @@
 import type { Row } from "@bod/core";
 
+import { standaloneLabel } from "@bod/core";
+
 export function dailyEndOverrides(parameters: Row): Record<string, string | null> {
   const value = parameters.latest_end_by_day;
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -22,8 +24,11 @@ export function dayName(
   language: string | undefined,
   width: "short" | "long" = "long",
 ) {
-  return new Intl.DateTimeFormat(language, { weekday: width, timeZone: "UTC" }).format(
-    new Date(Date.UTC(2024, 0, day)),
+  return standaloneLabel(
+    new Intl.DateTimeFormat(language, { weekday: width, timeZone: "UTC" }).format(
+      new Date(Date.UTC(2024, 0, day)),
+    ),
+    language,
   );
 }
 

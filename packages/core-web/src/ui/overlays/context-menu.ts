@@ -3,6 +3,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 export type MenuContext = { selection?: string; href?: string };
 type Anchor = { x: number; y: number; origin?: HTMLElement; context: MenuContext };
 const anchors = new WeakMap<HTMLElement, Anchor>();
+
 export function contextAnchor(panel: HTMLElement) {
   return anchors.get(panel);
 }

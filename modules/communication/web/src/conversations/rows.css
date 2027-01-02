@@ -1,0 +1,289 @@
+.communication-conversations [data-chat-row] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: var(--radius-control);
+  transition: background-color var(--bod-motion-control);
+}
+
+[data-chat-row]:has(> .ui-selection[aria-pressed="true"]) {
+  background: var(--selection-background);
+}
+
+@media (hover: hover) {
+  [data-chat-row]:has(> .ui-selection[aria-pressed="false"]):hover {
+    background: var(--theme-surface-hover);
+  }
+}
+
+/* Akce a otevření mají oddělené cíle a společný podklad. */
+.communication-conversations [data-chat-row] > .ui-selection[data-variant="list"] {
+  --choice-padding: var(--bod-space-3) var(--chat-row-inset, var(--bod-space-2));
+  min-inline-size: 0;
+}
+
+.communication-conversations
+  .ui-selection-list
+  > [data-chat-row]
+  > .ui-selection[data-variant="list"]
+  > .communication-conversation {
+  background: transparent;
+  box-shadow: none;
+  gap: var(--group-gap);
+  text-align: start;
+}
+
+.communication-row-menu {
+  display: flex;
+  align-items: center;
+  margin-inline-end: var(--bod-space-3);
+}
+
+.communication-row-identity {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
+}
+
+.communication-row-identity > .ui-count-indicator {
+  z-index: 2;
+  pointer-events: none;
+  position: absolute;
+  inset-inline-end: calc(-1 * var(--bod-space-1));
+  inset-block-end: calc(-1 * var(--bod-space-1));
+}
+
+.communication-row-identity > .ui-avatar,
+.communication-group-icon {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.communication-group-icon {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  background: var(--field-surface);
+}
+
+[aria-pressed="true"] .communication-group-icon {
+  color: var(--color-primary-accessible);
+  background: var(--surface-context);
+}
+
+.communication-pending-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--control-size);
+}
+
+.communication-pending-row {
+  display: flex;
+  align-items: center;
+  min-block-size: calc(var(--control-size) + 2 * var(--bod-space-3));
+  padding-inline: var(--chat-row-inset, var(--bod-space-2));
+  gap: var(--group-gap);
+}
+
+.communication-pending-row .ui-skeleton:first-child:not([data-variant="avatar"]) {
+  width: 65%;
+}
+
+.communication-directory-body > .ui-skeleton[data-variant="control"] {
+  width: 100%;
+}
+
+.communication-pending-row > .ui-skeleton[data-variant="avatar"] {
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
+}
+
+.communication-conversation-copy {
+  container: conversation-copy / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  gap: var(--bod-space-1);
+  text-align: start;
+}
+
+.communication-conversation-heading,
+.communication-last {
+  display: flex;
+  gap: var(--bod-space-1);
+  justify-content: space-between;
+  align-items: center;
+}
+
+.communication-result-record {
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-2);
+  min-inline-size: 0;
+}
+
+.communication-result-record svg {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.communication-result-actions {
+  display: flex;
+  gap: var(--bod-space-1);
+}
+
+@media (max-width: 30rem) {
+  .communication-result-actions {
+    flex-direction: column;
+  }
+}
+
+.communication-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bod-space-1) var(--group-gap);
+}
+
+.communication-conversation-heading strong,
+.communication-last small,
+.communication-reply-context > span,
+.communication-reply-draft > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.communication-conversation-heading strong {
+  flex: 1;
+  color: var(--color-text-primary);
+  font-weight: var(--bod-type-semibold);
+  font-size: var(--bod-type-control);
+}
+
+[data-chat-row] .communication-conversation-heading strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-title);
+}
+
+[data-chat-row] .communication-last {
+  gap: var(--bod-space-2);
+  line-height: var(--leading-control);
+}
+
+[data-chat-row] .communication-conversation-heading svg {
+  color: var(--color-text-secondary);
+  flex: none;
+}
+
+.communication-conversation-copy small,
+.communication-conversation-copy time,
+.communication-note {
+  font-size: var(--bod-type-small);
+  font-weight: var(--bod-type-regular);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.communication-conversation-copy time {
+  white-space: nowrap;
+  flex: none;
+  font-size: var(--bod-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-chat-row][data-unread="true"] .communication-conversation-heading strong {
+  font-weight: var(--bod-type-bold);
+}
+
+@container conversation-copy (width < 11rem) {
+  [data-chat-row] .communication-last time {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+  }
+}
+
+.communication-group-faces {
+  --face-size: calc(var(--control-size) * 0.72);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.communication-group-faces > .ui-avatar {
+  grid-area: 1 / 1;
+  inline-size: var(--face-size);
+  block-size: var(--face-size);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+/* Průhledný výřez sleduje skutečný střed předního avataru. */
+.communication-group-faces > .ui-avatar:first-child {
+  place-self: start;
+  --face-center: calc(var(--control-size) - var(--face-size) / 2);
+  --face-cut: calc(var(--face-size) / 2 + var(--bod-space-1) / 2);
+  mask-image: radial-gradient(
+    circle at var(--face-center) var(--face-center),
+    transparent calc(var(--face-cut) - 0.5px),
+    black calc(var(--face-cut) + 0.5px)
+  );
+}
+
+.communication-group-faces > .ui-avatar:last-child {
+  place-self: end;
+}
+
+.communication-group-faces + .ui-count-indicator {
+  inset-inline: calc(-1 * var(--bod-space-1)) auto;
+}
+
+/* Na dotyku je nabídka vždy viditelná. Myš a klávesnice sdílí místo s avatarem. */
+@media (hover: hover) and (pointer: fine) {
+  [data-chat-row] > .ui-selection,
+  [data-chat-row] > .communication-row-menu {
+    grid-area: 1 / 1;
+  }
+
+  [data-chat-row] > .communication-row-menu {
+    justify-self: start;
+    margin-inline: var(--chat-row-inset, var(--bod-space-2)) 0;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--bod-motion-fast);
+  }
+
+  [data-chat-row]:is(:hover, :has([aria-expanded="true"])),
+  :root:not([data-pointer-focus])
+    [data-chat-row]:has(.communication-row-menu button:focus-visible) {
+    & > .communication-row-menu {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    &:has(> .communication-row-menu) .communication-row-identity > :not(.ui-count-indicator) {
+      opacity: 0;
+    }
+  }
+
+  [data-chat-row]:has(> .communication-row-menu)
+    .communication-row-identity
+    > :not(.ui-count-indicator) {
+    transition: opacity var(--bod-motion-fast);
+  }
+}

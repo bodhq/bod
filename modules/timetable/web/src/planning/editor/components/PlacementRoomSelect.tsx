@@ -1,10 +1,11 @@
 import type { Row } from "@bod/core";
 import type { PlanningContext } from "../validation";
 
-import { ErrorState, Input, Select, useTranslation } from "@bod/core";
+import { ErrorState, Input, Select, Stack, useTranslation } from "@bod/core";
 
 import { usePlacementRooms } from "../hooks/usePlacementRooms";
 
+// pro ucebnu konkretniho terminu, zachovej moznost bez mistnosti.
 export function PlacementRoomSelect({
   entry,
   entries,
@@ -27,24 +28,32 @@ export function PlacementRoomSelect({
   const { t } = useTranslation("timetable");
   const { options, query, requested } = usePlacementRooms(entry, entries, assignments, context);
   return available || context.versionId ? (
-    <div className="ui-stack">
+    <Stack spacing="compact">
       <Select
         searchable
         label={label ?? t("studio.room")}
-        description={t(
-          requested
-            ? query.isPending
-              ? "placement.loadingSuitableRooms"
-              : "placement.serverRoomHint"
-            : "placement.roomOrderHint",
-        )}
+        description={
+          requested && (query.isError || (query.isSuccess && !query.data.length))
+            ? undefined
+            : t(
+                requested
+                  ? query.isPending
+                    ? "placement.loadingSuitableRooms"
+                    : "placement.serverRoomHint"
+                  : "placement.roomOrderHint",
+              )
+        }
         value={String(entry.room_id ?? "")}
         disabled={disabled || (requested && (query.isPending || query.isError))}
         onValueChange={onChange}
       >
         <option value="">{t("studio.noRoom")}</option>
         {options.map((option) => (
-          <option key={option.id} value={option.id}>
+          <option
+            data-category={t(option.blocked ? "placement.roomIssues" : "placement.roomClear")}
+            key={option.id}
+            value={option.id}
+          >
             {option.label}
           </option>
         ))}
@@ -55,7 +64,7 @@ export function PlacementRoomSelect({
       {requested && query.isSuccess && !query.data.length && (
         <p role="status">{t("placement.noSuitableRooms")}</p>
       )}
-    </div>
+    </Stack>
   ) : (
     <Input
       label={label ?? t("studio.room")}

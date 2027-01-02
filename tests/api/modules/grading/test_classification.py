@@ -44,6 +44,25 @@ def test_classification_manual_decision_closure_history_and_explicit_correction(
         "/api/v1/grading/classification/decision-preview", json=intent
     ).json()
     assert plan["evidence"]["summary"]["average"] == "3.50"
+    params = scope(data) | {
+        "roster_on": "2027-01-31",
+        "grade_limit": 1,
+        "include_classification": True,
+    }
+    roster = teacher.get("/api/v1/grading/gradebook", params=params)
+    assert roster.status_code == 200, roster.text
+    row = next(
+        item
+        for item in roster.json()["students"]
+        if item["student_id"] == intent["student_id"]
+    )
+    summary = row["classification_summary"]
+    assert summary["average"] == plan["evidence"]["summary"]["average"]
+    assert {mark["grade_id"] for mark in summary["contributions"]} == {
+        first["id"],
+        second["id"],
+    }
+    assert student.get("/api/v1/grading/gradebook", params=params).status_code == 403
     with Session(engine) as db:
         assert db.exec(select(ClassificationDecision)).all() == []
     saved = decision(teacher, intent)

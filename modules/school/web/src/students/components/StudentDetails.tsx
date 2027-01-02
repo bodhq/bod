@@ -2,6 +2,7 @@ import {
   AccountMessageAction,
   AsyncList,
   addDays,
+  Badge,
   Button,
   DatePicker,
   DateText,
@@ -13,11 +14,14 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   ProfilePreview,
   queryContent,
   RecordRow,
+  Stack,
   today,
+  useAuthStore,
+  usePagedRows,
   useRecordScope,
   useReferenceNames,
   useTranslation,
@@ -30,15 +34,8 @@ import { type ReactNode, useState } from "react";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import { studentQueries } from "../api";
 
-export function StudentDetailsButton({
-  student,
-  accountId,
-  name,
-  username,
-  avatarUrl,
-  active,
-  onDate,
-}: {
+// pro otevreni detailu zaka, zachovej navrat na puvodni radek.
+type StudentDetailsProps = {
   student: string;
   accountId: string | null;
   name: string;
@@ -46,7 +43,24 @@ export function StudentDetailsButton({
   avatarUrl?: string | null;
   active?: boolean;
   onDate?: string;
-}) {
+};
+
+export function StudentDetailsButton(props: StudentDetailsProps) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return (
+    <StudentDialog key={JSON.stringify([session, props.student, props.accountId])} {...props} />
+  );
+}
+
+function StudentDialog({
+  student,
+  accountId,
+  name,
+  username,
+  avatarUrl,
+  active,
+  onDate,
+}: StudentDetailsProps) {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
   const [open, setOpen] = useState(false);
@@ -59,36 +73,34 @@ export function StudentDetailsButton({
       >
         {t("student.open")}
       </Button>
-      {open && (
-        <Dialog
-          open
-          title={<ProfilePreview name={name} username={username} avatarUrl={avatarUrl} />}
-          onClose={() => setOpen(false)}
-          showCancel
-        >
-          {scope ? (
-            <StudentDetails student={student} onDate={onDate} />
-          ) : (
-            <SchoolYearScope>
-              {(selector) => (
-                <StudentDetails student={student} onDate={onDate} filters={selector} />
-              )}
-            </SchoolYearScope>
-          )}
-          {active !== false && accountId && (
-            <DialogActions>
-              <AccountMessageAction
-                userId={accountId}
-                name={name}
-                onNavigate={() => setOpen(false)}
-              />
-            </DialogActions>
-          )}
-        </Dialog>
-      )}
+      <Dialog
+        placement="end"
+        open={open}
+        title={<ProfilePreview name={name} username={username} avatarUrl={avatarUrl} />}
+        onClose={() => setOpen(false)}
+        showCancel
+      >
+        {scope ? (
+          <StudentDetails student={student} onDate={onDate} />
+        ) : (
+          <SchoolYearScope>
+            {(selector) => <StudentDetails student={student} onDate={onDate} filters={selector} />}
+          </SchoolYearScope>
+        )}
+        {active !== false && accountId && (
+          <DialogActions>
+            <AccountMessageAction
+              userId={accountId}
+              name={name}
+              onNavigate={() => setOpen(false)}
+            />
+          </DialogActions>
+        )}
+      </Dialog>
     </>
   );
 }
+
 function StudentDetails({
   student,
   onDate,
@@ -108,7 +120,7 @@ function StudentDetails({
   const day = chosenDay < min ? min : chosenDay > max ? max : chosenDay;
   if (!year) return <EmptyState title={t("classes.needYear")} />;
   return (
-    <div className="ui-stack">
+    <Stack>
       <ViewSwitcher
         label={t("student.navigation")}
         value={view}
@@ -129,9 +141,10 @@ function StudentDetails({
           kind={view === "classes" ? "classes" : "groups"}
         />
       )}
-    </div>
+    </Stack>
   );
 }
+
 function StudentOverview({
   student,
   day,
@@ -151,7 +164,7 @@ function StudentOverview({
   const names = useReferenceNames(["study_fields", "specializations"]);
   const row = query.data;
   return (
-    <div className="ui-stack">
+    <Stack>
       <DatePicker
         fieldWidth="standard"
         label={t("student.day")}
@@ -173,13 +186,19 @@ function StudentOverview({
               items={[
                 {
                   key: "class",
+                  kind: "group" as const,
                   label: t("student.class"),
                   value: row.enrollment?.class_name ?? t("student.unassigned"),
                 },
                 {
                   key: "status",
+                  kind: "label" as const,
                   label: t("student.status"),
-                  value: t(row.is_active ? "student.active" : "student.inactive"),
+                  value: (
+                    <Badge kind="status">
+                      {t(row.is_active ? "student.active" : "student.inactive")}
+                    </Badge>
+                  ),
                 },
                 ...(row.enrollment
                   ? [
@@ -272,16 +291,17 @@ function StudentOverview({
           </>
         )
       )}
-    </div>
+    </Stack>
   );
 }
+
 function StudentHistory({ student, kind }: { student: string; kind: "classes" | "groups" }) {
   const { t } = useTranslation("school");
-  const [offset, setOffset] = useState(0);
-  const query = useQuery(studentQueries.retired(student, kind, offset));
+
+  const query = usePagedRows((offset) => studentQueries.retired(student, kind, offset), 20);
   const names = useReferenceNames([kind === "classes" ? "classes" : "teaching_groups"]);
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("student.historyHint")}</p>
       <AsyncList
         state={queryContent(query)}
@@ -306,11 +326,13 @@ function StudentHistory({ student, kind }: { student: string; kind: "classes" | 
                 items={[
                   {
                     key: "effective",
+                    kind: "date" as const,
                     label: t("student.effective"),
                     value: <DateText value={item.data.effective_on} />,
                   },
                   {
                     key: "retired",
+                    kind: "date" as const,
                     label: t("student.archived"),
                     value: <DateText value={item.data.retired_at} includeTime />,
                   },
@@ -320,13 +342,7 @@ function StudentHistory({ student, kind }: { student: string; kind: "classes" | 
           )
         }
       </AsyncList>
-      <Pagination
-        offset={offset}
-        pageSize={20}
-        count={query.data?.length ?? 0}
-        pending={query.isFetching}
-        onChange={setOffset}
-      />
-    </div>
+      <LoadMore {...query.continuation} />
+    </Stack>
   );
 }

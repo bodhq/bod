@@ -1,0 +1,15 @@
+@layer components {
+  .ui-qr-frame {
+    width: min(100%, 14rem);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+  }
+
+  .ui-qr-frame > svg {
+    width: 100%;
+    height: auto;
+    border-radius: min(var(--radius-control), var(--bod-space-3));
+    forced-color-adjust: none;
+  }
+}

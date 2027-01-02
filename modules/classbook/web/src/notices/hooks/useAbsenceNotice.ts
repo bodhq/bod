@@ -9,31 +9,32 @@ import {
   usePermissions,
   useTranslation,
 } from "@bod/core";
-import { useRef, useState } from "react";
+import { resolveChild } from "@bod/school";
+import { useState } from "react";
 
 import { useClassbookChildren } from "../../workspace/hooks/useClassbookChildren";
 import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
 import { useNoticeActions } from "../api";
 
-export function useAbsenceNotice(studentId: string, onCreated?: (id: string) => void) {
+export function useAbsenceNotice(
+  studentId: string,
+  onCreated?: (id: string, student: string) => void,
+) {
   const { t } = useTranslation("classbook");
   const user = useAuthUser();
   const can = usePermissions();
-  const { parent, children } = useClassbookChildren();
+  const { parent, children, available } = useClassbookChildren();
   const actions = useNoticeActions();
-  const original = useRef<Omit<AbsenceNotice, "command_id"> | null>(null);
-  const [uncertain, setUncertain] = useState(false);
+  const [retry, setRetry] = useState<Omit<AbsenceNotice, "command_id"> | null>(null);
   const [values, setValues] = useState({
     student: studentId || (parent ? "" : (personIdFor(user) ?? "")),
     starts: `${addDays(today(), 1)}T08:00`,
     ends: `${addDays(today(), 1)}T14:00`,
     reason: "",
   });
-  const available = children.data ?? [];
-  const student = parent
-    ? (available.find((child) => child.student_id === values.student)?.student_id ??
-      (!values.student && available.length === 1 ? (available[0]?.student_id ?? "") : ""))
-    : (personIdFor(user) ?? "");
+  const child =
+    values.student || available.length === 1 ? resolveChild(available, values.student) : undefined;
+  const student = parent ? (child?.student_id ?? "") : (personIdFor(user) ?? "");
   let starts = "",
     ends = "";
   try {
@@ -61,7 +62,7 @@ export function useAbsenceNotice(studentId: string, onCreated?: (id: string) => 
   const disabled =
     !allowed ||
     !student ||
-    (!uncertain && (!!issue || !values.reason.trim())) ||
+    (retry ? retry.student_id !== student : !!issue || !values.reason.trim()) ||
     (parent && (!children.isSuccess || children.isFetching));
   return {
     t,
@@ -73,30 +74,24 @@ export function useAbsenceNotice(studentId: string, onCreated?: (id: string) => 
     issue,
     allowed,
     disabled,
-    uncertain,
+    uncertain: !!retry,
     submit: async () => {
       if (disabled) throw new Error(t(issue ?? "notice.selectChild"));
-      const payload = original.current ?? {
+      const payload = retry ?? {
         student_id: student,
         starts_at: starts,
         ends_at: ends,
         reason: values.reason.trim(),
       };
-      original.current = payload;
       let result: AbsenceExcuseRequestsRead;
       try {
         result = await actions.announce(payload);
       } catch (error) {
-        if (isUncertainClassbookError(error)) setUncertain(true);
-        else {
-          original.current = null;
-          setUncertain(false);
-        }
+        setRetry(isUncertainClassbookError(error) ? payload : null);
         throw error;
       }
-      original.current = null;
-      setUncertain(false);
-      onCreated?.(result.id);
+      setRetry(null);
+      onCreated?.(result.id, result.student_id);
       return result;
     },
   };

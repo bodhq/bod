@@ -1,18 +1,22 @@
 import type { GradeRead } from "@bod/api-client";
 
+import { zClassificationReviewDraftCreate } from "@bod/api-client/zod.gen";
 import {
   Button,
   CommandForm,
+  clampPageOffset,
   DatePicker,
   DateText,
   DetailList,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   rowLabel,
   Select,
@@ -40,30 +44,27 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
     [offset, setOffset] = useState(0);
   const rows = (query.data ?? []).filter(
     (row) =>
+      row.school_year_id === course.data?.school_year_id &&
       row.subject_id === grade.subject_id &&
       row.period_from === grade.period_from &&
       row.period_to === grade.period_to,
   );
-  if (creating && course.data)
-    return (
-      <ReviewForm
-        grade={grade}
-        year={course.data.school_year_id}
-        onClose={() => setCreating(false)}
-      />
-    );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 20) * 20));
+  const start = clampPageOffset(offset, rows.length, 20);
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("academic.reviews")}
-        actions={
-          <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
-            {t("academic.createReview")}
-          </Button>
-        }
-      />
-      <p>{t("academic.reviewHint")}</p>
+    <Panel stack>
+      {creating && course.data && (
+        <ReviewForm
+          grade={grade}
+          year={course.data.school_year_id}
+          onClose={() => setCreating(false)}
+        />
+      )}
+      <PanelHeader title={t("academic.reviews")} description={t("academic.reviewHint")} />
+      <PanelToolbar>
+        <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
+          {t("academic.createReview")}
+        </Button>
+      </PanelToolbar>
       {course.error ? (
         <ErrorState error={course.error} onRetry={() => course.refetch()} />
       ) : course.isPending || query.isPending ? (
@@ -74,7 +75,7 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
         <EmptyState title={t("academic.emptyReviews")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 20).map((row) => (
+          {rows.slice(0, start + 20).map((row) => (
             <RecordRow key={row.id} title={row.external_reference || t("academic.reviews")}>
               <DateText value={row.created_at} includeTime />
               <DetailList
@@ -109,16 +110,11 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={20}
-        total={rows.length}
-        count={rows.slice(start, start + 20).length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={20} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }
+
 function ReviewForm({
   grade,
   year,
@@ -154,17 +150,22 @@ function ReviewForm({
       }
     >
       <p>{t("academic.reviewHint")}</p>
-      <DatePicker
-        label={t("academic.announced")}
-        value={v.announced}
-        onChange={(announced) => set({ ...v, announced })}
-      />
-      <Input
-        maxLength={500}
-        label={t("academic.reference")}
-        value={v.reference}
-        onChange={(e) => set({ ...v, reference: e.target.value })}
-      />
+      <FormGrid>
+        <DatePicker
+          label={t("academic.announced")}
+          value={v.announced}
+          onChange={(announced) => set({ ...v, announced })}
+        />
+        <Input
+          maxLength={
+            zClassificationReviewDraftCreate.shape.external_reference.unwrap().unwrap().maxLength ??
+            undefined
+          }
+          label={t("academic.reference")}
+          value={v.reference}
+          onChange={(e) => set({ ...v, reference: e.target.value })}
+        />
+      </FormGrid>
       {can("users.manage") && (
         <Select
           searchable
@@ -183,7 +184,9 @@ function ReviewForm({
         </Select>
       )}
       <Textarea
-        maxLength={10000}
+        maxLength={
+          zClassificationReviewDraftCreate.shape.note.unwrap().unwrap().maxLength ?? undefined
+        }
         label={t("academic.note")}
         value={v.note}
         onChange={(e) => set({ ...v, note: e.target.value })}

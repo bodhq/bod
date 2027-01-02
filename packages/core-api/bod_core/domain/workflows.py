@@ -8,7 +8,7 @@ from bod_core.operations.service import digest, reject
 
 from .resource import Resource
 from .schemas import DomainInput, DomainRead
-from .service import DomainService
+from .service import DomainService, audit_snapshot
 
 
 def service(
@@ -84,7 +84,7 @@ def audit(
                 str(entity.__tablename__)
             ).primary_key.columns
         ),
-        before=old,
-        after=entity.model_dump(mode="json"),
+        before=audit_snapshot(entity, old),
+        after=audit_snapshot(entity, entity.model_dump(mode="json")),
         operation="updated" if old else "created",
     )

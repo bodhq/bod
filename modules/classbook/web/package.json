@@ -23,6 +23,6 @@
     "tailwindcss": "^4"
   },
   "scripts": {
-    "build": "BOD_MODULE=classbook pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=classbook corepack pnpm --filter @bod/web build"
   }
 }

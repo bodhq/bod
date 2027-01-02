@@ -140,26 +140,19 @@ export function RuleVisual({
             code === "spread_subjects" ? "priority.visual.dailySubjects" : "priority.days",
           )}
         >
-          {(code === "spread_subjects" ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6, 7]).map(
-            (day) => (
-              <li
-                key={day}
-                data-preferred={(code !== "spread_subjects" && days.includes(day)) || undefined}
-              >
-                <span>
-                  {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                    weekday: "short",
-                    timeZone: "UTC",
-                  }).format(new Date(Date.UTC(2024, 0, day)))}
-                </span>
-                {code === "spread_subjects" && (
-                  <strong>
-                    {t("priority.visual.limit", { value: Number(parameters.max_periods_per_day) })}
-                  </strong>
-                )}
-              </li>
-            ),
-          )}
+          {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+            <li
+              key={day}
+              data-preferred={(code !== "spread_subjects" && days.includes(day)) || undefined}
+            >
+              <span>{dayName(day, i18n.resolvedLanguage, "short")}</span>
+              {code === "spread_subjects" && (
+                <strong>
+                  {t("priority.visual.limit", { value: Number(parameters.max_periods_per_day) })}
+                </strong>
+              )}
+            </li>
+          ))}
         </ol>
       )}
     </div>

@@ -1,23 +1,28 @@
 import type { EventRead, SeriesRead } from "@bod/api-client";
 
+import { zSeriesCancel, zSeriesChange, zSeriesCreate } from "@bod/api-client/zod.gen";
 import {
   AsyncList,
   addDays,
+  Badge,
   Button,
   Checkbox,
   CommandForm,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   DetailSection,
+  Dialog,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
+  LoadMore,
   localInstant,
-  Pagination,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   requireValue,
@@ -31,31 +36,37 @@ import { eventInterval, seriesQuery, useEventSeries } from "../api";
 import { useEventActions } from "../hooks/useEvents";
 
 export function EventSeries({ event, editable }: { event: EventRead; editable: boolean }) {
+  return (
+    <SeriesList key={`${event.id}:${editable}:${event.status}`} event={event} editable={editable} />
+  );
+}
+
+function SeriesList({ event, editable }: { event: EventRead; editable: boolean }) {
   const { t } = useTranslation("calendar");
   const list = useEventSeries(event.id);
   const [form, setForm] = useState<{ id: string; cancel: boolean } | "new" | null>(null);
-  if (form === "new") return <SeriesForm event={event} onClose={() => setForm(null)} />;
-  if (form)
-    return (
-      <ExistingSeries
-        event={event}
-        id={form.id}
-        cancel={form.cancel}
-        onClose={() => setForm(null)}
-      />
+  const editor =
+    form === "new" ? (
+      <SeriesForm event={event} onClose={() => setForm(null)} />
+    ) : (
+      form && (
+        <ExistingSeries
+          event={event}
+          id={form.id}
+          cancel={form.cancel}
+          onClose={() => setForm(null)}
+        />
+      )
     );
   return (
     <Panel>
-      <PanelHeader
-        title={t("events.series")}
-        description={t("events.seriesHint")}
-        actions={
-          editable &&
-          event.status !== "cancelled" && (
-            <Button onClick={() => setForm("new")}>{t("events.addSeries")}</Button>
-          )
-        }
-      />
+      {editor}
+      <PanelHeader title={t("events.series")} description={t("events.seriesHint")} />
+      <PanelToolbar>
+        {editable && event.status !== "cancelled" && (
+          <Button onClick={() => setForm("new")}>{t("events.addSeries")}</Button>
+        )}
+      </PanelToolbar>
       <AsyncList
         state={queryContent(list)}
         onRetry={() => list.refetch()}
@@ -73,13 +84,15 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
               actions={
                 editable &&
                 item.data.status === "active" && (
-                  <div className="page-actions">
-                    <Button
-                      variant="secondary"
-                      onClick={() => setForm({ id: item.data.id, cancel: false })}
-                    >
-                      {t("events.editSeries")}
-                    </Button>
+                  <>
+                    {event.status !== "cancelled" && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => setForm({ id: item.data.id, cancel: false })}
+                      >
+                        {t("events.editSeries")}
+                      </Button>
+                    )}
                     <Button
                       variant="secondary"
                       tone="danger"
@@ -87,7 +100,7 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
                     >
                       {t("events.cancelSeries")}
                     </Button>
-                  </div>
+                  </>
                 )
               }
             >
@@ -98,7 +111,11 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
                   {
                     key: "status",
                     label: t("events.status"),
-                    value: t(item.data.status === "active" ? "active" : "cancelled"),
+                    value: (
+                      <Badge kind="status">
+                        {t(item.data.status === "active" ? "active" : "cancelled")}
+                      </Badge>
+                    ),
                   },
                 ]}
               />
@@ -106,12 +123,7 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
           )
         }
       </AsyncList>
-      <Pagination
-        offset={list.offset}
-        count={list.data?.length ?? 0}
-        pending={list.isFetching}
-        onChange={list.setOffset}
-      />
+      <LoadMore {...list.continuation} />
     </Panel>
   );
 }
@@ -128,19 +140,32 @@ function ExistingSeries({
   onClose: () => void;
 }) {
   const query = useQuery(seriesQuery(event.id, id));
-  if (query.isPending)
+  const { t } = useTranslation("calendar");
+  if (query.isPending || query.error)
     return (
-      <Panel>
-        <LoadingState />
-      </Panel>
+      <Dialog showCancel open title={event.title} onClose={onClose}>
+        {query.error ? (
+          <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : (
+          <LoadingState />
+        )}
+      </Dialog>
     );
-  if (query.error)
+  if (query.data.id !== id || query.data.event_id !== event.id || query.data.status !== "active")
     return (
-      <Panel>
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      </Panel>
+      <Dialog showCancel open title={event.title} onClose={onClose}>
+        <ErrorState message={t("events.stale")} />
+      </Dialog>
     );
-  return <SeriesForm event={event} series={query.data} cancel={cancel} onClose={onClose} />;
+  return (
+    <SeriesForm
+      key={query.data.revision}
+      event={event}
+      series={query.data}
+      cancel={cancel}
+      onClose={onClose}
+    />
+  );
 }
 
 function SeriesForm({
@@ -164,8 +189,9 @@ function SeriesForm({
     reason: "",
   });
   const interval = eventInterval(values.from, values.to);
+  const count = (series ? zSeriesChange : zSeriesCreate).shape.repeat_count;
   const dates =
-    interval && Number.isInteger(values.count) && values.count > 0 && values.count <= 52
+    interval && count.safeParse(values.count).success
       ? Array.from({ length: values.count }, (_, index) =>
           addDays(values.from.slice(0, 10), index * 7),
         )
@@ -176,6 +202,7 @@ function SeriesForm({
       recoverable
       title={t(cancel ? "events.cancelSeries" : series ? "events.editSeries" : "events.addSeries")}
       submitTone={cancel ? "danger" : undefined}
+      feedback={cancel ? "cancelled" : "saved"}
       submitLabel={cancel ? t("events.cancelSeries") : undefined}
       values={values}
       onClose={onClose}
@@ -208,32 +235,23 @@ function SeriesForm({
       <p>{t("events.seriesHint")}</p>
       {!cancel && (
         <>
-          <div className="ui-form-grid">
-            <DateTimePicker
-              required
-              label={t("starts")}
-              value={values.from}
-              onChange={(from) => set({ ...values, from })}
-            />
-            <DateTimePicker
-              required
-              label={t("ends")}
-              value={values.to}
-              onChange={(to) => set({ ...values, to })}
-            />
-          </div>
+          <DateTimeRangePicker
+            required
+            value={{ from: values.from, to: values.to }}
+            onChange={({ from, to }) => set({ ...values, from, to })}
+          />
           <Input
             required
             type="number"
-            min={1}
-            max={52}
+            min={count.minValue ?? undefined}
+            max={count.maxValue ?? undefined}
             label={t("events.repeatCount")}
             value={values.count}
             onChange={(e) => set({ ...values, count: Number(e.target.value) })}
           />
           {dates.length > 0 && (
             <DetailSection title={t("events.exclusions")}>
-              <div className="ui-form-grid">
+              <FormGrid>
                 {dates.map((day) => (
                   <Checkbox
                     key={day}
@@ -249,7 +267,7 @@ function SeriesForm({
                     }
                   />
                 ))}
-              </div>
+              </FormGrid>
             </DetailSection>
           )}
         </>
@@ -257,7 +275,7 @@ function SeriesForm({
       {series && (
         <Textarea
           required
-          maxLength={1000}
+          maxLength={(cancel ? zSeriesCancel : zSeriesChange).shape.reason.maxLength ?? undefined}
           label={t("events.reason")}
           value={values.reason}
           onChange={(e) => set({ ...values, reason: e.target.value })}

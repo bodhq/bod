@@ -4,6 +4,7 @@ import { request } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/classbook/absence-deadline-policies";
+
 export function useDeadlinePolicies() {
   return useQuery({
     queryKey: ["classbook", path],

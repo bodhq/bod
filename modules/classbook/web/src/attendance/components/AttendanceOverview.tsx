@@ -2,7 +2,16 @@ import type { AbsenceSummary } from "@bod/api-client";
 import type { AttendanceGrouping } from "../attendance-overview";
 import type { useAttendanceOverview } from "../hooks/useAttendanceOverview";
 
-import { ButtonLink, DataTable, DateText, EmptyState, useTranslation } from "@bod/core";
+import {
+  DataTable,
+  DateText,
+  DetailList,
+  EmptyState,
+  NavigationLink,
+  Stack,
+  useTranslation,
+} from "@bod/core";
+
 export function AttendanceOverview({
   summary,
   grouping,
@@ -19,7 +28,21 @@ export function AttendanceOverview({
   const minutes = (count: number | undefined) =>
     count === undefined ? t("overview.incomplete") : t("summary.minutes", { count });
   return (
-    <div className="ui-stack">
+    <Stack>
+      {summary && summary.checked_lessons > 0 && (
+        <DetailList
+          layout="metrics"
+          items={[
+            { key: "checked", label: t("summary.lessons"), value: summary.checked_lessons },
+            {
+              key: "recorded",
+              label: t("desk.recorded"),
+              value: summary.recorded_attendance_count,
+            },
+            { key: "missing", label: t("desk.missing"), value: summary.missing_attendance_count },
+          ]}
+        />
+      )}
       {summary && !summary.recorded_scope_complete && (
         <p role="status">{t("summary.missing", { count: summary.missing_attendance_count })}</p>
       )}
@@ -47,9 +70,9 @@ export function AttendanceOverview({
                     query.set("request", request);
                   }
                   return (
-                    <ButtonLink size="sm" variant="secondary" href={`/app/classbook?${query}`}>
+                    <NavigationLink href={`/app/classbook?${query}`}>
                       {t(action.eligible ? "excuses.checkDay" : "attendance.pending")}
-                    </ButtonLink>
+                    </NavigationLink>
                   );
                 }
               : undefined
@@ -65,9 +88,15 @@ export function AttendanceOverview({
                   <strong>{row.subject_name ?? t("copy.subjectNotSpecified")}</strong>
                 ),
             },
-            { key: "lessons", label: t("summary.lessons"), render: (row) => row.lesson_count },
+            {
+              key: "lessons",
+              numeric: true,
+              label: t("summary.lessons"),
+              render: (row) => row.lesson_count,
+            },
             {
               key: "percentage",
+              numeric: true,
               label: t("overview.absence"),
               render: (row) =>
                 row.missing_attendance_count || !row.scheduled_minutes
@@ -80,21 +109,25 @@ export function AttendanceOverview({
             },
             {
               key: "absence",
+              numeric: true,
               label: t("summary.absentTime"),
               render: (row) => minutes(row.absent_minutes),
             },
             {
               key: "excused",
+              numeric: true,
               label: t("overview.excused"),
               render: (row) => minutes(row.excused_minutes),
             },
             {
               key: "unexcused",
+              numeric: true,
               label: t("attendance.unexcused"),
               render: (row) => minutes(row.unexcused_minutes),
             },
             {
               key: "unresolved",
+              numeric: true,
               label: t("overview.unresolved"),
               render: (row) => minutes(row.unresolved_minutes),
             },
@@ -104,6 +137,6 @@ export function AttendanceOverview({
       {summary && !!summary.groups.length && (
         <p className="attendance-hint">{t("summary.scope")}</p>
       )}
-    </div>
+    </Stack>
   );
 }

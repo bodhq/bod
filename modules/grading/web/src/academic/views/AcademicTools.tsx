@@ -1,12 +1,9 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
-  addDays,
-  Button,
-  DateText,
   DetailList,
-  Panel,
-  PanelHeader,
+  Dialog,
+  Stack,
   useAuthUser,
   usePermissions,
   useTranslation,
@@ -15,6 +12,7 @@ import {
 import { schoolRole } from "@bod/school";
 import { Accessibility, ClipboardPenLine, Scale } from "lucide-react";
 
+import { GradePeriodText } from "../../assessments/components/GradePeriodText";
 import { Adjustments } from "../components/Adjustments";
 import { ClassificationDrafts } from "../components/ClassificationDrafts";
 import { ClassificationReviews } from "../components/ClassificationReviews";
@@ -48,18 +46,10 @@ export function AcademicTools({
   ];
   const current = items.find((item) => item.id === area)?.id ?? items[0]?.id;
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={t("academic.title")}
-          actions={
-            <Button variant="secondary" onClick={onClose}>
-              {t("academic.back")}
-            </Button>
-          }
-        />
+    <Dialog open size="wide" title={t("academic.title")} onClose={onClose}>
+      <Stack>
         <DetailList
-          layout="columns"
+          layout="summary"
           items={[
             { key: "student", label: t("student"), value: identity.student },
             { key: "subject", label: t("subject"), value: identity.subject },
@@ -67,13 +57,7 @@ export function AcademicTools({
             {
               key: "period",
               label: t("period"),
-              value: (
-                <>
-                  <DateText value={grade.period_from} />
-                  {" – "}
-                  <DateText value={addDays(grade.period_to, -1)} />
-                </>
-              ),
+              value: <GradePeriodText grade={grade} />,
             },
           ]}
         />
@@ -83,14 +67,15 @@ export function AcademicTools({
           onChange={onAreaChange}
           items={items}
         />
-      </Panel>
-      {current === "drafts" ? (
-        <ClassificationDrafts key={grade.id} grade={grade} />
-      ) : current === "adjustments" ? (
-        <Adjustments key={grade.id} grade={grade} />
-      ) : current === "reviews" ? (
-        <ClassificationReviews key={grade.id} grade={grade} />
-      ) : null}
-    </div>
+
+        {current === "drafts" ? (
+          <ClassificationDrafts key={grade.id} grade={grade} />
+        ) : current === "adjustments" ? (
+          <Adjustments key={grade.id} grade={grade} />
+        ) : current === "reviews" ? (
+          <ClassificationReviews key={grade.id} grade={grade} />
+        ) : null}
+      </Stack>
+    </Dialog>
   );
 }

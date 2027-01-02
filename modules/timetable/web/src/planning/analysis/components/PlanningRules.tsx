@@ -1,7 +1,9 @@
-import { DisclosureSummary, useTranslation } from "@bod/core";
+import { InfoSection, useTranslation } from "@bod/core";
+import { CircleAlert, ShieldCheck } from "lucide-react";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 
+// pro pravidla planu, jednotliva poruseni zobraz pres PlanningIssues.
 export function PlanningRules({
   checked = [],
   unsupported = [],
@@ -15,32 +17,17 @@ export function PlanningRules({
       ? t(`rule.${code}` as "rule.workloads")
       : t("commands.unknownRule", { code });
   return (
-    <details>
-      <DisclosureSummary>
-        {t(checked.length || !unsupported.length ? "analysis.rules" : "analysis.unsupportedRules")}
-      </DisclosureSummary>
-      <div className="ui-stack">
-        {!!checked.length && (
-          <>
-            <p>{t("analysis.checkedRules")}</p>
-            <ul>
-              {checked.map((code) => (
-                <li key={code}>{label(code)}</li>
-              ))}
-            </ul>
-          </>
-        )}
-        {!!unsupported.length && (
-          <>
-            {!!checked.length && <p>{t("analysis.unsupportedRules")}</p>}
-            <ul>
-              {unsupported.map((code) => (
-                <li key={code}>{label(code)}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-    </details>
+    <>
+      <InfoSection
+        title={t("analysis.checkedRules")}
+        icon={<ShieldCheck size={18} />}
+        items={checked.map((code) => ({ key: code, content: label(code) }))}
+      />
+      <InfoSection
+        title={t("analysis.unsupportedRules")}
+        icon={<CircleAlert size={18} />}
+        items={unsupported.map((code) => ({ key: code, content: label(code) }))}
+      />
+    </>
   );
 }

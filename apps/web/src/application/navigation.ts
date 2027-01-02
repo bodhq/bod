@@ -1,6 +1,6 @@
 import type { BreadcrumbItem, ModuleDefinition, ResourceDefinition } from "@bod/core";
 
-import { i18n as moduleI18n, navigationTitle } from "@bod/core";
+import { matchesNavigationPath, i18n as moduleI18n, navigationTitle } from "@bod/core";
 
 const teaching = ["timetable", "classbook", "grading", "assignments"];
 const organization = ["calendar", "forms", "reservations", "school", "rooms"];
@@ -16,6 +16,7 @@ export function moduleNavigation(
     .map(({ id, navigation }) => ({
       id,
       href: navigation.href,
+      sections: navigation.sections,
       isActive: navigation.isActive,
       icon: navigation.icon,
       title: navigationTitle(navigation, personal),
@@ -37,9 +38,7 @@ export function workspaceBreadcrumbs(
   role: string | null | undefined,
   modules: ModuleDefinition[],
 ): BreadcrumbItem[] {
-  const module = modules.find(
-    (item) => pathname === item.navigation.href || pathname.startsWith(`${item.navigation.href}/`),
-  );
+  const module = modules.find((item) => matchesNavigationPath(pathname, item.navigation.href));
   if (!module?.canAccess(can, role)) return [];
   if (module.breadcrumbs) return module.breadcrumbs(pathname, params, resources, can, role);
   const resource = resources.find(

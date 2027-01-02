@@ -2,23 +2,27 @@ import type { LessonStudent } from "@bod/api-client/types.gen";
 
 import {
   Badge,
-  Button,
   ButtonLink,
-  DateBadge,
   DateText,
   DetailList,
   DetailSection,
   dateLabel,
-  EmptyState,
   ErrorState,
   LoadingState,
   i18n as moduleI18n,
+  NavigationButton,
+  NavigationLink,
+  Stack,
   useTranslation as useModuleTranslation,
   ValueGroup,
   ValueText,
   valueLabels,
 } from "@bod/core";
-import { type LessonDetailProps, ScheduleLessonSummary } from "@bod/timetable";
+import {
+  type LessonDetailProps,
+  ScheduleLessonChanges,
+  ScheduleLessonSummary,
+} from "@bod/timetable";
 import { useId, useState } from "react";
 
 import { excuseStates } from "../../attendance/attendance";
@@ -50,7 +54,7 @@ function StudentAttendance({
     <li className="lesson-attendance-item">
       {showName && <h4 className="font-semibold">{person.name}</h4>}
       <DetailList
-        layout="pairs"
+        layout="summary"
         items={[
           {
             key: "attendance",
@@ -69,6 +73,7 @@ function StudentAttendance({
             ? [
                 {
                   key: "late",
+                  kind: "time" as const,
                   label: moduleI18n.t("classbook:copy.late3").trim(),
                   value: (
                     <span>
@@ -83,6 +88,7 @@ function StudentAttendance({
             ? [
                 {
                   key: "duration",
+                  kind: "time" as const,
                   label: moduleI18n.t("classbook:copy.absence2").trim(),
                   value: (
                     <span>
@@ -98,7 +104,11 @@ function StudentAttendance({
                 {
                   key: "excuse",
                   label: moduleI18n.t("classbook:review.status"),
-                  value: <ValueText tone={excuse.tone}>{excuse.label}</ValueText>,
+                  value: (
+                    <Badge kind="status" tone={excuse.tone}>
+                      {excuse.label}
+                    </Badge>
+                  ),
                 },
               ]
             : []),
@@ -115,6 +125,7 @@ function StudentAttendance({
             ? [
                 {
                   key: "recorded",
+                  kind: "date" as const,
                   label: moduleI18n.t("classbook:copy.recorded2"),
                   value: <DateText value={record.recorded_at} />,
                 },
@@ -178,10 +189,11 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
     </ul>
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <ScheduleLessonSummary
         targets={targets}
         lesson={lesson}
+        recordedRoom={model.recordedRoom}
         status={
           recorded && (
             <>
@@ -201,7 +213,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                   : moduleI18n.t("classbook:copy.draftRecord")}
               </Badge>
               {recorded.signed_at && (
-                <DateBadge
+                <DateText
                   value={recorded.signed_at}
                   label={moduleI18n.t("classbook:copy.signed2")}
                 />
@@ -210,33 +222,12 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
           )
         }
       />
-      {(model.changes.length > 0 ||
+      {(model.hasChanges ||
         lesson.unresolved_reasons.length > 0 ||
         lesson.change_type === "modified") && (
         <DetailSection title={moduleI18n.t("classbook:copy.teachingChanges")}>
-          {model.changes.length > 0 && (
-            <DetailList
-              items={model.changes.map((change) => ({
-                key: change.label,
-                label: change.label,
-                value: (
-                  <div className="ui-stack">
-                    <ValueGroup>
-                      <ValueText>
-                        {moduleI18n.t("classbook:copy.previously")}
-                        {change.before}
-                      </ValueText>
-                      <ValueText tone="info">
-                        {moduleI18n.t("classbook:copy.now")}
-                        {change.after}
-                      </ValueText>
-                    </ValueGroup>
-                  </div>
-                ),
-              }))}
-            />
-          )}
-          {!model.changes.length && lesson.change_type === "modified" && (
+          <ScheduleLessonChanges lesson={lesson} schedule={schedule} />
+          {!model.hasChanges && lesson.change_type === "modified" && (
             <p>{moduleI18n.t("classbook:copy.thisLessonWasChangedFromTheOriginal")}</p>
           )}
           {lesson.unresolved_reasons.map((reason) => (
@@ -249,9 +240,9 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
         </DetailSection>
       )}
       {!model.canRead ? (
-        <EmptyState
-          title={moduleI18n.t("classbook:copy.theRecordAndAttendanceAreUnavailableFor")}
-        />
+        <p className="panel-description">
+          {moduleI18n.t("classbook:copy.theRecordAndAttendanceAreUnavailableFor")}
+        </p>
       ) : model.loading ? (
         <LoadingState layout="detail">
           {moduleI18n.t("classbook:copy.loadingTheRecordAndAttendance")}
@@ -276,9 +267,11 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
             )}
             {recorded?.note && (
               <DetailList
+                layout="summary"
                 items={[
                   {
                     key: "note",
+                    fullWidth: true,
                     label: moduleI18n.t("classbook:copy.internalLessonNote"),
                     value: recorded.note,
                   },
@@ -294,11 +287,11 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
             }
             actions={
               model.personal ? (
-                <ButtonLink
+                <NavigationLink
                   href={`/app/classbook?view=attendance${student ? `&student=${encodeURIComponent(student)}` : ""}`}
                 >
                   {moduleI18n.t("classbook:copy.attendanceAndExcuses")}
-                </ButtonLink>
+                </NavigationLink>
               ) : undefined
             }
           >
@@ -346,9 +339,9 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                     </ValueText>
                   )}
                 </ValueGroup>
-                <div className="ui-detail-section-actions">
-                  <Button
-                    variant="secondary"
+                <div className="page-actions ui-detail-section-actions">
+                  <NavigationButton
+                    size="default"
                     aria-expanded={rosterOpen}
                     aria-controls={rosterId}
                     onClick={() => setRosterOpen(!rosterOpen)}
@@ -358,7 +351,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                       : moduleI18n.t("classbook:copy.studentAttendance2", {
                           value0: participants.length,
                         })}
-                  </Button>
+                  </NavigationButton>
                 </div>
                 <div id={rosterId} hidden={!rosterOpen}>
                   {roster}
@@ -378,6 +371,6 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
           </DetailSection>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

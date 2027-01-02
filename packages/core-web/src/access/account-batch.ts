@@ -1,6 +1,22 @@
 import type { UserCreate } from "@bod/api-client/types.gen";
 
-import { zUserCreate } from "@bod/api-client/zod.gen";
+import { zBatchCreate, zUserCreate } from "@bod/api-client/zod.gen";
+
+import { requireValue } from "../records/require-value";
+
+const users = zBatchCreate.shape.users.toJSONSchema();
+export const batchLimits = {
+  min: requireValue(users.minItems),
+  max: requireValue(users.maxItems),
+};
+
+const fields = zUserCreate.def.right.shape;
+export const accountFields = {
+  username: fields.username.unwrap().unwrap(),
+  firstName: fields.first_name.unwrap().unwrap(),
+  lastName: fields.last_name.unwrap().unwrap(),
+  email: fields.email.unwrap().unwrap(),
+};
 
 export function parseAccountBatch(text: string, role: string) {
   const users: (UserCreate & { username: string })[] = [];

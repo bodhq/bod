@@ -2,10 +2,12 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   Panel,
   PanelHeader,
   Select,
+  Stack,
   useQueryValue,
   useTranslation,
 } from "@bod/core";
@@ -20,8 +22,6 @@ import {
   schoolAdministrationSections,
 } from "../../workspace/school-navigation";
 import { administrationQueries } from "../api";
-import { CodeLists } from "../collections/components/CodeLists";
-import { CollectionsView } from "../collections/views/CollectionsView";
 import { DocumentsView } from "../documents/views/DocumentsView";
 import { StudyHistory } from "../history/views/StudyHistory";
 import { IncidentsView } from "../incidents/views/IncidentsView";
@@ -39,7 +39,6 @@ export function SchoolAdministration({
   if (section === "incidents") return <IncidentsView />;
   if (section === "people") return <PeopleView />;
   if (section === "issuance") return <IssuedAccess />;
-  if (section === "codeLists") return <CodeLists />;
   return <RegistryAdministration key={section} section={section} onProfile={onProfile} />;
 }
 
@@ -51,6 +50,15 @@ function RegistryAdministration({
   onProfile: () => void;
 }) {
   const { t } = useTranslation("school");
+  const description = t(
+    section === "profile"
+      ? "admin.profileHint"
+      : section === "documents"
+        ? "admin.documentsHint"
+        : section === "obligations"
+          ? "admin.obligationsHint"
+          : "admin.studyHint",
+  );
   const title = t(
     schoolAdministrationSections.find((item) => item.id === section)?.titleKey ?? "admin.profile",
   );
@@ -63,7 +71,7 @@ function RegistryAdministration({
   const institution =
     institutions.data?.find((row) => row.id === requestedInstitution) ?? institutions.data?.[0];
   const [creating, setCreating] = useState(false);
-  if (creating) return <OrganizationForm onClose={() => setCreating(false)} />;
+  const editor = creating && <OrganizationForm onClose={() => setCreating(false)} />;
   if (organizations.isPending)
     return (
       <Panel>
@@ -79,45 +87,59 @@ function RegistryAdministration({
   if (!organization)
     return (
       <Panel>
-        <PanelHeader title={title} />
+        <PanelHeader variant="page" title={title} description={description} />
         <EmptyState
           title={t("admin.noOrganizations")}
           action={<Button onClick={() => setCreating(true)}>{t("admin.addOrganization")}</Button>}
         />
+        {editor}
       </Panel>
     );
+  const showOrganization = (organizations.data?.length ?? 0) > 1;
+  const showInstitution = (institutions.data?.length ?? 0) > 1;
+  const filters = (showOrganization || showInstitution) && (
+    <>
+      {showOrganization && (
+        <Select
+          searchable
+          label={t("admin.organization")}
+          value={organization.id}
+          onValueChange={(id) => setOrganization(id, { adminInstitution: "" })}
+        >
+          {organizations.data?.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name}
+            </option>
+          ))}
+        </Select>
+      )}
+      {showInstitution && institutions.data && (
+        <Select
+          searchable
+          label={t("admin.institution")}
+          value={institution?.id ?? ""}
+          onValueChange={setInstitution}
+        >
+          {institutions.data.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name}
+            </option>
+          ))}
+        </Select>
+      )}
+    </>
+  );
+  const context = {
+    filters,
+    scope: [!showOrganization && organization.name, !showInstitution && institution?.name]
+      .filter(Boolean)
+      .join(" · "),
+  };
   return (
-    <div className="ui-stack">
-      <Panel>
-        <div className="ui-form-grid" data-layout="filters">
-          <Select
-            searchable
-            label={t("admin.organization")}
-            value={organization.id}
-            onValueChange={(id) => setOrganization(id, { adminInstitution: "" })}
-          >
-            {organizations.data?.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </Select>
-          {!!institutions.data?.length && (
-            <Select
-              searchable
-              label={t("admin.institution")}
-              value={institution?.id ?? ""}
-              onValueChange={setInstitution}
-            >
-              {institutions.data.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </div>
-      </Panel>
+    <Stack>
+      {(section === "profile" || !institution || institutions.error) && filters && (
+        <FormGrid layout="filters">{filters}</FormGrid>
+      )}
       {institutions.isPending ? (
         <Panel>
           <LoadingState />
@@ -135,21 +157,20 @@ function RegistryAdministration({
         />
       ) : !institution ? (
         <Panel>
-          <PanelHeader title={title} />
+          <PanelHeader variant="page" title={title} description={description} />
           <EmptyState
             title={t("admin.noInstitutions")}
             action={<Button onClick={onProfile}>{t("admin.openProfile")}</Button>}
           />
         </Panel>
       ) : section === "obligations" ? (
-        <ObligationsView key={institution.id} institution={institution.id} />
+        <ObligationsView key={institution.id} institution={institution.id} {...context} />
       ) : section === "documents" ? (
-        <DocumentsView key={institution.id} institution={institution.id} />
-      ) : section === "collections" ? (
-        <CollectionsView key={institution.id} institution={institution.id} />
+        <DocumentsView key={institution.id} institution={institution.id} {...context} />
       ) : (
-        <StudyHistory key={institution.id} institution={institution.id} />
+        <StudyHistory key={institution.id} institution={institution.id} {...context} />
       )}
-    </div>
+      {editor}
+    </Stack>
   );
 }

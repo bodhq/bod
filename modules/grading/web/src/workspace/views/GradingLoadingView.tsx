@@ -1,15 +1,17 @@
-import { LoadingState, ModuleLayout, Panel, PanelHeader, useTranslation } from "@bod/core";
+import { LoadingState, ModuleLayout, ViewSwitcher } from "@bod/core";
+
+import { GradebookPlaceholder } from "../../gradebook/components/GradebookPlaceholder";
+import { useGradingNavigation } from "../hooks/useGradingNavigation";
+
 export function GradingLoadingView() {
-  const { t } = useTranslation("grading");
+  const { navigation, selected, contentKey } = useGradingNavigation();
   return (
-    <ModuleLayout title={t("pageTitle")}>
-      <Panel>
-        <PanelHeader title={t("pageTitle")} />
-        <LoadingState layout="inline" />
-      </Panel>
-      <Panel>
-        <LoadingState layout="list" />
-      </Panel>
+    <ModuleLayout
+      contentKey={contentKey}
+      title={navigation.label}
+      navigation={<ViewSwitcher {...navigation} />}
+    >
+      {selected === "book" ? <GradebookPlaceholder /> : <LoadingState layout="detail" />}
     </ModuleLayout>
   );
 }

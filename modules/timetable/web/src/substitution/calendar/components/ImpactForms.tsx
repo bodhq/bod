@@ -5,17 +5,27 @@ import {
   CommandForm,
   DateText,
   ErrorState,
-  Pagination,
+  IntervalText,
+  MoreRows,
   RecordRow,
+  SupportingText,
   Textarea,
   useTranslation,
   ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
-import { impactReason, useEventImpactActions, useSelectionPreview } from "../api";
+import {
+  impactLimits,
+  impactReason,
+  matchesEvent,
+  matchesSelection,
+  useEventImpactActions,
+  useSelectionPreview,
+} from "../api";
 
 export type ImpactSelection = Omit<ApplyTeachingImpact, "command_id" | "reason">;
+
 export interface SelectedImpactSummary {
   key: string;
   title: string;
@@ -26,12 +36,14 @@ export interface SelectedImpactSummary {
 export function ApplyImpactForm({
   event,
   selection,
+  current,
   items,
   onClose,
   onSaved,
 }: {
   event: EventRead;
   selection: ImpactSelection;
+  current: boolean;
   items: SelectedImpactSummary[];
   onClose: () => void;
   onSaved: (result: TeachingImpactDecision) => void;
@@ -43,15 +55,18 @@ export function ApplyImpactForm({
   const review = useSelectionPreview(event.id);
   const checked = review.data;
   const revision =
+    current &&
     checked?.selection_checked &&
     checked.confirmation_available &&
-    checked.impact_revision === selection.expected_impact_revision &&
-    (checked.occurrence_id ?? null) === (selection.occurrence_id ?? null) &&
+    matchesEvent(event, checked) &&
+    matchesSelection(checked, selection) &&
+    !checked.confirmation_blockers?.length &&
     review.variables?.reason === reason.trim()
       ? checked.selection_revision
       : null;
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("eventImpact.confirm")}
       values={reason}
@@ -75,7 +90,13 @@ export function ApplyImpactForm({
       }}
     >
       <p>
-        {event.title}, <DateText value={event.starts_at} includeTime />
+        {event.title}
+        {", "}
+        <IntervalText
+          start={event.starts_at}
+          end={event.ends_at}
+          allDayLabel={event.all_day ? t("eventImpact.allDay") : undefined}
+        />
       </p>
       <p>
         {t("eventImpact.confirmHint", {
@@ -84,26 +105,23 @@ export function ApplyImpactForm({
       </p>
       <p>{t("eventImpact.permanentUnaffected")}</p>
       <ul className="ui-plain-list">
-        {items.slice(offset, offset + 30).map((row) => (
+        {items.slice(0, offset + impactLimits.preview).map((row) => (
           <RecordRow key={row.key} title={row.title}>
             <p>
-              <DateText value={row.startsAt} includeTime />
-              {" – "}
-              <DateText value={row.endsAt} includeTime />
+              <IntervalText start={row.startsAt} end={row.endsAt} />
             </p>
           </RecordRow>
         ))}
       </ul>
-      <Pagination
+      <MoreRows
         offset={offset}
-        pageSize={30}
-        count={items.slice(offset, offset + 30).length}
+        pageSize={impactLimits.preview}
         total={items.length}
         onChange={setOffset}
       />
       <Textarea
         required
-        maxLength={1000}
+        maxLength={impactLimits.reason}
         label={t("eventImpact.reason")}
         value={reason}
         onChange={(e) => {
@@ -122,7 +140,8 @@ export function ApplyImpactForm({
           )}
         </ValueText>
       )}
-      {!revision && (
+      {!current && <p role="alert">{t("eventImpact.stale")}</p>}
+      {current && !revision && (
         <div className="page-actions">
           <Button
             type="button"
@@ -151,21 +170,22 @@ export function RevertImpactForm({
   const [reason, setReason] = useState("");
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("eventImpact.revert")}
       values={reason}
       onClose={onClose}
       disabled={!reason.trim()}
-      onSubmit={() => actions.revert(event, decision.id, { reason: reason.trim() })}
+      onSubmit={() => actions.revert(event, decision, { reason: reason.trim() })}
     >
       <p>
         <DateText value={decision.created_at} includeTime />
       </p>
       <p>{decision.reason}</p>
-      <p>{t("eventImpact.revertHint")}</p>
+      <SupportingText>{t("eventImpact.revertHint")}</SupportingText>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={impactLimits.revert}
         label={t("eventImpact.reason")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}

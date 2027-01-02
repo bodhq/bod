@@ -1,10 +1,13 @@
 import type { ConstraintCreate, PolicyDraftRead } from "@bod/api-client";
 
+import { zCheckGrade, zConstraintCreate } from "@bod/api-client/zod.gen";
 import {
   Button,
   CommandForm,
   DetailSection,
+  FormGrid,
   Select,
+  Stack,
   Textarea,
   useDomainCommand,
   useTranslation,
@@ -14,7 +17,13 @@ import { useState } from "react";
 import { GradeWeight, standardScale, weightValue } from "../../assessments/components/GradeWeight";
 import { PolicyResult, usePolicyCheck } from "./PolicyReview";
 
+const scaleBounds = zCheckGrade.shape.scale.toJSONSchema();
+
 export function PolicyChecks({ policy }: { policy: PolicyDraftRead }) {
+  return <DraftChecks key={JSON.stringify([policy.id, policy.revision])} policy={policy} />;
+}
+
+function DraftChecks({ policy }: { policy: PolicyDraftRead }) {
   const { t } = useTranslation("grading");
   const [adding, setAdding] = useState(false);
   const [values, set] = useState({ weight: "1", scale: standardScale.join("\n") });
@@ -25,10 +34,12 @@ export function PolicyChecks({ policy }: { policy: PolicyDraftRead }) {
     .filter(Boolean);
   const weight = weightValue(values.weight);
   const valid =
-    !!weight && scale.length > 0 && scale.length <= 20 && new Set(scale).size === scale.length;
+    !!weight &&
+    zCheckGrade.shape.scale.safeParse(scale).success &&
+    new Set(scale).size === scale.length;
   return (
     <DetailSection title={t("policyChecks")}>
-      <div className="ui-stack">
+      <Stack>
         <p>{t("policyDraftHint")}</p>
         <div className="page-actions">
           <Button variant="secondary" onClick={() => setAdding(true)}>
@@ -53,13 +64,19 @@ export function PolicyChecks({ policy }: { policy: PolicyDraftRead }) {
             label={t("assessmentScale")}
             value={values.scale}
             required
-            maxLength={2000}
             onChange={(event) => {
               set({ ...values, scale: event.target.value });
               check.reset();
             }}
           />
-          {weight && !valid && <p role="alert">{t("scaleDuplicate")}</p>}
+          {weight && !valid && (
+            <p role="alert">
+              {t("scaleDuplicate", {
+                min: scaleBounds.minItems ?? 0,
+                max: scaleBounds.maxItems ?? "∞",
+              })}
+            </p>
+          )}
           <div className="page-actions">
             <Button type="submit" variant="secondary" disabled={!valid} isLoading={check.isPending}>
               {t("checkPolicyGrade")}
@@ -76,10 +93,11 @@ export function PolicyChecks({ policy }: { policy: PolicyDraftRead }) {
             }}
           />
         )}
-      </div>
+      </Stack>
     </DetailSection>
   );
 }
+
 function ConstraintForm({ policy, onClose }: { policy: PolicyDraftRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
   const command = useDomainCommand("grading");
@@ -107,8 +125,7 @@ function ConstraintForm({ policy, onClose }: { policy: PolicyDraftRead; onClose:
         !weightValue(v.min) ||
         !weightValue(v.max) ||
         Number(weightValue(v.max)) < Number(weightValue(v.min)) ||
-        !scale.length ||
-        scale.length > 100
+        !zConstraintCreate.shape.allowed_values.safeParse(scale).success
       }
       onSubmit={() =>
         command.mutateAsync({
@@ -122,14 +139,13 @@ function ConstraintForm({ policy, onClose }: { policy: PolicyDraftRead; onClose:
         })
       }
     >
-      <div className="ui-form-grid">
+      <FormGrid>
         <GradeWeight label={t("minWeight")} value={v.min} onChange={(min) => set({ ...v, min })} />
         <GradeWeight label={t("maxWeight")} value={v.max} onChange={(max) => set({ ...v, max })} />
-      </div>
+      </FormGrid>
       <Textarea
         label={t("assessmentScale")}
         required
-        maxLength={10000}
         value={v.scale}
         onChange={(event) => set({ ...v, scale: event.target.value })}
       />

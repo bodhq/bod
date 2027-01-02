@@ -109,6 +109,20 @@ def validate_recurrence_range(ends_at: datetime, weeks: int, field: str) -> None
     )
 
 
+def preview_resource(
+    repo: DomainRepository, resource: dict[str, Any]
+) -> dict[str, Any]:
+    # A room booking consumes one resource unit regardless of its seating capacity.
+    # A seat count change still requires the organizer to review the series.
+    if resource["room_id"] is None:
+        return resource
+    room = repo.one("rooms", id=resource["room_id"])
+    return resource | {
+        "room_capacity": room["capacity"],
+        "room_active": room["is_active"],
+    }
+
+
 def calculate_series(
     repo: DomainRepository, fresh: AccessContext, payload: SeriesPreviewInput
 ) -> SeriesPreview:
@@ -201,7 +215,9 @@ def calculate_series(
                 local_date=local_start.date(),
                 starts_at=start,
                 ends_at=end,
-                status="available" if available >= payload.quantity else "unavailable",
+                status="available"
+                if verified and available >= payload.quantity
+                else "unavailable",
                 verified=verified,
                 available_quantity=available,
                 reasons=reasons,
@@ -241,7 +257,7 @@ def calculate_series(
     revision = digest(
         {
             "request": payload.model_dump(mode="json"),
-            "resource": resource,
+            "resource": preview_resource(repo, resource),
             "entries": [item.model_dump(mode="json") for item in result],
             "blockers": blockers,
         }

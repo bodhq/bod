@@ -1,0 +1,60 @@
+@layer components {
+  .timetable-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    gap: var(--surface-inset, var(--track-inset));
+  }
+
+  .timetable-toolbar > .ui-field {
+    flex: 1 1 15rem;
+    max-width: 22.5rem;
+  }
+
+  .timetable-toolbar > .ui-choice-group {
+    flex: 1 1 12rem;
+    max-inline-size: 100%;
+  }
+
+  .timetable-toolbar:has(> .timetable-edit-bar) {
+    container: edit-bar / inline-size;
+  }
+
+  .timetable-toolbar > .timetable-edit-bar {
+    flex: 1 1 100%;
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .timetable-toolbar.timetable-edit-bar > .ui-choice-group {
+    flex: 0 1 12.5rem;
+  }
+
+  @container edit-bar (width < 43rem) {
+    .timetable-toolbar.timetable-edit-bar > .ui-choice-group {
+      flex-basis: 100%;
+    }
+  }
+
+  .timetable-day-picker {
+    padding-block: var(--bod-space-2);
+    padding-inline: clamp(
+      0px,
+      (100% - 7 * var(--bod-layout-touch) - 6 * var(--nav-gap)) /
+      2,
+      var(--bod-space-2)
+    );
+  }
+
+  @media (max-width: 767px) {
+    .timetable-toolbar {
+      width: 100%;
+    }
+
+    .timetable-toolbar > .ui-field {
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
+}

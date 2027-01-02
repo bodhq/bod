@@ -17,6 +17,9 @@ from sqlmodel import Field, SQLModel
 
 
 class SchoolAssignment(SQLModel, table=True):
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"status", "current_version_number", "published_at", "updated_at"}
+    )
     __tablename__: ClassVar[Any] = "school_assignments"
     __table_args__ = (
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -55,6 +58,17 @@ class SchoolAssignment(SQLModel, table=True):
 
 class AssignmentSubmission(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "assignment_submissions"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {
+            "assignment_id",
+            "assignment_version_number",
+            "attempt",
+            "workflow_status",
+            "submitted_at",
+            "feedback_at",
+            "late",
+        }
+    )
     __table_args__ = (
         ForeignKeyConstraint(["assignment_id"], ["school_assignments.id"]),
         ForeignKeyConstraint(

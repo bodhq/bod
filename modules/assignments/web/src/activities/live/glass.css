@@ -1,0 +1,123 @@
+@layer components {
+  .live-stack {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: clip;
+    container-type: inline-size;
+    isolation: isolate;
+  }
+
+  .live-stack > .ui-glass-band[data-projection] {
+    inset: 0;
+    translate: none;
+    aspect-ratio: auto;
+    width: auto;
+    height: auto;
+    max-width: none;
+    opacity: 0.76;
+    transform: rotate(-32deg) scale(1.13);
+    mask-image: radial-gradient(closest-side, transparent 26%, black 57%, transparent 86%);
+  }
+
+  .live-camera {
+    position: absolute;
+    inset: 0;
+    perspective: 320cqi;
+  }
+
+  .live-camera span {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    --live-depth: translateZ(calc(var(--depth) * 7.45cqi));
+    transform: scale3d(0.78, 0.78, 0.78) rotateZ(-36deg) rotateY(34deg) var(--live-depth);
+    opacity: 0.8;
+    background: conic-gradient(
+      from calc(14deg + var(--depth) * 3deg),
+      var(--swatch-purple),
+      var(--swatch-cyan) 12%,
+      var(--white) 15%,
+      transparent 25%,
+      var(--swatch-mint) 39%,
+      var(--swatch-lime) 49%,
+      var(--white) 54%,
+      transparent 62%,
+      var(--swatch-cyan) 75%,
+      transparent 82%,
+      var(--swatch-purple)
+    );
+    mask-image: radial-gradient(
+      closest-side,
+      transparent 49%,
+      black 50%,
+      var(--mask-soft) 52%,
+      var(--mask-faint) 66%,
+      var(--mask-soft) 86%,
+      var(--mask-medium) 97%,
+      black 99%,
+      transparent
+    );
+  }
+
+  .live-orbit,
+  .live-qr {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .live-orbit > .live-stack,
+  .live-qr > .live-stack {
+    z-index: -1;
+  }
+
+  .live-qr > .live-stack {
+    inset: -19%;
+  }
+
+  .live-join-art {
+    position: relative;
+    width: min(84%, 21rem);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    justify-self: center;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :root:not([data-reduce-motion="true"]) .live-camera span {
+      animation: live-settle var(--bod-motion-scene) var(--bod-easing-settle) backwards;
+      animation-delay: calc((var(--depth) + 3.5) * 18ms);
+    }
+
+    :root:not([data-reduce-motion="true"]) .live-orbit[data-number] .live-camera {
+      animation: live-turn 3s var(--bod-easing-settle) both;
+    }
+  }
+
+  @keyframes live-turn {
+    from {
+      transform: rotate(-24deg) scale(0.9);
+    }
+
+    to {
+      transform: rotate(12deg);
+    }
+  }
+
+  @keyframes live-settle {
+    from {
+      transform: scale3d(0.71, 0.71, 0.71) rotateZ(-49deg) rotateY(52deg) var(--live-depth);
+    }
+  }
+
+  :root[data-high-contrast="true"] .live-stack {
+    display: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .live-stack {
+      display: none;
+    }
+  }
+}

@@ -12,6 +12,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
+import { avatarAccept, avatarDetails, avatarError } from "../../account/avatar-policy";
 import { AvatarCropDialog } from "../../account/components/AvatarCropDialog";
 import { apiClient } from "../../api/client";
 import { apiData, apiVoid } from "../../api/result";
@@ -20,11 +21,15 @@ import { useAuthStore, useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { RecordDialog } from "../../records/components/RecordDialog";
 import { recordQueries } from "../../records/queries";
+import { requireValue } from "../../records/require-value";
 import { Button } from "../../ui/actions/Button";
 import { Avatar } from "../../ui/feedback/Avatar";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { Input } from "../../ui/forms/Input";
 import { DetailSection } from "../../ui/layout/Detail";
+
+const profile = zUserPatch.def.right.shape;
 
 export function AccountProfileDialog({
   account,
@@ -36,6 +41,7 @@ export function AccountProfileDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const notify = useActionFeedback();
   const fields: FieldDefinition[] = [
     {
       name: "username",
@@ -43,18 +49,20 @@ export function AccountProfileDialog({
       type: "string",
       required: true,
       nullable: false,
-      maxLength: 64,
+      maxLength: requireValue(profile.username.unwrap().maxLength),
     },
-    ...[
-      { name: "first_name", label: t("profile.firstName") },
-      { name: "last_name", label: t("profile.lastName") },
-      { name: "display_name", label: t("profile.displayName") },
-    ].map((field) => ({
+    ...(
+      [
+        { name: "first_name", label: t("profile.firstName") },
+        { name: "last_name", label: t("profile.lastName") },
+        { name: "display_name", label: t("profile.displayName") },
+      ] as const
+    ).map((field) => ({
       ...field,
       type: "string" as const,
       required: false,
       nullable: true,
-      maxLength: 150,
+      maxLength: requireValue(profile[field.name].unwrap().unwrap().maxLength),
     })),
     {
       name: "email",
@@ -62,7 +70,7 @@ export function AccountProfileDialog({
       type: "email",
       required: false,
       nullable: true,
-      maxLength: 254,
+      maxLength: requireValue(profile.email.unwrap().unwrap().maxLength),
     },
     {
       name: "phone",
@@ -70,7 +78,7 @@ export function AccountProfileDialog({
       type: "string",
       required: false,
       nullable: true,
-      maxLength: 32,
+      maxLength: requireValue(profile.phone.unwrap().unwrap().maxLength),
     },
   ];
   const client = useQueryClient();
@@ -96,9 +104,8 @@ export function AccountProfileDialog({
           }),
         );
       }
-      if (file.size > 5 * 1024 * 1024) throw new Error(t("profile.photoSizeError"));
-      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-        throw new Error(t("profile.photoTypeError"));
+      const error = avatarError(file);
+      if (error) throw new Error(error);
       return apiData(
         await uploadAvatarApiV1UsersUserIdAvatarPut({
           client: apiClient,
@@ -132,6 +139,7 @@ export function AccountProfileDialog({
         await model.updateAccount.mutateAsync({ account, patch: zUserPatch.parse(body) });
         if (version !== useAuthStore.getState().sessionVersion) return;
         if (useAuthStore.getState().user?.id === account.id) await refreshAuthUser(client);
+        notify("saved");
         onClose();
       }}
     >
@@ -145,18 +153,16 @@ export function AccountProfileDialog({
           <Input
             type="file"
             label={t("access.uploadPhoto")}
-            description={t("access.photoDescription")}
-            accept="image/png,image/jpeg,image/webp"
+            description={t("access.photoDescription", avatarDetails())}
+            accept={avatarAccept}
             disabled={photo.isPending || model.updateAccount.isPending}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
               if (!file) return;
-              setPhotoError("");
-              if (file.size > 5 * 1024 * 1024) setPhotoError(t("profile.photoSizeError"));
-              else if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-                setPhotoError(t("profile.photoTypeError"));
-              else setCropping(file);
+              const error = avatarError(file);
+              setPhotoError(error ?? "");
+              if (!error) setCropping(file);
             }}
           />
           {avatar.avatar_kind === "uploaded" && (

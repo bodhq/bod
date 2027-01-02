@@ -78,6 +78,9 @@ class FormContextLink(SQLModel, table=True):
 
 class FormResponse(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "form_responses"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"version_id", "status", "submitted_at"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(["version_id"], ["form_versions.id"]),
         ForeignKeyConstraint(["responded_by"], ["users.id"]),

@@ -1,0 +1,105 @@
+@layer components {
+  .load-filter-container {
+    container: load-filter / inline-size;
+    min-inline-size: 0;
+  }
+
+  .load-controls,
+  .load-filters {
+    display: grid;
+    gap: var(--track-inset);
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .load-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--track-inset);
+  }
+
+  @container load-filter (width < 38rem) {
+    .load-actions > * {
+      flex: 1 1 max-content;
+      max-inline-size: 100%;
+    }
+  }
+
+  @container load-filter (min-width: 38rem) {
+    .load-filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container load-filter (min-width: 64rem) {
+    .load-filters {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(21rem, 1.6fr);
+    }
+  }
+
+  @container load-filter (width >= 60rem) {
+    .load-controls:has(> .load-actions) {
+      display: flex;
+      flex-wrap: wrap;
+
+      & > .load-filters {
+        display: contents;
+      }
+
+      & .ui-field {
+        flex: 1 1 calc((100% - 2 * var(--track-inset)) / 3);
+      }
+
+      & .load-status {
+        flex: 1 1 20rem;
+      }
+    }
+  }
+
+  .load-status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--menu-inset);
+    align-items: center;
+  }
+
+  .load-review.ui-save-bar {
+    padding: var(--context-inset);
+    border-radius: var(--radius-context);
+    box-shadow: var(--surface-outline);
+  }
+
+  .load-review > strong {
+    margin-inline-end: auto;
+  }
+
+  .load-matrix {
+    --table-columns: 30% 16% minmax(0, 1.2fr) repeat(var(--load-weeks, 1), minmax(0, 1fr));
+  }
+
+  .load-matrix[data-weeks="2"] {
+    --load-weeks: 2;
+  }
+
+  .load-matrix[data-weeks="3"] {
+    --load-weeks: 3;
+  }
+
+  .load-matrix:has(.ui-data-table-actions) {
+    --table-columns: 28% 14% minmax(0, 1.2fr) repeat(var(--load-weeks, 1), minmax(0, 1fr))
+      calc(var(--control-height) + 2 * var(--context-inset));
+  }
+
+  .load-subject {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--related-gap);
+    min-block-size: var(--control-height);
+  }
+
+  .load-subject > span {
+    min-inline-size: 0;
+  }
+}

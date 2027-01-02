@@ -2,23 +2,23 @@ import type { ActivityRead, ActivityResult } from "@bod/api-client";
 
 import {
   Button,
-  ButtonLink,
   DateText,
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProgressMeter,
   RecordRow,
+  usePagedRows,
   usePermissions,
   useTranslation,
   ValueGroup,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
+import { AssignmentGradeButton } from "../../../workspace/views/AssignmentGradeButton";
 import { activityQueries } from "../../api";
 
 export function ActivityResults({
@@ -30,19 +30,17 @@ export function ActivityResults({
 }) {
   const { t } = useTranslation("assignments");
   const can = usePermissions();
-  const [offset, setOffset] = useState(0);
-  const query = useQuery(activityQueries.results(activity.id, offset));
+
+  const query = usePagedRows((offset) => activityQueries.results(activity.id, offset), 30);
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("author.results")}
-        actions={
-          <Button variant="secondary" isLoading={query.isFetching} onClick={() => query.refetch()}>
-            {t("host.refresh")}
-          </Button>
-        }
-      />
-      <p>{t("author.resultsHint")}</p>
+    <Panel stack>
+      <PanelHeader title={t("author.results")} description={t("author.resultsHint")} />
+      <PanelToolbar>
+        <Button variant="secondary" isLoading={query.isFetching} onClick={() => query.refetch()}>
+          {t("host.refresh")}
+        </Button>
+      </PanelToolbar>
+
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -52,8 +50,8 @@ export function ActivityResults({
           {!query.data.length ? (
             <EmptyState title={t("author.noResults")} />
           ) : (
-            <ul className="ui-plain-list">
-              {query.data.map((row) => {
+            <ul className="ui-group-list">
+              {query.data.map((row, index) => {
                 const name = row.student_name || row.student_record_code;
                 return (
                   <RecordRow
@@ -61,19 +59,16 @@ export function ActivityResults({
                     title={name || t("author.unknownStudent")}
                     actions={
                       row.grade_id ? (
-                        <ButtonLink
-                          variant="secondary"
-                          href={`/app/grading?grade=${encodeURIComponent(row.grade_id)}`}
-                        >
+                        <AssignmentGradeButton id={row.grade_id}>
                           {t("author.openGrade")}
-                        </ButtonLink>
+                        </AssignmentGradeButton>
                       ) : (
                         can("grading.write") &&
                         (row.grade_proposal_id || row.can_create_grade_proposal) && (
                           <Button
                             variant="secondary"
                             disabled={!name}
-                            onClick={() => name && onGrade(row, name, offset)}
+                            onClick={() => name && onGrade(row, name, Math.floor(index / 30) * 30)}
                           >
                             {t(
                               row.grade_proposal_id
@@ -110,13 +105,7 @@ export function ActivityResults({
               })}
             </ul>
           )}
-          <Pagination
-            offset={offset}
-            count={query.data.length}
-            pageSize={30}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Panel>

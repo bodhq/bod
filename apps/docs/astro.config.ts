@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,9 @@ import { defineConfig } from "astro/config";
 
 import { documentationMarkdown } from "./src/markdown";
 import { community, guides, schoolLinks, technicalGuides } from "./src/navigation";
+import { sourceFile, sourceRoot } from "./src/repository";
 
+const site = process.env.DOCS_SITE ?? "https://docs.bodhq.cz";
 const workspace = fileURLToPath(new URL("../../", import.meta.url));
 const iconVersion = createHash("sha256")
   .update(readFileSync(resolve(workspace, "apps/web/public/brand/favicon.svg")))
@@ -25,13 +27,14 @@ const cache =
   );
 
 export default defineConfig({
-  site: process.env.DOCS_SITE ?? "https://docs.bodhq.cz",
+  site,
   publicDir: "../web/public",
   cacheDir: resolve(cache, "astro/docs"),
   devToolbar: { enabled: false },
   markdown: {
     processor: unified({
-      remarkPlugins: [documentationMarkdown],
+      // revize v konfiguraci zneplatni i ulozene html nezmenenych stranek
+      remarkPlugins: [[documentationMarkdown, { sourceFile, sourceRoot }]],
     }),
   },
   vite: {
@@ -65,6 +68,19 @@ export default defineConfig({
     },
   },
   integrations: [
+    {
+      name: "docs-robots",
+      hooks: {
+        "astro:build:done": ({ dir }) => {
+          // Verejna napoveda sdili ikony s aplikaci, ale ma vlastni pravidla pro roboty.
+          const sitemap = new URL("/sitemap-index.xml", site);
+          writeFileSync(
+            new URL("robots.txt", dir),
+            `User-agent: *\nAllow: /\nSitemap: ${sitemap}\n`,
+          );
+        },
+      },
+    },
     starlight({
       title: "Nápověda pro školy",
       routeMiddleware: "./src/route-middleware.ts",

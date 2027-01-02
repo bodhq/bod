@@ -1,6 +1,7 @@
 import type { TeachingChoice } from "@bod/api-client";
 
-import { collectPages, request, usePermissions, workspaceKey } from "@bod/core";
+import { zMyTeachingChoicesApiV1SchoolMyTeachingChoicesGetQuery as myTeachingChoicesQuery } from "@bod/api-client/zod.gen";
+import { collectPages, maxPageSize, request, usePermissions, workspaceKey } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 export function useTeachingChoices(onDate: string, enabled = true) {
@@ -20,7 +21,7 @@ export function useTeachingChoices(onDate: string, enabled = true) {
               query: { on_date: onDate, offset, limit },
             }),
           signal,
-          { pageSize: 100 },
+          { pageSize: maxPageSize(myTeachingChoicesQuery) },
         ),
       enabled: enabled && allowed,
     }),

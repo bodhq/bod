@@ -1,38 +1,40 @@
 import type { RefObject } from "react";
 import type { PermanentScope, PermanentSheet } from "../permanent-export";
 
-import { addDays, dateLabel, NavigationButton, useTranslation } from "@bod/core";
+import {
+  addDays,
+  dateLabel,
+  NavigationButton,
+  observeScrollEdges,
+  standaloneLabel,
+  useTranslation,
+} from "@bod/core";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 
 import { classGroupLabel, teacherSurname } from "../../grid/names";
+import "../permanent-preview.css";
 import "../permanent-print.css";
 import { fitPermanentSheet } from "../print-permanent";
 
 export function PermanentTimetableSheet({
+  orientation,
   content,
   sheet,
   scope,
   name,
   className,
-  plan,
-  version,
-  status,
   validFrom,
   validTo,
-  note,
 }: {
+  orientation: string;
   content: RefObject<HTMLDivElement | null>;
   sheet: PermanentSheet;
   scope: PermanentScope;
   name: string;
   className?: string;
-  plan?: string;
-  version?: string;
-  status?: string;
   validFrom?: string | null;
   validTo?: string | null;
-  note?: string;
 }) {
   const { t, i18n } = useTranslation("timetable");
   const from = validFrom && dateLabel(validFrom);
@@ -85,6 +87,7 @@ export function PermanentTimetableSheet({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(preview);
+    observer.observe(pages);
     document.fonts.addEventListener("loadingdone", fit);
     return () => {
       observer.disconnect();
@@ -93,25 +96,16 @@ export function PermanentTimetableSheet({
   }, [content]);
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm">{t("permanent.format")}</p>
-        <NavigationButton
-          aria-label={t(zoomed ? "permanent.fit" : "permanent.zoom")}
-          size="default"
-          onClick={() => setZoomed((value) => !value)}
-        >
-          {zoomed ? <ZoomOut size={17} /> : <ZoomIn size={17} />}
-          {t(zoomed ? "permanent.fit" : "permanent.zoom")}
-        </NavigationButton>
-      </div>
       <section
+        ref={zoomed ? observeScrollEdges : undefined}
         className="permanent-print-preview"
+        data-viewer-space={!zoomed || undefined}
         data-zoomed={zoomed || undefined}
         aria-label={t("permanent.preview")}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: posouvatelny tiskovy nahled musi byt pristupny klavesnici
         tabIndex={0}
       >
-        <div className="permanent-print-pages" ref={content}>
+        <div className="permanent-print-pages" data-orientation={orientation} ref={content}>
           <article
             className="permanent-sheet"
             data-wide={sheet.slots.length > 10 || undefined}
@@ -153,7 +147,7 @@ export function PermanentTimetableSheet({
                 <tbody>
                   {sheet.days.map((day) => (
                     <tr key={day.position}>
-                      <th scope="row">{dayName(day.position)}</th>
+                      <th scope="row">{standaloneLabel(dayName(day.position), i18n.language)}</th>
                       {day.cells.every((cell) => !cell.length) ? (
                         <td colSpan={sheet.slots.length} className="permanent-sheet-free">
                           {t("copy.noTeaching")}
@@ -221,7 +215,6 @@ export function PermanentTimetableSheet({
             </div>
             <footer className="permanent-sheet-footer">
               {sheet.weeks.length > 1 && <p>{t("permanent.unmarkedLessons")}</p>}
-              {note && <p>{note}</p>}
               <dl className="permanent-sheet-legend">
                 {sheet.subjects.map((subject) => (
                   <div key={subject.id}>
@@ -230,18 +223,20 @@ export function PermanentTimetableSheet({
                   </div>
                 ))}
               </dl>
-              {version && (
-                <div className="permanent-sheet-validity">
-                  <span>
-                    {[t(`permanent.${scope}`), plan, version].filter(Boolean).join(" / ")}
-                  </span>
-                  <span>{status}</span>
-                </div>
-              )}
             </footer>
           </article>
         </div>
       </section>
+      <div className="ui-viewer-controls">
+        <NavigationButton
+          aria-label={t(zoomed ? "permanent.fit" : "permanent.zoom")}
+          size="default"
+          onClick={() => setZoomed((value) => !value)}
+        >
+          {zoomed ? <ZoomOut size={17} /> : <ZoomIn size={17} />}
+          {t(zoomed ? "permanent.fit" : "permanent.zoom")}
+        </NavigationButton>
+      </div>
     </>
   );
 }

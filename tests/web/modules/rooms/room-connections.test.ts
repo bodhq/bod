@@ -13,6 +13,7 @@ const edge = (from: string, to: string, cost = "1.000", model = "model"): RoomCo
   to_room_id: to,
   relative_cost: cost,
 });
+
 const forward = { from_room_id: "a", to_room_id: "b", cost: "3" };
 const reverse = { from_room_id: "b", to_room_id: "a", cost: "3" };
 

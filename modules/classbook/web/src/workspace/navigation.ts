@@ -1,33 +1,41 @@
-import type { BreadcrumbItem, ResourceDefinition } from "@bod/core";
+import type { BreadcrumbItem, FrontendModule, ResourceDefinition } from "@bod/core";
+import type { ExcuseScope } from "./hooks/useExcuseScope";
 
 import { i18n as moduleI18n } from "@bod/core";
-export function classbookViews(can: (permission: string) => boolean, activeRole?: string | null) {
+
+export function classbookViews(
+  can: (permission: string) => boolean,
+  activeRole?: string | null,
+  scope: ExcuseScope = "none",
+) {
   const personal = ["student", "parent"].includes(activeRole ?? "");
   if (personal) {
     return [
       ...(can("classbook.read")
-        ? [{ id: "overview", title: moduleI18n.t("classbook:copy.attendanceOverview") }]
+        ? [{ id: "overview" as const, title: moduleI18n.t("classbook:copy.attendanceOverview") }]
         : []),
       ...(can("attendance.request")
-        ? [{ id: "excuses", title: moduleI18n.t("classbook:copy.excuseRequests") }]
+        ? [{ id: "excuses" as const, title: moduleI18n.t("classbook:copy.excuseRequests") }]
         : []),
     ];
   }
+  const scoped = activeRole === "teacher" && can("attendance.excuse") && scope !== "none";
+  const manage = can("classbook.manage");
   return [
     ...(can("classbook.write") || can("classbook.manage") || can("attendance.mark")
-      ? [{ id: "lessons", title: moduleI18n.t("classbook:copy.lessonJournal") }]
+      ? [{ id: "lessons" as const, title: moduleI18n.t("classbook:copy.lessonJournal") }]
       : []),
-    ...(can("attendance.excuse") || can("classbook.manage")
-      ? [{ id: "students", title: moduleI18n.t("classbook:copy.studentAbsences") }]
+    ...(scoped || manage
+      ? [{ id: "students" as const, title: moduleI18n.t("classbook:copy.studentAbsences") }]
       : []),
-    ...(can("attendance.excuse")
-      ? [{ id: "decide", title: moduleI18n.t("classbook:copy.processExcuseRequest") }]
+    ...(can("attendance.excuse") && (manage || scoped)
+      ? [{ id: "decide" as const, title: moduleI18n.t("classbook:copy.excuseRequests") }]
       : []),
-    ...(can("classbook.manage") || (activeRole === "teacher" && can("attendance.excuse"))
-      ? [{ id: "check", title: moduleI18n.t("classbook:completeness.title") }]
+    ...(manage || (scoped && scope === "own")
+      ? [{ id: "check" as const, title: moduleI18n.t("classbook:completeness.title") }]
       : []),
-    ...(can("classbook.manage")
-      ? [{ id: "manage", title: moduleI18n.t("classbook:administration.title") }]
+    ...(manage
+      ? [{ id: "manage" as const, title: moduleI18n.t("classbook:administration.title") }]
       : []),
   ];
 }
@@ -38,34 +46,47 @@ export function classbookBreadcrumbs(
   resources: ResourceDefinition[],
   can: (permission: string) => boolean,
   activeRole?: string | null,
+  scope: ExcuseScope = "none",
 ): BreadcrumbItem[] {
-  const module = "classbook";
-  const result: BreadcrumbItem[] = [];
-  if (module === "classbook") {
-    const views = classbookViews(can, activeRole);
-    const view =
-      views.find(
-        (item) =>
-          item.id === (params.get("view") === "attendance" ? "excuses" : params.get("view")),
-      ) ?? views[0];
-    if (!view) return [];
-    result.push({ title: view.title, href: `${pathname}?view=${view.id}` });
-    if (view.id !== "manage") return result;
-  }
+  const requested = params.get("view");
+  const views = classbookViews(can, activeRole, scope);
+  const view =
+    views.find((item) => item.id === (requested === "attendance" ? "excuses" : requested)) ??
+    views[0];
+  if (!view) return [];
+  const result: BreadcrumbItem[] = [{ title: view.title, href: `${pathname}?view=${view.id}` }];
+  if (view.id !== "manage") return result;
+  const evidence = params.get("evidence") || "attendance_records";
   const resource = resources.find(
-    (item) => item.module === module && item.id === params.get("evidence") && can(item.permission),
+    (item) => item.module === "classbook" && item.id === evidence && can(item.permission),
   );
-  if (resource)
+  const title =
+    evidence === "delegations"
+      ? moduleI18n.t("classbook:delegations.title")
+      : evidence === "snapshots" && can("school.manage")
+        ? moduleI18n.t("classbook:snapshots.title")
+        : resource?.title;
+  if (title)
     result.push({
-      title:
-        resource.id === "rooms"
-          ? moduleI18n.t("classbook:copy.overview")
-          : resource.id === "room_distance_models"
-            ? moduleI18n.t("classbook:copy.transfers")
-            : resource.id === "parent_students"
-              ? moduleI18n.t("classbook:copy.studentsAndParents")
-              : resource.title,
-      href: `${pathname}?${module === "classbook" ? "view=manage&" : ""}evidence=${resource.id}`,
+      title,
+      href: `${pathname}?view=manage&evidence=${encodeURIComponent(evidence)}`,
     });
   return result;
+}
+
+// Stejný rozsah platí pro nabídku příkazů, drobečkovou navigaci a samotnou stránku.
+export function withClassbookScope(
+  module: FrontendModule,
+  scope: ExcuseScope = "none",
+): FrontendModule {
+  return {
+    ...module,
+    navigation: {
+      ...module.navigation,
+      sections: (can, role) =>
+        classbookViews(can, role, scope).map(({ id, title }) => ({ title, query: { view: id } })),
+    },
+    breadcrumbs: (path, params, resources, can, role) =>
+      classbookBreadcrumbs(path, params, resources, can, role, scope),
+  };
 }

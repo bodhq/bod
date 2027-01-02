@@ -113,6 +113,24 @@ def assess_acceptance(
     return result
 
 
+def require_idle_version(current: TimetableService, version_id: UUID) -> None:
+    current.repo.db.get(TimetableVersions, version_id, with_for_update=True)
+    active_id = current.repo.db.scalar(
+        select(col(TimetableRuns.id))
+        .where(
+            col(TimetableRuns.timetable_version_id) == version_id,
+            col(TimetableRuns.status).in_(["queued", "running"]),
+        )
+        .limit(1)
+    )
+    if active_id is not None:
+        fail(
+            "generation_already_active",
+            "generation_already_active",
+            run_id=str(active_id),
+        )
+
+
 def start_run(
     current: TimetableService,
     actor: AccessContext,
@@ -122,21 +140,7 @@ def start_run(
     def action(fresh: AccessContext, snapshot: PlanningSnapshot) -> GenerationRunRead:
         version = snapshot.one("timetable_versions", id=version_id)
         require(version["status"] == "draft", "Generátor pracuje pouze s návrhem.")
-        current.repo.db.get(TimetableVersions, version_id, with_for_update=True)
-        active_id = current.repo.db.scalar(
-            select(col(TimetableRuns.id))
-            .where(
-                col(TimetableRuns.timetable_version_id) == version_id,
-                col(TimetableRuns.status).in_(["queued", "running"]),
-            )
-            .limit(1)
-        )
-        if active_id is not None:
-            fail(
-                "generation_already_active",
-                "generation_already_active",
-                run_id=str(active_id),
-            )
+        require_idle_version(current, version_id)
         run = TimetableRuns(
             timetable_version_id=version_id,
             created_by=fresh.user.id,
@@ -180,10 +184,7 @@ def accept_run(
                 expected_revision=run.revision,
                 current_revision=snapshot.revision(),
             )
-        if (
-            payload.result_revision is not None
-            and payload.result_revision != placement_result_revision(run.result)
-        ):
+        if payload.result_revision != placement_result_revision(run.result):
             fail("generation_result_changed", "generation_result_changed")
         result = GenerationResult.model_validate(run.result)
         assess_acceptance(current, snapshot, run.model_dump(), result)
@@ -244,13 +245,20 @@ def control_run(
     def action(fresh: AccessContext, snapshot: PlanningSnapshot) -> GenerationRunRead:
         run = current.repo.entity(TimetableRuns, {"id": run_id})
         if restart:
+            if run.status in {"queued", "running"}:
+                fail(
+                    "generation_already_active",
+                    "Výpočet už byl zařazen. Načti aktuální stav.",
+                    run_id=str(run.id),
+                )
             require(
                 run.accepted_at is None
                 and (
                     run.status in {"interrupted", "failed", "timed_out", "cancelled"}
                     or (
                         run.status == "succeeded"
-                        and run.termination_reason == "improvement_budget"
+                        and run.termination_reason
+                        in {"improvement_budget", "time_limit"}
                     )
                 ),
                 "Běh nelze znovu zařadit.",
@@ -262,6 +270,7 @@ def control_run(
                     expected_revision=run.revision,
                     current_revision=snapshot.revision(),
                 )
+            require_idle_version(current, run.timetable_version_id)
             run.status = "queued"
             run.search_progress = None
             run.cancel_requested = False
@@ -360,7 +369,7 @@ def _execute(engine: Engine, worker_id: UUID, run_id: UUID) -> None:
             engine, worker_id, run_id, _worker_stop
         )
     except Exception:
-        logger.exception("generation_worker_failed")
+        logger.error("generation_worker_failed")
         status, result, nodes, termination, context = (
             "failed",
             None,
@@ -393,7 +402,7 @@ def _worker(engine: Engine) -> None:
                 _execute(engine, identity, run_id)
                 continue
         except Exception:
-            logger.exception("Pracovník generátoru nemohl načíst další běh.")
+            logger.error("Pracovník generátoru nemohl načíst další běh.")
         _worker_stop.wait(1)
 
 

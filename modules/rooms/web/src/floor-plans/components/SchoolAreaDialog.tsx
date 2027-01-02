@@ -3,6 +3,7 @@ import type { SchoolPlan } from "../school-plan";
 import {
   Dialog,
   FormActions,
+  FormGrid,
   Input,
   i18n as moduleI18n,
   useConfirm,
@@ -13,6 +14,7 @@ import { useId, useState } from "react";
 
 import { TransferCostField } from "../../transfers/components/TransferCostField";
 import { relativeCost } from "../../transfers/connections";
+import { roomLimits } from "../../workspace/limits";
 import { suggestBuildingCode } from "../school-plan";
 
 export type SchoolAreaTarget =
@@ -91,31 +93,26 @@ export function SchoolAreaDialog({
       : onClose();
   const named = target.kind === "building" || target.kind === "floor";
   let valid = true;
-  let floorNumber = initialNumber;
-  try {
-    relativeCost(value);
-  } catch {
-    valid = false;
-  }
-  if (target.kind === "floor") {
-    floorNumber = Number(number);
-    if (
-      !Number.isInteger(floorNumber) ||
-      building?.floors.some((item) => item.id !== target.id && item.number === floorNumber)
-    )
-      valid = false;
-  }
+  const floorNumber = Number(number);
+  const duplicateFloor =
+    target.kind === "floor" &&
+    number.trim() !== "" &&
+    building?.floors.some((item) => item.id !== target.id && item.number === floorNumber);
   const buildingCode = code.trim();
-  if (
+  const duplicateCode =
     target.kind === "building" &&
-    (!buildingCode ||
-      buildingCode.length > 30 ||
-      plan.buildings.some(
-        (item) =>
-          item.id !== target.id &&
-          item.code.toLocaleUpperCase("cs") === buildingCode.toLocaleUpperCase("cs"),
-      ))
+    buildingCode !== "" &&
+    plan.buildings.some(
+      (item) =>
+        item.id !== target.id &&
+        item.code.toLocaleUpperCase("cs") === buildingCode.toLocaleUpperCase("cs"),
+    );
+  if (
+    target.kind === "floor" &&
+    (!number.trim() || !Number.isSafeInteger(floorNumber) || duplicateFloor)
   )
+    valid = false;
+  if (target.kind === "building" && (!buildingCode || buildingCode.length > 30 || duplicateCode))
     valid = false;
   const title =
     target.kind === "building"
@@ -221,7 +218,7 @@ export function SchoolAreaDialog({
         }}
       >
         {named && (
-          <div className="ui-form-grid">
+          <FormGrid>
             <Input
               label={
                 target.kind === "building"
@@ -235,7 +232,7 @@ export function SchoolAreaDialog({
               }
               value={name}
               required
-              maxLength={100}
+              maxLength={target.kind === "floor" ? roomLimits.floorName : roomLimits.buildingName}
               onChange={(event) => setName(event.target.value)}
               autoFocus
             />
@@ -243,8 +240,9 @@ export function SchoolAreaDialog({
               <Input
                 label={moduleI18n.t("rooms:copy.buildingCode")}
                 required
-                maxLength={30}
+                maxLength={roomLimits.buildingCode}
                 value={code}
+                error={duplicateCode ? t("copy.buildingCodesMustBeUnique") : undefined}
                 onChange={(event) => setCode(event.target.value)}
               />
             ) : (
@@ -254,10 +252,11 @@ export function SchoolAreaDialog({
                 step={1}
                 required
                 value={number}
+                error={duplicateFloor ? t("copy.floorNumbersMustBeUniqueWithinA") : undefined}
                 onChange={(event) => setNumber(event.target.value)}
               />
             )}
-          </div>
+          </FormGrid>
         )}
         <TransferCostField
           label={

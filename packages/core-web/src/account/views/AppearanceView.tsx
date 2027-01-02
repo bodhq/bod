@@ -1,218 +1,246 @@
-import { RotateCcw } from "lucide-react";
+import { Accessibility, LayoutGrid, Palette, PanelLeft, RotateCcw, Type } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useId } from "react";
 
-import { accentOptions } from "../../appearance/accents";
+import { AccentChoice } from "../../appearance/components/AccentChoice";
 import { ThemeChoice } from "../../appearance/components/ThemeChoice";
 import { appearanceDefaults, useAppearanceStore } from "../../appearance/preferences";
+import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
-import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { type Choice, ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { SwitchField } from "../../ui/forms/Switch";
-import { ContentColumns } from "../../ui/layout/ContentColumns";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Panel } from "../../ui/layout/Panel";
+import { SearchableSettings, SettingRow } from "../../ui/layout/Settings";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
-import "../account.css";
-import { AccountPage } from "../layout/AccountPage";
+import { accentOptions } from "../../ui/styles/accents";
 
 export default function AppearanceView() {
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const state = useAppearanceStore();
   const confirm = useConfirm();
+  const accents = accentOptions.map((value) => ({ value, label: t(`appearance.${value}`) }));
+  const accentName = accents.find(({ value }) => value === state.accentColor)?.label;
   const customized =
     (theme ?? "system") !== "system" ||
     (Object.keys(appearanceDefaults) as (keyof typeof appearanceDefaults)[]).some(
       (key) => state[key] !== appearanceDefaults[key],
     );
-  const id = useId();
-  return (
-    <AccountPage title={t("appearance.title")}>
-      <section className="account-settings">
-        <Panel className="ui-stack">
-          <PanelHeader
-            title={t("appearance.title")}
-            actions={
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!customized}
-                onClick={() =>
-                  confirm({
-                    title: t("appearance.resetTitle"),
-                    description: t("appearance.resetConfirm"),
-                    confirmLabel: t("appearance.reset"),
-                    tone: "warning",
-                    onConfirm: () => {
-                      state.reset();
-                      setTheme("system");
-                    },
-                  })
-                }
-              >
-                <RotateCcw size={16} aria-hidden="true" />
-                {t("appearance.reset")}
-              </Button>
-            }
-          />
-          <div className="preference-groups">
-            <div className="preference-field">
-              <p>{t("appearance.theme")}</p>
-              <ThemeChoice />
-            </div>
-            <div className="preference-field">
-              <p>{t("appearance.corners")}</p>
-              <ChoiceGroup
-                label={t("appearance.corners")}
-                value={state.corners}
-                onChange={state.setCorners}
-                options={[
-                  { value: "subtle", label: t("appearance.subtle") },
-                  { value: "soft", label: t("appearance.roundedDefault") },
-                  { value: "round", label: t("appearance.round") },
-                ]}
-              />
-            </div>
-          </div>
-          <div className="preference-field">
-            <p>{t("appearance.accent")}</p>
-            <ChoiceGroup
-              label={t("appearance.accent")}
-              layout="grid"
-              value={state.accentColor}
-              onChange={state.setAccentColor}
-              options={accentOptions.map((value) => ({
-                value,
-                label: t(`appearance.${value}`),
-                icon: (
-                  <span
-                    aria-hidden="true"
-                    className="accent-swatch"
-                    style={{ backgroundColor: `var(--swatch-${value})` }}
-                  />
-                ),
-              }))}
-            />
-          </div>
-        </Panel>
-        <ContentColumns layout="paired">
-          <Panel className="ui-stack">
-            <PanelHeader title={t("appearance.layout")} />
-            <div className="ui-stack">
-              <div className="preference-field">
-                <p>{t("appearance.density")}</p>
-                <ChoiceGroup
-                  label={t("appearance.density")}
-                  value={state.density}
-                  onChange={state.setDensity}
-                  options={[
-                    { value: "compact", label: t("appearance.compact") },
-                    { value: "standard", label: t("appearance.standard") },
-                    { value: "relaxed", label: t("appearance.relaxed") },
-                  ]}
-                />
-              </div>
-              <div className="preference-field">
-                <p>{t("appearance.width")}</p>
-                <ChoiceGroup
-                  label={t("appearance.width")}
-                  value={state.contentWidth}
-                  onChange={state.setContentWidth}
-                  options={[
-                    { value: "wide", label: t("appearance.wide") },
-                    { value: "focused", label: t("appearance.focused") },
-                  ]}
-                />
-              </div>
-            </div>
 
-            <ul className="ui-setting-list">
-              <li>
-                <SwitchField
-                  id={`${id}-sidebar`}
-                  label={t("appearance.sidebar")}
-                  description={t("appearance.sidebarDescription")}
-                  checked={state.sidebarCollapsed}
-                  onChange={state.setSidebarCollapsed}
-                />
-              </li>
-              <li>
-                <SwitchField
-                  id={`${id}-tabs`}
-                  label={t("appearance.tabs")}
-                  description={t("appearance.tabsDescription")}
-                  checked={state.tabsIconsOnly}
-                  onChange={state.setTabsIconsOnly}
-                />
-              </li>
-              <li>
-                <SwitchField
-                  id={`${id}-rows`}
-                  label={t("appearance.rows")}
-                  description={t("appearance.rowsDescription")}
-                  checked={state.stripedRows}
-                  onChange={state.setStripedRows}
-                />
-              </li>
-            </ul>
-          </Panel>
-          <div className="ui-stack">
-            <Panel className="ui-stack">
-              <PanelHeader title={t("appearance.font")} />
-              <div className="ui-stack">
-                <div className="preference-field">
-                  <p>{t("appearance.textSize")}</p>
-                  <ChoiceGroup
-                    label={t("appearance.textSize")}
-                    value={state.textSize}
-                    onChange={state.setTextSize}
-                    options={[
-                      { value: "sm", label: t("appearance.small") },
-                      { value: "md", label: t("appearance.default") },
-                      { value: "lg", label: t("appearance.large") },
-                    ]}
-                  />
-                </div>
-                <div className="preference-field">
-                  <p>{t("appearance.fontFamily")}</p>
-                  <ChoiceGroup
-                    label={t("appearance.fontFamily")}
-                    value={state.fontFamily}
-                    onChange={state.setFontFamily}
-                    options={[
-                      { value: "brand", label: t("copy.brandFont") },
-                      { value: "system", label: t("appearance.systemFont") },
-                    ]}
-                  />
-                </div>
-              </div>
-            </Panel>
-            <Panel className="ui-stack gap-2">
-              <PanelHeader title={t("appearance.accessibility")} />
-              <ul className="ui-setting-list">
-                <li>
-                  <SwitchField
-                    id={`${id}-motion`}
-                    label={t("appearance.reduceMotion")}
-                    description={t("appearance.reduceMotionDescription")}
-                    checked={state.reduceMotion}
-                    onChange={state.setReduceMotion}
-                  />
-                </li>
-                <li>
-                  <SwitchField
-                    id={`${id}-contrast`}
-                    label={t("appearance.contrast")}
-                    description={t("appearance.contrastDescription")}
-                    checked={state.highContrast}
-                    onChange={state.setHighContrast}
-                  />
-                </li>
-              </ul>
-            </Panel>
+  const [area, setArea] = useQueryValue("appearance", "style");
+  const groups = [
+    {
+      value: "style",
+      icon: <Palette aria-hidden="true" size={18} />,
+      label: t("appearance.style"),
+      rows: [
+        {
+          id: "theme",
+          terms: [
+            t("appearance.theme"),
+            t("appearance.light"),
+            t("appearance.dark"),
+            t("appearance.system"),
+          ],
+          content: (
+            <SettingRow title={t("appearance.theme")}>
+              <ThemeChoice />
+            </SettingRow>
+          ),
+        },
+        {
+          id: "accent",
+          terms: [t("appearance.accent"), ...accents.map(({ label }) => label)],
+          content: (
+            <SettingRow title={t("appearance.accent")} description={accentName}>
+              <AccentChoice value={state.accentColor} onChange={state.setAccentColor} />
+            </SettingRow>
+          ),
+        },
+        choice("corners", t("appearance.corners"), state.corners, state.setCorners, [
+          { value: "subtle", label: t("appearance.subtle") },
+          { value: "soft", label: t("appearance.roundedDefault") },
+          { value: "round", label: t("appearance.round") },
+        ]),
+        choice(
+          "cursor",
+          t("appearance.cursor"),
+          state.cursor,
+          state.setCursor,
+          [
+            { value: "system", label: t("appearance.cursorSystem") },
+            {
+              value: "bod",
+              label: t("appearance.cursorBrand"),
+              icon: <span aria-hidden="true" className="ui-cursor-sample" />,
+            },
+          ],
+          t("appearance.cursorHint"),
+        ),
+      ],
+    },
+    {
+      value: "layout",
+      icon: <LayoutGrid aria-hidden="true" size={18} />,
+      label: t("appearance.layout"),
+      rows: [
+        choice("density", t("appearance.density"), state.density, state.setDensity, [
+          { value: "compact", label: t("appearance.compact") },
+          { value: "standard", label: t("appearance.standard") },
+          { value: "relaxed", label: t("appearance.relaxed") },
+        ]),
+        choice("width", t("appearance.width"), state.contentWidth, state.setContentWidth, [
+          { value: "wide", label: t("appearance.wide") },
+          { value: "focused", label: t("appearance.focused") },
+        ]),
+        toggle(
+          "rows",
+          t("appearance.rows"),
+          t("appearance.rowsDescription"),
+          state.stripedRows,
+          state.setStripedRows,
+        ),
+      ],
+    },
+    {
+      value: "navigation",
+      icon: <PanelLeft aria-hidden="true" size={18} />,
+      label: t("appearance.navigation"),
+      rows: [
+        toggle(
+          "sidebar",
+          t("appearance.sidebar"),
+          t("appearance.sidebarDescription"),
+          state.sidebarCollapsed,
+          state.setSidebarCollapsed,
+        ),
+        toggle(
+          "tabs",
+          t("appearance.tabs"),
+          t("appearance.tabsDescription"),
+          state.tabsIconsOnly,
+          state.setTabsIconsOnly,
+        ),
+        choice(
+          "overviewClock",
+          t("appearance.overviewClock"),
+          state.overviewClock,
+          state.setOverviewClock,
+          [
+            { value: "digital", label: t("appearance.digital") },
+            { value: "analog", label: t("appearance.analog") },
+            { value: "hidden", label: t("appearance.hideClock") },
+          ],
+        ),
+      ],
+    },
+    {
+      value: "font",
+      icon: <Type aria-hidden="true" size={18} />,
+      label: t("appearance.font"),
+      rows: [
+        choice("textSize", t("appearance.textSize"), state.textSize, state.setTextSize, [
+          { value: "sm", label: t("appearance.small") },
+          { value: "md", label: t("appearance.default") },
+          { value: "lg", label: t("appearance.large") },
+        ]),
+        choice("fontFamily", t("appearance.fontFamily"), state.fontFamily, state.setFontFamily, [
+          { value: "brand", label: t("copy.brandFont") },
+          { value: "system", label: t("appearance.systemFont") },
+        ]),
+      ],
+    },
+    {
+      value: "accessibility",
+      icon: <Accessibility aria-hidden="true" size={18} />,
+      label: t("appearance.accessibility"),
+      rows: [
+        toggle(
+          "contrast",
+          t("appearance.contrast"),
+          t("appearance.contrastDescription"),
+          state.highContrast,
+          state.setHighContrast,
+        ),
+        toggle(
+          "reduceMotion",
+          t("appearance.reduceMotion"),
+          t("appearance.reduceMotionDescription"),
+          state.reduceMotion,
+          state.setReduceMotion,
+        ),
+      ],
+    },
+  ];
+  return (
+    <Panel stack>
+      <SearchableSettings
+        label={t("appearance.title")}
+        searchLabel={t("appearance.search")}
+        emptyLabel={t("appearance.noResults")}
+        groups={groups}
+        value={area}
+        onChange={setArea}
+        footer={
+          <div className="page-actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!customized}
+              onClick={() =>
+                confirm({
+                  title: t("appearance.resetTitle"),
+                  description: t("appearance.resetConfirm"),
+                  confirmLabel: t("appearance.reset"),
+                  tone: "warning",
+                  onConfirm: () => {
+                    state.reset();
+                    setTheme("system");
+                  },
+                })
+              }
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              {t("appearance.reset")}
+            </Button>
           </div>
-        </ContentColumns>
-      </section>
-    </AccountPage>
+        }
+      />
+    </Panel>
   );
+}
+
+function choice(
+  id: string,
+  label: string,
+  value: string,
+  onChange: (value: string) => void,
+  options: Choice<string>[],
+  description?: string,
+) {
+  return {
+    id,
+    terms: [label, description ?? "", ...options.map((option) => option.label)],
+    content: (
+      <SettingRow title={label} description={description}>
+        <ChoiceGroup label={label} value={value} onChange={onChange} options={options} />
+      </SettingRow>
+    ),
+  };
+}
+
+function toggle(
+  id: string,
+  label: string,
+  description: string,
+  checked: boolean,
+  onChange: (checked: boolean) => void,
+) {
+  return {
+    id,
+    terms: [label, description],
+    content: (
+      <SwitchField label={label} description={description} checked={checked} onChange={onChange} />
+    ),
+  };
 }

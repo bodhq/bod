@@ -2,11 +2,11 @@ name: Documentation
 on:
   pull_request:
     paths:
-      - 'docs/project/thesis/**'
-      - 'docs/project/assignments/*.pdf'
-      - 'scripts/docs'
-      - 'scripts/latex'
-      - '.github/workflows/documentation.yml'
+      - "docs/project/thesis/**"
+      - "docs/project/assignments/*.pdf"
+      - "scripts/latex"
+      - "scripts/workspace.py"
+      - ".github/workflows/documentation.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: scripts/docs
+      - run: python3 -m scripts.workspace thesis
       - uses: actions/upload-artifact@v7
         with:
           name: maturitni-dokumentace

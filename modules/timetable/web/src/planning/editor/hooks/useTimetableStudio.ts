@@ -1,4 +1,8 @@
-import type { AssignmentWeekPlacement, VersionOverview } from "@bod/api-client/types.gen";
+import type {
+  AssignmentWeekPlacement,
+  VersionDiagnostics,
+  VersionOverview,
+} from "@bod/api-client/types.gen";
 import type { Row } from "@bod/core";
 
 import {
@@ -26,7 +30,7 @@ import { additionalFindings } from "../../analysis/findings";
 import { getPlanningPriorities } from "../../preferences/api";
 import { useVersionOverview } from "../../versions/hooks/useVersionOverview";
 import { versionQueries } from "../../versions/queries";
-import { assignmentProgress } from "../model";
+import { weekProgress } from "../model";
 import { placementReplacements } from "../placements";
 import { type PlanningContext, placementIssues } from "../validation";
 
@@ -47,7 +51,7 @@ export function useTimetableStudio({
   diagnosticsEnabled?: boolean;
 }) {
   useModuleTranslation("timetable");
-  const data = useVersionOverview(String(requestedVersion.id ?? ""));
+  const data = useVersionOverview(String(requestedVersion.id ?? ""), planId);
   const version = data.overview?.version ?? requestedVersion;
   const planning = usePlanningData({
     collections: [
@@ -93,10 +97,11 @@ export function useTimetableStudio({
   const clearSelection = () => {
     setMoving(null);
     setAssignmentId("");
+    setPreferredTime("");
   };
   const [workflowId, setWorkflowId] = useState("");
   const [showChecks, setShowChecks] = useState(false);
-  const writable = !!data.overview?.editable && can("timetable.edit");
+  const writable = version.status === "draft" && !!data.overview?.editable && can("timetable.edit");
   const diagnostics = useQuery({
     queryKey: [...workspaceKey, "version-diagnostics", version.id, data.overview?.revision],
     queryFn: ({ signal }) => getVersionDiagnostics(String(version.id), signal),
@@ -153,7 +158,15 @@ export function useTimetableStudio({
       [...groupScopeIds(String(group.id), context, divisions)].some((id) => assignedGroups.has(id)),
   );
   const classGroupIds = new Set(classGroups.map((group) => String(group.id)));
-  const groups = [...new Set([...classGroupIds, ...assignedGroups])].sort(
+  const availableGroups = new Set([...classGroupIds, ...assignedGroups]);
+  if (
+    requestedGroup &&
+    context.groups.some(
+      (row) => row.id === requestedGroup && row.school_year_id === scope?.defaults.school_year_id,
+    )
+  )
+    availableGroups.add(requestedGroup);
+  const groups = [...availableGroups].sort(
     (a, b) =>
       Number(classGroupIds.has(b)) - Number(classGroupIds.has(a)) ||
       name(a, "teaching_groups", "").localeCompare(
@@ -162,7 +175,11 @@ export function useTimetableStudio({
         { numeric: true },
       ),
   );
-  const teachers = [...new Set(assignments.map((row) => String(row.teacher_id)))];
+  const teachers = [...new Set(assignments.map((row) => String(row.teacher_id)))].sort((a, b) =>
+    name(a, "users", "").localeCompare(name(b, "users", ""), moduleI18n.resolvedLanguage, {
+      numeric: true,
+    }),
+  );
   const groupId =
     requestedGroup === "all"
       ? ""
@@ -172,6 +189,20 @@ export function useTimetableStudio({
           ? ""
           : (groups[0] ?? "");
   const setGroupId = (value: string) => setRequestedGroup(value || "all");
+  const changeScope = (next: { group?: string; teacher?: string; cycleWeek?: string }) => {
+    clearSelection();
+    setRequestedGroup((next.group ?? groupId) || "all", {
+      teacher: next.teacher ?? teacherId,
+      cycleWeek: next.cycleWeek ?? weekId,
+      lessonSearch: "",
+      placement: "",
+      room: "",
+    });
+  };
+  const resetFilters = () => {
+    setWeekend(false);
+    changeScope({ group: "all", teacher: "" });
+  };
   const scopeGroups = groupScopeIds(groupId, context, divisions);
   const visibleAssignments = assignments.filter(
     (row) =>
@@ -198,18 +229,18 @@ export function useTimetableStudio({
     issues: placementIssues(row, entries, assignments, context),
   }));
   const conflicts = checked.filter((item) => item.issues.length);
-  const progress = visibleAssignments.map((row) =>
-    assignmentProgress(row.id, week?.id, data.workloads),
+  const progressFor = weekProgress(week?.id, data.workloads);
+  const progress = visibleAssignments.map((row) => progressFor(row.id));
+  const placed = progress.reduce((sum, row) => sum + row.placed, 0);
+  const required = progress.reduce((sum, row) => sum + (row.required ?? 0), 0);
+  const missingLoads = visibleAssignments.filter((row) => progressFor(row.id).required === null);
+  const excessEntries = visibleEntries.filter(
+    (row) => (progressFor(row.teaching_assignment_id).remaining ?? 0) < 0,
   );
   const remaining = progress.reduce((sum, row) => sum + Math.max(0, row.remaining ?? 0), 0);
   const excess = progress.reduce((sum, row) => sum + Math.max(0, -(row.remaining ?? 0)), 0);
-  const unset = progress.filter((row) => row.required === null).length;
-  const backlogComplete =
-    remainingOnly &&
-    !search.trim() &&
-    visibleAssignments.length > 0 &&
-    remaining === 0 &&
-    unset === 0;
+  const unset = missingLoads.length;
+  const noPendingPeriods = remainingOnly && !search.trim() && remaining === 0;
   const priorityRank = new Map(
     (priorities.data ?? []).map((item) => [item.teaching_assignment_id, item.rank]),
   );
@@ -218,15 +249,13 @@ export function useTimetableStudio({
       searchText(`${label(row)} ${name(row.teacher_id, "users", "")}`).includes(searchText(search)),
     )
     .filter((row) => {
-      const item = assignmentProgress(row.id, week?.id, data.workloads);
-      return !remainingOnly || item.required === null || item.placed < item.required;
+      const item = progressFor(row.id);
+      return !remainingOnly || (item.remaining ?? 0) > 0;
     })
     .sort((a, b) => {
-      const left = assignmentProgress(a.id, week?.id, data.workloads),
-        right = assignmentProgress(b.id, week?.id, data.workloads);
-      const completed =
-        Number(left.required !== null && left.placed >= left.required) -
-        Number(right.required !== null && right.placed >= right.required);
+      const left = progressFor(a.id),
+        right = progressFor(b.id);
+      const completed = Number((left.remaining ?? 0) <= 0) - Number((right.remaining ?? 0) <= 0);
       if (completed) return completed;
       return (
         (priorityRank.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER) -
@@ -284,7 +313,7 @@ export function useTimetableStudio({
     teaching_assignment_id: selected?.id,
     day_of_week: day,
     time_slot_id: slot,
-    room_id: moving ? (moving.room_id ?? null) : roomId || null,
+    room_id: moving ? (moving.room_id ?? null) : selected ? roomId || null : null,
     is_locked: moving?.is_locked ?? false,
   });
   const place = (day: number, slot: string) => {
@@ -299,13 +328,18 @@ export function useTimetableStudio({
     diagnostics.data?.issues ?? [],
     version.status === "published" ? [] : (publication?.issues ?? []),
   );
+  const readyForPublication = (result: VersionDiagnostics) =>
+    result.timetable_version_id === version.id &&
+    result.revision === data.overview?.revision &&
+    result.publication.can_publish &&
+    result.publication.issues.length === 0 &&
+    !result.issues.some((issue) => issue.severity === "error");
   const publicationReady =
     writable &&
+    !!version.valid_from &&
     diagnostics.isSuccess &&
-    diagnostics.data.revision === data.overview?.revision &&
-    diagnostics.data.publication.can_publish &&
     !diagnostics.isFetching &&
-    !diagnostics.data.issues.some((issue) => issue.severity === "error");
+    readyForPublication(diagnostics.data);
   const check = async () => {
     const result = await diagnostics.refetch();
     const current = queryClient.getQueryData<VersionOverview>(
@@ -316,7 +350,7 @@ export function useTimetableStudio({
   };
   const publish = async () => {
     setShowChecks(true);
-    if (!writable || !can("timetable.publish")) return;
+    if (!writable || !version.valid_from || !can("timetable.publish")) return;
     const result = await check();
     const current = queryClient.getQueryData<VersionOverview>(
       versionQueries.overview(String(version.id)).queryKey,
@@ -324,9 +358,7 @@ export function useTimetableStudio({
     if (
       result.isSuccess &&
       current?.revision === data.overview?.revision &&
-      result.data.revision === data.overview?.revision &&
-      result.data.publication.can_publish &&
-      !result.data.issues.some((issue) => issue.severity === "error")
+      readyForPublication(result.data)
     )
       setWorkflowId("publish");
   };
@@ -383,6 +415,13 @@ export function useTimetableStudio({
     week,
     assignments,
     visibleAssignments,
+    changeScope,
+    resetFilters,
+    missingLoads,
+    excessEntries,
+    progressFor,
+    placed,
+    required,
     entries,
     slots,
     context,
@@ -409,7 +448,7 @@ export function useTimetableStudio({
     canDiagnose,
     priorities,
     backlog,
-    backlogComplete,
+    noPendingPeriods,
     candidate,
     place,
     publish,

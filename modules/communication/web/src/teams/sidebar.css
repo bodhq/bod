@@ -1,0 +1,137 @@
+.communication-channel-heading {
+  container: team-heading / inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-1);
+}
+
+.communication-channel-heading > :first-child {
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.communication-channel-heading [data-disclosure] > svg:first-child {
+  transition: rotate var(--bod-motion-control);
+}
+
+.communication-channel-heading [data-disclosure][aria-expanded="false"] > svg:first-child {
+  rotate: -90deg;
+}
+
+.communication-team {
+  margin-block-end: var(--group-gap);
+  border-radius: var(--radius-control);
+}
+
+.communication-team:has([data-disclosure][aria-expanded="true"]) {
+  background: transparent;
+}
+
+.communication-team-name {
+  color: var(--color-text-primary);
+  font-size: var(--bod-type-control);
+  font-weight: var(--bod-type-semibold);
+  line-height: var(--leading-control);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.communication-channel-heading [data-disclosure] {
+  min-block-size: var(--control-size);
+  padding: 0 var(--chat-row-inset, var(--choice-inset));
+  gap: var(--track-inset);
+}
+
+.communication-channel-heading [data-disclosure] > svg {
+  flex: none;
+}
+
+.communication-team > ul {
+  margin-inline-start: var(--bod-space-4);
+  padding-inline-start: var(--bod-space-2);
+  border-inline-start: 1px solid var(--theme-border-subtle);
+}
+
+.communication-channel-name {
+  overflow-wrap: anywhere;
+  font-weight: var(--bod-type-regular);
+}
+
+.communication-channel-name[data-unread="true"],
+.communication-channel-row [aria-pressed="true"] .communication-channel-name {
+  color: var(--color-text-primary);
+  font-weight: var(--bod-type-semibold);
+}
+
+@container team-heading (width < 14rem) {
+  .communication-channel-heading .ui-avatar {
+    display: none;
+  }
+}
+
+.communication-roster {
+  min-inline-size: 0;
+}
+
+.communication-access {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: var(--bod-space-5);
+}
+
+.communication-access-settings {
+  scroll-margin-block: var(--bod-space-4);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+@container (min-width: 16rem) and (max-width: 36rem) {
+  .communication-teaching-modes[data-layout="grid"],
+  .communication-access-settings .ui-choice-group[data-layout="grid"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.communication-roster-heading {
+  min-block-size: var(--bod-layout-touch);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bod-space-1);
+}
+
+.communication-roster-list {
+  --picker-option-min: 18rem;
+  overflow-y: auto;
+  max-block-size: clamp(12rem, 48dvh, 38rem);
+  scroll-padding: var(--bod-space-2);
+}
+
+.communication-team-members .communication-roster-list,
+.communication-start .communication-roster-list {
+  overflow: visible;
+  max-block-size: none;
+}
+
+.communication-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--bod-space-2);
+}
+
+.communication-members li {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.communication-team:has([data-disclosure][aria-expanded="true"]) .communication-channel-heading {
+  margin-block-end: 0;
+}
+
+.communication-channel-row [aria-pressed="true"] svg {
+  color: var(--color-primary-accessible);
+}

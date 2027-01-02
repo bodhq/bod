@@ -1,0 +1,95 @@
+@layer components {
+  /* samotna ikona zachova dotykovy cil i pri zvetseni textu */
+  .ui-navigation-button {
+    min-block-size: var(--bod-layout-touch);
+    justify-content: center;
+    width: var(--bod-layout-touch);
+    flex: 0 0 var(--bod-layout-touch);
+    padding: 0;
+  }
+
+  .ui-navigation-button[data-size="default"] {
+    width: auto;
+    min-block-size: var(--field-size);
+    border-radius: var(--field-radius);
+    max-width: 100%;
+    text-align: center;
+    overflow-wrap: anywhere;
+    flex: 0 1 auto;
+    padding: var(--control-padding-y) var(--control-padding-x);
+  }
+
+  /* krajni ikona sdili rozmer pole, ze ktereho se pocita i roh obalu */
+  :where(
+      .page-actions,
+      .ui-panel-toolbar,
+      .form-actions,
+      .ui-field-actions,
+      .ui-control-surface,
+      .ui-filter-surface,
+      .ui-form-grid,
+      .dialog-heading,
+      .ui-viewer-stepper,
+      .toast-content,
+      .ui-date-range-heading
+    )
+    > .ui-navigation-button[data-size="icon"] {
+    flex-basis: var(--field-size);
+    inline-size: var(--field-size);
+    min-block-size: var(--field-size);
+    border-radius: var(--field-radius);
+  }
+
+  .ui-navigation-button[data-size] {
+    min-inline-size: var(--bod-layout-touch);
+  }
+
+  /* text polozky zacina na stejne ose jako lupa ve filtru */
+  .nav-link:is(.ui-select-option, .ui-command-item, .ui-menu-action) {
+    padding-inline: var(--field-icon-inset);
+    gap: var(--control-gap);
+    min-height: var(--control-size);
+    font-size: var(--bod-type-navigation);
+    font-weight: var(--bod-type-medium);
+    --navigation-action-color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+    cursor: var(--cursor-link, pointer);
+  }
+
+  /* u pole odsazujeme jen podklad a fokus, dotykovy cil zustava cely */
+  .ui-password-control > .ui-navigation-button[data-size] {
+    isolation: isolate;
+    background: transparent;
+    outline: none;
+  }
+
+  .ui-password-control > .ui-navigation-button::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--action-inset);
+    border-radius: max(0px, var(--field-radius) - var(--action-inset));
+    pointer-events: none;
+    transition: background-color var(--bod-motion-fast);
+  }
+
+  .ui-password-control > .ui-navigation-button:focus-visible::before {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  @media (hover: hover) {
+    .ui-password-control > .ui-navigation-button:not(:disabled):hover::before {
+      background-color: var(--theme-surface-hover);
+    }
+  }
+
+  .ui-password-control > .ui-navigation-button:not(:disabled):active::before {
+    background-color: var(--theme-surface-300);
+  }
+
+  .ui-navigation-button:disabled {
+    opacity: var(--opacity-disabled);
+    cursor: var(--cursor-blocked, not-allowed);
+  }
+}

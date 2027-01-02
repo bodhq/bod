@@ -5,6 +5,7 @@
   "requires": [],
   "routers": [
     "routes.people",
+    "routes.personnel",
     "routes.parent_access",
     "routes.identity",
     "routes.teacher_qualifications",
@@ -21,16 +22,13 @@
     "registry.routes.profiles",
     "registry.routes.obligations",
     "registry.routes.study_events",
-    "registry.routes.code_lists",
-    "registry.routes.collections",
     "registry.routes.documents",
-    "registry.routes.test_preflight",
-    "incidents.router",
-    "registry.routes.reporting_profiles",
-    "registry.routes.collection_snapshots"
+    "incidents.router"
   ],
   "tables": [
     "school_person_roles",
+    "school_workplaces",
+    "school_employments",
     "school_years",
     "study_fields",
     "specializations",
@@ -72,12 +70,15 @@
     "registry_ministry_receipts"
   ],
   "permissions": {
+    "personnel.read": "Číst pracovní vztahy a historii oprav",
+    "personnel.write": "Evidovat a opravovat pracovní vztahy",
+    "personnel.export": "Exportovat souhrny pracovních vztahů",
+    "personnel.planning": "Číst rozsah výuky pro plánování",
     "school.identity.verify": "Ověřovat identifikační údaje a zastoupení žáků",
     "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
     "school.manage": "Spravovat evidenci školy, tříd a skupin",
     "registry.manage": "Spravovat matriční evidenci",
-    "incidents.manage": "Spravovat omezenou evidenci úrazů",
-    "registry.profile.approve": "Potvrzovat odborný rozsah matričního rozhraní"
+    "incidents.manage": "Spravovat omezenou evidenci úrazů"
   },
   "roles": {
     "student": {
@@ -105,13 +106,17 @@
     "role_scope": "access",
     "hooks": {
       "access.role_added": "people.account_role_added",
+      "access.role_added_batch": "people.account_roles_added",
       "people.has_role": "people.has_role",
       "people.account_roles": "people.account_roles",
-      "people.account_issued": "people.account_issued",
+      "people.account_roles_batch": "people.account_roles_batch",
+      "people.account_issued_batch": "people.accounts_issued",
       "people.identity_conflict": "people.identity_conflict",
+      "people.identity_conflict_batch": "people.identity_conflict_batch",
       "communication.direct": "people.check_direct",
       "notification.types": "identity.service.notification_types",
       "notification.authorize": "identity.service.notification_authorize",
+      "maintenance.account_access": "account_bindings.review_timetable_access",
       "maintenance.cleanup": "identity.service.purge_expired",
       "people.changed": "people.person_changed"
     }

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { modules, resources } from "../fixtures/catalog";
 
 const all = () => true;
+
 const trail = (path: string, query: string, can = all, role = "admin") =>
   workspaceBreadcrumbs(path, new URLSearchParams(query), resources, can, role, modules);
 
@@ -49,8 +50,7 @@ describe("workspace navigation", () => {
   it("starts with preparation and keeps review distinct from editing", () => {
     expect(trail("/app/timetable", "view=manage").map((item) => item.title)).toEqual([
       "Tvorba rozvrhu",
-      "Podklady",
-      "Týdny výuky",
+      "Podklady pro rozvrh",
     ]);
     expect(trail("/app/timetable", "view=manage&step=review").at(-1)?.title).toBe(
       "Kontrola a zveřejnění",
@@ -88,4 +88,18 @@ it("keeps the decision workflow available to classbook managers with excuse perm
   expect(
     classbookViews((permission) => permission === "classbook.manage").map((view) => view.id),
   ).not.toContain("decide");
+});
+
+it("requires a class or active delegation for the teacher inbox", () => {
+  const can = (permission: string) => permission === "attendance.excuse";
+  const hasInbox = (scope: "read" | "decide" | "none") =>
+    classbookViews(can, "teacher", scope).some((view) => view.id === "decide");
+  expect(hasInbox("none")).toBe(false);
+  expect(hasInbox("read")).toBe(true);
+  expect(hasInbox("decide")).toBe(true);
+  expect(classbookViews(() => false, "teacher", "decide")).toEqual([]);
+  expect(classbookViews(() => true, "parent", "decide").map((view) => view.id)).toEqual([
+    "overview",
+    "excuses",
+  ]);
 });

@@ -1,0 +1,84 @@
+@layer components {
+  .ui-control {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--field-size);
+    padding: var(--control-padding-y) calc(var(--field-icon-inset) - var(--field-edge));
+    appearance: none;
+    font-weight: var(--bod-type-regular);
+    letter-spacing: var(--tracking-label);
+    border: var(--field-edge) solid var(--field-line);
+    border-radius: var(--field-radius);
+    background: var(--field-surface);
+    color: var(--color-text-primary);
+    --field-accent: var(--control-focus);
+    --field-halo: var(--control-halo);
+    caret-color: var(--field-accent);
+    outline: var(--focus-ring-width) solid transparent;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    line-height: var(--leading-control);
+    font-size: var(--bod-type-control);
+    transition:
+      background-color var(--bod-motion-fast) var(--bod-easing-enter),
+      border-color var(--bod-motion-fast) var(--bod-easing-enter),
+      box-shadow var(--bod-motion-control) var(--bod-easing-enter);
+  }
+
+  @media (hover: hover) {
+    .ui-control:where(:enabled:hover) {
+      background-color: var(--control-hover);
+    }
+  }
+
+  .ui-control:is([aria-invalid="true"], :user-invalid) {
+    --field-accent: var(--status-destructive);
+    --field-halo: color-mix(in srgb, var(--field-accent) 12%, transparent);
+    border-color: var(--field-accent);
+    background-color: var(--field-surface);
+  }
+
+  /* otevrena nabidka muze predat fokus seznamu nebo jeho vyhledavani */
+  .ui-control:is(input:focus, textarea:focus, [aria-expanded="true"]),
+  :where(:root:not([data-pointer-focus])) .ui-control:focus-visible {
+    border-color: var(--field-accent);
+    background-color: var(--surface-elevated);
+    box-shadow:
+      inset 0 0 0 1px var(--field-accent),
+      0 0 0 var(--focus-ring-offset) var(--field-halo);
+  }
+
+  /* vnitrni obrys zustane viditelny i bez vykresleni stinu */
+  :where(:root:not([data-pointer-focus])) .ui-control:focus-visible {
+    outline-color: var(--field-accent);
+  }
+
+  /* u chybneho pole odlisime fokus klavesnice od staleho cerveneho okraje */
+  :where(:root:not([data-pointer-focus])) .ui-control[aria-invalid="true"]:focus-visible {
+    outline-color: var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .ui-control:is(:focus-visible, [aria-expanded="true"]) > svg {
+    color: var(--field-accent);
+  }
+
+  @media (forced-colors: active), (prefers-contrast: more) {
+    .ui-control:is(:focus-visible, [aria-expanded="true"]) {
+      outline-color: var(--field-accent);
+    }
+  }
+
+  .ui-control:disabled {
+    cursor: var(--cursor-blocked, not-allowed);
+    opacity: var(--opacity-disabled);
+    background-color: var(--surface-disabled);
+  }
+
+  /* pri psani na telefonu zachovej velikost textu bez automatickeho priblizeni */
+  @media (max-width: 767px) {
+    .ui-control {
+      font-size: max(var(--bod-type-control), var(--mobile-input-min));
+    }
+  }
+}

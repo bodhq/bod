@@ -2,18 +2,20 @@ import type { CompletenessIssue } from "@bod/api-client";
 
 import {
   addDays,
-  Button,
-  ButtonLink,
   ChoiceGroup,
   DataTable,
   DateText,
+  DetailList,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
+  LoadMore,
   monday,
-  Pagination,
+  NavigationLink,
   Select,
   schoolDay,
+  usePageSeries,
   usePermissions,
   useReferenceNames,
   useTranslation,
@@ -43,23 +45,20 @@ function lessonHref(row: CompletenessIssue, canReadSchedule: boolean) {
   return `/app/classbook?${query}`;
 }
 
-export function ClassFindings({
-  classId,
-  period,
-  onBack,
-}: {
-  classId: string;
-  period: Period;
-  onBack: () => void;
-}) {
+export function ClassFindings({ classId, period }: { classId: string; period: Period }) {
   const { t, i18n } = useTranslation("classbook");
   const dates = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "medium",
     timeZone: "UTC",
   });
-  const [offset, setOffset] = useState(0);
+
   const [filter, setFilter] = useState("all");
-  const query = useQuery(completenessQuery(classId, period, offset));
+  const query = usePageSeries((offset) => completenessQuery(classId, period, offset), {
+    size: 500,
+    count: (p) => p.issues.length,
+    total: (p) => p.total_issues,
+    merge: (pages) => ({ ...pages[0], issues: pages.flatMap((p) => p.issues) }),
+  });
   const names = useReferenceNames(["users", "subjects", "teaching_groups"]);
   const can = usePermissions();
   const canReadSchedule = can("timetable.read");
@@ -85,61 +84,67 @@ export function ClassFindings({
     schedule.data?.map((row) => [[row.timetable_entry_id, row.scheduled_date].join(":"), row]),
   );
   const journal = new Map(entries.data?.map((row) => [row.id, row]));
-  const morePages = data && (offset > 0 || data.total_issues > data.limit);
+  const morePages = query.continuation.hasMore;
   return (
     <>
-      <ValueGroup>
-        <Button variant="secondary" size="sm" onClick={onBack}>
-          {t("completeness.school")}
-        </Button>
-        {data && (
-          <>
-            <ValueText>
-              {t("completeness.regular", { count: data.checked_scheduled_lessons })}
-            </ValueText>
-            {!!data.checked_extra_lessons && (
-              <ValueText>
-                {t("completeness.extra", { count: data.checked_extra_lessons })}
-              </ValueText>
-            )}
-            <ValueText>{t("completeness.entries", { count: data.checked_entries })}</ValueText>
-            <ValueText>
-              {t("completeness.participants", { count: data.checked_participants })}
-            </ValueText>
-          </>
-        )}
-      </ValueGroup>
+      {data && (
+        <DetailList
+          layout="metrics"
+          items={[
+            {
+              key: "lessons",
+              label: t("desk.checked"),
+              value: data.checked_scheduled_lessons + data.checked_extra_lessons,
+            },
+            { key: "records", label: t("desk.scope"), value: data.checked_entries },
+            { key: "people", label: t("desk.people"), value: data.checked_participants },
+            { key: "issues", label: t("desk.check"), value: data.total_issues },
+          ]}
+        />
+      )}
+      {data && data.checked_extra_lessons > 0 && (
+        <ValueGroup>
+          <ValueText>
+            {t("completeness.regular", { count: data.checked_scheduled_lessons })}
+          </ValueText>
+          <ValueText>{t("completeness.extra", { count: data.checked_extra_lessons })}</ValueText>
+        </ValueGroup>
+      )}
       {query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : !data ? (
         <LoadingState />
       ) : (
         <>
-          {types.length > 1 && (
-            <ChoiceGroup
-              label={t("completeness.issue")}
-              variant="filter"
-              layout="wrap"
-              stretch={false}
-              value={active}
-              onChange={setFilter}
-              options={[
-                {
-                  value: "all",
-                  label: morePages ? t("completeness.onPage") : t("completeness.all"),
-                },
-                ...types.map((code) => ({ value: code, label: t(`completeness.${code}`) })),
-              ]}
-            />
-          )}
-          {weeks.length > 1 && (
-            <Select label={t("completeness.week")} value={week} onValueChange={pickWeek}>
-              {weeks.map((start) => (
-                <option key={start} value={start}>
-                  {dates.formatRange(new Date(start), new Date(addDays(start, 6)))}
-                </option>
-              ))}
-            </Select>
+          {(types.length > 1 || weeks.length > 1) && (
+            <FormGrid layout="filters">
+              {weeks.length > 1 && (
+                <Select label={t("completeness.week")} value={week} onValueChange={pickWeek}>
+                  {weeks.map((start) => (
+                    <option key={start} value={start}>
+                      {dates.formatRange(new Date(start), new Date(addDays(start, 6)))}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {types.length > 1 && (
+                <ChoiceGroup
+                  label={t("completeness.issue")}
+                  variant="filter"
+                  layout="scroll"
+                  stretch={false}
+                  value={active}
+                  onChange={setFilter}
+                  options={[
+                    {
+                      value: "all",
+                      label: morePages ? t("completeness.onPage") : t("completeness.all"),
+                    },
+                    ...types.map((code) => ({ value: code, label: t(`completeness.${code}`) })),
+                  ]}
+                />
+              )}
+            </FormGrid>
           )}
           {!data.total_issues ? (
             <EmptyState title={t("completeness.empty")} description={t("completeness.emptyHint")} />
@@ -208,29 +213,16 @@ export function ClassFindings({
               actions={({ issue }) => {
                 const href = lessonHref(issue, canReadSchedule);
                 return href ? (
-                  <ButtonLink href={href} variant="secondary" size="sm">
+                  <NavigationLink href={href}>
                     {issue.classbook_entry_id
                       ? t("completeness.open")
                       : t("completeness.openLesson")}
-                  </ButtonLink>
+                  </NavigationLink>
                 ) : null;
               }}
             />
           )}
-          {morePages && (
-            <Pagination
-              offset={offset}
-              count={data.issues.length}
-              pageSize={data.limit}
-              total={data.total_issues}
-              pending={query.isFetching}
-              onChange={(value) => {
-                pickWeek("");
-                setFilter("all");
-                setOffset(value);
-              }}
-            />
-          )}
+          {morePages && <LoadMore {...query.continuation} />}
           <p className="attendance-hint">{t("completeness.hint")}</p>
         </>
       )}

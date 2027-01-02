@@ -80,6 +80,14 @@ class ReplacementPreview(DomainRead):
     affected_to: date
     replaced_lessons: list[ReplacedLesson]
     replacement_lessons: list[ReplacedLesson]
+    transferred_lessons: list[ReplacedLesson] = Field(
+        default_factory=list,
+        description=(
+            "Hodiny po převodu do náhradní varianty včetně platných změn. "
+            "S occurrence_transfers se párují přes lesson_occurrence_id. "
+            "Původní nabídka pro výběr cíle zůstává v replacement_lessons."
+        ),
+    )
     occurrence_transfers: list[OccurrenceTransferPreview]
     retired_lessons: list[ReplacedLesson]
     mapping_candidates: list[OccurrenceMappingCandidates]
@@ -443,6 +451,16 @@ def preview_replacement(
         ],
     }
     issues = publication_findings(validation_service(current, simulated), replacement)
+    transferred_ids = {transfer.lesson_occurrence_id for transfer in transfers}
+    transferred_lessons = []
+    if transferred_ids:
+        transferred_lessons = [
+            ReplacedLesson.model_validate(row)
+            for row in resolved_lessons(
+                simulated, [replacement], include_cancelled=True
+            )
+            if row["lesson_occurrence_id"] in transferred_ids
+        ]
     revision = snapshot.revision()
     preview_revision = content_hash(
         {
@@ -471,6 +489,7 @@ def preview_replacement(
         affected_to=affected_to,
         replaced_lessons=replaced,
         replacement_lessons=proposed,
+        transferred_lessons=transferred_lessons,
         occurrence_transfers=transfers,
         retired_lessons=retired,
         mapping_candidates=candidates_by_occurrence,

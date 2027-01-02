@@ -2,139 +2,86 @@ import type { AssignmentRead } from "@bod/api-client";
 
 import {
   AsyncContent,
+  Badge,
   Button,
-  ChoiceGroup,
+  CreateButton,
   EmptyState,
-  Input,
+  NavigationButton,
+  NoResults,
   Panel,
   PanelHeader,
   queryContent,
-  Select,
+  Stack,
   TextContent,
   usePageCommands,
   useTranslation,
 } from "@bod/core";
+import { ClipboardCheck, ClipboardList, MessageSquareText } from "lucide-react";
+import { useRef } from "react";
 
 import { AssignmentBoardPlaceholder } from "../../workspace/views/AssignmentsLoadingView";
-import { Deadline } from "../components/Deadline";
+import { AssignmentBoardFilters } from "../components/AssignmentBoardFilters";
+import { AssignmentRow } from "../components/AssignmentRow";
 import { useAssignmentBoard } from "../hooks/useAssignmentBoard";
 
 export function AssignmentBoard({
   onOpen,
   onCreate,
+  active,
 }: {
   onOpen: (assignment: AssignmentRead, progress?: boolean, submission?: string) => void;
   onCreate: () => void;
+  active: boolean;
 }) {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("assignments");
   const model = useAssignmentBoard();
+  const create = model.canWrite && (
+    <CreateButton onClick={onCreate}>{t("newAssignment")}</CreateButton>
+  );
   usePageCommands(
-    model.canWrite
+    active && model.canWrite
       ? [{ id: "new-assignment", title: t("newAssignment"), run: onCreate }]
       : undefined,
   );
-  if (model.query.isSuccess && !model.query.data.length) {
-    return (
-      <Panel>
-        <EmptyState
-          title={t(model.canWrite ? "board.first" : "board.caughtUp")}
-          description={model.canWrite ? t("flow.draftHint") : undefined}
-          action={model.canWrite && <Button onClick={onCreate}>{t("newAssignment")}</Button>}
-        />
-      </Panel>
-    );
-  }
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={t("pageTitle")}
-          actions={model.canWrite && <Button onClick={onCreate}>{t("newAssignment")}</Button>}
-        />
-        <div className="ui-form-grid" data-layout="filters">
-          <Input
-            type="search"
-            aria-label={t("findRecord")}
-            placeholder={t("findRecord")}
-            value={model.search}
-            onChange={(event) => model.setSearch(event.target.value, {}, { replace: true })}
+    <Stack>
+      <Panel stack>
+        <PanelHeader variant="page" title={t("pageTitle")} description={t("listHint")} />
+        {model.query.isPending || model.query.data?.length ? (
+          <AssignmentBoardFilters
+            actions={create}
+            searchRef={searchRef}
+            model={model.query.isPending ? undefined : model}
           />
-          {model.teacher && (model.teachingGroups.length > 1 || model.groupId) && (
-            <Select
-              aria-label={t("group")}
-              searchable
-              value={model.groupId}
-              onValueChange={model.setGroupId}
-            >
-              <option value="">{t("board.allGroups")}</option>
-              {model.teachingGroups.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label || t("unknownGroup")}
-                </option>
-              ))}
-            </Select>
-          )}
-          {(model.subjects.length > 1 || model.subject) && (
-            <Select
-              aria-label={t("subject")}
-              value={model.subject}
-              onValueChange={model.setSubject}
-            >
-              <option value="">{t("board.allSubjects")}</option>
-              {model.subjects.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name || t("unknownSubject")}
-                </option>
-              ))}
-            </Select>
-          )}
-        </div>
-        <ChoiceGroup
-          variant="filter"
-          stretch={false}
-          label={t("filterLabel")}
-          value={model.filter}
-          onChange={model.setFilter}
-          options={[
-            { value: "all", label: t("all") },
-            { value: "upcoming", label: t("upcoming") },
-            { value: "past", label: t("past") },
-            ...(model.teacher
-              ? [{ value: "drafts", label: t("drafts") }]
-              : [
-                  { value: "todo", label: t("board.todo") },
-                  { value: "returned", label: t("board.state.returned") },
-                  { value: "reviewed", label: t("feedback") },
-                ]),
-          ]}
-        />
+        ) : null}
       </Panel>
       <AsyncContent state={queryContent(model.query)} onRetry={() => model.query.refetch()}>
         {(state) =>
           state.status === "loading" ? (
             <AssignmentBoardPlaceholder />
+          ) : !model.query.data?.length ? (
+            <EmptyState
+              icon={<ClipboardList size={32} />}
+              action={create}
+              title={t(model.canWrite ? "board.first" : "board.caughtUp")}
+              description={model.canWrite ? t("flow.draftHint") : undefined}
+            />
           ) : !model.visible.length ? (
             <Panel>
-              <EmptyState
-                title={model.query.data?.length ? t("noMatches") : t("empty")}
-                action={
-                  model.query.data?.length ? (
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        model.setFilter("all", { search: "", subject: "", assignmentGroup: "" })
-                      }
-                    >
-                      {t("showAll")}
-                    </Button>
-                  ) : undefined
+              <NoResults
+                searchRef={searchRef}
+                title={t("noMatches")}
+                onClear={() =>
+                  model.setFilter("all", { search: "", subject: "", assignmentGroup: "" })
                 }
+                clearLabel={t("showAll")}
               />
             </Panel>
           ) : (
-            <div className="ui-stack">
+            <Stack>
               {model.groups.map((group) => (
-                <Panel key={group.id} className="assignment-lane">
+                <Panel key={group.id} className="ui-stack assignment-lane">
                   <PanelHeader
                     level="h3"
                     title={t("board.progressCount", {
@@ -142,7 +89,7 @@ export function AssignmentBoard({
                       count: group.rows.length,
                     })}
                   />
-                  <ul className="assignment-cards">
+                  <ul className="ui-group-list">
                     {group.rows.map((row) => {
                       const latest = row.own_submissions?.[0];
                       const feedback =
@@ -155,87 +102,92 @@ export function AssignmentBoard({
                           ? latest
                           : undefined;
                       const review = model.canReview(row);
-                      const pending = group.id === "returned" || group.id === "todo";
+                      const pending =
+                        model.canSubmit && (group.id === "returned" || group.id === "todo");
                       const late = Date.parse(row.due_at) < Date.now();
                       const overdue = !model.teacher && (pending || group.id === "locked") && late;
                       const state = row.own_workflow_state;
                       return (
-                        <li key={row.id} className="assignment-card">
-                          <Deadline due={row.due_at} overdue={overdue} />
-                          <div className="assignment-copy">
-                            <p className="assignment-byline">
-                              {[row.subject_name, model.teacher ? row.group_name : row.author_name]
-                                .filter(Boolean)
-                                .join(", ")}
-                            </p>
-                            <h4>{row.title}</h4>
-                            {feedback?.feedback && (pending || group.id === "submitted") ? (
-                              <div className="assignment-excerpt" inert>
-                                {feedback.feedback}
-                              </div>
-                            ) : (
-                              <div className="assignment-excerpt" inert>
-                                <TextContent>{row.instructions}</TextContent>
-                              </div>
-                            )}
-                            {model.teacher && group.id === "history" && <p>{t(row.status)}</p>}
-                            {!model.teacher &&
-                              state &&
-                              state !== "missing" &&
-                              !(group.id === "returned" && state === "returned") && (
-                                <p className="assignment-byline">{t(`board.state.${state}`)}</p>
+                        <AssignmentRow
+                          key={row.id}
+                          due={row.due_at}
+                          overdue={overdue}
+                          title={row.title}
+                          onOpen={() => onOpen(row)}
+                          group={model.teacher ? row.group_name : undefined}
+                          byline={[row.subject_name, model.teacher ? null : row.author_name]
+                            .filter(Boolean)
+                            .join(", ")}
+                          actions={
+                            <>
+                              {feedback && (
+                                <NavigationButton
+                                  size="default"
+                                  aria-haspopup="dialog"
+                                  onClick={() => onOpen(row, false, feedback.id)}
+                                >
+                                  <MessageSquareText size={17} aria-hidden="true" />
+                                  {t("board.openFeedback")}
+                                </NavigationButton>
                               )}
-                            {overdue && (
-                              <p className="assignment-byline">
-                                {t(row.allow_late ? "board.lateAllowed" : "board.deadlinePassed")}
-                              </p>
-                            )}
-                          </div>
-                          <div className="page-actions">
-                            {review && (
-                              <Button variant="secondary" onClick={() => onOpen(row)}>
-                                {t("instructions")}
-                              </Button>
-                            )}
-                            {feedback && (
                               <Button
-                                variant="secondary"
-                                onClick={() => onOpen(row, false, feedback.id)}
+                                aria-haspopup="dialog"
+                                variant={pending ? "primary" : "secondary"}
+                                onClick={() => onOpen(row, review)}
                               >
-                                {t("board.openFeedback")}
+                                {review && <ClipboardCheck size={17} aria-hidden="true" />}
+                                {t(
+                                  review
+                                    ? "board.toReview"
+                                    : group.id === "preparing" && model.canWrite
+                                      ? "board.openDraft"
+                                      : state === "draft" && pending
+                                        ? "board.resume"
+                                        : pending && group.id === "returned"
+                                          ? "board.revise"
+                                          : pending
+                                            ? "board.work"
+                                            : group.id === "submitted"
+                                              ? "instructions"
+                                              : "open",
+                                )}
                               </Button>
+                            </>
+                          }
+                        >
+                          {feedback?.feedback && (pending || group.id === "submitted") ? (
+                            <div className="assignment-excerpt ui-excerpt" inert>
+                              {feedback.feedback}
+                            </div>
+                          ) : (
+                            <div className="assignment-excerpt ui-excerpt" inert>
+                              <TextContent>{row.instructions}</TextContent>
+                            </div>
+                          )}
+                          {model.teacher && group.id === "history" && (
+                            <Badge kind="status">{t(row.status)}</Badge>
+                          )}
+                          {!model.teacher &&
+                            state &&
+                            state !== "missing" &&
+                            !(group.id === "returned" && state === "returned") && (
+                              <Badge kind="status">{t(`board.state.${state}`)}</Badge>
                             )}
-                            <Button
-                              variant={pending ? "primary" : "secondary"}
-                              onClick={() => onOpen(row, review)}
-                            >
-                              {t(
-                                review
-                                  ? "board.toReview"
-                                  : group.id === "preparing" && model.canWrite
-                                    ? "board.openDraft"
-                                    : state === "draft" && pending
-                                      ? "board.resume"
-                                      : group.id === "returned"
-                                        ? "board.revise"
-                                        : pending
-                                          ? "board.work"
-                                          : group.id === "submitted"
-                                            ? "instructions"
-                                            : "open",
-                              )}
-                            </Button>
-                          </div>
-                        </li>
+                          {overdue && (
+                            <p className="assignment-byline">
+                              {t(row.allow_late ? "board.lateAllowed" : "board.deadlinePassed")}
+                            </p>
+                          )}
+                        </AssignmentRow>
                       );
                     })}
                   </ul>
                 </Panel>
               ))}
-            </div>
+            </Stack>
           )
         }
       </AsyncContent>
-    </div>
+    </Stack>
   );
 }

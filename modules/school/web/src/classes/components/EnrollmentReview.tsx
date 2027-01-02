@@ -3,11 +3,13 @@ import type { EnrollmentModel } from "../hooks/useBulkEnrollment";
 import {
   addDays,
   Checkbox,
+  clampPageOffset,
   DateText,
   DetailSection,
   dateLabel,
-  Pagination,
+  MoreRows,
   RecordRow,
+  Stack,
   ValueGroup,
   ValueText,
 } from "@bod/core";
@@ -19,12 +21,12 @@ import { LinkedValidation } from "./LinkedValidation";
 export function EnrollmentReview({ m }: { m: EnrollmentModel }) {
   const preview = m.snapshot?.data;
   if (!preview || !m.snapshot) return null;
-  const offset = Math.min(m.offset, Math.max(0, Math.floor((preview.rows.length - 1) / 30) * 30));
+  const offset = clampPageOffset(m.offset, preview.rows.length, 30);
   const rows = [...preview.rows]
     .sort((a, b) => Number(!!b.conflicts.length) - Number(!!a.conflicts.length))
-    .slice(offset, offset + 30);
+    .slice(0, offset + 30);
   return (
-    <div className="ui-stack">
+    <Stack>
       <div className="ui-inline-summary">
         <ValueText>
           <DateText value={preview.effective_on} />
@@ -134,17 +136,15 @@ export function EnrollmentReview({ m }: { m: EnrollmentModel }) {
             ))}
           </ul>
         </fieldset>
-        <Pagination
+        <MoreRows
           offset={offset}
           pageSize={30}
-          count={rows.length}
           total={preview.rows.length}
           onChange={m.setOffset}
-          pending={m.pending}
         />
         {m.resolutionChanged && <p role="status">{m.t("enrollment.recheckRequired")}</p>}
       </EnrollmentImpacts>
       <small>{m.t("enrollment.audiences")}</small>
-    </div>
+    </Stack>
   );
 }

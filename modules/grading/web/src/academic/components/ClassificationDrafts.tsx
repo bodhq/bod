@@ -1,20 +1,26 @@
 import type { ClassificationDraftRead, GradeRead } from "@bod/api-client";
 
+import { zCreateClassificationDraft } from "@bod/api-client/zod.gen";
 import {
   Button,
   Checkbox,
   CommandForm,
+  clampPageOffset,
   DataTable,
   DateText,
   DetailSection,
+  Dialog,
   EmptyState,
   ErrorState,
+  GroupCheckbox,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
+  Stack,
   Textarea,
   TextContent,
   useTranslation,
@@ -24,6 +30,9 @@ import { useState } from "react";
 
 import { formatWeight, GradeWeightValue } from "../../assessments/components/GradeWeight";
 import { academicQueries, useAcademicActions } from "../api";
+
+const fields = zCreateClassificationDraft.shape;
+const sourceLimit = fields.source_grade_ids.toJSONSchema().maxItems ?? Infinity;
 
 export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
   const { t } = useTranslation("grading");
@@ -38,50 +47,48 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
       row.period_from === grade.period_from &&
       row.period_to === grade.period_to,
   );
-  if (creating) return <DraftForm grade={grade} onClose={() => setCreating(false)} />;
-  if (selected)
-    return (
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={t("academic.valueTitle", { value: selected.proposed_value })}
-          actions={
-            <Button variant="secondary" onClick={() => setSelected(null)}>
-              {t("academic.backDrafts")}
-            </Button>
-          }
-        />
-        <p>{t("academic.draftHint")}</p>
-        <TextContent>{selected.justification}</TextContent>
-        <DetailSection title={t("academic.snapshot")}>
-          <DataTable
-            label={t("academic.sources")}
-            rows={selected.source_grades}
-            getKey={(row) => String(row.id)}
-            columns={[
-              { key: "value", label: t("value"), render: (row) => String(row.value ?? "") },
-              {
-                key: "weight",
-                label: t("weight"),
-                render: (row) => (row.weight == null ? "" : formatWeight(String(row.weight))),
-              },
-              {
-                key: "date",
-                label: t("gradedOn"),
-                render: (row) => <DateText value={String(row.graded_on ?? "")} />,
-              },
-            ]}
-          />
-        </DetailSection>
-      </Panel>
-    );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 20) * 20));
+  const start = clampPageOffset(offset, rows.length, 20);
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("academic.drafts")}
-        actions={<Button onClick={() => setCreating(true)}>{t("academic.createDraft")}</Button>}
-      />
-      <p>{t("academic.draftHint")}</p>
+    <Panel stack>
+      {creating && <DraftForm grade={grade} onClose={() => setCreating(false)} />}
+      {selected && (
+        <Dialog
+          open
+          title={t("academic.valueTitle", { value: selected.proposed_value })}
+          onClose={() => setSelected(null)}
+        >
+          <Stack>
+            {" "}
+            <p>{t("academic.draftHint")}</p>
+            <TextContent>{selected.justification}</TextContent>
+            <DetailSection title={t("academic.snapshot")}>
+              <DataTable
+                label={t("academic.sources")}
+                rows={selected.source_grades}
+                getKey={(row) => String(row.id)}
+                columns={[
+                  { key: "value", label: t("value"), render: (row) => String(row.value ?? "") },
+                  {
+                    key: "weight",
+                    numeric: true,
+                    label: t("weight"),
+                    render: (row) => (row.weight == null ? "" : formatWeight(String(row.weight))),
+                  },
+                  {
+                    key: "date",
+                    label: t("gradedOn"),
+                    render: (row) => <DateText value={String(row.graded_on ?? "")} />,
+                  },
+                ]}
+              />
+            </DetailSection>
+          </Stack>
+        </Dialog>
+      )}
+      <PanelHeader title={t("academic.drafts")} description={t("academic.draftHint")} />
+      <PanelToolbar>
+        <Button onClick={() => setCreating(true)}>{t("academic.createDraft")}</Button>
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -90,15 +97,11 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
         <EmptyState title={t("academic.emptyDrafts")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 20).map((row) => (
+          {rows.slice(0, start + 20).map((row) => (
             <RecordRow
               key={row.id}
               title={t("academic.valueTitle", { value: row.proposed_value })}
-              actions={
-                <Button variant="secondary" onClick={() => setSelected(row)}>
-                  {t("academic.showSources")}
-                </Button>
-              }
+              open={{ label: t("academic.showSources"), onClick: () => setSelected(row) }}
             >
               <DateText value={row.created_at} includeTime />
               <TextContent>{row.justification}</TextContent>
@@ -106,16 +109,11 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={20}
-        count={rows.slice(start, start + 20).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={20} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }
+
 function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
   const query = useQuery(academicQueries.sources(grade));
@@ -132,7 +130,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
       row.period_from === grade.period_from &&
       row.period_to === grade.period_to,
   );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <CommandForm
       recoverable
@@ -143,7 +141,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
         !query.isSuccess ||
         !selected.length ||
         selected.some((id) => !rows.some((row) => row.id === id)) ||
-        selected.length > 200 ||
+        selected.length > sourceLimit ||
         !value.trim() ||
         !reason.trim()
       }
@@ -163,14 +161,14 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
       <p>{t("academic.draftHint")}</p>
       <Input
         required
-        maxLength={100}
+        maxLength={fields.proposed_value.maxLength ?? undefined}
         label={t("academic.value")}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
       <Textarea
         required
-        maxLength={10000}
+        maxLength={fields.justification.maxLength ?? undefined}
         label={t("academic.justification")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
@@ -194,21 +192,22 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
           <EmptyState title={t("academic.noSources")} />
         ) : (
           <>
-            <Checkbox
+            <GroupCheckbox
+              some={rows.some((row) => selected.includes(row.id))}
               label={t("academic.selectAll")}
-              disabled={rows.length > 200}
-              checked={rows.length > 0 && selected.length === rows.length}
+              disabled={rows.length > sourceLimit}
+              checked={rows.length > 0 && rows.every((row) => selected.includes(row.id))}
               onChange={(e) => setSelected(e.target.checked ? rows.map((row) => row.id) : [])}
             />
             <ul className="ui-plain-list">
-              {rows.slice(start, start + 30).map((row) => (
+              {rows.slice(0, start + 30).map((row) => (
                 <RecordRow
                   key={row.id}
                   title={
                     <Checkbox
                       label={row.value}
                       checked={selected.includes(row.id)}
-                      disabled={!selected.includes(row.id) && selected.length >= 200}
+                      disabled={!selected.includes(row.id) && selected.length >= sourceLimit}
                       onChange={(e) =>
                         setSelected((ids) =>
                           e.target.checked
@@ -226,13 +225,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
                 </RecordRow>
               ))}
             </ul>
-            <Pagination
-              offset={start}
-              pageSize={30}
-              count={rows.slice(start, start + 30).length}
-              total={rows.length}
-              onChange={setOffset}
-            />
+            <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
           </>
         )}
       </DetailSection>

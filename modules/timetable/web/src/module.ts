@@ -5,13 +5,21 @@ import { CalendarDays } from "lucide-react";
 
 import "./i18n";
 import { timetableBreadcrumbs } from "./workspace/breadcrumbs";
+import { timetableSections } from "./workspace/command-sections";
 import { resources, workflows } from "./workspace/resources";
 import { TimetableLoadingView } from "./workspace/views/TimetableLoadingView";
 
 export const definition: ModuleDefinition = {
   id: "timetable",
+  permissionNotes: {
+    "timetable.edit": {
+      message: { namespace: "timetable", key: "access.manageOnly" },
+      unless: "timetable.read",
+    },
+  },
   loading: TimetableLoadingView,
   navigation: {
+    sections: timetableSections,
     get title() {
       return moduleI18n.t("timetable:copy.timetable");
     },

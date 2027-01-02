@@ -404,6 +404,13 @@ class LessonOccurrencesRead(DomainRead):
 
 
 class LessonChangesCreate(DomainInput):
+    """V přímé dávce a náhledu úpravy zachovají vynechaná pole dosavadní hodnotu.
+
+    Výslovné null ruší náhradu učitele, data či slotu nebo maže poznámku.
+    Místnost se zadává jako celek. room_changed=false obnoví původní učebnu,
+    room_changed=true bez ID znamená výuku bez učebny. Zrušení hodiny odstraní náhrady.
+    """
+
     lesson_occurrence_id: UUID = Field(default=...)
     change_type: Literal["modified", "cancelled"] = Field(default=...)
     replacement_teacher_id: UUID | None = Field(default=None)
@@ -412,6 +419,28 @@ class LessonChangesCreate(DomainInput):
     replacement_date: date | None = Field(default=None)
     replacement_time_slot_id: UUID | None = Field(default=None)
     note: str | None = Field(default=None)
+
+    def values_for_write(self, old: dict[str, Any] | None) -> dict[str, Any]:
+        data = self.model_dump()
+        if old is None:
+            return data
+        # vynechane pole zachova hodnotu, explicitni null ji zrusi
+        supplied = self.model_fields_set
+        if "note" not in supplied:
+            data["note"] = old["note"]
+        if self.change_type == old["change_type"] == "modified":
+            for key in (
+                "replacement_teacher_id",
+                "replacement_date",
+                "replacement_time_slot_id",
+            ):
+                if key not in supplied:
+                    data[key] = old[key]
+            # mistnost a priznak tvori celek, true bez id znamena bez ucebny
+            if supplied.isdisjoint({"room_changed", "replacement_room_id"}):
+                data["room_changed"] = old["room_changed"]
+                data["replacement_room_id"] = old["replacement_room_id"]
+        return data
 
 
 class LessonChangesPatch(DomainInput):

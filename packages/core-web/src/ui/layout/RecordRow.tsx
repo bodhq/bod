@@ -1,18 +1,17 @@
-import { ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
-import { BadgeGroup } from "../feedback/Badge";
 import { Skeleton } from "../feedback/Skeleton";
+import { ForwardIndicator } from "../navigation/ForwardIndicator";
 import { Link } from "../navigation/Link";
 import { contextSurface } from "../overlays/context-menu";
+import { ValueGroup } from "./ValueText";
 
 type Destination = { label: string } & ({ href: string } | { onClick: () => void });
 
 function RecordTarget({ title, open }: { title: ReactNode; open: Destination }) {
   const content = (
     <>
-      <span className="sr-only">{open.label} </span>
-      {title}
+      <span className="sr-only">{open.label}</span> {title}
     </>
   );
   return "href" in open ? (
@@ -26,27 +25,33 @@ function RecordTarget({ title, open }: { title: ReactNode; open: Destination }) 
   );
 }
 
+// pro polozku seznamu zaznamu, pro srovnani sloupcu pouzij DataTable.
+// pri otevreni celeho radku patri vedlejsi nabidka do menu, obsah ponech neinteraktivni.
 export function RecordRow({
   title,
   metadata,
+  badge,
   children,
   actions,
+  menu,
   open,
   pending = false,
 }: {
   metadata?: ReactNode;
+  // kratky stav patri k nazvu, pocty a popis do metadata
+  badge?: ReactNode;
   children?: ReactNode;
   pending?: boolean;
 } & (
-  | { title: string; open: Destination; actions?: never }
-  | { title?: ReactNode; open?: never; actions?: ReactNode }
+  | { title: string; open: Destination; menu?: ReactNode; actions?: never }
+  | { title?: ReactNode; open?: never; menu?: never; actions?: ReactNode }
 )) {
   const destination = pending ? undefined : open;
   return (
     <li
       className="ui-record-row"
       data-interactive={destination ? true : undefined}
-      {...(actions && !pending ? contextSurface : {})}
+      {...((actions || menu) && !pending ? contextSurface : {})}
     >
       <div className="ui-record-content">
         {(title != null || pending) && (
@@ -56,27 +61,33 @@ export function RecordRow({
             ) : (
               (title ?? <Skeleton />)
             )}
+            {!pending && badge}
           </h3>
         )}
         {(metadata != null || pending) && (
-          <BadgeGroup>
+          <ValueGroup>
             {metadata ??
               (pending ? (
                 <>
-                  <Skeleton variant="badge" />
-                  <Skeleton variant="badge" />
+                  <Skeleton variant="value" />
+                  <Skeleton variant="value" />
                 </>
               ) : null)}
-          </BadgeGroup>
+          </ValueGroup>
         )}
-        {children}
+        {!(destination && menu) && children}
       </div>
-      {destination && <ChevronRight className="ui-record-chevron" aria-hidden="true" />}
+      {destination && menu && <div className="ui-record-menu">{menu}</div>}
+      {destination && <ForwardIndicator className="ui-record-chevron" />}
+      {destination && menu && children && (
+        <div className="ui-record-content ui-record-preview">{children}</div>
+      )}
       {actions && <div className="page-actions">{actions}</div>}
     </li>
   );
 }
 
+// pro souvisejici udaje na jednom radku, pro vice sloupcu se zahlavim pouzij DataTable.
 export function DataRow<T>({
   value,
   title,
@@ -98,7 +109,7 @@ export function DataRow<T>({
           {value.status === "ready" ? (
             field.render(value.data)
           ) : field.skeleton === false ? null : (
-            <Skeleton variant="badge" />
+            <Skeleton variant="value" />
           )}
         </Fragment>
       ))}

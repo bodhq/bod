@@ -67,6 +67,7 @@ export function useMediaZoom(ready: boolean) {
         ? playMotion(media, [{ transform: start }, { transform: media.style.transform }], "fast")
         : undefined;
       area.classList.toggle("media-zoomed", scale > 1);
+      area.toggleAttribute("data-viewer-space", scale === 1);
       setPercent(Math.round(scale * 100));
     };
 
@@ -100,9 +101,24 @@ export function useMediaZoom(ready: boolean) {
       }
     };
 
+    const resetGesture = () => {
+      for (const id of pointers.keys()) {
+        if (area.hasPointerCapture(id)) area.releasePointerCapture(id);
+      }
+      pointers.clear();
+      tap = lastTap = undefined;
+      gestureScale = 0;
+      area.removeAttribute("data-panning");
+    };
+
     const down = (event: PointerEvent) => {
+      if (event.target === area && scale === 1 && pointers.size === 0) return;
       if (event.button !== 0 || pointers.size >= 2) return;
-      area.setPointerCapture(event.pointerId);
+      // lupa na zakladnim meritku nepotrebuje drzet mys mimo nahled
+      if (scale > 1 || event.pointerType !== "mouse") {
+        area.setPointerCapture(event.pointerId);
+        if (scale > 1) area.setAttribute("data-panning", "");
+      }
       const position = point(event);
       pointers.set(event.pointerId, position);
       tap = pointers.size === 1 ? position : undefined;
@@ -112,6 +128,7 @@ export function useMediaZoom(ready: boolean) {
     const move = (event: PointerEvent) => {
       const before = pointers.get(event.pointerId);
       if (!before) return;
+      if (event.pointerType === "mouse" && !(event.buttons & 1)) return resetGesture();
       const after = point(event);
       if (tap && distance(tap, after) > 5) tap = undefined;
       pointers.set(event.pointerId, after);
@@ -127,7 +144,14 @@ export function useMediaZoom(ready: boolean) {
 
     const up = (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId)) return;
-      if (tap && event.type === "pointerup") {
+      if (!pointers.size) area.removeAttribute("data-panning");
+      if (tap && event.type === "pointerup" && distance(tap, point(event)) <= 5) {
+        if (event.pointerType === "mouse" && scale === 1) {
+          apply(2, tap, tap, true);
+          lastTap = undefined;
+          tap = undefined;
+          return;
+        }
         if (lastTap && event.timeStamp - lastTap.at < 350 && distance(lastTap.point, tap) < 24) {
           apply(scale > 1 ? 1 : 2, tap, tap, true);
           lastTap = undefined;
@@ -171,16 +195,35 @@ export function useMediaZoom(ready: boolean) {
     }
     area.addEventListener("pointerdown", down, { signal });
     area.addEventListener("pointermove", move, { signal });
+    area.addEventListener(
+      "pointerleave",
+      (event) => {
+        if (!area.hasPointerCapture(event.pointerId)) up(event);
+      },
+      { signal },
+    );
+    window.addEventListener("blur", resetGesture, { signal });
+    window.addEventListener("pagehide", resetGesture, { signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) resetGesture();
+      },
+      { signal },
+    );
+    dialog.addEventListener("close", resetGesture, { signal });
     area.addEventListener("pointerup", up, { signal });
     area.addEventListener("pointercancel", up, { signal });
     area.addEventListener("lostpointercapture", up, { signal });
     dialog.addEventListener("keydown", key, { signal });
     return () => {
       controller.abort();
+      resetGesture();
       resize.disconnect();
       motion?.cancel();
       media.style.transform = "";
       area.classList.remove("media-zoomed");
+      area.toggleAttribute("data-viewer-space", true);
       change.current = () => {};
     };
   }, [ready]);

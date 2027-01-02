@@ -1,15 +1,13 @@
+import type { Period } from "../../availability/components/RoomPeriod";
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import {
-  Button,
+  Badge,
   ContentColumns,
-  Panel,
-  PanelHeader,
   patchRow,
   RecordDialog,
   RowActions,
   rowLabel,
-  useQueryValue,
   useRemoveRecord,
   useTranslation,
   useWorkspaceRefresh,
@@ -36,101 +34,74 @@ type Model = Pick<
   | "confirm"
   | "locationFor"
 >;
-export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: boolean }) {
+
+export function RoomDetails({ model, initialPeriod }: { model: Model; initialPeriod?: Period }) {
   const { t } = useTranslation("rooms");
   const [layoutOpen, setLayoutOpen] = useState(false);
-  const [origin] = useQueryValue("roomOrigin");
-  const fromBuilding = !fromSearch && origin === "buildings";
   const refresh = useWorkspaceRefresh();
   const removeRecord = useRemoveRecord();
   const { typeName, selected, setSelectedId, setEditor, section, setSection, getResource } = model;
   if (!selected) return null;
   return (
     <section className="ui-stack">
-      <Panel className="ui-stack room-details-summary">
-        <PanelHeader
-          level="h2"
-          title={rowLabel(selected)}
-          description={model.locationFor(selected) ?? t("directory.unplaced")}
-          actions={
-            <div className="page-actions">
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setSelectedId("", {
-                    section: "",
-                    roomOrigin: "",
-                    ...(fromBuilding ? { evidence: "buildings" } : {}),
-                  })
-                }
-              >
-                {t(
-                  fromSearch
-                    ? "finder.backToResults"
-                    : fromBuilding
-                      ? "directory.fromBuilding"
-                      : "detail.back",
-                )}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setSelectedId("", {
-                    evidence: "room_distance_models",
-                    origin: String(selected.id),
-                    destination: "",
-                    transferView: "times",
-                  })
-                }
-              >
-                {t("routes.jump")}
-              </Button>
-              <Button variant="secondary" onClick={() => setLayoutOpen(true)}>
-                {t("detail.location")}
-              </Button>
-              <RowActions
-                label={rowLabel(selected)}
-                primary={{ label: t("room.edit"), onClick: () => setEditor({ row: selected }) }}
-                actions={[
-                  {
-                    label: t("room.remove"),
-                    tone: "danger",
-                    onClick: () =>
-                      model.confirm({
-                        title: t("room.removeTitle"),
-                        description: t("room.removeDescription", { name: rowLabel(selected) }),
-                        confirmLabel: t("room.remove"),
-                        destructive: true,
-                        onConfirm: async () => {
-                          await removeRecord(getResource("rooms"), selected);
-                          setSelectedId("", { section: "" }, { replace: true });
-                        },
-                      }),
-                  },
-                ]}
-              />
-            </div>
-          }
-        />
+      <div className="ui-detail-heading">
         <ValueGroup>
-          <ValueText>{String(selected.code)}</ValueText>
-          <ValueText>{typeName(selected.room_type_code)}</ValueText>
-          <ValueText>{t("room.capacity", { count: Number(selected.capacity) })}</ValueText>
-          <ValueText tone={selected.is_active === false ? "neutral" : "success"}>
-            {t(selected.is_active === false ? "room.inactive" : "room.active")}
+          <ValueText kind="room">{typeName(selected.room_type_code)}</ValueText>
+          <ValueText kind="group">
+            {t("room.capacity", { count: Number(selected.capacity) })}
           </ValueText>
+          <Badge kind="status" tone={selected.is_active === false ? "neutral" : "success"}>
+            {t(selected.is_active === false ? "room.inactive" : "room.active")}
+          </Badge>
         </ValueGroup>
-        <ViewSwitcher
-          label={t("detail.sections")}
-          items={[
-            { id: "availability", title: t("detail.availability"), icon: CalendarOff },
-            { id: "groups", title: t("detail.groups"), icon: Users },
-            { id: "equipment", title: t("equipment.title"), icon: Package },
+        <RowActions
+          label={rowLabel(selected)}
+          primary={{ label: t("room.edit"), onClick: () => setEditor({ row: selected }) }}
+          actions={[
+            { label: t("detail.location"), onClick: () => setLayoutOpen(true) },
+            {
+              label: t("routes.jump"),
+              onClick: () =>
+                setSelectedId("", {
+                  evidence: "room_distance_models",
+                  origin: String(selected.id),
+                  destination: "",
+                  transferView: "times",
+                  roomOrigin: "",
+                  section: "",
+                  roomTool: "",
+                }),
+            },
+            {
+              label: t("room.remove"),
+              tone: "danger",
+              onClick: () =>
+                model.confirm({
+                  title: t("room.removeTitle"),
+                  description: t("room.removeDescription", { name: rowLabel(selected) }),
+                  confirmLabel: t("room.remove"),
+                  destructive: true,
+                  feedback: "removed",
+                  onConfirm: async () => {
+                    await removeRecord(getResource("rooms"), selected);
+                    setSelectedId("", { section: "" }, { replace: true });
+                  },
+                }),
+            },
           ]}
-          value={section}
-          onChange={setSection}
         />
-      </Panel>
+      </div>
+      <ViewSwitcher
+        label={t("detail.sections")}
+        items={[
+          { id: "availability", title: t("detail.availability"), icon: CalendarOff },
+          { id: "groups", title: t("detail.groups"), icon: Users },
+          { id: "equipment", title: t("equipment.title"), icon: Package },
+        ]}
+        value={section}
+        onChange={setSection}
+      />
+
       {layoutOpen && (
         <RecordDialog
           title={t("detail.locationTitle")}
@@ -154,7 +125,7 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
         <RoomAssignments key={String(selected.id)} room={selected} groups />
       ) : (
         <ContentColumns layout="paired" key={String(selected.id)}>
-          <RoomCheck room={selected} />
+          <RoomCheck room={selected} initialPeriod={initialPeriod} />
           <RoomAssignments room={selected} />
         </ContentColumns>
       )}

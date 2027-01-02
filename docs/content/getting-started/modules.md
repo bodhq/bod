@@ -7,7 +7,44 @@ Modul je instalační jednotka školní agendy. Obsahuje její Python balíček,
 manifest a podle dostupnosti také webové rozhraní. Využívá společný server
 a databázi školy.
 
-Tabulka popisuje vývojovou větev `main`. Dříve nainstalované verze se mohou lišit.
+## Knihovna v nastavení školy
+
+V nastavení systému otevřete knihovnu a vyberte nainstalovanou agendu.
+Uvidíte její verzi, požadované agendy i ty, které ji využívají. Pokud se
+agenda nespustila, knihovna ukáže, ve které části načítání nastala chyba.
+Když například Rozvrhu chybí Učebny a jsou v katalogu školy, můžete přejít
+rovnou na jejich detail. Po opravě obnovte web.
+
+V nabídce importních profilů se zobrazí také důvod, proč nelze konkrétní
+revizi schválit. Při změně požadovaných oprávnění nebo sloupců importu
+zkontrolujte, zda má škola odpovídající verzi webu a serveru.
+
+## Co znamená nabídka Komunita
+
+V knihovně otevřete **Komunita**. Školní web používá kopii přehledu
+z [registru modulů](https://registry.bodhq.cz/), kterou dostal při sestavení.
+Při prohlížení seznamu neposílá registru údaje školy. Odkaz na registr
+otevře externí web. Číslo revize označuje verzi přehledu, nikoli verzi jádra.
+
+Plánovaný modul zatím nemá vydání. U vydaného modulu porovnejte požadovanou
+verzi jádra, závislosti a oprávnění. Staženou verzi nepřebírejte. Zobrazení
+modulu v přehledu nic neinstaluje. Po převzetí balíčku správcem zkontrolujte
+v části **Agendy**, co je ve škole skutečně dostupné.
+
+## Jak poznat dostupnost webu
+
+Tabulka níže popisuje zdrojové soubory v této větvi. Před instalací
+porovnejte poznámky ke konkrétnímu vydání s jeho katalogem `release.json`.
+Pokud má agenda v `modules` nastavení `web.enabled` rovné `false`, balíček
+neobsahuje její webové rozhraní. Samotná přítomnost agendy ve výpisu
+`bod modules list` nestačí. Ani značka v Gitu sama o sobě nezaručuje,
+že je instalátor veřejně dostupný.
+
+Ve zdrojích pod značkou [v0.2.1](https://github.com/bodhq/bod/tree/v0.2.1/modules)
+mají webové rozhraní jen evidence školy, učebny, rozvrh a třídnice.
+Web úkolů, školního kalendáře, komunikace, formulářů, hodnocení a rezervací
+je součástí dalšího vývoje.
+
 Pro první vyzkoušení použijte [spuštění ze zdrojů](../development/setup.md).
 
 ## Proč se někdy přidají další agendy
@@ -15,19 +52,19 @@ Pro první vyzkoušení použijte [spuštění ze zdrojů](../development/setup.
 Učebny potřebují evidenci školy, rozvrh potřebuje učebny a třídnice potřebuje
 rozvrh. Instalátor dopočítá skutečné závislosti.
 
-| Zadaný výběr | Výsledná sestava | Rozhraní v `main` |
-| --- | --- | --- |
-| `none` | Pouze jádro | Web a API jádra |
-| `school` | Jádro a evidence školy | Web a API |
-| `rooms` | Jádro, evidence školy a prostory | Web a API |
-| `timetable` | Jádro, evidence školy, prostory a rozvrh | Web a API |
-| `classbook` | Jádro, škola, učebny, rozvrh a třídnice | Web a API |
-| `communication` | Jádro, škola a komunikace | Web a API |
-| `grading` | Jádro, škola a hodnocení | Web a API |
-| `assignments` | Jádro, škola a úkoly | Web a API |
-| `calendar` | Jádro, škola a školní kalendář | Web a API |
-| `forms` | Jádro, škola a formuláře | Web a API |
-| `reservations` | Jádro, škola, učebny a rezervace | Web a API |
+| Zadaný výběr    | Výsledná sestava                         | Rozhraní v této větvi |
+| --------------- | ---------------------------------------- | --------------------- |
+| `none`          | Pouze jádro                              | Web a API jádra       |
+| `school`        | Jádro a evidence školy                   | Web a API             |
+| `rooms`         | Jádro, evidence školy a prostory         | Web a API             |
+| `timetable`     | Jádro, evidence školy, prostory a rozvrh | Web a API             |
+| `classbook`     | Jádro, škola, učebny, rozvrh a třídnice  | Web a API             |
+| `communication` | Jádro, škola a komunikace                | Web a API             |
+| `grading`       | Jádro, škola a hodnocení                 | Web a API             |
+| `assignments`   | Jádro, škola a úkoly                     | Web a API             |
+| `calendar`      | Jádro, škola a školní kalendář           | Web a API             |
+| `forms`         | Jádro, škola a formuláře                 | Web a API             |
+| `reservations`  | Jádro, škola, učebny a rezervace         | Web a API             |
 
 Dostupnost konkrétní agendy ověřte v katalogu svého vydání. Nové agendy
 nepřidělují oprávnění stávajícím rolím automaticky. Správce je nastaví

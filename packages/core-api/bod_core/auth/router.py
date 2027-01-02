@@ -15,6 +15,7 @@ from bod_core.auth.dependencies import (
     no_store,
     set_session_cookie,
 )
+from bod_core.auth.history import DEVICE_COOKIE, set_browser
 from bod_core.auth.rate_limit import LoginRateLimitExceeded, LoginRateLimitUnavailable
 from bod_core.auth.schemas import AuthSessionPublic, LoginRequest
 from bod_core.auth.service import SecondFactorRequired
@@ -102,6 +103,7 @@ def login(
             user_agent,
             payload.otp,
             payload.recovery_code,
+            request.cookies.get(DEVICE_COOKIE),
         )
     except SecondFactorRequired as error:
         failure = InvalidCredentialsException()
@@ -116,6 +118,7 @@ def login(
         raise InvalidCredentialsException()
 
     set_session_cookie(response, result.session_token)
+    set_browser(response, result.browser_token)
 
     return UserPublic.model_validate(auth_service.access.me(result.context))
 

@@ -6,6 +6,7 @@ import {
   DetailSection,
   ErrorState,
   LoadingState,
+  NavigationButton,
   RecordRow,
   useTranslation,
 } from "@bod/core";
@@ -46,6 +47,7 @@ export function usePersonMatches(
   };
 }
 
+// pro mozne shody osob, vyzaduj kontrolu pred spojenim.
 export function PersonMatches({
   model,
   open,
@@ -74,9 +76,9 @@ export function PersonMatches({
               title={[row.first_name, row.last_name].join(" ")}
               actions={
                 !register || row.registry_student_id ? (
-                  <Button variant="secondary" onClick={() => open(row)}>
+                  <NavigationButton size="default" onClick={() => open(row)}>
                     {t("registry.open")}
-                  </Button>
+                  </NavigationButton>
                 ) : (
                   canRegister &&
                   row.is_active && (

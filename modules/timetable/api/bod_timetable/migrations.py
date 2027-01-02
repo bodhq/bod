@@ -520,60 +520,7 @@ def extra_lesson_contracts(connection: Connection) -> None:
             ),
             {"code": code, "description": description},
         )
-    connection.execute(
-        text(
-            """
-            CREATE OR REPLACE FUNCTION bod_guard_extra_lesson() RETURNS trigger
-            LANGUAGE plpgsql AS $$
-            DECLARE previous jsonb; current_row jsonb;
-            BEGIN
-                PERFORM pg_advisory_xact_lock_shared(7463812041);
-                PERFORM pg_advisory_xact_lock(7463812042);
-                IF TG_OP = 'INSERT' THEN
-                    IF NEW.status <> 'proposed' OR NEW.decided_by IS NOT NULL OR
-                       NEW.decided_at IS NOT NULL OR NEW.decision_note IS NOT NULL THEN
-                        RAISE EXCEPTION 'Extra lesson must start as a proposal'
-                            USING ERRCODE='23514';
-                    END IF;
-                    IF NOT EXISTS (
-                        SELECT 1 FROM teaching_groups
-                        WHERE id = NEW.group_id AND school_year_id = NEW.school_year_id
-                    ) THEN
-                        RAISE EXCEPTION 'Extra lesson group belongs to another year'
-                            USING ERRCODE='23514';
-                    END IF;
-                    RETURN NEW;
-                END IF;
-                IF TG_OP = 'DELETE' THEN
-                    RAISE EXCEPTION 'Extra lesson history is immutable'
-                        USING ERRCODE='23514';
-                END IF;
-                previous := to_jsonb(OLD);
-                current_row := to_jsonb(NEW);
-                IF NEW.decided_by IS NULL OR NEW.decided_at IS NULL THEN
-                    RAISE EXCEPTION 'Extra lesson decision requires an actor and time'
-                        USING ERRCODE='23514';
-                END IF;
-                IF (current_row - 'status' - 'decided_by' - 'decided_at'
-                    - 'decision_note')
-                   <> (previous - 'status' - 'decided_by' - 'decided_at'
-                       - 'decision_note')
-                   OR NOT (
-                       (previous->>'status' = 'proposed' AND
-                        current_row->>'status' IN
-                            ('published', 'rejected', 'withdrawn'))
-                       OR (previous->>'status' = 'published' AND
-                           current_row->>'status' = 'cancelled')
-                   ) THEN
-                    RAISE EXCEPTION 'Invalid extra lesson transition'
-                        USING ERRCODE='23514';
-                END IF;
-                RETURN NEW;
-            END;
-            $$
-            """
-        )
-    )
+    calendar_extra_reversion(connection)
     connection.execute(
         text("DROP TRIGGER IF EXISTS bod_guard_extra ON timetable_extra_lessons")
     )
@@ -800,3 +747,152 @@ def calendar_impact_occurrence_scope(connection: Connection) -> None:
 
 
 UPGRADES = UPGRADES + (calendar_impact_occurrence_scope,)
+
+
+def calendar_history(connection: Connection) -> None:
+    from bod_core.audit.models import AuditEvent
+    from sqlalchemy import select
+
+    from .calendar_history import record_history
+
+    for name in ("timetable_lesson_change_history", "timetable_calendar_archives"):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+    events = SQLModel.metadata.tables["audit_events"]
+    query = (
+        select(events)
+        .where(events.c.entity_type.in_(["lesson_changes", "timetable_versions"]))
+        .order_by(events.c.created_at, events.c.id)
+        .execution_options(yield_per=500)
+    )
+    for row in connection.execute(query).mappings():
+        record_history(connection, AuditEvent.model_validate(dict(row)))
+
+
+UPGRADES = UPGRADES + (calendar_history,)
+
+
+def calendar_student_identity(connection: Connection) -> None:
+    from bod_core.people.migrations import person_references
+
+    # nejednoznacny historicky odber nesmime prevest na jine dite podle uctu
+    connection.execute(
+        text("""
+        UPDATE timetable_calendar_subscriptions AS subscription
+        SET revoked_at = coalesce(revoked_at, now()), student_id = NULL
+        WHERE student_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM persons WHERE id = subscription.student_id
+        )
+        """)
+    )
+    person_references(connection, ["timetable_calendar_subscriptions"])
+    # ochrana zustava aktivni i pri docasnem vypnuti modulu rozvrhu
+    connection.execute(
+        text("""
+        CREATE OR REPLACE FUNCTION bod_revoke_reassigned_calendars()
+        RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            UPDATE timetable_calendar_subscriptions
+            SET revoked_at = now()
+            WHERE owner_id = NEW.id AND revoked_at IS NULL;
+            RETURN NEW;
+        END;
+        $$
+        """)
+    )
+    connection.execute(
+        text("""
+        CREATE OR REPLACE TRIGGER bod_revoke_reassigned_calendars
+        AFTER UPDATE OF person_id ON users
+        FOR EACH ROW WHEN (OLD.person_id IS DISTINCT FROM NEW.person_id)
+        EXECUTE FUNCTION bod_revoke_reassigned_calendars()
+        """)
+    )
+
+
+UPGRADES = UPGRADES + (calendar_student_identity,)
+
+
+def calendar_batch_ownership(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE teaching_plan_calendar_days "
+            "ADD COLUMN IF NOT EXISTS calendar_batch_id uuid"
+        )
+    )
+
+
+UPGRADES = UPGRADES + (calendar_batch_ownership,)
+
+
+def calendar_extra_reversion(connection: Connection) -> None:
+    # Existing installations also need the updated guard without recreating triggers.
+    connection.execute(
+        text(
+            """
+            CREATE OR REPLACE FUNCTION bod_guard_extra_lesson() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE previous jsonb; current_row jsonb;
+            BEGIN
+                PERFORM pg_advisory_xact_lock_shared(7463812041);
+                PERFORM pg_advisory_xact_lock(7463812042);
+                IF TG_OP = 'INSERT' THEN
+                    IF NEW.status <> 'proposed' OR NEW.decided_by IS NOT NULL OR
+                       NEW.decided_at IS NOT NULL OR NEW.decision_note IS NOT NULL THEN
+                        RAISE EXCEPTION 'Extra lesson must start as a proposal'
+                            USING ERRCODE='23514';
+                    END IF;
+                    IF NOT EXISTS (
+                        SELECT 1 FROM teaching_groups
+                        WHERE id = NEW.group_id AND school_year_id = NEW.school_year_id
+                    ) THEN
+                        RAISE EXCEPTION 'Extra lesson group belongs to another year'
+                            USING ERRCODE='23514';
+                    END IF;
+                    RETURN NEW;
+                END IF;
+                IF TG_OP = 'DELETE' THEN
+                    RAISE EXCEPTION 'Extra lesson history is immutable'
+                        USING ERRCODE='23514';
+                END IF;
+                previous := to_jsonb(OLD);
+                current_row := to_jsonb(NEW);
+                IF NEW.decided_by IS NULL OR NEW.decided_at IS NULL THEN
+                    RAISE EXCEPTION 'Extra lesson decision requires an actor and time'
+                        USING ERRCODE='23514';
+                END IF;
+                IF (current_row - 'status' - 'decided_by' - 'decided_at'
+                    - 'decision_note')
+                   <> (previous - 'status' - 'decided_by' - 'decided_at'
+                       - 'decision_note')
+                   OR NOT (
+                       (previous->>'status' = 'proposed' AND
+                        current_row->>'status' IN
+                            ('published', 'rejected', 'withdrawn'))
+                       OR (previous->>'status' = 'published' AND
+                           current_row->>'status' = 'cancelled')
+                       OR (OLD.status = 'cancelled' AND NEW.status = 'published'
+                           AND EXISTS (
+                               SELECT 1 FROM timetable_calendar_impacts AS impact
+                               WHERE impact.status = 'applied'
+                                 AND impact.id::text = current_setting(
+                                     'bod.reverting_calendar_impact', true
+                                 )
+                                 AND impact.changes @> jsonb_build_array(
+                                     jsonb_build_object(
+                                         'kind', 'extra_lesson', 'record_id', OLD.id
+                                     )
+                                 )
+                           ))
+                   ) THEN
+                    RAISE EXCEPTION 'Invalid extra lesson transition'
+                        USING ERRCODE='23514';
+                END IF;
+                RETURN NEW;
+            END;
+            $$
+            """
+        )
+    )
+
+
+UPGRADES = UPGRADES + (calendar_extra_reversion,)

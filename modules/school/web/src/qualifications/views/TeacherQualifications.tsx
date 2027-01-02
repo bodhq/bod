@@ -2,10 +2,10 @@ import type { Row } from "@bod/core";
 
 import {
   addDays,
+  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
-  DatePicker,
   DateRangePicker,
   DateText,
   DetailList,
@@ -13,15 +13,16 @@ import {
   EmptyState,
   ErrorState,
   FormActions,
+  FormGrid,
   LoadingState,
   RecordRow,
   rowLabel,
   Select,
+  Stack,
   Textarea,
   usePermissions,
   useTranslation,
   ValueGroup,
-  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -64,7 +65,7 @@ function QualificationDialog({
       size="wide"
       showCancel={!m.draft}
     >
-      <div className="ui-stack">
+      <Stack>
         {m.draft ? (
           <DetailList
             items={[
@@ -81,7 +82,7 @@ function QualificationDialog({
             ]}
           />
         ) : (
-          <fieldset disabled={m.pending} className="ui-form-grid">
+          <FormGrid as="fieldset" disabled={m.pending}>
             <Select
               searchable
               label={t("qualifications.teacher")}
@@ -108,7 +109,7 @@ function QualificationDialog({
                 </option>
               ))}
             </Select>
-          </fieldset>
+          </FormGrid>
         )}
         {!m.teacher || !m.subject ? (
           <EmptyState title={t("qualifications.choosePair")} />
@@ -148,33 +149,17 @@ function QualificationDialog({
                   { value: "not_qualified", label: t("qualifications.notQualified") },
                 ]}
               />
-              {m.draft?.existing ? (
-                <div className="ui-form-grid">
-                  <DatePicker
-                    label={t("qualifications.from")}
-                    value={values.from}
-                    onChange={() => {}}
-                    disabled
-                  />
-                  <DatePicker
-                    label={t("qualifications.to")}
-                    value={values.to}
-                    min={values.from}
-                    description={t("qualifications.openEnd")}
-                    onChange={(to) => m.update({ to })}
-                  />
-                </div>
-              ) : (
-                <DateRangePicker
-                  allowOpenEnd
-                  label={t("qualifications.period")}
-                  value={{ from: values.from, to: values.to }}
-                  onChange={m.update}
-                />
-              )}
+              <DateRangePicker
+                required
+                allowOpenEnd
+                fixedStart={!!m.draft?.existing}
+                label={t("qualifications.period")}
+                value={{ from: values.from, to: values.to }}
+                onChange={m.update}
+              />
               <Textarea
                 required
-                maxLength={1000}
+                maxLength={m.sourceLimit}
                 label={t("qualifications.source")}
                 description={t("qualifications.sourceHint")}
                 value={values.source}
@@ -249,7 +234,10 @@ function QualificationDialog({
                       </>
                     }
                   >
-                    <ValueText tone={row.status === "not_qualified" ? "warning" : undefined}>
+                    <Badge
+                      kind="status"
+                      tone={row.status === "not_qualified" ? "warning" : undefined}
+                    >
                       {t(
                         row.status === "qualified"
                           ? "qualifications.qualified"
@@ -257,7 +245,7 @@ function QualificationDialog({
                             ? "qualifications.notQualified"
                             : "qualifications.unknown",
                       )}
-                    </ValueText>
+                    </Badge>
                     <p>{row.source}</p>
                   </RecordRow>
                 ))}
@@ -270,7 +258,7 @@ function QualificationDialog({
             )}
           </>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

@@ -34,21 +34,25 @@ export function openActions(trigger: HTMLElement) {
 }
 
 // ovlada skutecny seznam, ne skryte formularove pole knihovny
-export async function chooseOption(control: HTMLElement, name: string) {
+export async function chooseOption(control: HTMLElement, name: string | RegExp) {
   fireEvent.keyDown(control, { key: "ArrowDown" });
-  const option = await screen.findByRole("option", { name, exact: true });
+  const option = await screen.findByRole("option", { name });
   fireEvent.pointerDown(option, { pointerType: "mouse", button: 0 });
   fireEvent.click(option);
 }
 
 async function calendarDay(value: string) {
-  const date = new Date(`${value}T12:00:00`);
-  await chooseOption(
-    screen.getByRole("combobox", { name: "Rok", exact: true }),
-    String(date.getFullYear()),
+  const visible = document.querySelector<HTMLButtonElement>(
+    `button[data-date="${value}"]:not(:disabled)`,
   );
+  if (visible) {
+    fireEvent.click(visible);
+    return;
+  }
+  const date = new Date(`${value}T12:00:00`);
+  await chooseOption(screen.getByRole("combobox", { name: "Rok" }), String(date.getFullYear()));
   await chooseOption(
-    screen.getByRole("combobox", { name: "Měsíc", exact: true }),
+    screen.getByRole("combobox", { name: "Měsíc" }),
     date.toLocaleDateString("cs-CZ", { month: "long" }),
   );
   const day = document.querySelector<HTMLButtonElement>(`button[data-date="${value}"]`);
@@ -59,12 +63,12 @@ async function calendarDay(value: string) {
 export async function chooseDate(control: HTMLElement, value: string) {
   fireEvent.click(control);
   await calendarDay(value);
-  fireEvent.click(screen.getByRole("button", { name: "Použít datum", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Použít datum" }));
 }
 
 export async function chooseRange(control: HTMLElement, from: string, to: string) {
   fireEvent.click(control);
   await calendarDay(from);
   await calendarDay(to);
-  fireEvent.click(screen.getByRole("button", { name: "Použít období", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Použít období" }));
 }

@@ -1,71 +1,158 @@
-.generation-actions {
+.generation-coverage {
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--bod-space-2);
+  gap: var(--control-gap);
 }
-.generation-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: var(--bod-space-3);
-  margin: 0;
-  overflow-wrap: anywhere;
+
+.generation-progress {
+  container: generation / inline-size;
   font-variant-numeric: tabular-nums;
 }
-.generation-metrics dt {
-  color: var(--color-text-secondary);
-  font-size: var(--bod-type-small);
-}
-.generation-metrics dd {
-  font-weight: var(--bod-type-semibold);
-  margin: var(--bod-space-1) 0 0;
-}
-@container planning (max-width: 40rem) {
-  .generation-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    inline-size: 100%;
-  }
-  .generation-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+
+.generation-overview,
+.generation-stats,
 .generation-quality-history {
   display: grid;
-  gap: var(--bod-space-2);
-  margin: 0;
   min-inline-size: 0;
+  gap: var(--context-inset);
+  align-content: center;
+  overflow-wrap: anywhere;
 }
-.generation-quality-history figcaption {
+
+.generation-phase,
+.generation-quality-history figcaption,
+.generation-quality-axis {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
   gap: var(--bod-space-2);
 }
-.generation-quality-plot {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--bod-space-2);
-  font-size: var(--bod-type-small);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
+
+.generation-phase svg {
+  color: var(--selection-text);
 }
-.generation-quality-scale {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+
+.generation-phase span,
+.generation-metrics dt,
+.generation-quality-axis {
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-caption);
+}
+
+.generation-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--context-inset);
+  margin: 0;
+}
+
+.generation-metrics dd,
+.generation-score {
+  display: grid;
+  margin: var(--bod-space-1) 0 0;
+  gap: var(--bod-space-2);
+  font-size: var(--bod-type-section);
+  font-weight: var(--bod-type-semibold);
+  line-height: var(--leading-compact);
+}
+
+.generation-quality-history {
+  margin: 0;
+  gap: var(--bod-space-2);
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: var(--context-inset);
+}
+
+.generation-quality-history figcaption,
+.generation-quality-axis {
   justify-content: space-between;
 }
-.generation-quality-plot > svg {
-  inline-size: 100%;
-  block-size: 4.5rem;
-  overflow: visible;
+
+.generation-quality-axis strong {
+  color: var(--color-text-primary);
+}
+
+.generation-quality-plot {
+  position: relative;
+  margin-inline: var(--bod-space-2);
+  block-size: 6rem;
   color: var(--status-success);
 }
-.generation-quality-axis {
-  grid-column: 2;
+
+.generation-quality-plot svg {
+  width: 100%;
+  height: 100%;
+}
+
+.generation-quality-plot span {
+  position: absolute;
+  translate: -50% -50%;
+  inline-size: var(--bod-space-2);
+  aspect-ratio: 1;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.generation-quality-plot span[data-selected] {
+  inline-size: var(--bod-space-3);
+  outline: 2px solid var(--surface-elevated);
+}
+
+.generation-quality-plot input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: var(--cursor-link, pointer);
+}
+
+.generation-quality-plot:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-ring);
+  outline-offset: var(--bod-space-1);
+}
+
+@container generation (14rem <= width < 30rem) {
+  .generation-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--group-gap);
+  }
+
+  .generation-metrics > div {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    row-gap: 0;
+  }
+}
+
+@container generation (width >= 50rem) {
+  .generation-overview:has(figure) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  .generation-overview:has(figure) .generation-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .generation-quality-history {
+    border-block-start: 0;
+    padding-block-start: 0;
+    padding-inline-start: var(--context-inset);
+    border-inline-start: 1px solid var(--color-border);
+  }
+}
+
+.generation-proposal {
   display: flex;
-  justify-content: space-between;
   flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--bod-space-2);
+  margin-block-start: var(--context-inset);
+  padding-block-start: var(--context-inset);
+  border-block-start: 1px solid var(--color-border);
 }

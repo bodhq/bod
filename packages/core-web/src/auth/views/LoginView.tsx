@@ -1,158 +1,160 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useId, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useId } from "react";
+import { Navigate, useLocation } from "react-router";
 
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
+import { useSearchParams } from "../../routing";
+import { Skeleton } from "../../ui/feedback/Skeleton";
 import { Input } from "../../ui/forms/Input";
+import { Stack } from "../../ui/layout/Flow";
 import { Link } from "../../ui/navigation/Link";
-import { NavigationButton } from "../../ui/navigation/NavigationButton";
-import { isSecondFactorRequired } from "../api";
-import { AuthFrame } from "../components/AuthFrame";
-import { useAuth } from "../hooks/useAuth";
-import { useLoginError } from "../hooks/useLoginError";
-import { secondFactor, validSecondFactor } from "../identity-api";
-import { type LoginFormData, loginSchema } from "../validations";
+import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
+import { AlternativeLogin, PasskeyButton } from "../components/AlternativeLogin";
+import { AuthForm } from "../components/AuthForm";
+import { AuthContent } from "../components/AuthFrame";
+import { FactorInput } from "../components/CodeInput";
+import { LoginPlaceholder } from "../components/LoginPlaceholder";
+import { useAlternativeLogin } from "../hooks/useAlternativeLogin";
+import { useLoginForm } from "../hooks/useLoginForm";
+import { useLoginMethods } from "../hooks/useLoginMethods";
+import { usePasskeyAutofill } from "../hooks/usePasskeyAutofill";
+import { useSessionCheck } from "../hooks/useSessionCheck";
+import { authPaths, loginDestination } from "../routes";
 
 export default function LoginView() {
   const { t } = useTranslation();
+  const { state } = useLocation();
+  const session = useSessionCheck("public");
+  const methods = useLoginMethods(session.state !== "loading" && !session.user);
+  if (session.user)
+    return <Navigate to={loginDestination(session.user, state?.returnTo)} replace />;
   return (
-    <AuthFrame title={t("auth.title")} description={t("auth.description")}>
-      <LoginForm />
-    </AuthFrame>
+    <AuthContent title={t("auth.title")}>
+      {session.state === "loading" ? (
+        <LoginPlaceholder methods={methods} />
+      ) : (
+        <LoginForm methods={methods} />
+      )}
+    </AuthContent>
   );
 }
 
-function LoginForm() {
+function LoginForm({ methods }: { methods: ReturnType<typeof useLoginMethods> }) {
   const { t } = useTranslation();
-  useLoginError();
-  const { loginAsync, error: authError, errorCode, clearLoginError } = useAuth();
-  const formId = useId();
-  const [showFactor, setShowFactor] = useState(false);
-  const [factor, setFactor] = useState("");
-  const [factorError, setFactorError] = useState(false);
-  const factorInput = useRef<HTMLInputElement>(null);
-  const previousStep = useRef(false);
-
+  const expired = useSearchParams().get("error") === "unauthorized";
+  const { state } = useLocation();
+  const feedbackId = useId();
+  const alternative = useAlternativeLogin();
   const {
     register,
-    getValues,
-    setValue,
-    setFocus,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: {
-      username: "",
-      password: "",
-    },
-  });
+    usernameErrors,
+    passwordErrors,
+    usernameError,
+    passwordError,
+    showFactor,
+    username,
+    switchAccount,
+    submit,
+    pending,
+    clearError,
+    factorError,
+    error,
+  } = useLoginForm();
+  usePasskeyAutofill(
+    methods.passkey &&
+      !showFactor &&
+      !pending &&
+      alternative.step === "password" &&
+      !alternative.action.isPending,
+    alternative.action.mutate,
+  );
 
-  useEffect(() => {
-    if (isSubmitting || previousStep.current === showFactor) return;
-    previousStep.current = showFactor;
-    if (showFactor) factorInput.current?.focus();
-    else setFocus("username");
-  }, [showFactor, isSubmitting, setFocus]);
-
-  const onSubmit = async (data: LoginFormData) => {
-    if (showFactor && !validSecondFactor(factor)) {
-      setFactorError(true);
-      factorInput.current?.focus();
-      return;
-    }
-    try {
-      await loginAsync(data.username, data.password, showFactor ? secondFactor(factor) : {});
-    } catch (error) {
-      if (isSecondFactorRequired(error)) setShowFactor(true);
-    }
-  };
-
+  if (alternative.step !== "password")
+    return <AlternativeLogin model={alternative} methods={methods} />;
+  const reset = { href: authPaths.reset, state, children: t("identity.forgot") };
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="login-form">
-      {authError && (
-        <p id={`${formId}-auth-error`} className="text-sm text-(--color-destructive)" role="alert">
-          {showFactor && errorCode === "AUTH_INVALID_CREDENTIALS"
-            ? t("identity.factorFailed")
-            : authError}
-        </p>
-      )}
-
-      <fieldset disabled={isSubmitting} className="login-fields disabled:opacity-70">
-        {!showFactor && (
-          <div className="flex flex-col gap-5">
-            <Input
-              id={`${formId}-username`}
-              label={t("auth.username")}
-              error={errors.username ? t("auth.usernameRequired") : undefined}
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-describedby={authError ? `${formId}-auth-error` : undefined}
-              {...register("username")}
-            />
-            <Input
-              id={`${formId}-password`}
-              label={t("auth.password")}
-              type="password"
-              error={errors.password ? t("auth.passwordRequired") : undefined}
-              autoComplete="current-password"
-              aria-describedby={authError ? `${formId}-auth-error` : undefined}
-              {...register("password")}
-            />
-          </div>
-        )}
-
-        {showFactor && (
-          <div className="ui-stack">
-            <p>{t("identity.factorFor", { username: getValues("username") })}</p>
-            <Input
-              ref={factorInput}
-              aria-describedby={authError ? `${formId}-auth-error` : undefined}
-              id={`${formId}-factor`}
-              label={t("identity.factor")}
-              description={t("identity.factorHint")}
-              value={factor}
-              autoComplete="one-time-code"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={100}
-              error={factorError ? t("identity.factorInvalid") : undefined}
-              onChange={(event) => {
-                setFactor(event.target.value.trim());
-                setFactorError(false);
+    <AuthForm
+      stackAlternatives
+      afterSubmit={
+        !showFactor && methods.loadingPasskey ? (
+          <Skeleton variant="control" />
+        ) : !showFactor && methods.passkey ? (
+          <PasskeyButton model={alternative} disabled={pending} />
+        ) : null
+      }
+      onSubmit={alternative.action.isPending ? (event) => event.preventDefault() : submit}
+      pending={pending}
+      disabled={alternative.action.isPending}
+      clearError={() => {
+        clearError?.();
+        if (alternative.action.isError) alternative.action.reset();
+      }}
+      feedback={{
+        id: feedbackId,
+        hint: t(showFactor ? "identity.factorHint" : expired ? "auth.expired" : "auth.description"),
+        error: alternative.message ?? error,
+      }}
+      submitLabel={t(showFactor ? "identity.verifyLogin" : "auth.signIn")}
+      alternatives={
+        <>
+          {!showFactor && methods.loading && <Skeleton variant="control" />}
+          {!showFactor && methods.available && (
+            <NavigationButton
+              size="default"
+              disabled={pending || alternative.action.isPending}
+              onClick={() => {
+                clearError?.();
+                alternative.show(methods.school || methods.email ? "choice" : "device");
               }}
-            />
-          </div>
-        )}
-        <Button type="submit" variant="primary" className="w-full" isLoading={isSubmitting}>
-          {t(showFactor ? "identity.verifyLogin" : "auth.signIn")}
-        </Button>
-        {showFactor && (
-          <NavigationButton
-            size="default"
-            aria-label={t("identity.otherAccount")}
-            onClick={() => {
-              setShowFactor(false);
-              setFactor("");
-              setFactorError(false);
-              setValue("password", "");
-              clearLoginError();
-            }}
-          >
-            {t("identity.otherAccount")}
-          </NavigationButton>
-        )}
-      </fieldset>
-      <div className="login-recovery">
-        <Link className="nav-link" href="/activate">
-          {t("identity.activate")}
-        </Link>
-        <Link className="nav-link" href="/password-reset">
-          {t("identity.forgot")}
-        </Link>
-      </div>
-    </form>
+            >
+              {t(methods.school || methods.email ? "methods.more" : "methods.device")}
+            </NavigationButton>
+          )}
+          {showFactor && (
+            <NavigationButton size="default" disabled={pending} onClick={switchAccount}>
+              {t("identity.otherAccount")}
+            </NavigationButton>
+          )}
+          <NavigationLink href={authPaths.activate} state={state}>
+            {t("identity.activate")}
+          </NavigationLink>
+          {showFactor && <NavigationLink {...reset} />}
+        </>
+      }
+    >
+      {showFactor ? (
+        <Stack>
+          <p>{t("identity.factorFor", { username })}</p>
+          <FactorInput
+            required
+            reserveErrors={[t("identity.factorInvalid"), t("identity.factorFailed")]}
+            error={factorError}
+            {...register("factor")}
+          />
+        </Stack>
+      ) : (
+        <div className="login-credentials">
+          <Input
+            label={t("auth.username")}
+            required
+            reserveErrors={usernameErrors}
+            error={usernameError}
+            autoComplete={methods.passkey ? "username webauthn" : "username"}
+            autoCapitalize="none"
+            spellCheck={false}
+            {...register("username")}
+          />
+          <Input
+            label={t("auth.password")}
+            labelAction={<Link className="ui-link" {...reset} />}
+            type="password"
+            required
+            reserveErrors={passwordErrors}
+            error={passwordError}
+            autoComplete="current-password"
+            {...register("password")}
+          />
+        </div>
+      )}
+    </AuthForm>
   );
 }

@@ -2,7 +2,7 @@ import type { Row } from "@bod/core";
 
 import { recordQueries, today, useRecordCatalog, useWorkspaceRefresh } from "@bod/core";
 import { useQueries } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { cyclePhases } from "../../cycles/cycle";
 
@@ -21,8 +21,12 @@ export function useAcademicCalendar({ plan }: { plan: Row }) {
   });
   const rows = (index: number) =>
     (queries[index]?.data ?? []).filter((row) => row.teaching_plan_id === plan.id);
-  const days = rows(0),
-    weekDates = rows(1),
+  const allDays = queries[0]?.data;
+  const days = useMemo(
+    () => (allDays ?? []).filter((row) => row.teaching_plan_id === plan.id),
+    [allDays, plan.id],
+  );
+  const weekDates = rows(1),
     weeks = rows(2),
     phases = cyclePhases(rows(3));
   const year = queries[4]?.data?.find((row) => row.id === plan.school_year_id);
@@ -33,6 +37,7 @@ export function useAcademicCalendar({ plan }: { plan: Row }) {
   const month = requestedMonth || (inYear ? current : start).slice(0, 7);
   const [editing, setEditing] = useState<{ kind: "day" | "week"; date: string } | null>(null);
   const locked = !!plan.frozen_at;
+  const [addingDaysOff, setAddingDaysOff] = useState<"auto" | "manual" | null>(null);
   const [generating, setGenerating] = useState(false);
   const calendarAction = workflows.find((workflow) => workflow.id === "calendar");
   return {
@@ -49,6 +54,8 @@ export function useAcademicCalendar({ plan }: { plan: Row }) {
     editing,
     setEditing,
     locked,
+    addingDaysOff,
+    setAddingDaysOff,
     generating,
     setGenerating,
     calendarAction,

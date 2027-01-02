@@ -1,0 +1,339 @@
+.communication-thread {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  container: thread / inline-size;
+  --reading-width: 64rem;
+  --message-measure: min(100%, 42rem);
+}
+
+/* zpravy, hlavicka i psani maji spolecnou osu na sirokych displejich */
+.communication-thread > .ui-workspace-header,
+.communication-history,
+.communication-composer {
+  inline-size: 100%;
+  max-inline-size: var(--reading-width);
+  margin-inline: auto;
+}
+
+/* Vnější odsazení už zajišťuje lišta. Avatar vyplní výšku ovládacího prvku. */
+.communication-thread > .ui-workspace-header .ui-navigation-button:has(> .ui-profile-preview) {
+  padding-block: 0;
+}
+
+.communication-thread > .ui-workspace-header .ui-profile-preview-name {
+  font-size: var(--bod-type-control);
+  font-weight: var(--bod-type-bold);
+}
+
+.communication-thread > .ui-workspace-header .ui-profile-preview .ui-avatar {
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
+  font-size: var(--bod-type-control);
+}
+
+.communication-thread-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container thread (max-width: 30rem) {
+  .communication-thread-title {
+    font-size: var(--bod-type-control);
+    line-height: 1.25;
+  }
+}
+
+.communication-heading-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  background: var(--chat-received, var(--surface-elevated));
+}
+
+.communication-discussion-title {
+  display: grid;
+  min-width: 0;
+  gap: var(--bod-space-1);
+  line-height: var(--leading-title);
+}
+
+.communication-discussion-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--bod-type-medium);
+  letter-spacing: normal;
+  font-size: var(--bod-type-caption);
+  color: var(--color-text-secondary);
+}
+
+.communication-body {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.communication-notice,
+.communication-thread .communication-note {
+  padding: var(--bod-space-1) var(--context-inset);
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-caption);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.communication-notice[data-status="offline"] {
+  color: var(--status-destructive);
+  font-weight: var(--bod-type-semibold);
+}
+
+.communication-unread-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--bod-space-1);
+  padding-inline: var(--bod-space-2);
+}
+
+.communication-drop {
+  display: none;
+  position: absolute;
+  inset: var(--bod-space-2);
+  border-radius: var(--radius-control);
+  background: var(--theme-surface-100);
+  outline: 2px dashed var(--color-ring);
+  z-index: 3;
+  pointer-events: none;
+}
+
+[data-drop="true"] > .communication-drop {
+  display: grid;
+  place-items: center;
+}
+
+.communication-timeline {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.communication-stream {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  /* vnitrni odsazeni zpravy se do okraje zapocita jednou */
+  --message-inset: var(--bod-space-2);
+  padding-block: var(--group-gap);
+  padding-inline: max(0px, var(--workspace-inset, var(--bod-space-4)) - var(--message-inset));
+}
+
+.communication-history {
+  max-inline-size: calc(var(--reading-width) - 2 * (var(--workspace-inset) - var(--message-inset)));
+  min-width: 0;
+  min-height: 100%;
+  justify-content: safe flex-end;
+  display: flex;
+  flex-direction: column;
+}
+
+.communication-message-placeholder {
+  padding-block: var(--group-gap);
+  width: min(64%, 24rem);
+}
+
+.communication-message-placeholder > .ui-skeleton[data-variant="control"] {
+  width: 100%;
+  border-radius: var(--radius-track);
+}
+
+:is(
+  li:nth-child(even) > .communication-message-placeholder,
+  .communication-skeleton-messages > :nth-child(even)
+) {
+  width: min(48%, 18rem);
+  margin-inline-start: auto;
+}
+
+/* Krátká diskuse končí u odpovědního pole stejně jako kanál. */
+.communication-thread-layout[data-full-thread] {
+  --drawer-width: 100%;
+}
+
+.communication-thread-layout[data-split="true"]:has(> [data-discussion]) {
+  --chat-panel-width: 21rem;
+}
+
+@container thread (width >= 22rem) {
+  .communication-timeline[data-context="false"]:has(> .communication-jump) .communication-stream {
+    scroll-padding-block-end: calc(var(--bod-layout-touch) + var(--bod-space-2));
+  }
+}
+
+.communication-older,
+.communication-newer,
+.communication-jump {
+  display: flex;
+  justify-content: center;
+}
+
+.communication-timeline[data-context="true"] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.communication-timeline[data-context="true"] .communication-jump {
+  position: static;
+  padding: var(--bod-space-1);
+}
+
+.communication-jump {
+  position: absolute;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bod-space-2);
+  bottom: var(--bod-space-2);
+  inset-inline: var(--bod-space-2);
+  pointer-events: none;
+}
+
+.communication-jump > * {
+  pointer-events: auto;
+}
+
+.communication-messages {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.communication-messages > li {
+  min-width: 0;
+  border-radius: var(--radius-control);
+  transition: background-color var(--bod-motion-surface);
+}
+
+.communication-messages > li[data-thread-open],
+.communication-messages > li[data-highlight] {
+  background: var(--selection-background);
+}
+
+.communication-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  margin-block: var(--bod-space-3);
+  gap: var(--group-gap);
+  font-size: var(--bod-type-caption);
+  font-weight: var(--bod-type-medium);
+}
+
+.communication-day::before,
+.communication-day::after {
+  content: "";
+  flex: 1;
+  max-inline-size: 5rem;
+  block-size: 1px;
+  background: var(--theme-border-subtle);
+}
+
+.communication-unread {
+  color: var(--status-info);
+}
+
+.communication-unread::before,
+.communication-unread::after {
+  background: currentColor;
+}
+
+/* Vedle kanálu je vlákno druhý sloupec se stejnou hlavičkou i editorem. */
+.communication-thread-layout[data-split="true"] > .communication-context-panel[data-discussion] {
+  --chat-received: var(--surface-elevated);
+  background: transparent;
+  border-radius: 0;
+}
+
+.communication-thread-layout[data-split="true"]
+  > .communication-context-panel[data-discussion]::after {
+  content: none;
+}
+
+@container master-detail (width > 26rem) {
+  .communication-thread-layout > .communication-thread > .ui-workspace-header,
+  .communication-thread-layout[data-split="true"]
+    > [data-discussion]
+    > .communication-context-content
+    > .ui-workspace-header {
+    min-block-size: calc(var(--control-size) + 2 * var(--menu-inset));
+    padding: var(--menu-inset);
+    background: var(--surface-elevated);
+    border: var(--menu-edge) solid var(--theme-border-subtle);
+    border-radius: var(--radius-menu);
+
+    &:where(.communication-context-content > *) {
+      padding-inline-start: calc(var(--context-inset) - var(--menu-edge));
+    }
+  }
+
+  .communication-thread-layout .ui-workspace-header .communication-discussion-title {
+    gap: 0;
+  }
+
+  /* I překryvné vlákno sdílí s kanálem horní a dolní osu. Odsazení
+     mobilního editoru zůstává jen v celoobrazovkovém režimu. */
+  .communication-thread-layout[data-split="false"] > .communication-context-panel[data-discussion] {
+    border-radius: var(--radius-menu);
+  }
+
+  .communication-thread-layout[data-split="false"]
+    > [data-discussion]
+    > .communication-context-content
+    > .ui-workspace-header {
+    min-block-size: calc(var(--control-size) + 2 * var(--menu-inset) + 2 * var(--menu-edge));
+    padding-block: calc(var(--menu-inset) + var(--menu-edge));
+  }
+
+  .communication-thread-layout > [data-discussion] .communication-composer,
+  .communication-thread-layout
+    > .communication-thread
+    > .communication-body
+    > .communication-composer {
+    padding-inline: 0;
+    padding-block-end: 0;
+  }
+
+  .communication-thread-layout[data-split="true"] > [data-discussion] .communication-stream,
+  .communication-thread-layout > .communication-thread .communication-stream {
+    padding-inline: 0;
+  }
+}
+
+@container master-detail (width <= 26rem) {
+  .communication-context-panel[data-discussion] .communication-discussion-title {
+    gap: 0;
+  }
+
+  .communication-context-panel[data-discussion]
+    > .communication-context-content
+    > .ui-workspace-header {
+    padding-block: var(--module-start, var(--page-padding)) var(--content-gap);
+    border-block-end: var(--panel-edge) solid var(--theme-border-subtle);
+  }
+}

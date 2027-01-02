@@ -1,17 +1,16 @@
-import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ScheduleBellSchedule } from "../schedule/api";
+import type { BoardLesson } from "../schedule/board-lesson";
 import type { TimetablePeriod } from "./components/TimetableGrid";
 
-import { addDays, timeLabel, today } from "@bod/core";
+import { addDays, standaloneLabel, timeLabel, today } from "@bod/core";
 
-export const loadingPeriods = Array.from({ length: 8 }, (_, index) => ({
-  id: `pending:${index}`,
-  start: "",
-  end: "",
-  position: index + 1,
-}));
+// bez jednoznacneho zvoneni nezobrazujeme smyslenou osu ani delku dne
+export function pendingPeriods(schedules: ScheduleBellSchedule[] | undefined) {
+  if (!schedules || new Set(schedules.map((row) => row.timetable_version_id)).size !== 1) return [];
+  return schedulePeriods([], schedules);
+}
 
-export function scheduleDays(start: string, locale: string, weekend: boolean, regular: boolean) {
+export function scheduleDays(start: string, locale: string, regular: boolean) {
   const full = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
   const short = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const detail = new Intl.DateTimeFormat(locale, {
@@ -20,13 +19,14 @@ export function scheduleDays(start: string, locale: string, weekend: boolean, re
     timeZone: "UTC",
   });
   const current = today();
-  return Array.from({ length: weekend ? 7 : 5 }, (_, i) => {
+  // vyber data zahrnuje i vikend, zkraceni patri pouze tydenni mrizce
+  return Array.from({ length: 7 }, (_, i) => {
     const id = addDays(start, i);
     const date = new Date(`${id}T12:00:00Z`);
     return {
       id,
-      label: full.format(date),
-      shortLabel: short.format(date),
+      label: standaloneLabel(full.format(date), locale),
+      shortLabel: standaloneLabel(short.format(date), locale),
       detail: regular ? undefined : detail.format(date),
       current: !regular && id === current,
     };
@@ -35,10 +35,14 @@ export function scheduleDays(start: string, locale: string, weekend: boolean, re
 
 // stejny cas predstavuje jednu bunku; skutecna vyuka nesmi zmizet pri chybejicim zvoneni
 export function schedulePeriods(
-  lessons: ScheduleLesson[],
+  lessons: BoardLesson[],
   schedules: ScheduleBellSchedule[],
 ): TimetablePeriod[] {
-  const versions = new Set(lessons.map((lesson) => lesson.timetable_version_id));
+  const versions = new Set(
+    lessons.flatMap((lesson) =>
+      "timetable_version_id" in lesson ? [lesson.timetable_version_id] : [],
+    ),
+  );
   const periods = new Map<string, TimetablePeriod>();
   const positions = new Map<string, Set<number>>();
   for (const schedule of schedules) {

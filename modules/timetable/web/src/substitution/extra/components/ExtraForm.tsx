@@ -1,23 +1,27 @@
 import {
   CommandForm,
-  DateTimePicker,
+  DateTimeRangePicker,
   ErrorState,
+  FormGrid,
   LoadingState,
   rowLabel,
   Select,
+  SupportingText,
   Textarea,
   useTranslation,
 } from "@bod/core";
 
+import { extraLimits } from "../api";
 import { useExtraForm } from "../hooks/useExtraForm";
 
 export function ExtraForm({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("timetable");
-  const m = useExtraForm(onClose);
+  const m = useExtraForm();
   const change = (key: keyof typeof m.values, value: string) =>
     m.setValues((current) => ({ ...current, [key]: value }));
   return (
     <CommandForm
+      presentation="dialog"
       title={t("extra.create")}
       values={m.values}
       onClose={onClose}
@@ -25,7 +29,7 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
       disabled={!m.valid}
       submitLabel={t("extra.submit")}
     >
-      <p>{t("extra.approvalHint")}</p>
+      <SupportingText>{t("extra.approvalHint")}</SupportingText>
       {!m.teacher && (m.years.isLoading || m.resources.isLoading) && <LoadingState />}
       {!m.teacher && (m.years.error != null || m.resources.error != null) && (
         <ErrorState
@@ -51,14 +55,19 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
           >
             <option value="">{t("extra.choose")}</option>
             {m.courses.map(([id, row]) => (
-              <option key={id} value={id}>
+              <option
+                data-short-label={row.group_name}
+                data-category={row.subject_name}
+                key={id}
+                value={id}
+              >
                 {row.subject_name}, {row.group_name}
               </option>
             ))}
           </Select>
         )
       ) : (
-        <div className="ui-form-grid">
+        <FormGrid>
           {(
             [
               ["group", m.groups, "extra.group"],
@@ -82,22 +91,14 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
               ))}
             </Select>
           ))}
-        </div>
+        </FormGrid>
       )}
-      <div className="ui-form-grid">
-        <DateTimePicker
-          label={t("extra.starts")}
-          value={m.values.starts}
-          onChange={(value) => change("starts", value)}
-          required
-        />
-        <DateTimePicker
-          label={t("extra.ends")}
-          value={m.values.ends}
-          onChange={(value) => change("ends", value)}
-          required
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        singleDay
+        value={{ from: m.values.starts, to: m.values.ends }}
+        onChange={({ from: starts, to: ends }) => m.setValues({ ...m.values, starts, ends })}
+      />
       <Select
         searchable
         label={t("extra.room")}
@@ -113,7 +114,7 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
       </Select>
       <Textarea
         label={t("extra.note")}
-        maxLength={10000}
+        maxLength={extraLimits.proposal}
         value={m.values.note}
         onChange={(event) => change("note", event.target.value)}
       />

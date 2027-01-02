@@ -1,0 +1,138 @@
+@layer components {
+  .timetable-cell-stack,
+  .timetable-cell-lessons,
+  .timetable-lesson,
+  .timetable-agenda-cell,
+  .timetable-board .planner-slot {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .timetable-empty {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    padding: var(--bod-space-3);
+    min-height: var(--bod-layout-touch);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+  }
+
+  .timetable-lesson-content {
+    display: flex;
+    flex-direction: column;
+    place-content: center;
+    align-items: stretch;
+    flex: 1 0 auto;
+    gap: var(--bod-space-2);
+    width: 100%;
+    min-width: 0;
+    min-height: var(--bod-layout-touch);
+    padding: var(--bod-space-3);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: start;
+    color: var(--color-text-primary);
+    font: inherit;
+    cursor: var(--cursor-link, pointer);
+    transition:
+      background-color var(--bod-motion-fast),
+      color var(--bod-motion-fast);
+    overflow-wrap: anywhere;
+  }
+
+  @media (hover: hover) {
+    .timetable-lesson-content:hover {
+      background-color: var(--surface-row-hover);
+    }
+  }
+
+  .timetable-lesson-content:active,
+  .timetable-lesson-content[aria-expanded="true"] {
+    background: var(--theme-surface-hover);
+  }
+
+  /* vnitrni fokus zustane viditelny i na zaoblenem konci spojene vyuky */
+  .timetable-board :is(.timetable-lesson-content, .planner-place, .timetable-more):focus-visible {
+    border-radius: var(--radius-group);
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: calc(-1 * var(--bod-space-1));
+  }
+
+  .timetable-lesson-context {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    width: 100%;
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    gap: 0 var(--bod-space-2);
+    line-height: var(--leading-control);
+  }
+
+  .timetable-lesson-context > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .timetable-context-room {
+    color: var(--color-text-primary);
+    font-weight: var(--bod-type-semibold);
+  }
+
+  .timetable-context-group {
+    font-weight: var(--bod-type-medium);
+  }
+
+  .timetable-lesson-subject {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    line-height: var(--leading-title);
+  }
+
+  .timetable-lesson-subject strong,
+  .timetable-shared-subject {
+    font-weight: var(--bod-type-bold);
+    letter-spacing: var(--bod-tracking-heading);
+  }
+
+  .timetable-lesson-status {
+    font-size: var(--bod-type-caption);
+    font-weight: var(--bod-type-semibold);
+    overflow-wrap: anywhere;
+    flex-basis: 100%;
+  }
+
+  .timetable-context-label,
+  .timetable-grid .timetable-lesson-subject strong,
+  .timetable-teacher-name {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .timetable-lesson[data-selected="true"] > .timetable-lesson-content {
+    background: var(--selection-background);
+    color: var(--selection-text);
+  }
+
+  .timetable-lesson[data-selected="true"] .timetable-lesson-subject {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .timetable-lesson[data-warning="true"] {
+    background: color-mix(in oklch, var(--status-warning) 7%, var(--theme-surface-100));
+  }
+
+  .timetable-lesson[data-cancelled="true"] .timetable-lesson-subject {
+    text-decoration: line-through;
+  }
+}

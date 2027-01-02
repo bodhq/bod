@@ -11,6 +11,7 @@ import { draftKey } from "../components/Outbox";
 function distance(node: HTMLElement, stream: HTMLElement) {
   return node.getBoundingClientRect().top - stream.getBoundingClientRect().top;
 }
+
 function capture(stream: HTMLElement, atEnd: boolean): Position {
   const { top, left, width } = stream.getBoundingClientRect();
   const hit = atEnd
@@ -30,18 +31,22 @@ function capture(stream: HTMLElement, atEnd: boolean): Position {
     atEnd,
   };
 }
+
 function locate(stream: HTMLElement, id: string) {
   return stream.querySelector<HTMLElement>(`[data-message="${CSS.escape(id)}"]`);
 }
+
 function restore(stream: HTMLElement, position: Position) {
   if (position.atEnd) {
     stream.scrollTop = stream.scrollHeight;
     return;
   }
   const node = position.id && locate(stream, position.id);
-  if (node) stream.scrollTop += distance(node, stream) - position.offset;
-  else stream.scrollTop = position.top;
+  const top = node ? stream.scrollTop + distance(node, stream) - position.offset : position.top;
+  // i zapis stejne pozice prerusi plynuly posun k nove reakci
+  if (stream.scrollTop !== top) stream.scrollTop = top;
 }
+
 function highlight(node: HTMLElement) {
   node.dataset.highlight = "true";
   const remove = () => {
@@ -49,6 +54,7 @@ function highlight(node: HTMLElement) {
   };
   window.setTimeout(remove, 1800);
 }
+
 function firstUnread(items: MessageView[], count: number, user?: string) {
   if (!count) return;
   const incoming = items.filter((row) => row.sent_by !== user && !row.deleted_at);
@@ -104,7 +110,7 @@ export function useMessageTimeline(
   const opened = useRef<string | null>(null);
   const latest = useRef(0);
   const [atEnd, setAtEnd] = useState(false);
-  const [newBelow, setNewBelow] = useState(false);
+  const [newBelow, setNewBelow] = useState(0);
   const [boundary, setBoundary] = useState<string>();
   const [entry] = useState(() => ({
     count: conversation.unread_count ?? 0,
@@ -147,7 +153,7 @@ export function useMessageTimeline(
     pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 36;
     reading.current = pinned.current ? null : capture(element, false);
     setAtEnd(pinned.current);
-    if (pinned.current) setNewBelow(false);
+    if (pinned.current) setNewBelow(0);
   }, []);
   const showLatest = useCallback(() => {
     pinned.current = true;
@@ -155,7 +161,7 @@ export function useMessageTimeline(
     positions.delete(key);
     if (stream.current) stream.current.scrollTop = stream.current.scrollHeight;
     setAtEnd(true);
-    setNewBelow(false);
+    setNewBelow(0);
   }, [positions, key]);
   const jump = useCallback(
     (messageId: string) => {
@@ -214,14 +220,14 @@ export function useMessageTimeline(
         const arrived = items.filter(
           (item) => item.sequence > latest.current && item.sent_by !== user?.id,
         );
-        if (!pinned.current && arrived.length) setNewBelow(true);
+        if (!pinned.current && arrived.length) setNewBelow((count) => count + arrived.length);
         for (const row of arrived.slice(-3)) {
           const node = locate(element, row.id);
           if (node)
             playMotion(
               node,
               [
-                { opacity: 0.35, translate: "0 4px" },
+                { opacity: 0.65, translate: "0 var(--bod-space-1)" },
                 { opacity: 1, translate: "0 0" },
               ],
               "control",
@@ -290,8 +296,17 @@ export function useMessageTimeline(
       viewport.current.width !== stream.current.clientWidth
     )
       return;
+    const element = stream.current;
+    const scrollingUp = reading.current ? element.scrollTop < reading.current.top : !anchor.current;
     sync();
-    if (anchor.current) anchor.current = capture(stream.current, false);
+    if (anchor.current) anchor.current = capture(element, false);
+    else if (
+      scrollingUp &&
+      !pinned.current &&
+      element.scrollTop < 120 &&
+      !(focusId ? context.isFetchPreviousPageError : messages.isFetchNextPageError)
+    )
+      loadOlder();
   }
   return {
     messages,

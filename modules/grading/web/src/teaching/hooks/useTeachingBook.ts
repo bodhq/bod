@@ -12,6 +12,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { lastPeriodDay } from "../../assessments/period";
 import { useGradeIdentities, useGradeRoster } from "../../gradebook/hooks/useGradebook";
 import { type Course, courseKey } from "../components/CoursePicker";
 import { useTeachingContext } from "./useTeachingContext";
@@ -108,6 +109,14 @@ export function useTeachingBook(
     cells.set(key, cell);
   }
   const members = new Set(students);
+  // stav dne pocitame i pri skrytych konceptech, stazene znamky se nepocitaji
+  const graded = new Set(
+    courseGrades
+      .filter((grade) => grade.graded_on === day && grade.status !== "withdrawn")
+      .map((grade) => grade.student_id),
+  );
+  const rosterRows = rows.filter((id) => members.has(id));
+  const ungraded = rosterRows.filter((id) => !graded.has(id));
   return {
     view,
     setView,
@@ -149,6 +158,14 @@ export function useTeachingBook(
     ...identities,
     rows,
     members,
+    rosterSize: rosterRows.length,
+    ungraded,
+    nextUngraded: (id: string) => {
+      const index = rows.indexOf(id);
+      if (index < 0) return undefined;
+      const pending = (key: string) => members.has(key) && !graded.has(key);
+      return rows.slice(index + 1).find(pending) ?? rows.slice(0, index).find(pending);
+    },
     dates,
     cells,
     courseGrades,
@@ -165,7 +182,7 @@ export function gradePeriod(courseGrades: GradeRead[], day: string, year?: Row) 
     if (g.status !== "withdrawn" && g.period_from <= day && day < g.period_to)
       matchingPeriods.set(g.period_from + g.period_to, {
         from: g.period_from,
-        to: addDays(g.period_to, -1),
+        to: lastPeriodDay(g),
       });
   }
   return matchingPeriods.size === 1

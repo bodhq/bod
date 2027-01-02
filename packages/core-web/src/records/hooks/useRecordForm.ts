@@ -1,7 +1,7 @@
 import type { FieldDefinition, Row } from "../types";
 
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
@@ -49,7 +49,7 @@ export function useRecordForm({
   );
   const [dirty, setDirty] = useState(false);
   useUnsavedChanges(dirty);
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  useLayoutEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const save = useMutation({
     mutationFn: async () => {
       try {

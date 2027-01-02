@@ -1,17 +1,31 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "journal.roleDraft":
+    "Správce může upravit koncept. K podpisu vlastní hodiny v deníku potřebuje také oprávnění zapisovat výuku.",
+  "journal.managerDraft":
+    "Koncept můžete upravit. K podpisu vlastní hodiny potřebujete také oprávnění zapisovat výuku.",
+  "journal.otherTeacherDraft":
+    "Koncept můžete upravit. V tomto přehledu hodinu podepisuje její vyučující.",
+  "journal.signedCorrection":
+    "K opravě podepsané hodiny potřebujete oprávnění opravovat podepsané zápisy.",
   "journal.context": "Den a hodina",
+  "journal.gradebook": "Otevřít známkování",
   "journal.save": "Uložit",
   "journal.sign": "Podepsat",
   "journal.topicHint": "K podpisu doplňte probranou látku.",
-  "journal.tools": "Filtry a další akce",
+  "journal.allShort": "Vše ({{count}})",
   "journal.openDraft": "Otevřít docházku",
   "journal.openHint": "Otevřením docházky uložíte koncept hodiny a načtete seznam žáků.",
   "journal.cancelEdit": "Změny zápisu a docházky se neuloží.",
   "journal.roster": "Docházka",
   "journal.present": "{{count}} z {{total}} po celou hodinu",
-  "journal.markHint": "Zaškrtněte chybějící. Zpoždění, odchod a poznámku zadáte u ikony hodin.",
+  "journal.fullLesson": "Přítomen celou hodinu",
+  "journal.closeDetails": "Zavřít",
+  "journal.lateArrival": "Pozdní příchod",
+  "journal.prefilledAttendance":
+    "S uložením zápisu se uloží i docházka. Zkontrolujte předvyplněnou přítomnost žáků bez záznamu.",
+  "journal.markHint": "Kliknutím na jméno označíte absenci. Další možnosti najdete vpravo.",
   "journal.findStudent": "Hledat žáka",
   "journal.noMatch": "Tomuto jménu neodpovídá žádný žák.",
   "journal.editAttendance": "Příchod, odchod a poznámka",
@@ -37,18 +51,31 @@ export const cs = {
 } as const;
 
 export const en = {
+  "journal.roleDraft":
+    "Managers can edit drafts. Signing their own lesson in the journal also requires lesson entry permission.",
+  "journal.managerDraft":
+    "You can edit the draft. Signing your own lesson also requires permission to record lessons.",
+  "journal.otherTeacherDraft":
+    "You can edit the draft. In this view the teacher who taught the lesson signs it.",
+  "journal.signedCorrection":
+    "Correcting a signed lesson requires permission to amend signed entries.",
   "journal.context": "Day and lesson",
+  "journal.gradebook": "Open gradebook",
   "journal.save": "Save",
   "journal.sign": "Sign",
   "journal.topicHint": "Enter a topic to sign this lesson.",
-  "journal.tools": "Filters and more actions",
+  "journal.allShort": "All ({{count}})",
   "journal.openDraft": "Open attendance",
   "journal.openHint": "This saves a draft and loads the class list.",
   "journal.cancelEdit": "Changes to the lesson and attendance will be discarded.",
   "journal.roster": "Attendance",
   "journal.present": "{{count}} of {{total}} for the full lesson",
-  "journal.markHint":
-    "Check absent students. Use the clock to record a late arrival, early departure or note.",
+  "journal.fullLesson": "Present for the entire lesson",
+  "journal.closeDetails": "Close",
+  "journal.lateArrival": "Late arrival",
+  "journal.prefilledAttendance":
+    "Saving the lesson also saves attendance. Check students marked present by default because they have no record yet.",
+  "journal.markHint": "Select a name to mark an absence. More options are on the right.",
   "journal.findStudent": "Find a student",
   "journal.noMatch": "No students match this name.",
   "journal.editAttendance": "Arrival, departure and note",

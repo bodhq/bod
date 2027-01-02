@@ -1,33 +1,44 @@
 import type { usePersonalDay } from "../hooks/usePersonalDay";
 
 import {
-  ButtonLink,
+  dateLabel,
   ErrorState,
   Panel,
   PanelHeader,
   SectionLink,
+  Select,
+  Skeleton,
   useTranslation,
-  ValueText,
 } from "@bod/core";
+import { useState } from "react";
 
-import { OverviewList, OverviewRow, PendingOverviewRow } from "./OverviewList";
+import { useModuleLink } from "../../hooks/useModuleLink";
+import { AttendanceSummary } from "./AttendanceSummary";
+import { OverviewList, OverviewRow } from "./OverviewList";
 
 export function PersonalAttendance({ model }: { model: ReturnType<typeof usePersonalDay> }) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
-  const { attendance, requests, available, pending, requestEnabled, studentQuery } = model;
-  const absences = attendance.data?.filter((record) => record.status === "absent").length ?? 0;
+  const { attendance, requests, pending, requestEnabled, studentQuery } = model;
+  const records = attendance.data ?? [];
+  const [subject, setSubject] = useState("");
+  const [lesson, setLesson] = useState("");
+  const subjects = new Map(
+    records.map((row) => [row.subject_id || row.subject_name, row.subject_name]),
+  );
+  const current = subjects.has(subject) ? subject : "";
+  const filtered = records
+    .filter((row) => !current || (row.subject_id || row.subject_name) === current)
+    .sort((a, b) => Date.parse(b.starts_at ?? "") - Date.parse(a.starts_at ?? ""));
+  const selected = filtered.find((row) => row.id === lesson);
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel surface="card" stack="compact">
       <PanelHeader
         title={t("attendance.title")}
-        description={
-          !model.scheduleEnabled && model.children?.data?.length === 1
-            ? `${model.children.data[0]?.name}, ${t("attendance.month")}`
-            : t("attendance.month")
-        }
+        description={t("attendance.month")}
         actionLayout="inline"
         actions={
-          <SectionLink href={`/app/classbook?view=overview&${studentQuery}`}>
+          <SectionLink href={link("classbook", `view=overview&${studentQuery}`)}>
             {t("attendance.details")}
           </SectionLink>
         }
@@ -36,54 +47,95 @@ export function PersonalAttendance({ model }: { model: ReturnType<typeof usePers
       {requestEnabled && requests.isError && (
         <ErrorState error={requests.error} onRetry={requests.refetch} />
       )}
-      <OverviewList>
-        {attendance.isPending ? (
-          <PendingOverviewRow />
+      {requestEnabled && requests.isSuccess && pending > 0 && (
+        <OverviewList>
+          <OverviewRow
+            title={t("attendance.submitted", { count: pending })}
+            action={
+              <SectionLink href={link("classbook", `view=excuses&${studentQuery}`)}>
+                {t("attendance.requests")}
+              </SectionLink>
+            }
+          />
+        </OverviewList>
+      )}
+      {attendance.isPending ? (
+        <AttendancePlaceholder />
+      ) : (
+        attendance.isSuccess &&
+        (records.length ? (
+          <>
+            <div className="overview-attendance-filters">
+              <Select
+                label={t("attendance.subject")}
+                value={current}
+                onValueChange={(value) => {
+                  setSubject(value);
+                  setLesson("");
+                }}
+              >
+                <option value="">{t("attendance.allSubjects")}</option>
+                {[...subjects]
+                  .sort((a, b) => a[1].localeCompare(b[1]))
+                  .map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+              </Select>
+              <Select
+                label={t("attendance.lesson")}
+                searchable
+                value={selected?.id ?? ""}
+                onValueChange={setLesson}
+              >
+                <option value="">{t("attendance.allLessons")}</option>
+                {filtered.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {[row.starts_at && dateLabel(row.starts_at, true), row.subject_name].join(" ")}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            {selected ? (
+              <OverviewList>
+                <OverviewRow
+                  title={t(`attendance.${selected.status}`)}
+                  detail={
+                    <>
+                      {selected.excuse_state !== "not_required" && (
+                        <span>
+                          {t(
+                            selected.excuse_state === "pending"
+                              ? "attendance.pendingReview"
+                              : `attendance.${selected.excuse_state}`,
+                          )}
+                        </span>
+                      )}
+                      {!!selected.absence_minutes && (
+                        <span>{t("attendance.minutes", { count: selected.absence_minutes })}</span>
+                      )}
+                    </>
+                  }
+                />
+              </OverviewList>
+            ) : (
+              <AttendanceSummary records={filtered} />
+            )}
+          </>
         ) : (
-          attendance.isSuccess && (
-            <OverviewRow
-              title={t(attendance.data.length ? "attendance.absences" : "attendance.noRecords", {
-                count: absences,
-              })}
-              detail={
-                requestEnabled &&
-                available > 0 && (
-                  <ValueText tone="warning">
-                    {t("attendance.toExcuse", { count: available })}
-                  </ValueText>
-                )
-              }
-              action={
-                requestEnabled &&
-                available > 0 && (
-                  <ButtonLink
-                    variant="primary"
-                    href={`/app/classbook?view=attendance&${studentQuery}`}
-                  >
-                    {t("attendance.excuse")}
-                  </ButtonLink>
-                )
-              }
-            />
-          )
-        )}
-        {requestEnabled &&
-          (requests.isPending ? (
-            <PendingOverviewRow />
-          ) : (
-            requests.isSuccess &&
-            pending > 0 && (
-              <OverviewRow
-                title={t("attendance.pending", { count: pending })}
-                action={
-                  <SectionLink href={`/app/classbook?view=excuses&${studentQuery}`}>
-                    {t("attendance.requests")}
-                  </SectionLink>
-                }
-              />
-            )
-          ))}
-      </OverviewList>
+          <p className="overview-note">{t("attendance.noRecords")}</p>
+        ))
+      )}
     </Panel>
+  );
+}
+
+export function AttendancePlaceholder() {
+  return (
+    <div className="overview-attendance" aria-hidden="true">
+      <Skeleton variant="control" />
+      <Skeleton count={4} />
+    </div>
   );
 }

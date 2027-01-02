@@ -6,6 +6,7 @@ import {
   personIdFor,
   useAuthStore,
   useAuthUser,
+  useCommandSession,
   useTranslation as useModuleTranslation,
   usePermissions,
   useRecordCatalog,
@@ -40,12 +41,16 @@ export function useLessonPage({
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminEditor, setAdminEditor] = useState(false);
   const user = useAuthUser();
+  const checkSession = useCommandSession();
   const can = usePermissions();
   const refresh = useWorkspaceRefresh();
   const client = useQueryClient();
   const discard = useMutation({
     onMutate: () => useAuthStore.getState().sessionVersion,
-    mutationFn: deleteEmptyLesson,
+    mutationFn: (id: string) => {
+      checkSession();
+      return deleteEmptyLesson(id);
+    },
     onSuccess: async (_data, _id, version) => {
       if (version === useAuthStore.getState().sessionVersion) await refresh();
     },
@@ -82,6 +87,7 @@ export function useLessonPage({
   }, [draftKey, dirty, onDirtyChange]);
   const save = useMutation({
     mutationFn: async (sign: boolean) => {
+      checkSession();
       if (sign && !topic.trim())
         throw new Error(moduleI18n.t("classbook:copy.enterTheLessonTopic"));
       if (current && showAttendance && !attendanceQuery.isSuccess)
@@ -97,9 +103,11 @@ export function useLessonPage({
           : current;
       else if (lesson) saved = await recordScheduledLesson(lesson, topic.trim(), note);
       else throw new Error(moduleI18n.t("classbook:copy.couldNotIdentifyTheLesson"));
+      checkSession();
       setPersisted(saved);
       if (attendanceWritable && participants.length && (attendance.dirty || attendance.missing)) {
         const stored = await saveAttendance(saved.id, attendance.records);
+        checkSession();
         const byStudent = new Map(stored.map((record) => [record.student_id, record]));
         client.setQueryData<LessonDetail>(
           [...workspaceKey, "lesson-detail", saved.id],
@@ -120,18 +128,24 @@ export function useLessonPage({
       setTopic(saved.topic ?? "");
       setNote(saved.note ?? "");
       setCorrectionReason("");
-      if (sign) setPersisted(await signLesson(saved.id));
+      if (sign) {
+        const signed = await signLesson(saved.id);
+        checkSession();
+        setPersisted(signed);
+      }
       if (sign || saved.status === "signed") setOpen(false);
       await refresh();
     },
   });
   const prepareAttendance = useMutation({
     mutationFn: async () => {
+      checkSession();
       let saved = current;
       if (!saved && lesson) saved = await recordScheduledLesson(lesson, topic, note);
       else if (saved && dirty)
         saved = await updateLesson(saved, { topic, note, correction_reason: correctionReason });
       if (!saved) throw new Error(moduleI18n.t("classbook:copy.couldNotOpenTheLesson"));
+      checkSession();
       setPersisted(saved);
       setTopic(saved.topic ?? "");
       setNote(saved.note ?? "");
@@ -143,7 +157,7 @@ export function useLessonPage({
   const ends = current?.ends_at ?? lesson?.ends_at ?? "";
   const subject = current?.subject_id ?? lesson?.subject_id ?? "";
   const group = current?.group_id ?? lesson?.group_id ?? "";
-  const room = current?.actual_room_id ?? lesson?.room_id;
+  const room = current ? current.actual_room_id : lesson?.room_id;
   const status =
     current?.status === "signed"
       ? moduleI18n.t("classbook:copy.signed2")

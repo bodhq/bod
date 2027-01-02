@@ -1,0 +1,203 @@
+@layer components {
+  .ui-panel.ui-brand-header {
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-2);
+    align-items: center;
+    padding: clamp(var(--bod-space-4), 3cqi, var(--bod-space-8));
+    border-radius: var(--radius-panel);
+    background-color: var(--surface-elevated);
+    box-shadow: var(--surface-raised);
+  }
+
+  .ui-panel.ui-brand-header[data-compact="true"] {
+    padding-block: var(--bod-space-2);
+  }
+
+  .ui-brand-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-2);
+    min-width: 0;
+  }
+
+  .ui-brand-header[data-compact="false"] > .ui-brand-intro {
+    gap: clamp(var(--bod-space-2), 1.5cqi, var(--bod-space-4));
+  }
+
+  .ui-brand-intro > .panel-header:is([data-variant="page"], [data-variant="intro"]) :is(h1, h2) {
+    letter-spacing: var(--tracking-title);
+  }
+
+  .ui-brand-header[data-compact="false"]
+    .ui-brand-intro
+    > .panel-header[data-variant="page"]
+    :is(h1, h2) {
+    font-size: clamp(var(--bod-type-title), 4cqi, 2.5rem);
+    line-height: var(--leading-title);
+  }
+
+  :where(.ui-brand-intro) > .page-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .ui-brand-intro .page-actions > .ui-navigation-button[data-disclosure] {
+    font-size: var(--bod-type-small);
+  }
+
+  .ui-brand-intro
+    .page-actions
+    > .ui-navigation-button[data-disclosure]:where(:not(:hover, [aria-expanded="true"])) {
+    background: var(--surface-context);
+    box-shadow: var(--surface-outline);
+  }
+
+  /* kratke zahlavi u denni agendy nechava prostor pro prvni ukol */
+  .ui-panel.ui-brand-header[data-inline] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2) 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .ui-brand-header[data-inline] > .ui-brand-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--bod-space-2);
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .ui-brand-header[data-inline] .panel-header {
+    container-type: normal;
+  }
+
+  .ui-brand-header[data-inline]
+    .ui-brand-intro
+    .page-actions
+    > .ui-navigation-button[data-disclosure]:where(:not(:hover, [aria-expanded="true"])) {
+    box-shadow: none;
+    background-color: var(--theme-surface-100);
+    color: var(--color-text-primary);
+  }
+
+  .ui-brand-header[data-inline][data-compact="true"] {
+    padding-block: 0;
+  }
+
+  @container (width < 16rem) {
+    .ui-panel.ui-brand-header[data-inline] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* stejny vyrez pri prvnim vykresleni i na statickych plochach */
+  .ui-glass-art:empty {
+    pointer-events: none;
+    background: url("/brand/glass-light.webp") left bottom / cover no-repeat;
+  }
+
+  :root:is(.dark, [data-theme="dark"]) .ui-glass-art:empty {
+    background-image: url("/brand/glass-dark.webp");
+  }
+
+  .ui-glass-band {
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+    --glass-face: url("/brand/glass-band-light.webp");
+  }
+
+  .ui-glass-band:not(.ui-brand-header > *),
+  .ui-brand-header > .ui-glass-band::before {
+    background: var(--glass-face) center / cover no-repeat;
+  }
+
+  .ui-glass-band:not([data-projection]) {
+    inset: 0;
+    opacity: 0.42;
+    mask-image:
+      linear-gradient(90deg, transparent, var(--mask-soft) 28%, black 70%, transparent),
+      linear-gradient(transparent, black 30% 70%, transparent);
+    mask-composite: intersect;
+  }
+
+  /* maska zustava na miste, pohybuje se jen kresba uvnitr zahlavi */
+  .ui-brand-header > .ui-glass-band {
+    overflow: clip;
+    opacity: 0.92;
+    border-radius: inherit;
+    mask-image: linear-gradient(90deg, transparent 28%, black 76%);
+  }
+
+  .ui-brand-header > .ui-glass-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  @container (width < 36rem) {
+    .ui-brand-header > .ui-glass-band {
+      mask-image: linear-gradient(100deg, transparent 44%, black 98%);
+    }
+  }
+
+  .ui-brand-header[data-inline] > .ui-glass-band {
+    opacity: 0.6;
+    mask-image: radial-gradient(ellipse 42% 72% at 80% 50%, black, transparent 90%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion="true"]) .ui-brand-header {
+      --brand-lift: scale(1.045) translateX(-1%);
+
+      & > .ui-glass-band::before {
+        transition: transform var(--bod-motion-spatial) var(--bod-easing-glide);
+      }
+
+      &:has(:focus-visible) > .ui-glass-band::before {
+        transform: var(--brand-lift);
+      }
+
+      @media (hover: hover) {
+        &:has(:is(button:enabled, a[href], input:enabled):hover) > .ui-glass-band::before {
+          transform: var(--brand-lift);
+        }
+      }
+
+      &:has(:is(button:enabled, a[href], input:enabled):active) > .ui-glass-band::before {
+        transform: scale(1.02);
+        transition-duration: var(--bod-motion-instant);
+      }
+    }
+  }
+
+  .ui-glass-band[data-projection] {
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    aspect-ratio: 8 / 3;
+    translate: -50% -50%;
+    opacity: 0.6;
+    mask-image: linear-gradient(90deg, transparent, black 30% 70%, transparent);
+  }
+
+  :root:is(.dark, [data-theme="dark"]) .ui-glass-band {
+    --glass-face: url("/brand/glass-band-dark.webp");
+  }
+
+  :root[data-high-contrast="true"] :is(.ui-glass-art, .ui-glass-band) {
+    display: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .ui-glass-art,
+    .ui-glass-band {
+      display: none;
+    }
+  }
+}

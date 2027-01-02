@@ -1,4 +1,5 @@
 import {
+  Stack,
   SubNavigation,
   usePermissions,
   useRecordCatalog,
@@ -22,18 +23,23 @@ export function ClassbookManagement() {
     { id: "attendance_records", title: t("administration.attendance"), icon: ClipboardList },
     { id: "absence_excuse_requests", title: t("administration.excuses"), icon: FileCheck },
     { id: "delegations", title: t("delegations.title"), icon: UserRoundCheck },
-    { id: "snapshots", title: t("snapshots.title"), icon: Archive },
+    ...(can("school.manage")
+      ? [{ id: "snapshots", title: t("snapshots.title"), icon: Archive }]
+      : []),
   ];
   const selected =
     items.find((item) => item.id === params.get("evidence"))?.id ?? "attendance_records";
   return (
-    <div className="ui-stack">
+    <Stack>
       <SubNavigation
+        showTitle={false}
         label={t("administration.title")}
         items={items.map((item) => {
           const query = new URLSearchParams(params);
           query.set("evidence", item.id);
           query.delete("record");
+          query.delete("section");
+          query.delete("request");
           return {
             title: item.title,
             icon: item.icon,
@@ -44,24 +50,19 @@ export function ClassbookManagement() {
       />
       {selected === "delegations" ? (
         <DelegationsView />
-      ) : selected === "snapshots" && !can("school.manage") ? (
-        <SnapshotsView />
       ) : (
-        <SchoolYearScope>
-          {(selector) => (
-            <div className="ui-stack">
-              {selector}
-              {selected === "snapshots" ? (
-                <SnapshotsView />
-              ) : selected === "absence_excuse_requests" ? (
-                <ExcuseRecords resource={getResource("absence_excuse_requests")} />
-              ) : (
-                <AttendanceRecords resource={getResource("attendance_records")} />
-              )}
-            </div>
-          )}
+        <SchoolYearScope compact inline>
+          {(selector) =>
+            selected === "snapshots" ? (
+              <SnapshotsView filters={selector} />
+            ) : selected === "absence_excuse_requests" ? (
+              <ExcuseRecords filters={selector} resource={getResource("absence_excuse_requests")} />
+            ) : (
+              <AttendanceRecords filters={selector} resource={getResource("attendance_records")} />
+            )
+          }
         </SchoolYearScope>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -4,8 +4,12 @@ import { EmojiPicker as Picker } from "frimousse";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { useScrollEdges } from "../navigation/scroll-edges";
+import { Tooltip } from "../overlays/Tooltip";
 import { resolveEmojiData } from "./emoji-data";
+import { SearchControl } from "./SearchControl";
 
+// pro vnitrni obsah otevrene nabidky, na strance pouzij EmojiPicker se spoustecem.
 export default function EmojiPickerContent({
   onSelect,
   disabled = false,
@@ -14,20 +18,22 @@ export default function EmojiPickerContent({
 }: EmojiPickerProps) {
   const { t, i18n } = useTranslation();
   const viewport = useRef<HTMLDivElement>(null);
+  const cell = useRef<HTMLSpanElement>(null);
+  const viewportEdges = useScrollEdges(viewport);
   const [columns, setColumns] = useState(6);
   useLayoutEffect(() => {
     const grid = viewport.current;
-    if (!grid) return;
+    const ruler = cell.current;
+    if (!grid || !ruler) return;
     const measure = () => {
-      if (!grid.clientWidth) return;
-      const style = getComputedStyle(grid);
-      const touch = Number.parseFloat(style.getPropertyValue("--bod-layout-touch"));
-      const size = Math.max(touch, Number.parseFloat(style.fontSize) * 2);
+      const size = Number.parseFloat(getComputedStyle(ruler).width);
+      if (!grid.clientWidth || !Number.isFinite(size) || size <= 0) return;
       setColumns(Math.max(1, Math.floor(grid.clientWidth / size)));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(grid);
+    observer.observe(ruler);
     return () => observer.disconnect();
   }, []);
   return (
@@ -40,23 +46,26 @@ export default function EmojiPickerContent({
         if (!disabled) onSelect(emoji.emoji);
       }}
     >
-      <Picker.Search
-        autoFocus={autoFocus}
-        type="search"
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-          const popover = event.currentTarget.closest<HTMLElement>(":popover-open");
-          if (!popover) return;
-          event.preventDefault();
-          event.stopPropagation();
-          popover.hidePopover();
-        }}
-        aria-label={t("emoji.search")}
-        placeholder={t("emoji.search")}
-        className="ui-control"
-        disabled={disabled}
-      />
-      <Picker.Viewport ref={viewport} className="ui-emoji-viewport">
+      <span className="ui-emoji-measure" ref={cell} aria-hidden="true" />
+      <SearchControl>
+        <Picker.Search
+          autoFocus={autoFocus}
+          type="search"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            const popover = event.currentTarget.closest<HTMLElement>(":popover-open");
+            if (!popover) return;
+            event.preventDefault();
+            event.stopPropagation();
+            popover.hidePopover();
+          }}
+          aria-label={t("emoji.search")}
+          placeholder={t("emoji.search")}
+          className="ui-control"
+          disabled={disabled}
+        />
+      </SearchControl>
+      <Picker.Viewport ref={viewportEdges} className="ui-emoji-viewport">
         <Picker.Loading className="ui-emoji-state">{t("emoji.loading")}</Picker.Loading>
         <Picker.Empty className="ui-emoji-state">{t("emoji.empty")}</Picker.Empty>
         <Picker.List
@@ -67,18 +76,19 @@ export default function EmojiPickerContent({
               </div>
             ),
             Emoji: ({ emoji, ...props }) => (
-              // biome-ignore lint/a11y/useSemanticElements: virtualizovana mrizka Frimousse vyzaduje interaktivni gridcell mimo tabulku
-              <button
-                {...props}
-                type="button"
-                role="gridcell"
-                className="ui-emoji-option"
-                disabled={disabled}
-                aria-selected={selected.includes(emoji.emoji)}
-                title={emoji.label}
-              >
-                {emoji.emoji}
-              </button>
+              <Tooltip label={emoji.label}>
+                {/* biome-ignore lint/a11y/useSemanticElements: virtualizovana mrizka Frimousse vyzaduje interaktivni gridcell mimo tabulku */}
+                <button
+                  {...props}
+                  type="button"
+                  role="gridcell"
+                  className="ui-emoji-option"
+                  disabled={disabled}
+                  aria-selected={selected.includes(emoji.emoji)}
+                >
+                  {emoji.emoji}
+                </button>
+              </Tooltip>
             ),
           }}
         />

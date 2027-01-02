@@ -19,6 +19,7 @@ import {
 } from "@bod/core";
 import { ClipboardCheck, List } from "lucide-react";
 
+import { ClassDirectoryPlaceholder } from "../../classes/components/ClassDirectoryPanel";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import {
   peopleSections,
@@ -31,11 +32,12 @@ import {
   schoolYearResources,
 } from "../school-navigation";
 
+// pro hlavni obsah skoly, jednotlive ulohy ponech v prislusne oblasti.
 export function SchoolWorkspace({
   renderResource,
   renderAdministration,
 }: {
-  renderResource: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
+  renderResource?: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
   renderAdministration?: (section: SchoolAdministrationSection, onProfile: () => void) => ReactNode;
 }) {
   const { t } = useTranslation("school");
@@ -44,7 +46,9 @@ export function SchoolWorkspace({
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const administration = schoolAdministrationSections.filter((section) => can(section.permission));
+  const administration = schoolAdministrationSections.filter((section) => {
+    return can(section.permission);
+  });
   const people = peopleSections.filter((section) => can(section.permission));
   const area = params.get("schoolArea");
   const requested = params.get("adminSection");
@@ -61,7 +65,16 @@ export function SchoolWorkspace({
     canonicalize: !section,
   });
   const activeId = section?.id ?? resource?.id;
-  const contextual = ["record", "section", "person", "zak", "familyAccess", "registryStudent"];
+  const contextual = [
+    "record",
+    "groupClass",
+    "planningGroup",
+    "section",
+    "person",
+    "zak",
+    "familyAccess",
+    "registryStudent",
+  ];
   const hrefForSection = (id: SchoolAdministrationSection) => {
     const query = new URLSearchParams(params.toString());
     query.set(
@@ -100,6 +113,8 @@ export function SchoolWorkspace({
           zak: "",
           familyAccess: "",
           registryStudent: "",
+          groupClass: "",
+          planningGroup: "",
         }),
         isActive: () => activeId === item.id,
       }));
@@ -128,8 +143,12 @@ export function SchoolWorkspace({
       : [];
   });
 
+  const subNavigation = currentGroup && currentGroup.items.length > 1 && (
+    <SubNavigation label={currentGroup.title} items={currentGroup.items} showTitle={false} />
+  );
   return (
     <ModuleLayout
+      contentKey={currentGroup?.id}
       title={t("navigation.title")}
       navigation={
         navigation.length > 1 ? (
@@ -138,8 +157,15 @@ export function SchoolWorkspace({
       }
     >
       <div className="ui-stack min-w-0">
-        {currentGroup && <SubNavigation label={currentGroup.title} items={currentGroup.items} />}
-        {section ? (
+        {subNavigation}
+        {!section && !resource ? (
+          <Panel>
+            <EmptyState
+              title={core("records.noAccess")}
+              description={core("records.noAccessHint")}
+            />
+          </Panel>
+        ) : section ? (
           renderAdministration ? (
             renderAdministration(section.id, () => router.push(hrefForSection("profile")))
           ) : (
@@ -149,14 +175,7 @@ export function SchoolWorkspace({
           )
         ) : resource ? (
           <ResourceContent key={resource.id} resource={resource} renderResource={renderResource} />
-        ) : (
-          <Panel>
-            <EmptyState
-              title={core("records.noAccess")}
-              description={core("records.noAccessHint")}
-            />
-          </Panel>
-        )}
+        ) : null}
       </div>
     </ModuleLayout>
   );
@@ -167,12 +186,27 @@ function ResourceContent({
   renderResource,
 }: {
   resource: ResourceDefinition;
-  renderResource: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
+  renderResource?: (resource: ResourceDefinition, filters?: ReactNode) => ReactNode | undefined;
 }) {
+  const placeholder =
+    resource.id === "classes" ? (
+      <ClassDirectoryPlaceholder />
+    ) : (
+      <ResourceLoading resource={resource} />
+    );
   const render = (filters?: ReactNode) =>
-    renderResource(resource, filters) ?? <ResourceManager resource={resource} filters={filters} />;
+    renderResource
+      ? (renderResource(resource, filters) ?? (
+          <ResourceManager resource={resource} filters={filters} />
+        ))
+      : placeholder;
   return schoolYearResources.has(resource.id) ? (
-    <SchoolYearScope compact inline fallback={<ResourceLoading resource={resource} />}>
+    <SchoolYearScope
+      compact
+      inline
+      showLabel={resource.id !== "teaching_groups"}
+      fallback={placeholder}
+    >
       {render}
     </SchoolYearScope>
   ) : (

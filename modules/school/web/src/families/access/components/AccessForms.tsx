@@ -5,6 +5,7 @@ import type {
   StudentAccessRead,
 } from "@bod/api-client";
 
+import { zAccessGrantCreate, zRevokeGrant, zStudentAccessWrite } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Checkbox,
@@ -41,7 +42,12 @@ export function GrantEditor({
   const { t } = useTranslation("school");
   const context = useQuery(familyAccessQueries.context(student, parent));
   return context.data && !context.isError ? (
-    <GrantForm context={context.data} parentName={parentName} onClose={onClose} />
+    <GrantForm
+      key={JSON.stringify([student, parent])}
+      context={context.data}
+      parentName={parentName}
+      onClose={onClose}
+    />
   ) : (
     <Dialog open title={t("familyAccess.create")} onClose={onClose} showCancel>
       {context.isPending ? (
@@ -52,6 +58,7 @@ export function GrantEditor({
     </Dialog>
   );
 }
+
 function GrantForm({
   context,
   parentName,
@@ -87,11 +94,11 @@ function GrantForm({
   const withinYear =
     v.yearMode !== "year" ||
     v.recordMode === "all" ||
-    (!!selectedYear &&
-      v.records.from >= (minRecord ?? "") &&
-      v.records.from <= (maxRecord ?? "9999-12-31") &&
-      (!v.records.to ||
-        (v.records.to >= (minRecord ?? "") && v.records.to <= (maxRecord ?? "9999-12-31"))));
+    (minRecord !== undefined &&
+      maxRecord !== undefined &&
+      v.records.from >= minRecord &&
+      v.records.from <= maxRecord &&
+      (!v.records.to || (v.records.to >= minRecord && v.records.to <= maxRecord)));
   const valid =
     withinYear &&
     !!v.access.from &&
@@ -99,7 +106,7 @@ function GrantForm({
     (v.recordMode === "all" ||
       (!!v.records.from && (!v.records.to || v.records.from <= v.records.to))) &&
     (v.yearMode === "all" || !!v.year) &&
-    !!v.source.trim() &&
+    zAccessGrantCreate.shape.source.safeParse(v.source.trim()).success &&
     (!basis.unrevoked_grant_count || !!v.mode);
   return (
     <CommandForm
@@ -210,7 +217,7 @@ function GrantForm({
         required
         label={t("familyAccess.source")}
         value={v.source}
-        maxLength={1000}
+        maxLength={zAccessGrantCreate.shape.source.maxLength ?? undefined}
         onChange={(event) => set({ ...v, source: event.target.value })}
       />
       {!!basis.unrevoked_grant_count && (
@@ -230,6 +237,7 @@ function GrantForm({
     </CommandForm>
   );
 }
+
 export function RevokeGrantForm({
   grant,
   parentName,
@@ -248,8 +256,9 @@ export function RevokeGrantForm({
       title={t("familyAccess.revoke")}
       values={reason}
       onClose={onClose}
-      disabled={!reason.trim()}
+      disabled={!zRevokeGrant.shape.reason.safeParse(reason.trim()).success}
       submitTone="danger"
+      feedback="revoked"
       submitLabel={t("familyAccess.revoke")}
       onSubmit={() => actions.revoke(grant, reason.trim())}
     >
@@ -259,19 +268,23 @@ export function RevokeGrantForm({
         required
         label={t("familyAccess.revokeReason")}
         value={reason}
-        maxLength={1000}
+        maxLength={zRevokeGrant.shape.reason.maxLength ?? undefined}
         onChange={(event) => setReason(event.target.value)}
       />
     </CommandForm>
   );
 }
-export function StudentAccessForm({
-  context,
-  onClose,
-}: {
+
+type StudentAccessProps = {
   context: StudentAccessRead;
   onClose: () => void;
-}) {
+};
+
+export function StudentAccessForm(props: StudentAccessProps) {
+  return <StudentVerification key={props.context.student_id} {...props} />;
+}
+
+function StudentVerification({ context, onClose }: StudentAccessProps) {
   const { t } = useTranslation("school");
   const actions = useFamilyAccessActions();
   const [basis] = useState(context);
@@ -286,10 +299,13 @@ export function StudentAccessForm({
       title={t("familyAccess.adulthood")}
       values={v}
       onClose={onClose}
-      disabled={!v.source.trim() || (v.known === "known" && !v.date)}
+      disabled={
+        !zStudentAccessWrite.shape.source.safeParse(v.source.trim()).success ||
+        (v.known === "known" && !v.date)
+      }
       submitLabel={t("familyAccess.saveAdulthood")}
       onSubmit={() =>
-        actions.configure(context.student_id, {
+        actions.configure(basis.student_id, {
           expected_revision: basis.revision,
           adulthood_on: v.known === "known" ? v.date : null,
           source: v.source.trim(),
@@ -318,7 +334,7 @@ export function StudentAccessForm({
         required
         label={t("familyAccess.adulthoodSource")}
         value={v.source}
-        maxLength={1000}
+        maxLength={zStudentAccessWrite.shape.source.maxLength ?? undefined}
         onChange={(event) => set({ ...v, source: event.target.value })}
       />
     </CommandForm>

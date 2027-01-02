@@ -5,7 +5,6 @@ import {
   FileText,
   GraduationCap,
   KeyRound,
-  ListChecks,
   Network,
   NotebookTabs,
   School,
@@ -70,13 +69,6 @@ export const schoolAdministrationSections = [
     icon: GraduationCap,
     permission: "registry.manage",
   },
-  {
-    id: "collections",
-    titleKey: "admin.collections",
-    icon: FileCheck2,
-    permission: "registry.manage",
-  },
-  { id: "codeLists", titleKey: "admin.codeLists", icon: ListChecks, permission: "registry.manage" },
   {
     id: "incidents",
     titleKey: "admin.incidents",

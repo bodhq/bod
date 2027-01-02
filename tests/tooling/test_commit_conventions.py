@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -159,6 +160,22 @@ class HookTests(unittest.TestCase):
                 repo / "scripts/commit_conventions.py",
             )
             git("config", "core.hooksPath", ".githooks")
+
+            def check_range(base):
+                return subprocess.run(
+                    [
+                        sys.executable,
+                        "scripts/commit_conventions.py",
+                        "range",
+                        base,
+                        "HEAD",
+                    ],
+                    cwd=repo,
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                )
+
             before = git("rev-parse", "HEAD").stdout
             rejected = git("commit", "--allow-empty", "-m", "wip")
             self.assertNotEqual(rejected.returncode, 0)
@@ -173,6 +190,7 @@ class HookTests(unittest.TestCase):
                 0,
             )
             self.assertEqual(git("push", "origin", "main").returncode, 0)
+            self.assertEqual(check_range(before.strip()).returncode, 0)
             accepted = git("rev-parse", "HEAD").stdout.strip()
             git("switch", "-c", "feat/new-branch")
             self.assertEqual(
@@ -181,6 +199,9 @@ class HookTests(unittest.TestCase):
                 ).returncode,
                 0,
             )
+            result = check_range(accepted)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("wip", result.stderr)
             rejected = git("push", "origin", "feat/new-branch")
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("Commit convention", rejected.stderr)

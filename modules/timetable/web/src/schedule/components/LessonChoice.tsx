@@ -10,6 +10,7 @@ import {
   LoadingState,
   personIdFor,
   Select,
+  Stack,
   timeLabel,
   today,
   useAuthUser,
@@ -21,6 +22,7 @@ import { useEffect, useState } from "react";
 
 import { scheduleQueries } from "../queries";
 
+// pro volbu hodiny ve vybranem dni, vyluc zrusene hodiny a zachovej omezeni skupiny.
 export function LessonChoice({ groupIds, subjectId, value, onChange }: LessonChoiceProps) {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
@@ -51,7 +53,7 @@ export function LessonChoice({ groupIds, subjectId, value, onChange }: LessonCho
   }, [value, query.isSuccess, available, onChange]);
   if (!can("timetable.read")) return <p>{t("lessonChoice.permission")}</p>;
   return (
-    <div className="ui-stack">
+    <Stack>
       <DatePicker
         label={t("lessonChoice.day")}
         value={day}
@@ -99,6 +101,6 @@ export function LessonChoice({ groupIds, subjectId, value, onChange }: LessonCho
           <DateText value={value.ends_at} includeTime />
         </p>
       )}
-    </div>
+    </Stack>
   );
 }

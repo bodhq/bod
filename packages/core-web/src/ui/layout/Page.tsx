@@ -13,10 +13,12 @@ import {
 } from "react";
 
 import { cn } from "../../utils";
-import { revealHeading } from "../motion";
 import { CommandNavigation } from "../navigation/commands";
 import { PageBreadcrumbs } from "../navigation/PageBreadcrumbs";
+import { SingleModuleNavigation } from "../navigation/ResponsiveNavigation";
 import { Panel, PanelHeader, PanelToolbar } from "./Panel";
+import { resetPageScroll } from "./page-scroll";
+import { observeBarHeight } from "./viewport";
 
 const ModuleNavigationContext = createContext<(id: string, navigation: ReactNode | null) => void>(
   () => {},
@@ -26,6 +28,7 @@ export function useModuleNavigation() {
   return useContext(ModuleNavigationContext);
 }
 
+// pro samostatnou stranku, pro koren agendy pouzij ModuleLayout.
 export function Page({ children, className, ...props }: ComponentPropsWithRef<"div">) {
   return (
     <div {...props} className={cn("app-page", className)}>
@@ -40,8 +43,11 @@ export function useDocumentTitle(title: string) {
   }, [title]);
 }
 
+// pro koren agendy s navigaci, variantu workspace pouzij pro souvisly editor. do oddilu patri
+// Panel.
 export function ModuleLayout({
   title,
+  description,
   actions,
   navigation,
   children,
@@ -51,6 +57,7 @@ export function ModuleLayout({
   variant = "page",
 }: {
   title: string;
+  description?: string;
   actions?: ReactNode;
   navigation?: ReactNode;
   children?: ReactNode;
@@ -61,33 +68,29 @@ export function ModuleLayout({
 }) {
   useDocumentTitle(title);
   const content = useRef<HTMLDivElement>(null);
-  const previousKey = useRef(contentKey);
+  const topbar = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (contentKey === undefined) return;
-    content.current?.closest<HTMLElement>(".app-main")?.scrollTo(0, 0);
-    content.current?.focus({ preventScroll: true });
-    if (previousKey.current !== contentKey) {
-      previousKey.current = contentKey;
-      const motion = revealHeading(content.current);
-      return () => motion?.cancel();
-    }
+    resetPageScroll(content.current);
+    // pri prepinani zalozek zustava klavesnice na ovladaci
+    const focused = document.activeElement;
+    if (
+      !focused?.closest(
+        ".module-topbar, .mobile-shell-navigation, .app-sidebar, dialog[open], [popover]",
+      )
+    )
+      content.current?.focus({ preventScroll: true });
   }, [contentKey]);
-  const topbar = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const header = topbar.current;
     const main = header?.closest<HTMLElement>(".app-main");
     if (!header || !main) return;
-    const measure = () =>
-      main.style.setProperty(
-        "--module-topbar-height",
-        `${header.getBoundingClientRect().height}px`,
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
+    const mobile = main.parentElement?.querySelector(".mobile-shell-header");
+    const stopHeader = observeBarHeight(main, header, "--module-bar-height");
+    const stopMobile = mobile && observeBarHeight(main, mobile, "--mobile-bar-height");
     return () => {
-      observer.disconnect();
-      main.style.removeProperty("--module-topbar-height");
+      stopHeader();
+      stopMobile?.();
     };
   }, []);
   const [registeredNavigation, setRegisteredNavigation] = useState<Record<string, ReactNode>>({});
@@ -115,11 +118,13 @@ export function ModuleLayout({
   return (
     <div className="module-layout" data-layout={variant}>
       <header ref={topbar} className="module-topbar">
-        <CommandNavigation.Provider value>
-          {navigations.map(({ id, content }) => (
-            <Fragment key={id}>{content}</Fragment>
-          ))}
-        </CommandNavigation.Provider>
+        <SingleModuleNavigation.Provider value={navigations.length === 1}>
+          <CommandNavigation.Provider value>
+            {navigations.map(({ id, content }) => (
+              <Fragment key={id}>{content}</Fragment>
+            ))}
+          </CommandNavigation.Provider>
+        </SingleModuleNavigation.Provider>
       </header>
       <Page
         ref={content}
@@ -127,7 +132,12 @@ export function ModuleLayout({
         className={cn("module-layout-content", className)}
       >
         {showTitle ? (
-          <PageHeader title={title} showBreadcrumbs={false} actions={actions} />
+          <PageHeader
+            title={title}
+            description={description}
+            showBreadcrumbs={false}
+            actions={actions}
+          />
         ) : (
           <h1 className="sr-only">{title}</h1>
         )}
@@ -140,6 +150,7 @@ export function ModuleLayout({
   );
 }
 
+// pro hlavni nazev stranky, podrazene nadpisy patri do PanelHeader.
 export function PageHeader({
   title,
   description,
@@ -157,6 +168,7 @@ export function PageHeader({
 }) {
   return (
     <PanelHeader
+      variant="page"
       title={title}
       description={description}
       level={level}
@@ -166,6 +178,7 @@ export function PageHeader({
   );
 }
 
+// pro tematicky celek stranky, pro samotne odsazeni nevytvarej novou sekci.
 export function Section({
   title,
   description,

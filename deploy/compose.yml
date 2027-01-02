@@ -1,6 +1,7 @@
-# Školní instalace používá hotové obrazy. Přístup zvenčí vede přes Caddy.
+# konfiguraci skoly dodava config.env, vybrane obrazy a runtime urcuje images.env
 name: ${BOD_PROJECT:?Run bod install first}
 
+# stejne limity pro vsechny sluzby, aby logy nezaplnily disk se zalohami
 x-logging: &default-logging
   driver: json-file
   options:
@@ -8,6 +9,7 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
+  # jediny vstup zvenku obsluhuje web a predava pozadavky na API
   caddy:
     image: ${CADDY_IMAGE:?Missing CADDY_IMAGE}
     restart: unless-stopped
@@ -30,15 +32,26 @@ services:
     logging: *default-logging
     networks: [edge]
 
+  # databaze a Redis jsou dostupne jen uvnitr site data
   db:
     image: ${POSTGRES_IMAGE:?Missing POSTGRES_IMAGE}
+    # PostgreSQL může do ERROR zahrnout přímo vstupní hodnotu i bez parametrů.
+    # Běžné chyby dotazů hlásí API bez obsahu. Ponecháme fatální chyby serveru.
+    command:
+      - postgres
+      - -c
+      - log_min_messages=fatal
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_parameter_max_length_on_error=0
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Missing POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Missing POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Missing POSTGRES_DB}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -61,39 +74,92 @@ services:
     logging: *default-logging
     networks: [data]
 
+  # pouze API komunikuje s clamd, oddelena sit umoznuje aktualizaci signatur
+  clamav:
+    image: ${CLAMAV_IMAGE:?Missing CLAMAV_IMAGE}
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+      FRESHCLAM_CONF_CompressLocalDatabase: "yes"
+    volumes:
+      - clamav-data:/var/lib/clamav
+    logging: *default-logging
+    networks: [scanner]
+
+  # API propojuje site aplikace, databaze a kontroly priloh
   api:
     image: ${API_IMAGE:?Missing API_IMAGE in images.env}
     restart: unless-stopped
     read_only: true
+    init: true
+    stop_grace_period: 30s
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     tmpfs: [/tmp]
-    command: ["python", "-m", "uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+    command:
+      - python
+      - -m
+      - uvicorn
+      - server.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --no-access-log
+      - --proxy-headers
+      - --forwarded-allow-ips=*
     environment:
       DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL using db:5432}
       REDIS_URL: redis://redis:6379/0
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Set ALLOWED_ORIGINS to the public HTTPS origin}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?Missing identity encryption key}
+      AUDIT_RECEIPTS_DIRECTORY: /run/bod-audit
+      AUDIT_RECEIPTS_FILE:
+      COMMUNITY_VIEW_FILE:
+      COMMUNITY_VISIBILITY_FILE:
+      COMMUNITY_WORKER_DIRECTORY:
       REQUIRE_PRIVILEGED_MFA: ${REQUIRE_PRIVILEGED_MFA:-false}
+
+      # skolni instalace muze bezet i bez odesilani upozorneni
       PUSH_ENABLED: ${PUSH_ENABLED:-false}
       PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
       PUSH_VAPID_SUBJECT: ${PUSH_VAPID_SUBJECT:-}
       PUSH_ALLOWED_HOSTS: '${PUSH_ALLOWED_HOSTS:-["fcm.googleapis.com","updates.push.services.mozilla.com","web.push.apple.com"]}'
+
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SENDER: ${SMTP_SENDER:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+
+      # bez hodnoty v config.env pouzije server vlastni vychozi limity
+      SESSION_IDLE_DAYS:
+      SESSION_REFRESH_THRESHOLD_DAYS:
+      SESSION_ACTIVITY_INTERVAL_SECONDS:
+      LOGIN_MAX_FAILURES:
+      LOGIN_IP_MAX_FAILURES:
+      LOGIN_LOCK_MINUTES:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      DEBUG: "false"
       MEDIA_ROOT: /var/lib/bod/media
+      CLAMAV_HOST: clamav
       BOD_MODULES_FILE: /extensions/modules.json
       PYTHONPATH: /extensions/python
     volumes:
       - school-media:/var/lib/bod/media
+      # Keep the operator's current register outside restored media and config.
+      - ./audit-register:/run/bod-audit:ro
       - ${BOD_RUNTIME:?Missing BOD_RUNTIME}:/extensions:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
       interval: 10s
       timeout: 5s
       retries: 6
@@ -103,15 +169,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      clamav:
+        condition: service_started
     logging: *default-logging
-    networks: [edge, data]
+    networks: [edge, data, scanner]
 
 networks:
+  scanner:
   edge:
   data:
     internal: true
 
 volumes:
+  clamav-data:
   school-media:
   postgres-data:
   caddy-data:

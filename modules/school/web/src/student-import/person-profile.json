@@ -1,0 +1,7 @@
+{
+  "id": "school-person-csv",
+  "revision": 1,
+  "dependencies": ["school"],
+  "permissions": ["school.manage", "people.manage"],
+  "columns": ["external_id", "first_name", "last_name", "role"]
+}

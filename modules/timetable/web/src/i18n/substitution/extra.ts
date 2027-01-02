@@ -1,6 +1,7 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "extra.titleHint": "Hodiny mimo běžný rozvrh a stav jejich schválení.",
   "extra.title": "Mimořádná výuka",
   "extra.create": "Navrhnout mimořádnou výuku",
   "extra.approvalHint":
@@ -33,6 +34,10 @@ export const cs = {
   "extra.decisionNote": "Zdůvodnění rozhodnutí",
   "extra.checks": "Kontrola výuky",
   "extra.history": "Historie rozhodnutí",
+  "extra.history.publish": "Výuka schválena",
+  "extra.history.reject": "Návrh zamítnut",
+  "extra.history.withdraw": "Návrh stažen",
+  "extra.history.cancel": "Výuka zrušena",
   "extra.confirm": "Potvrdit rozhodnutí",
   "extra.confirmHint": "Zvolené rozhodnutí: {{action}}. Potvrďte ho tlačítkem dole.",
   "extra.empty": "Žádné návrhy mimořádné výuky",
@@ -43,6 +48,7 @@ export const cs = {
 } as const;
 
 export const en = {
+  "extra.titleHint": "Lessons outside the regular timetable and their approval status.",
   "extra.title": "Extra teaching",
   "extra.create": "Propose extra teaching",
   "extra.approvalHint":
@@ -75,6 +81,10 @@ export const en = {
   "extra.decisionNote": "Decision reason",
   "extra.checks": "Teaching checks",
   "extra.history": "Decision history",
+  "extra.history.publish": "Teaching approved",
+  "extra.history.reject": "Proposal rejected",
+  "extra.history.withdraw": "Proposal withdrawn",
+  "extra.history.cancel": "Teaching cancelled",
   "extra.confirm": "Confirm decision",
   "extra.confirmHint": "Selected decision: {{action}}. Confirm it below.",
   "extra.empty": "No extra teaching proposals",

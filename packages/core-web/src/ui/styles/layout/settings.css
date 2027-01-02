@@ -1,0 +1,231 @@
+@layer components {
+  .ui-settings-browser {
+    container: settings-browser / inline-size;
+  }
+
+  .ui-settings-navigation {
+    align-content: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    background-color: var(--surface-elevated);
+    box-shadow: var(--surface-outline);
+    border-radius: calc(var(--radius-control) + var(--sidebar-inset));
+  }
+
+  /* Odsazení patří jen posuvné vrstvě, obrys zůstává na panelu. */
+  .ui-settings-navigation > .ui-pane-scroll {
+    padding: var(--sidebar-inset);
+    gap: var(--nav-gap);
+  }
+
+  .ui-settings-navigation > .ui-pane-scroll > .ui-choice-group[data-layout="list"] {
+    --choice-surface: transparent;
+    --selection-background: var(--surface-navigation-active);
+    --selection-border: var(--surface-navigation-edge);
+    gap: var(--nav-gap);
+  }
+
+  .ui-settings-navigation .ui-choice-group[data-layout="list"] .ui-choice > span,
+  .ui-settings-navigation .responsive-navigation-links .nav-link {
+    padding: var(--control-padding-y) var(--sidebar-icon-padding);
+    gap: var(--sidebar-icon-padding);
+    font-size: var(--bod-type-navigation);
+    font-weight: var(--bod-type-medium);
+    line-height: var(--leading-control);
+    color: var(--color-text-primary);
+  }
+
+  .ui-settings-navigation :is(.ui-choice > span, .nav-link) > svg {
+    color: var(--color-text-secondary);
+  }
+
+  .ui-settings-navigation > .ui-pane-scroll > .ui-skeleton {
+    width: 100%;
+  }
+
+  .ui-settings-navigation .nav-link[aria-current="page"] {
+    --selection-background: var(--surface-navigation-active);
+    --selection-border: var(--surface-navigation-edge);
+  }
+
+  .ui-settings-navigation .nav-link[aria-current="page"] > svg,
+  .ui-settings-navigation .ui-choice:has(:checked) > span > svg {
+    color: var(--color-brand-accessible);
+  }
+
+  .ui-settings-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--content-gap);
+    align-items: start;
+  }
+
+  .ui-settings-content {
+    container: settings-column / inline-size;
+    min-width: 0;
+  }
+
+  /* uvnitr pracovni plochy uz ma popis oddilu vlastni radek */
+  .ui-settings-content .ui-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-settings-content .section-header {
+    padding-block-start: 0;
+  }
+
+  .ui-settings-footer .page-actions {
+    justify-content: flex-end;
+  }
+
+  @container settings-browser (width < 44rem) {
+    .ui-settings-heading,
+    .ui-settings-navigation > .ui-pane-scroll > .ui-choice-group,
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-links {
+      display: none;
+    }
+
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-toggle[data-size] {
+      display: flex;
+      width: 100%;
+    }
+
+    .ui-settings-footer .ui-button {
+      width: 100%;
+    }
+  }
+
+  @container settings-browser (width >= 44rem) {
+    .ui-settings-split:has(> .ui-settings-navigation) {
+      grid-template-columns: var(--sidebar-panel-width) minmax(0, 1fr);
+      gap: var(--content-gap);
+    }
+
+    .ui-settings-navigation > .ui-pane-scroll > .ui-field:has(.ui-select-control),
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-toggle[data-size] {
+      display: none;
+    }
+
+    .ui-settings-navigation .responsive-navigation > .responsive-navigation-links {
+      display: block;
+    }
+
+    .ui-settings-navigation .responsive-navigation-links .nav-list {
+      flex-direction: column;
+      align-items: stretch;
+      overflow: visible;
+    }
+
+    .ui-settings-navigation .responsive-navigation-links .nav-link {
+      justify-content: flex-start;
+      overflow-wrap: anywhere;
+    }
+
+    @media (min-height: 36rem) {
+      .ui-settings-navigation {
+        --settings-top: calc(var(--module-topbar-height, 0px) + var(--content-gap));
+        position: sticky;
+        inset-block-start: var(--settings-top);
+        max-block-size: calc(
+          100dvh -
+          var(--settings-top) -
+          var(--bod-safe-bottom) -
+          var(--content-gap)
+        );
+
+        & > .ui-pane-scroll {
+          overflow: auto;
+        }
+      }
+    }
+  }
+
+  .ui-setting-list {
+    container: settings / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--content-gap);
+    min-width: 0;
+  }
+
+  .ui-setting-list > * {
+    min-width: 0;
+  }
+
+  .ui-setting-row {
+    display: grid;
+    grid-template-columns: var(--setting-columns, minmax(0, 1fr));
+    gap: var(--related-gap) var(--section-gap);
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-setting-row > * {
+    min-inline-size: 0;
+  }
+
+  .ui-setting-row > div:first-child:has(> p) {
+    display: grid;
+    gap: var(--bod-space-1);
+  }
+
+  @container settings (width < 30rem) {
+    .ui-setting-row .ui-choice-group[data-layout="grid"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container settings (width < 15rem) {
+    .ui-setting-row .ui-choice-group[data-layout="grid"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @container settings (width < 24rem) {
+    .ui-setting-row .ui-cursor-sample {
+      display: none;
+    }
+  }
+
+  .ui-setting-row > :first-child > p:first-child {
+    font-size: var(--bod-type-control);
+    font-weight: var(--bod-type-semibold);
+    line-height: var(--leading-control);
+    letter-spacing: var(--tracking-label);
+  }
+
+  .ui-setting-row .field-description {
+    margin-block-start: var(--bod-space-1);
+    max-inline-size: 52ch;
+  }
+
+  /* samostatny pas voleb ma vlastni obal, popisek zadny */
+  .ui-settings-groups
+  .ui-setting-list:has(
+    > .ui-setting-row:last-child > .ui-stack > .ui-choice-group[data-segmented]:last-child
+  ) {
+    border-end-end-radius: var(--radius-context-group);
+    border-end-start-radius: var(--setting-start, var(--radius-context-group));
+  }
+
+  @container settings-column (width >= 44rem) {
+    .ui-settings-groups .ui-setting-list {
+      --setting-start: var(--radius-context);
+
+      &:has(
+          > .ui-setting-row:first-child > .ui-stack > .ui-choice-group[data-segmented]:first-child
+        ) {
+        border-start-end-radius: var(--radius-context-group);
+      }
+
+      --setting-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+  }
+
+  @container settings (width >= 38rem) {
+    .ui-setting-row:not(.ui-settings-groups *) {
+      --setting-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+  }
+}

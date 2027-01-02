@@ -18,10 +18,12 @@ import {
   readRolesApiV1SchoolPeoplePersonIdRolesGet,
   searchPeopleApiV1SchoolPeopleGet,
 } from "@bod/api-client/sdk.gen";
+import { zSearchPeopleApiV1SchoolPeopleGetQuery as searchPeopleQuery } from "@bod/api-client/zod.gen";
 import {
   apiClient,
   apiData,
   collectPages,
+  maxPageSize,
   recentListOptions,
   useDomainCommand,
   workspaceKey,
@@ -32,12 +34,14 @@ const people = "/api/v1/people";
 const school = "/api/v1/school/people";
 type Filters = NonNullable<SearchPeopleApiV1SchoolPeopleGetData["query"]>;
 type Purpose = NonNullable<Filters["purpose"]>;
+
 async function listDirectory(query: Filters, signal: AbortSignal) {
   const result = await searchPeopleApiV1SchoolPeopleGet({ client: apiClient, signal, query });
   const items = apiData(result);
   const count = result.response?.headers.get("X-Total-Count");
   return { items, total: count == null ? undefined : Number(count) };
 }
+
 export const peopleQueries = {
   list: (
     q: string,
@@ -60,7 +64,7 @@ export const peopleQueries = {
           async (offset, limit) =>
             (await listDirectory({ ...filters, offset, limit }, signal)).items,
           signal,
-          { pageSize: 100 },
+          { pageSize: maxPageSize(searchPeopleQuery) },
         ),
     }),
   context: (id: string) =>
@@ -134,6 +138,7 @@ export const peopleQueries = {
         ),
     }),
 };
+
 export function usePeopleActions() {
   const command = useDomainCommand(workspaceKey[0] ?? "module-records");
   return {

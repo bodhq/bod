@@ -37,7 +37,11 @@ export async function getAttendanceView(
       }
   }
   return records
-    .filter((record) => entries.get(record.classbook_entry_id)?.status === "signed")
+    .filter(
+      (record) =>
+        record.student_id === student &&
+        entries.get(record.classbook_entry_id)?.status === "signed",
+    )
     .map((record) => {
       const lesson = entries.get(record.classbook_entry_id);
       const state =

@@ -1,6 +1,6 @@
 import { myChildrenApiV1ClassbookMyChildrenGet } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, workspaceKey } from "@bod/core";
-import { useChildren } from "@bod/school";
+import { apiClient, apiData, useQueryValue, workspaceKey } from "@bod/core";
+import { resolveChild, useChildren } from "@bod/school";
 import { queryOptions } from "@tanstack/react-query";
 
 export function useClassbookChildren() {
@@ -12,4 +12,18 @@ export function useClassbookChildren() {
         apiData(await myChildrenApiV1ClassbookMyChildrenGet({ client: apiClient, signal })),
     }),
   });
+}
+
+export function useClassbookStudent(all = false) {
+  const { parent, children, available } = useClassbookChildren();
+  const [requested, select] = useQueryValue("student");
+  const child = parent && (requested || !all) ? resolveChild(available, requested) : undefined;
+  return {
+    parent,
+    children,
+    available,
+    child,
+    requested,
+    setStudent: (id: string) => select(id, { request: "", absenceDay: "" }),
+  };
 }

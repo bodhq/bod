@@ -16,6 +16,7 @@ const edge = (from: string, to: string, cost: string, modelId = "school"): RoomC
   to_room_id: to,
   relative_cost: cost,
 });
+
 const rooms = ["a", "b", "c"].map((id) => ({
   id,
   code: id,

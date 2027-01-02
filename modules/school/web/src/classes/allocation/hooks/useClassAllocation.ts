@@ -6,12 +6,14 @@ import type {
   PlannedStudent,
 } from "@bod/api-client";
 
+import { zClassAllocationInput } from "@bod/api-client/zod.gen";
 import { searchText, useAuthStore, useRecordScope, useTranslation } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { useUnassignedStudents } from "../../../groups/hooks/useUnassignedStudents";
 import { previewAllocation, useAllocationCommand } from "../api";
+import { limits, matchesAllocation, matchesCreatedClasses } from "../contract";
 
 const newClass = (): PlannedClass => ({
   key: crypto.randomUUID(),
@@ -20,6 +22,7 @@ const newClass = (): PlannedClass => ({
   grade_level: 1,
   class_teacher_id: null,
 });
+
 export function useClassAllocation() {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
@@ -48,18 +51,9 @@ export function useClassAllocation() {
     !!date &&
     date >= (scope?.interval.start ?? "") &&
     date < (scope?.interval.end ?? "") &&
-    classes.length > 0 &&
-    classes.length <= 100 &&
-    classes.every(
-      (row) =>
-        row.name.trim() &&
-        row.name.trim().length <= 30 &&
-        Number.isInteger(row.capacity) &&
-        row.capacity >= 1 &&
-        row.capacity <= 10000 &&
-        (row.grade_level == null ||
-          (Number.isInteger(row.grade_level) && row.grade_level >= 1 && row.grade_level <= 13)),
-    ) &&
+    zClassAllocationInput.shape.classes.safeParse(
+      classes.map((row) => ({ ...row, name: row.name.trim() })),
+    ).success &&
     new Set(classes.map((row) => row.name.trim())).size === classes.length;
   const checkSession = () => {
     if (session !== useAuthStore.getState().sessionVersion)
@@ -77,6 +71,7 @@ export function useClassAllocation() {
       };
       const data = await previewAllocation(request);
       checkSession();
+      if (!matchesAllocation(request, data)) throw new Error(t("allocation.stale"));
       return { request, data };
     },
     onSuccess: (value) => {
@@ -96,6 +91,7 @@ export function useClassAllocation() {
         expected_revision: snapshot.data.preview_revision,
       });
       checkSession();
+      if (!matchesCreatedClasses(snapshot.data, saved)) throw new Error(t("allocation.stale"));
       return saved;
     },
     onSuccess: setResult,
@@ -113,7 +109,7 @@ export function useClassAllocation() {
   const select = (id: string, selected: boolean) =>
     setStudents((rows) =>
       selected
-        ? rows.some((row) => row.student_id === id) || rows.length >= 500
+        ? rows.some((row) => row.student_id === id) || rows.length >= limits.students
           ? rows
           : [...rows, { student_id: id, allowed_class_keys: null, selected_class_key: null }]
         : rows.filter((row) => row.student_id !== id),
@@ -153,4 +149,5 @@ export function useClassAllocation() {
     pending: prepare.isPending || confirm.isPending,
   };
 }
+
 export type AllocationModel = ReturnType<typeof useClassAllocation>;

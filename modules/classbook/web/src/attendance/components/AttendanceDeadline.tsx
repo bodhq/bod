@@ -1,6 +1,6 @@
 import type { AttendanceReviewRead, OwnAttendanceRead } from "@bod/api-client";
 
-import { DateText, DetailList, useTranslation, ValueGroup, ValueText } from "@bod/core";
+import { Badge, DateText, DetailList, Stack, useTranslation, ValueGroup } from "@bod/core";
 
 type DeadlineRecord = Pick<
   OwnAttendanceRead,
@@ -14,7 +14,14 @@ type DeadlineRecord = Pick<
     Pick<AttendanceReviewRead, "reminder_at" | "reminder_due" | "escalation_at" | "escalation_due">
   >;
 
-export function AttendanceDeadline({ record }: { record: DeadlineRecord }) {
+// pro termin souvisejici s dochazkou, pravidla zobraz samostatne.
+export function AttendanceDeadline({
+  record,
+  showSignals = true,
+}: {
+  record: DeadlineRecord;
+  showSignals?: boolean;
+}) {
   const { t } = useTranslation("classbook");
   const values = [
     { key: "deadline", label: t("deadline.at"), value: record.deadline_at },
@@ -23,25 +30,20 @@ export function AttendanceDeadline({ record }: { record: DeadlineRecord }) {
     { key: "escalation", label: t("deadline.escalation"), value: record.escalation_at },
   ].filter((row) => !!row.value);
   return (
-    <div className="ui-stack">
+    <Stack>
       {!record.deadline_at && <p>{t("deadline.noRule")}</p>}
       <DetailList
-        layout="columns"
+        layout="summary"
         items={values.map((row) => ({
           ...row,
           value: <DateText value={row.value ?? ""} includeTime />,
         }))}
       />
-      <ValueGroup>
-        {record.deadline_passed && <ValueText tone="warning">{t("deadline.overdue")}</ValueText>}
-        {record.submitted_after_deadline === true && (
-          <ValueText tone="warning">{t("deadline.late_submission")}</ValueText>
-        )}
-        {record.reminder_due && <ValueText tone="warning">{t("deadline.reminder_due")}</ValueText>}
-        {record.escalation_due && (
-          <ValueText tone="danger">{t("deadline.escalation_due")}</ValueText>
-        )}
-      </ValueGroup>
+      {showSignals && (
+        <ValueGroup>
+          <DeadlineSignals record={record} />
+        </ValueGroup>
+      )}
       {record.submission_time_source && (
         <p>
           {t(
@@ -51,6 +53,35 @@ export function AttendanceDeadline({ record }: { record: DeadlineRecord }) {
           )}
         </p>
       )}
-    </div>
+    </Stack>
+  );
+}
+
+// pro upozorneni k terminum, zachovej textovy vyznam vedle barvy.
+export function DeadlineSignals({ record }: { record: DeadlineRecord }) {
+  const { t } = useTranslation("classbook");
+  return (
+    <>
+      {record.deadline_passed && (
+        <Badge kind="status" tone="warning">
+          {t("deadline.overdue")}
+        </Badge>
+      )}
+      {record.submitted_after_deadline && (
+        <Badge kind="status" tone="warning">
+          {t("deadline.late_submission")}
+        </Badge>
+      )}
+      {record.reminder_due && (
+        <Badge kind="status" tone="warning">
+          {t("deadline.reminder_due")}
+        </Badge>
+      )}
+      {record.escalation_due && (
+        <Badge kind="status" tone="danger">
+          {t("deadline.escalation_due")}
+        </Badge>
+      )}
+    </>
   );
 }

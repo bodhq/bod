@@ -22,6 +22,7 @@ from sqlmodel import Field, SQLModel
 
 class RegistryStudent(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "registry_students"
+    audit_fields: ClassVar[frozenset[str]] = frozenset({"person_id", "linked_user_id"})
     __table_args__ = (
         ForeignKeyConstraint(["person_id"], ["persons.id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -99,6 +100,9 @@ class RegistryObligation(SQLModel, table=True):
 
 class RegistryStudyEvent(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "registry_study_events"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"institution_id", "event_type", "effective_on", "corrects_event_id"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(["student_id"], ["registry_students.id"]),
         ForeignKeyConstraint(["institution_id"], ["registry_institutions.id"]),
@@ -152,6 +156,16 @@ class RegistryCodeListVersion(SQLModel, table=True):
 
 class RegistryCollectionPreparation(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "registry_collection_preparations"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {
+            "institution_id",
+            "collection_code",
+            "reference_date",
+            "profile_id",
+            "school_part",
+            "code_list_version_ids",
+        }
+    )
     __table_args__ = (
         ForeignKeyConstraint(["institution_id"], ["registry_institutions.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -221,6 +235,9 @@ class RegistryDocumentApproval(SQLModel, table=True):
 
 class RegistryExternalTestResult(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "registry_external_test_results"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"collection_id", "file_sha256", "reported_outcome", "tested_at"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(
             ["collection_id"], ["registry_collection_preparations.id"]
@@ -233,6 +250,8 @@ class RegistryExternalTestResult(SQLModel, table=True):
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     collection_id: UUID
+    collection_revision: str | None = Field(default=None, max_length=64)
+    snapshot_revision: str | None = Field(default=None, max_length=64)
     file_sha256: str = Field(max_length=64)
     reported_outcome: str
     evidence_reference: str = Field(max_length=1000)
@@ -411,6 +430,9 @@ class RegistryProfileConfirmation(SQLModel, table=True):
     profile_revision: str
     role: str
     primary_file_only_applicable: bool | None = None
+    supplementary_files: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSONB(none_as_null=True), nullable=True)
+    )
     evidence_reference: str
     confirmed_by: UUID
     confirmed_at: datetime = Field(

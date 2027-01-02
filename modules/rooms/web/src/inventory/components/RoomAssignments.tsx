@@ -12,6 +12,7 @@ import {
   localInstant,
   Panel,
   PanelHeader,
+  PanelToolbar,
   patchRow,
   RecordDialog,
   RowActions,
@@ -79,6 +80,7 @@ export function RoomAssignments({ room, groups = false }: { room: Row; groups?: 
       description: t("campus.remove", { name: label(row) }),
       confirmLabel: remove,
       destructive: true,
+      feedback: "removed",
       onConfirm: async () => {
         await removeRecord(resource, row);
       },
@@ -132,12 +134,12 @@ export function RoomAssignments({ room, groups = false }: { room: Row; groups?: 
   };
   const searchLabel = t(groups ? "check.search" : "check.searchBlock");
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         icon={groups ? <Users aria-hidden="true" /> : <CalendarOff aria-hidden="true" />}
         title={t(groups ? "detail.groups" : "check.blocks")}
-        actions={entries.length ? add : undefined}
       />
+      <PanelToolbar>{entries.length ? add : undefined}</PanelToolbar>
       {query.isLoading ? (
         <LoadingState />
       ) : query.isError ? (

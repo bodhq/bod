@@ -284,7 +284,7 @@ def available_resources(
             available, verified, reasons = availability_details(
                 current.repo, resource, starts_at, ends_at, inputs=inputs
             )
-            if available >= quantity:
+            if verified and available >= quantity:
                 result.append(
                     AvailableResource(
                         id=resource["id"],
@@ -360,7 +360,7 @@ def resource_availability(
             ends_at=ends_at,
             requested_quantity=quantity,
             available_quantity=available,
-            available=quantity <= available,
+            available=verified and quantity <= available,
             verified=verified,
             reasons=reasons,
         )

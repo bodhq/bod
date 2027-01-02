@@ -1,3 +1,4 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import type { RecordSourceChoiceProps, RecordSourceOption } from "./RecordShareButton";
 
 import { Check } from "lucide-react";
@@ -5,14 +6,34 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { EmptyState } from "../../ui/feedback/EmptyState";
+import { ErrorState } from "../../ui/feedback/ErrorState";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { SelectionButton } from "../../ui/forms/SelectionButton";
-import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { Stack } from "../../ui/layout/Flow";
+import { SelectionList } from "../../ui/layout/SelectionList";
+import { LoadMore } from "../../ui/navigation/LoadMore";
+import { useScrollEdges } from "../../ui/navigation/scroll-edges";
 import { searchText } from "../../ui/search";
 
 const chunk = 40;
 
+type SourceOptions<T extends RecordSourceOption> = RecordSourceChoiceProps & {
+  options: readonly T[];
+  renderOption?: (option: T) => ReactNode;
+};
+
+// pro volbu zdroje zaznamu, pro jednotlivou polozku pouzij RecordPicker.
 export function RecordSourceSelect<T extends RecordSourceOption>({
+  query,
+  ...props
+}: SourceOptions<T> & { query?: Pick<UseQueryResult, "isPending" | "error" | "refetch"> }) {
+  if (query?.isPending) return <LoadingState />;
+  if (query?.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  return <SourceOptionsList {...props} />;
+}
+
+function SourceOptionsList<T extends RecordSourceOption>({
   sourceIds,
   label,
   value,
@@ -20,10 +41,11 @@ export function RecordSourceSelect<T extends RecordSourceOption>({
   onChange,
   options,
   renderOption,
-}: RecordSourceChoiceProps & { options: readonly T[]; renderOption?: (option: T) => ReactNode }) {
+}: SourceOptions<T>) {
   const { t } = useTranslation();
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const listEdges = useScrollEdges(list);
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(chunk);
   const allowed = new Set(sourceIds);
@@ -41,7 +63,7 @@ export function RecordSourceSelect<T extends RecordSourceOption>({
   }, [valid, onChange]);
   if (!rows.length) return <EmptyState title={t("select.empty")} />;
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact" className="ui-record-source">
       {rows.length > 1 && (
         <Input
           ref={search}
@@ -68,11 +90,7 @@ export function RecordSourceSelect<T extends RecordSourceOption>({
         />
       )}
       {matches.length ? (
-        <ul
-          ref={list}
-          className="ui-plain-list ui-selection-list ui-record-options"
-          aria-label={label}
-        >
+        <SelectionList ref={listEdges} className="ui-record-options" aria-label={label}>
           {matches.slice(0, limit).map((row) => {
             const selected = row.sourceId === value;
             return (
@@ -118,19 +136,17 @@ export function RecordSourceSelect<T extends RecordSourceOption>({
           })}
           {matches.length > limit && (
             <li>
-              <NavigationButton
-                aria-label={t("records.more")}
-                size="default"
-                onClick={() => setLimit(limit + chunk)}
-              >
-                {t("records.more")}
-              </NavigationButton>
+              <LoadMore
+                loaded={limit}
+                hasMore={matches.length > limit}
+                onLoad={() => setLimit(limit + chunk)}
+              />
             </li>
           )}
-        </ul>
+        </SelectionList>
       ) : (
         <EmptyState title={t("select.empty")} />
       )}
-    </div>
+    </Stack>
   );
 }

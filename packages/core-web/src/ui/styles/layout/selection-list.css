@@ -1,0 +1,91 @@
+@layer components {
+  .ui-inline-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--bod-space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .ui-plain-list.ui-picker-grid {
+    display: grid;
+    grid-auto-rows: 1fr;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, var(--picker-option-min, 14rem)), 1fr)
+      );
+    gap: var(--track-inset);
+  }
+
+  .ui-selection-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: var(--track-inset);
+  }
+
+  .ui-plain-list.ui-selection-list {
+    min-inline-size: 0;
+    scroll-padding-block: var(--related-gap);
+  }
+
+  .ui-plain-list.ui-selection-list:has(> li > .ui-selection:only-child):not(
+    :has(> li > :not(.ui-selection))
+  ) {
+    grid-auto-rows: 1fr;
+  }
+
+  .ui-plain-list.ui-picker-grid > li > .checkbox-field:only-child,
+  .ui-plain-list > li > .ui-selection:only-child {
+    block-size: 100%;
+  }
+
+  .ui-selection-list > li > .ui-selection[data-variant="list"] {
+    --choice-padding: var(--control-gap) var(--choice-inset);
+  }
+
+  .ui-selection-list > li > .ui-selection:focus-visible > span {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .ui-plain-list.ui-record-options {
+    max-block-size: min(20rem, 36dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--track-inset);
+  }
+
+  /* V samostatném výběru se posouvají jen výsledky. Hledání zůstává na místě. */
+  .app-dialog:not([data-scroll-all]) > .dialog-content:has(> .ui-record-source:only-child) {
+    display: flex;
+    flex-direction: column;
+
+    & > .ui-record-source,
+    & > .ui-record-source > .ui-record-options {
+      min-block-size: 0;
+    }
+  }
+
+  .app-dialog[data-scroll-all] .ui-record-source > .ui-record-options {
+    overscroll-behavior: auto;
+  }
+
+  .ui-record-options .ui-selection[data-variant="row"] {
+    --choice-padding: var(--control-gap) var(--control-padding-x);
+  }
+
+  .ui-record-options :where(.ui-stack) {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  .ui-record-options small {
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    font-weight: normal;
+  }
+}

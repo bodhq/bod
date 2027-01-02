@@ -35,7 +35,7 @@ export const cs = {
     "Zařazení je uložené. Zkontrolujte členství ve skupinách a návaznou výuku.",
   "enrollment.finish": "Hotovo",
   "enrollment.invalidSelection":
-    "Vyberte 1 až 500 žáků, dostupnou cílovou třídu a den uvnitř školního roku.",
+    "Vyberte 1 až {{limit}} žáků, dostupnou cílovou třídu a den uvnitř školního roku.",
   "enrollment.uncertain":
     "Potvrzení se nepodařilo ověřit. Opakování použije stejný příkaz, aby nevzniklo druhé zařazení. Před ověřením výsledek neměňte.",
   "enrollment.chooseDate": "Vyberte den zařazení.",
@@ -71,7 +71,7 @@ export const cs = {
   "enrollment.conflict.linked_validation_failed":
     "Přesun neprošel kontrolou navázané výuky nebo pravidel školy.",
   "enrollment.clear": "Zrušit výběr žáků",
-  "enrollment.open": "Rozdělit žáky do tříd",
+  "enrollment.open": "Přidat žáky",
   "enrollment.title": "Zařazení žáků do tříd",
   "enrollment.hint":
     "Vyberte cílovou třídu a nezařazené žáky. Zařazení platí pro celý vybraný školní rok. Po dokončení můžete pokračovat další třídou. Zápisy se ukládají jednotlivě.",
@@ -137,7 +137,7 @@ export const en = {
   "enrollment.afterTransfer": "Enrollment is saved. Review group memberships and related teaching.",
   "enrollment.finish": "Done",
   "enrollment.invalidSelection":
-    "Select 1 to 500 students, an available destination class and a date within the school year.",
+    "Select 1 to {{limit}} students, an available destination class and a date within the school year.",
   "enrollment.uncertain":
     "Confirmation could not be verified. Retrying uses the same command to avoid a second enrollment. Do not change the transfer before verifying its result.",
   "enrollment.chooseDate": "Choose the enrollment date.",
@@ -174,7 +174,7 @@ export const en = {
   "enrollment.conflict.linked_validation_failed":
     "The transfer failed linked teaching or school rule validation.",
   "enrollment.clear": "Clear student selection",
-  "enrollment.open": "Assign students to classes",
+  "enrollment.open": "Add students",
   "enrollment.title": "Class enrollment",
   "enrollment.hint":
     "Choose a target class and unassigned students. Enrollment covers the selected school year. Continue with another class after saving. Records are saved individually.",

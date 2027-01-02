@@ -1,28 +1,33 @@
+import { LoadingState } from "../feedback/LoadingState";
 import { Skeleton } from "../feedback/Skeleton";
-import { Page } from "./Page";
+import { ModuleLayout, Page } from "./Page";
 import { Panel, PanelHeader } from "./Panel";
-import { RecordRow } from "./RecordRow";
+
+// pro prvni nacteni seznamu, pri obnove zachovej data.
+export function ListWorkspaceLoading({ title }: { title: string }) {
+  return (
+    <ModuleLayout title={title}>
+      <Panel>
+        <PanelHeader variant="page" description={<Skeleton variant="value" />} title={title} />
+        <LoadingState layout="list" />
+      </Panel>
+    </ModuleLayout>
+  );
+}
 
 // kratky neutralni ram pred nactenim deklarace konkretni stranky
+// pro prvni nacteni cele agendy, pro cast obsahu pouzij Skeleton.
 export function WorkspaceLoading() {
   return (
     <Page>
-      <div className="ui-stack" aria-hidden="true" inert>
-        <Panel>
-          <PanelHeader
-            title={<Skeleton variant="title" />}
-            description={<Skeleton />}
-            actions={<Skeleton variant="control" />}
-          />
-        </Panel>
-        <Panel>
-          <ul>
-            {["first", "second", "third"].map((key) => (
-              <RecordRow key={key} pending />
-            ))}
-          </ul>
-        </Panel>
-      </div>
+      <LoadingState
+        placeholder={
+          <>
+            <Skeleton variant="control" />
+            <Skeleton variant="block" />
+          </>
+        }
+      />
     </Page>
   );
 }

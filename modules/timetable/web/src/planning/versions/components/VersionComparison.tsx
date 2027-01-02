@@ -10,17 +10,21 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
+  Stack,
   useRecordCatalog,
   useTranslation,
   ValueText,
 } from "@bod/core";
 
 import { weekdays } from "../../../grid/names";
+import { periodTime } from "../../../grid/periods";
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
+import { cs as versionsCs } from "../../../i18n/planning/versions";
 import { useRuleSummary } from "../../preferences/components/RuleSummary";
 import { preferenceCodes } from "../../preferences/options";
 import { useSnapshotComparison } from "../hooks/useSnapshotComparison";
@@ -108,119 +112,195 @@ export function VersionComparison({
       return overview.weeks.find((week) => week.id === item)?.code ?? item;
     if (field === "time_slot_id") {
       const slot = overview.slots.find((slot) => slot.id === item);
-      if (slot)
-        return t("placement.slot", {
-          position: slot.position,
-          from: slot.start_time.slice(0, 5),
-          to: slot.end_time.slice(0, 5),
-        });
+      if (slot) return t("daily.slotTime", periodTime(slot));
     }
     return field.endsWith("_id") ? name(item) : item;
   };
   const label = (entity: string, field: string) =>
     resource(entity)?.fields.find((f) => f.name === field)?.label ?? field;
+  const assignmentName = (id?: string) => {
+    const row =
+      id &&
+      (bLabels.assignments.find((row) => row.id === id) ??
+        aLabels.assignments.find((row) => row.id === id));
+    return row
+      ? [row.subject_name, row.group_name, row.teacher_name].filter(Boolean).join(", ")
+      : "";
+  };
+  const entryTime = (row: EntityDifference, side: "before" | "after") => {
+    if (row.entity_type !== "timetable_entries" || !row[side]) return "";
+    const overview = side === "before" ? aLabels : bLabels;
+    const entry = row[side];
+    const week = overview.weeks.find((week) => week.id === entry.cycle_week_id);
+    const day = weekdays()[Number(entry.day_of_week) - 1];
+    const slot = overview.slots.find((slot) => slot.id === entry.time_slot_id);
+    return [
+      week && t("loads.week", { code: week.code }),
+      day,
+      slot && t("daily.slotTime", periodTime(slot)),
+    ]
+      .filter(Boolean)
+      .join(", ");
+  };
   const result = m.comparison.data;
+  const reasons = (result?.comparability_reasons ?? []).map((reason) => {
+    const key = `snapshots.reason.${reason}`;
+    return Object.hasOwn(versionsCs, key)
+      ? t(key as Extract<keyof typeof versionsCs, `snapshots.reason.${string}`>)
+      : t("snapshots.limited");
+  });
   const content = (
-    <div className="ui-stack">
+    <Stack>
       <SnapshotSelection model={m} versionId={versionId} />
       {m.before &&
         m.after &&
         m.before !== m.after &&
         (m.comparison.isPending ? (
-          <LoadingState>{t("compare.loading")}</LoadingState>
+          <LoadingState layout="list">{t("compare.loading")}</LoadingState>
         ) : m.comparison.isError ? (
           <ErrorState error={m.comparison.error} onRetry={m.comparison.refetch} />
         ) : (
           result && (
             <>
               {(!result.scoring_comparable || !result.lineage_complete) && (
-                <p>{t("snapshots.limited")}</p>
+                <div role="status">
+                  {reasons.length ? (
+                    [...new Set(reasons)].map((reason) => <p key={reason}>{reason}</p>)
+                  ) : (
+                    <p>{t("snapshots.limited")}</p>
+                  )}
+                </div>
               )}
-              <PanelHeader
-                title={t("commands.people", {
-                  teachers: result.affected_teacher_count,
-                  students: result.affected_student_count,
-                })}
-                actions={
-                  <Button
-                    variant="secondary"
-                    disabled={!result.differences.length}
-                    onClick={() =>
-                      downloadCsv(
-                        "bod-timetable-comparison.csv",
-                        [
-                          t("compare.record"),
-                          t("compare.type"),
-                          t("snapshots.fields"),
-                          t("compare.before"),
-                          t("compare.after"),
-                        ],
-                        result.differences.flatMap((row) =>
-                          fields(row).map((field) => [
-                            title(row),
-                            t(`compare.${row.kind}`),
-                            label(row.entity_type, field),
-                            value(row, field, "before"),
-                            value(row, field, "after"),
-                          ]),
-                        ),
-                      )
-                    }
-                  >
-                    {t("commands.exportPage")}
-                  </Button>
-                }
+              <PanelHeader title={t("snapshots.people")} />
+              <PanelToolbar>
+                <Button
+                  variant="secondary"
+                  disabled={!result.differences.length}
+                  onClick={() =>
+                    downloadCsv(
+                      "bod-timetable-comparison.csv",
+                      [
+                        t("compare.record"),
+                        t("snapshots.assigned"),
+                        t("snapshots.beforeTime"),
+                        t("snapshots.afterTime"),
+                        t("compare.type"),
+                        t("snapshots.fields"),
+                        t("compare.before"),
+                        t("compare.after"),
+                      ],
+                      result.differences.flatMap((row) =>
+                        fields(row).map((field) => [
+                          title(row),
+                          assignmentName(
+                            String(
+                              row.after?.teaching_assignment_id ??
+                                row.before?.teaching_assignment_id ??
+                                "",
+                            ),
+                          ),
+                          entryTime(row, "before"),
+                          entryTime(row, "after"),
+                          t(`compare.${row.kind}`),
+                          label(row.entity_type, field),
+                          value(row, field, "before"),
+                          value(row, field, "after"),
+                        ]),
+                      ),
+                    )
+                  }
+                >
+                  {t("commands.exportPage")}
+                </Button>
+              </PanelToolbar>
+              <DetailList
+                layout="metrics"
+                items={[
+                  { key: "changes", label: t("review.changes"), value: result.total },
+                  {
+                    key: "teachers",
+                    label: t("analysis.teachers"),
+                    value: result.affected_teacher_count,
+                  },
+                  {
+                    key: "students",
+                    label: t("analysis.students"),
+                    value: result.affected_student_count,
+                  },
+                ]}
               />
               {!result.total ? (
                 <EmptyState title={t("compare.noChanges")} />
               ) : (
-                <ul className="ui-plain-list">
-                  {result.differences.map((row, index) => (
-                    <RecordRow
-                      key={`${row.entity_type}:${row.root_id ?? row.before_id ?? row.after_id ?? index}:${JSON.stringify(row.fields)}`}
-                      title={title(row)}
-                      metadata={
-                        <Badge
-                          kind="status"
-                          tone={
-                            row.kind === "added"
-                              ? "success"
-                              : row.kind === "removed"
-                                ? "warning"
-                                : "info"
-                          }
-                        >
-                          {t(`compare.${row.kind}`)}
-                        </Badge>
-                      }
-                    >
-                      <DetailList
-                        items={fields(row).map((field) => ({
-                          key: field,
-                          label: label(row.entity_type, field),
-                          value:
-                            row.kind === "added"
-                              ? value(row, field, "after")
-                              : row.kind === "removed"
-                                ? value(row, field, "before")
-                                : t("snapshots.value", {
-                                    before: value(row, field, "before"),
-                                    after: value(row, field, "after"),
-                                  }),
-                        }))}
-                      />
-                    </RecordRow>
-                  ))}
-                </ul>
+                <Stack>
+                  {result.differences.length < result.total && (
+                    <p>
+                      {t("compare.pageRange", {
+                        first: 1,
+                        last: result.differences.length,
+                        total: result.total,
+                      })}
+                    </p>
+                  )}
+                  {result.differences.some((row) => row.entity_type === "timetable_entries") && (
+                    <ValueText>{t("snapshots.reference")}</ValueText>
+                  )}
+                  {m.groups.map(({ key, assignmentId, changes }) => {
+                    const groupName =
+                      assignmentName(assignmentId) ||
+                      resource(changes[0]?.entity_type ?? "")?.title ||
+                      t("compare.record");
+                    return (
+                      <details key={key}>
+                        <DisclosureSummary>
+                          {t("compare.group", { name: groupName, count: changes.length })}
+                        </DisclosureSummary>
+                        <ul className="ui-plain-list">
+                          {changes.map((row, index) => (
+                            <RecordRow
+                              key={`${row.entity_type}:${row.root_id ?? row.before_id ?? row.after_id ?? index}:${JSON.stringify(row.fields)}`}
+                              title={entryTime(row, row.before ? "before" : "after") || title(row)}
+                              metadata={
+                                <Badge
+                                  kind="status"
+                                  tone={
+                                    row.kind === "added"
+                                      ? "success"
+                                      : row.kind === "removed"
+                                        ? "warning"
+                                        : "info"
+                                  }
+                                >
+                                  {t(`compare.${row.kind}`)}
+                                </Badge>
+                              }
+                            >
+                              <DetailList
+                                items={fields(row).map((field) => ({
+                                  key: field,
+                                  label: label(row.entity_type, field),
+                                  value:
+                                    row.kind === "added"
+                                      ? value(row, field, "after")
+                                      : row.kind === "removed"
+                                        ? value(row, field, "before")
+                                        : t("snapshots.value", {
+                                            before: value(row, field, "before"),
+                                            after: value(row, field, "after"),
+                                          }),
+                                }))}
+                              />
+                            </RecordRow>
+                          ))}
+                        </ul>
+                      </details>
+                    );
+                  })}
+                </Stack>
               )}
-              <Pagination
-                offset={m.offset}
-                pageSize={20}
-                count={result.differences.length}
-                total={result.total}
-                onChange={m.setOffset}
-                pending={m.comparison.isFetching}
-              />
+              {result.differences.length < result.total && (
+                <LoadMore {...m.comparison.continuation} />
+              )}
               {!!result.total_metric_differences && (
                 <details>
                   <DisclosureSummary>{t("snapshots.metrics")}</DisclosureSummary>
@@ -244,24 +324,19 @@ export function VersionComparison({
                       />
                     ))}
                   </ul>
-                  <Pagination
-                    offset={m.metricOffset}
-                    pageSize={20}
-                    count={result.metric_differences.length}
-                    total={result.total_metric_differences}
-                    onChange={m.setMetricOffset}
-                    pending={m.comparison.isFetching}
-                  />
+                  {result.metric_differences.length < result.total_metric_differences && (
+                    <LoadMore {...m.comparison.continuation} />
+                  )}
                 </details>
               )}
             </>
           )
         ))}
-    </div>
+    </Stack>
   );
   return embedded ? (
-    <Panel className="ui-stack">
-      <PanelHeader title={t("compare.title")} description={t("snapshots.hint")} />
+    <Panel stack>
+      <PanelHeader variant="page" title={t("compare.title")} description={t("snapshots.hint")} />
       {content}
     </Panel>
   ) : (

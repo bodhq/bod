@@ -20,7 +20,20 @@ def issue(admin, username="test.user", roles=None):
         json={"username": username, "role_codes": roles or ["student"]},
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    return activate(admin, response.json())
+
+
+def activate(admin, issued):
+    activation = admin.post(
+        "/api/v1/auth/activation/complete",
+        json={
+            "token": issued["activation_code"],
+            "new_password": "NoveHesloProStudenta2026!",
+        },
+    )
+    assert activation.status_code == 204, activation.text
+    issued["user"] = admin.get("/api/v1/admin/users/" + issued["user"]["id"]).json()
+    return issued
 
 
 def sign_in(client, issued):
@@ -28,11 +41,19 @@ def sign_in(client, issued):
         "/api/v1/auth/login",
         json={
             "username": issued["user"]["username"],
-            "password": issued["temporary_password"],
+            "password": issued.get("temporary_password", "NoveHesloProStudenta2026!"),
         },
     )
     assert response.status_code == 200, response.text
     return response
+
+
+def reset(admin, issued):
+    response = admin.post(
+        "/api/v1/admin/users/" + issued["user"]["id"] + "/reset-password"
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
 
 
 def complete_password(client, issued):
@@ -40,11 +61,10 @@ def complete_password(client, issued):
         "/api/v1/auth/change-password",
         json={
             "current_password": issued["temporary_password"],
-            "new_password": "NoveHesloProStudenta2026!",
+            "new_password": "ZmeneneHesloProStudenta2026!",
         },
     )
     assert response.status_code == 200, response.text
-    return response
 
 
 def create_user(
@@ -97,7 +117,6 @@ def assert_concurrent_admin_deactivation(admin):
     root_id = admin.get("/api/v1/auth/me").json()["id"]
     with TestClient(app, headers=HEADERS) as second:
         sign_in(second, issued)
-        complete_password(second, issued)
 
         def deactivate(pair):
             client, user_id = pair
@@ -110,3 +129,8 @@ def assert_concurrent_admin_deactivation(admin):
                 pool.map(deactivate, [(admin, root_id), (second, issued["user"]["id"])])
             )
         assert sorted(statuses) == [200, 409]
+
+
+def role_revision(client, code):
+    roles = client.get("/api/v1/admin/roles").json()
+    return next(row["revision"] for row in roles if row["code"] == code)

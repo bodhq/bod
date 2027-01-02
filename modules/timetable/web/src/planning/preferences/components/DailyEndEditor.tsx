@@ -3,11 +3,12 @@ import type { Row } from "@bod/core";
 import {
   Checkbox,
   DetailSection,
+  FormGrid,
   Input,
-  RecordRow,
+  SettingsList,
+  SwitchField,
   TimePicker,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 
 import { dailyEndOverrides, dailyEndPriorities, dayName } from "../daily-ends";
@@ -38,37 +39,26 @@ export function DailyEndEditor({
   const defaultEnd = String(parameters.latest_end ?? "15:00").slice(0, 5);
   return (
     <DetailSection title={t("priority.dailyEnds")}>
-      <p>{t("priority.dailyEndsHint")}</p>
-      {priorities && <p>{t("priority.dayImportanceHint")}</p>}
-      <ul className="ui-plain-list">
+      <p className="field-description">{t("priority.dailyEndsHint")}</p>
+      {priorities && <p className="field-description">{t("priority.dayImportanceHint")}</p>}
+      <SettingsList>
         {[1, 2, 3, 4, 5, 6, 7].map((day) => {
           const enabled = Object.hasOwn(overrides, String(day));
           const value = overrides[String(day)];
           const name = dayName(day, i18n.resolvedLanguage);
           return (
-            <RecordRow
-              key={day}
-              title={name}
-              metadata={
-                <ValueText>
-                  {enabled
-                    ? value === null
-                      ? t("priority.noEndPreference")
-                      : value?.slice(0, 5)
-                    : t("priority.inheritedEnd", { time: defaultEnd })}
-                </ValueText>
-              }
-              actions={
-                <Checkbox
-                  label={t("priority.overrideDay", { day: name })}
-                  checked={enabled}
-                  disabled={disabled}
-                  onChange={(event) => update(day, event.target.checked ? defaultEnd : undefined)}
-                />
-              }
-            >
+            <div key={day} className="ui-stack" data-compact="true">
+              <SwitchField
+                label={t("priority.overrideDay", { day: name })}
+                description={
+                  !enabled ? t("priority.inheritedEnd", { time: defaultEnd }) : undefined
+                }
+                checked={enabled}
+                disabled={disabled}
+                onChange={(checked) => update(day, checked ? defaultEnd : undefined)}
+              />
               {(enabled || (priorities && (weights[String(day)] ?? 1) > 1)) && (
-                <div className="ui-form-grid">
+                <FormGrid>
                   {enabled && value !== null && (
                     <TimePicker
                       required
@@ -106,12 +96,12 @@ export function DailyEndEditor({
                       onChange={(event) => update(day, event.target.checked ? null : defaultEnd)}
                     />
                   )}
-                </div>
+                </FormGrid>
               )}
-            </RecordRow>
+            </div>
           );
         })}
-      </ul>
+      </SettingsList>
     </DetailSection>
   );
 }

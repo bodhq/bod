@@ -33,18 +33,20 @@ import type {
 
 import { readContextApiV1ActivitiesVersionsVersionIdContextGet } from "@bod/api-client/sdk.gen";
 import {
+  zLiveCatalogApiV1ActivitiesLiveCatalogGetQuery as liveCatalogQuery,
+  zTeacherCatalogApiV1ActivitiesCatalogGetQuery as teacherCatalogQuery,
+} from "@bod/api-client/zod.gen";
+import {
   apiClient,
   apiNullableData,
   collectPages,
+  maxPageSize,
   recentListOptions,
   request,
-  useAuthStore,
-  useDomainCommand,
-  useTranslation,
+  useCommandSender,
   workspaceKey,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 const scope = "assignment-activities";
 const path = "/api/v1/activities";
@@ -77,7 +79,7 @@ export const activityQueries = {
             query: {
               own_only: String(own),
               include_archived: String(archived),
-              limit: 100,
+              limit: maxPageSize(teacherCatalogQuery),
               ...(status ? { status } : {}),
               ...(cursor ? { cursor } : {}),
             },
@@ -96,7 +98,7 @@ export const activityQueries = {
             query: {
               own_only: String(own),
               include_completed: String(completed),
-              limit: 100,
+              limit: maxPageSize(liveCatalogQuery),
               ...(cursor ? { cursor } : {}),
             },
           }),
@@ -190,9 +192,9 @@ export const activityQueries = {
           signal,
         ),
     }),
-  attempts: (version: string) =>
+  attempts: (version: string, session: number) =>
     queryOptions({
-      queryKey: [scope, "attempts", version],
+      queryKey: [scope, "attempts", version, session],
       gcTime: 0,
       queryFn: ({ signal }) =>
         collectPages(
@@ -230,23 +232,7 @@ export const activityQueries = {
 
 export function useActivityActions() {
   const client = useQueryClient();
-  const command = useDomainCommand(scope);
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async <T>(
-    url: string,
-    body: Record<string, unknown> = {},
-    method: "POST" | "PUT" = "POST",
-  ) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path: `${path}${url}`, method, body });
-    check();
-    return result as T;
-  };
+  const { send } = useCommandSender(scope, path);
   return {
     create: (body: Omit<CreateActivity, "command_id">) => send<ActivityRead>("/versions", body),
     update: (id: string, body: Omit<UpdateActivityDraft, "command_id">) =>

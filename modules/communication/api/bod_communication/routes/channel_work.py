@@ -224,7 +224,7 @@ def acknowledgements(
 def pending_announcements(
     actor: CurrentContextDep,
     session: SessionDep,
-    before_sequence: int | None = Query(None, gt=0, le=9223372036854775807),
+    before_sequence: int | None = Query(None, gt=0, le=9007199254740991),
     limit: int = Query(25, ge=1, le=100),
 ) -> object:
     current = service(session, "conversations", Conversation, "communication.use")

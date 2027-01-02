@@ -1,23 +1,32 @@
-import type { DragEvent, ReactNode, Ref } from "react";
+import type { PointerEvent, ReactNode, Ref } from "react";
 
 import {
   ActionDropdown,
   Badge,
-  BadgeGroup,
   contextSurface,
   DetailList,
+  DetailPopover,
+  DragHandle,
   i18n as moduleI18n,
   NavigationButton,
-  PanelHeader,
-  Popover,
   type RowAction,
   RowActionItems,
   Skeleton,
+  Tooltip,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { LockKeyhole, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronUp,
+  CircleSlash,
+  ClockArrowUp,
+  DoorOpen,
+  Pencil,
+} from "lucide-react";
+import { useState } from "react";
 
 import { teacherSurname } from "../names";
 
@@ -28,6 +37,8 @@ type LessonProps = {
   group?: string;
   groupLabel?: string;
   selectLabel?: string;
+  hideRoom?: boolean;
+  hideTeacher?: boolean;
   room?: string;
   teacher?: string;
   warning?: string;
@@ -40,28 +51,38 @@ type LessonProps = {
   description?: string;
   dimmed?: boolean;
   status?: string;
-  drag?: (event: DragEvent<HTMLButtonElement>) => void;
+  agendaNotice?: ReactNode;
+  changes?: { teacher: boolean; room: boolean; time: boolean };
+  drag?: (event: PointerEvent<HTMLButtonElement>) => void;
   dragging?: boolean;
   detail?: ReactNode;
 };
 
 export type CellLesson = LessonProps & { id: string; subjectId?: string };
 
-export function TimetableCell({ lessons }: { lessons: CellLesson[] }) {
+// ve ctecim tydnu lze sbalit bezne soubehy. den a editor potrebuji vsechny cile.
+export function TimetableCell({
+  lessons,
+  fold = false,
+}: {
+  lessons: CellLesson[];
+  fold?: boolean;
+}) {
+  const { t } = useTranslation("timetable");
+  const [expanded, setExpanded] = useState(false);
   const first = lessons[0];
   if (!first) return null;
   const split = lessons.length > 1;
+  const hasNotice = lessons.some(
+    (lesson) => lesson.cancelled || lesson.warning || lesson.status || lesson.locked,
+  );
+  const collapsible =
+    fold && lessons.length > 2 && !hasNotice && !lessons.some((lesson) => lesson.dimmed);
   const shared =
     split &&
+    !hasNotice &&
     first.subjectId &&
-    lessons.every(
-      (lesson) =>
-        lesson.subjectId === first.subjectId &&
-        !lesson.status &&
-        !lesson.cancelled &&
-        !lesson.warning &&
-        !lesson.locked,
-    );
+    lessons.every((lesson) => lesson.subjectId === first.subjectId);
   return (
     <div
       className="timetable-cell-stack"
@@ -74,15 +95,30 @@ export function TimetableCell({ lessons }: { lessons: CellLesson[] }) {
           <span>{first.title}</span>
         </strong>
       )}
-      <div className="timetable-cell-lessons" data-pair={lessons.length === 2 || undefined}>
-        {lessons.map((lesson) => (
-          <TimetableLesson key={lesson.id} {...lesson} />
-        ))}
+      <div className="timetable-cell-lessons">
+        {collapsible && !expanded && <TimetableLesson {...first} />}
+        {collapsible && (
+          <NavigationButton
+            size="default"
+            className="timetable-more"
+            aria-expanded={expanded}
+            aria-label={t(expanded ? "board.collapseLessons" : "board.expandLessons", {
+              count: lessons.length - 1,
+            })}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            {expanded ? t("board.less") : t("board.more", { count: lessons.length - 1 })}
+          </NavigationButton>
+        )}
+        {(!collapsible || expanded) &&
+          lessons.map((lesson) => <TimetableLesson key={lesson.id} {...lesson} />)}
       </div>
     </div>
   );
 }
 
+// pro hodinu v mrizce, doplnujici detail otevri pres DetailPopover.
 export function TimetableLesson({
   title,
   pending = false,
@@ -92,6 +128,8 @@ export function TimetableLesson({
   selectLabel,
   room,
   teacher,
+  hideTeacher,
+  hideRoom,
   warning,
   cancelled,
   locked,
@@ -102,22 +140,34 @@ export function TimetableLesson({
   description,
   dimmed,
   status,
+  agendaNotice,
+  changes,
   drag,
   dragging,
   detail,
 }: LessonProps) {
   const { t } = useTranslation("timetable");
 
+  const changedTeacher = changes?.teacher && teacher && !hideTeacher;
+  const changedRoom = changes?.room && room && !hideRoom;
+  const changeLabel = cancelled ? t("board.cancelled") : status;
+  const ChangeIcon = cancelled
+    ? CircleSlash
+    : changes?.time
+      ? ClockArrowUp
+      : changes && !changes.room && !changes.teacher
+        ? Pencil
+        : undefined;
   const surname = teacher ? teacherSurname(teacher) : undefined;
   const content = pending ? (
     <>
       <span className="timetable-lesson-subject">
-        <Skeleton variant="title" />
-        <Skeleton />
+        <Skeleton grouped variant="title" />
+        <Skeleton grouped />
       </span>
       <span className="timetable-lesson-context">
-        <Skeleton variant="badge" />
-        <Skeleton variant="badge" />
+        <Skeleton grouped variant="value" />
+        <Skeleton grouped variant="value" />
       </span>
     </>
   ) : (
@@ -126,6 +176,15 @@ export function TimetableLesson({
         {selectLabel ?? t(onSelect ? "copy.selectLesson" : "copy.lessonDetails")}
       </span>
       <span className="timetable-lesson-subject">
+        {ChangeIcon && (
+          <ChangeIcon className="timetable-change-icon" size={16} aria-hidden="true" />
+        )}
+        {changes?.teacher && !changedTeacher && (
+          <ArrowLeftRight className="timetable-change-icon" size={16} aria-hidden="true" />
+        )}
+        {changes?.room && !changedRoom && (
+          <DoorOpen className="timetable-change-icon" size={16} aria-hidden="true" />
+        )}
         <strong className={code ? "timetable-lesson-code" : undefined}>{code || title}</strong>
         {code && code !== title && <span className="timetable-lesson-name">{title}</span>}
       </span>
@@ -138,7 +197,10 @@ export function TimetableLesson({
             <span className="timetable-context-label">
               {groupLabel ? (
                 <>
-                  <span className="timetable-group-short">{groupLabel}</span>
+                  <span className="timetable-group-short">
+                    {t("board.shortGroup", { name: groupLabel })}
+                  </span>
+                  <span className="timetable-group-letter">{groupLabel}</span>
                   <span className="timetable-group-name">
                     {t("board.subgroup", { name: groupLabel })}
                   </span>
@@ -149,29 +211,48 @@ export function TimetableLesson({
             </span>
           </ValueText>
         )}
-        {room && (
+        {room && !hideRoom && !(agendaNotice && changedRoom) && (
           <ValueText
             className="timetable-context-room"
-            title={moduleI18n.t("timetable:copy.room2", { value0: room })}
+            title={
+              changedRoom
+                ? `${t("board.roomChange")} · ${room}`
+                : moduleI18n.t("timetable:copy.room2", { value0: room })
+            }
           >
+            {changedRoom && (
+              <DoorOpen className="timetable-change-icon" size={14} aria-hidden="true" />
+            )}
             <span className="timetable-context-label">{room}</span>
           </ValueText>
         )}
-        {teacher && (
+        {teacher && !hideTeacher && !(agendaNotice && changedTeacher) && (
           <ValueText
             className="timetable-lesson-teacher"
-            title={moduleI18n.t("timetable:copy.teacher", { value0: teacher })}
+            title={
+              changedTeacher
+                ? `${t("board.teacherChange")} · ${teacher}`
+                : moduleI18n.t("timetable:copy.teacher", { value0: teacher })
+            }
           >
+            {changedTeacher && (
+              <ArrowLeftRight className="timetable-change-icon" size={14} aria-hidden="true" />
+            )}
             <span className="timetable-teacher-name">{surname}</span>
           </ValueText>
         )}
-        {status && (
-          <ValueText className="timetable-lesson-status" tone="info">
+        {status && !agendaNotice && (
+          <ValueText
+            className={
+              changes ? "timetable-lesson-status timetable-change-label" : "timetable-lesson-status"
+            }
+            tone="info"
+          >
             {status}
           </ValueText>
         )}
-        {cancelled && (
-          <ValueText className="timetable-lesson-status" tone="warning">
+        {cancelled && !agendaNotice && (
+          <ValueText className="timetable-lesson-status timetable-change-label" tone="warning">
             {t("board.cancelled")}
           </ValueText>
         )}
@@ -181,33 +262,36 @@ export function TimetableLesson({
           </ValueText>
         )}
         {locked && (
-          <ValueText className="timetable-lesson-status" icon={<LockKeyhole />}>
+          <ValueText className="timetable-lesson-status" kind="locked">
             {moduleI18n.t("timetable:copy.locked")}
           </ValueText>
         )}
       </ValueGroup>
+      {agendaNotice}
     </>
   );
   const selectButton = (ref?: Ref<HTMLButtonElement>, controls?: string) => (
-    <button
-      ref={ref}
-      aria-controls={controls}
-      tabIndex={0}
-      type="button"
-      className="timetable-lesson-content"
-      aria-description={
-        [teacher && moduleI18n.t("timetable:copy.teacher", { value0: teacher }), description]
-          .filter(Boolean)
-          .join(", ") || undefined
-      }
-      aria-pressed={selected}
-      draggable={!!drag}
-      onDragStart={drag}
-      title={warning ?? description ?? title}
-      onClick={onSelect}
-    >
-      {content}
-    </button>
+    <Tooltip label={warning ?? description ?? title}>
+      <button
+        ref={ref}
+        aria-controls={controls}
+        tabIndex={0}
+        type="button"
+        className="timetable-lesson-content"
+        aria-description={
+          [teacher && moduleI18n.t("timetable:copy.teacher", { value0: teacher }), description]
+            .filter(Boolean)
+            .join(", ") || undefined
+        }
+        aria-pressed={selected}
+        data-drag-source={!!drag || undefined}
+        onPointerDown={drag}
+        onClick={onSelect}
+      >
+        {drag && <DragHandle touchOnly />}
+        {content}
+      </button>
+    </Tooltip>
   );
   return (
     <article
@@ -220,6 +304,7 @@ export function TimetableLesson({
       data-dragging={dragging || undefined}
       data-selected={selected || undefined}
       data-warning={!!warning || undefined}
+      data-status={!!status || undefined}
       data-cancelled={cancelled || undefined}
     >
       {pending ? (
@@ -240,100 +325,100 @@ export function TimetableLesson({
           selectButton()
         )
       ) : (
-        <Popover
-          contextual
-          lazy
-          label={title}
-          size="detail"
+        <DetailPopover
+          title={title}
           trigger={(props) => (
-            <button
-              {...props}
-              type="button"
-              tabIndex={0}
-              className="timetable-lesson-content"
-              aria-description={
-                [teacher, group, description].filter(Boolean).join(", ") || undefined
-              }
-              title={[title, group, teacher, room, description].filter(Boolean).join(", ")}
+            <Tooltip
+              side="bottom"
+              label={[title, !hideTeacher && teacher, changeLabel, warning]
+                .filter(Boolean)
+                .join(" · ")}
             >
-              {content}
-            </button>
+              <button
+                {...props}
+                type="button"
+                tabIndex={0}
+                className="timetable-lesson-content"
+                aria-description={
+                  [teacher, group, description].filter(Boolean).join(", ") || undefined
+                }
+              >
+                {content}
+              </button>
+            </Tooltip>
           )}
         >
-          {(close) => (
-            <div className="ui-stack">
-              <PanelHeader
-                actionLayout="fixed"
-                title={title}
-                actions={
-                  <NavigationButton aria-label={t("copy.close")} onClick={close}>
-                    <X size={17} />
-                  </NavigationButton>
-                }
-              />
-              {detail ?? (
-                <>
-                  {(cancelled || warning) && (
-                    <BadgeGroup>
-                      {cancelled && (
-                        <Badge kind="status" tone="warning">
-                          {t("detail.cancelled")}
-                        </Badge>
-                      )}
-                      {warning && (
-                        <Badge kind="status" tone="warning">
-                          {warning}
-                        </Badge>
-                      )}
-                    </BadgeGroup>
+          {detail ?? (
+            <>
+              {description && <ValueText kind="time">{description}</ValueText>}
+              {(cancelled || warning || status) && (
+                <ValueGroup>
+                  {status && (
+                    <Badge kind="status" tone="info">
+                      {status}
+                    </Badge>
                   )}
-                  <DetailList
-                    layout="pairs"
-                    items={[
-                      ...(code
-                        ? [
-                            {
-                              key: "code",
-                              label: t("detail.code"),
-                              value: <ValueText>{code}</ValueText>,
-                            },
-                          ]
-                        : []),
-                      ...(group
-                        ? [
-                            {
-                              key: "group",
-                              label: t("detail.group"),
-                              value: <ValueText>{group}</ValueText>,
-                            },
-                          ]
-                        : []),
-                      ...(teacher
-                        ? [
-                            {
-                              key: "teacher",
-                              fullWidth: true,
-                              label: t("detail.teacher"),
-                              value: <ValueText>{teacher}</ValueText>,
-                            },
-                          ]
-                        : []),
-                      ...(room
-                        ? [
-                            {
-                              key: "room",
-                              label: t("detail.room"),
-                              value: <ValueText>{room}</ValueText>,
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                </>
+                  {cancelled && (
+                    <Badge kind="status" tone="warning">
+                      {t("detail.cancelled")}
+                    </Badge>
+                  )}
+                  {warning && (
+                    <ValueText emphasis tone="warning">
+                      {warning}
+                    </ValueText>
+                  )}
+                </ValueGroup>
               )}
-            </div>
+              <DetailList
+                layout="summary"
+                items={[
+                  ...(code
+                    ? [
+                        {
+                          key: "code",
+                          kind: "code" as const,
+                          label: t("detail.code"),
+                          value: <ValueText>{code}</ValueText>,
+                        },
+                      ]
+                    : []),
+                  ...(group
+                    ? [
+                        {
+                          key: "group",
+                          kind: "group" as const,
+                          label: t("detail.group"),
+                          value: <ValueText>{group}</ValueText>,
+                        },
+                      ]
+                    : []),
+                  ...(teacher
+                    ? [
+                        {
+                          key: "teacher",
+                          kind: "person" as const,
+
+                          label: t("detail.teacher"),
+                          value: <ValueText>{teacher}</ValueText>,
+                        },
+                      ]
+                    : []),
+                  ...(room
+                    ? [
+                        {
+                          key: "room",
+                          kind: "room" as const,
+                          label: t("detail.room"),
+                          value: <ValueText>{room}</ValueText>,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </>
           )}
-        </Popover>
+        </DetailPopover>
       )}
     </article>
   );

@@ -10,6 +10,9 @@ import {
   FormNavigation,
   Input,
   LoadingState,
+  NavigationButton,
+  observeScrollEdges,
+  Stack,
   Textarea,
   toast,
   useConfirm,
@@ -20,6 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRightLeft } from "lucide-react";
 import { useState } from "react";
 
+import { roomLimits } from "../../../workspace/limits";
 import { transferTimeDetail, useTransferTimeCommand, useTravelBatch } from "../api";
 import { type RoomStop, useTravelDuration } from "../hooks/useTransferDirectory";
 
@@ -43,7 +47,16 @@ export function TransferTimeEditor(props: EditorProps) {
   const reverse = useDirection(to, props.from.id, !props.batch);
   if (!props.batch && !outgoing.data)
     return (
-      <Dialog open title={t("verified.editTitle")} onClose={props.onClose} showCancel>
+      <Dialog
+        open
+        title={
+          props.targets[0]
+            ? t("plan.routeName", { from: props.from.code, to: props.targets[0].code })
+            : t("verified.editTitle")
+        }
+        onClose={props.onClose}
+        showCancel
+      >
         {outgoing.error ? (
           <ErrorState error={outgoing.error} onRetry={() => outgoing.refetch()} />
         ) : (
@@ -104,7 +117,7 @@ function TimeForm({
     minutes >= 0 &&
     seconds >= 0 &&
     seconds < 60 &&
-    total <= 86400 &&
+    total <= roomLimits.transferSeconds &&
     !!values.source.trim();
   const same =
     baseline?.known && total === baseline.seconds && values.source.trim() === baseline.source;
@@ -124,6 +137,7 @@ function TimeForm({
   if (!target) return null;
   return (
     <CommandForm
+      feedback={false}
       presentation="dialog"
       recoverable
       title={batch ? t("routes.shared") : t("plan.routeName", { from: from.code, to: target.code })}
@@ -144,20 +158,21 @@ function TimeForm({
       }}
       onSaved={(result) => {
         const { saved, skipped } = result as { saved: number; skipped: number };
-        toast.success(t(skipped ? "routes.skipped" : "routes.saved", { saved, skipped }));
+        if (skipped) toast.warning(t("routes.skipped", { saved, skipped }));
+        else toast.success(t("routes.saved", { saved, skipped }));
         onSaved();
       }}
     >
       {batch ? (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <strong>{from.label}</strong>
-          <ul className="route-list">
+          <ul ref={observeScrollEdges} className="route-list">
             {targets.map((r) => (
               <li key={r.id}>{r.label}</li>
             ))}
           </ul>
           <p>{t("routes.individual")}</p>
-        </div>
+        </Stack>
       ) : (
         <div className="route-context">
           <p>
@@ -180,10 +195,10 @@ function TimeForm({
                 })}
               </span>
             )}
-            <Button variant="secondary" onClick={() => navigate(() => swap(target.id))}>
+            <NavigationButton size="default" onClick={() => navigate(() => swap(target.id))}>
               <ArrowRightLeft aria-hidden="true" />
               {t("routes.switch")}
-            </Button>
+            </NavigationButton>
           </div>
         </div>
       )}
@@ -210,7 +225,7 @@ function TimeForm({
           type="number"
           label={t("verified.minutes")}
           min={0}
-          max={1440}
+          max={Math.floor(roomLimits.transferSeconds / 60)}
           step={1}
           required
           value={values.minutes}
@@ -233,12 +248,12 @@ function TimeForm({
         placeholder={t("verified.sourceHint")}
         required
         rows={2}
-        maxLength={1000}
+        maxLength={roomLimits.transferSource}
         value={values.source}
         onChange={(e) => set({ ...values, source: e.target.value })}
       />
       {batch && (
-        <div className="ui-stack">
+        <Stack>
           {targets.length > 500 ? (
             <p role="alert">{t("routes.overLimit")}</p>
           ) : (
@@ -275,7 +290,7 @@ function TimeForm({
                 </p>
               ))
             ))}
-        </div>
+        </Stack>
       )}
       {!batch && baseline?.known && (
         <div className="route-summary">
@@ -297,6 +312,7 @@ function TimeForm({
                 }),
                 destructive: true,
                 confirmLabel: t("verified.remove"),
+                feedback: "removed",
                 onConfirm: async () => {
                   setRemoving(true);
                   try {

@@ -1,0 +1,83 @@
+@layer components {
+  .timetable-grid .timetable-cell-stack {
+    container: lesson / inline-size;
+  }
+
+  .timetable-grid .timetable-lesson-content {
+    padding: var(--bod-space-2) var(--bod-space-1);
+    gap: var(--bod-space-1);
+    align-items: center;
+    text-align: center;
+  }
+
+  .timetable-grid .timetable-lesson-context {
+    justify-content: center;
+    font-size: var(--bod-type-caption);
+    line-height: var(--leading-compact);
+    gap: var(--bod-space-1) var(--bod-space-2);
+  }
+
+  .timetable-grid .timetable-lesson-context > * {
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-compact);
+  }
+
+  .timetable-grid .timetable-context-room {
+    font-weight: var(--bod-type-semibold);
+    letter-spacing: var(--bod-tracking-heading);
+  }
+
+  .timetable-grid .timetable-lesson[data-status]:not([data-warning]) {
+    background: color-mix(in oklch, var(--status-info) 6%, transparent);
+  }
+
+  .timetable-grid .timetable-lesson[data-cancelled] .timetable-lesson-subject {
+    color: var(--color-text-secondary);
+  }
+
+  /* V tydnu znacka patri k udaji. V agende cteme cely popis. */
+  .timetable-change-icon {
+    display: none;
+  }
+
+  .timetable-grid .timetable-change-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .timetable-grid :is(.timetable-lesson-subject, .ui-value-text):has(> .timetable-change-icon) {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-1);
+  }
+
+  .timetable-grid .timetable-cell-stack:not([data-split]) :has(> .timetable-change-icon) {
+    justify-content: center;
+  }
+
+  .timetable-grid .timetable-change-icon {
+    display: block;
+    flex: none;
+    color: var(--status-info);
+  }
+
+  .timetable-grid .ui-value-text:has(> .timetable-change-icon) {
+    color: var(--status-info);
+    font-weight: var(--bod-type-semibold);
+  }
+
+  .timetable-grid [data-cancelled] .timetable-change-icon {
+    color: var(--status-warning);
+  }
+
+  .timetable-grid .timetable-more[data-size] {
+    align-self: center;
+    font-size: var(--bod-type-caption);
+    padding-inline: var(--bod-space-1);
+    gap: var(--bod-space-1);
+    max-width: 100%;
+  }
+}

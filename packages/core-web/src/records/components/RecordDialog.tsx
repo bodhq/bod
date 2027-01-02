@@ -11,8 +11,11 @@ type Props = Omit<ComponentProps<typeof RecordForm>, "onCancel"> & {
   children?: ReactNode;
   busy?: boolean;
   placeholder?: ReactNode;
+  operation?: "record" | "action";
 };
 
+// pro jeden zaznam zustava seznam pod dialogem. pocet poli meni jen sirku.
+// samostatnou plochu vyhrad pruvodcum a hromadne praci.
 export function RecordDialog({
   title,
   description,
@@ -21,39 +24,41 @@ export function RecordDialog({
   children,
   busy = false,
   placeholder,
+  operation: _operation,
   ...props
 }: Props) {
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const close = useDiscardChanges(dirty, pending || busy, onClose);
+  const content = placeholder ?? (
+    <>
+      <RecordForm
+        {...props}
+        onDirtyChange={setDirty}
+        onCancel={close}
+        onSave={async (body) => {
+          setPending(true);
+          try {
+            return await onSave(body);
+          } finally {
+            setPending(false);
+          }
+        }}
+      />
+      {children}
+    </>
+  );
+  const frame = { title, description, onClose: close, busy: pending || busy };
   return (
     <Dialog
       open
-      onClose={close}
-      title={title}
-      description={description}
-      busy={pending || busy}
+      {...frame}
+      dismissOnBackdrop
       showCancel={!!placeholder}
-      size={props.fields.length <= 3 ? "compact" : "standard"}
+      contentKey={placeholder ? "placeholder" : "form"}
+      size={props.fields.length <= 3 ? "compact" : props.fields.length <= 6 ? "standard" : "wide"}
     >
-      {placeholder ?? (
-        <>
-          <RecordForm
-            {...props}
-            onDirtyChange={setDirty}
-            onCancel={close}
-            onSave={async (body) => {
-              setPending(true);
-              try {
-                return await onSave(body);
-              } finally {
-                setPending(false);
-              }
-            }}
-          />
-          {children}
-        </>
-      )}
+      {content}
     </Dialog>
   );
 }

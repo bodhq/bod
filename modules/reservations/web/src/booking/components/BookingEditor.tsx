@@ -1,43 +1,47 @@
 import type { ReservationRead } from "@bod/api-client";
 
 import {
-  Button,
   Checkbox,
   ChoiceGroup,
   CommandForm,
   ContentColumns,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailSection,
   EmptyState,
   ErrorState,
   Input,
+  isUncertainCommandError,
   LoadingState,
   localInstant,
+  NavigationButton,
   RecordRow,
   requireValue,
   Select,
+  Stack,
   schoolInstant,
   schoolTimeZone,
   useExtension,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { type ComponentType, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import { useReservationActions } from "../../schedule/api";
 import { type BookingWindow, bookingQueries } from "../api";
-import { bookingInterval } from "../model";
+import { bookingInterval, initialQuantity, purposeLimit, quantityRule, repeatRule } from "../model";
 import { AvailabilitySummary } from "./AvailabilitySummary";
 import { SeriesAvailability } from "./SeriesAvailability";
 
 const durations = [45, 60, 90];
+
 function presetMinutes(interval: BookingWindow | null) {
   if (!interval) return null;
   const minutes = (Date.parse(interval.ends_at) - Date.parse(interval.starts_at)) / 60000;
   return durations.includes(minutes) ? minutes : null;
 }
 
+// pro upravu rezervace, pred ulozenim zachovej kontrolu dostupnosti.
 export function BookingEditor({
   initialResource = "",
   initialDay = "",
@@ -56,14 +60,15 @@ export function BookingEditor({
   onSaved?: (result: unknown) => void;
 }) {
   const { t } = useTranslation("reservations");
-  const TransferLink = useExtension<ComponentType<{ from: string }>>("rooms.transfer-link");
+  const TransferLink = useExtension("rooms.transfer-link");
   const actions = useReservationActions();
+  const client = useQueryClient();
   const preset = reservation ?? initialInterval;
   const [values, set] = useState({
     resource_id: reservation?.resource_id ?? initialResource,
     starts_at: preset ? localInstant(preset.starts_at) : initialDay ? `${initialDay}T08:00` : "",
     ends_at: preset ? localInstant(preset.ends_at) : initialDay ? `${initialDay}T08:45` : "",
-    quantity: reservation?.quantity ?? 1,
+    quantity: reservation?.quantity ?? initialQuantity,
     purpose: reservation?.purpose ?? "",
   });
   const [minutes, setMinutes] = useState(() => (preset ? presetMinutes(preset) : 45));
@@ -78,6 +83,7 @@ export function BookingEditor({
   };
   const [showOccupancy, setShowOccupancy] = useState(false);
   const [showSeries, setShowSeries] = useState(weekly);
+  const repeatControl = useRef<HTMLInputElement>(null);
   const [repeats, setRepeats] = useState(4);
   const [excluded, setExcluded] = useState<string[]>([]);
   const purpose = values.purpose.trim();
@@ -88,16 +94,10 @@ export function BookingEditor({
     return () => clearTimeout(timer);
   }, [showSeries, purpose, previewPurpose]);
   const interval = bookingInterval(values.starts_at, values.ends_at);
-  const validQuantity =
-    Number.isInteger(values.quantity) && values.quantity > 0 && values.quantity <= 10000;
+  const validQuantity = quantityRule.safeParse(values.quantity).success;
   const resources = useQuery(bookingQueries.resources());
-  const available = useQuery(
-    bookingQueries.available(
-      interval,
-      values.quantity,
-      !reservation && !initialInterval && validQuantity && !showSeries,
-    ),
-  );
+  const needsList = !reservation && !initialInterval && validQuantity && !showSeries;
+  const available = useQuery(bookingQueries.available(interval, values.quantity, needsList));
   const availability = useQuery(
     bookingQueries.availability(
       values.resource_id,
@@ -118,9 +118,7 @@ export function BookingEditor({
     seriesWindow &&
     validQuantity &&
     values.resource_id &&
-    Number.isInteger(repeats) &&
-    repeats > 0 &&
-    repeats <= 52
+    repeatRule.safeParse(repeats).success
       ? {
           resource_id: values.resource_id,
           ...requireValue(interval),
@@ -145,25 +143,38 @@ export function BookingEditor({
     seriesBody &&
     series.isSuccess &&
     !series.isPlaceholderData &&
-    !series.isFetching &&
+    series.fetchStatus === "idle" &&
     purpose === previewPurpose &&
-    series.data.confirmation_available;
+    series.data.confirmation_available &&
+    series.data.entries.every(
+      (row) => row.status === "excluded" || (row.status === "available" && row.verified),
+    );
   const selected = resources.data?.find((row) => row.id === values.resource_id);
   const unavailable =
     !!initialInterval && resources.isSuccess && (!selected?.is_active || selected.kind !== "room");
-  const supply = new Map(available.data?.map((item) => [item.id, item]));
+  const listReady = !needsList || (available.isSuccess && available.fetchStatus === "idle");
+  const checked = availability.isSuccess && availability.fetchStatus === "idle";
+  const bookable = checked && availability.data.available && availability.data.verified;
+  const supply = new Map(
+    (needsList && listReady ? available.data : [])?.map((item) => [item.id, item]),
+  );
+  const mismatch = needsList && listReady && bookable && !supply.has(values.resource_id);
+  if (!bookable) supply.delete(values.resource_id);
   const options =
     reservation || initialInterval || !interval || showSeries
       ? (resources.data ?? []).filter((row) => row.is_active || row.id === values.resource_id)
       : (resources.data ?? []).filter((row) => row.id === values.resource_id || supply.has(row.id));
   return (
     <CommandForm
+      size={initialInterval && !showSeries ? "standard" : "wide"}
       recoverable
+      errorKey={JSON.stringify([showSeries, values.resource_id, interval, values.quantity])}
       title={
         initialInterval && selected
           ? t("booking.bookRoom", { name: selected.name })
           : t(reservation ? "booking.edit" : "newReservation")
       }
+      feedback={reservation ? "saved" : false}
       submitLabel={
         showSeries
           ? t("booking.reserveSeries", {
@@ -179,12 +190,10 @@ export function BookingEditor({
         !validQuantity ||
         (!!initialInterval && (!resources.isSuccess || unavailable)) ||
         !values.purpose.trim() ||
-        (showSeries
-          ? !ready
-          : !availability.isSuccess || availability.isFetching || !availability.data.available) ||
+        (showSeries ? !ready : !listReady || !bookable || mismatch) ||
         reservation?.status === "cancelled"
       }
-      onSubmit={() => {
+      onSubmit={async () => {
         if (showSeries) {
           if (!ready || !seriesBody || !series.data) throw new Error(t("booking.recheck"));
           return actions.reserveSeries({
@@ -192,42 +201,52 @@ export function BookingEditor({
             expected_preview_revision: series.data.preview_revision,
           });
         }
+        if (!bookable || !listReady || mismatch) throw new Error(t("booking.recheck"));
         const body = {
           ...requireValue(interval),
           quantity: values.quantity,
           purpose: values.purpose.trim(),
         };
-        return reservation
-          ? actions.update(reservation.id, { ...body, expected_revision: reservation.revision })
-          : actions.reserve({ ...body, resource_id: values.resource_id });
+        try {
+          return await (reservation
+            ? actions.update(reservation.id, { ...body, expected_revision: reservation.revision })
+            : actions.reserve({ ...body, resource_id: values.resource_id }));
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            "reason" in error &&
+            (error.reason === "reservation_capacity_exceeded" ||
+              error.reason === "reservation_coverage_unverified") &&
+            !isUncertainCommandError(error)
+          ) {
+            const keys = [
+              bookingQueries.available(interval, values.quantity, needsList).queryKey,
+              bookingQueries.availability(
+                values.resource_id,
+                interval,
+                values.quantity,
+                reservation?.id ?? "",
+              ).queryKey,
+              bookingQueries.occupancy(values.resource_id, interval).queryKey,
+            ];
+            for (const queryKey of keys) void client.resetQueries({ queryKey, exact: true });
+          }
+          throw error;
+        }
       }}
     >
       <ContentColumns layout="paired">
-        <div className="ui-stack">
-          <div className="ui-form-grid">
-            <DateTimePicker
-              required
-              label={t("starts")}
-              value={values.starts_at}
-              onChange={(starts_at) => {
-                if (starts_at.slice(0, 10) !== values.starts_at.slice(0, 10)) setExcluded([]);
-                set({
-                  ...values,
-                  starts_at,
-                  ends_at: minutes ? endAfter(starts_at, minutes) : values.ends_at,
-                });
-              }}
-            />
-            <DateTimePicker
-              required
-              label={t("ends")}
-              value={values.ends_at}
-              onChange={(ends_at) => {
-                setMinutes(presetMinutes(bookingInterval(values.starts_at, ends_at)));
-                set({ ...values, ends_at });
-              }}
-            />
-          </div>
+        <Stack>
+          <DateTimeRangePicker
+            required
+            endForStart={minutes ? (start) => endAfter(start, minutes) : undefined}
+            value={{ from: values.starts_at, to: values.ends_at }}
+            onChange={({ from: starts_at, to: ends_at }) => {
+              if (starts_at.slice(0, 10) !== values.starts_at.slice(0, 10)) setExcluded([]);
+              setMinutes(presetMinutes(bookingInterval(starts_at, ends_at)));
+              set({ ...values, starts_at, ends_at });
+            }}
+          />
           <ChoiceGroup
             label={t("duration")}
             stretch={false}
@@ -247,20 +266,35 @@ export function BookingEditor({
           {values.starts_at && values.ends_at && !interval && (
             <p role="alert">{t("booking.intervalHint")}</p>
           )}
-          {selected?.kind !== "room" && !initialInterval && (
-            <Input
-              required
-              type="number"
-              min={1}
-              max={10000}
-              label={t("quantity")}
-              value={values.quantity}
-              onChange={(e) => set({ ...values, quantity: Number(e.target.value) })}
-            />
+          {!reservation && (
+            <>
+              <Checkbox
+                ref={repeatControl}
+                label={t("booking.checkSeries")}
+                checked={showSeries}
+                onChange={(e) => setShowSeries(e.target.checked)}
+              />
+              {showSeries && (
+                <>
+                  <p>{t("booking.seriesHint")}</p>
+                  <Input
+                    type="number"
+                    min={repeatRule.minValue ?? undefined}
+                    max={repeatRule.maxValue ?? undefined}
+                    label={t("booking.repeatCount")}
+                    value={repeats}
+                    onChange={(e) => {
+                      setExcluded([]);
+                      setRepeats(Number(e.target.value));
+                    }}
+                  />
+                  {!seriesBody && <p>{t("booking.seriesInterval")}</p>}
+                </>
+              )}
+            </>
           )}
-        </div>
-        <div className="ui-stack">
-          {" "}
+        </Stack>
+        <Stack>
           {!initialInterval && !reservation && options.length > 0 && options.length <= 8 ? (
             <ChoiceGroup
               label={t("resource")}
@@ -315,7 +349,7 @@ export function BookingEditor({
                 {options.map((row) => {
                   const result = supply.get(row.id);
                   return (
-                    <option key={row.id} value={row.id}>
+                    <option data-category={t(row.kind)} key={row.id} value={row.id}>
                       {result
                         ? t(result.verified ? "whenFree" : "noVerified", {
                             name: row.name,
@@ -347,16 +381,35 @@ export function BookingEditor({
             interval &&
             available.isSuccess &&
             !available.data.length && <p>{t("booking.noAvailable")}</p>}
+          {selected?.kind !== "room" && !initialInterval && (
+            <Input
+              required
+              type="number"
+              min={quantityRule.minValue ?? undefined}
+              max={quantityRule.maxValue ?? undefined}
+              label={t("quantity")}
+              value={values.quantity}
+              onChange={(e) => set({ ...values, quantity: Number(e.target.value) })}
+            />
+          )}
           <Input
             required
-            maxLength={1000}
+            maxLength={purposeLimit}
             label={t("purpose")}
             value={values.purpose}
             onChange={(e) => set({ ...values, purpose: e.target.value })}
           />
           {!showSeries && interval && values.resource_id && validQuantity && (
             <DetailSection title={t("booking.availability")}>
-              {availability.isPending || availability.isFetching ? (
+              {needsList && available.isError ? null : mismatch ? (
+                <ErrorState
+                  message={t("booking.mismatch")}
+                  onRetry={() => {
+                    void available.refetch();
+                    void availability.refetch();
+                  }}
+                />
+              ) : !listReady || availability.isPending || availability.fetchStatus !== "idle" ? (
                 <LoadingState layout="inline" />
               ) : availability.error ? (
                 <ErrorState error={availability.error} onRetry={() => availability.refetch()} />
@@ -367,18 +420,18 @@ export function BookingEditor({
               )}
               <div className="page-actions">
                 {TransferLink && selected?.room_id && <TransferLink from={selected.room_id} />}
-                <Button
-                  variant="secondary"
+                <NavigationButton
+                  size="default"
                   aria-expanded={showOccupancy}
                   onClick={() => setShowOccupancy(!showOccupancy)}
                 >
                   {t(showOccupancy ? "booking.hideOccupancy" : "booking.showOccupancy")}
-                </Button>
+                </NavigationButton>
               </div>
               {showOccupancy && (
                 <>
                   <p>{t("booking.occupancyHint")}</p>
-                  {occupancy.isPending ? (
+                  {occupancy.isPending || occupancy.fetchStatus !== "idle" ? (
                     <LoadingState />
                   ) : occupancy.error ? (
                     <ErrorState error={occupancy.error} onRetry={() => occupancy.refetch()} />
@@ -408,67 +461,42 @@ export function BookingEditor({
               )}
             </DetailSection>
           )}
-          {!reservation && (
-            <DetailSection title={t("booking.series")}>
-              <Checkbox
-                label={t("booking.checkSeries")}
-                checked={showSeries}
-                onChange={(e) => setShowSeries(e.target.checked)}
-              />
-              {showSeries && (
-                <>
-                  <p>{t("booking.seriesHint")}</p>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={52}
-                    label={t("booking.repeatCount")}
-                    value={repeats}
-                    onChange={(e) => {
-                      setExcluded([]);
-                      setRepeats(Number(e.target.value));
-                    }}
-                  />
-                  {!seriesBody ? (
-                    <p>{t("booking.seriesInterval")}</p>
-                  ) : series.isPending ? (
-                    <LoadingState />
-                  ) : series.error ? (
-                    <ErrorState error={series.error} onRetry={() => series.refetch()} />
-                  ) : (
-                    series.data && (
-                      <SeriesAvailability
-                        room={selected?.kind === "room"}
-                        entries={series.data.entries}
-                        excluded={excluded}
-                        checking={series.isPlaceholderData || previewPurpose !== purpose}
-                        blockers={series.data.blockers}
-                        toggle={(day) =>
-                          setExcluded((days) =>
-                            days.includes(day)
-                              ? days.filter((item) => item !== day)
-                              : [...days, day],
-                          )
-                        }
-                        choose={(from, to) => {
-                          setShowSeries(false);
-                          setExcluded([]);
-                          setMinutes(presetMinutes({ starts_at: from, ends_at: to }));
-                          set({
-                            ...values,
-                            starts_at: localInstant(from),
-                            ends_at: localInstant(to),
-                          });
-                        }}
-                      />
-                    )
-                  )}
-                </>
-              )}
-            </DetailSection>
-          )}
-        </div>
+        </Stack>
       </ContentColumns>
+      {!reservation &&
+        showSeries &&
+        seriesBody &&
+        (series.isPending ? (
+          <LoadingState />
+        ) : series.error ? (
+          <ErrorState error={series.error} onRetry={() => series.refetch()} />
+        ) : (
+          series.data && (
+            <SeriesAvailability
+              room={selected?.kind === "room"}
+              entries={series.data.entries}
+              excluded={excluded}
+              checking={series.isPlaceholderData || previewPurpose !== purpose}
+              blockers={series.data.blockers}
+              toggle={(day) =>
+                setExcluded((days) =>
+                  days.includes(day) ? days.filter((item) => item !== day) : [...days, day],
+                )
+              }
+              choose={(from, to) => {
+                repeatControl.current?.focus();
+                setShowSeries(false);
+                setExcluded([]);
+                setMinutes(presetMinutes({ starts_at: from, ends_at: to }));
+                set({
+                  ...values,
+                  starts_at: localInstant(from),
+                  ends_at: localInstant(to),
+                });
+              }}
+            />
+          )
+        ))}
     </CommandForm>
   );
 }

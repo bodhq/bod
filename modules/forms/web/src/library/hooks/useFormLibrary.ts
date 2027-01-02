@@ -1,21 +1,22 @@
-import { searchText, useAuthUser, usePermissions, useQueryValue } from "@bod/core";
+import { textMatcher, useAuthUser, usePermissions, useQueryValue } from "@bod/core";
 
 import { useForms } from "../api";
+import { formFilters } from "../filters";
 
 export function useFormLibrary() {
-  const canWrite = usePermissions()("forms.write");
+  const can = usePermissions();
+  const canWrite = can("forms.write");
   const user = useAuthUser();
   const query = useForms();
   const [search, setSearch] = useQueryValue("search");
-  const [filter, setFilter] = useQueryValue("filter", canWrite ? "managed" : "inbox");
-  const needle = searchText(search);
+  const [requested, setFilter] = useQueryValue("filter");
+  const filter = formFilters(can).resolve(requested);
+  const matchesText = textMatcher(search);
   const rows = (query.data ?? [])
     .filter(
       (row) =>
-        (!needle ||
-          searchText(
-            `${row.title} ${row.author_name ?? ""} ${row.fields.map((field) => field.label).join(" ")}`,
-          ).includes(needle)) &&
+        (!search ||
+          matchesText(row.title, row.author_name, ...row.fields.map((field) => field.label))) &&
         (filter === "inbox"
           ? row.can_respond && !row.has_responded
           : filter === "answered"

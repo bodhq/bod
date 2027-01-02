@@ -6,10 +6,14 @@ import {
   ContentColumns,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
+  NavigationButton,
+  Panel,
   PanelHeader,
+  PanelToolbar,
   Select,
   schoolTimeZone,
+  standaloneLabel,
   usePermissions,
   useTranslation,
   ValueText,
@@ -30,31 +34,34 @@ export function SnapshotSelection({
     timeZone: schoolTimeZone(),
   });
   const versions = [
-    { value: versionId, label: t("snapshots.same") },
+    { value: versionId, label: t("snapshots.same"), category: undefined },
     ...(m.versions.data ?? [])
       .filter((row) => row.id !== versionId)
-      .map((row) => ({
-        value: String(row.id),
-        label: t("planner.namedState", {
-          name: String(row.name),
-          state: t(
-            row.status === "draft"
-              ? "planner.draftStatus"
-              : row.status === "published"
-                ? "planner.publishedStatus"
-                : "planner.closedStatus",
-          ),
-        }),
-      })),
+      .map((row) => {
+        const state = t(
+          row.status === "draft"
+            ? "planner.draftStatus"
+            : row.status === "published"
+              ? "planner.publishedStatus"
+              : "planner.closedStatus",
+        );
+        return {
+          value: String(row.id),
+          category: standaloneLabel(state, i18n.language),
+          label: t("planner.namedState", { name: String(row.name), state }),
+        };
+      }),
   ];
   const same = versionId === m.selected;
-  const single = same && !m.beforeOffset && !m.afterOffset && (m.a.data?.length ?? 0) < 2;
+  const single = same && (m.a.data?.length ?? 0) < 2;
   const capture = (side: "before" | "after") => {
     const overview = side === "before" ? m.aOverview : m.bOverview;
+    if (side === "before" ? m.currentBefore : m.currentAfter)
+      return <ValueText>{t("snapshots.sameRevision")}</ValueText>;
     return (
       can("timetable.edit") && (
         <Button
-          variant="secondary"
+          variant={single ? "primary" : "secondary"}
           isLoading={m.capture.isPending && m.capture.variables.side === side}
           disabled={!overview.data || m.capture.isPending}
           onClick={() =>
@@ -75,7 +82,7 @@ export function SnapshotSelection({
       {m.versions.isError ? (
         <ErrorState error={m.versions.error} onRetry={m.versions.refetch} />
       ) : m.versions.isPending ? (
-        <LoadingState>{t("compare.loading")}</LoadingState>
+        <LoadingState layout="field">{t("compare.loading")}</LoadingState>
       ) : versions.length > 4 ? (
         <Select
           searchable
@@ -85,13 +92,15 @@ export function SnapshotSelection({
           disabled={m.capture.isPending}
         >
           {versions.map((row) => (
-            <option key={row.value} value={row.value}>
+            <option data-category={row.category} key={row.value} value={row.value}>
               {row.label}
             </option>
           ))}
         </Select>
       ) : versions.length > 1 ? (
         <ChoiceGroup
+          variant="filter"
+          layout="scroll"
           label={t("compare.after")}
           showLabel
           value={m.selected}
@@ -100,103 +109,139 @@ export function SnapshotSelection({
           disabled={m.capture.isPending}
         />
       ) : null}
-      {same && (
-        <PanelHeader
-          title={m.aOverview.data?.version.name ?? t("snapshots.same")}
-          description={
-            single && m.a.data?.[0]
-              ? t("snapshots.saved", { date: timestamp.format(new Date(m.a.data[0].created_at)) })
-              : undefined
-          }
-          actions={capture(m.a.data?.length ? "after" : "before")}
-        />
-      )}
       {single ? (
         m.a.isPending ? (
-          <LoadingState>{t("compare.loading")}</LoadingState>
+          <LoadingState layout="field">{t("compare.loading")}</LoadingState>
         ) : m.a.isError ? (
           <ErrorState error={m.a.error} onRetry={m.a.refetch} />
         ) : (
-          <p role="status">{t(m.a.data.length ? "snapshots.needSecond" : "snapshots.empty")}</p>
+          <Panel surface="card" stack="compact">
+            <PanelHeader
+              title={m.aOverview.data?.version.name ?? t("snapshots.same")}
+              description={
+                m.a.data[0]
+                  ? t("snapshots.saved", {
+                      date: timestamp.format(new Date(m.a.data[0].created_at)),
+                    })
+                  : undefined
+              }
+            />
+            <PanelToolbar>
+              {!m.currentBefore && capture(m.a.data.length ? "after" : "before")}
+            </PanelToolbar>
+            <ValueText>
+              {t(
+                !can("timetable.edit")
+                  ? "snapshots.readOnly"
+                  : m.currentBefore
+                    ? "snapshots.nextEdit"
+                    : m.a.data.length
+                      ? "snapshots.needSecond"
+                      : "snapshots.empty",
+              )}
+            </ValueText>
+          </Panel>
         )
       ) : (
-        <ContentColumns layout="paired">
-          {(
-            [
-              {
-                side: "before",
-                query: m.a,
-                overview: m.aOverview,
-                selected: m.before,
-                set: m.setBefore,
-                offset: m.beforeOffset,
-                change: m.setBeforeOffset,
-                label: t(same ? "snapshots.before" : "compare.before"),
-              },
-              {
-                side: "after",
-                query: m.b,
-                overview: m.bOverview,
-                selected: m.after,
-                set: m.setAfter,
-                offset: m.afterOffset,
-                change: m.setAfterOffset,
-                label: t(same ? "snapshots.after" : "compare.after"),
-              },
-            ] as const
-          ).map((side) => (
-            <section key={side.side} className="ui-stack gap-3">
-              <PanelHeader
-                title={side.label}
-                description={same ? undefined : side.overview.data?.version.name}
-              />
-              {side.query.isPending ? (
-                <LoadingState>{t("compare.loading")}</LoadingState>
-              ) : side.query.isError ? (
-                <ErrorState error={side.query.error} onRetry={side.query.refetch} />
-              ) : (
-                <>
-                  {side.query.data.length === 1 && side.query.data[0]?.id === side.selected ? (
-                    <ValueText>
-                      {t("snapshots.saved", {
-                        date: timestamp.format(new Date(side.query.data[0].created_at)),
-                      })}
-                    </ValueText>
-                  ) : side.query.data.length ? (
-                    <ChoiceGroup
-                      layout="list"
-                      label={side.label}
-                      value={side.selected}
-                      onChange={side.set}
-                      disabled={m.capture.isPending}
-                      options={side.query.data.map((row) => {
-                        const date = timestamp.format(new Date(row.created_at));
-                        const current = side.overview.data?.revision === row.revision;
-                        return {
-                          value: row.id,
-                          label: current ? t("snapshots.current", { date }) : date,
-                        };
-                      })}
-                    />
-                  ) : (
-                    <p>{t("snapshots.empty")}</p>
-                  )}
-                  <Pagination
-                    offset={side.offset}
-                    count={side.query.data.length}
-                    pageSize={m.pageSize}
-                    onChange={side.change}
-                    pending={m.capture.isPending || side.query.isFetching}
+        <>
+          {same && (
+            <>
+              <PanelHeader title={m.aOverview.data?.version.name ?? t("snapshots.same")} />
+              <PanelToolbar>{capture("after")}</PanelToolbar>
+            </>
+          )}
+          <ContentColumns layout="paired">
+            {(
+              [
+                {
+                  side: "before",
+                  query: m.a,
+                  overview: m.aOverview,
+                  selected: m.before,
+                  set: m.setBefore,
+                  label: t(same ? "snapshots.before" : "compare.before"),
+                },
+                {
+                  side: "after",
+                  query: m.b,
+                  overview: m.bOverview,
+                  selected: m.after,
+                  set: m.setAfter,
+                  label: t(same ? "snapshots.after" : "compare.after"),
+                },
+              ] as const
+            ).map((side) => (
+              <section key={side.side} className="ui-stack ui-context-pane" data-compact>
+                {(!same || !side.query.data || side.query.data.length < 2) && (
+                  <PanelHeader
+                    title={
+                      !same && side.overview.data ? side.overview.data.version.name : side.label
+                    }
+                    description={!same && side.query.data?.length === 1 ? side.label : undefined}
                   />
-                </>
-              )}
-              {!same && <div className="page-actions">{capture(side.side)}</div>}
-              {side.overview.isError && (
-                <ErrorState error={side.overview.error} onRetry={side.overview.refetch} />
-              )}
-            </section>
-          ))}
-        </ContentColumns>
+                )}
+                {side.query.isPending ? (
+                  <LoadingState layout="field">{t("compare.loading")}</LoadingState>
+                ) : side.query.isError ? (
+                  <ErrorState error={side.query.error} onRetry={side.query.refetch} />
+                ) : (
+                  <>
+                    {side.query.data.length === 1 && side.query.data[0]?.id === side.selected ? (
+                      <ValueText>
+                        {t("snapshots.saved", {
+                          date: timestamp.format(new Date(side.query.data[0].created_at)),
+                        })}
+                      </ValueText>
+                    ) : side.query.data.length ? (
+                      <div className="ui-pane-filters">
+                        <Select
+                          label={
+                            side.overview.data &&
+                            side.query.data.some(
+                              (row) =>
+                                row.id === side.selected &&
+                                row.revision === side.overview.data?.revision,
+                            )
+                              ? t("snapshots.current", { label: side.label })
+                              : side.label
+                          }
+                          value={side.selected}
+                          onValueChange={side.set}
+                          disabled={m.capture.isPending}
+                        >
+                          {side.query.data.map((row) => (
+                            <option key={row.id} value={row.id}>
+                              {timestamp.format(new Date(row.created_at))}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    ) : (
+                      <p>{t("snapshots.empty")}</p>
+                    )}
+                    {(!same || side.side === "before") && <LoadMore {...side.query.continuation} />}
+                  </>
+                )}
+                {!same && <div className="page-actions">{capture(side.side)}</div>}
+                {side.overview.isError && (
+                  <ErrorState error={side.overview.error} onRetry={side.overview.refetch} />
+                )}
+              </section>
+            ))}
+          </ContentColumns>
+        </>
+      )}
+      {same && m.before && m.after && (
+        <div className="page-actions">
+          <NavigationButton
+            size="default"
+            disabled={m.capture.isPending}
+            onClick={() => m.setBefore(m.after)}
+          >
+            {t("snapshots.reverse")}
+          </NavigationButton>
+          {m.reversed && <ValueText tone="warning">{t("snapshots.earlier")}</ValueText>}
+        </div>
       )}
       {single && m.aOverview.isError && (
         <ErrorState error={m.aOverview.error} onRetry={m.aOverview.refetch} />

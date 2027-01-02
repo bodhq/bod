@@ -2,18 +2,23 @@ import type { ScheduleLesson, SubstituteRecommendation } from "@bod/api-client/t
 import type { useSubstitution } from "../../hooks/useSubstitution";
 
 import {
+  ActionList,
   Button,
   Dialog,
   dateLabel,
   EmptyState,
   ErrorState,
   LoadingState,
-  RecordRow,
+  Stack,
   timeLabel,
+  usePointerDrag,
   useTranslation,
+  ValueText,
 } from "@bod/core";
+import { DoorOpen, UserRound } from "lucide-react";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
+import { RecommendationSummary } from "./RecommendationSummary";
 
 type Model = ReturnType<typeof useSubstitution>;
 
@@ -25,6 +30,7 @@ export function SubstitutionCandidates({
   onEdit: (lesson: ScheduleLesson) => void;
 }) {
   const { t } = useTranslation("timetable");
+  const drag = usePointerDrag<SubstituteRecommendation>();
   const { recommendations, setDraft: onChoose } = m;
   if (
     recommendations.variables?.scope !== m.scopeKey ||
@@ -36,7 +42,9 @@ export function SubstitutionCandidates({
     const room = [...new Set([candidate.room_code, candidate.room_name].filter(Boolean))].join(
       ", ",
     );
-    return candidate.teacher_name || room || t("substitute.unnamedCandidate");
+    return (
+      (replace === "teacher" ? candidate.teacher_name : room) || t("substitute.unnamedCandidate")
+    );
   };
   const candidates = recommendations.data?.candidates ?? [];
   const commonReasons = (candidates[0]?.reasons ?? []).filter((reason) =>
@@ -46,6 +54,20 @@ export function SubstitutionCandidates({
     `rule.${reason}` in analysisCs
       ? t(`rule.${reason}` as "rule.workloads")
       : t("commands.unknownRule", { code: reason });
+  const choose = (candidate: SubstituteRecommendation) => {
+    const teacher = replace === "teacher";
+    const id = teacher
+      ? candidate.change.replacement_teacher_id
+      : candidate.change.replacement_room_id;
+    onChoose({
+      changes: [candidate.change],
+      original: [lesson],
+      values: teacher ? { teacher: id ?? "" } : { room: id ?? "none" },
+      names: id ? { [teacher ? "users" : "rooms"]: { [id]: candidateLabel(candidate) } } : {},
+    });
+    recommendations.reset();
+  };
+  const Icon = replace === "teacher" ? UserRound : DoorOpen;
   return (
     <Dialog
       open
@@ -54,8 +76,18 @@ export function SubstitutionCandidates({
       onClose={recommendations.reset}
       showCancel
     >
-      <div className="ui-stack">
-        <div>
+      <Stack spacing="compact">
+        <div
+          className={candidates.length ? "ui-drop-target" : undefined}
+          ref={
+            drag.active && candidates.includes(drag.active)
+              ? drag.target(() => {
+                  const candidate = drag.active;
+                  return candidate ? { onPlace: () => choose(candidate) } : undefined;
+                })
+              : undefined
+          }
+        >
           <strong>{[lesson.subject_name, lesson.group_name].join(", ")}</strong>
           <p>
             {dateLabel(lesson.starts_at, true)}
@@ -69,13 +101,13 @@ export function SubstitutionCandidates({
         {recommendations.isPending ? (
           <LoadingState>{t("review.checking")}</LoadingState>
         ) : recommendations.isError ? (
-          <ErrorState error={recommendations.error} />
+          <ErrorState error={recommendations.error} onRetry={() => m.recommend(lesson, replace)} />
         ) : (
           recommendations.data && (
             <>
               {!!commonReasons.length && <p>{commonReasons.map(reasonLabel).join(". ")}</p>}
-              {!recommendations.data.search_complete && <p>{t("commands.searchLimit")}</p>}
-              {!recommendations.data.candidates.length ? (
+              <RecommendationSummary result={recommendations.data} />
+              {!candidates.length ? (
                 <EmptyState
                   title={t("substitute.noCandidates")}
                   action={
@@ -91,53 +123,43 @@ export function SubstitutionCandidates({
                   }
                 />
               ) : (
-                <ul className="ui-plain-list">
-                  {recommendations.data.candidates.map((candidate) => (
-                    <RecordRow
-                      key={JSON.stringify(candidate.change)}
-                      title={candidateLabel(candidate)}
-                      actions={
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            const collection = replace === "teacher" ? "users" : "rooms";
-                            const id =
-                              collection === "users"
-                                ? candidate.change.replacement_teacher_id
-                                : candidate.change.replacement_room_id;
-                            onChoose(
-                              [candidate.change],
-                              id
-                                ? {
-                                    [collection]: {
-                                      [id]: candidateLabel(candidate),
-                                    },
-                                  }
-                                : {},
-                            );
-                            recommendations.reset();
-                          }}
-                        >
-                          {t("commands.preview")}
-                        </Button>
-                      }
-                    >
-                      {candidate.reasons
-                        .filter((reason) => !commonReasons.includes(reason))
-                        .map((reason) => (
-                          <p key={reason}>{reasonLabel(reason)}</p>
-                        ))}
-                      {!!candidate.unverified_conditions.length && (
-                        <p>{t("substitute.unverified")}</p>
-                      )}
-                    </RecordRow>
-                  ))}
-                </ul>
+                <ActionList
+                  label={t("commands.preview")}
+                  onDragPointerDown={(event, value) => {
+                    const candidate = candidates[Number(value)];
+                    if (candidate) drag.start(event, candidate, candidateLabel(candidate));
+                  }}
+                  options={candidates.map((candidate, index) => {
+                    const reasons = candidate.reasons
+                      .filter((reason) => !commonReasons.includes(reason))
+                      .map(reasonLabel);
+                    return {
+                      value: String(index),
+                      label: candidateLabel(candidate),
+                      icon: <Icon size={20} aria-hidden="true" />,
+                      description: (
+                        <span className="ui-stack" data-compact="true">
+                          {reasons.length > 0 && <span>{reasons.join(". ")}</span>}
+                          {!!candidate.unverified_conditions.length && (
+                            <ValueText tone="warning">{t("substitute.unverified")}</ValueText>
+                          )}
+                          {!reasons.length &&
+                            !candidate.unverified_conditions.length &&
+                            t("commands.preview")}
+                        </span>
+                      ),
+                    };
+                  })}
+                  onSelect={(value) => {
+                    const candidate = candidates[Number(value)];
+                    if (candidate) choose(candidate);
+                  }}
+                />
               )}
             </>
           )
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }

@@ -1,0 +1,99 @@
+@layer components {
+  .app-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
+    width: 100%;
+    max-width: var(--module-width, var(--content-width));
+    min-inline-size: 0;
+    min-height: 100%;
+    margin-inline: auto;
+    padding: var(--page-padding);
+  }
+
+  .module-layout {
+    /* okraj kazde plochy tvori polovinu mezery mezi sousedy */
+    --layout-gap: calc(2 * var(--shell-inset, var(--bod-space-2)));
+    --page-padding: var(--layout-gap);
+    --module-width: var(--content-width);
+    --module-nav-limit: max(0px, var(--module-width) - 2 * var(--page-padding));
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-height: 100%;
+  }
+
+  .module-layout-content {
+    flex: 1;
+    min-height: 0;
+    --module-start: var(--layout-gap);
+    gap: var(--layout-gap);
+    padding-block-start: var(--module-start);
+  }
+
+  /* volna zahlavi a doprovodny obsah sdileji osu textu karty, plochy zustavaji na vnejsi ose */
+  .module-layout-content
+  :is(
+    .panel-header[data-variant="page"],
+    :where(.app-page, .ui-stack, .ui-panel[data-surface="default"])
+      > .panel-header:is([data-variant="section"], [data-variant="title"]),
+    .ui-page-inset
+  ):not(
+    :where(
+        .ui-panel[data-padded="true"],
+        .ui-panel[data-surface="card"],
+        .ui-record-row,
+        .ui-popover,
+        .dialog-content,
+        .ui-brand-header,
+        .ui-page-inset
+      )
+      *
+  ) {
+    padding-inline: calc(max(var(--context-inset), var(--panel-padding-min)) + var(--panel-edge));
+  }
+
+  /* Odstup nad nadpisem zajišťuje rozložení stránky, včetně vložené navigace. */
+  .module-layout-content
+  :where(.ui-stack, .ui-panel[data-surface="default"]):has(> .panel-header[data-variant="page"]),
+  .module-layout-content .ui-stack:has(> .ui-panel > .responsive-navigation .ui-sub-navigation) {
+    gap: var(--layout-gap);
+  }
+
+  /* Volne zahlavi zacina s plnym odstupem. Pracovni plochy bez nadpisu drzi osu navigace. */
+  @media (min-width: 768px) {
+    .module-layout {
+      --page-padding: var(--shell-inset, var(--bod-space-2));
+    }
+
+    .module-topbar:empty + .module-layout-content:not(:has(.panel-header[data-variant="page"])) {
+      --module-start: var(--shell-inset, var(--page-padding));
+    }
+  }
+
+  /* lepkava lista uz obsahuje cast mezery pred prvnim nadpisem */
+  :where(.module-layout)
+    > :where(
+      .module-topbar:not(:empty):not(:has(> .responsive-navigation[data-in-header]:only-child))
+    )
+    + .module-layout-content {
+    --module-start: calc(var(--layout-gap) - var(--shell-inset, 0px));
+  }
+
+  /* volba sirky plati pro navigaci i obsah kazde agendy */
+  :root[data-content-width="wide"] .module-layout {
+    --module-width: 100%;
+    --module-nav-limit: 100%;
+  }
+
+  .module-layout-content[tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  @media (max-width: 767px) {
+    .app-main {
+      --page-padding: var(--space-page-mobile);
+      --section-gap: var(--space-section-mobile);
+    }
+  }
+}

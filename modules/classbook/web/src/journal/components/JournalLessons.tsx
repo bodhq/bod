@@ -1,6 +1,6 @@
 import type { useLessonJournal } from "../hooks/useLessonJournal";
 
-import { ChoiceGroup, Select, useTranslation, ValueText } from "@bod/core";
+import { Badge, ChoiceGroup, Select, useTranslation, ValueText } from "@bod/core";
 
 import { journalIdentity } from "../journal";
 
@@ -8,47 +8,83 @@ export function JournalLessons({ model }: { model: ReturnType<typeof useLessonJo
   const { t } = useTranslation("classbook");
   const { chosen, visiblePages: pages, names, time, navigate, setSelected, schoolScope } = model;
   if (!chosen) return null;
-  const options = pages.map((page) => {
-    const group =
-      names.teaching_groups?.[page.entry?.group_id ?? page.lesson?.group_id ?? ""] ?? "";
-    const subject =
-      names.subjects?.[page.entry?.subject_id ?? page.lesson?.subject_id ?? ""] ??
-      t("copy.scheduledTeaching");
-    const teacher =
-      names.users?.[page.entry?.actual_teacher_id ?? page.lesson?.teacher_id ?? ""] ?? "";
-    const status = t(
-      page.entry?.status === "signed"
-        ? "copy.signed2"
-        : page.entry
-          ? "copy.draft"
-          : "copy.toRecord",
-    );
-    const period = `${time(page.starts)}–${time(page.entry?.ends_at ?? page.lesson?.ends_at ?? page.starts)}`;
-    return {
-      value: page.key,
-      label: [t("journal.lessonOption", { period, subject, group, status }), schoolScope && teacher]
-        .filter(Boolean)
-        .join(", "),
-      content: (
-        <span className="journal-lesson-label">
-          <span className="journal-lesson-metadata">
-            <ValueText>{period}</ValueText>
-            <ValueText tone={page.entry?.status === "signed" ? "success" : "neutral"}>
-              {status}
-            </ValueText>
-          </span>
-          <span className="journal-lesson-title">
-            {[subject, group].filter(Boolean).join(", ")}
-          </span>
-          {schoolScope && teacher && <ValueText>{teacher}</ValueText>}
-        </span>
-      ),
-    };
-  });
   const select = (key: string) => {
     const page = pages.find((row) => row.key === key);
     if (page) navigate(() => setSelected(journalIdentity(page)));
   };
+  return (
+    <LessonPicker
+      value={chosen.key}
+      onChange={select}
+      lessons={pages.map((page) => {
+        const group =
+          names.teaching_groups?.[page.entry?.group_id ?? page.lesson?.group_id ?? ""] ?? "";
+        const subject =
+          names.subjects?.[page.entry?.subject_id ?? page.lesson?.subject_id ?? ""] ??
+          t("copy.scheduledTeaching");
+        const teacher =
+          names.users?.[page.entry?.actual_teacher_id ?? page.lesson?.teacher_id ?? ""] ?? "";
+        const status = t(
+          page.entry?.status === "signed"
+            ? "copy.signed2"
+            : page.entry
+              ? "copy.draft"
+              : "copy.toRecord",
+        );
+        const period = `${time(page.starts)}–${time(page.entry?.ends_at ?? page.lesson?.ends_at ?? page.starts)}`;
+        return {
+          key: page.key,
+          subject,
+          group,
+          period,
+          status,
+          teacher: schoolScope ? teacher : "",
+          signed: page.entry?.status === "signed",
+        };
+      })}
+    />
+  );
+}
+
+type LessonOption = {
+  key: string;
+  subject: string;
+  group: string;
+  teacher: string;
+  period: string;
+  status: string;
+  signed: boolean;
+};
+
+export function LessonPicker({
+  lessons,
+  value,
+  onChange,
+}: {
+  lessons: LessonOption[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const { t } = useTranslation("classbook");
+  const options = lessons.map(({ key, subject, group, period, status, teacher, signed }) => ({
+    value: key,
+    compact: [period.split("–")[0], subject, group, teacher].filter(Boolean).join(", "),
+    label: [t("journal.lessonOption", { period, subject, group, status }), teacher]
+      .filter(Boolean)
+      .join(", "),
+    content: (
+      <span className="journal-lesson-label">
+        <span className="journal-lesson-metadata">
+          <ValueText>{period}</ValueText>
+          <Badge kind="status" tone={signed ? "success" : "neutral"}>
+            {status}
+          </Badge>
+        </span>
+        <span className="journal-lesson-title">{[subject, group].filter(Boolean).join(", ")}</span>
+        {teacher && <ValueText kind="person">{teacher}</ValueText>}
+      </span>
+    ),
+  }));
   return (
     <>
       <div className="journal-desktop">
@@ -56,22 +92,22 @@ export function JournalLessons({ model }: { model: ReturnType<typeof useLessonJo
           variant="filter"
           label={t("copy.lessonsOnTheSelectedDay")}
           layout="list"
-          value={chosen.key}
+          value={value}
           options={options}
-          onChange={select}
+          onChange={onChange}
         />
       </div>
-      {pages.length > 1 && (
-        <div className="journal-mobile">
+      {lessons.length > 1 && (
+        <div className="journal-mobile ui-pane-filters">
           <Select
-            label={t("copy.lessonsOnTheSelectedDay")}
+            aria-label={t("copy.lessonsOnTheSelectedDay")}
             searchable
-            value={chosen.key}
-            onValueChange={select}
+            value={value}
+            onValueChange={onChange}
           >
             {options.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {option.compact}
               </option>
             ))}
           </Select>

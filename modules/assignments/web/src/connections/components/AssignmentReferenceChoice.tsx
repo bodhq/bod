@@ -1,13 +1,6 @@
 import type { RecordSourceChoiceProps } from "@bod/core";
 
-import {
-  dateLabel,
-  ErrorState,
-  LoadingState,
-  RecordSourceSelect,
-  useAuthUser,
-  usePermissions,
-} from "@bod/core";
+import { dateLabel, RecordSourceSelect, useAuthUser, usePermissions } from "@bod/core";
 
 import { useAssignments } from "../../workflow/hooks/useAssignments";
 
@@ -23,11 +16,10 @@ export function AssignmentReferenceChoice(props: RecordSourceChoiceProps) {
 function AssignmentChoices(props: RecordSourceChoiceProps) {
   const user = useAuthUser();
   const query = useAssignments();
-  if (query.isPending) return <LoadingState />;
-  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   return (
     <RecordSourceSelect
       {...props}
+      query={query}
       options={(query.data ?? []).map((row) => ({
         sourceId: row.id,
         title: row.title,

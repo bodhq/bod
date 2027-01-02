@@ -1,32 +1,35 @@
 import {
-  Button,
+  BackButton,
   EmptyState,
   ErrorState,
   LoadingState,
-  ModuleLayout,
   Panel,
+  queryContent,
   usePermissions,
   useQueryValue,
-  useReferenceNames,
   useTranslation,
 } from "@bod/core";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
+import { AssessmentOptions } from "../../assessments/views/AssessmentsView";
 import { AssignmentSourceContext } from "../../assignment-links/components/AssignmentSourceContext";
+import { GradebookPlaceholder } from "../components/GradebookPlaceholder";
 import { GradeDetail } from "../components/GradeDetail";
 import { useGradebook } from "../hooks/useGradebook";
+import { useGradeIdentity } from "../hooks/useGradeIdentity";
 import { FamilyGrades } from "./FamilyGrades";
 import { TeacherBook } from "./TeacherBook";
 
-export function GradebookView({ navigation }: { navigation?: ReactNode }) {
+export function GradebookView() {
   const { t } = useTranslation("grading");
   const can = usePermissions();
   const staff = can("grading.write") || can("grading.manage");
   const { query } = useGradebook();
+  const state = queryContent(query);
   const [search, setSearch] = useState("");
+  const [assessment, setAssessment] = useQueryValue("assessment");
   const [selected, select] = useQueryValue("grade");
-  const [tools] = useQueryValue("gradeTools");
-  const names = useReferenceNames(["users", "subjects", "teaching_groups"]);
+  const identity = useGradeIdentity();
   const grades = [...(query.data ?? [])].sort(
     (a, b) => b.graded_on.localeCompare(a.graded_on) || b.created_at.localeCompare(a.created_at),
   );
@@ -35,50 +38,41 @@ export function GradebookView({ navigation }: { navigation?: ReactNode }) {
     select("", { gradeTools: "" });
   }
   return (
-    <ModuleLayout title={t("pageTitle")} navigation={navigation} contentKey={selected + tools}>
+    <>
       <AssignmentSourceContext grade={current} />
-      {query.isError ? (
+      {state.status === "error" ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
-      ) : query.isPending ? (
-        <Panel>
-          <LoadingState layout="list" />
-        </Panel>
-      ) : selected ? (
-        current ? (
+      ) : state.status === "loading" && !staff && !selected ? (
+        <FamilyGrades grades={[]} pending />
+      ) : state.status === "loading" ? (
+        <LoadingState placeholder={<GradebookPlaceholder />} />
+      ) : staff ? (
+        <TeacherBook grades={grades} search={search} setSearch={setSearch} />
+      ) : (
+        <FamilyGrades grades={grades} />
+      )}
+      {state.status === "ready" &&
+        selected &&
+        (current ? (
           <GradeDetail
             key={current.id}
             grade={current}
             records={grades}
-            identity={{
-              student:
-                current.student_name ?? names.users?.[current.student_id] ?? t("unknownPerson"),
-              group:
-                current.group_name ??
-                names.teaching_groups?.[current.group_id] ??
-                t("unknownGroup"),
-              subject:
-                current.subject_name ?? names.subjects?.[current.subject_id] ?? t("unknownSubject"),
-              teacher: current.teacher_name ?? names.users?.[current.created_by],
-            }}
+            identity={identity(current)}
             onClose={close}
           />
         ) : (
           <Panel>
             <EmptyState
               title={t("gradeUnavailable")}
-              action={
-                <Button variant="secondary" onClick={close}>
-                  {t("backToBook")}
-                </Button>
-              }
+              action={<BackButton onClick={close} label={t("backToBook")} />}
             />
           </Panel>
-        )
-      ) : staff ? (
-        <TeacherBook grades={grades} search={search} setSearch={setSearch} />
-      ) : (
-        <FamilyGrades grades={grades} />
+        ))}
+      {assessment && <AssessmentOptions id={assessment} onClose={() => setAssessment("")} />}
+      {state.status === "ready" && state.refreshError != null && (
+        <ErrorState error={state.refreshError} onRetry={query.refetch} />
       )}
-    </ModuleLayout>
+    </>
   );
 }

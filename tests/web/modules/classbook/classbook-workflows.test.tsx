@@ -7,21 +7,49 @@ import { useAuthStore } from "@core/auth/store";
 import { patchRow } from "@core/records/api";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { OwnAttendance } from "@modules/classbook/attendance/components/OwnAttendance";
+import { lessonLimits } from "@modules/classbook/attendance/lesson-selection";
 import { ExcuseInbox } from "@modules/classbook/excuses/components/ExcuseInbox";
 import { LessonPage } from "@modules/classbook/journal/views/LessonPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { getMyAttendance } from "../../../../modules/classbook/web/src/attendance/api";
 import { getMyExcuses } from "../../../../modules/classbook/web/src/excuses/api";
 import {
+  getLessonDetail,
   getMyLessons,
   recordScheduledLesson,
+  signLesson,
   updateLesson,
 } from "../../../../modules/classbook/web/src/journal/api";
 import { getResource, resources, workflows } from "../../fixtures/catalog";
-import { chooseOption, render } from "../../render";
+import { chooseOption, openActions, render } from "../../render";
+
+// Exercise different API limits so copying today's values between forms fails.
+vi.mock("@bod/api-client/zod.gen", async (importOriginal) => {
+  const api = await importOriginal<typeof import("@bod/api-client/zod.gen")>();
+  return {
+    ...api,
+    zMarkAttendance: api.zMarkAttendance.extend({
+      note: api.zMarkAttendance.shape.note.unwrap().unwrap().max(37).nullish(),
+    }),
+    zExcuseRequest: api.zExcuseRequest.extend({
+      attendance_record_ids: api.zExcuseRequest.shape.attendance_record_ids.max(3),
+    }),
+    zAttendanceResolutionBatch: api.zAttendanceResolutionBatch.extend({
+      records: api.zAttendanceResolutionBatch.shape.records.max(4),
+    }),
+    zDecisionBatch: api.zDecisionBatch.extend({
+      record_ids: api.zDecisionBatch.shape.record_ids.max(5),
+      note: api.zDecisionBatch.shape.note.unwrap().unwrap().max(53).nullish(),
+    }),
+  };
+});
+
+it("keeps request, resolution and review selection limits independent", () => {
+  expect(lessonLimits).toEqual({ request: 3, resolution: 4, review: 5 });
+});
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
@@ -50,6 +78,7 @@ function wrapper({ children }: { children: ReactNode }) {
     </QueryClientProvider>
   );
 }
+
 beforeEach(() => {
   apiClient.setConfig({ baseUrl: "http://api:8000" });
   HTMLDialogElement.prototype.showModal = function () {
@@ -121,7 +150,13 @@ it("loads a parent's linked child and selects children by name", async () => {
   expect(screen.queryByLabelText(/Identifikátor/)).toBeNull();
 });
 
-it("saves attendance for the lesson roster without entering student identifiers", async () => {
+it.each([
+  { markAbsent: true, expected: "absent" },
+  { markAbsent: false, expected: "present" },
+])("saves an unrecorded student as $expected when saving the lesson", async ({
+  markAbsent,
+  expected,
+}) => {
   useAuthStore.setState({
     user: {
       id: "teacher",
@@ -145,8 +180,9 @@ it("saves attendance for the lesson roster without entering student identifiers"
     "fetch",
     vi.fn(async (input: Request) => {
       if (input.method === "PUT") {
-        body = await input.json();
-        return Response.json([]);
+        const batch = await input.json();
+        body = batch;
+        return Response.json([{ ...batch.records[0], classbook_entry_id: entry.id }]);
       }
       if (input.method === "PATCH") return Response.json(entry);
       return Response.json({
@@ -156,7 +192,15 @@ it("saves attendance for the lesson roster without entering student identifiers"
     }),
   );
   render(<LessonPage entry={entry} names={{}} onDirtyChange={vi.fn()} />, { wrapper });
-  fireEvent.click(await screen.findByRole("radio", { name: "Chybí: Anna Nováková" }));
+  const checkbox = await screen.findByRole("checkbox", { name: "Chybí: Anna Nováková" });
+  expect(body).toBeUndefined();
+  fireEvent.change(screen.getByLabelText("Probraná látka"), { target: { value: "Zlomky" } });
+  const hint = /Zkontrolujte předvyplněnou přítomnost/;
+  expect(screen.getByText(hint)).toBeVisible();
+  if (markAbsent) {
+    fireEvent.click(checkbox);
+    expect(screen.queryByText(hint)).toBeNull();
+  }
   expect(screen.queryByLabelText("Interní poznámka: Anna Nováková")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Uložit zápis" }));
   await waitFor(() => expect(body).toBeDefined());
@@ -164,7 +208,7 @@ it("saves attendance for the lesson roster without entering student identifiers"
     records: [
       {
         student_id: "anna",
-        status: "absent",
+        status: expected,
         late_minutes: null,
         missed_minutes: null,
         note: null,
@@ -174,9 +218,17 @@ it("saves attendance for the lesson roster without entering student identifiers"
 });
 
 it.each([
-  false,
-  true,
-])("saves the lesson and attendance before signing, preserving a failed attendance edit (%s)", async (failFirst) => {
+  "ok",
+  "retry",
+  "switch after lesson",
+  "switch after attendance",
+  "wrong lesson",
+  "attendance missing",
+  "attendance wrong lesson",
+  "attendance wrong student",
+])("keeps the lesson, attendance and signature in one session (%s)", async (scenario) => {
+  const failFirst = scenario === "retry";
+  const switchSession = () => useAuthStore.getState().setSessionUser(useAuthStore.getState().user);
   useAuthStore.setState({
     user: {
       id: "teacher",
@@ -207,6 +259,8 @@ it.each([
         revisions.push(patch.expected_updated_at);
         entry = { ...entry, topic: patch.topic, updated_at: "2026-11-17T08:00:00Z" };
         calls.push("lesson");
+        if (scenario === "switch after lesson") switchSession();
+        if (scenario === "wrong lesson") return Response.json({ ...entry, id: "another" });
         return Response.json(entry);
       }
       if (input.method === "PUT") {
@@ -218,8 +272,17 @@ it.each([
             { status: 422 },
           );
         }
-        stored = (await input.json()).records;
-        return Response.json(stored);
+        const { records } = await input.json();
+        stored = records;
+        if (scenario === "switch after attendance") switchSession();
+        if (scenario === "attendance missing") return Response.json([]);
+        return Response.json([
+          {
+            ...records[0],
+            classbook_entry_id: scenario === "attendance wrong lesson" ? "another" : entry.id,
+            student_id: scenario === "attendance wrong student" ? "other" : records[0].student_id,
+          },
+        ]);
       }
       if (input.method === "POST") {
         calls.push("sign");
@@ -233,9 +296,20 @@ it.each([
     }),
   );
   render(<LessonPage entry={entry} names={{}} onDirtyChange={vi.fn()} />, { wrapper });
-  fireEvent.click(await screen.findByRole("radio", { name: "Pozdě: Anna Nováková" }));
+  const openDetail = async (name: string) => {
+    const menu = openActions(
+      await screen.findByRole("button", { name: "Podrobnosti: Anna Nováková" }),
+    );
+    fireEvent.click(within(menu).getByRole("button", { name, hidden: true }));
+  };
+  await openDetail("Pozdní příchod");
   fireEvent.change(screen.getByLabelText("Zpoždění: Anna Nováková"), { target: { value: "7" } });
-  fireEvent.click(screen.getByRole("button", { name: "Podrobnosti: Anna Nováková" }));
+  await openDetail("Poznámka");
+  expect(screen.getByLabelText("Interní poznámka: Anna Nováková")).toHaveAttribute(
+    "maxlength",
+    "37",
+  );
+  expect(screen.getByLabelText("Probraná látka")).not.toHaveAttribute("maxlength");
   fireEvent.change(screen.getByLabelText("Interní poznámka: Anna Nováková"), {
     target: { value: "Příjezd autobusem" },
   });
@@ -243,9 +317,30 @@ it.each([
     target: { value: "Rovnice se závorkami" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Uložit a podepsat" }));
+  if (scenario === "wrong lesson") {
+    await screen.findByText(/Hodinu se nepodařilo určit/);
+    expect(calls).toEqual(["lesson"]);
+    return;
+  }
+  if (scenario.startsWith("attendance ")) {
+    await screen.findByText(/Uložení docházky se nepodařilo ověřit/);
+    expect(calls).toEqual(["lesson", "attendance"]);
+    expect(screen.getByLabelText("Interní poznámka: Anna Nováková")).toHaveValue(
+      "Příjezd autobusem",
+    );
+    return;
+  }
+  if (scenario.startsWith("switch")) {
+    await screen.findByText(/Přihlášení se změnilo/);
+    expect(calls).toEqual(
+      scenario === "switch after lesson" ? ["lesson"] : ["lesson", "attendance"],
+    );
+    return;
+  }
   if (failFirst) {
     await screen.findByText("Docházku se nepodařilo uložit.");
     expect(calls).toEqual(["lesson", "attendance"]);
+    await openDetail("Pozdní příchod");
     expect(screen.getByLabelText("Zpoždění: Anna Nováková")).toHaveValue(7);
     fireEvent.click(screen.getByRole("button", { name: "Uložit a podepsat" }));
   }
@@ -324,23 +419,22 @@ it.each([
     }),
   );
   render(<ExcuseInbox />, { wrapper });
-  const open = await screen.findByRole("button", { name: "Vyřídit žádost: Anna Nováková" });
+  const openName = "Vyřídit žádost Anna Nováková";
+  await screen.findByRole("button", { name: openName });
   expect(detailLoads).toBe(0);
   fireEvent.change(screen.getByLabelText("Hledat omluvenku"), {
     target: { value: "Nenalezený žák" },
   });
   expect(screen.getByText("Žádná omluvenka neodpovídá hledání")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Zrušit hledání" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: open.getAttribute("aria-label") ?? "" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: openName }));
   await screen.findByRole("checkbox", { name: /^Vybrat Matematika/ });
+  expect(screen.getByLabelText("Poznámka (nepovinná)")).toHaveAttribute("maxlength", "53");
   fireEvent.change(screen.getByLabelText("Poznámka (nepovinná)"), {
     target: { value: "Potvrzeno rodičem" },
   });
   fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Fyzika/ }));
-  if (selectAll)
-    fireEvent.click(screen.getByRole("button", { name: "Zahrnout všechny dostupné hodiny" }));
+  if (selectAll) fireEvent.click(screen.getByRole("checkbox", { name: "Vybrat celý den" }));
   const action = selectAll ? "Omluvit absenci" : "Omluvit vybrané hodiny";
   fireEvent.click(screen.getByRole("button", { name: action }));
   await waitFor(() =>
@@ -407,18 +501,54 @@ it("keeps the original timetable state when moving a loaded entry", async () => 
   expect(body).toMatchObject({ day_of_week: 2, expected_state: previous });
 });
 
-it("records a scheduled lesson using the timezone offsets returned by the API", async () => {
+it("does not create a classbook entry when the timetable confirms a different date", async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({
+      id: "another-day",
+      timetable_entry_id: "entry",
+      scheduled_date: "2026-09-02",
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const lesson = { timetable_entry_id: "entry", scheduled_date: "2026-09-01" } as ScheduleLesson;
+  await expect(recordScheduledLesson(lesson, "Rovnice", "")).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("rejects details and signature receipts for another lesson", async () => {
+  const foreign = { id: "another", status: "signed" };
+  vi.stubGlobal("fetch", async (req: Request) =>
+    Response.json(req.method === "GET" ? { lesson: foreign, participants: [] } : foreign),
+  );
+  await expect(getLessonDetail("lesson")).rejects.toThrow(/Hodinu se nepodařilo určit/);
+  await expect(signLesson("lesson")).rejects.toThrow(/Hodinu se nepodařilo určit/);
+});
+
+it.each([
+  "ok",
+  "logout",
+  "wrong occurrence",
+  "wrong receipt",
+])("verifies the scheduled lesson and its timezone (%s)", async (mode) => {
   const id = "b2dd5555-9997-4a7e-b25e-99200adb6db3";
   const bodies: unknown[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: Request) => {
       bodies.push(await input.json());
-      return Response.json({ id });
+      if (input.url.endsWith("/materialize")) {
+        if (mode === "logout") useAuthStore.getState().setSessionUser(null);
+        return Response.json({ id, timetable_entry_id: id, scheduled_date: "2026-09-01" });
+      }
+      return Response.json({
+        id: "record",
+        lesson_occurrence_id: mode === "wrong receipt" ? "another" : id,
+      });
     }),
   );
   const lesson = {
     timetable_entry_id: id,
+    lesson_occurrence_id: mode === "wrong occurrence" ? "another" : null,
     scheduled_date: "2026-09-01",
     group_id: id,
     subject_id: id,
@@ -427,8 +557,23 @@ it("records a scheduled lesson using the timezone offsets returned by the API", 
     starts_at: "2026-09-01T08:00:00+02:00",
     ends_at: "2026-09-01T08:45:00+02:00",
   } as ScheduleLesson;
+  if (mode.startsWith("wrong")) {
+    await expect(recordScheduledLesson(lesson, "Rovnice", "")).rejects.toThrow(
+      /Hodinu se nepodařilo určit/,
+    );
+    expect(bodies).toHaveLength(mode === "wrong occurrence" ? 1 : 2);
+    return;
+  }
+  if (mode === "logout") {
+    await expect(recordScheduledLesson(lesson, "Rovnice", "")).rejects.toThrow(
+      /Přihlášení se změnilo/,
+    );
+    expect(bodies).toHaveLength(1);
+    return;
+  }
   await recordScheduledLesson(lesson, "Rovnice", "");
   expect(bodies).toHaveLength(2);
+  expect(bodies[0]).toEqual({ timetable_entry_id: id, scheduled_date: lesson.scheduled_date });
   expect(bodies[1]).toMatchObject({
     starts_at: lesson.starts_at,
     ends_at: lesson.ends_at,

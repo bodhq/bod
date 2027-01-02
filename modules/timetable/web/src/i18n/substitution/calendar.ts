@@ -1,6 +1,7 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "eventImpact.roomLabel": "učebna {{name}}",
   "eventImpact.groupsAffected": "Dotčené skupiny {{groups}}, hodiny {{lessons}}",
   "eventImpact.blockedMove":
     "Přestup je zablokovaný. Důvody najdete v náhledu zařazení ({{count}}).",
@@ -11,8 +12,6 @@ export const cs = {
   "eventImpact.lessonCaption": "{{subject}}, {{group}}",
   "eventImpact.previewTitle": "Dopad akce do výuky",
   "eventImpact.teachingKind": "Druh výuky",
-  "eventImpact.regularKind": "Pravidelná výuka",
-  "eventImpact.extraKind": "Mimořádná výuka",
   "eventImpact.intervalLimit": "Tento náhled podporuje jednotlivou akci dlouhou nejvýše 31 dní.",
   "eventImpact.notActive": "Tyto změny už nejsou aktivní. Obnovte historii rozhodnutí.",
   "eventImpact.title": "Školní akce",
@@ -30,12 +29,17 @@ export const cs = {
   "eventImpact.notEligible": "Pro tento termín nejsou žádné hodiny, které lze zrušit.",
   "eventImpact.readOnly": "Ke zrušení hodin potřebujete oprávnění k suplování.",
   "eventImpact.open": "Zkontrolovat dopad do výuky",
-  "eventImpact.back": "Zpět k akcím",
+  "eventImpact.back": "Zpět",
+  "eventImpact.allDay": "Celý den",
+  "eventImpact.search": "Název nebo místo",
+  "eventImpact.noMatches": "Žádná akce neodpovídá hledání.",
+  "eventImpact.coverage": "Co kontrola zahrnuje",
+  "eventImpact.empty": "V tomto termínu nejsou dotčené hodiny.",
   "eventImpact.draft": "Koncept akce",
   "eventImpact.cancelled": "Zrušená akce",
   "eventImpact.confirm": "Potvrdit zrušení vybraných hodin",
   "eventImpact.confirmHint":
-    "Zrušíte konkrétní termíny výuky, celkem {{count}}. Původní změny server zaznamená pro případné vrácení.",
+    "Zrušíte konkrétní termíny výuky ({{count}}). Původní změny server zaznamená pro případné vrácení.",
   "eventImpact.permanentUnaffected": "Trvalý rozvrh se tímto krokem nemění.",
   "eventImpact.cancelSelected": "Zrušit vybrané hodiny",
   "eventImpact.reason": "Důvod změny",
@@ -55,11 +59,9 @@ export const cs = {
   "eventImpact.stale": "Podklady se změnily. Zrušte výběr a zkontrolujte aktuální náhled.",
   "eventImpact.selection": "Vybrané hodiny: {{count}}",
   "eventImpact.selectionHint":
-    "V jednom kroku lze vybrat nejvýše 100 hodin. Hodiny, kterých se účastní jen část dotčených žáků, zůstávají beze změny.",
-  "eventImpact.lessons": "Pravidelná výuka, celkem {{count}}",
-  "eventImpact.extras": "Mimořádná výuka, celkem {{count}}",
-  "eventImpact.noLessons": "Na této stránce nejsou pravidelné hodiny",
-  "eventImpact.noExtras": "Na této stránce není mimořádná výuka",
+    "V jednom kroku lze vybrat nejvýše {{limit}} hodin. Hodiny, kterých se účastní jen část dotčených žáků, zůstávají beze změny.",
+  "eventImpact.lessons": "Pravidelná výuka ({{count}})",
+  "eventImpact.extras": "Mimořádná výuka ({{count}})",
   "eventImpact.students": "Dotčených žáků: {{count}}",
   "eventImpact.past": "Již zahájenou výuku tímto postupem zrušit nelze.",
   "eventImpact.partial": "Akce se týká jen části žáků. Celá hodina se neruší.",
@@ -95,6 +97,7 @@ export const cs = {
 } as const;
 
 export const en = {
+  "eventImpact.roomLabel": "room {{name}}",
   "eventImpact.groupsAffected": "{{groups}} groups, {{lessons}} lessons",
   "eventImpact.blockedMove":
     "The transfer is blocked. Review the enrollment preview for details ({{count}}).",
@@ -105,8 +108,6 @@ export const en = {
   "eventImpact.lessonCaption": "{{subject}}, {{group}}",
   "eventImpact.previewTitle": "Event impact on teaching",
   "eventImpact.teachingKind": "Teaching type",
-  "eventImpact.regularKind": "Regular teaching",
-  "eventImpact.extraKind": "Extra teaching",
   "eventImpact.intervalLimit": "This preview supports a single event lasting up to 31 days.",
   "eventImpact.notActive": "These changes are no longer active. Refresh the decision history.",
   "eventImpact.title": "School events",
@@ -124,12 +125,17 @@ export const en = {
   "eventImpact.notEligible": "No lessons can be cancelled for this date.",
   "eventImpact.readOnly": "You need substitution rights to cancel lessons.",
   "eventImpact.open": "Review teaching impact",
-  "eventImpact.back": "Back to events",
+  "eventImpact.back": "Back",
+  "eventImpact.allDay": "All day",
+  "eventImpact.search": "Event or location",
+  "eventImpact.noMatches": "No matching events.",
+  "eventImpact.coverage": "What the check includes",
+  "eventImpact.empty": "No lessons affected on this date.",
   "eventImpact.draft": "Draft event",
   "eventImpact.cancelled": "Cancelled event",
   "eventImpact.confirm": "Confirm cancellation of selected lessons",
   "eventImpact.confirmHint":
-    "Cancel specific teaching occurrences, {{count}} in total. The server records their previous state for possible restoration.",
+    "Cancel specific teaching occurrences ({{count}}). The server records their previous state for possible restoration.",
   "eventImpact.permanentUnaffected": "This action does not change the permanent timetable.",
   "eventImpact.cancelSelected": "Cancel selected lessons",
   "eventImpact.reason": "Reason for change",
@@ -151,11 +157,9 @@ export const en = {
     "The underlying data changed. Clear the selection and review the current preview.",
   "eventImpact.selection": "Selected lessons: {{count}}",
   "eventImpact.selectionHint":
-    "Select up to 100 lessons per action. Lessons attended by only some affected students remain unchanged.",
-  "eventImpact.lessons": "Regular teaching, {{count}} in total",
-  "eventImpact.extras": "Extra teaching, {{count}} in total",
-  "eventImpact.noLessons": "No regular lessons on this page",
-  "eventImpact.noExtras": "No extra lessons on this page",
+    "Select up to {{limit}} lessons per action. Lessons attended by only some affected students remain unchanged.",
+  "eventImpact.lessons": "Regular teaching ({{count}})",
+  "eventImpact.extras": "Extra teaching ({{count}})",
   "eventImpact.students": "Affected students: {{count}}",
   "eventImpact.past":
     "Teaching that has already started cannot be cancelled through this workflow.",

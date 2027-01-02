@@ -2,14 +2,19 @@ import type { ConversationView } from "@bod/api-client";
 
 import {
   Avatar,
-  Button,
+  ClearFiltersButton,
   EmptyState,
   ErrorState,
   Input,
+  ItemTitle,
   LoadingState,
+  LoadMore,
+  observeScrollEdges,
   ProfilePreview,
   SelectionButton,
-  searchText,
+  SelectionList,
+  Tooltip,
+  textMatcher,
   useAuthUser,
   useTranslation,
 } from "@bod/core";
@@ -18,13 +23,18 @@ import { useState } from "react";
 
 import { useRecentConversations } from "../../conversations/api";
 import { PersonCard } from "../components/PersonCard";
-import { useDirectConversation } from "../hooks/useDirectConversation";
+import { directPartner, useDirectConversation } from "../hooks/useDirectConversation";
 import { usePeopleAccounts } from "../hooks/usePeopleAccounts";
 
+// pro prochazeni osob, pro vyber prijemcu pouzij PeoplePicker.
 export function PeopleDirectory({
   search,
   onSearch,
+  listed,
+  onClear,
 }: {
+  listed?: ConversationView[];
+  onClear?: () => void;
   search: string;
   onSearch?: (value: string) => void;
 }) {
@@ -37,32 +47,35 @@ export function PeopleDirectory({
   const [limit, setLimit] = useState(20);
   const previous = new Map<string, ConversationView>();
   for (const chat of recent.data ?? []) {
-    if (chat.kind !== "direct") continue;
-    const person = chat.participants?.find((item) => item.id !== user?.id);
+    const person = directPartner(chat, user?.id);
     if (person && !previous.has(person.id)) previous.set(person.id, chat);
   }
-  const terms = searchText(search.trim()).split(/\s+/).filter(Boolean);
+  const listedPeople = new Set(listed?.map((chat) => directPartner(chat, user?.id)?.id));
+  const matchesPerson = textMatcher(search, "words");
   const matches = (people.allowed ? (people.data ?? []) : []).flatMap((person) => {
-    if (!person.is_active || !person.can_start_dm || person.id === user?.id) return [];
+    if (
+      !person.is_active ||
+      !person.can_start_dm ||
+      person.id === user?.id ||
+      listedPeople.has(person.id)
+    )
+      return [];
     const account = accounts.get(person.id);
     const conversation = previous.get(person.id);
     const participant = conversation?.participants?.find((row) => row.id === person.id);
     const detail = account?.handle || person.handle;
-    const name = searchText(
-      [person.display_label, detail, account?.roles.map(roleLabel)].join(" "),
-    );
-    if (!terms.every((term) => name.includes(term))) return [];
+    if (!matchesPerson(person.display_label, detail, account?.roles.map(roleLabel))) return [];
     return [
       {
         ...person,
         username: detail,
-        detail,
+        detail: detail === person.name ? undefined : detail,
         conversation,
         avatarUrl: person.avatar_url ?? participant?.avatar_url ?? account?.avatar,
       },
     ];
   });
-  const featured = !!onSearch && !terms.length;
+  const featured = !!onSearch && !search.trim();
   const byId = new Map(matches.map((row) => [row.id, row]));
   const contacts = featured
     ? Array.from(previous.keys())
@@ -74,7 +87,7 @@ export function PeopleDirectory({
   const open = (person: (typeof matches)[number]) =>
     void direct.open(person, undefined, person.conversation);
   const list = (items: typeof matches) => (
-    <ul className="ui-plain-list ui-selection-list communication-people-list">
+    <SelectionList className="communication-people-list">
       {items.map((person) => (
         <li className="communication-person-row" key={person.id}>
           <SelectionButton
@@ -98,21 +111,39 @@ export function PeopleDirectory({
           />
         </li>
       ))}
-    </ul>
+    </SelectionList>
   );
   if (!people.allowed) return <EmptyState title={t("people.unavailable")} />;
+  if (!onSearch && listed?.length && !matches.length && !people.isError) return null;
   const content = people.isPending ? (
     <LoadingState layout="list" />
   ) : people.isError ? (
     <ErrorState error={people.error} onRetry={people.refetch} />
   ) : !matches.length ? (
-    <EmptyState title={t("people.empty")} />
+    <EmptyState
+      title={t(onSearch ? "people.empty" : "chat.noPeopleOrChats")}
+      action={
+        search.trim() &&
+        (onSearch || onClear) && (
+          <ClearFiltersButton
+            onClick={() => {
+              if (onSearch) {
+                onSearch("");
+                setLimit(20);
+              } else onClear?.();
+            }}
+          >
+            {t("clearSearch")}
+          </ClearFiltersButton>
+        )
+      }
+    />
   ) : (
     <>
       {contacts.length > 0 && (
         <section className="communication-chat-group">
-          <h3>{t("people.recent")}</h3>
-          <ul className="ui-plain-list ui-selection-list communication-recent">
+          <ItemTitle group>{t("people.recent")}</ItemTitle>
+          <SelectionList className="communication-recent">
             {contacts.map((person) => (
               <li key={person.id}>
                 <SelectionButton
@@ -126,29 +157,29 @@ export function PeopleDirectory({
                   onClick={() => open(person)}
                 >
                   <Avatar name={person.name} src={person.avatarUrl} />
-                  <strong title={person.name}>{person.name}</strong>
+                  <Tooltip label={person.name}>
+                    <strong>{person.name}</strong>
+                  </Tooltip>
                   {person.detail && (
-                    <small className="communication-note" title={person.detail}>
-                      {person.detail}
-                    </small>
+                    <Tooltip label={person.detail}>
+                      <small className="communication-note">{person.detail}</small>
+                    </Tooltip>
                   )}
                 </SelectionButton>
               </li>
             ))}
-          </ul>
+          </SelectionList>
         </section>
       )}
       {others.length > 0 && (
         <section className="communication-chat-group">
-          {featured && <h3>{t("people.contacts")}</h3>}
+          {featured && <ItemTitle group>{t("people.contacts")}</ItemTitle>}
           {list(others.slice(0, limit))}
-          {others.length > limit && (
-            <div className="page-actions">
-              <Button variant="secondary" onClick={() => setLimit((value) => value + 20)}>
-                {t("people.showMore")}
-              </Button>
-            </div>
-          )}
+          <LoadMore
+            loaded={limit}
+            hasMore={others.length > limit}
+            onLoad={() => setLimit(limit + 20)}
+          />
         </section>
       )}
     </>
@@ -156,33 +187,44 @@ export function PeopleDirectory({
   return (
     <>
       {onSearch && (
-        <Input
-          autoFocus
-          type="search"
-          aria-label={t("people.find")}
-          placeholder={t(accounts.size ? "people.searchHandle" : "people.search")}
-          value={search}
-          onChange={(event) => {
-            onSearch(event.target.value);
-            setLimit(20);
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.nativeEvent.isComposing &&
-              terms.length &&
-              matches.length === 1 &&
-              matches[0] &&
-              !people.isError
-            ) {
-              event.preventDefault();
-              open(matches[0]);
-            }
-          }}
-        />
+        <div className="ui-pane-filters">
+          <Input
+            autoFocus
+            type="search"
+            aria-label={t("people.find")}
+            placeholder={t(accounts.size ? "people.searchHandle" : "people.search")}
+            value={search}
+            onChange={(event) => {
+              onSearch(event.target.value);
+              setLimit(20);
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.nativeEvent.isComposing &&
+                search.trim() &&
+                matches.length === 1 &&
+                matches[0] &&
+                !people.isError
+              ) {
+                event.preventDefault();
+                open(matches[0]);
+              }
+            }}
+          />
+        </div>
       )}
       {direct.error != null && <ErrorState error={direct.error} />}
-      {onSearch ? <div className="communication-conversations">{content}</div> : content}
+      {onSearch ? (
+        <div ref={observeScrollEdges} className="communication-conversations">
+          {content}
+        </div>
+      ) : (
+        <section className="communication-chat-group">
+          {!!matches.length && <ItemTitle group>{t("people.title")}</ItemTitle>}
+          {content}
+        </section>
+      )}
     </>
   );
 }

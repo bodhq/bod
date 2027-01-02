@@ -38,6 +38,8 @@ export const cs = {
   "library.authorHint":
     "Připravte otázky a sledujte sběr odpovědí. Příjemce vyplňuje přímo formulář.",
   "library.respondentHint": "Formuláře, které čekají na vaši odpověď, a vaše odeslané odpovědi.",
+  "library.first": "Vytvořte první formulář",
+  "library.none": "Zatím nemáte žádné formuláře",
   "library.toAnswer": "K vyplnění",
   "library.answered": "Vyplněné",
   "library.managed": "Spravované",
@@ -86,6 +88,8 @@ export const en = {
   "library.authorHint":
     "Prepare questions and follow responses. Recipients fill in the form directly.",
   "library.respondentHint": "Forms awaiting your response and your submitted answers.",
+  "library.first": "Create your first form",
+  "library.none": "You have no forms yet",
   "library.toAnswer": "To complete",
   "library.answered": "Completed",
   "library.managed": "Managed",

@@ -136,3 +136,5 @@ export const records = {
       }),
     ),
 };
+
+export const myRecordsQuery = records.mine;

@@ -1,5 +1,6 @@
 type Topic = { title: string; url: string; section?: string };
 type Result = { url: string; meta: { title: string }; sub_results: Topic[] };
+
 type Index = {
   search(
     term: string,

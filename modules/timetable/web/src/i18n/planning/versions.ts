@@ -1,16 +1,46 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "publication.setPeriod": "Nastavit platnost",
+  "publication.periodFirst": "Nejprve nastavte platnost rozvrhu",
+  "publication.checkHint": "Kontrola ověřuje, zda lze rozvrh vydat pro vybrané období.",
+  "publication.periodHint":
+    "Zvolte začátek ve školním roce. Konec můžete nechat prázdný. Po uložení se kolize přepočítají. Rozvrh zůstane návrhem.",
+  "publication.provisional": "Předběžné nálezy před nastavením platnosti",
+  "publication.provisionalHint":
+    "Některé střety mohou po nastavení období zmizet. Než přesunete hodiny, zkontrolujte platnost.",
   "snapshots.hint":
     "Porovnejte dva stavy rozvrhu. Můžete vybrat i jinou variantu. Uložení snímku hodiny nezmění.",
+  "snapshots.sameRevision": "Aktuální stav už má uložený snímek.",
+  "snapshots.nextEdit":
+    "Upravte rozvrh a pak uložte nový snímek. Porovnat můžete i jinou variantu.",
+  "snapshots.people": "Možný dopad na výuku",
+  "snapshots.peopleCount": "Vyučující ({{teachers}}), žáci ({{students}})",
+  "snapshots.reason.different_period": "Varianty platí pro různá období.",
+  "snapshots.reason.different_timezone": "Plány používají různá časová pásma.",
+  "snapshots.reason.different_scoring_rules": "Liší se pravidla hodnocení rozvrhu.",
+  "snapshots.reason.different_calendar_or_grid": "Změnil se kalendář nebo zvonění.",
+  "snapshots.reason.different_population_or_workloads": "Liší se složení skupin nebo úvazky.",
+  "snapshots.reason.incomplete_data": "Chybí údaje pro úplné hodnocení rozvrhu.",
+  "snapshots.reason.lineage_unavailable":
+    "Nelze spolehlivě přiřadit všechny záznamy mezi variantami.",
+  "snapshots.beforeTime": "Původní termín",
+  "snapshots.afterTime": "Nový termín",
+  "snapshots.assigned": "Výuka",
+  "snapshots.reference": "Názvy a časy zvonění vycházejí z nynějších údajů variant.",
+  "snapshots.earlier": "Druhý snímek je starší. Změny čtěte od prvního snímku ke druhému.",
+  "snapshots.reverse": "Prohodit snímky",
   "snapshots.capture": "Uložit aktuální snímek",
   "snapshots.same": "Historie této varianty",
   "snapshots.saved": "Uložený snímek z {{date}}",
-  "snapshots.current": "{{date}}, aktuální stav",
+  "snapshots.current": "{{label}}, aktuální stav",
   "snapshots.needSecond": "Pro porovnání uložte ještě druhý stav nebo vyberte jinou variantu.",
   "snapshots.before": "Původní snímek",
   "snapshots.after": "Nový snímek",
-  "snapshots.empty": "Nejdřív uložte snímek vybrané varianty.",
+  "snapshots.readOnly":
+    "Pro porovnání potřebujete dva uložené snímky. O jejich vytvoření požádejte rozvrháře.",
+  "snapshots.empty":
+    "Uložte výchozí stav. Po úpravě rozvrhu sem přijďte uložit druhý snímek a uvidíte, koho se změny týkají.",
   "snapshots.limited":
     "Snímky nemají úplné vazby nebo srovnatelné skórování. Rozdíly nepředstavují úplné hodnocení kvality.",
   "snapshots.metrics": "Rozdíly ukazatelů",
@@ -33,6 +63,15 @@ export const cs = {
   "replacement.mapping": "Návaznost existujících hodin",
   "replacement.mappingHint":
     "Vyberte odpovídající hodinu stejné skupiny a předmětu. Nejbližší termíny jsou první. Pokud výuka nepokračuje, můžete ji ponechat v historii.",
+
+  "replacement.outcome": "Podoba hodin po převodu ({{count}})",
+  "replacement.previous": "Před převodem",
+  "replacement.result": "Po převodu",
+  "replacement.incomplete":
+    "U některých hodin chybí výsledný termín. Obnovte náhled před potvrzením.",
+  "replacement.unknownRoom": "Název učebny není k dispozici",
+  "replacement.unknownTeacher": "Jméno učitele není k dispozici",
+  "replacement.changed": "Se změnou výuky",
   "replacement.transfers": "Převáděné výskyty hodin",
   "replacement.retirements": "Hodiny zachované v historii",
   "replacement.automatic": "Automaticky přiřazeno ({{term}})",
@@ -96,6 +135,8 @@ export const cs = {
   "publication.acknowledgeRequired": "Před zveřejněním potvrďte kontrolu upozornění.",
   "publication.returnToReview": "Vrátit se ke kontrole",
   "publication.chooseValidity": "V tomto období už platí jiný rozvrh",
+  "publication.overlapHandoff":
+    "V nastavení změňte období platnosti. Pokud potřebujete nahradit stávající rozvrh, požádejte o to osobu s oprávněním zveřejňovat rozvrhy.",
   "publication.overlapHint":
     "V nastavení změňte období platnosti. Pokud má nový rozvrh navázat na původní, nejprve zkontrolujte náhled nahrazení.",
   "publication.validityAndIssues": "Období a chyby návrhu",
@@ -124,6 +165,9 @@ export const cs = {
   "compare.removed": "Odebráno",
   "compare.changed": "Změněno",
   "compare.record": "Položka",
+  "compare.pageRange":
+    "Změny {{first}} až {{last}} z {{total}}. Počty u výuky zahrnují načtené změny.",
+  "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Ano",
   "compare.no": "Ne",
   "compare.noChanges": "V tomto výběru nejsou změny umístění.",
@@ -135,16 +179,49 @@ export const cs = {
 } as const;
 
 export const en = {
+  "publication.setPeriod": "Set validity dates",
+  "publication.periodFirst": "Set the timetable dates first",
+  "publication.checkHint":
+    "This check determines whether the timetable can be published for the selected period.",
+  "publication.periodHint":
+    "Choose a start date within the school year. The end date is optional. Saving recalculates conflicts and keeps the timetable in draft.",
+  "publication.provisional": "Preliminary findings before setting the dates",
+  "publication.provisionalHint":
+    "Some conflicts may disappear once dates are set. Check the dates before moving lessons.",
   "snapshots.hint":
     "Compare two saved timetables. You can also choose another version. Saving a snapshot leaves lessons unchanged.",
+  "snapshots.sameRevision": "The current version already has a snapshot.",
+  "snapshots.nextEdit":
+    "Edit the timetable and capture another snapshot, or compare with a different version.",
+  "snapshots.people": "Potential teaching impact",
+  "snapshots.peopleCount": "Teachers ({{teachers}}), students ({{students}})",
+  "snapshots.reason.different_period": "The versions cover different periods.",
+  "snapshots.reason.different_timezone": "The plans use different time zones.",
+  "snapshots.reason.different_scoring_rules": "The scoring rules differ.",
+  "snapshots.reason.different_calendar_or_grid": "The calendar or bell schedule changed.",
+  "snapshots.reason.different_population_or_workloads":
+    "Group membership or teaching loads differ.",
+  "snapshots.reason.incomplete_data": "Some data needed for a full evaluation is missing.",
+  "snapshots.reason.lineage_unavailable":
+    "Some records cannot be matched reliably across versions.",
+  "snapshots.beforeTime": "Original time",
+  "snapshots.afterTime": "New time",
+  "snapshots.assigned": "Assignment",
+  "snapshots.reference": "Names and bell times use the current version details.",
+  "snapshots.earlier":
+    "The second snapshot is older. Changes are shown from the first snapshot to the second.",
+  "snapshots.reverse": "Swap snapshots",
   "snapshots.capture": "Capture current snapshot",
   "snapshots.same": "History of this version",
   "snapshots.saved": "Snapshot saved on {{date}}",
-  "snapshots.current": "{{date}}, current state",
+  "snapshots.current": "{{label}}, current state",
   "snapshots.needSecond": "Save a second snapshot or choose another version to compare.",
   "snapshots.before": "Before snapshot",
   "snapshots.after": "After snapshot",
-  "snapshots.empty": "Capture a snapshot of the selected version first.",
+  "snapshots.readOnly":
+    "Comparison requires two saved snapshots. Ask a timetable editor to capture them.",
+  "snapshots.empty":
+    "Capture the starting point. After editing the timetable, return here to capture a second snapshot and see who is affected.",
   "snapshots.limited":
     "These snapshots lack complete lineage or comparable scoring. The differences are not a complete quality assessment.",
   "snapshots.metrics": "Metric differences",
@@ -167,6 +244,15 @@ export const en = {
   "replacement.mapping": "Existing lesson continuity",
   "replacement.mappingHint":
     "Choose a lesson with the same group and subject. The closest dates come first. If teaching has ended, keep the lesson in the history.",
+
+  "replacement.outcome": "Lessons after transfer ({{count}})",
+  "replacement.previous": "Before transfer",
+  "replacement.result": "After transfer",
+  "replacement.incomplete":
+    "Some lessons have no resulting time. Refresh the preview before confirming.",
+  "replacement.unknownRoom": "Room name unavailable",
+  "replacement.unknownTeacher": "Teacher name unavailable",
+  "replacement.changed": "Modified lesson",
   "replacement.transfers": "Transferred lesson occurrences",
   "replacement.retirements": "Lessons retained in history",
   "replacement.automatic": "Matched automatically ({{term}})",
@@ -232,6 +318,8 @@ export const en = {
   "publication.acknowledgeRequired": "Confirm that you reviewed the warnings before publishing.",
   "publication.returnToReview": "Return to review",
   "publication.chooseValidity": "Another timetable already covers this period",
+  "publication.overlapHandoff":
+    "Change the effective dates in the draft settings. To replace the existing timetable, ask someone with permission to publish timetables.",
   "publication.overlapHint":
     "Change the effective dates in the draft settings. To replace the existing timetable, review the replacement preview first.",
   "publication.validityAndIssues": "Dates and draft issues",
@@ -260,6 +348,9 @@ export const en = {
   "compare.removed": "Removed",
   "compare.changed": "Changed",
   "compare.record": "Item",
+  "compare.pageRange":
+    "Changes {{first}} to {{last}} of {{total}}. Counts by assignment include loaded changes.",
+  "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Yes",
   "compare.no": "No",
   "compare.noChanges": "No placement changes in this selection.",

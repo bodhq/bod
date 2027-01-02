@@ -3,8 +3,9 @@ import {
   DateText,
   DisclosureSummary,
   ErrorState,
+  ItemTitle,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
   useTranslation,
 } from "@bod/core";
@@ -12,11 +13,12 @@ import { useState } from "react";
 
 import { ExtraDetail } from "../../extra/components/ExtraDetail";
 import { useSubstitutionWork } from "../api";
+
 export function SubstitutionWork({ from, to }: { from: string; to: string }) {
   const { t } = useTranslation("timetable");
-  const [offset, setOffset] = useState(0);
+
   const [extraId, setExtraId] = useState("");
-  const query = useSubstitutionWork(from, to, offset);
+  const query = useSubstitutionWork(from, to);
   const data = query.data;
   if (query.isPending) return <LoadingState layout="inline">{t("work.title")}</LoadingState>;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
@@ -33,7 +35,7 @@ export function SubstitutionWork({ from, to }: { from: string; to: string }) {
       </DisclosureSummary>
       {data.extra_lessons.length > 0 && (
         <>
-          <h3>{t("work.extras")}</h3>
+          <ItemTitle>{t("work.extras")}</ItemTitle>
           <ul className="ui-plain-list">
             {data.extra_lessons.map((row) => (
               <RecordRow
@@ -61,7 +63,7 @@ export function SubstitutionWork({ from, to }: { from: string; to: string }) {
       )}
       {data.unavailability.length > 0 && (
         <>
-          <h3>{t("work.unavailable")}</h3>
+          <ItemTitle>{t("work.unavailable")}</ItemTitle>
           <ul className="ui-plain-list">
             {data.unavailability.map((row) => (
               <RecordRow key={`${row.kind}:${row.id}`} title={row.resource_name}>
@@ -74,14 +76,7 @@ export function SubstitutionWork({ from, to }: { from: string; to: string }) {
           </ul>
         </>
       )}
-      <Pagination
-        offset={offset}
-        pageSize={10}
-        count={Math.max(data.extra_lessons.length, data.unavailability.length)}
-        total={total}
-        pending={query.isFetching}
-        onChange={setOffset}
-      />
+      <LoadMore {...query.continuation} />
       {extraId && <ExtraDetail id={extraId} onClose={() => setExtraId("")} />}
     </details>
   );

@@ -10,6 +10,9 @@ const catalog = z.object({
   modules: z.array(
     z.object({
       id: z.string(),
+      version: z.string(),
+      title: z.string(),
+      requires: z.array(z.string()),
       entry: z.string(),
       roles: z.record(z.string(), z.object({ title: z.string() })),
       role_contexts: z.record(z.string(), z.string()),

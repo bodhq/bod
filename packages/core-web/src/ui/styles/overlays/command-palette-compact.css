@@ -1,0 +1,22 @@
+@layer components {
+  .ui-command-palette.app-dialog[data-constrained] {
+    margin-block-start: var(--bod-space-3);
+  }
+
+  @media (max-height: 26rem), (max-width: 24rem) {
+    .ui-command-heading {
+      padding-block: var(--bod-space-1);
+    }
+
+    .ui-command-results {
+      max-height: 62dvh;
+    }
+  }
+
+  @media (max-height: 32rem), (max-width: 40rem) {
+    .ui-command-palette.app-dialog {
+      margin-block-start: max(var(--bod-space-3), var(--bod-safe-top));
+      max-height: calc(100dvh - var(--bod-space-6) - var(--bod-safe-bottom) - var(--bod-safe-top));
+    }
+  }
+}

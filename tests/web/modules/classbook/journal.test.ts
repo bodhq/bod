@@ -3,6 +3,8 @@ import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types
 import { buildJournalDay } from "@modules/classbook/journal/journal";
 import { expect, it } from "vitest";
 
+import { mustExist } from "../../must-exist";
+
 const planned = {
   timetable_entry_id: "slot",
   scheduled_date: "2026-11-02",
@@ -30,6 +32,7 @@ const planned = {
 const written = {
   id: "entry",
   starts_at: "2026-11-02T08:00:00+01:00",
+  ends_at: "2026-11-02T08:45:00+01:00",
   group_id: "A",
   subject_id: "math",
   actual_teacher_id: "teacher",
@@ -75,4 +78,32 @@ it("suggests unfinished work rather than claiming all entries are done during a 
   expect(
     chooseJournalPage(pages, "", Date.parse("2026-11-02T07:15:00Z"))?.lesson?.timetable_entry_id,
   ).toBe("later");
+});
+
+it("keeps a second occurrence selectable before and after it is recorded", async () => {
+  const { chooseJournalPage, journalIdentity } = await import("@modules/classbook/journal/journal");
+  const second = { ...planned, lesson_occurrence_id: "second" };
+  const day = planned.scheduled_date;
+  const before = buildJournalDay([written], [second], day);
+  expect(before.pages).toHaveLength(2);
+  const selected = journalIdentity(mustExist(before.pages[1]));
+  expect(chooseJournalPage(before.pages, selected)?.lesson).toEqual(second);
+  const saved = { ...written, id: "another", lesson_occurrence_id: "second" };
+  const after = buildJournalDay([written, saved], [second], day);
+  expect(after.pages).toHaveLength(2);
+  expect(chooseJournalPage(after.pages, selected)?.entry).toEqual(saved);
+  expect(chooseJournalPage(after.pages, journalIdentity(mustExist(after.pages[1])))?.entry).toEqual(
+    saved,
+  );
+});
+
+it("never substitutes an extra lesson or a shorter lesson for the planned period", async () => {
+  const { chooseJournalPage, journalIdentity } = await import("@modules/classbook/journal/journal");
+  const entries = [
+    { ...written, extra_lesson_id: "extra", lesson_occurrence_id: null },
+    { ...written, ends_at: "2026-11-02T08:30:00+01:00" },
+  ];
+  const { pages } = buildJournalDay(entries, [planned], planned.scheduled_date);
+  expect(pages).toHaveLength(3);
+  expect(chooseJournalPage(pages, journalIdentity(mustExist(pages[2])))?.lesson).toEqual(planned);
 });

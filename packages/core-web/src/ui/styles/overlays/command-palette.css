@@ -1,0 +1,135 @@
+@layer components {
+  .ui-command-palette.app-dialog {
+    --command-inset: var(--menu-inset);
+    --overlay-offset: translateY(calc(-1 * var(--bod-space-2)));
+    --dialog-padding: var(--bod-space-4);
+    width: min(36rem, calc(100vw - var(--bod-space-6)));
+    margin-block-start: min(12dvh, 7rem);
+    max-height: 82dvh;
+  }
+
+  .ui-command-palette .dialog-header {
+    position: absolute;
+    inset-block-start: var(--command-inset);
+    inset-inline-end: var(--command-inset);
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .ui-command-palette .dialog-title {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ui-command-palette .dialog-heading > .ui-navigation-button {
+    margin: 0;
+  }
+
+  .ui-command-palette .dialog-content {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: clip;
+    scrollbar-gutter: auto;
+  }
+
+  .ui-command-search {
+    flex: none;
+    padding: var(--command-inset);
+    padding-inline-end: calc(var(--control-size) + var(--command-inset) + var(--menu-inset));
+  }
+
+  .ui-command-results {
+    --focus-scroll-margin: 0px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--menu-inset);
+    max-height: min(56dvh, 30rem);
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--bod-space-4);
+    scrollbar-gutter: stable;
+    padding: 0 var(--command-inset) var(--command-inset);
+  }
+
+  .ui-command-hints {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--bod-space-2) var(--content-gap);
+    flex: none;
+    padding: var(--command-inset) calc(var(--command-inset) + var(--field-icon-inset));
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+  }
+
+  .ui-command-hints span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--menu-inset);
+  }
+
+  .ui-command-hints kbd {
+    display: grid;
+    place-items: center;
+    width: 1.65em;
+    height: 1.65em;
+    border-radius: min(var(--radius-control), var(--bod-space-1));
+    background: var(--theme-surface-200);
+    border: 1px solid var(--theme-border-subtle);
+  }
+
+  .ui-command-hints kbd:last-child {
+    margin-inline-end: var(--bod-space-1);
+  }
+
+  .ui-command-hints svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  .ui-command-palette:is([data-constrained], :has(.ui-command-empty:not(:empty)))
+    .ui-command-hints {
+    display: none;
+  }
+
+  @media (pointer: coarse), (max-height: 36rem), (max-width: 32rem) {
+    .ui-command-hints {
+      display: none;
+    }
+  }
+
+  .ui-command-item > svg {
+    color: var(--color-text-secondary);
+  }
+
+  .ui-command-item > svg:last-child {
+    margin-inline-start: auto;
+    visibility: hidden;
+  }
+
+  .ui-command-item[data-highlighted] > svg {
+    visibility: visible;
+    color: inherit;
+  }
+
+  .ui-command-item > svg.ui-command-chevron:last-child {
+    visibility: visible;
+  }
+
+  .ui-command-back {
+    margin-inline: var(--command-inset);
+    align-self: flex-start;
+    flex: none;
+  }
+
+  .ui-command-empty {
+    margin-inline: var(--command-inset);
+  }
+}

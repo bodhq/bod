@@ -11,11 +11,13 @@ import {
   ChoiceGroup,
   DatePicker,
   DateText,
+  Dialog,
+  DialogActions,
   ErrorState,
   LoadingState,
-  Panel,
-  PanelHeader,
   Select,
+  Stack,
+  useDiscardChanges,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -41,28 +43,40 @@ type Props = {
   item?: CorrectionRead;
   close: () => void;
 };
+
+// pro kontrolu konkretniho zaznamu, seznam oprav ponech v CorrectionQueue.
 export function VerifyRecord(props: Props) {
   const { t } = useTranslation("school");
   const query = useQuery(records.school(props.student, props.field));
+  if (query.data && !query.isError) {
+    // Oprávnění žadatele se může změnit i bez změny ověřovaného údaje.
+    const { student, field, item } = props;
+    const key = JSON.stringify([
+      student,
+      field,
+      query.data.revision,
+      item?.id,
+      item?.revision,
+      item?.record_revision,
+      item?.authority_valid,
+    ]);
+    return <Decision key={key} {...props} record={query.data} />;
+  }
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={props.name}
-        description={t(`correction.${props.field}`)}
-        actions={
-          <Button variant="secondary" onClick={props.close}>
-            {t("correction.back")}
-          </Button>
-        }
-      />
+    <Dialog
+      showCancel
+      open
+      title={props.name}
+      description={t(`correction.${props.field}`)}
+      onClose={props.close}
+      size="wide"
+    >
       {query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
-      ) : !query.data ? (
-        <LoadingState />
       ) : (
-        <Decision key={query.data.revision} {...props} record={query.data} />
+        <LoadingState />
       )}
-    </Panel>
+    </Dialog>
   );
 }
 
@@ -71,7 +85,8 @@ const reasons = {
   needs_information: ["document_required", "visit_school"],
   reject: ["incorrect_proposal", "already_correct", "authority_changed"],
 } as const;
-function Decision({ student, item, field, record, close }: Props & { record: SchoolField }) {
+
+function Decision({ student, item, field, record, close, name }: Props & { record: SchoolField }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
   const command = useIdentityCommand();
@@ -86,20 +101,15 @@ function Decision({ student, item, field, record, close }: Props & { record: Sch
   const [data, set] = useState(() => emptyValue(field));
   const [source, pick] = useState<VerifiedValueWritable["source"]>("official_document");
   const [until, date] = useState("");
-  const [drafts, update] = useState<string[]>([]);
-  const [checked, check] = useState(false);
   const [verified, confirm] = useState(false);
   const reveal = can("school.identity.reveal");
   const approving = action === "approve";
-  const conflict = record.reason === "report_conflict";
-  const valid = !approving || (!stale && complete(data) && (!conflict || checked) && verified);
+  const valid = !approving || (!restricted && !stale && complete(data) && verified);
   const save = () => {
     const value = {
       data,
       source,
       valid_until: until || null,
-      differences_checked: checked,
-      update_draft_ids: drafts,
     };
     if (item)
       command.send(
@@ -119,113 +129,106 @@ function Decision({ student, item, field, record, close }: Props & { record: Sch
         close,
       );
   };
+  const cancel = useDiscardChanges(
+    action !== "approve" ||
+      verified ||
+      !!until ||
+      source !== "official_document" ||
+      JSON.stringify(data) !== JSON.stringify(emptyValue(field)),
+    command.isPending,
+    close,
+  );
   return (
-    <>
-      <RecordSummary record={record} />
-      {record.verified_at && (
-        <p>
-          {t("correction.checked")} <DateText value={record.verified_at} includeTime />
-        </p>
-      )}
-      {reveal && !record.verification_required && record.kind !== "unassigned" && (
-        <RevealValue student={student} field={field} />
-      )}
-      {item && (
-        <>
-          <RequestSummary item={item} />
-          {restricted ? (
-            <p role="alert">{t("correction.reason.authority_changed")}</p>
-          ) : (
-            <>
-              {stale && <p role="alert">{t("correction.stale")}</p>}
-              {reveal && item.has_proposal && (
-                <RevealValue student={student} field={field} proposal={item.id} />
-              )}
-              <ChoiceGroup
-                label={t("correction.action")}
-                value={action}
-                options={(["approve", "needs_information", "reject"] as const)
-                  .filter((key) => !stale || key !== "approve")
-                  .map((value) => ({ value, label: t(`correction.${value}`) }))}
-                onChange={(value) => {
-                  const next = value as typeof action;
-                  choose(next);
-                  select(reasons[next][0]);
-                  confirm(false);
-                }}
-              />
-              {!approving && (
-                <Select
-                  label={t("correction.reasonLabel")}
-                  value={reason}
-                  onValueChange={(value) => select(value as typeof reason)}
-                >
-                  {reasons[action].map((key) => (
-                    <option key={key} value={key}>
-                      {t(`correction.reason.${key}`)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </>
-          )}
-        </>
-      )}
-      {approving && (
-        <>
-          <ValueEditor
-            field={field}
-            value={data}
-            onChange={(value) => {
-              set(value);
-              confirm(false);
-            }}
-          />
-          <Select
-            label={t("correction.source")}
-            value={source}
-            onValueChange={(value) => pick(value as typeof source)}
-          >
-            <option value="official_document">{t("correction.document")}</option>
-            <option value="official_register">{t("correction.register")}</option>
-            <option value="school_verification">{t("correction.school")}</option>
-          </Select>
-          <DatePicker label={t("correction.untilOptional")} value={until} onChange={date} />
-          {can("registry.manage") && record.draft_ids.length > 0 && (
-            <>
-              <p>{t("correction.drafts")}</p>
-              {record.draft_ids.map((id) => (
-                <div key={id} className="ui-stack">
-                  <Checkbox
-                    checked={drafts.includes(id)}
-                    label={t("correction.draft", { id: id.slice(0, 8) })}
-                    onChange={(e) =>
-                      update(
-                        e.target.checked ? [...drafts, id] : drafts.filter((row) => row !== id),
-                      )
-                    }
-                  />
-                  {reveal && <RevealValue student={student} field={field} report={id} />}
-                </div>
-              ))}
-            </>
-          )}
-          {conflict && (
-            <Checkbox
-              label={t("correction.conflict")}
-              checked={checked}
-              onChange={(e) => check(e.target.checked)}
+    <Dialog
+      open
+      showCancel
+      size="wide"
+      title={name}
+      description={t(`correction.${field}`)}
+      busy={command.isPending}
+      onClose={cancel}
+    >
+      <Stack>
+        <RecordSummary record={record} />
+        {record.verified_at && (
+          <p>
+            {t("correction.checked")} <DateText value={record.verified_at} includeTime />
+          </p>
+        )}
+        {reveal && !record.verification_required && record.kind !== "unassigned" && (
+          <RevealValue student={student} field={field} />
+        )}
+        {item && (
+          <>
+            <RequestSummary item={item} />
+            {restricted ? (
+              <p role="alert">{t("correction.reason.authority_changed")}</p>
+            ) : (
+              <>
+                {stale && <p role="alert">{t("correction.stale")}</p>}
+                {reveal && item.has_proposal && (
+                  <RevealValue student={student} field={field} proposal={item.id} />
+                )}
+                <ChoiceGroup
+                  label={t("correction.action")}
+                  value={action}
+                  options={(["approve", "needs_information", "reject"] as const)
+                    .filter((key) => !stale || key !== "approve")
+                    .map((value) => ({ value, label: t(`correction.${value}`) }))}
+                  onChange={(value) => {
+                    const next = value as typeof action;
+                    choose(next);
+                    select(reasons[next][0]);
+                    confirm(false);
+                  }}
+                />
+                {!approving && (
+                  <Select
+                    label={t("correction.reasonLabel")}
+                    value={reason}
+                    onValueChange={(value) => select(value as typeof reason)}
+                  >
+                    {reasons[action].map((key) => (
+                      <option key={key} value={key}>
+                        {t(`correction.reason.${key}`)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {approving && (
+          <>
+            <ValueEditor
+              field={field}
+              value={data}
+              onChange={(value) => {
+                set(value);
+                confirm(false);
+              }}
             />
-          )}
-          <Checkbox
-            label={t("correction.confirm")}
-            checked={verified}
-            onChange={(e) => confirm(e.target.checked)}
-          />
-        </>
-      )}
-      <CommandError error={command.error} />
-      <div className="page-actions">
+            <Select
+              label={t("correction.source")}
+              value={source}
+              onValueChange={(value) => pick(value as typeof source)}
+            >
+              <option value="official_document">{t("correction.document")}</option>
+              <option value="official_register">{t("correction.register")}</option>
+              <option value="school_verification">{t("correction.school")}</option>
+            </Select>
+            <DatePicker label={t("correction.untilOptional")} value={until} onChange={date} />
+            <Checkbox
+              label={t("correction.confirm")}
+              checked={verified}
+              onChange={(e) => confirm(e.target.checked)}
+            />
+          </>
+        )}
+        <CommandError error={command.error} />
+      </Stack>
+      <DialogActions>
         <Button
           tone={action === "reject" ? "danger" : undefined}
           disabled={!valid || command.isPending}
@@ -233,7 +236,7 @@ function Decision({ student, item, field, record, close }: Props & { record: Sch
         >
           {t(item ? `correction.${action}` : "correction.save")}
         </Button>
-      </div>
-    </>
+      </DialogActions>
+    </Dialog>
   );
 }

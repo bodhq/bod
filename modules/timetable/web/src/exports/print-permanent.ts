@@ -6,7 +6,9 @@ export function fitPermanentSheet(pages: HTMLElement) {
   if (!view) return;
   const page = view.getComputedStyle(pages);
   const pageHeight =
-    pages.clientHeight - Number.parseFloat(page.paddingTop) - Number.parseFloat(page.paddingBottom);
+    (pages.dataset.orientation === "rotated" ? pages.clientWidth : pages.clientHeight) -
+    Number.parseFloat(page.paddingTop) -
+    Number.parseFloat(page.paddingBottom);
   if (pageHeight <= 0) return;
   for (const sheet of pages.querySelectorAll<HTMLElement>(".permanent-sheet")) {
     sheet.style.removeProperty("--sheet-scale");
@@ -43,10 +45,14 @@ export async function printPermanentTimetable(content: HTMLElement, title: strin
     doc.documentElement.style.setProperty(name, tokens.getPropertyValue(name));
   const style = doc.createElement("style");
   // pravidlo pro vsechny stranky patri jen do samostatneho tiskoveho okna
-  style.textContent = `@page { size: A4 landscape; margin: 0; } body { margin: 0; } ${sheetStyles}`;
+  const orientation = content.dataset.orientation === "landscape" ? "landscape" : "portrait";
+  style.textContent = `@page { size: A4 ${orientation}; margin: 0; } body { margin: 0; } ${sheetStyles}`;
   doc.head.append(style);
   const pages = doc.importNode(content, true);
-  doc.body.append(pages);
+  const frame = doc.createElement("main");
+  frame.className = "permanent-print-frame";
+  frame.append(pages);
+  doc.body.append(frame);
   try {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 5000);

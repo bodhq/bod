@@ -18,9 +18,9 @@ export const cs = {
   "priority.noEndPreference": "Bez časové preference",
   "priority.inheritedEnd": "Společný čas: {{time}}",
   "priority.overrideDay": "Výjimka: {{day}}",
-  "priority.visual.overview": "Přehled",
-  "priority.visual.description":
-    "Povinné podmínky určují přípustný výsledek. Preference zlepšují rozmístění hodin.",
+  "priority.defaultsTitle": "Výchozí pravidla",
+  "priority.visual.overview": "Vše",
+  "priority.visual.searchShort": "Hledat pravidlo",
   "priority.visual.search": "Najít pravidlo, učitele nebo výuku",
   "priority.visual.activeCount": "Zapnutá pravidla: {{count}}",
   "priority.visual.minutes": "min",
@@ -32,11 +32,11 @@ export const cs = {
   "priority.visual.disabledHint": "Pravidlo se při sestavování nepoužívá.",
   "priority.visual.enabled": "Zapnuto",
   "priority.visual.open": "Zobrazit",
+  "priority.visual.noOptions": "Pro tuto variantu nejsou k dispozici žádná nastavitelná pravidla.",
   "priority.visual.noResults": "Žádné pravidlo neodpovídá hledání.",
-  "priority.visual.requiredHint":
-    "Zapnuté povinné podmínky musí návrh splnit. Není možné je vyvážit lepšími preferencemi.",
+  "priority.visual.requiredHint": "Návrh musí splnit všechny zapnuté podmínky.",
   "priority.visual.preferenceHint":
-    "Preference jsou cíle, nikoli zákazy. Vyšší váha znamená větší důležitost; všech cílů nemusí jít dosáhnout současně.",
+    "Čím vyšší je váha, tím větší přednost má pravidlo při sestavování.",
   "priority.visual.fixedHint":
     "Platí vždy. Jejich podklady upravíte u výuky, dostupnosti a učeben.",
   "priority.visual.reviewHint":
@@ -91,7 +91,7 @@ export const cs = {
   "priority.summary.gaps": "cílový počet oken: {{count}}",
   "priority.summary.finish": "preferovaný konec do {{time}}",
   "priority.summary.lunch": "{{duration}} min souvisle mezi {{start}} a {{end}}",
-  "priority.summary.spread": "cílový počet hodin denně: {{count}}, odstup ve dnech: {{days}}",
+  "priority.summary.spread": "Cílový počet hodin denně: {{count}}, odstup ve dnech: {{days}}",
   "priority.lunchAudience": "Komu zajistit oběd",
   "priority.allTeachers": "Všichni učitelé",
   "priority.restoreDefaults": "Obnovit výchozí hodnoty",
@@ -119,7 +119,10 @@ export const cs = {
   "priority.field.group_id": "Skupina",
   "priority.field.room_id": "Preferovaná učebna",
   "priority.lunchTimingHint":
-    "Celá délka oběda se musí vejít mezi zadané časy. Počítá se i volno během přestávek, ale čas před otevřením jídelny se nezapočítává. Nejde o počet volných vyučovacích hodin.",
+    "Celý oběd se musí vejít do zadaného intervalu. Když volno začne v 10:55 a jídelna otevře v 11:00, počítá se až čas od 11:00. Z více vhodných pauz mezi hodinami má přednost ta, při které je oběd nejblíž středu intervalu.",
+  "priority.lunchOverlap":
+    "Pro tento oběd musí zůstat volná celá hodina {{from}}–{{to}}. Čas před {{start}} se do oběda nepočítá.",
+  "priority.lunchAfter": "Povolit oběd až od {{time}}",
   "priority.lunchEarliest": "Nejdřívější možný oběd",
   "priority.lunchInterval": "{{start}} až {{end}}",
   "priority.lunchExampleHint":
@@ -134,7 +137,7 @@ export const cs = {
   "priority.allClasses": "Všechny třídy",
   "priority.lunchRequired": "Závazné pravidlo",
   "priority.field.duration_minutes": "Souvislý čas na oběd (min)",
-  "priority.field.window_start": "Oběd je dostupný od",
+  "priority.field.window_start": "Oběd smí začít od",
   "priority.field.window_end": "Oběd musí skončit do",
   "priority.discardTitle": "Zahodit změny preference?",
   "priority.discardDescription": "Změny této preference ještě nejsou uložené.",
@@ -209,9 +212,9 @@ export const en = {
   "priority.noEndPreference": "No preferred finish time",
   "priority.inheritedEnd": "Shared time: {{time}}",
   "priority.overrideDay": "Override: {{day}}",
-  "priority.visual.overview": "Overview",
-  "priority.visual.description":
-    "Required conditions define a valid result. Preferences improve lesson placement.",
+  "priority.defaultsTitle": "Default rules",
+  "priority.visual.overview": "All",
+  "priority.visual.searchShort": "Search rules",
   "priority.visual.search": "Find a rule, teacher or teaching assignment",
   "priority.visual.activeCount": "Active rules: {{count}}",
   "priority.visual.minutes": "min",
@@ -223,11 +226,10 @@ export const en = {
   "priority.visual.disabledHint": "This rule is not used when building the timetable.",
   "priority.visual.enabled": "Enabled",
   "priority.visual.open": "View",
+  "priority.visual.noOptions": "No configurable rules are available for this version.",
   "priority.visual.noResults": "No rules match your search.",
-  "priority.visual.requiredHint":
-    "The proposal must meet all enabled required conditions. Better preferences cannot compensate for them.",
-  "priority.visual.preferenceHint":
-    "Preferences are goals, not prohibitions. Higher weight means higher priority; meeting every goal may be impossible.",
+  "priority.visual.requiredHint": "The timetable must meet every enabled condition.",
+  "priority.visual.preferenceHint": "A higher weight gives the rule more priority when scheduling.",
   "priority.visual.fixedHint":
     "Always enforced. Edit their inputs in teaching assignments, availability and rooms.",
   "priority.visual.reviewHint":
@@ -286,7 +288,7 @@ export const en = {
   "priority.summary.gaps": "target free periods: {{count}}",
   "priority.summary.finish": "preferred finish by {{time}}",
   "priority.summary.lunch": "{{duration}} continuous minutes between {{start}} and {{end}}",
-  "priority.summary.spread": "target periods per day: {{count}}, at least {{days}} days apart",
+  "priority.summary.spread": "Target periods per day: {{count}}, at least {{days}} days apart",
   "priority.lunchAudience": "Who needs a lunch break",
   "priority.allTeachers": "All teachers",
   "priority.restoreDefaults": "Restore default values",
@@ -313,7 +315,10 @@ export const en = {
   "priority.field.group_id": "Group",
   "priority.field.room_id": "Preferred room",
   "priority.lunchTimingHint":
-    "The entire lunch duration must fit within these times. Free time during breaks counts, but time before the canteen opens does not. This is not a count of free lesson periods.",
+    "Lunch must fit entirely within this window. If a break starts at 10:55 and the canteen opens at 11:00, only time from 11:00 counts. When several breaks between lessons work, the one that puts lunch closest to the middle of the window is preferred.",
+  "priority.lunchOverlap":
+    "The entire {{from}}–{{to}} period must be free for this example. Time before {{start}} does not count towards lunch.",
+  "priority.lunchAfter": "Allow lunch only from {{time}}",
   "priority.lunchEarliest": "Earliest possible lunch",
   "priority.lunchInterval": "{{start}} to {{end}}",
   "priority.lunchExampleHint":
@@ -328,7 +333,7 @@ export const en = {
   "priority.allClasses": "All classes",
   "priority.lunchRequired": "Required constraint",
   "priority.field.duration_minutes": "Continuous lunch time (min)",
-  "priority.field.window_start": "Lunch is available from",
+  "priority.field.window_start": "Earliest lunch start",
   "priority.field.window_end": "Lunch must finish by",
   "priority.discardTitle": "Discard preference changes?",
   "priority.discardDescription": "The changes to this preference have not been saved.",

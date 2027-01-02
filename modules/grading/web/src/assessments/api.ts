@@ -14,11 +14,23 @@ import type {
   SetOutcome,
 } from "@bod/api-client";
 
-import { collectPages, request, useDomainCommand, usePagedCollection } from "@bod/core";
+import {
+  zGradebookApiV1GradingGradebookGetQuery,
+  zListingApiV1GradingAssessmentsGetQuery,
+} from "@bod/api-client/zod.gen";
+import {
+  collectPages,
+  i18n,
+  request,
+  useCollectionSeries,
+  useDomainCommand,
+  usePageSeries,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 export const assessmentPath = "/api/v1/grading/assessments";
-export const useAssessments = () => usePagedCollection<AssessmentRead>("grading", assessmentPath);
+export const useAssessments = () => useCollectionSeries<AssessmentRead>("grading", assessmentPath);
+
 export const useOutcomes = (id: string, staff: boolean) =>
   useQuery({
     queryKey: ["grading", "assessment-outcomes", id],
@@ -33,6 +45,7 @@ export const useOutcomes = (id: string, staff: boolean) =>
         signal,
       ),
   });
+
 export const usePublishedOutcomes = (id: string, enabled: boolean) =>
   useQuery({
     queryKey: ["grading", "published-outcomes", id],
@@ -42,51 +55,74 @@ export const usePublishedOutcomes = (id: string, enabled: boolean) =>
         signal,
       }),
   });
-export function useAssessmentRoster(assessment: AssessmentRead, offset: number, enabled: boolean) {
-  return useQuery({
-    queryKey: ["grading", "assessment-roster", assessment.id, assessment.revision, offset],
-    enabled,
-    queryFn: async ({ signal }) => {
-      const query = {
-        group_id: assessment.group_id,
-        subject_id: assessment.subject_id,
-        period_from: assessment.period_from,
-        period_to: assessment.period_to,
-        roster_on: assessment.graded_on,
-        student_offset: offset,
-        student_limit: 50,
-        grade_limit: 500,
-      };
-      const first = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
-        signal,
-        query,
-      });
-      let page = first;
-      let gradeOffset = 0;
-      const students = first.students.map((student) => ({
-        ...student,
-        grades: [...student.grades],
-      }));
-      while (page.grades_truncated) {
-        gradeOffset += 500;
-        page = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
+
+const rosterQuery = zGradebookApiV1GradingGradebookGetQuery.shape;
+const studentPageSize = rosterQuery.student_limit.parse(undefined);
+const assessmentPageSize = zListingApiV1GradingAssessmentsGetQuery.shape.limit.parse(undefined);
+
+export function useAssessmentRoster(assessment: AssessmentRead, enabled: boolean) {
+  return usePageSeries(
+    (offset) => ({
+      queryKey: ["grading", "assessment-roster", assessment.id, assessment.revision, offset],
+      enabled,
+      queryFn: async ({ signal }) => {
+        const query = {
+          group_id: assessment.group_id,
+          subject_id: assessment.subject_id,
+          period_from: assessment.period_from,
+          period_to: assessment.period_to,
+          roster_on: assessment.graded_on,
+          student_offset: offset,
+          student_limit: studentPageSize,
+        };
+        const first = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
           signal,
-          query: { ...query, grade_offset: gradeOffset },
+          query,
         });
-        for (const student of page.students) {
-          const target = students.find((row) => row.student_id === student.student_id);
-          if (target)
-            target.grades.push(
-              ...student.grades.filter(
-                (grade) => !target.grades.some((existing) => existing.id === grade.id),
-              ),
-            );
+        let page = first;
+        let gradeOffset = 0;
+        const students = first.students.map((student) => ({
+          ...student,
+          grades: [...student.grades],
+        }));
+        while (page.grades_truncated) {
+          // Never advance beyond a page the server actually returned.
+          if (
+            page.grade_offset !== gradeOffset ||
+            !Number.isSafeInteger(page.grade_limit) ||
+            page.grade_limit < 1
+          )
+            throw new Error(i18n.t("grading:previewChanged"));
+          gradeOffset += page.grade_limit;
+          page = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
+            signal,
+            query: { ...query, grade_offset: gradeOffset },
+          });
+          const byStudent = new Map(page.students.map((row) => [row.student_id, row.grades]));
+          if (page.grade_offset !== gradeOffset || byStudent.size !== students.length)
+            throw new Error(i18n.t("grading:previewChanged"));
+          for (const student of students) {
+            const grades = byStudent.get(student.student_id);
+            if (!grades) throw new Error(i18n.t("grading:previewChanged"));
+            const seen = new Set(student.grades.map((grade) => grade.id));
+            for (const grade of grades) {
+              if (!seen.has(grade.id)) student.grades.push(grade);
+              seen.add(grade.id);
+            }
+          }
         }
-      }
-      return { ...first, students };
+        return { ...first, students, grades_truncated: false };
+      },
+    }),
+    {
+      size: studentPageSize,
+      count: (p) => p.students.length,
+      total: (p) => p.student_total,
+      merge: (pages) => ({ ...pages[0], students: pages.flatMap((p) => p.students) }),
     },
-  });
+  );
 }
+
 export function useAssessmentActions() {
   const command = useDomainCommand("grading");
   return {
@@ -113,22 +149,26 @@ export function useAssessmentActions() {
       }),
   };
 }
+
 export type BatchRequest =
   | { kind: "grades"; entries: BatchGradeEntry[] }
   | { kind: "outcomes"; entries: BatchOutcomeEntry[]; reason: string }
   | { kind: "publish-grades"; gradeIds: string[] }
   | { kind: "publish-outcomes"; outcomeIds: string[] };
+
 export const batchPaths = {
   grades: ["batch-preview", "batch-drafts"],
   outcomes: ["batch-outcomes-preview", "batch-outcomes"],
   "publish-grades": ["batch-publish-preview", "batch-publish"],
   "publish-outcomes": ["batch-outcomes-publish-preview", "batch-outcomes-publish"],
 } as const;
+
 export type BatchPreview =
   | BatchGradePreview
   | BatchOutcomePreview
   | BatchPublishPreview
   | OutcomePublicationPreview;
+
 export const batchBody = (batch: BatchRequest) =>
   batch.kind === "grades" || batch.kind === "outcomes"
     ? { entries: batch.entries }
@@ -141,14 +181,14 @@ export function useAssessment(id: string, enabled: boolean) {
     queryKey: ["grading", "assessment", id],
     enabled,
     queryFn: async ({ signal }) => {
-      for (let offset = 0; ; offset += 100) {
+      for (let offset = 0; ; offset += assessmentPageSize) {
         const page = await request<AssessmentRead[]>("GET", assessmentPath, {
           signal,
-          query: { offset, limit: 100 },
+          query: { offset, limit: assessmentPageSize },
         });
         const found = page.find((row) => row.id === id);
         if (found) return found;
-        if (page.length < 100) return null;
+        if (page.length < assessmentPageSize) return null;
       }
     },
   });

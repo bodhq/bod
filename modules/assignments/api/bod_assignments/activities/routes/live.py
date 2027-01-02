@@ -5,6 +5,7 @@ from uuid import UUID
 
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.repository import DomainRepository
 from bod_core.domain.router import domain_router
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, service
@@ -39,9 +40,17 @@ from ..live import (
 )
 from ..models import LiveAnswer, LiveParticipant, LiveSession
 from ..schemas import PublicQuestion
-from ..service import manager, permission, student_access
+from ..service import evaluate_answer, manager, permission, student_access
 
 router = domain_router("/activities/live", "live activities")
+
+
+def current_host_session(
+    repo: DomainRepository, actor: AccessContext, session_id: UUID
+) -> dict[str, Any]:
+    live = repo.one("activity_live_sessions", id=session_id)
+    owner_access(repo, actor, live)
+    return LiveRead.model_validate(view(live)).model_dump(mode="json")
 
 
 @router.post("", response_model=LiveRead, status_code=201)
@@ -106,13 +115,12 @@ def create_live(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.live_created", entity)
-            return LiveRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.live_create", None, apply
         )
+        return current_host_session(current.repo, fresh, UUID(result["id"]))
 
     return current.transaction(actor, permission(actor), action)
 
@@ -338,13 +346,12 @@ def ensure_join_code(
                 audit(
                     current, fresh, "activities.live_join_code_created", entity, before
                 )
-            return LiveRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.live_join_code", session_id, apply
         )
+        return current_host_session(current.repo, fresh, UUID(result["id"]))
 
     return current.transaction(actor, permission(actor), action)
 
@@ -534,13 +541,12 @@ def control_live(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.live_controlled", entity, before)
-            return LiveRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.live_control", session_id, apply
         )
+        return current_host_session(current.repo, fresh, UUID(result["id"]))
 
     return current.transaction(actor, permission(actor), action)
 
@@ -678,9 +684,7 @@ def answer_live(
                 reason="activity_live_question_closed",
             )
             question = version["questions"][payload.question_index]
-            require(
-                payload.answer in question["options"], "Odpověď nepatří mezi možnosti."
-            )
+            correct = evaluate_answer(version["kind"], question, payload.answer)
             require(
                 not current.repo.rows(
                     "activity_live_answers",
@@ -695,11 +699,7 @@ def answer_live(
                 student_id=fresh.person_id,
                 question_index=payload.question_index,
                 answer=payload.answer,
-                correct=(
-                    payload.answer == question["correct_option"]
-                    if version["kind"] == "quiz"
-                    else None
-                ),
+                correct=correct,
                 received_at=now,
             )
             if entity.correct:

@@ -1,0 +1,53 @@
+@layer components {
+  .ui-catalog {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: var(--context-inset);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .ui-catalog .ui-panel[data-surface="card"] > .page-actions {
+    margin-block-start: auto;
+    align-items: stretch;
+    gap: var(--track-inset);
+  }
+
+  .ui-catalog .page-actions > :is(.ui-button, .nav-link) {
+    flex: 1 1 max-content;
+    justify-content: center;
+    max-inline-size: 100%;
+  }
+
+  :root {
+    --panel-edge: 1px;
+    --panel-padding-min: max(var(--bod-space-4), var(--control-padding-x));
+  }
+
+  .ui-panel {
+    /* plocha s textem potrebuje misto i u plne zaoblenych rohu */
+    --panel-padding: max(var(--panel-inset), var(--panel-padding-min));
+    min-width: 0;
+  }
+
+  .ui-panel:where(:not([data-surface]), [data-surface="card"]) {
+    border: var(--panel-edge) solid var(--theme-border-subtle);
+    border-radius: var(--radius-panel);
+
+    &:where(:not(.ui-select-popup, .ui-popover)) {
+      background: var(--surface-elevated);
+      box-shadow: none;
+    }
+  }
+
+  .ui-panel[data-padded="true"] {
+    --panel-inset: var(--context-inset);
+    padding: var(--panel-padding);
+  }
+
+  .ui-panel[data-surface="card"]:is([data-padded="true"], .ui-recovery-panel) {
+    border-radius: calc(var(--field-radius) + var(--panel-padding) + var(--panel-edge));
+  }
+}

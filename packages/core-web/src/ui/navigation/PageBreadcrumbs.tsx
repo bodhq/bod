@@ -13,6 +13,7 @@ export interface PageBreadcrumbItem {
 
 const Breadcrumbs = createContext<PageBreadcrumbItem[]>([]);
 
+// pro spolecnou cestu stranky, nevytvarej novy kontext v kazdem panelu.
 export function BreadcrumbsProvider({
   items,
   children,
@@ -23,6 +24,7 @@ export function BreadcrumbsProvider({
   return <Breadcrumbs.Provider value={items}>{children}</Breadcrumbs.Provider>;
 }
 
+// pro cestu k nadrazenym strankam, pro sourozence pouzij SubNavigation.
 export function PageBreadcrumbs({ currentTitle }: { currentTitle: string }) {
   const { t } = useTranslation();
   const items = useContext(Breadcrumbs);

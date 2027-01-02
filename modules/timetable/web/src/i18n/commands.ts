@@ -1,8 +1,17 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "commands.denied": "Změnu nemůžete uložit",
+  "commands.deniedHint":
+    "K této akci nemáte oprávnění. Ověřte svůj přístup se správcem školy. Po obnovení přístupu vytvořte nový náhled.",
   "commands.variantHistoryHint":
     "Změny všech rozvrhářů v této variantě. Vrátit můžete vlastní uloženou operaci, pokud to aktuální rozvrh dovoluje.",
+  "commands.noEdits": "Tato varianta zatím nemá žádné úpravy ani náhledy.",
+  "commands.allAuthors": "Všichni rozvrháři",
+  "commands.ownEdits": "Moje úpravy",
+  "commands.affectedAssignments": "Zahrnuté úvazky ({{count}})",
+  "commands.unknownAssignment": "Úvazek už není dostupný",
+  "commands.confirmUndo": "Úprava z {{date}}. {{changes}}. {{hint}}",
   "commands.author": "Autor změny",
   "commands.changes": "Změněné hodiny",
   "commands.changeSummary":
@@ -23,7 +32,7 @@ export const cs = {
   "commands.reloadHint":
     "Neuložené změny tohoto formuláře se zahodí. Již uložené záznamy zůstanou zachované.",
   "commands.noTeaching": "V tomto týdnu se neučí",
-  "commands.loadHint": "Nula potvrzuje týden bez výuky. Prázdné pole znamená nezadanou dotaci.",
+  "commands.loadHint": "Bez výuky zadejte 0. Prázdné pole znamená chybějící hodiny.",
   "commands.invalidLoad": "Zadejte celé nezáporné číslo.",
   "commands.addRule": "Přidat pravidlo",
   "commands.rules": "Pravidel: {{count}}",
@@ -58,22 +67,32 @@ export const cs = {
   "commands.savedPreview": "Rozpracovaný náhled",
   "commands.recommend": "Navrhnout umístění",
   "commands.recommendTitle": "Doporučená umístění",
-  "commands.recommendHint":
-    "Doporučení pracuje s celým souběžným a navazujícím blokem. Volba nejprve otevře kontrolu dopadu, sama nic neukládá.",
+  "commands.recommendHint": "Výběrem otevřete kontrolu změny včetně propojených hodin.",
   "commands.noCandidates": "V prověřeném rozsahu se nenašlo vhodné umístění.",
   "commands.searchLimit":
     "Hledání skončilo limitem. Nabídka není úplná a nedokazuje neexistenci dalšího řešení.",
   "commands.checked": "Prověřeno kandidátů: {{count}}",
-  "commands.delta": "Změna penalizace: {{value}}",
-  "commands.choose": "Zkontrolovat toto umístění",
+  "commands.option": "Možnost {{number}}",
+  "commands.partialCheck": "Některé podmínky se nepodařilo ověřit.",
+  "commands.bestMatch": "Nejlepší shoda s preferencemi z ověřených možností",
+  "commands.choose": "Zkontrolovat",
   "commands.swap": "Vyměnit hodiny",
   "commands.swapHint": "Hodiny si vymění den a čas. Každá si ponechá svou učebnu a týden cyklu.",
   "commands.noSelection": "Vyberte různé hodiny.",
 } as const;
 
 export const en = {
+  "commands.denied": "You cannot save this change",
+  "commands.deniedHint":
+    "You do not have permission for this action. Check your access with the school administrator. Once access is restored, create a new preview.",
   "commands.variantHistoryHint":
     "Changes by all planners in this version. You can undo your own saved operation when the current timetable allows it.",
+  "commands.noEdits": "This version has no edits or previews yet.",
+  "commands.allAuthors": "All planners",
+  "commands.ownEdits": "My edits",
+  "commands.affectedAssignments": "Assignments involved ({{count}})",
+  "commands.unknownAssignment": "Assignment no longer available",
+  "commands.confirmUndo": "Edit from {{date}}. {{changes}}. {{hint}}",
   "commands.author": "Changed by",
   "commands.changes": "Lesson changes",
   "commands.changeSummary": "Added {{added}}, moved or updated {{changed}}, removed {{removed}}",
@@ -92,8 +111,7 @@ export const en = {
   "commands.reloadTitle": "Load current inputs?",
   "commands.reloadHint": "Unsaved changes in this form will be discarded. Saved records remain.",
   "commands.noTeaching": "No teaching in this cycle week",
-  "commands.loadHint":
-    "Zero confirms a week without teaching. An empty field means the workload is not specified.",
+  "commands.loadHint": "Enter 0 for no lessons. A blank field means hours are missing.",
   "commands.invalidLoad": "Enter a non-negative whole number.",
   "commands.addRule": "Add rule",
   "commands.rules": "Rules: {{count}}",
@@ -131,14 +149,15 @@ export const en = {
   "commands.savedPreview": "Pending preview",
   "commands.recommend": "Suggest placement",
   "commands.recommendTitle": "Suggested placements",
-  "commands.recommendHint":
-    "Suggestions cover synchronised and consecutive blocks. Choosing one opens an impact review and does not save it automatically.",
+  "commands.recommendHint": "Select a time to review the change, including linked lessons.",
   "commands.noCandidates": "No suitable placement was found in the evaluated range.",
   "commands.searchLimit":
     "Search reached a limit. This list is incomplete and does not prove that no other solution exists.",
   "commands.checked": "Evaluated candidates: {{count}}",
-  "commands.delta": "Penalty change: {{value}}",
-  "commands.choose": "Review this placement",
+  "commands.option": "Option {{number}}",
+  "commands.partialCheck": "Some conditions could not be verified.",
+  "commands.bestMatch": "Best preference match among verified options",
+  "commands.choose": "Review",
   "commands.swap": "Swap lessons",
   "commands.swapHint":
     "The lessons exchange days and times. Each keeps its own room and cycle week.",

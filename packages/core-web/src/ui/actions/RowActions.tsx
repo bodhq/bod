@@ -13,27 +13,30 @@ export interface RowAction {
   isLoading?: boolean;
 }
 
+// pro vedlejsi operace jednoho radku, hlavni akci ponech primo viditelnou.
 export function RowActions({
   label,
   primary,
   actions,
 }: {
   label: string;
-  primary: RowAction;
+  primary?: RowAction;
   actions: RowAction[];
 }) {
   const { t } = useTranslation();
   return (
-    <div className="ui-row-actions">
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={primary.onClick}
-        disabled={primary.disabled}
-        isLoading={primary.isLoading}
-      >
-        {primary.label}
-      </Button>
+    <div className="ui-row-actions" data-menu-only={!primary || undefined}>
+      {primary && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={primary.onClick}
+          disabled={primary.disabled}
+          isLoading={primary.isLoading}
+        >
+          {primary.label}
+        </Button>
+      )}
       {actions.length > 0 && (
         <ActionDropdown
           lazy
@@ -50,7 +53,11 @@ export function RowActions({
           )}
         >
           {(close) => (
-            <RowActionItems primary={primary} actions={[primary, ...actions]} close={close} />
+            <RowActionItems
+              primary={primary}
+              actions={primary ? [primary, ...actions] : actions}
+              close={close}
+            />
           )}
         </ActionDropdown>
       )}
@@ -58,6 +65,7 @@ export function RowActions({
   );
 }
 
+// pro polozky existujici nabidky radku, nevkladej dalsi RowActions.
 export function RowActionItems({
   primary,
   actions,

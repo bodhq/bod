@@ -93,7 +93,7 @@ def test_classbook_completeness_reports_missing_scheduled_lesson(
 
 
 def test_linking_manual_entry_to_actual_lesson_requires_matching_context(
-    api, teacher, student, clients
+    api, teacher, student, clients, engine
 ):
     data = setup_plan(api, teacher, student)
     publish(api, data)
@@ -130,6 +130,16 @@ def test_linking_manual_entry_to_actual_lesson_requires_matching_context(
     linked = teacher.post(endpoint, json=payload)
     assert linked.status_code == 200, linked.text
     assert linked.json()["lesson_occurrence_id"] == occurrence["id"]
+    from bod_core.audit.models import AuditEvent
+    from sqlmodel import Session, select
+
+    with Session(engine) as db:
+        event = db.exec(
+            select(AuditEvent).where(
+                AuditEvent.event_code == "classbook.actual_lesson_linked"
+            )
+        ).one()
+        assert event.after_data == {"lesson_occurrence_id": occurrence["id"]}
     assert teacher.post(endpoint, json=payload).json() == linked.json()
     assert (
         teacher.post(

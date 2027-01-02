@@ -1,22 +1,27 @@
-import type { ComponentType } from "react";
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
-import { useId, useState } from "react";
+import { zRoleCreate, zRoleWrite } from "@bod/api-client/zod.gen";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { queryContent } from "../../api/query-content";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { Button } from "../../ui/actions/Button";
+import { CreateButton } from "../../ui/actions/CreateButton";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { DetailList, DetailSection } from "../../ui/layout/Detail";
+import { Stack } from "../../ui/layout/Flow";
+import { Panel, PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
+import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { searchText } from "../../ui/search";
+import { usePermissionLabel } from "../hooks/usePermissionLabel";
 import { PermissionPicker } from "./PermissionPicker";
 import { RoleRow } from "./RoleRow";
 
@@ -26,10 +31,9 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
   const formId = useId();
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
-  const contexts = useExtension<{ value: string; label: string }[]>("access.role-contexts") ?? [];
-  const defaults = useExtension<string[]>("access.default-roles") ?? [];
-  const Help =
-    useExtension<ComponentType<{ context: string; permissions: string[] }>>("access.role-help");
+  const contexts = useExtension("access.role-contexts") ?? [];
+  const defaults = useExtension("access.default-roles") ?? [];
+  const Help = useExtension("access.role-help");
   const {
     roleCode,
     setRoleCode,
@@ -39,6 +43,10 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     setRoleDescription,
     roleContext,
     setRoleContext,
+    roleConflict,
+    reapplyPermissions,
+    permissionChanges,
+    incomingPermissions,
     rolePermissions,
     setRolePermissions,
     editingRole,
@@ -51,6 +59,20 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     roleDirty: dirty,
     roleFormUnavailable: unavailable,
   } = model;
+  const label = usePermissionLabel(permissionsQuery.data);
+  const fields = editingRole ? zRoleWrite.shape : zRoleCreate.shape;
+  const canSave =
+    dirty &&
+    !unavailable &&
+    (editingRole || zRoleCreate.shape.code.safeParse(roleCode).success) &&
+    fields.name.safeParse(roleName.trim()).success &&
+    fields.description.safeParse(roleDescription.trim()).success &&
+    fields.permission_codes.safeParse(rolePermissions).success;
+  const conflictNotice = useRef<HTMLParagraphElement>(null);
+  const conflictAfterSave = roleConflict && saveRole.isError;
+  useEffect(() => {
+    if (conflictAfterSave) conflictNotice.current?.focus();
+  }, [conflictAfterSave]);
   function reset() {
     saveRole.reset();
     setCreating(false);
@@ -76,28 +98,29 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     });
   }
   return (
-    <Panel className="ui-stack gap-3">
-      <PanelHeader
-        title={t("access.roles")}
-        description={t("access.rolesDescription")}
+    <Panel stack="compact">
+      <PanelHeader title={t("access.roles")} description={t("access.rolesDescription")} />
+      <PanelToolbar
+        align="end"
         actions={
-          <Button
+          <CreateButton
             onClick={() => {
               reset();
               setCreating(true);
             }}
           >
             {t("access.newRole")}
-          </Button>
+          </CreateButton>
         }
-      />
-      <Input
-        type="search"
-        aria-label={t("access.searchRole")}
-        placeholder={t("access.searchRole")}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
+      >
+        <Input
+          type="search"
+          aria-label={t("access.searchRole")}
+          placeholder={t("access.searchRole")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </PanelToolbar>
       {(creating || editingRole) && (
         <Dialog
           open
@@ -118,7 +141,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
             className="ui-stack"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!unavailable && !saveRole.isPending)
+              if (canSave && !saveRole.isPending)
                 saveRole.mutate(undefined, { onSuccess: () => setCreating(false) });
             }}
           >
@@ -128,7 +151,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
               value={roleName}
               onChange={(event) => setRoleName(event.target.value)}
               required
-              maxLength={100}
+              maxLength={fields.name.maxLength ?? undefined}
             />
             {!editingRole && (
               <Input
@@ -138,8 +161,8 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
                 value={roleCode}
                 onChange={(event) => setRoleCode(event.target.value)}
                 required
-                pattern={"[a-z][a-z0-9_\\-]*"}
-                maxLength={64}
+                minLength={zRoleCreate.shape.code.minLength ?? undefined}
+                maxLength={zRoleCreate.shape.code.maxLength ?? undefined}
               />
             )}
             <Input
@@ -147,7 +170,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
               label={t("access.description")}
               value={roleDescription}
               onChange={(event) => setRoleDescription(event.target.value)}
-              maxLength={255}
+              maxLength={fields.description.unwrap().unwrap().maxLength ?? undefined}
             />
             {contexts.length > 0 && (
               <div className="ui-field">
@@ -175,13 +198,35 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
               onRetry={() => permissionsQuery.refetch()}
             />
             {Help && <Help context={roleContext} permissions={rolePermissions} />}
-            {saveRole.isError && <ErrorState error={saveRole.error} />}
+            <PermissionSummary changes={permissionChanges} label={label} />
+            {roleConflict ? (
+              <Stack>
+                <p role="alert" ref={conflictNotice} tabIndex={-1}>
+                  {t(reapplyPermissions ? "access.permissionsConflict" : "access.roleConflict")}
+                </p>
+                {incomingPermissions && (
+                  <PermissionSummary changes={incomingPermissions} label={label} incoming />
+                )}
+                {reapplyPermissions && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={saveRole.isPending}
+                    onClick={reapplyPermissions}
+                  >
+                    {t("access.reapplyChanges")}
+                  </Button>
+                )}
+              </Stack>
+            ) : (
+              saveRole.isError && <ErrorState error={saveRole.error} />
+            )}
             <FormActions
               form={formId}
               onCancel={close}
               dirty={dirty}
               pending={saveRole.isPending}
-              disabled={unavailable || !dirty}
+              disabled={!canSave}
               submitLabel={t("access.saveRole")}
             />
           </form>
@@ -230,5 +275,44 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
         )}
       </AsyncList>
     </Panel>
+  );
+}
+
+function PermissionSummary({
+  changes,
+  label,
+  incoming = false,
+}: {
+  changes: ReturnType<typeof useAccessManagement>["permissionChanges"];
+  label: ReturnType<typeof usePermissionLabel>;
+  incoming?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!changes.added.length && !changes.removed.length) return null;
+  return (
+    <DetailSection title={t(incoming ? "access.incomingChanges" : "access.roleChanges")}>
+      <DetailList
+        items={[
+          ...changes.added.map((code) => ({
+            key: code,
+            label: (
+              <ValueText tone="success">
+                {t(incoming ? "access.granted" : "access.grant")}
+              </ValueText>
+            ),
+            value: label(code),
+          })),
+          ...changes.removed.map((code) => ({
+            key: code,
+            label: (
+              <ValueText tone="warning">
+                {t(incoming ? "access.revoked" : "access.revoke")}
+              </ValueText>
+            ),
+            value: label(code),
+          })),
+        ]}
+      />
+    </DetailSection>
   );
 }

@@ -38,9 +38,10 @@ description: Komu článek pomůže a s čím.
 ```
 
 Hlavní nadpis na webu vytvoří šablona. Existující články mohou ponechat H1
-pro čtení na GitHubu; web ho při sestavení odstraní. Relativní odkazy mezi
-články se převedou na stránky. Odkazy do kódu vedou na větev `main`
-na GitHubu. Používejte relativní cesty, aby fungovaly i při čtení v repozitáři.
+pro čtení na GitHubu. Web ho při sestavení odstraní. Používejte relativní
+cesty, aby odkazy fungovaly i při čtení v repozitáři. Web je převede na
+stránky příručky nebo na soubory na GitHubu podle
+[revize použité při sestavení](releases.md#revize-zdrojových-souborů).
 
 Návody pro běžnou práci patří do `guides`, správa instalace do `operations`
 a technické popisy do `development`. Postupy dostupné pouze ve vývojovém

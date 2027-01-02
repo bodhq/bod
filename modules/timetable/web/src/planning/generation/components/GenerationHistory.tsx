@@ -1,14 +1,17 @@
 import type { useGeneration } from "../hooks/useGeneration";
 
 import {
+  Badge,
   Button,
   DataTable,
   DateText,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
+  Stack,
+  SupportingText,
   useTranslation,
 } from "@bod/core";
 
@@ -32,13 +35,11 @@ export function GenerationHistory({
   const { t } = useTranslation("timetable");
   const run = m.result.data?.run;
   return (
-    ((m.runs.isSuccess && (m.runs.data.length > 0 || m.runOffset > 0)) ||
-      m.runs.isError ||
-      m.runs.isPending) && (
-      <Panel className="ui-stack">
+    ((m.runs.isSuccess && m.runs.data.length > 0) || m.runs.isError || m.runs.isPending) && (
+      <Panel stack>
         <PanelHeader title={t("generator.historyTitle")} description={t("generator.historyHint")} />
         {m.runs.isPending ? (
-          <LoadingState>{t("generator.loadingRun")}</LoadingState>
+          <LoadingState layout="list">{t("generator.loadingRun")}</LoadingState>
         ) : m.runs.isError ? (
           <ErrorState error={m.runs.error} onRetry={m.runs.refetch} />
         ) : (
@@ -51,7 +52,17 @@ export function GenerationHistory({
                 {
                   key: "date",
                   label: t("generator.historyTime"),
-                  render: (row) => <DateText value={row.created_at} includeTime />,
+                  render: (row) => (
+                    <Stack spacing="label">
+                      <DateText value={row.created_at} includeTime />
+                      {typeof row.request.time_limit_seconds === "number" && (
+                        <SupportingText as="span">
+                          {t("generator.budget")}{" "}
+                          {t("generator.elapsedSeconds", { count: row.request.time_limit_seconds })}
+                        </SupportingText>
+                      )}
+                    </Stack>
+                  ),
                 },
                 {
                   key: "mode",
@@ -66,12 +77,29 @@ export function GenerationHistory({
                 {
                   key: "state",
                   label: t("generator.historyState"),
-                  render: (row) =>
-                    t(
-                      row.id === run?.id
-                        ? generationStatus(run, m.result.data?.result, stale)
-                        : generationStatus(row, null, !!m.revision && row.revision !== m.revision),
-                    ),
+                  render: (row) => (
+                    <Badge
+                      kind="status"
+                      variant="plain"
+                      tone={
+                        row.accepted_at
+                          ? "success"
+                          : row.status === "failed" || row.status === "infeasible"
+                            ? "danger"
+                            : "neutral"
+                      }
+                    >
+                      {t(
+                        row.id === run?.id
+                          ? generationStatus(run, m.result.data?.result, stale)
+                          : generationStatus(
+                              row,
+                              null,
+                              !!m.revision && row.revision !== m.revision,
+                            ),
+                      )}
+                    </Badge>
+                  ),
                 },
               ]}
               actions={(row) =>
@@ -83,18 +111,12 @@ export function GenerationHistory({
                     disabled={pending || active}
                     onClick={() => onOpen(row.id)}
                   >
-                    {t("generator.openRun")}
+                    {t(row.has_result ? "generator.openRun" : "generator.openHistory")}
                   </Button>
                 )
               }
             />
-            <Pagination
-              offset={m.runOffset}
-              count={m.runs.data?.length ?? 0}
-              pageSize={m.runPageSize}
-              onChange={m.setRunOffset}
-              pending={m.runs.isFetching}
-            />
+            <LoadMore {...m.runs.continuation} />
           </>
         )}
       </Panel>

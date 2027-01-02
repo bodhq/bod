@@ -1,14 +1,17 @@
 import {
-  Button,
   Checkbox,
   EmptyState,
   ErrorState,
+  FormGrid,
+  GroupCheckbox,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
+  observeScrollEdges,
   ProfilePreview,
   Select,
-  searchText,
+  textMatcher,
   useTranslation,
 } from "@bod/core";
 import { useRecipientDirectory } from "@bod/school";
@@ -34,6 +37,7 @@ interface SelectionProps {
   initialQuery?: string;
 }
 
+// pro pozvani do konverzace, stavajici cleny nezarazuj znovu.
 export function InvitePicker({ exclude, ...props }: SelectionProps & { exclude: string[] }) {
   const people = useRecipientDirectory("communication");
   const excluded = new Set(exclude);
@@ -50,6 +54,7 @@ export function InvitePicker({ exclude, ...props }: SelectionProps & { exclude: 
   );
 }
 
+// pro vyber osob, pro cely kanal pouzij ChannelChoice.
 export function PeoplePicker({
   people,
   value,
@@ -78,7 +83,7 @@ export function PeoplePicker({
   const audienceLabel = options.length
     ? t(roles.size ? "teamChooseAudience" : "teamChooseGroup")
     : t(roles.size ? "teamChooseRole" : "teamFilter");
-  const terms = searchText(query).split(/\s+/).filter(Boolean);
+  const matchesPerson = textMatcher(query, "words");
   const matches = people.filter((person) => {
     if (
       review
@@ -89,10 +94,7 @@ export function PeoplePicker({
           !accounts.get(person.id)?.roles.some((role) => scope === `role:${role}`)
     )
       return false;
-    const name = searchText(
-      [person.name, person.handle, accounts.get(person.id)?.handle].join(" "),
-    );
-    return terms.every((term) => name.includes(term));
+    return matchesPerson(person.name, person.handle, accounts.get(person.id)?.handle);
   });
   const marked = matches.filter((person) => selected.has(person.id)).length;
   const all = matches.length > 0 && marked === matches.length;
@@ -119,7 +121,7 @@ export function PeoplePicker({
     : t("teamCountLabel", { label: t("teamOnlySelection"), count: value.length });
   return (
     <div className="ui-stack communication-roster" data-compact="true">
-      <div className="communication-roster-search">
+      <FormGrid layout="filters">
         <Input
           type="search"
           autoFocus={autoFocus}
@@ -147,18 +149,28 @@ export function PeoplePicker({
               </option>
             ))}
             {Array.from(roles).map((role) => (
-              <option key={role} value={`role:${role}`}>
+              <option
+                data-short-label={roleLabel(role)}
+                data-category={t("teamChooseRole")}
+                key={role}
+                value={`role:${role}`}
+              >
                 {t("teamRole", { name: roleLabel(role) })}
               </option>
             ))}
             {options.map((row) => (
-              <option key={row.id} value={row.id}>
+              <option
+                data-short-label={row.name}
+                data-category={t(row.kind === "class" ? "teamClasses" : "teamGroups")}
+                key={row.id}
+                value={row.id}
+              >
                 {t(row.kind === "class" ? "teamClass" : "teamGroup", { name: row.name })}
               </option>
             ))}
           </Select>
         )}
-      </div>
+      </FormGrid>
       {group && !waiting && !roster?.error && eligible < (summary?.total ?? group.members.size) && (
         <small role="status" className="communication-note">
           {t("teamRosterEligible", {
@@ -180,11 +192,9 @@ export function PeoplePicker({
       )}
       <div className="communication-roster-heading">
         {matches.length > 0 && (
-          <Checkbox
+          <GroupCheckbox
+            some={marked > 0}
             label={t("teamSelectMatches", { count: matches.length })}
-            ref={(node) => {
-              if (node) node.indeterminate = marked > 0 && !all;
-            }}
             checked={all}
             disabled={disabled || (!all && moreThanLimit)}
             onChange={toggleAll}
@@ -232,7 +242,10 @@ export function PeoplePicker({
       ) : roster?.error ? (
         <ErrorState error={roster.error} onRetry={() => roster.refetch()} />
       ) : matches.length ? (
-        <ul className="ui-plain-list ui-picker-grid communication-roster-list">
+        <ul
+          ref={observeScrollEdges}
+          className="ui-plain-list ui-picker-grid communication-roster-list"
+        >
           {matches.slice(0, visible).map((person) => (
             <li key={person.id}>
               <Checkbox
@@ -242,7 +255,7 @@ export function PeoplePicker({
                     avatarUrl={person.avatar ?? accounts.get(person.id)?.avatar}
                     detail={
                       [person.handle ?? accounts.get(person.id)?.handle, person.detail]
-                        .filter(Boolean)
+                        .filter((value) => value && value !== person.name)
                         .join(", ") || undefined
                     }
                   />
@@ -264,9 +277,11 @@ export function PeoplePicker({
           ))}
           {matches.length > visible && (
             <li>
-              <Button variant="secondary" onClick={() => setVisible(visible + 40)}>
-                {t("teamMorePeople")}
-              </Button>
+              <LoadMore
+                loaded={visible}
+                hasMore={matches.length > visible}
+                onLoad={() => setVisible(visible + 40)}
+              />
             </li>
           )}
         </ul>
@@ -275,9 +290,9 @@ export function PeoplePicker({
           title={group && !eligible ? t("teamNoEligible") : t("people.empty")}
           action={
             scope || review || query ? (
-              <Button variant="secondary" onClick={() => changeScope("")}>
+              <NavigationButton size="default" onClick={() => changeScope("")}>
                 {t("clearSearch")}
-              </Button>
+              </NavigationButton>
             ) : undefined
           }
         />

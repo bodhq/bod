@@ -3,17 +3,20 @@ import type { PersonCreate, PersonRead } from "@bod/api-client";
 import {
   addDays,
   Button,
-  ButtonLink,
   Checkbox,
   CommandForm,
   DateText,
   DetailList,
   DetailSection,
+  Dialog,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
+  NavigationLink,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProfilePreview,
   Select,
   useAccountIdentity,
@@ -32,6 +35,7 @@ import { PersonCode } from "./PersonCode";
 import { PersonMatches, usePersonMatches } from "./PersonMatches";
 
 type Props = { close: () => void; saved: (personId: string) => void };
+
 export function PersonDetails({
   id,
   onRoles,
@@ -51,55 +55,49 @@ export function PersonDetails({
   const student = registry.data;
   const account = useAccountIdentity(person?.redirected_to_id ? "" : (person?.account_id ?? ""));
   if (id === "new") return <PersonForm {...props} />;
-  const back = (
-    <Button variant="secondary" onClick={props.close}>
-      {t("people.all")}
-    </Button>
-  );
   if (!person || query.error || person.redirected_to_id)
     return (
-      <Panel className="ui-stack">
-        {back}
+      <Dialog showCancel open size="wide" title={t("people.title")} onClose={props.close}>
         {query.error ? (
           <ErrorState error={query.error} onRetry={query.refetch} />
         ) : person?.redirected_to_id ? (
           <>
             <p>{t("people.redirected")}</p>
-            <ButtonLink href={personHref(person.redirected_to_id)}>{t("people.open")}</ButtonLink>
+            <NavigationLink href={personHref(person.redirected_to_id)}>
+              {t("people.open")}
+            </NavigationLink>
           </>
         ) : (
           <LoadingState />
         )}
-      </Panel>
+      </Dialog>
     );
-  if (editing)
-    return (
-      <PersonForm
-        existing={person}
-        protectName={!!student}
-        close={() => edit(false)}
-        saved={(next) => {
-          edit(false);
-          props.saved(next);
-        }}
-      />
-    );
-  if (issuing)
-    return (
-      <IssueAccounts
-        roles={issuing}
-        reactivate={profile?.account_status === "pending"}
-        recipients={[
-          {
-            person_id: id,
-            username: account?.username,
-            first_name: person.first_name ?? "",
-            last_name: person.last_name ?? "",
-          },
-        ]}
-        onClose={() => issue(undefined)}
-      />
-    );
+  const editDialog = editing && (
+    <PersonForm
+      existing={person}
+      protectName={!!student}
+      close={() => edit(false)}
+      saved={(next) => {
+        edit(false);
+        props.saved(next);
+      }}
+    />
+  );
+  const issueDialog = issuing && (
+    <IssueAccounts
+      roles={issuing}
+      reactivate={profile?.account_status === "pending"}
+      recipients={[
+        {
+          person_id: id,
+          username: account?.username,
+          first_name: person.first_name ?? "",
+          last_name: person.last_name ?? "",
+        },
+      ]}
+      onClose={() => issue(undefined)}
+    />
+  );
   const schoolRoles = profile?.school_roles ?? [];
   const allowed = (profile?.delegable_role_codes ?? [])
     .filter((code) => code !== "admin")
@@ -119,15 +117,20 @@ export function PersonDetails({
     person.display_name ||
     person.record_code;
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={
-          <ProfilePreview name={name} username={account?.username} avatarUrl={account?.avatarUrl} />
-        }
-        description={<PersonCode code={person.record_code} />}
-        actions={
-          <>
-            {back}
+    <>
+      <Dialog showCancel open size="wide" title={name} onClose={props.close}>
+        <Panel stack>
+          <PanelHeader
+            title={
+              <ProfilePreview
+                name={name}
+                username={account?.username}
+                avatarUrl={account?.avatarUrl}
+              />
+            }
+            description={<PersonCode code={person.record_code} />}
+          />
+          <PanelToolbar>
             <Button
               disabled={
                 !context.isSuccess || (!!profile?.registry_student_id && !registry.isSuccess)
@@ -136,130 +139,141 @@ export function PersonDetails({
             >
               {t("people.update")}
             </Button>
-          </>
-        }
-      />
-      {context.isError && <ErrorState error={context.error} onRetry={context.refetch} />}
-      {can("registry.manage") && registry.isError && (
-        <ErrorState error={registry.error} onRetry={registry.refetch} />
-      )}
-      {(can("school.manage") || student) && (
-        <DetailSection
-          title={t("people.schoolStatus")}
-          actions={
-            <>
-              {student && (
-                <ButtonLink variant="secondary" href={registryHref(student.id)}>
-                  {t("people.showRegistry")}
-                </ButtonLink>
+          </PanelToolbar>
+          {context.isError && <ErrorState error={context.error} onRetry={context.refetch} />}
+          {can("registry.manage") && registry.isError && (
+            <ErrorState error={registry.error} onRetry={registry.refetch} />
+          )}
+          {(can("school.manage") || student) && (
+            <DetailSection
+              title={t("people.schoolStatus")}
+              actions={
+                <>
+                  {student && (
+                    <NavigationLink href={registryHref(student.id)}>
+                      {t("people.showRegistry")}
+                    </NavigationLink>
+                  )}
+                  {schoolRoles.includes("student") && can("school.manage") && (
+                    <NavigationLink href={familyHref(person.id)}>
+                      {t("families.edit")}
+                    </NavigationLink>
+                  )}
+                  {can("school.manage") && (
+                    <Button variant="secondary" onClick={() => onRoles(person)}>
+                      {t("people.roles")}
+                    </Button>
+                  )}
+                </>
+              }
+            >
+              {context.isPending ? (
+                <LoadingState layout="inline" />
+              ) : (
+                <p>
+                  {schoolRoles
+                    .map((role) =>
+                      role === "student" ||
+                      role === "parent" ||
+                      role === "teacher" ||
+                      role === "employee" ||
+                      role === "contact"
+                        ? t(`people.${role}` as const)
+                        : role,
+                    )
+                    .join(", ") || t("people.noRoles")}
+                </p>
               )}
-              {schoolRoles.includes("student") && can("school.manage") && (
-                <ButtonLink variant="secondary" href={familyHref(person.id)}>
-                  {t("families.edit")}
-                </ButtonLink>
+              {!!profile?.classes.length && (
+                <DetailList
+                  items={profile.classes.map((c, index) => ({
+                    key: c.class_id + index,
+                    label: t(c.role === "teacher" ? "people.classTeacher" : "people.student"),
+                    value: (
+                      <>
+                        {c.name} {c.valid_from && <DateText value={c.valid_from} />}{" "}
+                        {c.valid_to && <DateText value={addDays(c.valid_to, -1)} />}
+                      </>
+                    ),
+                  }))}
+                />
               )}
-              {can("school.manage") && (
-                <Button variant="secondary" onClick={() => onRoles(person)}>
-                  {t("people.roles")}
-                </Button>
+              {!!profile?.family.length && (
+                <DetailList
+                  items={profile.family.map((relative) => ({
+                    key: relative.parent_id + relative.student_id,
+                    label: relative.name,
+                    value: (
+                      <>
+                        {t(
+                          relative.can_request_excuse
+                            ? "familyAccess.excuse"
+                            : relative.can_read
+                              ? "familyAccess.read"
+                              : "familyAccess.noActions",
+                        )}{" "}
+                        {relative.review_required && t("families.review")}
+                      </>
+                    ),
+                  }))}
+                />
               )}
-            </>
-          }
-        >
-          {context.isPending ? (
-            <LoadingState layout="inline" />
-          ) : (
+            </DetailSection>
+          )}
+          <DetailSection title={t("people.contactDetails")}>
+            <DetailList
+              layout="rows"
+              items={[
+                {
+                  key: "email",
+                  kind: "email" as const,
+                  label: t("people.email"),
+                  value: person.email || t("people.blank"),
+                },
+                {
+                  key: "phone",
+                  kind: "phone" as const,
+                  label: t("people.phone"),
+                  value: person.phone || t("people.blank"),
+                },
+              ]}
+            />
+          </DetailSection>
+          <DetailSection
+            title={t("people.access")}
+            actions={
+              <>
+                {person.account_id && can("users.manage") && (
+                  <NavigationLink
+                    href={`/app/settings/access?section=accounts&account=${encodeURIComponent(person.account_id)}`}
+                  >
+                    {t("people.showAccount")}
+                  </NavigationLink>
+                )}
+                {can("accounts.issue") &&
+                  person.account_id &&
+                  profile?.account_status === "pending" && (
+                    <Button onClick={() => issue([])}>{t("correction.reissue")}</Button>
+                  )}
+                {canIssue && <Button onClick={() => issue(allowed)}>{t("registry.issue")}</Button>}
+              </>
+            }
+          >
             <p>
-              {schoolRoles
-                .map((role) =>
-                  role === "student" ||
-                  role === "parent" ||
-                  role === "teacher" ||
-                  role === "employee" ||
-                  role === "contact"
-                    ? t(`people.${role}` as const)
-                    : role,
-                )
-                .join(", ") || t("people.noRoles")}
-            </p>
-          )}
-          {!!profile?.classes.length && (
-            <DetailList
-              items={profile.classes.map((c, index) => ({
-                key: c.class_id + index,
-                label: t(c.role === "teacher" ? "people.classTeacher" : "people.student"),
-                value: (
-                  <>
-                    {c.name} {c.valid_from && <DateText value={c.valid_from} />}{" "}
-                    {c.valid_to && <DateText value={addDays(c.valid_to, -1)} />}
-                  </>
-                ),
-              }))}
-            />
-          )}
-          {!!profile?.family.length && (
-            <DetailList
-              items={profile.family.map((relative) => ({
-                key: relative.parent_id + relative.student_id,
-                label: relative.name,
-                value: (
-                  <>
-                    {t(
-                      relative.can_request_excuse
-                        ? "familyAccess.excuse"
-                        : relative.can_read
-                          ? "familyAccess.read"
-                          : "familyAccess.noActions",
-                    )}{" "}
-                    {relative.review_required && t("families.review")}
-                  </>
-                ),
-              }))}
-            />
-          )}
-        </DetailSection>
-      )}
-      <DetailSection title={t("people.contactDetails")}>
-        <DetailList
-          layout="columns"
-          items={[
-            { key: "email", label: t("people.email"), value: person.email || t("people.blank") },
-            { key: "phone", label: t("people.phone"), value: person.phone || t("people.blank") },
-          ]}
-        />
-      </DetailSection>
-      <DetailSection
-        title={t("people.access")}
-        actions={
-          <>
-            {person.account_id && can("users.manage") && (
-              <ButtonLink
-                variant="secondary"
-                href={`/app/settings/access?section=accounts&account=${encodeURIComponent(person.account_id)}`}
-              >
-                {t("people.showAccount")}
-              </ButtonLink>
-            )}
-            {can("accounts.issue") &&
-              person.account_id &&
-              profile?.account_status === "pending" && (
-                <Button onClick={() => issue([])}>{t("correction.reissue")}</Button>
+              {t(
+                student
+                  ? studentAccountLabel(student)
+                  : person.account_id
+                    ? "people.account"
+                    : "people.noAccount",
               )}
-            {canIssue && <Button onClick={() => issue(allowed)}>{t("registry.issue")}</Button>}
-          </>
-        }
-      >
-        <p>
-          {t(
-            student
-              ? studentAccountLabel(student)
-              : person.account_id
-                ? "people.account"
-                : "people.noAccount",
-          )}
-        </p>
-      </DetailSection>
-    </Panel>
+            </p>
+          </DetailSection>
+        </Panel>
+      </Dialog>
+      {editDialog}
+      {issueDialog}
+    </>
   );
 }
 
@@ -313,7 +327,7 @@ function PersonForm({
     >
       {protectName && <p>{t("people.registeredName")}</p>}
       {!base && can("registry.manage") && <p>{t("people.newStudent")}</p>}
-      <div className="ui-form-grid">
+      <FormGrid>
         {(["first", "last", "display", "code", "email", "phone"] as const).map((key) => (
           <Input
             key={key}
@@ -340,11 +354,11 @@ function PersonForm({
             </option>
           ))}
         </Select>
-      </div>
+      </FormGrid>
       {!base && <PersonMatches model={matches} open={(item) => saved(item.person_id)} />}
       {!base && can("school.manage") && (
         <DetailSection title={t("people.roles")}>
-          <div className="ui-form-grid">
+          <FormGrid>
             {(["teacher", "parent", "employee", "contact", "student"] as const).map((role) => (
               <Checkbox
                 key={role}
@@ -357,7 +371,7 @@ function PersonForm({
                 }
               />
             ))}
-          </div>
+          </FormGrid>
         </DetailSection>
       )}
     </CommandForm>

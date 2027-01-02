@@ -6,23 +6,23 @@ import {
   removeApiV1SchoolTeacherQualificationsTeacherIdSubjectIdRemovePost,
   saveApiV1SchoolTeacherQualificationsTeacherIdSubjectIdPut,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData } from "@bod/core";
+import { zListingApiV1SchoolTeacherQualificationsGetQuery as listingQuery } from "@bod/api-client/zod.gen";
+import { apiClient, apiData, collectPages, maxPageSize } from "@bod/core";
 
 export const qualificationApi = {
-  list: async (teacherId: string, signal: AbortSignal) => {
-    const result = [];
-    for (let offset = 0; ; offset += 100) {
-      const page = apiData(
-        await listingApiV1SchoolTeacherQualificationsGet({
-          client: apiClient,
-          signal,
-          query: { teacher_id: teacherId, offset, limit: 100 },
-        }),
-      );
-      result.push(...page);
-      if (page.length < 100) return result;
-    }
-  },
+  list: (teacherId: string, signal: AbortSignal) =>
+    collectPages(
+      async (offset, limit) =>
+        apiData(
+          await listingApiV1SchoolTeacherQualificationsGet({
+            client: apiClient,
+            signal,
+            query: { teacher_id: teacherId, offset, limit },
+          }),
+        ),
+      signal,
+      { pageSize: maxPageSize(listingQuery) },
+    ),
   detail: async (teacherId: string, subjectId: string, signal: AbortSignal) =>
     apiData(
       await detailApiV1SchoolTeacherQualificationsTeacherIdSubjectIdGet({

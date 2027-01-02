@@ -1,27 +1,31 @@
 import type { MessageView, SendMessage } from "@bod/api-client";
 
+import { sendApiV1CommunicationConversationsConversationIdMessagesPost } from "@bod/api-client/sdk.gen";
 import {
-  previewAttachmentsApiV1CommunicationConversationsConversationIdMessagesPreviewPost,
-  sendApiV1CommunicationConversationsConversationIdMessagesPost,
-} from "@bod/api-client/sdk.gen";
-import {
+  type ApiError,
   apiClient,
   apiData,
   Button,
   ErrorState,
   getCommandStatus,
   isUncertainCommandError,
+  LoadingState,
+  MessageBubble,
   NavigationButton,
+  ProgressMeter,
+  Stack,
   uploadMediaFile,
   useAuthStore,
   useTranslation,
   useUnsavedChanges,
 } from "@bod/core";
-import { type InfiniteData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3, RotateCcw, Undo2, X } from "lucide-react";
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 
+import { standaloneEmojiCount } from "../emoji";
 import { asContent } from "../mentions";
+import { groupAudience, previewMessageAttachments } from "../queries";
 import { type Draft, useChatDraft, useChatSession } from "./ChatSession";
 
 type Delivery = {
@@ -33,8 +37,24 @@ type Delivery = {
   uploads: { command: string; id?: string }[];
   uploaded: number;
   approved?: SendMessage;
+  dispatched?: boolean;
   error?: unknown;
 };
+
+type Review = { audience?: string; attachments?: string };
+
+function uncertainDelivery(item: Delivery) {
+  return !!item.dispatched && isUncertainCommandError(item.error);
+}
+
+function stalePreview(error: unknown) {
+  const failure = error as ApiError | undefined;
+  return (
+    failure?.status === 409 &&
+    (failure.reason === "message_audience_stale" || failure.reason === "message_preview_stale")
+  );
+}
+
 type OutboxApi = {
   pending: Record<string, Delivery>;
   submit: (
@@ -43,12 +63,15 @@ type OutboxApi = {
     draft: Draft,
     audienceRevision?: string,
   ) => boolean;
-  retry: (item: Delivery) => void;
+  retry: (item: Delivery, review?: Review) => void;
   cancel: (item: Delivery, restore: boolean) => void;
 };
+
 export const draftKey = (conversation: string, thread: string) =>
   thread ? `${conversation}:${thread}` : conversation;
+
 const Context = createContext<OutboxApi | null>(null);
+
 export function useOutbox() {
   const value = useContext(Context);
   if (!value) throw new Error("Outbox required");
@@ -114,13 +137,7 @@ export function Outbox({ children }: { children: ReactNode }) {
         ...asContent(draft),
       };
       if (!item.approved && attachments.length) {
-        const preview = apiData(
-          await previewAttachmentsApiV1CommunicationConversationsConversationIdMessagesPreviewPost({
-            client: apiClient,
-            path: { conversation_id: conversation },
-            body: { attachments, reply_to_id },
-          }),
-        );
+        const preview = await previewMessageAttachments(conversation, { attachments, reply_to_id });
         if (!current()) return;
         if (!preview.confirmation_available) throw new Error(t("shared.denied"));
         item.approved = {
@@ -129,6 +146,7 @@ export function Outbox({ children }: { children: ReactNode }) {
           expected_preview_revision: preview.preview_revision,
         };
       }
+      item.dispatched = true;
       return apiData(
         await sendApiV1CommunicationConversationsConversationIdMessagesPost({
           client: apiClient,
@@ -148,6 +166,15 @@ export function Outbox({ children }: { children: ReactNode }) {
     try {
       const sent = await send({ item, sessionVersion: version });
       if (!current() || !sent) return;
+      // Nejasnou odpověď ověříme přes stav příkazu stejně jako při výpadku.
+      if (
+        !sent.id ||
+        sent.conversation_id !== conversation ||
+        sent.sent_by !== useAuthStore.getState().user?.id ||
+        (thread && sent.thread_root_id !== thread) ||
+        (!thread && !item.draft.reply && sent.thread_root_id)
+      )
+        throw new Error(t("chat.receiptMismatch"));
       for (const root of new Set(["", thread])) {
         const queryKey = ["communication", "messages", conversation, root, false];
         client.setQueryData<InfiniteData<MessageView[]>>(queryKey, (cache) => {
@@ -166,6 +193,7 @@ export function Outbox({ children }: { children: ReactNode }) {
       if (
         current() &&
         navigator.onLine &&
+        item.dispatched &&
         isUncertainCommandError(error) &&
         uploads.every((upload) => upload.id)
       ) {
@@ -199,20 +227,34 @@ export function Outbox({ children }: { children: ReactNode }) {
           });
           return true;
         },
-        retry: (item) => void deliver(item),
+        retry: (item, review) => {
+          if (!stalePreview(item.error)) return void deliver(item);
+          if (
+            !review ||
+            (item.audienceRevision && !review.audience) ||
+            (item.approved && !review.attachments)
+          )
+            return;
+          // novy prikaz az po odmitnuti puvodni revize a dalsim potvrzeni
+          const command = crypto.randomUUID();
+          void deliver({
+            ...item,
+            command,
+            audienceRevision: review.audience,
+            approved: item.approved && {
+              ...item.approved,
+              command_id: command,
+              expected_preview_revision: review.attachments,
+              expected_audience_revision: review.audience,
+            },
+          });
+        },
         cancel: (item, restore) => {
           const key = draftKey(item.conversation, item.thread);
           if (active.current.has(key)) return;
           if (restore) {
-            if (
-              session.draft(key).records?.length ||
-              session.draft(key).mentionAll ||
-              session.draft(key).body ||
-              session.draft(key).reply ||
-              session.draft(key).files.length
-            )
-              return;
-            session.setDraft(key, item.draft);
+            if (uncertainDelivery(item)) return;
+            session.restore(key, item.draft);
           }
           finish(key);
         },
@@ -223,46 +265,143 @@ export function Outbox({ children }: { children: ReactNode }) {
   );
 }
 
-export function PendingMessage({ item, canSend }: { item: Delivery; canSend: boolean }) {
+function DeliveryReview({ item }: { item: Delivery }) {
+  const { t } = useTranslation("communication");
+  const { retry } = useOutbox();
+  const groups = item.draft.mentions.flatMap(({ group }) => (group ? [group] : []));
+  const audience = useQuery(groupAudience(item.conversation, groups));
+  const attachments = item.approved?.attachments ?? [];
+  const preview = useQuery({
+    queryKey: ["communication", "delivery-preview", item.conversation, item.command],
+    enabled: attachments.length > 0,
+    gcTime: 0,
+    retry: false,
+    queryFn: ({ signal }) =>
+      previewMessageAttachments(
+        item.conversation,
+        {
+          attachments,
+          reply_to_id: item.approved?.reply_to_id,
+        },
+        signal,
+      ),
+  });
+  const required = [...(groups.length ? [audience] : []), ...(attachments.length ? [preview] : [])];
+  const refresh = () => {
+    for (const query of required) void query.refetch();
+  };
+  const failed = required.find((query) => query.isError);
+  if (failed) return <ErrorState error={failed.error} onRetry={refresh} />;
+  if (required.some((query) => !query.isSuccess || query.fetchStatus !== "idle"))
+    return <LoadingState />;
+  if (attachments.length && !preview.data?.confirmation_available)
+    return <ErrorState title={t("shared.denied")} onRetry={refresh} />;
+  return (
+    <Stack>
+      {!!groups.length && <p>{t("notice.people", { count: audience.data?.count ?? 0 })}</p>}
+      <NavigationButton size="default" aria-label={t("chat.refreshReview")} onClick={refresh}>
+        <RotateCcw />
+        {t("chat.refreshReview")}
+      </NavigationButton>
+      <Button
+        variant="secondary"
+        disabled={!!groups.length && !audience.data?.count}
+        onClick={() =>
+          retry(item, {
+            audience: audience.data?.revision,
+            attachments: preview.data?.preview_revision,
+          })
+        }
+      >
+        {t("chat.confirmAgain")}
+      </Button>
+    </Stack>
+  );
+}
+
+export function PendingMessage({
+  item,
+  canSend,
+  chat,
+}: {
+  item: Delivery;
+  canSend: boolean;
+  chat: boolean;
+}) {
   const { t } = useTranslation("communication");
   const { draft } = useChatDraft(draftKey(item.conversation, item.thread));
-  const canRestore = !draft.body && !draft.files.length && !draft.reply && !draft.mentionAll;
+  const empty =
+    !draft.body &&
+    !draft.files.length &&
+    !draft.records?.length &&
+    !draft.reply &&
+    !draft.mentionAll;
   const { retry, cancel } = useOutbox();
+  const stale = stalePreview(item.error);
   const total = item.draft.files.length;
+  const attachments = [
+    ...(item.draft.records ?? []).map((r) => r.title),
+    ...item.draft.files.map((file) => file.name),
+  ];
+  const status =
+    item.uploaded < total
+      ? t("chat.uploading", { current: item.uploaded + 1, total })
+      : t("chat.sending");
   return (
-    <div className="communication-pending" role="status">
+    <div className="communication-pending" role="status" data-chat={chat}>
+      <MessageBubble
+        variant={chat ? "bubble" : "plain"}
+        own
+        emojiCount={
+          !attachments.length && !item.draft.reply && !item.draft.mentionAll
+            ? standaloneEmojiCount(item.draft.body)
+            : 0
+        }
+      >
+        {(item.draft.body || item.draft.mentionAll) && (
+          <p className="communication-message-text">
+            {item.draft.mentionAll && <strong>{t("chat.everyone")} </strong>}
+            {item.draft.body}
+          </p>
+        )}
+        {attachments.length > 0 && (
+          <p className="communication-delivery">{attachments.join(", ")}</p>
+        )}
+      </MessageBubble>
       {!item.error && (
         <div className="communication-delivery">
           <Clock3 size={15} />
-          {item.uploaded < total
-            ? t("chat.uploading", { current: item.uploaded + 1, total })
-            : t("chat.sending")}
+          {status}
         </div>
       )}
-      <p className="communication-message-text">
-        {item.draft.mentionAll && <strong>{t("chat.everyone")} </strong>}
-        {item.draft.records?.map((r) => r.title).join(", ")}{" "}
-        {item.draft.body || item.draft.files.map((file) => file.name).join(", ")}
-      </p>
+      {!item.error && total > 1 && (
+        <ProgressMeter label={status} value={item.uploaded} max={total} />
+      )}
       {!!item.error && (
         <>
           <ErrorState
-            title={t(isUncertainCommandError(item.error) ? "chat.uncertain" : "chat.failed")}
-            error={item.error}
+            title={t(
+              stale ? "chat.stale" : uncertainDelivery(item) ? "chat.uncertain" : "chat.failed",
+            )}
+            error={stale ? undefined : item.error}
           />
           <div className="page-actions">
-            <Button variant="secondary" disabled={!canSend} onClick={() => retry(item)}>
-              <RotateCcw />
-              {t("chat.retry")}
-            </Button>
-            {canRestore && !isUncertainCommandError(item.error) && (
+            {stale ? (
+              canSend && <DeliveryReview item={item} />
+            ) : (
+              <Button variant="secondary" disabled={!canSend} onClick={() => retry(item)}>
+                <RotateCcw />
+                {t("chat.retry")}
+              </Button>
+            )}
+            {!uncertainDelivery(item) && (
               <NavigationButton
                 size="default"
-                aria-label={t("chat.restore")}
+                aria-label={t(empty ? "chat.restore" : "chat.deferAndRestore")}
                 onClick={() => cancel(item, true)}
               >
                 <Undo2 />
-                {t("chat.restore")}
+                {t(empty ? "chat.restore" : "chat.deferAndRestore")}
               </NavigationButton>
             )}
             <NavigationButton

@@ -7,19 +7,18 @@ from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.router import domain_router
 from bod_core.domain.service import require
 from bod_core.modules import enabled, hook_results
-from bod_core.operations.service import digest
 from bod_core.users.models import utcnow
 from fastapi import Query
 from sqlalchemy import select
 
 from ..equipment import authorize_room_read, equipment_by_room, room_read_permission
 from ..resources import RESOURCES
-from ..schemas import RoomsCreate, RoomsRead
+from ..schemas import RoomsCreate
 from ..search import (
     RoomAvailabilityRead,
-    RoomImpactItem,
     RoomImpactPreview,
     RoomImpactRequest,
+    room_impact,
 )
 from ..service import RoomsDomainService
 
@@ -73,39 +72,7 @@ def room_impact_preview(
             reason="room_code_conflict",
         )
         starts_at = max(payload.starts_at, utcnow())
-        impacts = [
-            RoomImpactItem.model_validate(item)
-            for source in hook_results(
-                "rooms.change_impact",
-                current.repo,
-                old,
-                proposed,
-                starts_at,
-                payload.ends_at,
-            )
-            for item in source
-        ]
-        impacts.sort(
-            key=lambda item: (item.starts_at, item.source, str(item.object_id))
-        )
-        checked = [name for name in ("timetable", "reservations") if enabled(name)]
-        return RoomImpactPreview(
-            room=RoomsRead.model_validate(old),
-            proposed=RoomsRead.model_validate(proposed),
-            starts_at=starts_at,
-            ends_at=payload.ends_at,
-            preview_revision=digest(
-                {
-                    "room": old,
-                    "proposed": proposed,
-                    "starts_at": starts_at,
-                    "ends_at": payload.ends_at,
-                    "impacts": [item.model_dump(mode="json") for item in impacts],
-                }
-            ),
-            sources_checked=checked,
-            impacts=impacts,
-        )
+        return room_impact(current.repo, old, proposed, starts_at, payload.ends_at)
 
     return current.transaction(actor, "rooms.manage", read)
 

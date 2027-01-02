@@ -1,21 +1,25 @@
 import type { ObligationRead } from "@bod/api-client";
 
+import { zObligationCreate, zObligationUpdate } from "@bod/api-client/zod.gen";
 import {
   addDays,
+  Badge,
   Button,
-  ChoiceGroup,
   CommandForm,
+  clampPageOffset,
   DatePicker,
   DateRangePicker,
   DateText,
   DetailList,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   rowLabel,
   Select,
@@ -26,34 +30,41 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 
-const statuses = ["planned", "in_progress", "submitted", "accepted", "external"] as const;
+const statuses = zObligationUpdate.shape.status.options;
 
-export function ObligationsView({ institution }: { institution: string }) {
+export function ObligationsView({
+  institution,
+  scope,
+  filters,
+}: {
+  institution: string;
+  scope?: string;
+  filters?: ReactNode;
+}) {
   const { t } = useTranslation("school");
   const query = useQuery(administrationQueries.obligations(institution));
   const [form, setForm] = useState<ObligationRead | "new" | null>(null);
   const [offset, setOffset] = useState(0);
-  if (form)
-    return (
-      <ObligationForm
-        institution={institution}
-        record={form === "new" ? undefined : form}
-        onClose={() => setForm(null)}
-      />
-    );
   const rows = query.data ?? [];
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
+        variant="page"
+        eyebrow={scope}
         title={t("admin.obligations")}
         description={t("admin.obligationsHint")}
-        actions={<Button onClick={() => setForm("new")}>{t("admin.addObligation")}</Button>}
       />
+      <PanelToolbar
+        align="end"
+        actions={<Button onClick={() => setForm("new")}>{t("admin.addObligation")}</Button>}
+      >
+        {filters}
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -62,10 +73,24 @@ export function ObligationsView({ institution }: { institution: string }) {
         <EmptyState title={t("admin.noObligations")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => (
+          {rows.slice(0, start + 30).map((row) => (
             <RecordRow
               key={row.id}
               title={row.title}
+              badge={
+                <Badge
+                  kind="status"
+                  tone={
+                    row.status === "accepted"
+                      ? "success"
+                      : row.status === "in_progress" || row.status === "submitted"
+                        ? "info"
+                        : "neutral"
+                  }
+                >
+                  {t(`admin.obligation.${row.status}`)}
+                </Badge>
+              }
               actions={
                 <Button variant="secondary" onClick={() => setForm(row)}>
                   {t("admin.updateObligation")}
@@ -73,13 +98,8 @@ export function ObligationsView({ institution }: { institution: string }) {
               }
             >
               <DetailList
-                layout="columns"
+                layout="summary"
                 items={[
-                  {
-                    key: "status",
-                    label: t("admin.status"),
-                    value: t(`admin.obligation.${row.status}`),
-                  },
                   { key: "code", label: t("admin.code"), value: row.code },
                   ...(row.deadline
                     ? [
@@ -101,21 +121,34 @@ export function ObligationsView({ institution }: { institution: string }) {
                       </>
                     ),
                   },
+                  {
+                    key: "source",
+                    label: t("admin.source"),
+                    value: <TextContent>{row.source_reference}</TextContent>,
+                  },
+                  ...(row.evidence_reference
+                    ? [
+                        {
+                          key: "evidence",
+                          label: t("admin.evidence"),
+                          value: <TextContent>{row.evidence_reference}</TextContent>,
+                        },
+                      ]
+                    : []),
                 ]}
               />
-              <TextContent>{row.source_reference}</TextContent>
-              {row.evidence_reference && <TextContent>{row.evidence_reference}</TextContent>}
             </RecordRow>
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      {form && (
+        <ObligationForm
+          institution={institution}
+          record={form === "new" ? undefined : form}
+          onClose={() => setForm(null)}
+        />
+      )}
     </Panel>
   );
 }
@@ -133,6 +166,7 @@ function ObligationForm({
   const user = useAuthUser();
   const accounts = useRecordOptions("users");
   const actions = useSchoolAdministrationActions();
+  const fields = record ? zObligationUpdate.shape : zObligationCreate.shape;
   const [values, set] = useState({
     code: record?.code ?? "",
     title: record?.title ?? "",
@@ -140,7 +174,7 @@ function ObligationForm({
     from: record?.period_from ?? "",
     to: record ? addDays(record.period_to, -1) : "",
     deadline: record?.deadline ?? "",
-    owner: record?.owner_user_id ?? user?.id ?? "",
+    owner: record ? (record.owner_user_id ?? "") : (user?.id ?? ""),
     status: record?.status ?? "planned",
     evidence: record?.evidence_reference ?? "",
     reason: "",
@@ -148,6 +182,7 @@ function ObligationForm({
   const proofRequired = values.status === "submitted" || values.status === "accepted";
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(record ? "admin.updateObligation" : "admin.addObligation")}
       values={values}
@@ -182,38 +217,42 @@ function ObligationForm({
           : actions.createObligation({ ...body, institution_id: institution });
       }}
     >
-      <p>{t("admin.obligationsHint")}</p>
-      <Input
-        required
-        maxLength={250}
-        label={t("admin.name")}
-        value={values.title}
-        onChange={(e) => set({ ...values, title: e.target.value })}
-      />
-      <Input
-        required
-        maxLength={100}
-        label={t("admin.code")}
-        value={values.code}
-        onChange={(e) => set({ ...values, code: e.target.value })}
-      />
+      <p className="panel-description">{t("admin.obligationsHint")}</p>
+      <FormGrid>
+        <Input
+          required
+          maxLength={fields.title.maxLength ?? undefined}
+          label={t("admin.name")}
+          value={values.title}
+          onChange={(e) => set({ ...values, title: e.target.value })}
+        />
+        <Input
+          required
+          maxLength={fields.code.maxLength ?? undefined}
+          label={t("admin.code")}
+          value={values.code}
+          onChange={(e) => set({ ...values, code: e.target.value })}
+        />
+      </FormGrid>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={fields.source_reference.maxLength ?? undefined}
         label={t("admin.source")}
         value={values.source}
         onChange={(e) => set({ ...values, source: e.target.value })}
       />
-      <DateRangePicker
-        label={t("admin.period")}
-        value={{ from: values.from, to: values.to }}
-        onChange={(range) => set({ ...values, ...range })}
-      />
-      <DatePicker
-        label={t("admin.deadline")}
-        value={values.deadline}
-        onChange={(deadline) => set({ ...values, deadline })}
-      />
+      <FormGrid>
+        <DateRangePicker
+          label={t("admin.period")}
+          value={{ from: values.from, to: values.to }}
+          onChange={(range) => set({ ...values, ...range })}
+        />
+        <DatePicker
+          label={t("admin.deadline")}
+          value={values.deadline}
+          onChange={(deadline) => set({ ...values, deadline })}
+        />
+      </FormGrid>
       <Select
         searchable
         label={t("admin.owner")}
@@ -239,22 +278,31 @@ function ObligationForm({
       </Select>
       {record && (
         <>
-          <ChoiceGroup
+          <Select
             label={t("admin.status")}
             value={values.status}
-            onChange={(status) => set({ ...values, status })}
-            options={statuses.map((value) => ({ value, label: t(`admin.obligation.${value}`) }))}
-          />
+            onValueChange={(status) =>
+              set({ ...values, status: status as ObligationRead["status"] })
+            }
+          >
+            {statuses.map((value) => (
+              <option key={value} value={value}>
+                {t(`admin.obligation.${value}`)}
+              </option>
+            ))}
+          </Select>
           <Textarea
             required={proofRequired}
-            maxLength={1000}
+            maxLength={
+              zObligationUpdate.shape.evidence_reference.unwrap().unwrap().maxLength ?? undefined
+            }
             label={t("admin.evidence")}
             value={values.evidence}
             onChange={(e) => set({ ...values, evidence: e.target.value })}
           />
           <Textarea
             required
-            maxLength={1000}
+            maxLength={zObligationUpdate.shape.reason.maxLength ?? undefined}
             label={t("admin.reason")}
             value={values.reason}
             onChange={(e) => set({ ...values, reason: e.target.value })}

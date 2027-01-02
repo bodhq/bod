@@ -1,0 +1,187 @@
+@layer components {
+  .inbox-feed.ui-plain-list {
+    container: inbox-feed / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--track-inset);
+  }
+
+  .inbox-feed .ui-eyebrow {
+    padding: var(--related-gap) var(--track-inset);
+  }
+
+  /* Detail už odsazuje celý obsah na osu nadpisu. */
+  .ui-detail-body .inbox-feed :is(.ui-eyebrow, .inbox-target) {
+    padding-inline-start: 0;
+  }
+
+  .inbox-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--related-gap);
+    flex-wrap: wrap;
+  }
+
+  .inbox-entry:not([data-unread])::after {
+    content: "";
+    flex: 0 0 var(--control-size);
+  }
+
+  .inbox-entry,
+  .inbox-target {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    border-radius: var(--radius-control);
+  }
+
+  .inbox-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--control-size);
+    block-size: var(--control-size);
+    border-radius: var(--radius-control);
+    background: var(--field-surface);
+    color: var(--color-text-secondary);
+  }
+
+  .inbox-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--bod-space-1) var(--related-gap);
+  }
+
+  .inbox-copy .ui-value-group {
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .inbox-entry {
+    padding-inline-end: var(--track-inset);
+    border-radius: var(--radius-track);
+  }
+
+  .ui-detail-body .inbox-entry {
+    padding-inline-end: 0;
+  }
+
+  .notification-center .inbox-tools + .ui-panel[data-surface="card"] {
+    border-radius: calc(var(--radius-track) + var(--panel-padding) + var(--panel-edge));
+  }
+
+  .inbox-target {
+    flex: 1;
+    gap: var(--related-gap);
+    padding: var(--track-inset);
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
+
+  .inbox-target > svg {
+    flex: none;
+    color: var(--color-text-secondary);
+  }
+
+  .inbox-copy {
+    flex: 1;
+    min-inline-size: 0;
+    display: grid;
+    gap: var(--bod-space-1);
+    overflow-wrap: anywhere;
+  }
+
+  .inbox-copy strong {
+    font-weight: var(--bod-type-medium);
+  }
+
+  .inbox-entry[data-unread] strong {
+    font-weight: var(--bod-type-bold);
+  }
+
+  @media (hover: hover) {
+    .inbox-entry:has(a):hover {
+      background: var(--surface-row-hover);
+    }
+  }
+
+  .notification-center {
+    container: notification-center / inline-size;
+  }
+
+  .inbox-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .inbox-tools .ui-choice-strip {
+    max-inline-size: calc(100% - var(--control-size) - var(--track-inset));
+  }
+
+  .inbox-summary {
+    margin-inline-start: auto;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @container notification-center (width < 30rem) {
+    .inbox-summary {
+      position: absolute;
+      clip-path: inset(50%);
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+    }
+  }
+
+  @container (width < 21rem) {
+    .ui-detail-bar:has(.inbox-heading) {
+      gap: var(--bod-space-1);
+    }
+
+    /* Detail už odsazuje celý obsah na osu nadpisu. */
+    .ui-detail-body .inbox-feed :is(.ui-eyebrow, .inbox-target) {
+      padding-inline-start: 0;
+    }
+
+    .ui-detail-body .inbox-entry {
+      padding-inline-end: 0;
+    }
+
+    .inbox-heading {
+      font-size: var(--bod-type-body);
+      gap: var(--bod-space-1);
+    }
+  }
+
+  @container inbox-feed (width < 22rem) {
+    .inbox-icon {
+      display: none;
+    }
+  }
+
+  @container settings-browser (width >= 44rem) {
+    @media (min-height: 36rem) {
+      .notification-center .ui-settings-navigation {
+        inset-block-start: var(--module-topbar-height, 0px);
+      }
+
+      .inbox-options {
+        max-block-size: calc(
+          100dvh -
+          var(--module-topbar-height, 0px) -
+          var(--bod-safe-bottom) -
+          7rem -
+          2 *
+          var(--content-gap)
+        );
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+      }
+    }
+  }
+}

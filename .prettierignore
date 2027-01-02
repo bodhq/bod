@@ -1,0 +1,8 @@
+# zdrojove soubory formatuji Biome a Ruff
+**/*
+!*/
+!**/*.md
+!**/*.yaml
+!**/*.yml
+pnpm-lock.yaml
+docs/project/

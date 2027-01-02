@@ -5,14 +5,16 @@ import { useState } from "react";
 
 import { queryContent } from "../../api/query-content";
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
+import { Skeleton } from "../../ui/feedback/Skeleton";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
-import { Pagination } from "../../ui/navigation/Pagination";
+import { Stack, SupportingText } from "../../ui/layout/Flow";
+import { Panel, PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
+import { LoadMore } from "../../ui/navigation/LoadMore";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { AccountCreation } from "./AccountCreation";
 import { AccountProfileDialog } from "./AccountProfileDialog";
 import { AccountRolesDialog } from "./AccountRolesDialog";
@@ -24,8 +26,6 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
   const [assigning, setAssigning] = useState<UserRead | null>(null);
   const [editing, setEditing] = useState<UserRead | null>(null);
   const {
-    accountsOffset,
-    setAccountsOffset,
     accountsSearch,
     setAccountsSearch,
     issuedAccounts,
@@ -39,15 +39,20 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
   const filtering =
     focused || !!accountsSearch.trim() || accountsFilter.status !== "all" || !!accountsFilter.role;
   return (
-    <div className="ui-stack">
+    <Stack>
       <IssuedCredentials
-        accounts={issuedAccounts.map(({ user, temporary_password }) => ({
-          username: user.username,
-          password: temporary_password,
-        }))}
+        accounts={issuedAccounts.map((item) =>
+          "activation_code" in item
+            ? {
+                username: item.user.username,
+                activationCode: item.activation_code,
+                expiresAt: item.expires_at,
+              }
+            : { username: item.user.username, password: item.temporary_password },
+        )}
         onDismiss={dismissIssuedAccounts}
       />
-      <Panel as="div" className="ui-stack gap-3">
+      <Panel as="div" stack="compact">
         <PanelHeader
           title={t("access.searchTitle")}
           description={
@@ -59,23 +64,21 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
                     })
                   : t("access.pageAccounts", { count: accounts.length })}
               </span>
+            ) : accountsQuery.isPending ? (
+              <Skeleton variant="value" />
             ) : undefined
           }
           actions={
             focused ? (
-              <Button variant="secondary" onClick={model.showAllAccounts}>
+              <NavigationButton size="default" onClick={model.showAllAccounts}>
                 {t("access.showAllAccounts")}
-              </Button>
-            ) : (
-              <AccountCreation model={model} />
-            )
+              </NavigationButton>
+            ) : undefined
           }
         />
-        {!!issuedAccounts.length && (
-          <p className="text-sm text-(--color-muted-foreground)">{t("access.credentialsFirst")}</p>
-        )}
+        {!!issuedAccounts.length && <SupportingText>{t("access.credentialsFirst")}</SupportingText>}
         {!focused && (
-          <div className="ui-form-grid gap-2" data-layout="filters">
+          <PanelToolbar align="end" actions={<AccountCreation model={model} />}>
             <Input
               type="search"
               aria-label={t("access.search")}
@@ -83,6 +86,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
               onChange={(event) => setAccountsSearch(event.target.value)}
               placeholder={t("access.searchPlaceholder")}
             />
+
             <div className="ui-field">
               <ChoiceGroup
                 variant="filter"
@@ -96,6 +100,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
                 ]}
               />
             </div>
+
             <Select
               aria-label={t("access.accountRole")}
               value={accountsFilter.role}
@@ -116,28 +121,26 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
                   </option>
                 ))}
             </Select>
-          </div>
+          </PanelToolbar>
         )}
         {!focused && filtering && (
           <div className="page-actions">
-            <Button
-              size="sm"
-              variant="secondary"
+            <NavigationButton
+              size="default"
               onClick={() => {
                 setAccountsSearch("");
                 setAccountsFilter({ status: "all", role: "" });
-                setAccountsOffset(0);
               }}
             >
               {t("access.clearFilters")}
-            </Button>
+            </NavigationButton>
           </div>
         )}
         <AsyncList
           state={queryContent(accountsQuery, () => accounts)}
           onRetry={() => accountsQuery.refetch()}
-          label={t("access.accountsPagination")}
-          className="ui-plain-list"
+          label={t("access.accounts")}
+          className="ui-flat-list account-directory"
           empty={
             <EmptyState
               title={filtering ? t("access.noMatchingAccounts") : t("access.noAccounts")}
@@ -154,16 +157,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
             />
           )}
         </AsyncList>
-        {!focused && (
-          <Pagination
-            label={t("access.accountsPagination")}
-            offset={accountsOffset}
-            count={accounts.length}
-            total={accountsQuery.data?.total}
-            pending={accountsQuery.isFetching}
-            onChange={setAccountsOffset}
-          />
-        )}
+        {!focused && <LoadMore {...accountsQuery.continuation} />}
       </Panel>
       {assigning && (
         <AccountRolesDialog
@@ -181,6 +175,6 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
           onClose={() => setEditing(null)}
         />
       )}
-    </div>
+    </Stack>
   );
 }

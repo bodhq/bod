@@ -1,76 +1,144 @@
 import type { FrontendModule, ModuleDefinition, PluginCatalog } from "@bod/core";
 
-import { loadRemote, preloadRemote, registerRemotes } from "@module-federation/enhanced/runtime";
-
 import { version } from "../../package.json";
+import { prepareRemotes } from "./federated-runtime";
+import { validDefinition, validPlugin } from "./module-contract";
+import { warnModule } from "./module-diagnostics";
+import { collectModuleExtensions } from "./module-extensions";
+import { pendingModulePath } from "./module-links";
 
 // jazyk uctu muze dorazit az po chybe katalogu, proto prekladame az pri vykresleni
 export class ModuleLoadError extends Error {
-  constructor(
-    readonly reason: "catalog" | "versionMismatch" | "updating" | { invalidModule: string },
-  ) {
-    super(typeof reason === "string" ? reason : "invalid");
+  constructor(readonly reason: "catalog" | "versionMismatch" | "updating") {
+    super(reason);
+  }
+}
+
+export interface LoadedModules {
+  modules: FrontendModule[];
+  failures: ModuleFailure[];
+  extensions: Record<string, unknown>;
+  publicApis: ReadonlyMap<string, unknown>;
+}
+
+export interface ModuleFailure {
+  id: string;
+  href: string;
+  title: string;
+  stage: "public" | "definition" | "plugin" | "dependency";
+  dependencyId?: string;
+}
+
+// runtime muze pri nedostupnem manifestu ponechat pozadavek bez vysledku
+const entryTimeout = 8_000;
+const timeout = Symbol("module_timeout");
+
+async function loadEntry<T>(
+  load: ReturnType<typeof prepareRemotes>,
+  id: string,
+  entry: "public" | "definition" | "plugin",
+) {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      load<T>(id, entry),
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(timeout), entryTimeout);
+      }),
+    ]);
+  } catch (error) {
+    warnModule({ code: "module_load_failed", id, entry, timeout: error === timeout });
+    return null;
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
 export async function loadModules(
   catalog: PluginCatalog,
   onDefinitions?: (definitions: ModuleDefinition[]) => void,
-): Promise<FrontendModule[]> {
+): Promise<LoadedModules> {
   const mismatchKey = "bod:core-version-mismatch";
   if (catalog.core_version !== version) {
     const mismatch = `${version}:${catalog.core_version}`;
-    if (sessionStorage.getItem(mismatchKey) === mismatch) {
-      throw new ModuleLoadError("versionMismatch");
+    let retry = false;
+    try {
+      if (sessionStorage.getItem(mismatchKey) !== mismatch) {
+        sessionStorage.setItem(mismatchKey, mismatch);
+        retry = true;
+      }
+    } catch {
+      // bez ulozeni znacky by se aplikace mohla obnovovat donekonecna
     }
-    sessionStorage.setItem(mismatchKey, mismatch);
+    if (!retry) throw new ModuleLoadError("versionMismatch");
     window.location.reload();
     throw new ModuleLoadError("updating");
   }
-  sessionStorage.removeItem(mismatchKey);
-  registerRemotes(catalog.modules.map((item) => ({ name: item.id, entry: item.entry })));
-  const definitions: ModuleDefinition[] = [];
-  // stahovani neblokuje zobrazeni definic; jejich inicializace dodrzuje zavislosti
-  await Promise.all([
-    preloadRemote(
-      catalog.modules.map((item) => ({
-        nameOrAlias: item.id,
-        exposes: ["definition", "plugin", "public"],
-        resourceCategory: "sync",
-      })),
-    ),
-    (async () => {
-      for (const item of catalog.modules) {
-        // verejne API musi byt pripravene drive, nez se inicializuje dalsi agenda
-        const api = await loadRemote(`${item.id}/public`);
-        const entry = await loadRemote<{ definition: ModuleDefinition }>(`${item.id}/definition`);
-        if (!api || !entry || entry.definition.id !== item.id)
-          throw new ModuleLoadError({ invalidModule: item.id });
-        definitions.push(entry.definition);
-        onDefinitions?.([...definitions]);
-      }
-    })(),
-  ]);
+  try {
+    sessionStorage.removeItem(mismatchKey);
+  } catch {
+    // pri shode verzi neni uloziste pro spusteni potreba
+  }
+  if (!catalog.modules.length)
+    return { modules: [], failures: [], extensions: {}, publicApis: new Map() };
+  // Registrace vzdálených modulů i mapa veřejných API vyžadují jednoznačného vlastníka.
+  if (new Set(catalog.modules.map((item) => item.id)).size !== catalog.modules.length)
+    throw new ModuleLoadError("catalog");
+  const load = prepareRemotes(catalog);
+  const publicApis = new Map<string, unknown>();
+  const definitions = new Map<string, ModuleDefinition>();
+  const failures: ModuleFailure[] = [];
+  const fail = (
+    item: PluginCatalog["modules"][number],
+    stage: ModuleFailure["stage"],
+    dependencyId?: string,
+  ) => {
+    const definition = definitions.get(item.id);
+    failures.push({
+      id: item.id,
+      stage,
+      dependencyId,
+      href: definition?.navigation.href ?? pendingModulePath(item.id),
+      title: item.title,
+    });
+    publicApis.delete(item.id);
+  };
+  for (const item of catalog.modules) {
+    const missing = item.requires.find((id) => !publicApis.has(id));
+    if (missing) {
+      fail(item, "dependency", missing);
+      continue;
+    }
+    const api = await loadEntry<unknown>(load, item.id, "public");
+    if (!api) {
+      fail(item, "public");
+      continue;
+    }
+    const entry = await loadEntry<{ definition: ModuleDefinition }>(load, item.id, "definition");
+    if (!validDefinition(entry?.definition, item.id)) {
+      fail(item, "definition");
+      continue;
+    }
+    publicApis.set(item.id, api);
+    definitions.set(item.id, entry.definition);
+    onDefinitions?.([...definitions.values()]);
+  }
   const modules: FrontendModule[] = [];
   // katalog API uz radi moduly podle deklarovanych zavislosti
   for (const item of catalog.modules) {
-    const entry = await loadRemote<{ default: FrontendModule }>(`${item.id}/plugin`);
-    if (!entry || entry.default.id !== item.id)
-      throw new ModuleLoadError({ invalidModule: item.id });
-    modules.push({
-      ...entry.default,
-      extensions: {
-        ...entry.default.extensions,
-        "access.role-contexts": Object.entries(item.role_contexts).map(([value, label]) => ({
-          value,
-          label,
-        })),
-        "access.default-roles": Object.keys(item.roles),
-        "access.role-labels": Object.fromEntries(
-          Object.entries(item.roles).map(([code, role]) => [code, role.title]),
-        ),
-      },
-    });
+    if (!publicApis.has(item.id)) continue;
+    const missing = item.requires.find((id) => !publicApis.has(id));
+    if (missing) {
+      fail(item, "dependency", missing);
+      continue;
+    }
+    const entry = await loadEntry<{ default: FrontendModule }>(load, item.id, "plugin");
+    const definition = definitions.get(item.id);
+    if (!definition || !validPlugin(entry?.default, definition)) {
+      fail(item, "plugin");
+      continue;
+    }
+    modules.push(entry.default);
   }
-  return modules;
+  return { modules, failures, publicApis, extensions: collectModuleExtensions(modules, catalog) };
 }

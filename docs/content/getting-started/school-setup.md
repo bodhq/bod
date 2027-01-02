@@ -15,7 +15,8 @@ Pokud už máte loňské třídy, přejděte rovnou na [nový školní rok](#př
 3. Uložte změny a ověřte, že se v nabídce objevila **Škola**.
 
 Změna role platí pro všechny, kdo ji používají. Pokud má rozvrh zveřejňovat
-jen jeden člověk, vytvořte pro něj samostatnou roli.
+jen jeden člověk, vytvořte pro něj samostatnou roli. Pro vývojovou verzi
+je k dispozici také [postup přidělení přístupu k matrice](../preview/school.md#jak-přidělit-přístup-k-matrice).
 
 ## Rok, účty a třídy
 
@@ -24,7 +25,7 @@ jen jeden člověk, vytvořte pro něj samostatnou roli.
 3. Zkopírujte z tabulky nejvýše 100 řádků bez hlavičky. Sloupce seřaďte
    od přihlašovacího jména přes jméno a příjmení po e-mail a telefon.
    Stačí i samotná přihlašovací jména, každé na vlastním řádku.
-4. Zkontrolujte náhled, vytvořte účty a stáhněte dočasná hesla.
+4. Zkontrolujte náhled, vytvořte účty a stáhněte aktivační kódy.
    Každému učiteli předejte jen jeho údaje. Potom údaje na obrazovce skryjte.
 
 Třídu založíte ve **Škole → Třídy**. Vyberte třídního učitele a přidejte
@@ -38,8 +39,8 @@ Třídu založíte ve **Škole → Třídy**. Vyberte třídního učitele a př
 3. Zkopírujte z tabulky nejvýše 100 řádků. Hlavičku vzoru můžete ponechat.
 4. V náhledu ověřte nové účty, třídy a přiřazení rodičů. Pokud některý
    řádek neprojde, opravte ho v tabulce a zkontrolujte náhled znovu.
-5. Vyberte **Potvrdit a uložit import**, počkejte na dokončení a stáhněte
-   nové přihlašovací údaje. U nových tříd doplňte ročník a třídního učitele.
+5. Vyberte **Potvrdit a uložit import**, počkejte na dokončení a ve správě přístupu
+   vydejte novým účtům aktivační kódy. U nových tříd doplňte ročník a třídního učitele.
 
 **Dva rodiče jednoho žáka.** Zopakujte řádek žáka se stejným přihlášením
 a druhým rodičem. Pokud údaje rodičů nemáte, jejich sloupce ponechte prázdné.
@@ -49,8 +50,8 @@ Samotné příjmení k propojení nestačí. Přiřazení můžete později změ
 v části **Žáci a rodiče** přes **Upravit rodiče**.
 
 **Přerušený import.** Uložené změny zůstávají zachované. Obnovte náhled
-a potvrďte zbývající kroky. Pokud nemáte dočasné heslo k novému účtu,
-vydejte nové ve správě účtů.
+a potvrďte zbývající kroky. U účtu čekajícího na aktivaci můžete ve správě účtů zvolit
+**Vydat nový kód**. Předchozí kód tím přestane platit.
 
 ## Jak ověřím údaje žáka?
 
@@ -60,9 +61,7 @@ o doplnění nebo žádost s uvedením důvodu zamítnout. Vlastní žádost
 musí posoudit někdo jiný.
 
 Bez žádosti otevřete kartu žáka v matrice a u příslušného údaje zvolte
-**Zkontrolovat a ověřit**. U rodného čísla zkontrolujte rozdíly v podkladech
-a vyberte rozpracované řádky M8, které chcete aktualizovat.
-Historické snímky zůstávají beze změny.
+**Zkontrolovat a ověřit**.
 
 V přístupech rodiny nastavte datum zletilosti. U aktivního pověření
 zákonného zástupce nebo zvlášť pověřené osoby zvolte **Ověřit zastoupení
@@ -105,7 +104,12 @@ Podrobnosti najdete v [pravidlech výuky](../guides/planning.md#jak-nastavím-pr
    Rozhodněte, jestli chcete přenést i úvazky.
 3. Ověřte nové názvy tříd, ročníky a třídní učitele. Končící třídy vynechte.
    Ve **Výjimkách žáků** doplňte přestupy a opakování ročníku.
-4. V náhledu ověřte, kam přejde každý žák. Potvrďte převod až po kontrole.
+4. V náhledu ověřte, kam přejde každý žák. U výukových skupin porovnejte
+   název po převodu s očekávanými třídami. Například jazyková skupina
+   s původním názvem 1.A už může sdružovat žáky budoucí 2.A.
+5. Po potvrzení otevřete odkaz na skupiny v novém roce a zkontrolujte
+   jejich členství. Pokud skupině zůstal starý název, ověřte její složení
+   dřív, než založíte další skupinu.
 
 Původní třídy zůstanou v historii. U převzatých úvazků zkontrolujte
 vyučující a počty hodin pro nový ročník. Zveřejněné rozvrhy se nepřenášejí.

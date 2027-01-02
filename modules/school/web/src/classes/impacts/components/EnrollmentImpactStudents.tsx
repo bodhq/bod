@@ -2,6 +2,7 @@ import type { EnrollmentImpactProps } from "./EnrollmentImpacts";
 
 import { addDays, DateText, useTranslation } from "@bod/core";
 
+// pro dotcene zaky, pro celkovy dopad pouzij EnrollmentImpactReview.
 export function EnrollmentImpactStudents({
   preview,
   students,

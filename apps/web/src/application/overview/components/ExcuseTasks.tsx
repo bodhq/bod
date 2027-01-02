@@ -1,25 +1,51 @@
-import { ButtonLink, DateText, queryContent, useTranslation } from "@bod/core";
+import { DateText, dateLabel, NavigationLink, useTranslation } from "@bod/core";
 
+import { useModuleLink } from "../../hooks/useModuleLink";
 import { useExcuseTasks } from "../hooks/useExcuseTasks";
 import { OverviewRow } from "./OverviewList";
 import { TaskPanel } from "./TaskPanel";
 
-export function ExcuseTasks({ hideEmpty = false }: { hideEmpty?: boolean }) {
+type ExcuseModel = ReturnType<typeof useExcuseTasks>;
+
+export function ExcuseTasks({ collapsible = false }: { collapsible?: boolean }) {
+  const model = useExcuseTasks();
+  return <ExcusePanel {...model} collapsible={collapsible} />;
+}
+
+export function ExcusePanel({
+  state,
+  retry,
+  collapsible,
+}: {
+  state: ExcuseModel["state"];
+  retry: () => unknown;
+  collapsible: boolean;
+}) {
+  const link = useModuleLink();
   const { t } = useTranslation("overview");
-  const { query, requests } = useExcuseTasks();
-  if (hideEmpty && query.isSuccess && !requests.length) return null;
+  const count = state.status === "ready" ? state.data.length : undefined;
+  if (collapsible && state.status === "ready" && !state.refreshError && !count) return null;
+  const queue = state.status === "ready" ? state.data : [];
+  const oldest = queue[0];
+  const hours = queue.reduce((sum, row) => sum + row.pending_count, 0);
   return (
     <TaskPanel
-      title={t("excuses.title")}
+      collapsible={collapsible}
+      title={
+        collapsible && count !== undefined ? t("attendance.pending", { count }) : t("excuses.title")
+      }
       description={
-        query.isSuccess && requests.length
-          ? t("excuses.count", { count: requests.length })
+        oldest
+          ? t(hours ? "attendance.workload" : "attendance.oldest", {
+              date: dateLabel(oldest.created_at),
+              count: hours,
+            })
           : undefined
       }
-      href="/app/classbook?view=decide"
+      href={link("classbook", "view=decide")}
       linkLabel={t("excuses.all")}
-      state={queryContent(query, () => requests)}
-      retry={query.refetch}
+      state={state}
+      retry={retry}
       empty={t("excuses.empty")}
       getKey={(item) => item.id}
     >
@@ -37,12 +63,12 @@ export function ExcuseTasks({ hideEmpty = false }: { hideEmpty?: boolean }) {
             </>
           }
           action={
-            <ButtonLink
-              variant="secondary"
-              href={`/app/classbook?view=decide&request=${encodeURIComponent(item.id)}`}
+            <NavigationLink
+              aria-label={t("excuses.review", { name: item.student_name })}
+              href={link("classbook", `view=decide&request=${encodeURIComponent(item.id)}`)}
             >
               {t("excuses.open")}
-            </ButtonLink>
+            </NavigationLink>
           }
         />
       )}

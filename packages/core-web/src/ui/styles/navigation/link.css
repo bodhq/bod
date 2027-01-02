@@ -1,0 +1,39 @@
+@layer components {
+  button.ui-link {
+    display: inline;
+    max-inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-weight: var(--bod-type-semibold);
+    text-align: inherit;
+    vertical-align: baseline;
+    cursor: var(--cursor-link, pointer);
+  }
+
+  :is(a, button).ui-link:not(.ui-button) {
+    color: var(--color-primary-accessible);
+    text-decoration: underline;
+    text-decoration-thickness: 0.075em;
+    text-underline-offset: 0.18em;
+    overflow-wrap: anywhere;
+  }
+
+  :is(a, button).ui-link:not(.ui-button):hover {
+    text-decoration-thickness: 0.12em;
+  }
+
+  .ui-link:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  @media (max-width: 767px) {
+    button.ui-link:not(p button.ui-link) {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--bod-layout-touch);
+    }
+  }
+}

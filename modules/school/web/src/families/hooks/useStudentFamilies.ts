@@ -1,8 +1,10 @@
 import type { ConfirmFamilyLinks, FamilyLinkChange, FamilyPlan } from "@bod/api-client";
 
+import { zConfirmFamilyLinks } from "@bod/api-client/zod.gen";
 import {
   recordQueries,
   request,
+  requireValue,
   rowLabel,
   searchText,
   toast,
@@ -20,6 +22,31 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { useSchoolDirectory } from "../../people/hooks/useSchoolDirectory";
+
+export const familyLimit = requireValue(zConfirmFamilyLinks.shape.changes.toJSONSchema().maxItems);
+
+function matchesPreview(plan: FamilyPlan, changes: FamilyLinkChange[]) {
+  // The server omits no-ops from changes but reports impacts for every requested pair.
+  const requested = new Map(changes.map((change) => [change.parent_id, change]));
+  const impacted = new Set(plan.impacts.map((impact) => impact.parent_id));
+  return (
+    !!plan.preview_revision &&
+    plan.changes.length > 0 &&
+    plan.impacts.length === changes.length &&
+    impacted.size === changes.length &&
+    plan.impacts.every(
+      ({ parent_id, student_id }) => requested.get(parent_id)?.student_id === student_id,
+    ) &&
+    plan.changes.every(({ parent_id, student_id, operation }) => {
+      const expected = requested.get(parent_id);
+      return (
+        impacted.delete(parent_id) &&
+        expected?.student_id === student_id &&
+        expected.operation === operation
+      );
+    })
+  );
+}
 
 export function useStudentFamilies(initialStudentId?: string) {
   const { t } = useTranslation("school");
@@ -94,7 +121,7 @@ export function useStudentFamilies(initialStudentId?: string) {
       ];
   const preview = useQuery({
     queryKey: [...workspaceKey, "family-preview", changes],
-    enabled: dirty && changes.length <= 500,
+    enabled: !!selected && can("school.manage") && dirty && changes.length <= familyLimit,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -108,11 +135,13 @@ export function useStudentFamilies(initialStudentId?: string) {
   const command = useDomainCommand("module-records");
   const ready =
     dirty &&
-    changes.length <= 500 &&
+    !!selected &&
+    can("school.manage") &&
+    changes.length <= familyLimit &&
     preview.isSuccess &&
     !preview.isFetching &&
     preview.data.confirmation_available &&
-    !!preview.data.changes.length;
+    matchesPreview(preview.data, changes);
   const save = useMutation({
     mutationFn: async () => {
       if (!ready) throw new Error(t("families.check"));

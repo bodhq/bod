@@ -1,6 +1,16 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "matrix.title": "Matice cest",
+  "matrix.hint": "Vyberte cestu v tabulce. Řádek určuje výchozí učebnu, sloupec cíl.",
+  "matrix.quick": "Změnit náročnost v návrhu",
+  "matrix.precise": "Přesná hodnota a další cíle",
+  "matrix.preview": "Návrh podle rozmístění učeben · {{count}} z {{total}} směrů",
+  "matrix.previewHint": "Vyberte cestu k úpravě. Návrh se uloží až po kontrole.",
+  "matrix.timesHint":
+    "Vyberte výchozí učebnu a doplňte naměřené časy. Každý směr se ukládá zvlášť.",
+  "matrix.progress": "Změřeno z {{room}} · {{saved}} z {{total}}",
+  "matrix.step": "Krok {{step}} ze 2 · {{name}}",
   "review.layout": "Rozmístění školy",
   "review.buildings": "Budov: {{count}}",
   "review.floors": "Pater: {{count}}",
@@ -26,6 +36,8 @@ export const cs = {
   "review.changedHint":
     "Uložené hodnoty se přepíšou jen na trasách, kde úprava plánu změnila vypočtenou náročnost. Chybějící trasy se doplní. Výjimky v tomto plánu mají přednost.",
   "review.unchanged": "Náročnost žádné trasy se nezmění.",
+  "review.search": "Hledat změny podle učebny",
+  "review.noMatches": "Pro tuto učebnu nejsou žádné změny.",
   "review.changes": "Konkrétní změny ({{count}})",
   "review.route": "Z {{from}} do {{to}}",
   "review.before": "Před: {{value}}",
@@ -36,6 +48,8 @@ export const cs = {
   "review.roomCoverage": "Z učebny {{code}}. {{description}}",
   "review.remaining": "Chybí {{count}}",
   "review.filled": "Vyplněno",
+  "board.incompleteRoutes": "Chybějící směry",
+  "board.completeRoutes": "Vše nastaveno",
   "board.origin": "Odkud se přechází",
   "board.originOption": "{{name}}, chybí směrů: {{count}}",
   "board.hint": "Vyberte cílové učebny. Pak nastavte náročnost společně pro vybrané cíle.",
@@ -76,11 +90,7 @@ export const cs = {
   "cost.originalValue":
     "Uložená hodnota: {{value}}. Posuvník ukazuje nejbližší stupeň; původní hodnota zůstane zachovaná, dokud ho neposunete.",
   "cost.invalidValue": "Uložená hodnota není platná. Posuvníkem vyberte náročnost 1–10.",
-  "setup.nameTitle": "Název nastavení",
-  "setup.planTitle": "Budovy, patra a učebny",
   "setup.reviewTitle": "Kontrola před uložením",
-  "setup.nameHint": "Toto nastavení pak vyberete při přípravě rozvrhu.",
-  "setup.planHint": "Umístěte učebny do pater. U patra a budovy nastavíte náročnost přesunů.",
   "setup.reviewHint":
     "Projděte chybějící přesuny a připravené změny. Uložení potvrdíte až v tomto kroku.",
   "setup.editTransfers": "Upravit přesuny",
@@ -98,7 +108,6 @@ export const cs = {
   "setup.save": "Uložit přesuny",
   "setup.continue": "Pokračovat",
   "setup.defaultName": "Přesuny ve škole",
-  "setup.name": "Název",
   "setup.review": "Kontrola",
   "transfers.unset": "Nenastaveno",
   "transfers.origin": "Výchozí učebna",
@@ -119,6 +128,16 @@ export const cs = {
 } as const;
 
 export const en = {
+  "matrix.title": "Route matrix",
+  "matrix.hint": "Choose a cell. Rows are starting rooms and columns are destinations.",
+  "matrix.quick": "Change cost in draft",
+  "matrix.precise": "Exact value and more destinations",
+  "matrix.preview": "Draft based on room locations · {{count}} of {{total}} directions",
+  "matrix.previewHint": "Select a route to edit. The draft is saved only after review.",
+  "matrix.timesHint":
+    "Choose a starting room and enter measured travel times. Each direction is recorded separately.",
+  "matrix.progress": "Measured from {{room}} · {{saved}} of {{total}}",
+  "matrix.step": "Step {{step}} of 2 · {{name}}",
   "review.layout": "School layout",
   "review.buildings": "Buildings: {{count}}",
   "review.floors": "Floors: {{count}}",
@@ -144,6 +163,8 @@ export const en = {
   "review.changedHint":
     "Replace saved costs only where this edit changed the calculated cost. Fill missing routes and keep this plan’s exceptions.",
   "review.unchanged": "No route costs will change.",
+  "review.search": "Find changes by room",
+  "review.noMatches": "No changes for this room.",
   "review.changes": "Individual changes ({{count}})",
   "review.route": "From {{from}} to {{to}}",
   "review.before": "Before: {{value}}",
@@ -154,6 +175,8 @@ export const en = {
   "review.roomCoverage": "From room {{code}}. {{description}}",
   "review.remaining": "Missing: {{count}}",
   "review.filled": "Configured",
+  "board.incompleteRoutes": "Missing routes",
+  "board.completeRoutes": "All routes set",
   "board.origin": "Starting room",
   "board.originOption": "{{name}}, missing directions: {{count}}",
   "board.hint": "Select destination rooms, then set the cost for all selected destinations.",
@@ -195,11 +218,7 @@ export const en = {
     "Saved value: {{value}}. The slider shows the nearest step; the original value is preserved until you move it.",
   "cost.invalidValue":
     "The saved value is invalid. Use the slider to select a cost between 1 and 10.",
-  "setup.nameTitle": "Name this setup",
-  "setup.planTitle": "Buildings, floors and rooms",
   "setup.reviewTitle": "Review before saving",
-  "setup.nameHint": "Select this setup later when preparing the timetable.",
-  "setup.planHint": "Place rooms on their floors. Set transfer costs on each floor and building.",
   "setup.reviewHint":
     "Review missing transfers and prepared changes. Nothing is saved until you confirm this step.",
   "setup.editTransfers": "Edit transfers",
@@ -217,7 +236,6 @@ export const en = {
   "setup.save": "Save transfers",
   "setup.continue": "Continue",
   "setup.defaultName": "School transfers",
-  "setup.name": "Name",
   "setup.review": "Review",
   "transfers.unset": "Not configured",
   "transfers.origin": "Origin room",

@@ -1,4 +1,4 @@
-"""Official multiarch service images reviewed with each installer release."""
+"""obrazy pro podporovane architektury kontrolujeme pri vydani spravce."""
 
 PYTHON_IMAGE = (
     "python:3.12-slim-bookworm@sha256:"
@@ -19,6 +19,10 @@ INSTALLER_IMAGES = {
 }
 
 SERVICE_IMAGES = {
+    "CLAMAV_IMAGE": (
+        "clamav/clamav-debian:1.5@sha256:"
+        "cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4"
+    ),
     "POSTGRES_IMAGE": (
         "postgres:16-alpine@sha256:"
         "f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
@@ -32,3 +36,7 @@ SERVICE_IMAGES = {
         "003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
     ),
 }
+
+
+# starsi vydani a zalohy maji vlastni compose bez samostatneho antiviru
+LEGACY_SERVICE_KEYS = SERVICE_IMAGES.keys() - {"CLAMAV_IMAGE"}

@@ -1,0 +1,37 @@
+@layer components {
+  .ui-control-copy {
+    display: grid;
+    gap: var(--bod-space-1);
+    min-inline-size: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-control-description {
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-regular);
+    line-height: var(--bod-type-leading);
+  }
+
+  /* na barevne akci text dedi kontrast jejiho povrchu */
+  :is(.switch-field, .ui-choice) .ui-control-copy {
+    color: var(--color-text-primary);
+    font-size: var(--bod-type-control);
+    font-weight: var(--bod-type-semibold);
+    letter-spacing: var(--tracking-label);
+    line-height: var(--leading-control);
+  }
+
+  :is(.switch-field, .ui-choice) .ui-control-description {
+    color: var(--color-text-secondary);
+    max-inline-size: 52ch;
+    letter-spacing: normal;
+  }
+
+  .ui-choice-group[data-layout="cards"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bod-layout-choice-min)), 1fr));
+    gap: var(--bod-space-2);
+    --choice-surface: var(--field-surface);
+  }
+}

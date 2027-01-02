@@ -4,20 +4,22 @@ import { useTranslation } from "../../i18n/runtime";
 import { RecordRow } from "../layout/RecordRow";
 import { Skeleton } from "./Skeleton";
 
+// pro cekani bez znameho rozlozeni, pro znamy tvar pouzij Skeleton.
 export function LoadingState({
   children,
-  layout = "list",
+  layout = "pending",
   placeholder,
 }: {
   children?: string;
-  layout?: "list" | "detail" | "canvas" | "inline";
+  layout?: "pending" | "list" | "detail" | "canvas" | "field" | "inline";
   placeholder?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const showLabel = layout === "pending" && !placeholder && !!children;
   const Element = layout === "inline" && !placeholder ? "span" : "div";
   return (
     <>
-      <span className="sr-only" role="status">
+      <span className={showLabel ? "ui-loading-status" : "sr-only"} role="status">
         {children ?? t("common.loading")}
       </span>
       <Element
@@ -27,8 +29,15 @@ export function LoadingState({
       >
         <Element className="ui-loading-placeholder" aria-hidden="true" inert>
           {placeholder ??
-            (layout === "inline" ? (
+            (layout === "pending" ? (
+              <Skeleton variant="title" />
+            ) : layout === "inline" ? (
               <Skeleton />
+            ) : layout === "field" ? (
+              <>
+                <Skeleton variant="value" />
+                <Skeleton variant="control" />
+              </>
             ) : layout === "canvas" ? (
               <Skeleton variant="block" />
             ) : (

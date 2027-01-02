@@ -6,8 +6,10 @@ import {
   ErrorState,
   LoadingState,
   i18n as moduleI18n,
+  NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RowActions,
   usePermissions,
   useQueryValue,
@@ -26,6 +28,8 @@ export function OwnExcuses() {
   const can = usePermissions();
   const [notice, setNotice] = useState(false);
   const {
+    ready,
+    hasRequests,
     confirm,
     query,
     parent,
@@ -44,47 +48,58 @@ export function OwnExcuses() {
   const [, setView] = useQueryValue("view");
   return (
     <section className="ui-stack">
-      <Panel as="div" className="ui-stack">
+      <Panel as="div" stack>
         <PanelHeader
+          variant="page"
           title={t("excuses.title")}
           description={t("excuses.historyDescription")}
-          actions={
-            <div className="page-actions">
-              {can("attendance.request") && (
-                <Button variant="secondary" onClick={() => setNotice(true)}>
-                  {t("notice.create")}
-                </Button>
-              )}
-              {can("classbook.read") && can("attendance.request") ? (
-                <Button onClick={() => setView("attendance", { student, request: "" })}>
-                  {t("excuses.newTitle")}
-                </Button>
-              ) : null}
-            </div>
-          }
         />
-        <div className="ui-form-grid" data-layout="filters">
+        <PanelToolbar
+          align="end"
+          actions={
+            ready && (
+              <>
+                {can("attendance.request") && (
+                  <Button variant="secondary" onClick={() => setNotice(true)}>
+                    {t("notice.create")}
+                  </Button>
+                )}
+                {can("classbook.read") && can("attendance.request") ? (
+                  <Button
+                    onClick={() => setView("attendance", { student, request: "", absenceDay: "" })}
+                  >
+                    {t("excuses.newTitle")}
+                  </Button>
+                ) : null}
+              </>
+            )
+          }
+        >
           {parent && <ChildPicker value={student} query={children} onChange={setStudent} all />}
-          <ChoiceGroup
-            variant="filter"
-            label={t("filters.requestStatus")}
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: "", label: t("filters.allRequests") },
-              { value: "open", label: t("filters.openRequests") },
-              { value: "closed", label: t("filters.closedRequests") },
-              { value: "withdrawn", label: t("filters.withdrawnRequests") },
-            ]}
-          />
-        </div>
+
+          {ready && (
+            <ChoiceGroup
+              variant="filter"
+              layout="grid"
+              label={t("filters.requestStatus")}
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: "", label: t("filters.allRequests") },
+                { value: "open", label: t("filters.openRequests") },
+                { value: "closed", label: t("filters.closedRequests") },
+                { value: "withdrawn", label: t("filters.withdrawnRequests") },
+              ]}
+            />
+          )}
+        </PanelToolbar>
         {withdraw.isError && (
           <ErrorState
             title={moduleI18n.t("classbook:copy.couldNotWithdrawTheRequest")}
             error={withdraw.error}
           />
         )}
-        {query.isPending ? (
+        {!ready ? null : query.isPending ? (
           <LoadingState
             placeholder={
               <ul className="ui-plain-list">
@@ -99,20 +114,20 @@ export function OwnExcuses() {
         ) : !requests.length ? (
           <EmptyState
             title={
-              query.data.length
+              hasRequests
                 ? moduleI18n.t("classbook:copy.noExcuseRequestsMatchTheSelection")
                 : moduleI18n.t("classbook:copy.youHaveNoRequestsYet")
             }
             description={
-              query.data.length
+              hasRequests
                 ? moduleI18n.t("classbook:copy.tryShowingAllRequestStatuses")
                 : t("excuses.emptyDescription")
             }
             action={
-              query.data.length && status ? (
-                <Button variant="secondary" onClick={() => setStatus("")}>
+              hasRequests && status ? (
+                <NavigationButton size="default" onClick={() => setStatus("")}>
                   {moduleI18n.t("classbook:copy.showAllStatuses")}
-                </Button>
+                </NavigationButton>
               ) : undefined
             }
           />
@@ -128,47 +143,45 @@ export function OwnExcuses() {
                 studentName={name(item.student_id)}
                 reasonAsTitle
                 showStudent={parent}
+                open={{
+                  label: moduleI18n.t("classbook:copy.requestDetails"),
+                  onClick: () => setDetail(item.id),
+                }}
                 actions={
-                  <RowActions
-                    label={item.reason ?? moduleI18n.t("classbook:copy.requestDetails")}
-                    primary={{
-                      label: moduleI18n.t("classbook:copy.requestDetails"),
-                      onClick: () => setDetail(item.id),
-                    }}
-                    actions={
-                      canWithdraw(item)
-                        ? [
-                            {
-                              label: moduleI18n.t("classbook:copy.withdrawRequest"),
-                              tone: "danger",
-                              disabled: withdraw.isPending,
-                              isLoading: withdraw.isPending && withdraw.variables === item.id,
-                              onClick: () =>
-                                confirm({
-                                  title: moduleI18n.t("classbook:copy.withdrawRequest2"),
-                                  description: moduleI18n.t(
-                                    "classbook:copy.theRequestClosesWithoutAFurtherDecision",
-                                  ),
-                                  confirmLabel: moduleI18n.t("classbook:copy.withdrawRequest"),
-                                  destructive: true,
-                                  onConfirm: () => withdraw.mutateAsync(item.id),
-                                }),
-                            },
-                          ]
-                        : []
-                    }
-                  />
+                  canWithdraw(item) && (
+                    <RowActions
+                      label={item.reason ?? moduleI18n.t("classbook:copy.requestDetails")}
+                      actions={[
+                        {
+                          label: moduleI18n.t("classbook:copy.withdrawRequest"),
+                          tone: "danger",
+                          disabled: withdraw.isPending,
+                          isLoading: withdraw.isPending && withdraw.variables === item.id,
+                          onClick: () =>
+                            confirm({
+                              title: moduleI18n.t("classbook:copy.withdrawRequest2"),
+                              description: moduleI18n.t(
+                                "classbook:copy.theRequestClosesWithoutAFurtherDecision",
+                              ),
+                              confirmLabel: moduleI18n.t("classbook:copy.withdrawRequest"),
+                              destructive: true,
+                              onConfirm: () => withdraw.mutateAsync(item.id),
+                            }),
+                        },
+                      ]}
+                    />
+                  )
                 }
               />
             ))}
           </ul>
         )}
       </Panel>
-      {notice && (
+      {notice && ready && (
         <AbsenceNoticeForm
           studentId={student}
           onClose={() => setNotice(false)}
-          onCreated={setDetail}
+          onCreated={(id, student) => setDetail(id, { student, absenceDay: "" })}
         />
       )}
       <Dialog

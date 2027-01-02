@@ -2,9 +2,11 @@ import type { AccessGrantRead, AuthorityCommand } from "@bod/api-client";
 
 import {
   Button,
+  CancelButton,
   Checkbox,
   ChoiceGroup,
   DatePicker,
+  Stack,
   today,
   usePermissions,
   useTranslation,
@@ -16,15 +18,7 @@ import { useIdentityCommand } from "../hooks/useIdentityCommand";
 import { CommandError } from "./RecordFields";
 
 export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
-  const { t } = useTranslation("school");
   const can = usePermissions();
-  const [open, edit] = useState(false);
-  const [field, choose] = useState<Field>("national_id");
-  const [until, date] = useState("");
-  const [proposal, allow] = useState(false);
-  const [checked, check] = useState(false);
-  const [saved, notice] = useState(false);
-  const command = useIdentityCommand();
   if (
     !can("school.identity.verify") ||
     grant.revoked_at ||
@@ -32,6 +26,20 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
     !["authorized_contact", "legal_guardian"].includes(grant.relationship)
   )
     return null;
+  return (
+    <AuthorityForm key={`${grant.id}:${grant.revision}:${grant.relationship}`} grant={grant} />
+  );
+}
+
+function AuthorityForm({ grant }: { grant: AccessGrantRead }) {
+  const { t } = useTranslation("school");
+  const [open, edit] = useState(false);
+  const [field, choose] = useState<Field>("national_id");
+  const [until, date] = useState("");
+  const [proposal, allow] = useState(false);
+  const [checked, check] = useState(false);
+  const [saved, notice] = useState(false);
+  const command = useIdentityCommand();
   const evidence =
     grant.relationship === "legal_guardian" ? "legal_guardianship" : "special_mandate";
   if (!open)
@@ -55,7 +63,7 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
     );
   const ending = until === today();
   return (
-    <div className="ui-stack">
+    <Stack>
       <ChoiceGroup
         label={t("correction.field")}
         value={field}
@@ -99,9 +107,9 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
       />
       <CommandError error={command.error} />
       <div className="page-actions">
-        <Button variant="secondary" disabled={command.isPending} onClick={() => edit(false)}>
+        <CancelButton disabled={command.isPending} onClick={() => edit(false)}>
           {t("correction.cancel")}
-        </Button>
+        </CancelButton>
         <Button
           disabled={!until || !checked || command.isPending}
           tone={ending ? "danger" : undefined}
@@ -119,6 +127,6 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
           {t(ending ? "correction.terminate" : "correction.save")}
         </Button>
       </div>
-    </div>
+    </Stack>
   );
 }

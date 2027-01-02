@@ -1,42 +1,64 @@
 .calendar-program {
   container: program / inline-size;
 }
-.calendar-program > .ui-panel-toolbar {
-  align-items: end;
-}
-.calendar-range {
+
+/* Mesic a vytvoreni zustavaji spolu, dokud je misto i pro obe sipky. */
+.calendar-program .ui-panel-toolbar:has(> .calendar-range + [data-create]) {
   display: grid;
-  grid-template-columns: minmax(0, 16rem) auto auto;
-  align-items: end;
-  gap: var(--bod-space-1);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+}
+
+@container program (width < 52rem) {
+  .calendar-program .ui-panel-toolbar:has(> .calendar-range + [data-create]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@container program (width < 21rem) {
+  .calendar-program .ui-panel-toolbar:has(> .calendar-range + [data-create]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.calendar-range {
+  flex: 2 1 20rem;
   min-width: 0;
-  max-width: 100%;
 }
-.calendar-direction {
-  display: none;
-}
-@container program (width < 22rem) {
-  .calendar-range {
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .calendar-range > :first-child {
-    grid-column: 1 / -1;
-  }
-  .calendar-direction {
-    display: inline;
-  }
-}
+
 .calendar-time {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--bod-space-1) var(--bod-space-3);
+  gap: var(--bod-space-1) var(--group-gap);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
   font-size: var(--bod-type-small);
 }
-.calendar-time strong {
-  font-weight: var(--bod-type-medium);
-  color: var(--color-text-primary);
+
+.calendar-location {
+  display: flex;
+  align-items: center;
+  gap: var(--track-inset);
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-small);
+  overflow-wrap: anywhere;
+}
+
+.calendar-location svg {
+  flex: none;
+}
+
+@container program (21rem <= width < 30rem) {
+  .calendar-range + .ui-button[data-create] {
+    padding-inline: 0;
+    min-width: var(--field-size);
+  }
+
+  .calendar-range + .ui-button[data-create] > .button-content > span {
+    display: none;
+  }
 }

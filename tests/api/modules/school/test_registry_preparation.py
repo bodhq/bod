@@ -7,7 +7,7 @@ def create(api, path, **values):
     return response.json()
 
 
-def test_registry_profiles_and_collection_validation(api, student):
+def test_registry_institution_validation(api, student):
     base = "/api/v1/registry"
     org_payload = {"name": "Škola", "red_izo": "123456789", "founder": "Obec"}
     assert (
@@ -55,48 +55,6 @@ def test_registry_profiles_and_collection_validation(api, student):
         },
     )
     assert invalid.status_code == 422
-    code = create(
-        api,
-        base + "/code-lists",
-        code_list="fields",
-        version_label="2027",
-        source_reference="Pracovní zdroj",
-        valid_from="2027-01-01",
-        valid_to="2028-01-01",
-        entries=[{"code": "IT", "label": "Informatika"}],
-    )
-    assert code["verified_official"] is False
-    collection = create(
-        api,
-        base + "/collections",
-        institution_id=institution["id"],
-        collection_code="autumn",
-        reference_date="2027-09-30",
-        code_list_version_ids=[code["id"]],
-    )
-    assert collection["export_available"] is False
-    validation = api.get(f"{base}/collections/{collection['id']}/validation")
-    assert validation.status_code == 200
-    assert {issue["code"] for issue in validation.json()["issues"]} == {
-        "code_lists_unverified",
-        "student_data_not_checked",
-        "export_format_unavailable",
-    }
-    assert (
-        student.get(f"{base}/collections/{collection['id']}/validation").status_code
-        == 403
-    )
-    wrong_date = api.post(
-        base + "/collections",
-        json={
-            "command_id": str(uuid4()),
-            "institution_id": institution["id"],
-            "collection_code": "winter",
-            "reference_date": "2029-01-01",
-            "code_list_version_ids": [code["id"]],
-        },
-    )
-    assert wrong_date.status_code == 422
 
 
 def test_registry_student_name_link_and_study_event_correction(api, student, teacher):
@@ -170,7 +128,8 @@ def test_registry_student_name_link_and_study_event_correction(api, student, tea
     changed = create(api, event_url, **correction)
     assert changed["corrects_event_id"] == original["id"]
     duplicate = api.post(event_url, json={"command_id": str(uuid4()), **correction})
-    assert duplicate.status_code == 422
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["reason"] == "stale_revision"
     current = api.get(event_url, params={"student_id": record["id"]})
     assert [row["id"] for row in current.json()] == [changed["id"]]
     events = api.get(

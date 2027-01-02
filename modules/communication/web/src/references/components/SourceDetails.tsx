@@ -1,7 +1,8 @@
 import type { SourceContext } from "@bod/api-client";
 
-import { dateLabel, useTranslation } from "@bod/core";
+import { dateLabel, useTranslation, ValueGroup, ValueText } from "@bod/core";
 
+// pro podrobnosti zdroje zpravy, nezobrazuj skryta pole.
 export function SourceDetails({
   title,
   context,
@@ -24,5 +25,27 @@ export function SourceDetails({
     context.due_at && t("references.due", { date: dateLabel(context.due_at, true) }),
     context.version_number != null && t("references.version", { number: context.version_number }),
   ].filter((item) => item && item !== title);
-  return details.length ? <small>{[...new Set(details)].join(", ")}</small> : null;
+  if (!details.length) return null;
+  return (
+    <small>
+      <ValueGroup>
+        {[...new Set(details)].map((value) => (
+          <ValueText
+            key={String(value)}
+            kind={
+              value === context.subject_name
+                ? "subject"
+                : value === context.group_name
+                  ? "group"
+                  : value === context.student_name
+                    ? "person"
+                    : undefined
+            }
+          >
+            {value}
+          </ValueText>
+        ))}
+      </ValueGroup>
+    </small>
+  );
 }

@@ -1,22 +1,27 @@
 import {
-  LoadingState,
+  CreateButton,
   ModuleLayout,
   Panel,
   PanelHeader,
   Skeleton,
-  useQueryValue,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
 
+import { FormLibraryFilters } from "../../library/components/FormLibraryFilters";
 import "../../styles.css";
 
+// pri prvnim nacteni knihovny, pri obnove zachovej polozky.
 export function FormLibraryPlaceholder() {
   return (
-    <ul className="form-library">
+    <ul className="ui-catalog form-library">
       {["first", "second", "third"].map((item) => (
-        <Panel as="li" key={item} className="form-document">
-          <Skeleton variant="title" />
-          <Skeleton count={3} />
+        <Panel as="li" surface="card" key={item} className="form-document">
+          <header className="form-document-heading">
+            <Skeleton variant="title" />
+            <Skeleton count={2} />
+          </header>
+          <Skeleton />
           <Skeleton variant="control" />
         </Panel>
       ))}
@@ -26,14 +31,16 @@ export function FormLibraryPlaceholder() {
 
 export function FormsLoadingView() {
   const { t } = useTranslation("forms");
-  const [selected] = useQueryValue("form");
+  const canWrite = usePermissions()("forms.write");
   return (
     <ModuleLayout title={t("pageTitle")}>
-      <Panel>
-        <PanelHeader title={t("pageTitle")} />
-        {selected ? <LoadingState layout="detail" /> : <Skeleton variant="control" />}
-      </Panel>
-      {!selected && <FormLibraryPlaceholder />}
+      <PanelHeader variant="page" title={t("pageTitle")} description={t("listHint")} />
+      {
+        <FormLibraryFilters
+          actions={canWrite && <CreateButton disabled>{t("newForm")}</CreateButton>}
+        />
+      }
+      {<FormLibraryPlaceholder />}
     </ModuleLayout>
   );
 }

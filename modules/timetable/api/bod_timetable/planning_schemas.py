@@ -47,6 +47,9 @@ class PlanningCommand(DomainInput):
     command_id: UUID
     expected_revision: Revision
 
+    def command_data(self) -> dict[str, Any]:
+        return self.model_dump(mode="json")
+
 
 class PlacementTerm(DomainInput):
     entry_id: UUID | None = None

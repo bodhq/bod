@@ -1,18 +1,25 @@
 import type { AvailabilityRead } from "@bod/api-client";
 
-import { DetailList, useTranslation, ValueText } from "@bod/core";
+import { Badge, DetailList, Stack, useTranslation } from "@bod/core";
 
 import { reservationReasonKeys } from "../model";
 
 export function AvailabilitySummary({ value, room }: { value: AvailabilityRead; room: boolean }) {
   const { t } = useTranslation("reservations");
   return (
-    <div className="ui-stack">
-      <ValueText tone={value.available ? (value.verified ? "success" : "warning") : "danger"}>
-        {room
-          ? t(value.available ? "booking.roomFree" : "booking.roomBusy")
-          : t(value.available ? "booking.available" : "booking.unavailable")}
-      </ValueText>
+    <Stack>
+      <div role="status">
+        <Badge
+          kind="status"
+          tone={value.available ? (value.verified ? "success" : "warning") : "danger"}
+        >
+          {value.available && !value.verified
+            ? t("unverified")
+            : room
+              ? t(value.available ? "booking.roomFree" : "booking.roomBusy")
+              : t(value.available ? "booking.available" : "booking.unavailable")}
+        </Badge>
+      </div>
       {!room && (
         <DetailList
           layout="columns"
@@ -26,7 +33,7 @@ export function AvailabilitySummary({ value, room }: { value: AvailabilityRead; 
           ]}
         />
       )}
-      {!value.verified && <p>{t("unverified")}</p>}
+      {!value.available && !value.verified && <p>{t("unverified")}</p>}
       {value.reasons.length > 0 && (
         <ul>
           {[...new Set(value.reasons)].map((reason) => (
@@ -39,6 +46,6 @@ export function AvailabilitySummary({ value, room }: { value: AvailabilityRead; 
           ))}
         </ul>
       )}
-    </div>
+    </Stack>
   );
 }

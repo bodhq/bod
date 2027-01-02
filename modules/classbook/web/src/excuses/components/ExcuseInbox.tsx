@@ -1,17 +1,18 @@
 import {
-  Button,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  MoreRows,
   i18n as moduleI18n,
-  Pagination,
+  NoResults,
   Panel,
   PanelHeader,
+  PanelToolbar,
   useTranslation,
-  ValueGroup,
   ValueText,
 } from "@bod/core";
+import { useRef } from "react";
 
 import { MyDelegationsButton } from "../../delegations/views/DelegationsView";
 import { DeadlinePoliciesButton } from "../../policies/components/DeadlinePolicies";
@@ -19,7 +20,8 @@ import { useExcuseInbox } from "../hooks/useExcuseInbox";
 import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
 import { ExcuseReview } from "./ExcuseReview";
 
-export function ExcuseInbox() {
+export function ExcuseInbox({ readOnly = false }: { readOnly?: boolean } = {}) {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("classbook");
   const {
     query,
@@ -34,32 +36,41 @@ export function ExcuseInbox() {
     setOffset,
   } = useExcuseInbox();
   return (
-    <section className="ui-stack" aria-label={moduleI18n.t("classbook:copy.requestsToProcess")}>
-      <Panel as="div" className="ui-stack">
+    <section
+      className="ui-stack"
+      aria-label={t(readOnly ? "copy.excuseRequests" : "copy.requestsToProcess")}
+    >
+      <Panel as="div" stack>
         <PanelHeader
-          title={moduleI18n.t("classbook:copy.excuseRequestsToProcess")}
-          description={t("excuses.inboxDescription")}
+          variant="page"
+          title={t(readOnly ? "copy.excuseRequests" : "copy.excuseRequestsToProcess")}
+          description={
+            readOnly
+              ? t("excuses.readOnly")
+              : query.isSuccess
+                ? t("excuses.pendingRequests", { count: query.data.length })
+                : t("excuses.inboxDescription")
+          }
+        />
+
+        <PanelToolbar
+          align="end"
           actions={
             <>
               <MyDelegationsButton />
               <DeadlinePoliciesButton />
             </>
           }
-        />
-        {query.isSuccess && (
-          <ValueGroup>
-            <ValueText tone={query.data.length ? "warning" : "neutral"}>
-              {t("excuses.pendingRequests", { count: query.data.length })}
-            </ValueText>
-          </ValueGroup>
-        )}
-        <Input
-          type="search"
-          label={moduleI18n.t("classbook:copy.findAnExcuseRequest")}
-          placeholder={moduleI18n.t("classbook:copy.studentNameOrReason")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
+        >
+          <Input
+            ref={searchRef}
+            type="search"
+            label={moduleI18n.t("classbook:copy.findAnExcuseRequest")}
+            placeholder={moduleI18n.t("classbook:copy.studentNameOrReason")}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </PanelToolbar>
         {query.isPending ? (
           <LoadingState
             placeholder={
@@ -74,17 +85,15 @@ export function ExcuseInbox() {
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
         ) : !query.data.length ? (
           <EmptyState
-            title={moduleI18n.t("classbook:copy.youHaveNoRequestsToProcess")}
-            description={moduleI18n.t("classbook:copy.onlyRequestsYouAreAllowedToDecide")}
+            title={t(readOnly ? "excuses.noneToRead" : "copy.youHaveNoRequestsToProcess")}
+            description={readOnly ? undefined : t("copy.onlyRequestsYouAreAllowedToDecide")}
           />
         ) : !requests.length ? (
-          <EmptyState
+          <NoResults
+            searchRef={searchRef}
             title={moduleI18n.t("classbook:copy.noExcuseRequestsMatchTheSearch")}
-            action={
-              <Button variant="secondary" onClick={() => setSearch("")}>
-                {moduleI18n.t("classbook:copy.clearSearch")}
-              </Button>
-            }
+            onClear={() => setSearch("")}
+            clearLabel={moduleI18n.t("classbook:copy.clearSearch")}
           />
         ) : (
           <>
@@ -93,7 +102,7 @@ export function ExcuseInbox() {
             )}
             <ul
               className="ui-plain-list"
-              aria-label={moduleI18n.t("classbook:copy.requestsToProcess")}
+              aria-label={t(readOnly ? "copy.excuseRequests" : "copy.requestsToProcess")}
             >
               {page.map((request) => (
                 <ExcuseRequestRow
@@ -106,24 +115,17 @@ export function ExcuseInbox() {
                       ? { from: request.starts_at, to: request.ends_at }
                       : undefined
                   }
-                  actions={
-                    <Button
-                      variant="secondary"
-                      aria-label={moduleI18n.t("classbook:copy.processRequest", {
-                        value0: request.student_name,
-                      })}
-                      onClick={() => setSelected(request.id)}
-                    >
-                      {moduleI18n.t("classbook:copy.processRequest2")}
-                    </Button>
-                  }
+                  actions={null}
+                  open={{
+                    label: t(readOnly ? "copy.requestDetails" : "copy.processRequest2"),
+                    onClick: () => setSelected(request.id),
+                  }}
                 />
               ))}
             </ul>
             {requests.length > pageSize && (
-              <Pagination
+              <MoreRows
                 offset={pageOffset}
-                count={page.length}
                 total={requests.length}
                 pageSize={pageSize}
                 onChange={setOffset}

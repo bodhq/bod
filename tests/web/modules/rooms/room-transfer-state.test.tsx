@@ -4,11 +4,20 @@ import type { ReactNode } from "react";
 import { useAuthStore } from "@core/auth/store";
 import { emptySchoolPlan, schoolPlanStorageKey } from "@modules/rooms/floor-plans/school-plan";
 import "@modules/rooms/i18n";
+import { RoomTransfers } from "@modules/rooms/transfers/components/RoomTransfers";
 import { connectionKey } from "@modules/rooms/transfers/connections";
 import { useRoomTransfers } from "@modules/rooms/transfers/hooks/useRoomTransfers";
 import { useTransferSetup } from "@modules/rooms/transfers/hooks/useTransferSetup";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -24,6 +33,8 @@ import {
   writeConnection,
 } from "../../../../modules/rooms/web/src/transfers/api";
 import { roomKeys } from "../../../../modules/rooms/web/src/workspace/query-keys";
+import { mustExist } from "../../must-exist";
+import { chooseOption, render } from "../../render";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
@@ -73,6 +84,11 @@ beforeEach(() => {
       id: `room-${index}`,
       code: String(index),
       name: `Učebna ${index}`,
+      floor_id: null,
+      x: null,
+      y: null,
+      width: null,
+      height: null,
       capacity: 30,
       is_active: true,
       room_type_code: "normal",
@@ -98,9 +114,46 @@ afterEach(() => {
   cleanup();
   client.clear();
 });
+
 function Wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
+
+it("reviews one-way matrix edits after undoing a two-way change without writing early", async () => {
+  const rooms = await getRooms(new AbortController().signal);
+  vi.mocked(getRooms).mockResolvedValue(rooms.slice(0, 2));
+  persisted = [0, 1].map((i) => ({
+    distance_model_id: model.id,
+    from_room_id: "room-" + i,
+    to_room_id: "room-" + (1 - i),
+    relative_cost: "1",
+  }));
+  render(
+    <Wrapper>
+      <RoomTransfers overview={false} />
+    </Wrapper>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Upravit plán" }));
+  const wizard = within(await screen.findByRole("dialog"));
+  fireEvent.click(wizard.getByText("Matice cest"));
+  const forward = wizard.getByRole("button", { name: /^Z 0 do 1,/ });
+  const reverse = wizard.getByRole("button", { name: /^Z 1 do 0,/ });
+  fireEvent.click(forward);
+  fireEvent.click(wizard.getByRole("radio", { name: "Střední (5)" }));
+  expect(forward).toHaveTextContent("5");
+  expect(reverse).toHaveTextContent("1");
+  fireEvent.click(wizard.getByText("Úpravy platí i zpět"));
+  fireEvent.click(wizard.getByRole("radio", { name: "Náročný (9)" }));
+  expect(forward).toHaveTextContent("9");
+  expect(reverse).toHaveTextContent("9");
+  fireEvent.click(wizard.getByText("Vrátit úpravu"));
+  expect(forward).toHaveTextContent("5");
+  expect(reverse).toHaveTextContent("1");
+  fireEvent.click(wizard.getByText("Pokračovat"));
+  expect(await wizard.findByText("Kontrola před uložením")).toBeVisible();
+  expect(writeConnection).not.toHaveBeenCalled();
+});
+
 function setup() {
   return renderHook(() => useRoomTransfers(), { wrapper: Wrapper });
 }
@@ -232,13 +285,19 @@ async function setupWizard(existing = false) {
 
 it("keeps different difficulty edits across rooms and steps without writing", async () => {
   const { result } = await setupWizard();
-  expect(result.current.stages).toHaveLength(3);
+  expect(result.current.stages).toHaveLength(2);
   act(() => result.current.assign(["room-1"], "1"));
   act(() => result.current.assign(["room-2"], "5"));
   act(() => result.current.setOriginId("room-1"));
   act(() => result.current.assign(["room-2"], "3"));
-  act(() => result.current.setStep(2));
+  expect(result.current.canContinue).toBe(true);
   act(() => result.current.setStep(1));
+  act(() => result.current.setName("   "));
+  expect(result.current.canContinue).toBe(false);
+  act(() => result.current.setName("Hlavní budova"));
+  expect(result.current.canContinue).toBe(true);
+  act(() => result.current.setStep(0));
+  expect(result.current.name).toBe("Hlavní budova");
   expect(result.current.edits).toHaveLength(6);
   expect(result.current.edits.map((edit) => edit.cost)).toEqual(["1", "1", "5", "5", "3", "3"]);
   expect(saveDistanceModel).not.toHaveBeenCalled();
@@ -274,7 +333,7 @@ it("resumes mixed costs after partial writes without creating another model", as
   const { result, complete } = await setupWizard();
   act(() => result.current.assign(["room-1"], "1"));
   act(() => result.current.assign(["room-2"], "5"));
-  act(() => result.current.setStep(2));
+  act(() => result.current.setStep(1));
   await act(async () => {
     await expect(result.current.save.mutateAsync()).rejects.toThrow("Přerušené");
   });
@@ -472,6 +531,11 @@ it("saves a hundred-room plan through the existing endpoints with exact final pr
       id: `room-${index}`,
       code: String(index),
       name: null,
+      floor_id: null,
+      x: null,
+      y: null,
+      width: null,
+      height: null,
       capacity: 30,
       is_active: true,
       room_type_code: "normal",
@@ -516,3 +580,140 @@ it("saves a hundred-room plan through the existing endpoints with exact final pr
   expect(complete).toHaveBeenCalledTimes(1);
   expect(result.current.missing).toBe(0);
 }, 15000);
+
+async function exceptions() {
+  render(
+    <Wrapper>
+      <RoomTransfers overview={false} />
+    </Wrapper>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Upravit plán" }));
+  const wizard = within(await screen.findByRole("dialog"));
+  fireEvent.click(wizard.getByText("Výjimky"));
+  return wizard;
+}
+
+it("selects filtered destinations across searches and undoes the entire batch before saving", async () => {
+  const wizard = await exceptions();
+  const search = wizard.getByRole("searchbox");
+  const apply = wizard.getByRole("button", { name: "Použít na vybrané" });
+  expect(apply).toBeDisabled();
+  for (const code of ["1", "2"]) {
+    fireEvent.change(search, { target: { value: code } });
+    fireEvent.click(wizard.getByText("Vybrat výsledky (1)"));
+  }
+  expect(wizard.getByText("Z 0 do 1, 2")).toBeVisible();
+  fireEvent.click(wizard.getByRole("radio", { name: "Náročný (9)" }));
+  fireEvent.click(apply);
+  expect(wizard.getByText(/Upravené cíle: 2/)).toBeVisible();
+  expect(apply).toBeDisabled();
+  fireEvent.change(search, { target: { value: "" } });
+  fireEvent.click(wizard.getByText("Jen nenastavené"));
+  expect(wizard.getByText("Vybrat výsledky (6)")).toBeVisible();
+  fireEvent.click(wizard.getByText("Vrátit úpravu"));
+  expect(wizard.getByText("Vybrat výsledky (8)")).toBeVisible();
+  expect(writeConnection).not.toHaveBeenCalled();
+});
+
+it("clears targets and query when moving to the next incomplete origin", async () => {
+  const wizard = await exceptions();
+  const search = wizard.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "neexistující" } });
+  expect(wizard.getByText(/Zkontrolujte hledání nebo filtr/)).toBeVisible();
+  fireEvent.change(search, { target: { value: "3" } });
+  fireEvent.click(wizard.getByText("Vybrat výsledky (1)"));
+  expect(wizard.getByText("Z 0 do 3")).toBeVisible();
+  fireEvent.click(wizard.getByText("Další učebna s chybějícími směry"));
+  expect(search).toHaveValue("");
+  expect(wizard.getByRole("button", { name: "Zrušit výběr" })).toBeDisabled();
+  expect(wizard.getByRole("group", { name: "Cíle z učebny 1" })).toBeVisible();
+});
+
+it("marks only the chosen saved route as missing without writing it immediately", async () => {
+  persisted = [
+    {
+      distance_model_id: model.id,
+      from_room_id: "room-0",
+      to_room_id: "room-1",
+      relative_cost: "3",
+    },
+  ];
+  const wizard = await exceptions();
+  const targets = within(wizard.getByRole("group", { name: "Cíle z učebny 0" }));
+  const first = targets.getByText(/Učebna 1/);
+  fireEvent.click(first);
+  fireEvent.click(first);
+  const unset = wizard.getByRole("button", { name: "Označit jako nenastavené" });
+  expect(unset).toBeDisabled();
+  fireEvent.click(first);
+  fireEvent.click(unset);
+  fireEvent.click(wizard.getByText("Jen nenastavené"));
+  expect(wizard.getByText("Vybrat výsledky (8)")).toBeVisible();
+  expect(writeConnection).not.toHaveBeenCalled();
+});
+
+async function areaEditor() {
+  render(
+    <Wrapper>
+      <RoomTransfers overview={false} />
+    </Wrapper>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Upravit plán" }));
+  const wizard = within(await screen.findByRole("dialog"));
+  fireEvent.click(wizard.getByText("Seznam"));
+  fireEvent.click(wizard.getByRole("button", { name: "Přidat budovu" }));
+  fireEvent.change(screen.getByRole("textbox", { name: /Název budovy/ }), {
+    target: { value: "Hala" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Použít v plánu" }));
+  await wizard.findByText("Hala");
+  return wizard;
+}
+
+it("moves rooms selected across filters into a new floor and undoes the placement", async () => {
+  const wizard = await areaEditor();
+  const search = wizard.getByRole("searchbox", { name: "Najít učebnu" });
+  fireEvent.change(search, { target: { value: "1" } });
+  fireEvent.click(wizard.getByRole("button", { name: "Vybrat nalezené" }));
+  fireEvent.change(search, { target: { value: "2" } });
+  expect(wizard.getByText("Vybrané mimo filtr: 1")).toBeVisible();
+  fireEvent.click(wizard.getByRole("button", { name: "Vybrat nalezené" }));
+  fireEvent.click(wizard.getByRole("button", { name: "Zrušit hledání" }));
+  fireEvent.click(wizard.getByRole("button", { name: "Přesunout (2)" }));
+  const apply = screen.getByRole("button", { name: "Umístit vybrané" });
+  expect(apply).toBeDisabled();
+  await chooseOption(screen.getByRole("combobox", { name: /Kam učebny umístit/ }), "Hala, Přízemí");
+  fireEvent.click(apply);
+  expect(wizard.getByText("Učebny k umístění: 7")).toBeVisible();
+  fireEvent.click(wizard.getByRole("button", { name: "Vrátit úpravu" }));
+  expect(wizard.getByText("Učebny k umístění: 9")).toBeVisible();
+  expect(saveSchoolLayout).not.toHaveBeenCalled();
+});
+
+it("discards a selection without changing placements", async () => {
+  const wizard = await areaEditor();
+  fireEvent.click(wizard.getByRole("button", { name: "Vybrat nalezené" }));
+  expect(wizard.getByText("Přesunout (9)")).toBeVisible();
+  fireEvent.click(wizard.getByRole("button", { name: "Zrušit výběr" }));
+  expect(wizard.queryByText("Přesunout (9)")).toBeNull();
+  expect(wizard.getByText("Učebny k umístění: 9")).toBeVisible();
+});
+
+it.each(["malformed", "oversize"])("keeps the working layout on %s import", async (kind) => {
+  const wizard = await areaEditor();
+  const input = mustExist(
+    document.querySelector<HTMLInputElement>('input[type="file"][accept*="json"]'),
+  );
+  fireEvent.click(wizard.getByRole("button", { name: "Další nastavení" }));
+  const file = new File(["{"], "plan.json", { type: "application/json" });
+  const read = vi.fn().mockResolvedValue("{");
+  Object.defineProperties(file, {
+    text: { value: read },
+    size: { value: kind === "oversize" ? 2000001 : 1 },
+  });
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(await screen.findByText("Rozložení se nepodařilo načíst")).toBeInTheDocument();
+  expect(read).toHaveBeenCalledTimes(kind === "oversize" ? 0 : 1);
+  expect(wizard.getByText("Hala")).toBeInTheDocument();
+  expect(saveSchoolLayout).not.toHaveBeenCalled();
+});

@@ -1,5 +1,4 @@
 import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -10,6 +9,7 @@ import {
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
+import { AssignmentDialog } from "../../../workspace/views/AssignmentDialog";
 import { activityQueries } from "../../api";
 import { ActivityLibrary } from "../../views/ActivityLibrary";
 import { StudentActivity } from "./StudentActivity";
@@ -33,29 +33,27 @@ export function StudentActivities() {
     );
   const rows = query.data;
   const row = rows.find((item) => item.id === selected);
-  if (row) return <StudentActivity key={row.id} activity={row} onClose={() => select("")} />;
-  if (selected)
-    return (
-      <Panel>
-        <EmptyState
-          title={t("activity.unavailable")}
-          action={
-            <Button variant="secondary" onClick={() => select("")}>
-              {t("back")}
-            </Button>
-          }
-        />
-      </Panel>
-    );
-
   return (
-    <Panel className="ui-stack">
-      <PanelHeader title={t("activity.quizzes")} description={t("activity.listHint")} />
+    <Panel stack>
+      {selected && (
+        <AssignmentDialog title={row?.title || t("activity.quizzes")} onClose={() => select("")}>
+          {row ? (
+            <StudentActivity activity={row} />
+          ) : (
+            <EmptyState title={t("activity.unavailable")} />
+          )}
+        </AssignmentDialog>
+      )}
+      <PanelHeader
+        variant="page"
+        title={t("activity.quizzes")}
+        description={t("activity.listHint")}
+      />
       {!rows.length ? (
         <EmptyState title={t("activity.empty")} />
       ) : (
         <ActivityLibrary rows={rows} onOpen={select} />
-      )}{" "}
+      )}
     </Panel>
   );
 }

@@ -1,12 +1,13 @@
 import type { GenerationPreview } from "@bod/api-client/types.gen";
-import type { ComponentType } from "react";
 import type { transferPairs } from "../review";
 
 import {
   ContentColumns,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
+  SupportingText,
+  standaloneLabel,
   useExtension,
   useTranslation,
 } from "@bod/core";
@@ -35,11 +36,10 @@ export function TransferPairs({
   locate: (id: string, origin: string) => void;
 }) {
   const { t, i18n } = useTranslation("timetable");
-  const TransferLink =
-    useExtension<ComponentType<{ from: string; to: string }>>("rooms.transfer-link");
+  const TransferLink = useExtension("rooms.transfer-link");
   const list = new Intl.ListFormat(i18n.resolvedLanguage);
   const days = weekdays();
-  const page = pairs.slice(offset, offset + 8);
+  const page = pairs.slice(0, offset + 8);
   const room = (lesson: Pair["from"]) =>
     lesson.entry.room_code || lesson.entry.room_name || t("studio.room");
   return (
@@ -48,7 +48,7 @@ export function TransferPairs({
       <ul className="ui-plain-list">
         {page.map(({ from, to, students, teachers }) => {
           const weekday = days[from.entry.day_of_week - 1] ?? "";
-          const day = weekday.slice(0, 1).toLocaleUpperCase() + weekday.slice(1);
+          const day = standaloneLabel(weekday, i18n.language);
           const week = weeks.find((w) => w.id === from.entry.cycle_week_id);
           const route = from.entry.id + to.entry.id;
           const gap = clockSeconds(to.slot.start_time) - clockSeconds(from.slot.end_time);
@@ -100,9 +100,9 @@ export function TransferPairs({
                       aria-label={t("generator.openTransferLesson", { subject, details })}
                       onClick={() => locate(entry.id, origin)}
                     >
-                      <span className="ui-stack gap-1 flex-1 text-start">
+                      <span className="ui-stack flex-1 text-start" data-spacing="label">
                         <span>{subject}</span>
-                        <span className="text-sm font-normal">{details}</span>
+                        <SupportingText as="span">{details}</SupportingText>
                       </span>
                       <ChevronRight aria-hidden="true" />
                     </NavigationButton>
@@ -113,13 +113,7 @@ export function TransferPairs({
           );
         })}
       </ul>
-      <Pagination
-        offset={offset}
-        count={page.length}
-        total={pairs.length}
-        pageSize={8}
-        onChange={setOffset}
-      />
+      <MoreRows offset={offset} total={pairs.length} pageSize={8} onChange={setOffset} />
     </>
   );
 }

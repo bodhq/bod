@@ -1,12 +1,12 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
-  "allocation.choose": "Kam chcete žáky zařadit?",
-  "allocation.existing": "Do existující třídy",
-  "allocation.existingHint": "Vyberte jednu již vytvořenou třídu a zařaďte do ní žáky bez třídy.",
+  "allocation.choose": "Žáci a třídy",
+  "allocation.importHint": "Načtěte školní seznam a před uložením zkontrolujte změny.",
+  "allocation.existing": "Zařadit do existující třídy",
+  "allocation.existingHint": "Zařaďte žáky bez třídy do jedné z připravených tříd.",
   "allocation.new": "Rozdělit do nových tříd",
-  "allocation.newHint":
-    "Připravte nové třídy, jejich kapacity a pravidla. Server navrhne rozdělení žáků před společným uložením.",
+  "allocation.newHint": "Nastavte kapacity a pravidla. Před uložením zkontrolujte návrh rozdělení.",
   "allocation.title": "Nové třídy a rozdělení žáků",
   "allocation.classesStep": "Nové třídy",
   "allocation.studentsStep": "Výběr žáků",
@@ -21,7 +21,7 @@ export const cs = {
   "allocation.unnamed": "Nová třída",
   "allocation.classesHint":
     "Vzniknou nové třídy ve vybraném školním roce. Názvy musí být jedinečné, kapacitu můžete určit každé třídě zvlášť.",
-  "allocation.limits": "Jeden návrh může obsahovat nejvýše 100 tříd a 500 žáků.",
+  "allocation.limits": "Jeden návrh může obsahovat nejvýše {{classes}} tříd a {{students}} žáků.",
   "allocation.next": "Pokračovat k žákům",
   "allocation.search": "Najít nezařazeného žáka",
   "allocation.selectAll": "Vybrat všechny odpovídající žáky",
@@ -81,12 +81,12 @@ export const cs = {
 } as const;
 
 export const en = {
-  "allocation.choose": "Where should the students be enrolled?",
+  "allocation.choose": "Students and classes",
+  "allocation.importHint": "Import the school roster and review changes before saving.",
   "allocation.existing": "An existing class",
   "allocation.existingHint": "Choose an existing class and enroll students who do not have one.",
   "allocation.new": "Distribute into new classes",
-  "allocation.newHint":
-    "Prepare new classes, capacities and rules. Review the server's allocation before saving everything together.",
+  "allocation.newHint": "Set capacities and rules. Review the proposed allocation before saving.",
   "allocation.title": "New classes and student allocation",
   "allocation.classesStep": "New classes",
   "allocation.studentsStep": "Select students",
@@ -101,7 +101,8 @@ export const en = {
   "allocation.unnamed": "New class",
   "allocation.classesHint":
     "New classes will be created in the selected school year. Use unique names and set each class capacity.",
-  "allocation.limits": "One allocation supports up to 100 classes and 500 students.",
+  "allocation.limits":
+    "One allocation supports up to {{classes}} classes and {{students}} students.",
   "allocation.next": "Continue to students",
   "allocation.search": "Find an unassigned student",
   "allocation.selectAll": "Select all matching students",

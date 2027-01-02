@@ -1,10 +1,11 @@
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
+import { UserPlus } from "lucide-react";
 import { useId, useState } from "react";
 
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
+import { CreateButton } from "../../ui/actions/CreateButton";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
@@ -12,19 +13,25 @@ import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Textarea } from "../../ui/forms/Textarea";
 import { DataTable } from "../../ui/layout/DataTable";
+import { SupportingText } from "../../ui/layout/Flow";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
-import { parseAccountBatch } from "../account-batch";
+import { accountFields, batchLimits, parseAccountBatch } from "../account-batch";
 
 export function AccountCreation({ model }: { model: ReturnType<typeof useAccessManagement> }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button disabled={!!model.issuedAccounts.length} onClick={() => setOpen(true)}>
+      <CreateButton
+        icon={UserPlus}
+        disabled={!!model.issuedAccounts.length}
+        onClick={() => setOpen(true)}
+      >
         {t("access.createAccountsTitle")}
-      </Button>
+      </CreateButton>
       {open && <AccountCreationForm model={model} onClose={() => setOpen(false)} />}
     </>
   );
@@ -48,13 +55,21 @@ function AccountCreationForm({
     batchUsernames,
     setBatchUsernames,
     selectedRole,
+    roleUnavailable,
     setSelectedRole,
     accountRolesQuery: rolesQuery,
     createAccount,
     createAccounts,
   } = model;
   const batch = parseAccountBatch(batchUsernames, selectedRole);
+  const creation = mode === "single" ? createAccount : createAccounts;
   const pending = createAccount.isPending || createAccounts.isPending;
+  const disabled =
+    roleUnavailable ||
+    (mode === "batch" &&
+      (batch.users.length < batchLimits.min ||
+        !!batch.issues.length ||
+        batch.users.length > batchLimits.max));
   const dirty = !!username || !!batchUsernames || Object.values(profile).some(Boolean);
   useUnsavedChanges(dirty && !pending);
   function close() {
@@ -82,11 +97,13 @@ function AccountCreationForm({
         className="ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
+          if (disabled || pending) return;
           if (mode === "single") createAccount.mutate(profile, { onSuccess: onClose });
           else createAccounts.mutate(undefined, { onSuccess: onClose });
         }}
       >
         <fieldset disabled={pending} className="ui-stack">
+          <p className="text-sm">{t("access.creationHint")}</p>
           <Select
             label={t("access.newAccountsRole")}
             value={selectedRole}
@@ -103,6 +120,9 @@ function AccountCreationForm({
           {rolesQuery.isError && (
             <ErrorState error={rolesQuery.error} onRetry={() => rolesQuery.refetch()} />
           )}
+          {roleUnavailable && rolesQuery.isSuccess && (
+            <ErrorState message={t("access.roleUnavailable")} />
+          )}
           <ChoiceGroup
             label={t("access.creationMode")}
             value={mode}
@@ -113,39 +133,40 @@ function AccountCreationForm({
             ]}
           />
           {mode === "single" ? (
-            <div className="ui-form-grid">
+            <FormGrid>
               <Input
                 label={t("access.username")}
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
                 required
-                minLength={3}
-                maxLength={64}
+                minLength={accountFields.username.minLength ?? undefined}
+                maxLength={accountFields.username.maxLength ?? undefined}
               />
               <Input
                 label={t("profile.firstName")}
                 value={profile.first_name}
                 onChange={(event) => setProfile({ ...profile, first_name: event.target.value })}
-                maxLength={150}
+                maxLength={accountFields.firstName.maxLength ?? undefined}
               />
               <Input
                 label={t("profile.lastName")}
                 value={profile.last_name}
                 onChange={(event) => setProfile({ ...profile, last_name: event.target.value })}
-                maxLength={150}
+                maxLength={accountFields.lastName.maxLength ?? undefined}
               />
               <Input
                 label={t("profile.email")}
                 type="email"
+                maxLength={accountFields.email.maxLength ?? undefined}
                 value={profile.email}
                 onChange={(event) => setProfile({ ...profile, email: event.target.value })}
               />
-            </div>
+            </FormGrid>
           ) : (
             <>
               <Textarea
                 label={t("access.batchUsernames")}
-                description={t("access.batchDescription")}
+                description={t("access.batchDescription", batchLimits)}
                 value={batchUsernames}
                 onChange={(event) => setBatchUsernames(event.target.value)}
                 placeholder={t("copy.accountExample")}
@@ -159,7 +180,9 @@ function AccountCreationForm({
                   })}
                 </p>
               ))}
-              {batch.users.length > 100 && <ErrorState message={t("access.batchCountError")} />}
+              {batch.users.length > batchLimits.max && (
+                <ErrorState message={t("access.batchCountError", batchLimits)} />
+              )}
               {batch.users.length > 0 && (
                 <>
                   <ValueText>
@@ -189,26 +212,19 @@ function AccountCreationForm({
                       },
                     ]}
                   />
-                  <p className="text-sm text-(--color-muted-foreground)">
-                    {t("access.batchPreviewHint")}
-                  </p>
+                  <SupportingText>{t("access.batchPreviewHint")}</SupportingText>
                 </>
               )}
             </>
           )}
         </fieldset>
-        {(createAccount.isError || createAccounts.isError) && (
-          <ErrorState error={mode === "single" ? createAccount.error : createAccounts.error} />
-        )}
+        {creation.isError && <ErrorState error={creation.error} />}
         <FormActions
           form={formId}
           onCancel={close}
           dirty={dirty}
           pending={pending}
-          disabled={
-            mode === "batch" &&
-            (!batch.users.length || !!batch.issues.length || batch.users.length > 100)
-          }
+          disabled={disabled}
           submitLabel={t(mode === "batch" ? "access.createAccounts" : "access.createAccount")}
         />
       </form>

@@ -1,0 +1,31 @@
+@layer components {
+  .ui-stack,
+  :where(.ui-panel:not([data-padded="false"]):has(> .panel-header)) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
+    min-width: 0;
+  }
+
+  /* mezera uvnitr karty odpovida jejimu okraji, mezi oddily zustava vetsi */
+  .ui-panel:where([data-surface="card"][data-padded="true"]:not([data-compact])) {
+    gap: var(--panel-inset);
+  }
+
+  /* hlavicka a radky uz obsahuji vlastni dotykovy prostor */
+  .ui-panel.ui-stack:has(> .panel-header + .ui-flat-list > .ui-record-row[data-interactive]) {
+    gap: var(--related-gap);
+  }
+
+  .ui-stack[data-spacing="label"] {
+    gap: var(--field-gap);
+  }
+
+  .ui-stack[data-spacing="related"] {
+    gap: var(--related-gap);
+  }
+
+  .ui-stack[data-compact="true"] {
+    gap: var(--group-gap);
+  }
+}

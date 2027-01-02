@@ -1,10 +1,13 @@
 import type { Row } from "@bod/core";
 
+import { zTeachingGroupsRead } from "@bod/api-client/zod.gen";
 import {
   isSchoolDate,
   request,
   rowLabel,
+  useCommandSession,
   usePermissions,
+  useQueryValue,
   useRecordCatalog,
   useRecordData,
   useRecordScope,
@@ -14,12 +17,12 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { membershipPreview, useMembershipChange } from "../api";
-import { type GroupContext, groupMembers } from "../membership";
+import { membershipLimit, membershipPreview, useMembershipChange } from "../api";
+import { type GroupContext, groupCategory, groupClassNames, groupMembers } from "../membership";
 import { useGroupStudents } from "./useGroupStudents";
 
 export function usePlanningGroups() {
-  const { t } = useTranslation("school");
+  const { t, i18n } = useTranslation("school");
   const data = useRecordData([
     "teaching_groups",
     "teaching_group_memberships",
@@ -30,9 +33,12 @@ export function usePlanningGroups() {
   ]);
   const scope = useRecordScope();
   const can = usePermissions();
+  const checkSession = useCommandSession();
   const { getResource } = useRecordCatalog();
   const refresh = useWorkspaceRefresh();
-  const [selectedId, setSelectedId] = useState("");
+  const [classId] = useQueryValue("groupClass");
+  const [selectedId, select] = useQueryValue("planningGroup");
+  const setSelectedId = (id: string) => select(id, { groupClass: "" });
   const [adding, setAdding] = useState(false);
   const [creationMethod, setCreationMethod] = useState("choose");
   const [review, setReview] = useState(false);
@@ -45,11 +51,23 @@ export function usePlanningGroups() {
   const [sourceGroup, setSourceGroup] = useState("");
   const groups = data
     .rows("teaching_groups")
-    .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
+    .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id)
+    .sort((a, b) =>
+      rowLabel(a).localeCompare(rowLabel(b), i18n.resolvedLanguage, { numeric: true }),
+    );
   const classes = data
     .rows("classes")
     .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
-  const selected = groups.find((row) => row.id === selectedId) ?? groups[0];
+  const sourceClass = classes.find((row) => row.id === classId);
+  const selected = classId
+    ? sourceClass &&
+      groups.find(
+        (row) =>
+          row.source_class_id === sourceClass.id && row.membership_mode === "class_enrollment",
+      )
+    : selectedId
+      ? groups.find((row) => row.id === selectedId)
+      : groups[0];
   const context: GroupContext = {
     groups: data.rows("teaching_groups"),
     memberships: data.rows("teaching_group_memberships"),
@@ -62,6 +80,28 @@ export function usePlanningGroups() {
       "class_enrollments",
     ].every(data.available),
   };
+  const classesFor = groupClassNames({ ...context, groups }, classes);
+  const directory = groups.map((group) => {
+    const name = rowLabel(group);
+    const classNames = classesFor(group.id);
+    return {
+      id: String(group.id),
+      category: groupCategory(group),
+      wholeClass: group.membership_mode === "class_enrollment",
+      name,
+      source:
+        group.membership_mode === "class_enrollment"
+          ? t("groups.classGroup")
+          : classNames || t("groups.customGroup"),
+      label:
+        classNames && name !== classNames
+          ? t("groups.composition", { name, classes: classNames })
+          : name,
+      count: context.membershipAvailable
+        ? new Set(groupMembers(group.id, context).map((row) => row.student_id)).size
+        : undefined,
+    };
+  });
   const memberIds = selected
     ? [...new Set(groupMembers(selected.id, context).map((row) => String(row.student_id)))]
     : [];
@@ -83,10 +123,12 @@ export function usePlanningGroups() {
   const selectionValid =
     students.ready &&
     chosen.length > 0 &&
-    chosen.length <= 2000 &&
+    chosen.length <= membershipLimit &&
+    new Set(chosen).size === chosen.length &&
     chosen.every((id) => students.roster.get(id)?.active);
   const save = useMutation({
     mutationFn: async () => {
+      checkSession();
       if (!scope || !name.trim() || !selectionValid || !validPeriod)
         throw new Error(t("manual.invalid"));
       let group = created;
@@ -99,8 +141,16 @@ export function usePlanningGroups() {
             school_year_id: scope.defaults.school_year_id,
           }),
         });
-        setCreated(group);
       }
+      checkSession();
+      if (
+        !zTeachingGroupsRead.shape.id.safeParse(group.id).success ||
+        group.school_year_id !== scope.defaults.school_year_id ||
+        group.membership_mode !== "explicit" ||
+        group.name !== name.trim()
+      )
+        throw new Error(t("members.blocked"));
+      setCreated(group);
       try {
         const id = String(group.id);
         const selection = {
@@ -110,9 +160,22 @@ export function usePlanningGroups() {
           valid_to: membershipTo,
         };
         const plan = await membershipPreview(id, selection);
-        if (!plan.confirmation_available || plan.removed.length || plan.affected_lesson_ids?.length)
+        checkSession();
+        const members = new Set([...plan.added, ...plan.retained]);
+        if (
+          !plan.confirmation_available ||
+          !plan.preview_revision.trim() ||
+          plan.blockers.length ||
+          plan.removed.length ||
+          plan.affected_lesson_ids?.length ||
+          plan.overlap_student_ids?.length ||
+          members.size !== plan.added.length + plan.retained.length ||
+          members.size !== chosen.length ||
+          chosen.some((student) => !members.has(student))
+        )
           throw new Error(t("members.blocked"));
         if (plan.added.length) await applyMembers(id, selection, plan.preview_revision);
+        checkSession();
         setSelectedId(String(group.id));
         setAdding(false);
       } finally {
@@ -134,6 +197,7 @@ export function usePlanningGroups() {
   };
   const createClassGroup = useMutation({
     mutationFn: async (body: Row) => {
+      checkSession();
       const classroom = classes.find((row) => row.id === body.source_class_id);
       if (!classroom) throw new Error(t("groups.selectClass"));
       const resource = getResource("teaching_groups");
@@ -145,7 +209,16 @@ export function usePlanningGroups() {
           membership_mode: "class_enrollment",
         }),
       });
+      checkSession();
+      if (
+        !zTeachingGroupsRead.shape.id.safeParse(created.id).success ||
+        created.membership_mode !== "class_enrollment" ||
+        created.source_class_id !== classroom.id ||
+        created.school_year_id !== classroom.school_year_id
+      )
+        throw new Error(t("members.blocked"));
       await refresh();
+      checkSession();
       setSelectedId(String(created.id));
       setAdding(false);
     },
@@ -155,6 +228,11 @@ export function usePlanningGroups() {
     scope,
     can,
     setSelectedId,
+    detailOpen: !!classId || !!selectedId,
+    missingGroup: !classId && !!selectedId && !selected,
+    directory,
+    sourceClass,
+    missingClass: !!classId && !sourceClass,
     adding,
     setAdding,
     creationMethod,

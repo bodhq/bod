@@ -5,30 +5,46 @@ import {
   Button,
   EmojiPicker,
   ErrorState,
+  FileInput,
   LoadingState,
   mediaAccept,
+  mediaImageAccept,
   NavigationButton,
+  observeScrollEdges,
   Popover,
   ProfilePreview,
   SelectionButton,
+  Stack,
   searchText,
   Textarea,
   useAuthUser,
+  useContainerMatch,
   useMediaSelection,
   usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { AtSign, Reply, Send, Smile, X } from "lucide-react";
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { AtSign, Paperclip, Send, Smile, X } from "lucide-react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-import { eventLabel } from "../../references/event-label";
+import { sendLimits } from "../limits";
 import { asContent, changeText, insertText, resolveMentions } from "../mentions";
 import { groupAudience } from "../queries";
 import { emptyDraft, useChatDraft, useChatSession } from "./ChatSession";
 import { ComposerMenu } from "./ComposerMenu";
 import { GroupAudience } from "./GroupAudience";
 import { draftKey, useOutbox } from "./Outbox";
+import { ReplyPreview } from "./ReplyPreview";
+
+const wideEditor = (rem: number) => 11 * rem;
 
 export function Composer({
   conversationId,
@@ -40,6 +56,8 @@ export function Composer({
   enabled,
   afterSubmit,
   dropTarget,
+  onOpenOriginal,
+  editLast,
 }: {
   conversationId: string;
   threadId: string;
@@ -49,6 +67,8 @@ export function Composer({
   allowEveryone: boolean;
   enabled: boolean;
   afterSubmit: () => void;
+  onOpenOriginal: (id: string) => void;
+  editLast: RefObject<(() => void) | null>;
   dropTarget: RefObject<HTMLDivElement | null>;
 }) {
   const { t } = useTranslation("communication");
@@ -65,14 +85,19 @@ export function Composer({
     session.composeFor = "";
     input.current.focus({ preventScroll: true });
   }, [enabled, focusRequested, session, input]);
-  const { draft, update } = useChatDraft(key);
+  const { draft, deferred, update } = useChatDraft(key);
   const { body, reply, files, records = [] } = draft;
+  function removeDraftItem(changes: Partial<typeof draft>) {
+    update({ ...draft, ...changes });
+    input.current?.focus();
+  }
   // revize plati pro vsechny zminene skupiny v poradi ve zprave
   const groups = draft.mentions.flatMap(({ group }) => (group ? [group] : []));
   const audience = useQuery(groupAudience(conversationId, groups));
+  const showPrompt = useContainerMatch(input, wideEditor);
   const destination = threadId ? t("threadMessage") : channel ? t("channelPost") : undefined;
+  const touch = window.matchMedia?.("(pointer: coarse)").matches;
   const sendLabel = t(threadId ? "sendToThread" : channel ? "sendPost" : "send");
-  const replyEvent = eventLabel(reply);
   const { pending, submit } = useOutbox();
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
@@ -108,6 +133,10 @@ export function Composer({
   const acceptFiles = (incoming: File[]) => {
     if (!canUpload || !enabled) return;
     const selection = chooseFiles(files, incoming);
+    if (selection.files.length + records.length > sendLimits.attachments) {
+      setError(t("shared.limit", { limit: sendLimits.attachments }));
+      return;
+    }
     if (selection.files.length > files.length) update({ ...draft, files: selection.files });
     setError(selection.error);
   };
@@ -159,7 +188,7 @@ export function Composer({
     if (!field) return;
     const begin = recipient ? start : field.selectionStart;
     const end = recipient ? caret : field.selectionEnd;
-    if (body.length + text.length - (end - begin) > 20000) return;
+    if (body.length + text.length - (end - begin) > sendLimits.body) return;
     const next = insertText(
       draft,
       begin,
@@ -176,7 +205,8 @@ export function Composer({
     if (!field) return;
     const before = body.slice(0, field.selectionStart);
     const marker = !before || /\s$/u.test(before) ? "@" : " @";
-    if (body.length + marker.length - (field.selectionEnd - field.selectionStart) > 20000) return;
+    if (body.length + marker.length - (field.selectionEnd - field.selectionStart) > sendLimits.body)
+      return;
     insert(marker);
     setSelected(0);
     setCaret(before.length + marker.length);
@@ -193,17 +223,18 @@ export function Composer({
     (!!body.trim() || !!files.length || !!records.length);
   function send() {
     if (!allowed) return;
-    if (files.length + records.length > 20) {
-      setError(t("shared.limit"));
+    if (files.length + records.length > sendLimits.attachments) {
+      setError(t("shared.limit", { limit: sendLimits.attachments }));
       return;
     }
     const resolved = resolveMentions(draft, people);
-    if (asContent(resolved).content.length > 100) {
+    if (asContent(resolved).content.length > sendLimits.content) {
       setError(t("chat.mentionLimit"));
       return;
     }
     if (!submit(conversationId, threadId, resolved, audience.data?.revision)) return;
-    update(emptyDraft);
+    if (deferred) session.restoreAfterSubmit(key);
+    else update(emptyDraft);
     setCaret(-1);
     setError("");
     afterSubmit();
@@ -216,90 +247,98 @@ export function Composer({
   }
   return (
     <div className="communication-composer">
-      {error && (
-        <div role="alert" className="communication-composer-error">
-          {error}
-          <NavigationButton aria-label={t("chat.cancel")} onClick={() => setError("")}>
-            <X />
-          </NavigationButton>
-        </div>
-      )}
-      {groups.length > 0 &&
-        (audience.isError ? (
-          <ErrorState error={audience.error} onRetry={audience.refetch} />
-        ) : audience.isPending ? (
-          <LoadingState />
-        ) : (
-          <div className="communication-reply-draft" role="status">
-            <AtSign size={17} aria-hidden="true" />
-            <span>{t("notice.people", { count: audience.data.count })}</span>
+      <div ref={observeScrollEdges} className="communication-compose-extras">
+        {deferred && (
+          <Stack spacing="label">
+            <span>{t("chat.deferred")}</span>
+            <NavigationButton
+              size="default"
+              aria-label={t("chat.swapDraft")}
+              onClick={() => {
+                session.restore(key, deferred);
+                setCaret(-1);
+                setError("");
+                input.current?.focus();
+              }}
+            >
+              {t("chat.swapDraft")}
+            </NavigationButton>
+          </Stack>
+        )}
+        {error && (
+          <div role="alert" className="communication-composer-error">
+            {error}
+            <NavigationButton aria-label={t("chat.cancel")} onClick={() => setError("")}>
+              <X />
+            </NavigationButton>
           </div>
+        )}
+        {groups.length > 0 &&
+          (audience.isError ? (
+            <ErrorState error={audience.error} onRetry={audience.refetch} />
+          ) : audience.isPending ? (
+            <LoadingState />
+          ) : (
+            <div className="communication-reply-draft" role="status">
+              <AtSign size={17} aria-hidden="true" />
+              <span>{t("notice.people", { count: audience.data.count })}</span>
+            </div>
+          ))}
+        {draft.mentionAll && (
+          <DraftItem
+            label={t("chat.cancelEveryone")}
+            onRemove={() => removeDraftItem({ mentionAll: false })}
+          >
+            <AtSign size={17} aria-hidden="true" />
+            <span role="status">{t("chat.notifyEveryone")}</span>
+          </DraftItem>
+        )}
+        {reply && (
+          <DraftItem
+            label={t("cancelReply")}
+            onRemove={() => removeDraftItem({ reply: undefined })}
+          >
+            <NavigationButton
+              size="default"
+              title={t("workspace.openOriginal")}
+              aria-label={t("workspace.openOriginal")}
+              onClick={() => onOpenOriginal(reply.id)}
+            >
+              <ReplyPreview
+                author={people.get(reply.sent_by)?.name ?? t("reply")}
+                message={reply}
+              />
+            </NavigationButton>
+          </DraftItem>
+        )}
+        {showGroup && allowEveryone && (
+          <GroupAudience
+            conversation={conversationId}
+            close={() => setShowGroup(false)}
+            insert={(group, name) => {
+              const label = `@${name}`;
+              const start = body.length + (body && !/\s$/u.test(body) ? 1 : 0);
+              if (start + label.length + 1 > sendLimits.body) return;
+              update({
+                ...draft,
+                body: `${body.padEnd(start)}${label} `,
+                mentions: [...draft.mentions, { group, start, end: start + label.length }],
+              });
+              insertAt.current = start + label.length + 1;
+            }}
+          />
+        )}
+        {records.map((record, index) => (
+          <DraftItem
+            key={record.item.source_type + record.item.source_id}
+            label={t("shared.detach", { title: record.title })}
+            onRemove={() => removeDraftItem({ records: records.filter((_, i) => i !== index) })}
+          >
+            <span>{record.title}</span>
+          </DraftItem>
         ))}
-      {draft.mentionAll && (
-        <div className="communication-reply-draft">
-          <AtSign size={17} aria-hidden="true" />
-          <span role="status">{t("chat.notifyEveryone")}</span>
-          <NavigationButton
-            aria-label={t("chat.cancelEveryone")}
-            onClick={() => {
-              update({ ...draft, mentionAll: false });
-              input.current?.focus();
-            }}
-          >
-            <X size={17} />
-          </NavigationButton>
-        </div>
-      )}
-      {reply && (
-        <div className="communication-reply-draft">
-          <Reply size={17} aria-hidden="true" />
-          <span>
-            <strong>{people.get(reply.sent_by)?.name ?? t("reply")}</strong>{" "}
-            {replyEvent ? t(replyEvent) : reply.body || t("workspace.attachmentOnly")}
-          </span>
-          <NavigationButton
-            aria-label={t("cancelReply")}
-            onClick={() => {
-              update({ ...draft, reply: undefined });
-              input.current?.focus();
-            }}
-          >
-            <X size={17} />
-          </NavigationButton>
-        </div>
-      )}
-      {showGroup && allowEveryone && (
-        <GroupAudience
-          conversation={conversationId}
-          close={() => setShowGroup(false)}
-          insert={(group, name) => {
-            const label = `@${name}`;
-            const start = body.length + (body && !/\s$/u.test(body) ? 1 : 0);
-            if (start + label.length + 1 > 20000) return;
-            update({
-              ...draft,
-              body: `${body.padEnd(start)}${label} `,
-              mentions: [...draft.mentions, { group, start, end: start + label.length }],
-            });
-            insertAt.current = start + label.length + 1;
-          }}
-        />
-      )}
-      {records.map((record, index) => (
-        <div
-          className="communication-reply-draft"
-          key={record.item.source_type + record.item.source_id}
-        >
-          <span>{record.title}</span>
-          <NavigationButton
-            aria-label={t("shared.detach", { title: record.title })}
-            onClick={() => update({ ...draft, records: records.filter((_, i) => i !== index) })}
-          >
-            <X size={17} />
-          </NavigationButton>
-        </div>
-      ))}
-      <AttachmentQueue files={files} onChange={(files) => update({ ...draft, files })} />
+        <AttachmentQueue files={files} onChange={(files) => removeDraftItem({ files })} />
+      </div>
       {searching && query && !suggestions.length && !/\s/u.test(token[1] ?? "") && (
         <small role="status" className="communication-note">
           {t("chat.noMention")}
@@ -307,6 +346,7 @@ export function Composer({
       )}
       {!!suggestions.length && (
         <fieldset
+          ref={observeScrollEdges}
           className="ui-selection-list communication-suggestions"
           id={listId}
           aria-label={t("chat.mentions")}
@@ -342,17 +382,7 @@ export function Composer({
           </span>
         </fieldset>
       )}
-      <input
-        ref={fileInput}
-        hidden
-        type="file"
-        multiple
-        accept={mediaAccept}
-        onChange={(event) => {
-          acceptFiles(Array.from(event.target.files ?? []));
-          event.target.value = "";
-        }}
-      />
+      <FileInput ref={fileInput} multiple accept={mediaAccept} onFiles={acceptFiles} />
       <div className="communication-compose-line">
         {enabled && (
           <ComposerMenu
@@ -368,8 +398,8 @@ export function Composer({
                 )
               )
                 return;
-              if (records.length + files.length >= 20) {
-                setError(t("shared.limit"));
+              if (records.length + files.length >= sendLimits.attachments) {
+                setError(t("shared.limit", { limit: sendLimits.attachments }));
                 return;
               }
               update({ ...draft, records: [...records, record] });
@@ -379,126 +409,211 @@ export function Composer({
             disabled={!enabled}
             onFiles={() => browse()}
             onMention={people.size ? startMention : undefined}
-            onPhotos={() => browse("image/png,image/jpeg")}
+            onPhotos={() => browse(mediaImageAccept)}
           />
         )}
-        <form
-          id={formId}
-          className="communication-compose-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
-          }}
-        >
-          <span id={hint} className="sr-only">
-            {t("sendHint")}
-          </span>
-          <Textarea
-            ref={input}
-            rows={1}
-            autoGrow
-            disabled={!enabled}
-            aria-label={destination ?? t("message")}
-            placeholder={destination ?? t("writeMessage")}
-            aria-describedby={hint}
-            aria-controls={suggestions.length ? listId : undefined}
-            aria-autocomplete="list"
-            value={body}
-            maxLength={20000}
-            onPaste={(event) => {
-              if (canUpload && event.clipboardData.files.length) {
-                event.preventDefault();
-                acceptFiles([...event.clipboardData.files]);
+        {enabled && canUpload && (
+          <NavigationButton
+            className="communication-attach"
+            aria-label={t("attachFiles")}
+            title={t("attachFiles")}
+            onClick={() => browse()}
+          >
+            <Paperclip size={18} />
+          </NavigationButton>
+        )}
+        {enabled && people.size > 0 && (
+          <NavigationButton
+            className="communication-mention"
+            aria-label={t("chat.mentions")}
+            title={t("chat.mentions")}
+            onClick={startMention}
+          >
+            <AtSign size={18} />
+          </NavigationButton>
+        )}
+        <div className="communication-editor ui-composer-field">
+          <form
+            id={formId}
+            className="communication-compose-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              send();
+            }}
+          >
+            <span id={hint} className="sr-only">
+              {t(touch ? "touchSendHint" : "sendHint")}
+            </span>
+            <Textarea
+              ref={input}
+              rows={1}
+              autoGrow
+              disabled={!enabled}
+              aria-label={destination ?? t("message")}
+              placeholder={
+                threadId
+                  ? t("reply")
+                  : showPrompt
+                    ? (destination ?? t("writeMessage"))
+                    : t("message")
               }
-            }}
-            onChange={(event) => {
-              const next = changeText(draft, event.target.value, event.target.selectionStart);
-              update(!next.body && !next.files.length ? { ...next, mentionAll: false } : next);
-              setCaret(event.target.selectionStart);
-              setSelected(0);
-              setError("");
-            }}
-            onClick={(event) => {
-              setSelected(0);
-              setCaret(event.currentTarget.selectionStart);
-            }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (suggestions.length) {
-                if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              aria-describedby={hint}
+              enterKeyHint={touch ? "enter" : "send"}
+              onBlur={(event) => {
+                if (
+                  !(
+                    event.relatedTarget instanceof Node &&
+                    document.getElementById(listId)?.contains(event.relatedTarget)
+                  )
+                )
+                  setCaret(-1);
+              }}
+              aria-controls={suggestions.length ? listId : undefined}
+              aria-autocomplete="list"
+              value={body}
+              maxLength={sendLimits.body}
+              onPaste={(event) => {
+                if (canUpload && event.clipboardData.files.length) {
                   event.preventDefault();
-                  const next =
-                    (index + (event.key === "ArrowDown" ? 1 : -1) + suggestions.length) %
-                    suggestions.length;
-                  setSelected(next);
-                  document.getElementById(listId + next)?.scrollIntoView({ block: "nearest" });
+                  acceptFiles([...event.clipboardData.files]);
+                }
+              }}
+              onChange={(event) => {
+                const next = changeText(draft, event.target.value, event.target.selectionStart);
+                update(!next.body && !next.files.length ? { ...next, mentionAll: false } : next);
+                setCaret(event.target.selectionStart);
+                setSelected(0);
+                setError("");
+              }}
+              onClick={(event) => {
+                setSelected(0);
+                setCaret(event.currentTarget.selectionStart);
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (suggestions.length) {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    const next =
+                      (index + (event.key === "ArrowDown" ? 1 : -1) + suggestions.length) %
+                      suggestions.length;
+                    setSelected(next);
+                    document.getElementById(listId + next)?.scrollIntoView({ block: "nearest" });
+                    return;
+                  }
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setCaret(-1);
+                    return;
+                  }
+                  if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+                    event.preventDefault();
+                    const person = suggestions[index];
+                    if (!person) return;
+                    choose(person);
+                    return;
+                  }
+                  if (["ArrowLeft", "ArrowRight", "Home", "End", "Tab"].includes(event.key))
+                    setCaret(-1);
+                }
+                if (
+                  event.key === "ArrowUp" &&
+                  !body &&
+                  !files.length &&
+                  !records.length &&
+                  !reply &&
+                  !draft.mentionAll &&
+                  !pending[key] &&
+                  !event.shiftKey &&
+                  !event.metaKey &&
+                  !event.altKey &&
+                  !event.ctrlKey &&
+                  editLast.current
+                ) {
+                  event.preventDefault();
+                  editLast.current();
                   return;
                 }
-                if (event.key === "Escape") {
+                if (event.key === "Escape" && reply) {
                   event.preventDefault();
                   event.stopPropagation();
-                  setCaret(-1);
+                  update({ ...draft, reply: undefined });
                   return;
                 }
-                if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  (!touch || event.ctrlKey || event.metaKey)
+                ) {
                   event.preventDefault();
-                  const person = suggestions[index];
-                  if (!person) return;
-                  choose(person);
-                  return;
+                  send();
                 }
-                if (["ArrowLeft", "ArrowRight", "Home", "End", "Tab"].includes(event.key))
-                  setCaret(-1);
-              }
-              if (event.key === "Escape" && reply) {
-                event.preventDefault();
-                event.stopPropagation();
-                update({ ...draft, reply: undefined });
-                return;
-              }
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                send();
-              }
-            }}
-          />
-        </form>
-        <Popover
-          lazy
-          size="compact"
-          align="end"
-          label={t("chat.emoji")}
-          trigger={(props) => (
-            <NavigationButton
-              {...props}
-              aria-label={t("chat.emoji")}
-              title={t("chat.emoji")}
-              disabled={!enabled}
-            >
-              <Smile size={19} />
-            </NavigationButton>
-          )}
-        >
-          {(close) => (
-            <EmojiPicker
-              onSelect={(emoji) => {
-                close();
-                insert(emoji);
               }}
             />
+          </form>
+          <Popover
+            lazy
+            size="compact"
+            align="end"
+            label={t("chat.emoji")}
+            trigger={(props) => (
+              <NavigationButton
+                {...props}
+                aria-label={t("chat.emoji")}
+                title={t("chat.emoji")}
+                disabled={!enabled}
+              >
+                <Smile size={19} />
+              </NavigationButton>
+            )}
+          >
+            {(close) => (
+              <EmojiPicker
+                autoFocus={!touch}
+                onSelect={(emoji) => {
+                  close();
+                  insert(emoji);
+                }}
+              />
+            )}
+          </Popover>
+          {body.length >= sendLimits.body * 0.95 && (
+            <span className="communication-limit" role="status">
+              {t("characterBudget", { count: sendLimits.body - body.length })}
+            </span>
           )}
-        </Popover>
-        <Button
-          type="submit"
-          form={formId}
-          size="icon"
-          aria-label={sendLabel}
-          title={sendLabel}
-          disabled={!allowed}
-        >
-          <Send size={18} />
-        </Button>
+          <Button
+            type="submit"
+            form={formId}
+            size="icon"
+            aria-label={sendLabel}
+            title={sendLabel}
+            disabled={!allowed}
+          >
+            <Send size={18} />
+          </Button>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function DraftItem({
+  children,
+  label,
+  onRemove,
+}: {
+  children: ReactNode;
+  label: string;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="communication-reply-draft">
+      {children}
+      <NavigationButton aria-label={label} onClick={onRemove}>
+        <X size={17} />
+      </NavigationButton>
     </div>
   );
 }

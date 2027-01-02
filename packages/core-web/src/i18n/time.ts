@@ -1,6 +1,17 @@
 import type { MessageShape } from "./catalog";
 
 export const cs = {
+  "date.dateTimeRange": "Termín",
+  "date.timeRange": "Čas",
+  "date.start": "Začátek",
+  "date.end": "Konec",
+  "date.chooseDateTimeRange": "Vybrat termín",
+  "date.invalidOrder": "Konec musí být po začátku.",
+  "date.chooseDayOrRange": "Vyberte den nebo rozmezí dní.",
+  "date.noStart": "Bez začátku",
+  "date.until": "Do {{date}}",
+  "date.validity": "Platnost",
+  "date.fixedStart": "Vyberte poslední den platnosti od {{date}}.",
   "date.hour": "Hodina",
   "date.minute": "Minuta",
   "date.chooseTime": "Vybrat čas",
@@ -45,6 +56,17 @@ export const cs = {
 } as const;
 
 export const en = {
+  "date.dateTimeRange": "Date and time",
+  "date.timeRange": "Time",
+  "date.start": "Start",
+  "date.end": "End",
+  "date.chooseDateTimeRange": "Choose date and time",
+  "date.invalidOrder": "The end must be after the start.",
+  "date.chooseDayOrRange": "Select a day or a range of days.",
+  "date.noStart": "No start date",
+  "date.until": "Until {{date}}",
+  "date.validity": "Validity period",
+  "date.fixedStart": "Select the last day of the period starting {{date}}.",
   "date.hour": "Hour",
   "date.minute": "Minute",
   "date.chooseTime": "Select a time",

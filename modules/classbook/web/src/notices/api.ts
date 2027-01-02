@@ -1,23 +1,14 @@
 import type { AbsenceExcuseRequestsRead, AbsenceNotice, CloseNotice } from "@bod/api-client";
 import type { ApiError } from "@bod/core";
 
-import { useAuthStore, useDomainCommand, useTranslation } from "@bod/core";
-import { useRef } from "react";
+import { localizedApiError, useCommandSender, useTranslation } from "@bod/core";
 
 export function useNoticeActions() {
-  const command = useDomainCommand("module-records");
+  const { command, send: execute } = useCommandSender("module-records");
   const { t } = useTranslation("classbook");
-  const session = useRef(useAuthStore.getState().sessionVersion).current;
   const send = async (path: string, body: Record<string, unknown>) => {
-    const check = () => {
-      if (session !== useAuthStore.getState().sessionVersion)
-        throw new Error(t("administration.sessionChanged"));
-    };
-    check();
     try {
-      const result = await command.mutateAsync({ path, body });
-      check();
-      return result as AbsenceExcuseRequestsRead;
+      return await execute<AbsenceExcuseRequestsRead>(path, body);
     } catch (error) {
       const failure = error as ApiError;
       const key =
@@ -29,12 +20,7 @@ export function useNoticeActions() {
               ? "notice.accessDenied"
               : null;
       if (!key) throw error;
-      throw Object.assign(new Error(t(key), { cause: error }), {
-        code: failure.code,
-        reason: failure.reason,
-        context: failure.context,
-        status: failure.status,
-      });
+      throw localizedApiError(failure, t(key));
     }
   };
   return {

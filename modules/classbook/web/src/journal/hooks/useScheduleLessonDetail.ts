@@ -2,30 +2,31 @@ import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types
 
 import {
   addDays,
-  dateLabel,
   i18n as moduleI18n,
   personIdFor,
   schoolDay,
+  useAuthStore,
   useAuthUser,
   useTranslation as useModuleTranslation,
   usePermissions,
   workspaceKey,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
+import { lessonChanges } from "@bod/timetable";
 import { useQuery } from "@tanstack/react-query";
 
 import { getLessonDetail, getMyLessons } from "../api";
+import { matchesScheduledLesson } from "../journal";
 import { getPendingLessonExcuses } from "../lesson-detail-api";
 
-export function matchesScheduledLesson(entry: ClassbookEntriesRead, lesson: ScheduleLesson) {
-  return (
-    (!!lesson.lesson_occurrence_id && entry.lesson_occurrence_id === lesson.lesson_occurrence_id) ||
-    (Date.parse(entry.starts_at) === Date.parse(lesson.starts_at) &&
-      Date.parse(entry.ends_at) === Date.parse(lesson.ends_at) &&
-      entry.group_id === lesson.group_id &&
-      entry.subject_id === lesson.subject_id &&
-      entry.actual_teacher_id === lesson.teacher_id)
-  );
+function scheduledEntries(entries: ClassbookEntriesRead[], lesson: ScheduleLesson) {
+  const exact = lesson.lesson_occurrence_id
+    ? entries.filter(
+        (item) =>
+          !item.extra_lesson_id && item.lesson_occurrence_id === lesson.lesson_occurrence_id,
+      )
+    : [];
+  return exact.length ? exact : entries.filter((item) => matchesScheduledLesson(item, lesson));
 }
 
 export function useScheduleLessonDetail(
@@ -39,9 +40,10 @@ export function useScheduleLessonDetail(
   const role = schoolRole(user);
   const personal = role === "student" || role === "parent";
   const canRead = can("classbook.read");
+  const session = useAuthStore((state) => state.sessionVersion);
   const day = schoolDay(lesson.starts_at);
   const entries = useQuery({
-    queryKey: [...workspaceKey, "schedule-lesson-entries", day],
+    queryKey: [...workspaceKey, "schedule-lesson-entries", day, session],
     queryFn: ({ signal }) =>
       getMyLessons(signal, {
         from: day,
@@ -49,10 +51,17 @@ export function useScheduleLessonDetail(
       }),
     enabled: canRead,
   });
-  const entry = entries.data?.find((item) => matchesScheduledLesson(item, lesson));
+  const matches = canRead && entries.data ? scheduledEntries(entries.data, lesson) : [];
+  const ambiguous = matches.length > 1;
+  const entry = ambiguous ? undefined : matches[0];
   const detail = useQuery({
-    queryKey: [...workspaceKey, "lesson-detail", entry?.id],
-    queryFn: ({ signal }) => getLessonDetail(entry?.id ?? "", signal),
+    queryKey: [...workspaceKey, "lesson-detail", entry?.id, session],
+    queryFn: async ({ signal }) => {
+      const result = await getLessonDetail(entry?.id ?? "", signal);
+      if (result.lesson.id !== entry?.id || !matchesScheduledLesson(result.lesson, lesson))
+        throw new Error(moduleI18n.t("classbook:copy.couldNotLoadTheRecordAndAttendance"));
+      return result;
+    },
     enabled: canRead && !!entry,
   });
   const recorded = detail.data?.lesson ?? entry;
@@ -65,7 +74,7 @@ export function useScheduleLessonDetail(
   );
   const studentIds = participants.map((person) => person.student_id).sort();
   const excuses = useQuery({
-    queryKey: [...workspaceKey, "lesson-pending-excuses", entry?.id, studentIds],
+    queryKey: [...workspaceKey, "lesson-pending-excuses", entry?.id, studentIds, session],
     queryFn: ({ signal }) => getPendingLessonExcuses(entry?.id ?? "", studentIds, signal),
     enabled:
       personal &&
@@ -73,65 +82,38 @@ export function useScheduleLessonDetail(
       !!entry &&
       participants.some((person) => person.attendance && person.attendance.status !== "present"),
   });
-  const teachers = new Map(schedule.map((item) => [item.teacher_id, item.teacher_name]));
   const rooms = new Map(
     schedule
       .filter((item) => item.room_id)
       .map((item) => [item.room_id, item.room_code ?? item.room_name]),
   );
-  const changes = [
-    ...(Date.parse(lesson.original_starts_at) !== Date.parse(lesson.starts_at) ||
-    Date.parse(lesson.original_ends_at) !== Date.parse(lesson.ends_at)
-      ? [
-          {
-            label: moduleI18n.t("classbook:copy.lessonTime"),
-            before: `${dateLabel(lesson.original_starts_at, true)}–${dateLabel(lesson.original_ends_at, true)}`,
-            after: `${dateLabel(lesson.starts_at, true)}–${dateLabel(lesson.ends_at, true)}`,
-          },
-        ]
-      : []),
-    ...(lesson.original_teacher_id !== lesson.teacher_id
-      ? [
-          {
-            label: moduleI18n.t("classbook:copy.teacher"),
-            before:
-              teachers.get(lesson.original_teacher_id) ??
-              moduleI18n.t("classbook:copy.originalTeacher"),
-            after: lesson.teacher_name,
-          },
-        ]
-      : []),
-    ...(lesson.original_room_id !== lesson.room_id
-      ? [
-          {
-            label: moduleI18n.t("classbook:copy.room"),
-            before: lesson.original_room_id
-              ? (rooms.get(lesson.original_room_id) ?? moduleI18n.t("classbook:copy.originalRoom"))
-              : moduleI18n.t("classbook:copy.roomNotAssigned"),
-            after:
-              lesson.room_code ??
-              lesson.room_name ??
-              moduleI18n.t("classbook:copy.roomNotAssigned"),
-          },
-        ]
-      : []),
-  ];
+  const recordedRoom =
+    recorded && (recorded.actual_room_id ?? null) !== (lesson.room_id ?? null)
+      ? recorded.actual_room_id
+        ? (rooms.get(recorded.actual_room_id) ?? moduleI18n.t("classbook:copy.differentRoom"))
+        : moduleI18n.t("classbook:copy.roomNotAssigned")
+      : undefined;
   return {
     day,
     canRead,
     personal,
     canWrite:
+      !ambiguous &&
       can("classbook.write") &&
       lesson.teacher_id === personIdFor(user) &&
       lesson.change_type !== "cancelled",
     entries,
     detail,
     recorded,
+    recordedRoom,
     participants,
     excuses,
-    changes,
+    hasChanges: Object.values(lessonChanges(lesson)).some(Boolean),
     loading: canRead && (entries.isPending || (!!entry && detail.isPending)),
-    error: entries.error ?? detail.error,
+    error:
+      entries.error ??
+      detail.error ??
+      (ambiguous ? new Error(moduleI18n.t("classbook:copy.ambiguousRecord")) : null),
     retry: () => {
       void entries.refetch();
       if (entry) void detail.refetch();

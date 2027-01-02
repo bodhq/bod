@@ -12,9 +12,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   MenuAction,
   NavigationButton,
-  Pagination,
   Textarea,
   TextContent,
   useConfirm,
@@ -39,6 +39,7 @@ import { useState } from "react";
 
 import { ReferenceOrigin, useMessageReference } from "../../references/components/ReferenceCards";
 import { type useMessageActions, useMessageHistory } from "../api";
+import { moderationReasonLimit } from "../limits";
 import { ReactionTools, type useMessageReactions } from "./MessageReactions";
 
 export function MessageTools({
@@ -103,6 +104,7 @@ export function MessageTools({
         {canWrite && !message.deleted_at && <ReactionTools controls={reactions} />}
         <ActionDropdown
           contextual
+          triggerRef={reactions.menuTrigger}
           lazy
           align="end"
           label={t("messageActions")}
@@ -118,6 +120,11 @@ export function MessageTools({
         >
           {(close) => (
             <>
+              {canWrite && !message.deleted_at && (
+                <div className="communication-menu-reactions">
+                  <ReactionTools controls={reactions} onChoose={close} />
+                </div>
+              )}
               {canWrite && !message.deleted_at && onReply && (
                 <MenuAction
                   className="communication-touch-action"
@@ -239,6 +246,7 @@ export function MessageTools({
                       description: t("removeMessageHint"),
                       confirmLabel: t("removeMessage"),
                       destructive: true,
+                      feedback: "removed",
                       onConfirm: () =>
                         actions.remove(message.id, {
                           expected_revision: message.revision as string,
@@ -285,7 +293,7 @@ export function MessageTools({
           <Textarea
             required
             label={t("notice.reason")}
-            maxLength={500}
+            maxLength={moderationReasonLimit}
             value={moderation.reason}
             onChange={(event) => moderate({ ...moderation, reason: event.target.value })}
           />
@@ -316,6 +324,7 @@ export function MessageTools({
     </>
   );
 }
+
 function MessageHistory({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation("communication");
   const query = useMessageHistory(id, true);
@@ -338,12 +347,7 @@ function MessageHistory({ id, onClose }: { id: string; onClose: () => void }) {
               <TextContent linkify>{item.previous_body}</TextContent>
             </DetailSection>
           ))}
-          <Pagination
-            offset={query.offset}
-            count={query.data.length}
-            pending={query.isFetching}
-            onChange={query.setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Dialog>

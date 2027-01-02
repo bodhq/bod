@@ -1,46 +1,52 @@
-import type { NotificationPresentation } from "../presentation";
-
-import { useQuery } from "@tanstack/react-query";
 import { Bell, ClipboardCheck, Settings } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
-import { useDomainCommand } from "../../api/hooks/useDomainCommand";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
-import { useExtension } from "../../modules/extensions";
-import { DateText } from "../../time/components/DateText";
-import { Button, ButtonLink } from "../../ui/actions/Button";
+import { schoolDay, timeLabel } from "../../time/school";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
-import { LoadingState } from "../../ui/feedback/LoadingState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { ModuleLayout } from "../../ui/layout/Page";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Panel } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
+import { SettingsPending } from "../../ui/layout/Settings";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
-import { notificationsApi } from "../api";
-import { NotificationPreferences } from "../components/NotificationPreferences";
+import {
+  InboxDay,
+  InboxPending,
+  MarkInboxRead,
+  NotificationFeed,
+} from "../components/NotificationFeed";
+import { useInbox } from "../hooks/useInbox";
+import { useWorkOverview } from "../hooks/useWorkOverview";
+
+const NotificationPreferences = lazy(async () => ({
+  default: (await import("../components/NotificationPreferences")).NotificationPreferences,
+}));
 
 export function NotificationsView() {
   const { t } = useTranslation();
   const can = usePermissions();
-  const presentation = useExtension<NotificationPresentation>("notifications.presentation");
+
   const [tab, setTab] = useQueryValue("tab", "inbox");
   const [unread, setUnread] = useState(false);
   const [before, setBefore] = useState<number>();
-  const read = useDomainCommand("notifications");
-  const inbox = useQuery({
-    queryKey: ["notifications", "inbox", unread, before],
-    queryFn: ({ signal }) => notificationsApi.inbox(before, unread, signal),
-    enabled: can("profile.self.read") && tab === "inbox",
-    refetchInterval: 60000,
-  });
-  const work = useQuery({
-    queryKey: ["notifications", "work"],
-    queryFn: ({ signal }) => notificationsApi.work(signal),
-    enabled: can("profile.self.read") && tab === "work",
-  });
+  const model = useInbox({ enabled: can("profile.self.read") && tab === "inbox", unread, before });
+  const { inbox, summary } = model;
+  const { work, href: workHref } = useWorkOverview(tab === "work");
+  const deadlines =
+    work.data?.providers
+      .flatMap(({ items }) => items)
+      .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at)) ?? [];
+  const heading =
+    tab === "preferences"
+      ? t("notifications.preferences")
+      : tab === "work"
+        ? t("notifications.work")
+        : t("notifications.title");
   const navigation = (
     <ViewSwitcher
       label={t("notifications.title")}
@@ -49,170 +55,136 @@ export function NotificationsView() {
       items={[
         { id: "inbox", title: t("notifications.title"), icon: Bell },
         { id: "work", title: t("notifications.work"), icon: ClipboardCheck },
-        { id: "preferences", title: t("notifications.preferences"), icon: Settings },
+        {
+          id: "preferences",
+          title: t("notifications.preferences"),
+          mobileTitle: t("notifications.preferencesShort"),
+          icon: Settings,
+        },
       ]}
     />
   );
   if (!can("profile.self.read"))
     return (
-      <ModuleLayout title={t("notifications.title")}>
+      <ModuleLayout
+        showTitle
+        title={t("notifications.title")}
+        description={t("notifications.inboxHint")}
+      >
         <EmptyState title={t("notifications.unavailable")} />
       </ModuleLayout>
     );
   return (
-    <ModuleLayout title={t("notifications.title")} navigation={navigation}>
+    <ModuleLayout
+      className="notification-center"
+      showTitle
+      title={heading}
+      description={t(
+        tab === "preferences"
+          ? "notifications.preferencesHint"
+          : tab === "work"
+            ? "notifications.workHint"
+            : "notifications.inboxHint",
+      )}
+      navigation={navigation}
+      contentKey={tab}
+    >
       {tab === "preferences" ? (
-        <NotificationPreferences />
+        <Suspense fallback={<SettingsPending />}>
+          <NotificationPreferences />
+        </Suspense>
       ) : tab === "work" ? (
-        <Panel className="ui-stack">
-          <PanelHeader title={t("notifications.work")} />
+        <Panel stack surface="card">
           {work.isPending ? (
-            <LoadingState />
+            <InboxPending />
           ) : work.isError ? (
             <ErrorState error={work.error} onRetry={work.refetch} />
-          ) : !work.data.providers.some((provider) => provider.items.length) ? (
+          ) : !deadlines.length ? (
             <EmptyState title={t("notifications.noWork")} />
           ) : (
-            work.data.providers.map((provider) => (
-              <div key={provider.provider} className="ui-stack">
-                {provider.truncated && <p>{t("notifications.truncated")}</p>}
-                <ul className="ui-plain-list">
-                  {provider.items.map((item) => {
-                    const href =
-                      presentation?.workHref?.(item) ??
-                      presentation?.href(item.source_type, item.source_id);
-                    return (
-                      <RecordRow
-                        key={`${item.source_type}:${item.source_id}`}
-                        title={item.title}
-                        actions={
-                          item.action_available && href ? (
-                            <ButtonLink variant="secondary" href={href}>
-                              {t("notifications.open")}
-                            </ButtonLink>
-                          ) : undefined
-                        }
-                      >
-                        <DateText value={item.due_at} includeTime />
-                      </RecordRow>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
+            <>
+              {work.data.providers.some((provider) => provider.truncated) && (
+                <p>{t("notifications.truncated")}</p>
+              )}
+              {Object.entries(Object.groupBy(deadlines, (item) => schoolDay(item.due_at))).map(
+                ([day, items]) => (
+                  <section key={day} className="inbox-feed">
+                    <InboxDay day={day} />
+                    <ul className="ui-plain-list">
+                      {items?.map((item) => {
+                        const href = workHref(item);
+                        return (
+                          <RecordRow
+                            key={`${item.source_type}:${item.source_id}`}
+                            title={item.title}
+                            {...(item.action_available && href
+                              ? { open: { label: t("notifications.open"), href } }
+                              : {})}
+                          >
+                            <time dateTime={item.due_at}>{timeLabel(item.due_at)}</time>
+                          </RecordRow>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ),
+              )}
+            </>
           )}
         </Panel>
       ) : (
-        <Panel className="ui-stack">
-          <PanelHeader
-            title={t("notifications.title")}
-            description={
-              inbox.data
-                ? t("notifications.unreadCount", { count: inbox.data.unread_count })
-                : undefined
-            }
-            actions={
-              <Button
-                variant="secondary"
-                disabled={
-                  !inbox.data?.unread_count ||
-                  !inbox.data.items.length ||
-                  read.isPending ||
-                  inbox.isFetching
-                }
-                onClick={() =>
-                  read.mutate({
-                    path: "/api/v1/notifications/read",
-                    body: { through_sequence: inbox.data?.items[0]?.sequence ?? 0 },
-                  })
-                }
-              >
-                {t("notifications.markAllRead")}
-              </Button>
-            }
-          />
-          <ChoiceGroup
-            variant="filter"
-            stretch={false}
-            label={t("notifications.all")}
-            value={unread ? "unread" : "all"}
-            onChange={(value) => {
-              setUnread(value === "unread");
-              setBefore(undefined);
-            }}
-            options={[
-              { value: "all", label: t("notifications.all") },
-              { value: "unread", label: t("notifications.unread") },
-            ]}
-          />
-          {inbox.isPending ? (
-            <LoadingState />
-          ) : inbox.isError ? (
-            <ErrorState error={inbox.error} onRetry={inbox.refetch} />
-          ) : !inbox.data.items.length ? (
-            <EmptyState title={t("notifications.empty")} />
-          ) : (
-            <ul className="ui-plain-list">
-              {inbox.data.items.map((item) => {
-                const href = presentation?.href(
-                  item.source_type,
-                  item.source_id,
-                  item.parameters,
-                  item.event_type,
-                );
-                return (
-                  <RecordRow
-                    key={item.id}
-                    title={presentation?.title(item.event_type) ?? t("notifications.generic")}
-                    actions={
-                      <>
-                        {href && (
-                          <ButtonLink variant="secondary" href={href}>
-                            {t("notifications.open")}
-                          </ButtonLink>
-                        )}
-                        {!item.read_at && (
-                          <Button
-                            variant="secondary"
-                            disabled={read.isPending}
-                            onClick={() =>
-                              read.mutate({
-                                path: `/api/v1/notifications/${item.id}/read`,
-                                body: {},
-                              })
-                            }
-                          >
-                            {t("notifications.markRead")}
-                          </Button>
-                        )}
-                      </>
-                    }
-                  >
-                    <DateText value={item.created_at} includeTime />
-                    {!item.read_at && <p>{t("notifications.unread")}</p>}
-                  </RecordRow>
-                );
-              })}
-            </ul>
-          )}
-          {read.isError && <ErrorState error={read.error} />}
-          <div className="page-actions">
-            {before != null && (
-              <Button variant="secondary" onClick={() => setBefore(undefined)}>
-                {t("notifications.newest")}
-              </Button>
-            )}
-            {inbox.data?.next_before_sequence != null && (
-              <Button
-                variant="secondary"
-                disabled={inbox.isFetching}
-                onClick={() => setBefore(inbox.data?.next_before_sequence ?? undefined)}
-              >
-                {t("notifications.older")}
-              </Button>
-            )}
+        <>
+          <div className="ui-filter-surface inbox-tools">
+            <ChoiceGroup
+              variant="filter"
+              stretch={false}
+              label={t("notifications.all")}
+              value={unread ? "unread" : "all"}
+              onChange={(value) => {
+                setUnread(value === "unread");
+                setBefore(undefined);
+              }}
+              options={[
+                { value: "all", label: t("notifications.filterAll") },
+                { value: "unread", label: t("notifications.unread") },
+              ]}
+            />
+            <span className="inbox-summary text-sm" role="status">
+              {summary}
+            </span>
+            <MarkInboxRead model={model} />
           </div>
-        </Panel>
+          <Panel stack surface="card">
+            <NotificationFeed
+              model={model}
+              empty={t(
+                before != null || (inbox.data?.unread_count ?? 0) > 0
+                  ? "notifications.noMore"
+                  : unread
+                    ? "notifications.allRead"
+                    : "notifications.empty",
+              )}
+            />
+            {(before != null || inbox.data?.next_before_sequence != null) && (
+              <div className="page-actions">
+                {before != null && (
+                  <NavigationButton size="default" onClick={() => setBefore(undefined)}>
+                    {t("notifications.newest")}
+                  </NavigationButton>
+                )}
+                {inbox.data?.next_before_sequence != null && (
+                  <NavigationButton
+                    size="default"
+                    disabled={inbox.isFetching}
+                    onClick={() => setBefore(inbox.data?.next_before_sequence ?? undefined)}
+                  >
+                    {t("notifications.older")}
+                  </NavigationButton>
+                )}
+              </div>
+            )}
+          </Panel>
+        </>
       )}
     </ModuleLayout>
   );

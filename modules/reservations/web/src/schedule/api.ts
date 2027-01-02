@@ -20,13 +20,11 @@ import {
   apiData,
   collectPages,
   request,
-  useAuthStore,
-  useDomainCommand,
-  usePagedCollection,
-  useTranslation,
+  useCollectionSeries,
+  useCommandSender,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+
 export function useMonthReservations(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
     queryKey: ["reservations", "month", date_from, date_to],
@@ -42,15 +40,18 @@ export function useMonthReservations(date_from: string, date_to: string, enabled
       ),
   });
 }
+
 export const useReservations = (enabled = true) =>
-  usePagedCollection<ReservationRead>("reservations", "/api/v1/reservations", {}, enabled);
+  useCollectionSeries<ReservationRead>("reservations", "/api/v1/reservations", {}, enabled);
+
 export const useReservationSeries = (enabled: boolean) =>
-  usePagedCollection<ReservationSeriesRead>(
+  useCollectionSeries<ReservationSeriesRead>(
     "reservations",
     "/api/v1/reservations/series",
     {},
     enabled,
   );
+
 export function useSeriesDetail(id: string) {
   return useQuery({
     queryKey: ["reservations", "series", id],
@@ -65,6 +66,7 @@ export function useSeriesDetail(id: string) {
       ),
   });
 }
+
 export function useSeriesPreview(id: string) {
   return useMutation({
     mutationFn: async (body: SeriesChangeInput) =>
@@ -77,24 +79,9 @@ export function useSeriesPreview(id: string) {
       ),
   });
 }
+
 export function useReservationActions() {
-  const command = useDomainCommand("reservations");
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async (
-    path: string,
-    body: Record<string, unknown>,
-    method: "POST" | "PATCH" = "POST",
-  ) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path, body, method });
-    check();
-    return result;
-  };
+  const { command, send } = useCommandSender("reservations");
   return {
     ...command,
     reserve: (body: Omit<Reserve, "command_id">) => send("/api/v1/reservations", body),

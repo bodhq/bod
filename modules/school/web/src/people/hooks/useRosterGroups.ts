@@ -1,11 +1,13 @@
 import type { TeachingChoice } from "@bod/api-client";
 
 import { candidatesApiV1SchoolTeachingGroupsGroupIdCandidatesGet } from "@bod/api-client/sdk.gen";
+import { zCandidatesApiV1SchoolTeachingGroupsGroupIdCandidatesGetQuery as candidatesQuery } from "@bod/api-client/zod.gen";
 import {
   addDays,
   apiClient,
   apiData,
   collectPages,
+  maxPageSize,
   today,
   useAuthUser,
   usePermissions,
@@ -152,7 +154,7 @@ export function useRosterAccounts(groupId?: string) {
           return page.map(({ student_id, account_id }) => ({ student_id, account_id }));
         },
         signal,
-        { pageSize: 100 },
+        { pageSize: maxPageSize(candidatesQuery) },
       ),
   });
 }

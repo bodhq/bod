@@ -1,20 +1,22 @@
 import type { Row } from "@bod/core";
 
+import { zCandidatesApiV1SchoolTeachingGroupsGroupIdCandidatesGetQuery as candidateQuery } from "@bod/api-client/zod.gen";
 import {
   addDays,
-  Button,
   ChoiceGroup,
   DataTable,
   DatePicker,
-  Dialog,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   recordQueries,
   rowLabel,
+  Stack,
   today,
+  usePagedRows,
   useRecordCatalog,
   useRecordScope,
   useTranslation,
@@ -25,23 +27,7 @@ import { useEffect, useState } from "react";
 
 import { groupInspectionQueries } from "../api";
 
-export function GroupCandidatesButton({ group }: { group: Row }) {
-  const { t } = useTranslation("school");
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        {t("inspection.candidates")}
-      </Button>
-      {open && (
-        <Dialog open size="wide" title={rowLabel(group)} onClose={() => setOpen(false)} showCancel>
-          <CandidateRoster group={group} />
-        </Dialog>
-      )}
-    </>
-  );
-}
-function CandidateRoster({ group }: { group: Row }) {
+export function CandidateRoster({ group }: { group: Row }) {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
   const { getResource } = useRecordCatalog();
@@ -59,27 +45,28 @@ function CandidateRoster({ group }: { group: Row }) {
   const [search, setSearch] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [mode, setMode] = useState("all");
-  const [offset, setOffset] = useState(0);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setSubmitted(search);
-      setOffset(0);
     }, 250);
     return () => clearTimeout(timer);
   }, [search]);
   const ready = !group.division_id || !!division;
-  const query = useQuery(
-    groupInspectionQueries.candidates(
-      String(group.id),
-      day,
-      submitted,
-      mode === "new",
-      offset,
-      ready,
-    ),
+  const query = usePagedRows(
+    (offset) =>
+      groupInspectionQueries.candidates(
+        String(group.id),
+        day,
+        submitted,
+        mode === "new",
+        offset,
+        ready,
+      ),
+    20,
   );
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{t("inspection.candidatesHint")}</p>
       {group.division_id && divisions.isPending ? (
         <LoadingState />
@@ -91,7 +78,7 @@ function CandidateRoster({ group }: { group: Row }) {
         />
       ) : (
         <>
-          <div className="ui-form-grid" data-layout="filters">
+          <FormGrid layout="filters">
             <DatePicker
               required
               label={t("inspection.day")}
@@ -100,30 +87,29 @@ function CandidateRoster({ group }: { group: Row }) {
               max={max}
               onChange={(value) => {
                 setDay(value);
-                setOffset(0);
               }}
             />
             <Input
+              type="search"
               label={t("inspection.search")}
               value={search}
-              maxLength={100}
+              maxLength={candidateQuery.shape.q.unwrap().unwrap().maxLength ?? undefined}
               onChange={(event) => setSearch(event.target.value)}
             />
-          </div>
-          <ChoiceGroup
-            variant="filter"
-            stretch={false}
-            label={t("inspection.filter")}
-            value={mode}
-            onChange={(value) => {
-              setMode(value);
-              setOffset(0);
-            }}
-            options={[
-              { value: "all", label: t("inspection.all") },
-              { value: "new", label: t("inspection.notMembers") },
-            ]}
-          />
+            <ChoiceGroup
+              variant="filter"
+              layout="grid"
+              label={t("inspection.filter")}
+              value={mode}
+              onChange={(value) => {
+                setMode(value);
+              }}
+              options={[
+                { value: "all", label: t("inspection.all") },
+                { value: "new", label: t("inspection.notMembers") },
+              ]}
+            />
+          </FormGrid>
           {query.error ? (
             <ErrorState error={query.error} onRetry={() => query.refetch()} />
           ) : (
@@ -164,15 +150,9 @@ function CandidateRoster({ group }: { group: Row }) {
           {!query.isPending && !query.isError && !query.data?.length && (
             <EmptyState title={t("inspection.empty")} />
           )}
-          <Pagination
-            offset={offset}
-            pageSize={20}
-            count={query.data?.length ?? 0}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
-    </div>
+    </Stack>
   );
 }

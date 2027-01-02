@@ -8,7 +8,7 @@ import {
   DetailSection,
   PanelHeader,
   RowActions,
-  searchText,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -39,24 +39,15 @@ export function SchoolPlanList({
 }) {
   const { t } = useTranslation("rooms");
 
-  const needle = searchText(search);
-  const matches = new Map(
-    rooms
-      .filter((room) => !needle || searchText(`${room.code} ${room.name ?? ""}`).includes(needle))
-      .map((row) => [row.id, row]),
-  );
-  const buildings =
-    needle && !selected.length
-      ? plan.buildings.flatMap((building) => {
-          const floors = building.floors.filter((floor) =>
-            floor.roomIds.some((id) => matches.has(id)),
-          );
-          return floors.length ? [building] : [];
-        })
-      : plan.buildings;
+  const matches = new Map(rooms.map((room) => [room.id, room]));
+  const showAll = !search || selected.length > 0;
+  const buildings = showAll
+    ? plan.buildings
+    : plan.buildings.filter((building) =>
+        building.floors.some((floor) => floor.roomIds.some((id) => matches.has(id))),
+      );
   return (
-    <div className="ui-stack">
-      {!!needle && !matches.size && <p role="status">{t("overview.noMatch")}</p>}
+    <Stack>
       {buildings.map((building) => (
         <section key={building.id} className="ui-stack">
           <PanelHeader
@@ -93,17 +84,15 @@ export function SchoolPlanList({
             </ValueText>
           </ValueGroup>
           {building.floors
-            .filter(
-              (floor) =>
-                !needle || selected.length > 0 || floor.roomIds.some((id) => matches.has(id)),
-            )
+            .filter((floor) => showAll || floor.roomIds.some((id) => matches.has(id)))
+            .sort((a, b) => (b.number ?? 0) - (a.number ?? 0))
             .map((floor) => (
               <DetailSection
                 key={floor.id}
                 title={floor.name}
                 actions={
-                  <div className="page-actions">
-                    {selected.length > 0 && (
+                  <>
+                    {selected.some((id) => !floor.roomIds.includes(id)) && (
                       <Button disabled={disabled} onClick={() => onMove(floor.id)}>
                         {t("plan.placeHere", { count: selected.length })}
                       </Button>
@@ -129,7 +118,7 @@ export function SchoolPlanList({
                           : []
                       }
                     />
-                  </div>
+                  </>
                 }
               >
                 <ValueGroup>
@@ -158,6 +147,6 @@ export function SchoolPlanList({
             ))}
         </section>
       ))}
-    </div>
+    </Stack>
   );
 }

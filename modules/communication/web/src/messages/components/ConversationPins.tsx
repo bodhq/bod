@@ -1,6 +1,14 @@
 import type { ConversationView } from "@bod/api-client";
 
-import { AsyncList, Button, EmptyState, queryContent, RecordRow, useTranslation } from "@bod/core";
+import {
+  AsyncList,
+  EmptyState,
+  LoadMore,
+  observeScrollEdges,
+  queryContent,
+  RecordRow,
+  useTranslation,
+} from "@bod/core";
 
 import { useMembers, useMessages } from "../../conversations/api";
 import { ReferenceCardsError, useReferenceCards } from "../../references/components/ReferenceCards";
@@ -21,16 +29,16 @@ export function ConversationPins({
   const items = messages.data?.pages.flat() ?? [];
   const references = useReferenceCards(items);
   return (
-    <div className="communication-directory-body">
+    <div ref={observeScrollEdges} className="communication-directory-body">
       <ReferenceCardsError source={references} />
-      <div className="communication-directory-list">
+      <div ref={observeScrollEdges} className="communication-directory-list">
         <AsyncList
           state={queryContent(messages, () => items)}
           onRetry={() => messages.refetch()}
           label={t("pinnedMessages")}
           empty={<EmptyState title={t("noPinnedMessages")} />}
           getKey={(message) => message.id}
-          className="ui-plain-list ui-selection-list"
+          layout="selection"
         >
           {(item) =>
             item.status === "loading" ? (
@@ -52,16 +60,14 @@ export function ConversationPins({
             )
           }
         </AsyncList>
+        <LoadMore
+          loaded={messages.data?.pages.length ?? 0}
+          hasMore={messages.hasNextPage}
+          failed={messages.isFetchNextPageError}
+          pending={messages.isFetching}
+          onLoad={() => void messages.fetchNextPage({ cancelRefetch: false })}
+        />
       </div>
-      {messages.hasNextPage && (
-        <Button
-          variant="secondary"
-          isLoading={messages.isFetchingNextPage}
-          onClick={() => void messages.fetchNextPage()}
-        >
-          {t("older")}
-        </Button>
-      )}
     </div>
   );
 }

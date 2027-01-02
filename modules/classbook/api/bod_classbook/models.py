@@ -207,6 +207,18 @@ class ClassbookParticipants(SQLModel, table=True):
 
 class AttendanceRecords(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "attendance_records"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {
+            "classbook_entry_id",
+            "status",
+            "late_minutes",
+            "missed_minutes",
+            "is_excused",
+            "excused_at",
+            "unexcused_at",
+            "updated_at",
+        }
+    )
     __table_args__ = (
         ForeignKeyConstraint(
             ["classbook_entry_id", "student_id"],
@@ -312,6 +324,9 @@ class AttendanceRecords(SQLModel, table=True):
 
 class AbsenceExcuseRequests(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "absence_excuse_requests"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"id", "status", "updated_at", "closed_at"}
+    )
     __table_args__ = (
         CheckConstraint(
             "(announced_from IS NULL AND announced_to IS NULL) OR "
@@ -383,6 +398,9 @@ class AbsenceExcuseRequests(SQLModel, table=True):
 
 class AbsenceExcuseItems(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "absence_excuse_items"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"request_id", "attendance_record_id", "decision", "decided_at"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(["request_id"], ["absence_excuse_requests.id"]),
         ForeignKeyConstraint(["attendance_record_id"], ["attendance_records.id"]),
@@ -425,6 +443,9 @@ class AbsenceExcuseItems(SQLModel, table=True):
 
 class ClassbookPeriodSnapshot(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "classbook_period_snapshots"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"group_id", "date_from", "date_to"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),

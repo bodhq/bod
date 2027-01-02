@@ -13,13 +13,13 @@ if TYPE_CHECKING:
     from .model import TimetableModel
 
 
-def solver_workers() -> int:
+def solver_workers(*, global_search: bool = False) -> int:
     available = (
         len(os.sched_getaffinity(0))
         if hasattr(os, "sched_getaffinity")
         else (os.cpu_count() or 1)
     )
-    return max(1, min(4, available))
+    return max(1, min(8 if global_search else 4, available))
 
 
 @contextmanager
@@ -42,28 +42,38 @@ def _fixed_values(
             domain.extend(original[i])
 
 
-def _class_neighborhoods(
+def _resource_neighborhoods(
     builder: "TimetableModel", values: list[int], cycle: int
 ) -> Iterator[tuple[dict[int, cp_model.IntVar], float]]:
     # zaci se stejnou vyukou sdileji vypocet, soubezne skupiny sdileji cas bloku
     schedules: dict[tuple[UUID, UUID], list[int]] = defaultdict(list)
+    teachers: dict[tuple[UUID, UUID], list[int]] = defaultdict(list)
     periods = builder.periods
     for i, p in enumerate(periods):
+        teachers[p.week_id, p.assignment["teacher_id"]].append(i)
         for student in builder.stable_students[p.assignment["id"], p.week_id]:
             schedules[p.week_id, student].append(i)
     pressure: Counter[frozenset[int]] = Counter()
-    for indices, size in Counter(tuple(row) for row in schedules.values()).items():
+    cohorts = Counter(tuple(row) for row in schedules.values())
+    # Pressure only orders repairs. The full objective still decides acceptance.
+    for schedule in teachers.values():
+        cohorts[tuple(schedule)] += 1
+    for indices, size in cohorts.items():
         ordered = sorted(indices, key=lambda i: values[periods[i].position.index])
         moves = 0
-        previous_day = previous_room = 0
-        for i in ordered:
-            p = periods[i]
-            day, room = values[p.day.index], values[p.room.index]
-            if day == previous_day and room and previous_room and room != previous_room:
+        gaps: Counter[int] = Counter()
+        for left, right in zip(ordered, ordered[1:], strict=False):
+            prev, curr = periods[left], periods[right]
+            day = values[curr.day.index]
+            if day != values[prev.day.index]:
+                continue
+            gaps[day] += max(0, values[curr.slot.index] - values[prev.slot.index] - 1)
+            room, other = values[curr.room.index], values[prev.room.index]
+            if room and other and room != other:
                 moves += 1
-            previous_day, previous_room = day, room
-        if moves:
-            pressure[frozenset(periods[i].day.index for i in indices)] += moves * size
+        score = moves + sum(n * n for n in gaps.values())
+        if score:
+            pressure[frozenset(periods[i].day.index for i in indices)] += score * size
     # pri stagnaci posuneme vyber. posledni pruchod muze vymenit hodiny dvou trid
     ranked = [blocks for blocks, _ in pressure.most_common()]
     if not ranked:
@@ -87,11 +97,9 @@ def _class_neighborhoods(
 def _neighborhoods(
     builder: "TimetableModel", values: list[int], cycle: int
 ) -> Iterator[tuple[dict[int, cp_model.IntVar], float]]:
-    # nejdrive zkusime priradit lepsi ucebny beze zmeny casu
     periods = builder.periods
-    if cycle:
-        yield from _class_neighborhoods(builder, values, cycle)
-    elif any(len(builder.room_domains[p.room.index]) > 1 for p in periods):
+    yield from _resource_neighborhoods(builder, values, cycle)
+    if not cycle and any(len(builder.room_domains[p.room.index]) > 1 for p in periods):
         yield {p.position.index: p.position for p in periods}, 0.16
 
     # nejvytizenejsi dny maji nejvic moznosti pro vymeny mezi tridami
@@ -107,9 +115,6 @@ def _neighborhoods(
                 fixed[period.slot.index] = period.slot
                 fixed[period.room.index] = period.room
         yield fixed, 0.16
-
-    if not cycle:
-        yield from _class_neighborhoods(builder, values, cycle)
 
     # nakonec uvolnime posledni hodiny i pro presuny mezi dny
     # spolecny zacatek drzi cely blok i soubezne skupiny pohromade
@@ -138,7 +143,9 @@ def improve_neighborhoods(
     record_nodes: Callable[[int], None],
     budget: float | None,
     cycle: int,
+    accept: Callable[[cp_model.CpSolver], bool],
 ) -> cp_model.CpSolver | None:
+    slice_limit = max(0.2, budget / 4) if budget is not None else None
     deadline = monotonic() + budget if budget is not None else None
     best = None
     current = values.copy()
@@ -154,11 +161,11 @@ def improve_neighborhoods(
             solver.parameters.cp_model_probing_level = 0
             solver.parameters.symmetry_level = 0
             solver.parameters.max_presolve_iterations = 1
-            if deadline is not None:
+            if deadline is not None and slice_limit is not None:
                 remaining = deadline - monotonic()
                 if remaining <= 0:
                     break
-                solver.parameters.max_time_in_seconds = remaining
+                solver.parameters.max_time_in_seconds = min(remaining, slice_limit)
             with (
                 _fixed_values(fixed, current),
                 controlled_search(solver, builder.checkpoint),
@@ -169,6 +176,7 @@ def improve_neighborhoods(
             if (
                 status in {cp_model.OPTIMAL, cp_model.FEASIBLE}
                 and solver.objective_value < objective
+                and accept(solver)
             ):
                 best = solver
                 objective = solver.objective_value

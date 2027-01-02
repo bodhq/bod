@@ -3,16 +3,16 @@ import type { ContentState } from "../../ui/feedback/AsyncContent";
 
 import { useState } from "react";
 
-import { useTranslation } from "../../i18n/runtime";
+import { messageLabel, useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
-import { BadgeGroup } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
-import { Checkbox } from "../../ui/forms/Checkbox";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
-import { DetailSection } from "../../ui/layout/Detail";
-import { ValueText } from "../../ui/layout/ValueText";
+import { SwitchField } from "../../ui/forms/Switch";
+import { DetailList, DetailSection } from "../../ui/layout/Detail";
+import { FormGrid } from "../../ui/layout/FormGrid";
+import { SettingsList } from "../../ui/layout/Settings";
 import { searchText } from "../../ui/search";
 import { usePermissionLabel } from "../hooks/usePermissionLabel";
 import { PermissionOption } from "./PermissionOption";
@@ -36,7 +36,14 @@ export function PermissionPicker({
   const [search, setSearch] = useState("");
   const [area, setArea] = useState("");
   const [onlySelected, setOnlySelected] = useState(false);
-  const extensions = useExtension<Record<string, string>>("access.permission-groups") ?? {};
+  const extensions = useExtension("access.permission-groups") ?? {};
+  const notes = useExtension("access.permission-notes") ?? [];
+  const relevant = notes.filter(
+    ({ code, unless }) =>
+      selected.includes(code) &&
+      (!unless || !selected.includes(unless)) &&
+      permissions.some((row) => row.code === code),
+  );
   const labels: Record<string, string> = {
     ...extensions,
     profile: t("access.areaProfile"),
@@ -60,10 +67,7 @@ export function PermissionPicker({
     .sort((a, b) => label(a.code).localeCompare(label(b.code)));
   return (
     <DetailSection title={t("access.permissions")}>
-      <BadgeGroup>
-        <ValueText>{t("access.permissionCount", { count: selected.length })}</ValueText>
-      </BadgeGroup>
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Input
           type="search"
           label={t("access.searchPermission")}
@@ -84,12 +88,24 @@ export function PermissionPicker({
               </option>
             ))}
         </Select>
-      </div>
-      <Checkbox
-        label={t("access.onlyAssigned")}
-        checked={onlySelected}
-        onChange={(event) => setOnlySelected(event.target.checked)}
-      />
+      </FormGrid>
+      <SettingsList>
+        <SwitchField
+          label={t("access.onlyAssigned")}
+          description={t("access.permissionCount", { count: selected.length })}
+          checked={onlySelected}
+          onChange={setOnlySelected}
+        />
+      </SettingsList>
+      {relevant.length > 0 && (
+        <DetailList
+          items={relevant.map(({ code, message }) => ({
+            key: `${message.namespace}:${code}`,
+            label: label(code),
+            value: messageLabel(message),
+          }))}
+        />
+      )}
       <AsyncList
         state={state.status === "ready" ? { ...state, data: filtered } : state}
         onRetry={onRetry}

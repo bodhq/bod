@@ -2,6 +2,7 @@ import type { CorrectionRead, FieldRead, MyRecord } from "@bod/api-client";
 
 import {
   Button,
+  CancelButton,
   Checkbox,
   ContentColumns,
   EmptyState,
@@ -12,6 +13,7 @@ import {
   PanelHeader,
   RecordRow,
   Select,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -36,9 +38,13 @@ export function MyRecordsView() {
   const selected = mine.data?.find((row) => row.id === id) ?? mine.data?.[0];
   return (
     <ModuleLayout title={t("correction.mine")}>
-      <div className="ui-stack">
-        <Panel className="ui-stack">
-          <PanelHeader title={t("correction.mine")} description={t("correction.intro")} />
+      <Stack>
+        <Panel stack>
+          <PanelHeader
+            variant="page"
+            title={t("correction.mine")}
+            description={t("correction.intro")}
+          />
           {mine.isPending ? (
             <LoadingState />
           ) : mine.isError ? (
@@ -60,10 +66,11 @@ export function MyRecordsView() {
           )}
         </Panel>
         {selected && !mine.isError && <PersonalRecord key={selected.id} student={selected} />}
-      </div>
+      </Stack>
     </ModuleLayout>
   );
 }
+
 function PersonalRecord({ student }: { student: MyRecord }) {
   const { t } = useTranslation("school");
   const fields = useQuery(records.fields(student.id));
@@ -143,6 +150,7 @@ function PersonalRecord({ student }: { student: MyRecord }) {
     </>
   );
 }
+
 function ReportForm({
   student,
   record,
@@ -231,9 +239,9 @@ function ReportForm({
       )}
       <CommandError error={command.error} />
       <div className="page-actions">
-        <Button variant="secondary" disabled={command.isPending} onClick={close}>
+        <CancelButton disabled={command.isPending} onClick={close}>
           {t("correction.cancel")}
-        </Button>
+        </CancelButton>
         <Button
           tone={withdrawing ? "danger" : undefined}
           disabled={command.isPending || (!!proposal && !complete(proposal))}

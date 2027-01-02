@@ -1,0 +1,44 @@
+@layer components {
+  .nav-link:focus-visible {
+    outline-color: var(--color-ring);
+  }
+
+  .ui-select-option:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  /* v nabidce se fokus pohybuje uvnitr radku, bez presahu na sousedni volbu */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([data-pointer-focus], [data-high-contrast="true"])
+      :is(
+        .ui-control-surface .ui-navigation-button,
+        .ui-navigation-button.ui-select-control,
+        .ui-navigation-button[popovertarget],
+        .ui-select-option,
+        .ui-popover .nav-link
+      ):focus-visible {
+      outline-color: var(--control-focus);
+      outline-offset: calc(-1 * var(--focus-ring-width));
+      background: var(--control-halo);
+      color: var(--control-focus);
+      box-shadow: none;
+      transition: none;
+
+      & :is(.ui-select-indicator, .ui-menu-chevron) {
+        color: inherit;
+      }
+    }
+  }
+
+  .nav-link svg {
+    width: var(--icon-control);
+    height: var(--icon-control);
+    flex-shrink: 0;
+  }
+
+  .nav-link[data-collapsed="true"] {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+}

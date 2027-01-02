@@ -1,0 +1,11 @@
+Obnova hesla
+
+Zkopírujte celý kód do aplikace bod a zvolte si nové heslo.
+
+Jednorázový kód
+$code
+
+Kód platí $minutes minut od žádosti.
+
+Kód nikomu nesdělujte.
+Pokud jste o obnovu hesla nežádali, zprávu ignorujte. Vaše heslo zůstane beze změny.

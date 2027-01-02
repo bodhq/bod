@@ -2,9 +2,9 @@ import type { GradeRead } from "@bod/api-client";
 
 import {
   Button,
-  ButtonLink,
   ErrorState,
   LoadingState,
+  NavigationLink,
   Panel,
   PanelHeader,
   useAuthUser,
@@ -38,9 +38,9 @@ export function AssignmentSourceContext({ grade }: { grade?: GradeRead }) {
         title={t("attemptLinks.sourceTitle")}
         description={grade ? undefined : t("attemptLinks.sourceHint")}
         actions={
-          <ButtonLink variant="secondary" href={assignmentSourceUrl(source)}>
+          <NavigationLink href={assignmentSourceUrl(source)}>
             {t("attemptLinks.backToAttempt")}
-          </ButtonLink>
+          </NavigationLink>
         }
       />
       {grade?.status === "draft" &&

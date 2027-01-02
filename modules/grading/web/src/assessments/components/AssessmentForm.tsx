@@ -1,5 +1,6 @@
 import type { AssessmentRead } from "@bod/api-client";
 
+import { zAssessmentCreate, zAssessmentDraftUpdate, zCreateGrade } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Checkbox,
@@ -7,6 +8,7 @@ import {
   DatePicker,
   DateRangePicker,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
   RecordPicker,
@@ -21,6 +23,7 @@ import { useState } from "react";
 import { CoursePicker } from "../../teaching/components/CoursePicker";
 import { useTeachingContext } from "../../teaching/hooks/useTeachingContext";
 import { useAssessmentActions } from "../api";
+import { lastPeriodDay } from "../period";
 import {
   formatWeight,
   GradeWeight,
@@ -30,7 +33,10 @@ import {
   weightValue,
 } from "./GradeWeight";
 
+const createScale = zAssessmentCreate.shape.scale.toJSONSchema();
+const editScale = zAssessmentDraftUpdate.shape.scale.toJSONSchema();
 const kinds = ["written", "oral", "practical", "project", "other"] as const;
+
 export function useAssessmentKind() {
   const { t } = useTranslation("grading");
   return (value: string) => {
@@ -39,6 +45,7 @@ export function useAssessmentKind() {
   };
 }
 
+// pro upravu hodnoceni, pro nahled pouzij GradeDetail.
 export function AssessmentForm({
   assessment,
   initial,
@@ -60,7 +67,7 @@ export function AssessmentForm({
     subject: assessment?.subject_id ?? initial?.subject ?? "",
     kind: assessment?.kind ?? "written",
     from: assessment?.period_from ?? initial?.period?.from ?? "",
-    to: assessment ? addDays(assessment.period_to, -1) : (initial?.period?.to ?? ""),
+    to: assessment ? lastPeriodDay(assessment) : (initial?.period?.to ?? ""),
     date: assessment?.graded_on ?? initial?.date ?? today(),
     weight: formatWeight(assessment?.weight ?? 1),
     custom:
@@ -88,11 +95,12 @@ export function AssessmentForm({
       ? assessment.scale_values
       : {}
     : standardValues;
+  const schema = (assessment ? zAssessmentDraftUpdate : zAssessmentCreate).shape;
+  const scaleBounds = assessment ? editScale : createScale;
   const validScale =
-    scale.length > 0 &&
-    scale.length <= 20 &&
+    schema.scale.safeParse(scale).success &&
     new Set(scale).size === scale.length &&
-    scale.every((value) => value.length <= 100);
+    scale.every((value) => zCreateGrade.shape.value.safeParse(value).success);
   const validPeriod =
     from &&
     to &&
@@ -101,10 +109,12 @@ export function AssessmentForm({
     (!year || (from >= String(year.starts_on) && to < String(year.ends_on)));
   return (
     <CommandForm
+      presentation="dialog"
       title={assessment ? t("edit") : t("sharedAssessment")}
       values={values}
       onClose={onClose}
       onSaved={(result) => onSaved(result as AssessmentRead)}
+      feedback="draft"
       submitLabel={t("saveAndReview")}
       disabled={
         !values.title.trim() ||
@@ -136,7 +146,7 @@ export function AssessmentForm({
         label={t("assessmentTitle")}
         value={values.title}
         required
-        maxLength={200}
+        maxLength={schema.title.maxLength ?? undefined}
         onChange={(event) => set({ ...values, title: event.target.value })}
       />
       {!assessment &&
@@ -162,7 +172,7 @@ export function AssessmentForm({
           />
         ))}
       {!assessment && !context.teacher && (
-        <div className="ui-form-grid">
+        <FormGrid>
           <RecordPicker
             label={t("group")}
             resource="teaching_groups"
@@ -177,9 +187,9 @@ export function AssessmentForm({
             multiple={false}
             onChange={(ids) => set({ ...values, subject: ids[0] ?? "" })}
           />
-        </div>
+        </FormGrid>
       )}
-      <div className="ui-form-grid">
+      <FormGrid>
         <Select
           label={t("assessmentKind")}
           value={values.kind}
@@ -195,8 +205,8 @@ export function AssessmentForm({
           )}
         </Select>
         <GradeWeight value={values.weight} onChange={(weight) => set({ ...values, weight })} />
-      </div>
-      <div className="ui-form-grid">
+      </FormGrid>
+      <FormGrid>
         <DatePicker
           label={t("gradedOn")}
           value={values.date}
@@ -208,7 +218,7 @@ export function AssessmentForm({
           value={{ from, to }}
           onChange={(period) => set({ ...values, ...period })}
         />
-      </div>
+      </FormGrid>
       {!!from && !!to && !validPeriod && <p role="alert">{t("dateOutsidePeriod")}</p>}
       <Checkbox
         label={t("customAssessmentScale")}
@@ -220,12 +230,18 @@ export function AssessmentForm({
           label={t("assessmentScale")}
           description={t("customScaleHint")}
           required
-          maxLength={2000}
           value={values.scale}
           onChange={(event) => set({ ...values, scale: event.target.value })}
         />
       )}
-      {!validScale && <p role="alert">{t("scaleDuplicate")}</p>}
+      {!validScale && (
+        <p role="alert">
+          {t("scaleDuplicate", {
+            min: scaleBounds.minItems ?? 0,
+            max: scaleBounds.maxItems ?? "∞",
+          })}
+        </p>
+      )}
       <p>{t(Object.keys(scaleValues).length ? "assessmentNumeric" : "noMappedMarks")}</p>
     </CommandForm>
   );

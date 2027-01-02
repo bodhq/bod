@@ -2,8 +2,10 @@ import type {
   ClassificationIntent,
   ClassificationRead,
   ClassificationScope,
+  ClassificationSummary,
 } from "@bod/api-client";
 
+import { zClassificationIntent } from "@bod/api-client/zod.gen";
 import {
   Button,
   CommandForm,
@@ -12,8 +14,10 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
+  NavigationButton,
   Select,
   Textarea,
   TextContent,
@@ -28,6 +32,7 @@ import { Evidence, ReviewIssues } from "./Review";
 
 type StudentScope = ClassificationScope & { student_id: string };
 
+// pro predchozi rozhodnuti, aktualni otevrene nalezy patri do ReviewIssues.
 export function DecisionHistory({
   scope,
   staff = false,
@@ -75,7 +80,7 @@ export function DecisionHistory({
       ) : (
         <>
           <DetailList
-            layout="columns"
+            layout="rows"
             items={[
               { key: "value", label: t("decisionValue"), value: <strong>{row.value}</strong> },
               {
@@ -104,9 +109,12 @@ export function DecisionHistory({
           />
           {staff && <Evidence data={row.evidence} />}
           {row.closure_id && onClosure && (
-            <Button variant="secondary" onClick={() => row.closure_id && onClosure(row.closure_id)}>
+            <NavigationButton
+              size="default"
+              onClick={() => row.closure_id && onClosure(row.closure_id)}
+            >
               {t("showClosure")}
-            </Button>
+            </NavigationButton>
           )}
         </>
       )}
@@ -118,6 +126,7 @@ export function DecisionEditor({
   scope,
   student,
   previous,
+  summary,
   closed,
   onClose,
   onSaved,
@@ -125,6 +134,7 @@ export function DecisionEditor({
   scope: StudentScope;
   student: string;
   previous?: ClassificationRead;
+  summary?: ClassificationSummary | null;
   closed: boolean;
   onClose: () => void;
   onSaved: (decision: ClassificationRead) => void;
@@ -163,6 +173,7 @@ export function DecisionEditor({
     can(result.closure_id ? "grading.classification.correct" : "grading.classification.decide");
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(correcting ? "correctDecision" : "makeDecision", { student })}
       values={fields}
@@ -178,34 +189,41 @@ export function DecisionEditor({
       }}
       onSaved={(data) => onSaved(data as ClassificationRead)}
     >
+      {summary && !result && <Evidence data={{ summary }} />}
       {previous && (
         <p>{t("previousDecision", { value: previous.value, version: previous.version })}</p>
       )}
-      <Input
-        label={t("decisionValue")}
-        required
-        maxLength={100}
-        value={fields.value}
-        onChange={(event) => update("value", event.target.value)}
-      />
+      <FormGrid>
+        <Input
+          label={t("decisionValue")}
+          required
+          maxLength={zClassificationIntent.shape.value.maxLength ?? undefined}
+          value={fields.value}
+          onChange={(event) => update("value", event.target.value)}
+        />
+        <Input
+          label={t("academic.reference")}
+          maxLength={
+            zClassificationIntent.shape.source_reference.unwrap().unwrap().maxLength ?? undefined
+          }
+          value={fields.source_reference}
+          onChange={(event) => update("source_reference", event.target.value)}
+        />
+      </FormGrid>
       <Textarea
         required
         label={t("decisionReason")}
-        maxLength={10000}
+        maxLength={zClassificationIntent.shape.justification.maxLength ?? undefined}
         value={fields.justification}
         onChange={(event) => update("justification", event.target.value)}
-      />
-      <Input
-        label={t("academic.reference")}
-        maxLength={1000}
-        value={fields.source_reference}
-        onChange={(event) => update("source_reference", event.target.value)}
       />
       {correcting && (
         <Textarea
           required
           label={t("decisionCorrection")}
-          maxLength={10000}
+          maxLength={
+            zClassificationIntent.shape.correction_reason.unwrap().unwrap().maxLength ?? undefined
+          }
           value={fields.correction_reason}
           onChange={(event) => update("correction_reason", event.target.value)}
         />

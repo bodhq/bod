@@ -7,11 +7,27 @@ from bod_core.domain.router import domain_router
 from bod_core.domain.service import require
 from bod_core.domain.workflows import audit, record_revision, service
 from bod_core.operations.service import execute, reject
-from fastapi import Query
+from fastapi import Depends, Query, Request
 from sqlalchemy import select
 
 from ..models import RegistryStudyEvent
-from ..study_events import StudyEventCreate, StudyEventRead, view
+from ..study_codes import check_codes
+from ..study_events import (
+    StudyEventCreate,
+    StudyEventRead,
+    checked_source,
+    timeline_conflict,
+    view,
+)
+from ..study_import import (
+    ConfirmImport,
+    ConfirmTransfer,
+    ImportPlan,
+    StudyImport,
+    StudyTransfer,
+    apply_import,
+    prepare,
+)
 
 router = domain_router("/registry/study-events", "registry study events")
 
@@ -47,17 +63,49 @@ def create_event(
                 )
                 if record_revision(previous) != payload.expected_corrected_revision:
                     reject("stale_revision", "Podklad opravy se změnil.")
-                require(
-                    not current.repo.rows(
-                        "registry_study_events",
-                        corrects_event_id=payload.corrects_event_id,
-                    ),
-                    "Událost již byla opravena; navazuj na poslední verzi.",
-                    reason="registry_study_already_corrected",
+                if current.repo.rows(
+                    "registry_study_events", corrects_event_id=payload.corrects_event_id
+                ):
+                    reject(
+                        "stale_revision",
+                        "Událost již byla opravena. Načtěte poslední verzi.",
+                    )
+            # The school write lock serializes this check with batch imports.
+            history = current.repo.rows(
+                "registry_study_events",
+                student_id=payload.student_id,
+                institution_id=payload.institution_id,
+            )
+            source = checked_source(payload, history)
+            codes = check_codes(payload, importing=False)
+            require(
+                all(status == "valid" for status in codes.values()),
+                "Chybějící nebo neznámý kód studijní události.",
+                reason="registry_study_code_invalid",
+                context={"codes": codes},
+            )
+            conflict = timeline_conflict(
+                history,
+                [(payload.event_type, payload.effective_on)],
+                payload.corrects_event_id,
+            )
+            if conflict:
+                reject(
+                    "registry_study_timeline_conflict",
+                    "Události na sebe v historii studia nenavazují.",
+                    events=[
+                        {"event_type": kind, "effective_on": day.isoformat()}
+                        for kind, day in sorted(conflict)
+                    ],
                 )
             entity = RegistryStudyEvent(
+                source_reference=source,
                 **payload.model_dump(
-                    exclude={"command_id", "expected_corrected_revision"}
+                    exclude={
+                        "command_id",
+                        "expected_corrected_revision",
+                        "source_reference",
+                    }
                 ),
                 recorded_by=fresh.user.id,
             )
@@ -112,3 +160,48 @@ def list_events(
         return [StudyEventRead.model_validate(view(dict(row))) for row in rows]
 
     return current.transaction(actor, "registry.manage", read)
+
+
+async def import_size(request: Request) -> None:
+    require(
+        len(await request.body()) <= 1_000_000,
+        "Import je příliš velký.",
+        reason="registry_study_import_size",
+    )
+
+
+@router.post(
+    "/import-preview", response_model=ImportPlan, dependencies=[Depends(import_size)]
+)
+def preview_import(
+    payload: StudyImport | StudyTransfer, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    current = service(
+        session, "registry_study_events", RegistryStudyEvent, "registry.manage"
+    )
+    return current.transaction(
+        actor, "registry.manage", lambda _: prepare(current, payload)
+    )
+
+
+@router.post("/import", response_model=ImportPlan, dependencies=[Depends(import_size)])
+def confirm_import(
+    payload: ConfirmImport | ConfirmTransfer,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = service(
+        session, "registry_study_events", RegistryStudyEvent, "registry.manage"
+    )
+
+    def action(fresh: AccessContext) -> dict[str, Any]:
+        return execute(
+            current.repo,
+            fresh,
+            payload,
+            "registry.study_import",
+            payload.student_id,
+            lambda: apply_import(current, fresh, payload),
+        )
+
+    return current.transaction(actor, "registry.manage", action)

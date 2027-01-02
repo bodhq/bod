@@ -1,18 +1,23 @@
 import type { PersonChoice, PersonRead, PersonRoleRead, RoleChanges } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
   CommandForm,
+  CreateButton,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
+  NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
+  usePageSeries,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -22,12 +27,14 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../limits";
 import { peopleQueries, usePeopleActions } from "../api";
 import { PersonCode } from "../components/PersonCode";
 import { PersonDetails } from "../components/PersonDetails";
 
 type Role = PersonRoleRead["roles"][number];
 const roles: Role[] = ["student", "teacher", "parent", "employee", "contact"];
+
 function name(person: PersonRead | PersonChoice) {
   return (
     [person.first_name, person.last_name].filter(Boolean).join(" ") ||
@@ -35,71 +42,81 @@ function name(person: PersonRead | PersonChoice) {
     person.record_code
   );
 }
-const selectionLimit = 500;
+
+const selectionLimit = limits.roleChanges;
+
 export function PeopleView() {
   const { t } = useTranslation("school");
   const can = usePermissions();
   const manage = can("school.manage");
   const canCreate = can("people.manage");
   const [term, search] = useState("");
-  const [offset, page] = useState(0);
+
   const [selected, select] = useState<PersonChoice[]>([]);
   const [editing, edit] = useQueryValue("person");
   const [single, open] = useState<PersonRead>();
   const [review, setReview] = useState(false);
-  const query = useQuery({ ...peopleQueries.list(term.trim(), offset), enabled: !editing });
+  const query = usePageSeries(
+    (offset) => ({ ...peopleQueries.list(term.trim(), offset), enabled: true }),
+    {
+      size: 30,
+      count: (p) => p.items.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) }),
+    },
+  );
   const ids = new Set(selected.map((row) => row.person_id));
   const visible = query.data?.items ?? [];
   const remaining = visible.filter((row) => !ids.has(row.person_id));
   const pageSelected = visible.length > 0 && remaining.length === 0;
-  if (editing)
-    return (
-      <>
-        <PersonDetails
-          key={editing}
-          id={editing}
-          onRoles={open}
-          close={() => edit("")}
-          saved={(personId) => {
-            edit(personId, {}, { replace: true });
-            select([]);
+  const personDialog = editing && (
+    <>
+      <PersonDetails
+        key={editing}
+        id={editing}
+        onRoles={open}
+        close={() => edit("")}
+        saved={(personId) => {
+          edit(personId, {}, { replace: true });
+          select([]);
+        }}
+      />
+      {manage && single && single.id === editing && (
+        <SchoolRoles key={`roles:${single.id}`} person={single} close={() => open(undefined)} />
+      )}
+    </>
+  );
+  const roleDialog = manage && review && (
+    <RoleBatch
+      rows={selected}
+      close={() => setReview(false)}
+      saved={() => {
+        select([]);
+        setReview(false);
+      }}
+    />
+  );
+  return (
+    <Panel stack>
+      <PanelHeader variant="page" title={t("people.title")} description={t("people.intro")} />
+      <PanelToolbar
+        align="end"
+        actions={
+          canCreate ? (
+            <CreateButton onClick={() => edit("new")}>{t("people.new")}</CreateButton>
+          ) : undefined
+        }
+      >
+        <Input
+          type="search"
+          maxLength={limits.peopleSearch}
+          label={t("people.search")}
+          value={term}
+          onChange={(event) => {
+            search(event.target.value);
           }}
         />
-        {manage && single && single.id === editing && (
-          <SchoolRoles key={single.id} person={single} close={() => open(undefined)} />
-        )}
-      </>
-    );
-  if (manage && review)
-    return (
-      <RoleBatch
-        rows={selected}
-        close={() => setReview(false)}
-        saved={() => {
-          select([]);
-          setReview(false);
-        }}
-      />
-    );
-  return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("people.title")}
-        description={t("people.intro")}
-        actions={
-          canCreate ? <Button onClick={() => edit("new")}>{t("people.new")}</Button> : undefined
-        }
-      />
-      <Input
-        type="search"
-        maxLength={100}
-        label={t("people.search")}
-        value={term}
-        onChange={(event) => {
-          search(event.target.value);
-          page(0);
-        }}
-      />
+      </PanelToolbar>
       {manage && (!!visible.length || !!selected.length) && (
         <div className="page-actions">
           {!!visible.length && (
@@ -163,19 +180,21 @@ export function PeopleView() {
                   )
                 }
                 actions={
-                  <Button size="sm" variant="secondary" onClick={() => edit(row.person_id)}>
+                  <NavigationButton size="default" onClick={() => edit(row.person_id)}>
                     {t("people.open")}
-                  </Button>
+                  </NavigationButton>
                 }
               >
                 <ValueGroup>
                   {roles
                     .filter((role) => row.school_roles.includes(role))
                     .map((role) => (
-                      <ValueText key={role}>{t(`people.${role}` as const)}</ValueText>
+                      <Badge kind="role" key={role}>
+                        {t(`people.${role}` as const)}
+                      </Badge>
                     ))}
                   {(!row.is_active || row.account_status) && (
-                    <ValueText>
+                    <Badge kind="status">
                       {t(
                         !row.is_active || row.account_status === "inactive"
                           ? "people.inactive"
@@ -185,7 +204,7 @@ export function PeopleView() {
                               ? "people.noAccount"
                               : "people.account",
                       )}
-                    </ValueText>
+                    </Badge>
                   )}
                   <PersonCode code={row.record_code} />
                 </ValueGroup>
@@ -194,14 +213,9 @@ export function PeopleView() {
           })}
         </ul>
       )}
-      <Pagination
-        count={query.data?.items.length ?? 0}
-        total={query.data?.total}
-        offset={offset}
-        pageSize={30}
-        pending={query.isFetching}
-        onChange={page}
-      />
+      <LoadMore {...query.continuation} />
+      {personDialog}
+      {roleDialog}
     </Panel>
   );
 }
@@ -312,7 +326,7 @@ function RoleBatch({
         value={role}
         onChange={choose}
       />
-      {query.isFetching ? (
+      {query.isLoading ? (
         <LoadingState layout="inline" />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />

@@ -1,0 +1,247 @@
+.communication-composer {
+  flex: none;
+  padding: var(--track-inset) var(--workspace-inset, var(--group-gap))
+    max(var(--context-inset), var(--bod-safe-bottom));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--track-inset);
+  max-height: max(64%, calc(var(--bod-layout-touch) + 2rem));
+}
+
+.communication-compose-extras {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--track-inset);
+}
+
+.communication-compose-extras:empty {
+  display: none;
+}
+
+.communication-compose-line {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: var(--bod-space-1);
+  align-items: flex-end;
+  padding: var(--menu-inset);
+  border-radius: var(--radius-menu);
+  border: var(--menu-edge) solid var(--theme-border-subtle);
+  background: var(--chat-received, var(--surface-elevated));
+  transition: border-color var(--bod-motion-fast);
+}
+
+.communication-compose-line:has(textarea:focus) {
+  border-color: var(--theme-border-hover);
+}
+
+.communication-compose-line:has(textarea:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.communication-compose-line > .communication-attach,
+.communication-compose-line > .communication-mention {
+  display: none;
+}
+
+@container thread (width >= 26rem) {
+  .communication-compose-line > .communication-attach {
+    display: inline-flex;
+  }
+}
+
+@container thread (width >= 36rem) {
+  .communication-compose-line > .communication-mention {
+    display: inline-flex;
+  }
+}
+
+.communication-compose-form {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.communication-compose-line > .ui-skeleton:first-child {
+  inline-size: var(--control-size);
+  align-self: center;
+}
+
+.communication-compose-line > .ui-skeleton:last-child {
+  flex: 1;
+  block-size: calc(var(--control-size) + 2 * (var(--menu-inset) + var(--menu-edge)));
+}
+
+.communication-compose-line > .ui-navigation-button[aria-expanded="true"] {
+  background: var(--selection-background);
+  color: var(--color-primary-accessible);
+}
+
+.communication-editor.ui-composer-field {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 0;
+  gap: var(--bod-space-1);
+}
+
+.communication-compose-extras .media-queue {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--control-gap);
+  max-block-size: none;
+  overflow: visible;
+}
+
+.communication-compose-extras .media-queue > li {
+  max-inline-size: none;
+  background: var(--chat-received, var(--surface-elevated));
+}
+
+.communication-compose-extras .media-local.ui-navigation-button[data-size="default"] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.communication-compose-extras .media-local img {
+  flex: none;
+  inline-size: calc(var(--control-size) + var(--bod-space-2));
+  block-size: calc(var(--control-size) + var(--bod-space-2));
+  border-radius: var(--radius-control);
+  object-fit: cover;
+}
+
+.communication-limit {
+  font-size: var(--bod-type-caption);
+  color: var(--color-text-secondary);
+  align-self: center;
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  order: -1;
+  flex-basis: 100%;
+  padding-inline: var(--bod-space-2);
+}
+
+.communication-editor:has(.communication-limit) {
+  flex-wrap: wrap;
+}
+
+.communication-reply-draft > :first-child:not(svg) {
+  flex: 1;
+  min-inline-size: 0;
+  justify-content: flex-start;
+}
+
+.communication-suggestions {
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--menu-inset);
+  padding: var(--menu-inset);
+  overflow: auto;
+  position: absolute;
+  bottom: 100%;
+  inset-inline: var(--group-gap);
+  z-index: 2;
+  background: var(--theme-surface-100);
+  border: var(--menu-edge) solid var(--theme-border-subtle);
+  border-radius: var(--radius-menu);
+  overscroll-behavior: contain;
+  max-height: min(28dvh, 12rem);
+}
+
+.communication-reply-draft,
+.communication-composer-error {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--bod-space-2);
+  padding-inline-start: var(--bod-space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-small);
+}
+
+.communication-reply-context > span,
+.communication-reply-draft > span {
+  flex: 1;
+}
+
+.communication-reply-draft {
+  min-block-size: var(--bod-layout-touch);
+  background: var(--chat-received, var(--surface-elevated));
+  border-radius: var(--radius-track);
+  padding: var(--track-inset);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"])
+    :is(
+      .communication-compose-extras .media-queue > li,
+      .communication-reply-draft,
+      .communication-suggestions
+    ) {
+    transition:
+      opacity var(--bod-motion-control),
+      translate var(--bod-motion-control) var(--bod-easing-enter);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 var(--bod-space-2);
+    }
+  }
+
+  :root:not([data-reduce-motion="true"])
+    .communication-compose-line
+    > .ui-navigation-button:first-child
+    svg {
+    transition: rotate var(--bod-motion-control) var(--bod-easing-settle);
+  }
+
+  :root:not([data-reduce-motion="true"])
+    .communication-compose-line
+    > .ui-navigation-button:first-child[aria-expanded="true"]
+    svg {
+    rotate: 45deg;
+  }
+}
+
+.communication-pending {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--bod-space-1);
+  margin: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2)
+    calc(var(--bod-layout-touch) + var(--bod-space-4));
+  overflow-wrap: anywhere;
+}
+
+.communication-pending[data-chat="true"] {
+  margin: 0 var(--message-inset) var(--bod-space-1);
+  padding-block-start: var(--bod-space-3);
+  justify-items: end;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.communication-pending[data-chat="true"] > .ui-message-bubble {
+  max-inline-size: min(
+    var(--message-measure),
+    100% -
+    var(--bod-layout-inline-action) -
+    var(--bod-space-2)
+  );
+}
+
+.communication-delivery {
+  align-items: center;
+}
+
+.communication-pending[data-chat="true"] > .communication-delivery {
+  padding-inline: var(--bod-space-2);
+}

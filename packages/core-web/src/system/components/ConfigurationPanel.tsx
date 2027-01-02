@@ -1,38 +1,61 @@
 import type { ConfigurationRead } from "@bod/api-client";
+import type { ReactNode } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { LanguageChoice } from "../../i18n/components/LanguageChoice";
 import { useTranslation } from "../../i18n/runtime";
 import { CommandForm } from "../../records/components/CommandForm";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
-import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { Skeleton } from "../../ui/feedback/Skeleton";
+import { FormActions } from "../../ui/forms/FormActions";
 import { Select } from "../../ui/forms/Select";
-import { Panel } from "../../ui/layout/Panel";
+import { Section } from "../../ui/layout/Page";
+import { SettingRow, SettingsList } from "../../ui/layout/Settings";
 import { systemQueries, useSystemActions } from "../api";
 
 export function ConfigurationPanel() {
   const query = useQuery(systemQueries.configuration());
   const [saved, setSaved] = useState<ConfigurationRead | null>(null);
-  if (query.isPending)
-    return (
-      <Panel>
-        <LoadingState />
-      </Panel>
-    );
-  if (query.error)
-    return (
-      <Panel>
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      </Panel>
-    );
+  const { t } = useTranslation();
   return (
-    <ConfigurationForm
-      key={saved?.revision ?? "initial"}
-      configuration={saved ?? query.data}
-      onSaved={setSaved}
-    />
+    <Section title={t("system.configuration")} description={t("system.configurationHint")}>
+      {query.isPending ? (
+        <LoadingState
+          placeholder={
+            <div className="ui-stack">
+              <ConfigurationFields
+                language={<Skeleton variant="control" />}
+                timezone={<Skeleton variant="control" />}
+              />
+              <FormActions busy onCancel={() => undefined} />
+            </div>
+          }
+        />
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : (
+        <ConfigurationForm
+          key={saved?.revision ?? "initial"}
+          configuration={saved ?? query.data}
+          onSaved={setSaved}
+        />
+      )}
+    </Section>
+  );
+}
+
+function ConfigurationFields({ language, timezone }: { language: ReactNode; timezone: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <SettingsList>
+      <SettingRow title={t("system.locale")}>{language}</SettingRow>
+      <SettingRow title={t("system.timezone")} description={t("system.timezoneHint")}>
+        {timezone}
+      </SettingRow>
+    </SettingsList>
   );
 }
 
@@ -55,6 +78,7 @@ function ConfigurationForm({
     values.locale !== configuration.locale || values.timezone !== configuration.timezone;
   return (
     <CommandForm
+      presentation="inline"
       recoverable
       title={t("system.configuration")}
       values={values}
@@ -65,29 +89,33 @@ function ConfigurationForm({
       }
       onSaved={(result) => onSaved(result as ConfigurationRead)}
     >
-      <p>{t("system.configurationHint")}</p>
-      <ChoiceGroup
-        label={t("system.locale")}
-        value={values.locale}
-        onChange={(locale) => set({ ...values, locale })}
-        options={[
-          { value: "cs", label: t("system.czech") },
-          { value: "en", label: t("system.english") },
-        ]}
+      <ConfigurationFields
+        language={
+          <LanguageChoice
+            aria-label={t("system.locale")}
+            value={values.locale}
+            onChange={(locale) => set({ ...values, locale })}
+          />
+        }
+        timezone={
+          <Select
+            searchable
+            aria-label={t("system.timezone")}
+            value={values.timezone}
+            onValueChange={(timezone) => set({ ...values, timezone })}
+          >
+            {zones.map((zone) => (
+              <option
+                data-category={zone.includes("/") ? zone.split("/")[0] : undefined}
+                key={zone}
+                value={zone}
+              >
+                {zone}
+              </option>
+            ))}
+          </Select>
+        }
       />
-      <Select
-        searchable
-        label={t("system.timezone")}
-        value={values.timezone}
-        onValueChange={(timezone) => set({ ...values, timezone })}
-      >
-        {zones.map((zone) => (
-          <option key={zone} value={zone}>
-            {zone}
-          </option>
-        ))}
-      </Select>
-      <p>{t("system.timezoneHint")}</p>
     </CommandForm>
   );
 }

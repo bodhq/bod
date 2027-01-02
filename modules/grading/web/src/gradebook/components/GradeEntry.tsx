@@ -1,6 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 import type { GradePeriod } from "../../teaching/hooks/useTeachingBook";
 
+import { zCreateGrade } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Button,
@@ -11,10 +12,11 @@ import {
   ErrorState,
   Input,
   useDiscardChanges,
+  useFormState,
   useTranslation,
   useUnsavedChanges,
 } from "@bod/core";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   GradeWeight,
@@ -25,6 +27,7 @@ import {
 import { BlockedGrade } from "../../policies/components/GradeExceptions";
 import { useGradeActions } from "../api";
 
+// pro zadani hodnoceni, pro cteni pouzij GradeDetail.
 export function GradeEntry({
   group,
   subject,
@@ -73,6 +76,7 @@ export function GradeEntry({
       ?.focus({ preventScroll: true });
     form.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, []);
+  useFormState(useId(), dirty && !actions.isSuccess, actions.isPending);
   useUnsavedChanges(dirty && !actions.isSuccess);
   const cancel = useDiscardChanges(dirty, actions.isPending, onClose);
   const outside = !!period.from && !!period.to && (date < period.from || date > period.to);
@@ -138,6 +142,7 @@ export function GradeEntry({
           </small>
         </div>
         <ChoiceGroup
+          layout="icons"
           label={t("singleMark")}
           showLabel
           optionContext={name}
@@ -156,13 +161,14 @@ export function GradeEntry({
           value={period}
           disabled={actions.isPending}
           onChange={setPeriod}
+          reserveErrors={[t("dateOutsidePeriod")]}
           error={outside ? t("dateOutsidePeriod") : undefined}
         />
         <Input
           label={t("comment")}
           value={comment}
           disabled={actions.isPending}
-          maxLength={10000}
+          maxLength={zCreateGrade.shape.comment.unwrap().unwrap().maxLength ?? undefined}
           onChange={(e) => setComment(e.target.value)}
         />
       </div>

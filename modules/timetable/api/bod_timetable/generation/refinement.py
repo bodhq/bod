@@ -20,6 +20,58 @@ EMPTY = -1
 CONTINUATION = -2
 
 
+def _compact_days(
+    state: Construction, entries: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Remove shared empty slots before refining individual groups.
+
+    Move whole columns together so parallel classes, split groups, consecutive
+    blocks and room sequences stay aligned. The solver validates the full result.
+    """
+    if (
+        state.builder.fixed
+        or state.lunch_rules
+        or any(
+            code in {"teacher_time", "teaching_time"}
+            for code, _, _ in state.preferences
+        )
+        or not any(
+            code in {"minimize_gaps", "avoid_late_ends"} for code, _, _ in state.rules
+        )
+    ):
+        return entries
+    slots = [slot["id"] for slot in state.builder.slots]
+    order = {slot: i for i, slot in enumerate(slots)}
+    occupied: dict[tuple[UUID, int], set[UUID]] = defaultdict(set)
+    blocked = {
+        (week, day) for (week, day, _), mask in state.unavailable.items() if mask
+    }
+    for row in entries:
+        if row["time_slot_id"] not in order:
+            return entries
+        occupied[row["cycle_week_id"], row["day_of_week"]].add(row["time_slot_id"])
+    shifts: dict[tuple[UUID, int, UUID], UUID] = {}
+    for (week, day), used in occupied.items():
+        state.builder.checkpoint()
+        if (week, day) in blocked:
+            continue
+        for index, slot in enumerate(sorted(used, key=order.__getitem__)):
+            if slot != slots[index]:
+                shifts[week, day, slot] = slots[index]
+    if not shifts:
+        return entries
+    return [
+        row
+        | {
+            "time_slot_id": shifts.get(
+                (row["cycle_week_id"], row["day_of_week"], row["time_slot_id"]),
+                row["time_slot_id"],
+            )
+        }
+        for row in entries
+    ]
+
+
 def _placements(
     state: Construction, entries: list[dict[str, Any]]
 ) -> dict[int, Placement] | None:
@@ -238,7 +290,12 @@ def _day_cost(
     week = blocks[0].week
     days = blocks[0].periods[0].weekdays
     repeats = {d: len(builder.dates[week, d]) for d in days}
+    # po odebrani presouvanych hodin zustavaji v masce delene hodiny
+    # a jine vyuky. stejne dny zaku vyhodnotime jen jednou.
+    cohorts: dict[int, Counter[int]] = {}
     student: Resource = ("student", min(students))
+    for day in days:
+        cohorts[day] = Counter(state.busy[week, day, ("student", s)] for s in students)
     sizes = [block.length for block in blocks]
     subjects = [
         [(p.assignment["group_id"], p.assignment["subject_id"]) for p in b.periods]
@@ -317,10 +374,13 @@ def _day_cost(
             for subject, limit in zip(subjects[i], limits[i], strict=True):
                 counts[subject] = counts.get(subject, 0) + 1
                 longest[subject] = max(longest.get(subject, 0), limit)
-        own = personal(student, day, mask)
-        if own is None:
-            return None
-        total += len(students) * own
+        for occupied, count in cohorts[day].items():
+            if occupied & mask:
+                return None
+            own = personal(student, day, occupied | mask)
+            if own is None:
+                return None
+            total += count * own
         for teacher, added in teacher_masks.items():
             before = state.busy[week, day, teacher]
             after = personal(teacher, day, before | added)
@@ -355,9 +415,13 @@ def _class_week(
     sizes = [block.length for block in blocks]
     for block, choice in zip(blocks, original, strict=True):
         state.mark(block, choice, remove=True)
-        for resource in block.lunches:
-            if resource[0] == "lunch":
-                state.busy[week, choice.day, resource] = 0
+    # spolecny obed musi respektovat i zbyle hodiny jinych skupin
+    for resource, _ in state.student_lunches[min(students)]:
+        for day in days:
+            busy = 0
+            for member in state.lunch_members[resource]:
+                busy |= state.busy[week, day, ("student", member)]
+            state.busy[week, day, resource] = busy
 
     cost = _day_cost(state, blocks, students, teachers)
 
@@ -397,7 +461,19 @@ def _class_week(
         for slot, i in enumerate(row):
             if i < 0:
                 continue
-            rooms = state.rooms(blocks[i], day, slot)
+            # Keep the original room assignment when possible. Removing an
+            # entire group temporarily also removes its room-use statistics.
+            rooms: dict[tuple[UUID, int], UUID | None] | None = original[i].rooms
+            if any(
+                room is None
+                or (
+                    state.busy[week, day, ("room", room)]
+                    | state.unavailable[week, day, ("room", room)]
+                )
+                & (1 << (slot + offset))
+                for (_, offset), room in original[i].rooms.items()
+            ):
+                rooms = state.rooms(blocks[i], day, slot)
             if rooms and None not in rooms.values():
                 selected[i] = Placement(day, slot, rooms)
     changed = False
@@ -418,7 +494,7 @@ def refine(
         return None
     if not state.preferences:
         return None
-    placed = _placements(state, entries)
+    placed = _placements(state, _compact_days(state, entries))
     if not placed:
         return None
 
@@ -429,13 +505,11 @@ def refine(
     }
 
     # cas lze menit po tridach jen tam, kde se kazdy zak ucastni celeho bloku
-    # a nesdili se s jinym rozvrhem. ostatni skupiny zustanou v plnem modelu
+    # a slozeni skupiny se behem cyklu nemeni
     groups: dict[tuple[UUID, frozenset[UUID]], list[Block]] = defaultdict(list)
-    uses: Counter[tuple[UUID, Resource]] = Counter()
     for block in state.blocks:
         roster = frozenset(r[1] for r in block.resources if r[0] == "student")
         groups[block.week, roster].append(block)
-        uses.update((block.week, r) for r in block.resources | block.lunches)
     eligible = []
     for (week, students), blocks in groups.items():
         builder.checkpoint()
@@ -447,16 +521,7 @@ def refine(
             for p in block.periods
         ):
             continue
-        if not students or any(
-            uses[week, ("student", s)] != len(blocks) for s in students
-        ):
-            continue
-        if any(
-            uses[week, r] != len(blocks)
-            for block in blocks
-            for r in block.lunches
-            if r[0] == "lunch"
-        ):
+        if not students:
             continue
         if any(
             builder.stable_students[p.assignment["id"], week]

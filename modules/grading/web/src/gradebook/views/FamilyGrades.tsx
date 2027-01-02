@@ -1,27 +1,32 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
-  addDays,
-  Button,
+  BackButton,
   ChoiceGroup,
+  ClearFiltersButton,
   DateRangePicker,
   DateText,
+  DetailPopover,
   dateLabel,
   EmptyState,
   ErrorState,
   LoadingState,
   MasterDetail,
+  NavigationButton,
+  PaneItem,
   Panel,
   PanelHeader,
   personIdFor,
-  SelectionButton,
+  SelectionList,
+  Skeleton,
+  Tooltip,
   useAuthUser,
   useQueryValue,
   useReferenceNames,
   useTranslation,
 } from "@bod/core";
-import { ChildPicker, useChildren } from "@bod/school";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChildPicker, resolveChild, useChildren } from "@bod/school";
+import { ChevronRight } from "lucide-react";
 
 import { useGradeAverage } from "../../assessments/components/GradeAverage";
 import {
@@ -29,6 +34,9 @@ import {
   isStandardScale,
   useGradeLabel,
 } from "../../assessments/components/GradeWeight";
+import { lastPeriodDay } from "../../assessments/period";
+import { GradePreview } from "../../gradebook/components/GradePreview";
+import { AverageBreakdown } from "../components/AverageBreakdown";
 
 type Report = { id: string; name: string; period: string; latest: GradeRead; marks: GradeRead[] };
 
@@ -80,7 +88,15 @@ function GradeSeries({ marks }: { marks: GradeRead[] }) {
   );
 }
 
-function SubjectResults({ report, back }: { report: Report; back: () => void }) {
+function SubjectResults({
+  report,
+  back,
+  records,
+}: {
+  report: Report;
+  back: () => void;
+  records: GradeRead[];
+}) {
   const { t, i18n } = useTranslation("grading");
   const [, select] = useQueryValue("grade");
   const label = useGradeLabel();
@@ -91,15 +107,12 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
   const excluded = (g: GradeRead) => published && average.isSuccess && !counted.has(g.id);
   return (
     <Panel>
-      <div className="grading-return">
-        <Button variant="secondary" onClick={back}>
-          <ChevronLeft aria-hidden="true" />
-          {t("allSubjects")}
-        </Button>
+      <div className="ui-master-detail-compact">
+        <BackButton label={t("allSubjects")} data-pane-focus onClick={back} />
       </div>
       <PanelHeader title={report.name} description={report.period} />
       {published && (
-        <div className="grading-overview">
+        <Panel surface="card" className="grading-overview">
           <div className="grading-summary">
             <span>{t("weightedAverage")}</span>
             {average.isPending ? (
@@ -118,20 +131,41 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
                 <small>{t("periodTotal", { count: average.data.contributions.length })}</small>
               </>
             )}
+            {average.isSuccess && (
+              <DetailPopover
+                title={t("weightedAverage")}
+                trigger={(props) => (
+                  <NavigationButton {...props} size="default">
+                    {t("averageDetail")}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </NavigationButton>
+                )}
+              >
+                <AverageBreakdown grade={first} records={records} />
+              </DetailPopover>
+            )}
+          </div>
+          <div className="grading-summary">
+            <span>{t("lastGrade")}</span>
+            <strong>{first.value}</strong>
+            <small>
+              <DateText value={first.graded_on} />
+            </small>
           </div>
           {average.isSuccess && (
             <GradeSeries marks={report.marks.filter((g) => counted.has(g.id))} />
           )}
-        </div>
+        </Panel>
       )}
+      <PanelHeader title={t("gradeHistory")} />
       <div className="grading-results">
         {report.marks.map((g) => (
-          <SelectionButton
+          <GradePreview
             variant="row"
-            selected={false}
+            grade={g}
             key={g.id}
             contentClassName="grading-result"
-            onClick={() => select(g.id)}
+            onOpen={() => select(g.id, { subject: g.subject_id, term: report.id })}
           >
             <span className="grading-result-value">{g.value}</span>
             <span className="grading-copy">
@@ -143,7 +177,13 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
                   <span>{label(g.value, g.scale_values?.[g.value])}</span>
                 )}
                 {excluded(g) && g.scale_values?.[g.value] != null && (
-                  <span>{t("outsideAverage")}</span>
+                  <span>
+                    {t(
+                      average.data?.exclusions?.[g.id] === "replaced"
+                        ? "replacedMark"
+                        : "outsideAverage",
+                    )}
+                  </span>
                 )}
                 {!published && t("withdrawn")}
               </small>
@@ -154,17 +194,23 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
               unmapped={excluded(g) || !published || g.scale_values?.[g.value] == null}
             />
             <ChevronRight size={16} aria-hidden="true" />
-          </SelectionButton>
+          </GradePreview>
         ))}
       </div>
     </Panel>
   );
 }
 
-export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
+export function FamilyGrades({
+  grades,
+  pending = false,
+}: {
+  grades: GradeRead[];
+  pending?: boolean;
+}) {
   const { t } = useTranslation("grading");
   const user = useAuthUser();
-  const { parent, children } = useChildren();
+  const { parent, children, available } = useChildren();
   const [student, setStudent] = useQueryValue("student");
   const [subject, setSubject] = useQueryValue("subject");
   const [term] = useQueryValue("term");
@@ -172,10 +218,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
   const [from, setFrom] = useQueryValue("from");
   const [to] = useQueryValue("to");
   const names = useReferenceNames(["subjects"]);
-  const activeStudent = parent
-    ? (children.data?.find((child) => child.student_id === student) ?? children.data?.[0])
-        ?.student_id
-    : personIdFor(user);
+  const activeStudent = parent ? resolveChild(available, student)?.student_id : personIdFor(user);
   const status = view === "withdrawn" ? "withdrawn" : "published";
   const reports = new Map<string, Report>();
   for (const g of grades) {
@@ -190,7 +233,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
     const report = reports.get(id) ?? {
       id,
       name: g.subject_name ?? names.subjects?.[g.subject_id] ?? t("unknownSubject"),
-      period: [dateLabel(g.period_from), dateLabel(addDays(g.period_to, -1))].join(" – "),
+      period: [dateLabel(g.period_from), dateLabel(lastPeriodDay(g))].join(" – "),
       latest: g,
       marks: [] as GradeRead[],
     };
@@ -205,57 +248,63 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
   const reset = { subject: "", term: "" };
   const navigation = (
     <Panel>
-      <PanelHeader title={parent ? t("pageTitle") : t("myGrades")} />
-      {parent && (
-        <ChildPicker
-          value={activeStudent ?? ""}
-          onChange={(id) => setStudent(id, reset)}
-          query={children}
+      <PanelHeader
+        variant="page"
+        title={parent ? t("pageTitle") : t("myGrades")}
+        description={t("myGradesHint")}
+      />
+      <div className="ui-pane-filters">
+        {parent && (
+          <ChildPicker
+            value={activeStudent ?? student}
+            onChange={(id) => setStudent(id, reset)}
+            query={children}
+          />
+        )}
+        <DateRangePicker
+          label={t("dateFilter")}
+          value={{ from, to }}
+          onChange={(range) => setFrom(range.from, { to: range.to, ...reset })}
         />
-      )}
-      <ChoiceGroup
-        label={t("status")}
-        value={status}
-        variant="filter"
-        layout="wrap"
-        onChange={(next) => setView(next, reset)}
-        options={[
-          { value: "published", label: t("currentGrades") },
-          { value: "withdrawn", label: t("withdrawnGrades") },
-        ]}
-      />
-      <DateRangePicker
-        label={t("dateFilter")}
-        value={{ from, to }}
-        onChange={(range) => setFrom(range.from, { to: range.to, ...reset })}
-      />
-      {(from || to) && (
-        <Button size="sm" variant="secondary" onClick={() => setFrom("", { to: "", ...reset })}>
-          {t("clearPeriod")}
-        </Button>
-      )}
-      <div className="grading-subjects">
-        {rows.map((row) => (
-          <SelectionButton
-            variant="row"
-            key={row.id}
-            contentClassName="grading-subject"
-            selected={report === row}
-            onClick={() => setSubject(row.latest.subject_id, { term: row.id })}
-          >
-            <span className="grading-copy">
-              <strong>{row.name}</strong>
-              <small>{row.period}</small>
-            </span>
-            <strong title={t("lastGrade")}>
-              <span className="sr-only">{t("lastGrade")} </span>
-              {row.latest.value}
-            </strong>
-            <ChevronRight size={16} aria-hidden="true" />
-          </SelectionButton>
-        ))}
+        <ChoiceGroup
+          label={t("status")}
+          value={status}
+          variant="filter"
+          layout="grid"
+          onChange={(next) => setView(next, reset)}
+          options={[
+            { value: "published", label: t("currentGrades") },
+            { value: "withdrawn", label: t("withdrawnGrades") },
+          ]}
+        />
       </div>
-      {!report && activeStudent && (
+      {(from || to) && (
+        <ClearFiltersButton onClick={() => setFrom("", { to: "", ...reset })}>
+          {t("clearPeriod")}
+        </ClearFiltersButton>
+      )}
+      <SelectionList aria-label={t("allSubjects")}>
+        {rows.map((row) => (
+          <PaneItem
+            key={row.id}
+            title={row.name}
+            selected={report === row}
+            onSelect={() => setSubject(row.latest.subject_id, { term: row.id })}
+            trailing={
+              <Tooltip label={t("lastGrade")}>
+                <strong className="grading-result-value">
+                  <span className="sr-only">{t("lastGrade")} </span>
+                  {row.latest.value}
+                </strong>
+              </Tooltip>
+            }
+          >
+            <span>{row.period}</span>
+          </PaneItem>
+        ))}
+      </SelectionList>
+      {pending && <LoadingState layout="list" />}
+      {!pending && !report && activeStudent && (
         <EmptyState
           title={t("empty")}
           description={
@@ -265,10 +314,19 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
       )}
     </Panel>
   );
-  if (!report) return navigation;
+  if (pending || !report)
+    return (
+      <MasterDetail active={pending && !!subject} navigation={navigation}>
+        {pending ? (
+          <div aria-hidden="true">
+            <Skeleton grouped variant="block" />
+          </div>
+        ) : null}
+      </MasterDetail>
+    );
   return (
-    <MasterDetail active={!!active} navigation={navigation}>
-      <SubjectResults report={report} back={() => setSubject("", { term: "" })} />
+    <MasterDetail active={!!active} detailKey={report.id} navigation={navigation}>
+      <SubjectResults records={grades} report={report} back={() => setSubject("", { term: "" })} />
     </MasterDetail>
   );
 }

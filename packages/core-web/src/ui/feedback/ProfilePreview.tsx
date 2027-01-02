@@ -7,6 +7,7 @@ function userHandle(username: string) {
   return `@${username.replace(/^@/, "")}`;
 }
 
+// pro rychly nahled osoby, pro samostatne zobrazeni pouzij ProfileCard.
 export function ProfilePreview({
   avatarOnly = false,
   username,
@@ -46,6 +47,7 @@ export function ProfilePreview({
   );
 }
 
+// pro souhrn profilu, v kratkem seznamu staci Avatar a jmeno.
 export function ProfileCard({
   name,
   username,

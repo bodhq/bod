@@ -1,21 +1,22 @@
 import type { CorrectionRead, FieldRead, IdentityValueWritable } from "@bod/api-client";
 import type { Field } from "../api";
 
-import { ChoiceGroup, DateText, Input, useTranslation } from "@bod/core";
+import { Badge, ChoiceGroup, DateText, Input, Stack, useTranslation } from "@bod/core";
 
-import {
-  PersonalIdField,
-  validPersonalId,
-} from "../../administration/collections/components/PersonalIdField";
+import { schoolLimits as limits } from "../../limits";
+import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 
 export function emptyValue(field: Field): IdentityValueWritable {
   return { kind: field === "legal_name" ? "legal_name" : "assigned", value: "" };
 }
+
 export function complete(value: IdentityValueWritable) {
   if (value.kind === "unassigned") return true;
   const input = value.value?.trim() ?? "";
   return value.kind === "legal_name" ? /^[^\d\p{Cc}]{1,300}$/u.test(input) : validPersonalId(input);
 }
+
+// pro upravu jednoho udaje podle typu, pro citlive hodnoty respektuj opravneni.
 export function ValueEditor({
   field,
   value,
@@ -30,7 +31,7 @@ export function ValueEditor({
     return (
       <Input
         autoComplete="off"
-        maxLength={300}
+        maxLength={limits.legalName}
         required
         label={t("correction.legal_name")}
         value={value.value ?? ""}
@@ -60,10 +61,11 @@ export function ValueEditor({
   );
 }
 
+// pro strucne shrnuti jednoho zaznamu, pro upravu pouzij formular.
 export function RecordSummary({ record }: { record: FieldRead }) {
   const { t } = useTranslation("school");
   return (
-    <div className="ui-stack">
+    <Stack>
       <strong>
         {!record.can_check
           ? t("correction.restricted")
@@ -93,15 +95,17 @@ export function RecordSummary({ record }: { record: FieldRead }) {
           {t("correction.until")} <DateText value={record.valid_until} />
         </p>
       )}
-    </div>
+    </Stack>
   );
 }
+
+// pro shrnuti zadosti, hodnoty puvodniho zaznamu zobraz oddelene.
 export function RequestSummary({ item }: { item: CorrectionRead }) {
   const { t } = useTranslation("school");
   return (
     <>
       <p>
-        {t(`correction.status.${item.status}`)}
+        <Badge kind="status">{t(`correction.status.${item.status}`)}</Badge>
         {item.reason && item.reason !== item.status && (
           <span> {t(`correction.reason.${item.reason}`)}</span>
         )}
@@ -117,9 +121,12 @@ export function RequestSummary({ item }: { item: CorrectionRead }) {
     </>
   );
 }
+
 export function isOpen(item: CorrectionRead) {
   return item.status === "submitted" || item.status === "needs_information";
 }
+
+// pri selhani prikazu, zachovej rozepsana data k oprave.
 export function CommandError({ error }: { error: unknown }) {
   const { t } = useTranslation("school");
   if (!error) return null;
@@ -131,12 +138,8 @@ export function CommandError({ error }: { error: unknown }) {
       ? "contact"
       : reason === "identity_interval_invalid"
         ? "interval"
-        : reason === "identity_report_conflict"
-          ? "report_conflict"
-          : reason === "stale_revision" ||
-              reason === "identity_request_closed" ||
-              reason === "identity_draft_unavailable"
-            ? "refresh"
-            : "failed";
+        : reason === "stale_revision" || reason === "identity_request_closed"
+          ? "refresh"
+          : "failed";
   return <p role="alert">{t(`correction.${message}`)}</p>;
 }

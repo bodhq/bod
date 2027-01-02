@@ -8,6 +8,8 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -33,7 +35,7 @@ export function ChannelPermissions({
     queryFn: ({ signal }) => teamApi.permissions(channel.team_id, channel.id, signal),
     enabled: !!channel.can_manage,
   });
-  const members = useTeamMembers(channel.team_id);
+  const members = useTeamMembers(channel.team_id, !!channel.can_manage);
   if (!channel.can_manage) return null;
   if (permissions.isError || members.isError)
     return (
@@ -147,25 +149,26 @@ function AccessEditor({
   return (
     <Panel surface="plain" padded={false} className="ui-stack">
       <PanelHeader
+        variant="page"
         title={[teamName, channel.name].join(" / ")}
-        actions={
-          audience.length > 0 && (
-            <>
-              {audience.some((row) => row.can_write) && (
-                <Button variant="secondary" disabled={busy} onClick={() => preset("read")}>
-                  {t("teamAnnounceOnly")}
-                </Button>
-              )}
-              {audience.some((row) => !row.can_write) && (
-                <Button variant="secondary" disabled={busy} onClick={() => preset("write")}>
-                  {t("teamDiscussion")}
-                </Button>
-              )}
-            </>
-          )
-        }
         description={[channel.description, t("teamOwnerFixed")].filter(Boolean).join(" ")}
       />
+      <PanelToolbar>
+        {audience.length > 0 && (
+          <>
+            {audience.some((row) => row.can_write) && (
+              <Button variant="secondary" disabled={busy} onClick={() => preset("read")}>
+                {t("teamAnnounceOnly")}
+              </Button>
+            )}
+            {audience.some((row) => !row.can_write) && (
+              <Button variant="secondary" disabled={busy} onClick={() => preset("write")}>
+                {t("teamDiscussion")}
+              </Button>
+            )}
+          </>
+        )}
+      </PanelToolbar>
       {audience.length > 0 && people.length !== audience.length && (
         <small className="communication-note">{t("teamPresetHint")}</small>
       )}
@@ -231,7 +234,7 @@ function AccessEditor({
                   ]}
                 />
               ))}
-            <div className="ui-stack" data-compact="true">
+            <Stack spacing="compact">
               <strong aria-live="polite">
                 {!targets.length
                   ? t("teamPickMembers")
@@ -269,7 +272,7 @@ function AccessEditor({
                   {changes.length ? t("teamApply", { count: changes.length }) : t("teamSubmit")}
                 </Button>
               </div>
-            </div>
+            </Stack>
           </div>
         </div>
       )}

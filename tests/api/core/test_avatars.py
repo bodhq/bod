@@ -24,7 +24,11 @@ from server.main import app
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
-from tests.api.factories.accounts import complete_password, issue, sign_in
+from tests.api.factories.accounts import (
+    issue,
+    role_revision,
+    sign_in,
+)
 from tests.api.support.http import HEADERS
 
 
@@ -202,7 +206,6 @@ def test_only_owner_or_users_manager_can_access_avatar(admin):
     )
     with TestClient(app, headers=HEADERS) as client:
         sign_in(client, student)
-        complete_password(client, student)
         assert client.get(url).status_code == 403
         assert (
             client.put(
@@ -232,7 +235,9 @@ def test_only_owner_or_users_manager_can_access_avatar(admin):
 
 
 def test_avatar_requires_password_change_and_active_permission(admin):
-    student = issue(admin)
+    from tests.api.factories.accounts import complete_password, reset
+
+    student = reset(admin, issue(admin))
     with TestClient(app, headers=HEADERS) as client:
         sign_in(client, student)
         assert (
@@ -256,6 +261,7 @@ def test_avatar_requires_password_change_and_active_permission(admin):
             admin.put(
                 "/api/v1/admin/roles/student",
                 json={
+                    "expected_revision": role_revision(admin, "student"),
                     "name": "Žák",
                     "permission_codes": ["profile.self.read"],
                 },

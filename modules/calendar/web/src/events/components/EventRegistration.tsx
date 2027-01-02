@@ -2,6 +2,7 @@ import type { EventRead, RegistrationParticipant, SettingsRead } from "@bod/api-
 
 import {
   AsyncList,
+  Badge,
   Button,
   CommandForm,
   DetailList,
@@ -9,9 +10,10 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   useAuthUser,
@@ -47,24 +49,20 @@ function RegistrationManagement({ event }: { event: EventRead }) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<RegistrationParticipant | null>(null);
   const future = Date.parse(event.starts_at) > Date.now() && event.status !== "cancelled";
-  if (editing && query.isSuccess)
-    return (
-      <RegistrationSettings event={event} settings={query.data} onClose={() => setEditing(false)} />
-    );
+  const overlay = editing && query.isSuccess && (
+    <RegistrationSettings event={event} settings={query.data} onClose={() => setEditing(false)} />
+  );
   return (
     <Panel>
-      <PanelHeader
-        title={t("events.registration")}
-        description={t("events.waitingHint")}
-        actions={
-          future &&
-          query.isSuccess && (
-            <Button onClick={() => setEditing(true)}>
-              {t(query.data ? "events.editCapacity" : "events.enableRegistration")}
-            </Button>
-          )
-        }
-      />
+      {overlay}
+      <PanelHeader title={t("events.registration")} description={t("events.waitingHint")} />
+      <PanelToolbar>
+        {future && query.isSuccess && (
+          <Button onClick={() => setEditing(true)}>
+            {t(query.data ? "events.editCapacity" : "events.enableRegistration")}
+          </Button>
+        )}
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -90,6 +88,9 @@ function RegistrationManagement({ event }: { event: EventRead }) {
               ) : (
                 <RecordRow
                   title={item.data.student_name}
+                  badge={
+                    <Badge kind="status">{t(`events.registration.${item.data.status}`)}</Badge>
+                  }
                   actions={
                     future &&
                     item.data.status !== "cancelled" && (
@@ -102,18 +103,11 @@ function RegistrationManagement({ event }: { event: EventRead }) {
                       </Button>
                     )
                   }
-                >
-                  <p>{t(`events.registration.${item.data.status}`)}</p>
-                </RecordRow>
+                ></RecordRow>
               )
             }
           </AsyncList>
-          <Pagination
-            offset={list.offset}
-            count={list.data?.length ?? 0}
-            pending={list.isFetching}
-            onChange={list.setOffset}
-          />
+          <LoadMore {...list.continuation} />
         </>
       )}
       {removing && (
@@ -220,6 +214,7 @@ function StudentRegistration({ event, onClose }: { event: EventRead; onClose: ()
   const joined = state.my_status === "registered" || state.my_status === "waiting";
   return (
     <CommandForm
+      presentation="inline"
       key={version}
       recoverable
       title={t("events.registration")}
@@ -227,7 +222,7 @@ function StudentRegistration({ event, onClose }: { event: EventRead; onClose: ()
       onClose={onClose}
       submitLabel={t(joined ? "events.leave" : "events.join")}
       submitTone={joined ? "danger" : undefined}
-      disabled={!state.registration_open}
+      disabled={!state.registration_open || query.isError || query.isFetching}
       onSubmit={() => (joined ? actions.leave(event.id) : actions.join(event.id))}
       onSaved={() => {
         void query.refetch().then((result) => {
@@ -245,9 +240,13 @@ function StudentRegistration({ event, onClose }: { event: EventRead; onClose: ()
           {
             key: "status",
             label: t("events.myRegistration"),
-            value: state.my_status
-              ? t(`events.registration.${state.my_status}`)
-              : t("events.notRegistered"),
+            value: (
+              <Badge kind="status">
+                {state.my_status
+                  ? t(`events.registration.${state.my_status}`)
+                  : t("events.notRegistered")}
+              </Badge>
+            ),
           },
           ...(state.my_waiting_position
             ? [

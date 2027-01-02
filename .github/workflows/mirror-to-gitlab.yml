@@ -16,8 +16,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - run: |
-          git push "https://oauth2:${GITLAB_TOKEN}@${GITLAB_REPOSITORY}" \
+          git -c credential.helper='!f() { if test "$1" = get; then printf "username=oauth2\\npassword=%s\\n" "$GITLAB_TOKEN"; fi; }; f' \
+            push "https://${GITLAB_REPOSITORY}" \
             'refs/remotes/origin/main:refs/heads/main' \
             'refs/remotes/origin/develop:refs/heads/develop' 'refs/tags/v*:refs/tags/v*'
         env:

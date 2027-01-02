@@ -5,6 +5,7 @@ import {
   removeRow,
   request,
   resourcePath,
+  searchText,
   useConfirm,
   useQueryValue,
   useRecordCatalog,
@@ -108,6 +109,11 @@ export function usePlanningPreferences(version: Row) {
   };
   const ruleName = (row: Row) => {
     const p = (row.parameters ?? {}) as Row;
+    if (
+      ["minimize_gaps", "avoid_late_ends", "minimize_transfers"].includes(String(row.code)) &&
+      (p.scope === "teacher" || p.scope === "student" || p.scope === "both")
+    )
+      return t(`priority.scope.${p.scope}`);
     return (
       overview.names.users?.[String(p.teacher_id)] ??
       targets.teaching_assignment_id[String(p.teaching_assignment_id)] ??
@@ -130,7 +136,7 @@ export function usePlanningPreferences(version: Row) {
     setLocalSearch(value);
     if (requestedCode) setRequestedRule("");
   };
-  const term = search.trim().toLocaleLowerCase();
+  const term = searchText(search);
   const cards = preferenceCodes
     .flatMap((code) => {
       const definition = profile.data?.rules.find((rule) => rule.code === code);
@@ -141,10 +147,10 @@ export function usePlanningPreferences(version: Row) {
       )
         return [];
       const allRows = rows.filter((row) => row.code === code);
-      const titleMatches = t(`priority.${code}`).toLocaleLowerCase().includes(term);
+      const titleMatches = searchText(t(`priority.${code}`)).includes(term);
       const matchingRows = titleMatches
         ? allRows
-        : allRows.filter((row) => ruleName(row).toLocaleLowerCase().includes(term));
+        : allRows.filter((row) => searchText(ruleName(row)).includes(term));
       if (term && !titleMatches && !matchingRows.length) return [];
       return [
         {

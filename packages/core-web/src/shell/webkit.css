@@ -1,0 +1,44 @@
+@layer components {
+  @media (any-pointer: coarse) {
+    .app-shell {
+      position: relative;
+      inset: auto;
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .mobile-shell-header {
+      position: sticky;
+      top: 0;
+      z-index: var(--layer-sticky);
+    }
+
+    @media (display-mode: browser) {
+      :root:has(.app-shell):has(dialog:modal) {
+        overflow: hidden;
+      }
+
+      .app-shell:not(:has(.ui-master-detail[data-fill="true"])) {
+        height: auto;
+        min-height: 100dvh;
+        grid-template-rows: auto;
+        overflow: visible;
+        overflow-x: clip;
+      }
+
+      .app-shell:where(:not(:has(.ui-master-detail[data-fill="true"]))) > .app-sidebar {
+        position: sticky;
+        top: var(--rail-inset);
+        align-self: start;
+        height: calc(100dvh - 2 * var(--rail-inset));
+      }
+
+      .app-shell:not(:has(.ui-master-detail[data-fill="true"])) .app-main {
+        --shell-top: max(var(--bod-safe-top), var(--mobile-bar-height, 0px));
+        --page-scroll-start: var(--module-topbar-height);
+        flex: 1 0 auto;
+        overflow: visible;
+        scrollbar-gutter: auto;
+      }
+    }
+  }
+}

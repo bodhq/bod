@@ -10,7 +10,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
-  searchText,
+  textMatcher,
   useAuthUser,
   useConfirm,
   useTranslation,
@@ -23,7 +23,7 @@ import { InvitePicker, PeoplePicker } from "../../people/components/PeoplePicker
 import { PersonCard } from "../../people/components/PersonCard";
 import { useAccessBatch } from "../../people/hooks/useAccessBatch";
 import { usePeopleAccounts } from "../../people/hooks/usePeopleAccounts";
-import { maxSelectedMembers } from "../../people/selection";
+import { memberLimits } from "../../people/selection";
 import { useTeamActions, useTeamMembers } from "../api";
 import { TeamSync } from "./TeamSync";
 
@@ -44,10 +44,9 @@ export function TeamMembers({ team }: { team: TeamRead }) {
     (person) => person.role !== "owner" && person.user_id !== user?.id,
   );
   const removableIds = new Set(removable.map((person) => person.user_id));
+  const matchesPerson = textMatcher(query);
   const filtered = members.filter((person) =>
-    searchText(
-      [person.name, person.handle, accounts.get(person.user_id)?.handle].join(" "),
-    ).includes(searchText(query)),
+    matchesPerson(person.name, person.handle, accounts.get(person.user_id)?.handle),
   );
   const adding = mode === "add";
   const pending = selection.filter((id) => (adding ? !current.has(id) : removableIds.has(id)));
@@ -58,7 +57,7 @@ export function TeamMembers({ team }: { team: TeamRead }) {
     users: canEdit && (adding || mode === "remove") ? pending : [],
   });
   const busy = batch.pending || actions.isPending;
-  if (list.isPending) return <LoadingState />;
+  if (list.isPending) return <LoadingState layout="list" />;
   if (list.isError) return <ErrorState error={list.error} onRetry={list.refetch} />;
   const update = (ids: string[]) => {
     batch.reset();
@@ -77,10 +76,11 @@ export function TeamMembers({ team }: { team: TeamRead }) {
   return (
     <Panel surface="plain" padded={false} className="ui-stack">
       <PanelHeader
+        variant="page"
         title={team.name}
         icon={team.avatar_url && <Avatar name={team.name} src={team.avatar_url} />}
         eyebrow={t("teamMemberTotal", { count: members.length })}
-        description={team.description}
+        description={team.description?.trim() || t("teamMembersHint")}
       />
       {canEdit && (
         <ChoiceGroup
@@ -114,13 +114,15 @@ export function TeamMembers({ team }: { team: TeamRead }) {
       )}
       {!canEdit || mode === "list" ? (
         <>
-          <Input
-            type="search"
-            aria-label={t("teamFindPeople")}
-            placeholder={t("teamFindPeople")}
-            value={query}
-            onChange={(event) => search(event.target.value)}
-          />
+          <div className="ui-pane-filters">
+            <Input
+              type="search"
+              aria-label={t("teamFindPeople")}
+              placeholder={t("teamFindPeople")}
+              value={query}
+              onChange={(event) => search(event.target.value)}
+            />
+          </div>
           {!filtered.length ? (
             <EmptyState title={t("people.empty")} />
           ) : (
@@ -155,7 +157,7 @@ export function TeamMembers({ team }: { team: TeamRead }) {
           {adding ? (
             <InvitePicker
               exclude={[...current]}
-              limit={maxSelectedMembers}
+              limit={memberLimits.access}
               value={selection}
               onChange={update}
               disabled={busy}

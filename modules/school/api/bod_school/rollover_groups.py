@@ -27,7 +27,13 @@ def group_plan(
         return [], []
     repo = current.repo
     divisions = {r["id"]: r for r in repo.rows("group_divisions")}
-    classes = {r["id"]: r for r in repo.rows("classes")}
+    existing_names = {
+        row["name"]
+        for row in repo.rows(
+            "teaching_groups", school_year_id=request.target_school_year_id
+        )
+    }
+    planned_names: dict[str, str | None] = {}
     target_ids = {
         row.target_class_id: row.target_name
         for row in request.classes
@@ -119,20 +125,34 @@ def group_plan(
             },
         )
         for target_name, custom_name in selected:
-            name = group["name"]
-            if group["membership_mode"] == "class_enrollment":
-                name = target_name
-            elif source_class and target_name:
-                source_name = classes[source_class]["name"]
-                if name.startswith(source_name + " / "):
-                    name = target_name + name[len(source_name) :]
-                if len(sources_by_target[target_name]) > 1:
-                    name = target_name + " / " + source_name + " / " + name
+            if custom_name is not None:
+                name, name_source = custom_name, "explicit"
+            elif group["membership_mode"] == "class_enrollment":
+                name, name_source = target_name, "target_class"
+            else:
+                name, name_source = group["name"], "source_group"
+            # stejne jmeno muze pri slouceni oznacovat jednu cilovou skupinu
+            if (
+                name in existing_names
+                or planned_names.setdefault(name, target_name) != target_name
+            ):
+                issues.append(
+                    {
+                        "code": "rollover_group_name_conflict",
+                        "context": {
+                            "group_id": str(group["id"]),
+                            "group_name": name,
+                            "target_class_name": target_name,
+                            "field": "group_destinations",
+                        },
+                    }
+                )
             result.append(
                 {
                     "source_group_id": group["id"],
                     "target_class_name": target_name,
-                    "name": custom_name or name,
+                    "name": name,
+                    "name_source": name_source,
                 }
             )
     return result, issues
@@ -159,7 +179,12 @@ def copy_groups(
     divisions = {r["id"]: r for r in repo.rows("group_divisions")}
     year = repo.one("school_years", id=request.target_school_year_id)
     source = repo.one("school_years", id=request.source_school_year_id)
-    targets = {s.student_id: s.target_class_name for s in students if not s.graduated}
+    targets = {
+        (s.student_id, s.source_class_id): s.target_class_name
+        for s in students
+        if not s.graduated
+    }
+    moving = {student for student, _ in targets}
     created_groups: dict[tuple[str | None, str], Any] = {}
     created_divisions: dict[tuple[UUID, str], UUID] = {}
     mapping: dict[UUID, list[UUID]] = {}
@@ -222,8 +247,14 @@ def copy_groups(
             members = group_students(
                 repo, group["id"], source["ends_on"] - timedelta(days=1)
             )
-            for student_id in sorted(members & targets.keys(), key=str):
-                if target_name is not None and targets[student_id] != target_name:
+            for student_id in sorted(members & moving, key=str):
+                if (
+                    group["division_id"]
+                    and targets.get(
+                        (student_id, divisions[group["division_id"]]["class_id"])
+                    )
+                    != target_name
+                ):
                     continue
                 if repo.rows(
                     "teaching_group_memberships",

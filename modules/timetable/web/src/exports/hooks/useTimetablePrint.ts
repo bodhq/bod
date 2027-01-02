@@ -21,5 +21,5 @@ export function useTimetablePrint(title: string, ready: boolean) {
       setPending(false);
     }
   };
-  return { content, pending, error, print };
+  return { content, pending, error, print, clearError: () => setError(null) };
 }

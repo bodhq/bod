@@ -1,190 +1,115 @@
-const buttonSprings = {
-  press: { stiffness: 10000, damping: 200 },
-  release: { stiffness: 650, damping: 44 },
-} as const;
-
+// poloha a prechody patri css. i stisk kratsi nez snimek musi byt videt,
+// ale zruseni, ztrata fokusu a zavreni vrstvy maji prednost pred odezvou.
 export function bindButtonInteractions(root: Document = document) {
-  const springs = new WeakMap<HTMLElement, { position: number; velocity: number; lift: number }>();
-  const active = new Set<HTMLElement>();
-  const hover = root.defaultView?.matchMedia("(hover: hover)");
-  const reducedMotion = root.defaultView?.matchMedia("(prefers-reduced-motion: reduce)");
-  let frame = 0;
-  let lastTime = 0;
-  let pointerPressed: HTMLElement | null = null;
-  let keyboardPressed: HTMLElement | null = null;
+  const view = root.defaultView;
+  const reduced = view?.matchMedia("(prefers-reduced-motion: reduce)");
+  let current: HTMLElement | null = null;
+  let pointer: number | null = null;
+  let key: string | null = null;
+  let pending: Promise<Animation> | undefined;
 
-  const buttonAt = (target: EventTarget | null) =>
-    target instanceof Element ? target.closest<HTMLElement>(".ui-button") : null;
-  const available = (button: HTMLElement) => !button.matches(":disabled, [aria-disabled='true']");
-  const restingPosition = (button: HTMLElement) => {
-    if (button.matches("[aria-pressed='true'], [aria-busy='true']")) return 1;
-    return available(button) ? 0 : 0.5;
+  const reset = () => {
+    pending = undefined;
+    current?.removeAttribute("data-pointer-pressed");
+    current?.removeAttribute("data-keyboard-pressed");
+    current = null;
+    pointer = key = null;
   };
 
-  const tick = (time: number) => {
-    const elapsed = Math.min((time - lastTime) / 1000, 0.032);
-    lastTime = time;
-    for (const button of active) {
-      const spring = springs.get(button);
-      if (!spring) continue;
-      if (!button.isConnected) {
-        active.delete(button);
-        continue;
-      }
-      const depth = 1;
-      const held = button.matches(
-        "[aria-pressed='true'], [aria-busy='true'], [data-pointer-pressed='true'], [data-keyboard-pressed='true']",
-      );
-      const target = held
-        ? depth
-        : !available(button)
-          ? depth / 2
-          : button.matches(":hover") && hover?.matches
-            ? -spring.lift
-            : 0;
-      if (reducedMotion?.matches || root.documentElement.dataset.reduceMotion === "true") {
-        spring.position = target;
-        spring.velocity = 0;
-      } else {
-        // pritlak ma pevny doraz; navrat zachovava rychlost tlumene pruziny
-        const { stiffness, damping } = held ? buttonSprings.press : buttonSprings.release;
-        let remaining = elapsed;
-        while (remaining > 0) {
-          const step = Math.min(remaining, 0.004);
-          spring.velocity +=
-            (stiffness * (target - spring.position) - damping * spring.velocity) * step;
-          spring.position += spring.velocity * step;
-          if (spring.position > depth) {
-            spring.position = depth;
-            spring.velocity = Math.min(spring.velocity, 0);
-          }
-          remaining -= step;
-        }
-      }
-      button.style.setProperty("--button-travel", `calc(var(--button-depth) * ${spring.position})`);
-      if (Math.abs(spring.position - target) < 0.005 && Math.abs(spring.velocity) < 0.05) {
-        spring.position = target;
-        spring.velocity = 0;
-        button.style.setProperty("--button-travel", `calc(var(--button-depth) * ${target})`);
-        active.delete(button);
-      }
-    }
-    frame = active.size ? requestAnimationFrame(tick) : 0;
-  };
-
-  const animate = (button: HTMLElement | null) => {
-    if (!button?.isConnected) return;
-    const previous = springs.get(button);
-    const position = previous?.position ?? restingPosition(button);
-    const style = getComputedStyle(button);
-    const depth = Number.parseFloat(style.getPropertyValue("--button-depth"));
-    const lift = depth > 0 ? Number.parseFloat(style.getPropertyValue("--button-lift")) / depth : 0;
-    springs.set(button, {
-      position,
-      lift,
-      velocity: active.has(button) ? (previous?.velocity ?? 0) : 0,
-    });
-    button.style.setProperty("--button-travel", `calc(var(--button-depth) * ${position})`);
-    button.dataset.buttonMotion = "spring";
-    active.add(button);
-    if (!frame) {
-      lastTime = performance.now();
-      frame = requestAnimationFrame(tick);
+  const start = (target: EventTarget | null, input: number | string) => {
+    reset();
+    const button = target instanceof Element ? target.closest<HTMLElement>(".ui-button") : null;
+    if (!button || button.matches(":disabled, [aria-disabled='true']")) return;
+    current = button;
+    if (typeof input === "number") {
+      pointer = input;
+      button.dataset.pointerPressed = "true";
+    } else {
+      key = input;
+      button.dataset.keyboardPressed = "true";
     }
   };
+
+  // cekame jen na skutecny dojezd cela, nikdy neodkladame kliknuti ani odeslani
   const release = () => {
-    for (const button of [pointerPressed, keyboardPressed]) {
-      if (!button) continue;
-      animate(button);
-      button.removeAttribute("data-pointer-pressed");
-      button.removeAttribute("data-keyboard-pressed");
+    if (
+      !current ||
+      reduced?.matches ||
+      root.documentElement.dataset.reduceMotion === "true" ||
+      current.dataset.pointerPressed === "false"
+    ) {
+      reset();
+      return;
     }
-    pointerPressed = null;
-    keyboardPressed = null;
+    const label = current.querySelector(":scope > .button-content");
+    const travel = label
+      ?.getAnimations?.()
+      .find(
+        (animation) =>
+          "transitionProperty" in animation && animation.transitionProperty === "transform",
+      );
+    if (!travel) {
+      reset();
+      return;
+    }
+    const finished = travel.finished;
+    pending = finished;
+    const finish = () => {
+      if (pending === finished) reset();
+    };
+    void finished.then(finish, finish);
   };
-  const point = (event: PointerEvent) => {
-    const button = buttonAt(event.target);
-    if (!button || button.contains(event.relatedTarget as Node | null)) return;
-    animate(button);
-    if (button === pointerPressed)
-      button.dataset.pointerPressed = String(event.type === "pointerover");
+
+  const down = (event: PointerEvent) => {
+    if (event.button === 0 && event.isPrimary !== false) start(event.target, event.pointerId ?? 0);
   };
-  const pressPointer = (event: PointerEvent) => {
-    if (event.button !== 0) return;
-    release();
-    const button = buttonAt(event.target);
-    if (!button || !available(button)) return;
-    animate(button);
-    pointerPressed = button;
-    button.dataset.pointerPressed = "true";
+  const up = (event: PointerEvent) => {
+    if (pointer === (event.pointerId ?? 0)) release();
+  };
+  const cancel = (event: PointerEvent) => {
+    if (pointer === (event.pointerId ?? 0)) reset();
+  };
+  const move = (event: PointerEvent) => {
+    if (!current || pending || pointer !== (event.pointerId ?? 0)) return;
+    if (!(event.target instanceof Node) || !current.contains(event.target)) return;
+    if (event.relatedTarget instanceof Node && current.contains(event.relatedTarget)) return;
+    current.dataset.pointerPressed = String(event.type === "pointerover");
   };
   const pressKey = (event: KeyboardEvent) => {
     if (event.repeat || event.defaultPrevented) return;
-    const button = buttonAt(event.target);
-    if (!button || !available(button)) return;
-    if (event.key !== "Enter" && !(event.key === " " && button instanceof HTMLButtonElement))
-      return;
-    release();
-    animate(button);
-    keyboardPressed = button;
-    button.dataset.keyboardPressed = "true";
+    if (event.key === "Enter" || (event.key === " " && event.target instanceof HTMLButtonElement))
+      start(event.target, event.key);
   };
   const releaseKey = (event: KeyboardEvent) => {
-    if (event.key === "Enter" || event.key === " ") release();
+    if (key === event.key) release();
   };
-  // po prevzeti polohy zustava pruzina jedinym vlastnikem pohybu i pri zmene stavu
-  const states = new MutationObserver((changes) => {
-    for (const { target } of changes) {
-      if (target instanceof HTMLElement && target.matches(".ui-button")) animate(target);
-      else if (target instanceof HTMLFieldSetElement)
-        target.querySelectorAll<HTMLElement>(".ui-button").forEach(animate);
-    }
-  });
-  states.observe(root, {
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["disabled", "aria-disabled", "aria-pressed", "aria-busy"],
-  });
-  const resetClosed = (event: Event) => {
-    if ((event as ToggleEvent).newState !== "closed" || !(event.target instanceof Element)) return;
-    for (const button of event.target.querySelectorAll<HTMLElement>(
-      "[data-button-motion='spring']",
-    )) {
-      const position = restingPosition(button);
-      springs.set(button, { position, velocity: 0, lift: 0 });
-      button.style.setProperty("--button-travel", `calc(var(--button-depth) * ${position})`);
-      button.removeAttribute("data-pointer-pressed");
-      button.removeAttribute("data-keyboard-pressed");
-      active.delete(button);
-      if (pointerPressed === button) pointerPressed = null;
-      if (keyboardPressed === button) keyboardPressed = null;
-    }
+  const blur = (event: FocusEvent) => {
+    if (key && current === event.target) reset();
   };
-  root.addEventListener("toggle", resetClosed, true);
-  root.addEventListener("pointerover", point);
-  root.addEventListener("pointerout", point);
-  root.addEventListener("pointerdown", pressPointer);
-  root.addEventListener("pointerup", release);
-  root.addEventListener("pointercancel", release);
-  root.addEventListener("keydown", pressKey);
-  root.addEventListener("keyup", releaseKey);
-  root.defaultView?.addEventListener("blur", release);
+  const close = (event: Event) => {
+    if (
+      (event as ToggleEvent).newState === "closed" &&
+      event.target instanceof Element &&
+      event.target.contains(current)
+    )
+      reset();
+  };
+
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  root.addEventListener("toggle", close, { ...options, capture: true });
+  root.addEventListener("pointerover", move, options);
+  root.addEventListener("pointerout", move, options);
+  root.addEventListener("pointerdown", down, options);
+  root.addEventListener("pointerup", up, options);
+  root.addEventListener("pointercancel", cancel, options);
+  root.addEventListener("keydown", pressKey, options);
+  root.addEventListener("keyup", releaseKey, options);
+  root.addEventListener("focusout", blur, options);
+  root.addEventListener("visibilitychange", reset, options);
+  view?.addEventListener("blur", reset, options);
   return () => {
-    states.disconnect();
-    root.removeEventListener("toggle", resetClosed, true);
-    release();
-    cancelAnimationFrame(frame);
-    root.removeEventListener("pointerover", point);
-    root.removeEventListener("pointerout", point);
-    root.removeEventListener("pointerdown", pressPointer);
-    root.removeEventListener("pointerup", release);
-    root.removeEventListener("pointercancel", release);
-    root.removeEventListener("keydown", pressKey);
-    root.removeEventListener("keyup", releaseKey);
-    root.defaultView?.removeEventListener("blur", release);
-    for (const button of root.querySelectorAll<HTMLElement>("[data-button-motion]")) {
-      button.removeAttribute("data-button-motion");
-      button.style.removeProperty("--button-travel");
-    }
+    controller.abort();
+    reset();
   };
 }

@@ -1,6 +1,6 @@
 import {
+  Badge,
   Button,
-  ButtonLink,
   Checkbox,
   DataTable,
   Dialog,
@@ -9,18 +9,26 @@ import {
   FormActions,
   Input,
   LoadingState,
+  LoadMore,
   i18n as moduleI18n,
-  Pagination,
+  NavigationButton,
+  NavigationLink,
+  observeScrollEdges,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
+  RowActions,
   rowLabel,
+  Stack,
+  SupportingText,
+  useAuthStore,
+  usePageSeries,
   usePermissions,
   useQueryValue,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { PersonCode } from "../../people/components/PersonCode";
@@ -29,78 +37,93 @@ import { StudentDetailsButton } from "../../students/components/StudentDetails";
 import { registryHref } from "../../workspace/school-navigation";
 import { familyAccessQueries } from "../access/api";
 import { FamilyAccessView } from "../access/views/AccessView";
-import { useStudentFamilies } from "../hooks/useStudentFamilies";
+import { familyLimit, useStudentFamilies } from "../hooks/useStudentFamilies";
 
+// pro vazby zaka na rodinu, pro prepnuti ditete pouzij ChildPicker.
 export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
+  const [focus] = useQueryValue("zak");
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <StudentFamiliesView key={`${session}:${studentId ?? focus}`} studentId={studentId} />;
+}
+
+function StudentFamiliesView({ studentId }: { studentId?: string }) {
   const { t } = useTranslation("school");
   const model = useStudentFamilies(studentId);
   const can = usePermissions();
   const { directory, links, users, parentsFor, filtered, selected, save } = model;
   const [accessId, setAccessId] = useQueryValue("familyAccess", "");
   const [reviewOnly, review] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const grants = useQuery({
-    ...familyAccessQueries.review(offset),
-    enabled: model.canManage && !studentId && !model.focused,
-  });
+
+  const grants = usePageSeries(
+    (offset) => ({
+      ...familyAccessQueries.review(offset),
+      enabled: model.canManage && !studentId && !model.focused,
+    }),
+    {
+      size: 20,
+      count: (p) => p.rows.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], rows: pages.flatMap((p) => p.rows) }),
+    },
+  );
   const accessStudent = users.find((user) => user.id === accessId);
   const pending = directory.isPending || links.isPending;
   const failed = directory.isError || links.isError;
-  if (!failed && !pending && accessStudent && model.canManage)
-    return (
-      <FamilyAccessView
-        student={accessStudent}
-        users={users}
-        parentIds={parentsFor(accessStudent.id).map((link) => String(link.parent_id))}
-        onBack={() => setAccessId("")}
-      />
-    );
+  const accessDialog = !failed && !pending && accessStudent && model.canManage && (
+    <FamilyAccessView
+      student={accessStudent}
+      users={users}
+      parentIds={parentsFor(accessStudent.id).map((link) => String(link.parent_id))}
+      onBack={() => setAccessId("")}
+    />
+  );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
+      {accessDialog}
       <PanelHeader
+        variant={studentId ? "section" : "page"}
         title={t("families.title")}
         description={t("families.description")}
-        actions={
-          model.canManage && (
-            <>
-              {!studentId && !model.focused && (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    review(!reviewOnly);
-                    setOffset(0);
-                  }}
-                >
-                  {reviewOnly
-                    ? t("families.showAll")
-                    : t("correction.checkGrants", {
-                        count: grants.data?.total ?? grants.data?.rows.length ?? 0,
-                      })}
-                </Button>
-              )}
-              {model.focused && (
-                <Button variant="secondary" onClick={model.showAll}>
-                  {t("families.showAll")}
-                </Button>
-              )}
-              {!studentId && !model.focused && can("people.manage") && <StudentImport />}
-              {can("users.manage") && (
-                <ButtonLink variant="secondary" href="/app/settings/access">
-                  {t("families.accounts")}
-                </ButtonLink>
-              )}
-            </>
-          )
-        }
       />
-      {!studentId && !model.focused && !reviewOnly && (
-        <Input
-          label={t("families.search")}
-          fieldWidth="standard"
-          value={model.search}
-          onChange={(event) => model.setSearch(event.target.value)}
-        />
-      )}
+      <PanelToolbar align="end">
+        {!studentId && !model.focused && !reviewOnly && (
+          <Input
+            type="search"
+            label={t("families.search")}
+            fieldWidth="standard"
+            value={model.search}
+            onChange={(event) => model.setSearch(event.target.value)}
+          />
+        )}
+
+        {model.canManage && (
+          <>
+            {can("users.manage") && (
+              <NavigationLink href="/app/settings/access">{t("families.accounts")}</NavigationLink>
+            )}
+            {!studentId && !model.focused && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  review(!reviewOnly);
+                }}
+              >
+                {reviewOnly
+                  ? t("families.showAll")
+                  : t("correction.checkGrants", {
+                      count: grants.data?.total ?? grants.data?.rows.length ?? 0,
+                    })}
+              </Button>
+            )}
+            {model.focused && (
+              <NavigationButton size="default" onClick={model.showAll}>
+                {t("families.showAll")}
+              </NavigationButton>
+            )}
+            {!studentId && !model.focused && can("people.manage") && <StudentImport />}
+          </>
+        )}
+      </PanelToolbar>
       {failed ? (
         <ErrorState
           error={directory.error ?? links.error}
@@ -145,13 +168,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                     })}
                   </ul>
                 )}
-                <Pagination
-                  offset={offset}
-                  count={grants.data.rows.length}
-                  total={grants.data.total}
-                  pageSize={20}
-                  onChange={setOffset}
-                />
+                <LoadMore {...grants.continuation} />
               </>
             )
           ) : (
@@ -170,7 +187,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                       {user.recordCode ? (
                         <PersonCode code={user.recordCode} />
                       ) : (
-                        <p>{user.username}</p>
+                        <SupportingText>{user.username}</SupportingText>
                       )}
                     </div>
                   ),
@@ -181,28 +198,24 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                   render: (user) => {
                     const relatives = parentsFor(user.id);
                     return relatives.length ? (
-                      <div className="ui-stack">
+                      <Stack>
                         {relatives.map((link) => {
                           const parent = model.byPerson.get(String(link.parent_id));
                           return (
                             <div key={String(link.parent_id)}>
                               <p>{parent ? rowLabel(parent) : t("families.unavailable")}</p>
                               {parent?.email && (
-                                <p className="text-sm text-(--color-muted-foreground) break-all">
+                                <SupportingText className="break-all">
                                   {parent.email}
-                                </p>
+                                </SupportingText>
                               )}
-                              {parent?.phone && (
-                                <p className="text-sm text-(--color-muted-foreground)">
-                                  {parent.phone}
-                                </p>
-                              )}
+                              {parent?.phone && <SupportingText>{parent.phone}</SupportingText>}
                             </div>
                           );
                         })}
-                      </div>
+                      </Stack>
                     ) : (
-                      <ValueText>{t("families.unassigned")}</ValueText>
+                      <Badge kind="status">{t("families.unassigned")}</Badge>
                     );
                   },
                 },
@@ -220,34 +233,40 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                           name={rowLabel(user)}
                         />
                         {user.registryId && can("registry.manage") && !studentId && (
-                          <ButtonLink variant="secondary" href={registryHref(user.registryId)}>
+                          <NavigationLink href={registryHref(user.registryId)}>
                             {t("registry.navigation")}
-                          </ButtonLink>
+                          </NavigationLink>
                         )}
-                        <Button variant="secondary" onClick={() => setAccessId(user.id)}>
-                          {t("familyAccess.open")}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          onClick={() => model.edit(user.id)}
-                          aria-label={moduleI18n.t("school:copy.label", {
-                            value0: t("families.edit"),
-                            value1: rowLabel(user),
-                          })}
-                        >
-                          {t("families.edit")}
-                        </Button>
+                        <RowActions
+                          label={rowLabel(user)}
+                          actions={[
+                            { label: t("familyAccess.open"), onClick: () => setAccessId(user.id) },
+                            { label: t("families.edit"), onClick: () => model.edit(user.id) },
+                          ]}
+                        />
                       </div>
                     )
                   : undefined
               }
             />
           )}
-          {!pending && !filtered.length && <EmptyState title={t("families.noStudents")} />}
+          {!pending && !filtered.length && (
+            <EmptyState
+              title={t("families.noStudents")}
+              action={
+                !studentId && !model.focused && model.search ? (
+                  <Button variant="secondary" onClick={() => model.setSearch("")}>
+                    {t("classes.clearSearch")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
         </>
       )}
       {selected && (
         <Dialog
+          showCancel
           open
           title={moduleI18n.t("school:copy.label", {
             value0: t("families.parents"),
@@ -257,43 +276,49 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
           onClose={model.close}
           busy={save.isPending}
         >
-          <div className="ui-stack">
+          <Stack>
             {selected.recordCode && <PersonCode code={selected.recordCode} />}
             <ValueText>{t("families.selected", { count: model.selectedIds.length })}</ValueText>
             <Input
+              type="search"
               label={t("families.parentSearch")}
               value={model.parentSearch}
               onChange={(event) => model.setParentSearch(event.target.value)}
             />
-            {model.parents.map((parent) => (
-              <Checkbox
-                key={parent.id}
-                disabled={
-                  save.isPending || (!parent.is_active && !model.selectedIds.includes(parent.id))
-                }
-                checked={model.selectedIds.includes(parent.id)}
-                onChange={(event) =>
-                  model.setSelectedIds((ids) =>
-                    event.target.checked
-                      ? [...ids, parent.id]
-                      : ids.filter((id) => id !== parent.id),
-                  )
-                }
-                label={
-                  <span>
-                    <span className="block font-medium">{rowLabel(parent)}</span>
-                    <span className="block text-sm text-(--color-muted-foreground) break-all">
-                      {parent.email ?? parent.username}
-                      {!parent.is_active ? ` (${t("families.inactive")})` : ""}
+            <div
+              ref={observeScrollEdges}
+              className="ui-picker-options max-h-72 space-y-1 overflow-y-auto"
+            >
+              {model.parents.map((parent) => (
+                <Checkbox
+                  key={parent.id}
+                  disabled={
+                    save.isPending || (!parent.is_active && !model.selectedIds.includes(parent.id))
+                  }
+                  checked={model.selectedIds.includes(parent.id)}
+                  onChange={(event) =>
+                    model.setSelectedIds((ids) =>
+                      event.target.checked
+                        ? [...ids, parent.id]
+                        : ids.filter((id) => id !== parent.id),
+                    )
+                  }
+                  label={
+                    <span>
+                      <span className="block font-medium">{rowLabel(parent)}</span>
+                      <SupportingText as="span" className="block break-words">
+                        {parent.email ?? parent.username}
+                        {!parent.is_active ? ` (${t("families.inactive")})` : ""}
+                      </SupportingText>
                     </span>
-                  </span>
-                }
-              />
-            ))}
-            {!model.parents.length && <EmptyState title={t("families.noParents")} />}
+                  }
+                />
+              ))}
+              {!model.parents.length && <p role="status">{t("families.noParents")}</p>}
+            </div>
             {model.dirty &&
-              (model.changes.length > 500 ? (
-                <p role="alert">{t("families.limit")}</p>
+              (model.changes.length > familyLimit ? (
+                <p role="alert">{t("families.limit", { limit: familyLimit })}</p>
               ) : model.preview.isError ? (
                 <ErrorState error={model.preview.error} onRetry={model.preview.refetch} />
               ) : model.preview.isFetching ? (
@@ -301,7 +326,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               ) : !model.ready ? (
                 <p role="alert">{t("families.check")}</p>
               ) : (
-                <div className="ui-stack" data-compact="true">
+                <Stack spacing="compact">
                   {model.preview.data?.changes.some((change) => change.operation === "link") && (
                     <ValueText tone="warning" role="alert">
                       {t("families.readWarning")}
@@ -341,7 +366,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                       {t("families.revoked", { count: model.preview.data.revoked_grants })}
                     </ValueText>
                   )}
-                </div>
+                </Stack>
               ))}
             {save.isError && <ErrorState error={save.error} onRetry={model.preview.refetch} />}
             <FormActions
@@ -353,7 +378,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               submitTone={model.preview.data?.revoked_grants ? "danger" : undefined}
               submitLabel={t("families.save")}
             />
-          </div>
+          </Stack>
         </Dialog>
       )}
     </Panel>

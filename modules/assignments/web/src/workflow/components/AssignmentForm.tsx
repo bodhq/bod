@@ -1,5 +1,6 @@
 import type { AssignmentRead } from "@bod/api-client";
 
+import { zAssignmentCreate } from "@bod/api-client/zod.gen";
 import {
   Checkbox,
   CommandForm,
@@ -38,6 +39,8 @@ export function AssignmentForm({
   const contentValid = target.complete && !!v.title.trim() && !!v.instructions.trim();
   return (
     <CommandForm
+      presentation="dialog"
+      feedback="draft"
       title={t("newAssignment")}
       submitLabel={t("saveDraft")}
       values={{ ...target.ids, ...v }}
@@ -57,7 +60,7 @@ export function AssignmentForm({
                 value={v.title}
                 onChange={(e) => set({ ...v, title: e.target.value })}
                 required
-                maxLength={200}
+                maxLength={zAssignmentCreate.shape.title.maxLength ?? undefined}
               />
               <TeachingTargetPicker target={target} />
               <Textarea
@@ -66,7 +69,7 @@ export function AssignmentForm({
                 value={v.instructions}
                 onChange={(e) => set({ ...v, instructions: e.target.value })}
                 required
-                maxLength={30000}
+                maxLength={zAssignmentCreate.shape.instructions.maxLength ?? undefined}
               />
             </>
           ),
@@ -102,6 +105,7 @@ export function AssignmentForm({
             <>
               <p>{t("flow.draftHint")}</p>
               <DetailList
+                layout="rows"
                 items={[
                   { key: "title", label: t("name"), value: v.title || t("flow.missing") },
                   ...target.details,
@@ -129,7 +133,9 @@ export function AssignmentForm({
                 ]}
               />
               <DetailSection title={t("instructions")}>
-                <TextContent>{v.instructions}</TextContent>
+                <div className="assignment-reading">
+                  <TextContent>{v.instructions}</TextContent>
+                </div>
               </DetailSection>
             </>
           ),

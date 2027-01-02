@@ -4,8 +4,12 @@ import { SelectionPicker } from "./SelectionPicker";
 
 export interface PickerChoice {
   value: string;
+  category?: string;
   label: string;
 }
+
+// pro vyber ze seznamu s prepinatelnym poctem voleb, pro par viditelnych moznosti pouzij
+// ChoiceGroup.
 export function ChoicePicker({
   label,
   options,
@@ -42,7 +46,7 @@ export function ChoicePicker({
     >
       <option value="">{t("records.pickerChoose")}</option>
       {options.map((item) => (
-        <option key={item.value} value={item.value}>
+        <option data-category={item.category} key={item.value} value={item.value}>
           {item.label}
         </option>
       ))}

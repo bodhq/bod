@@ -1,9 +1,11 @@
 import type { OutcomeRead } from "@bod/api-client";
 
-import { CommandForm, Select, Textarea, useTranslation } from "@bod/core";
+import { zSetOutcome } from "@bod/api-client/zod.gen";
+import { CommandForm, FormGrid, Select, Textarea, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 import { useAssessmentActions } from "../api";
+
 export function OutcomeEditor({
   assessmentId,
   outcome,
@@ -20,6 +22,7 @@ export function OutcomeEditor({
   const [values, set] = useState({ status: outcome.status, note: outcome.note ?? "", reason: "" });
   return (
     <CommandForm
+      presentation="dialog"
       title={t("outcomeCorrectionFor", { name })}
       values={values}
       onClose={onClose}
@@ -49,19 +52,21 @@ export function OutcomeEditor({
           </option>
         ))}
       </Select>
-      <Textarea
-        label={t("resultNote")}
-        maxLength={10000}
-        value={values.note}
-        onChange={(event) => set({ ...values, note: event.target.value })}
-      />
-      <Textarea
-        label={t("correctionReason")}
-        maxLength={1000}
-        required
-        value={values.reason}
-        onChange={(event) => set({ ...values, reason: event.target.value })}
-      />
+      <FormGrid>
+        <Textarea
+          label={t("resultNote")}
+          maxLength={zSetOutcome.shape.note.unwrap().unwrap().maxLength ?? undefined}
+          value={values.note}
+          onChange={(event) => set({ ...values, note: event.target.value })}
+        />
+        <Textarea
+          label={t("correctionReason")}
+          maxLength={zSetOutcome.shape.reason.maxLength ?? undefined}
+          required
+          value={values.reason}
+          onChange={(event) => set({ ...values, reason: event.target.value })}
+        />
+      </FormGrid>
     </CommandForm>
   );
 }

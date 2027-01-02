@@ -4,6 +4,7 @@ import { AccountMessageAction } from "../../account/components/AccountMessageAct
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
+import { Badge } from "../../ui/feedback/Badge";
 import { ProfileCard, ProfilePreview } from "../../ui/feedback/ProfilePreview";
 import { DetailList } from "../../ui/layout/Detail";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
@@ -31,7 +32,7 @@ export function AccountPreview({
       lazy
       label={label}
       trigger={(props) => (
-        <NavigationButton {...props} size="default" aria-label={label} title={label}>
+        <NavigationButton {...props} size="default" aria-description={label}>
           <ProfilePreview name={name} avatarUrl={account.avatar_url} username={account.username} />
         </NavigationButton>
       )}
@@ -63,15 +64,27 @@ export function AccountPreview({
           }
         >
           <DetailList
-            layout="pairs"
+            layout="summary"
             items={[
               {
                 key: "status",
+                kind: "label",
                 label: t("access.status"),
-                value: t(account.is_active ? "access.active" : "access.inactive"),
+                value: (
+                  <Badge kind="status">
+                    {t(
+                      account.activation_pending
+                        ? "access.pendingActivation"
+                        : account.is_active
+                          ? "access.active"
+                          : "access.inactive",
+                    )}
+                  </Badge>
+                ),
               },
               {
                 key: "created",
+                kind: "date",
                 label: t("access.created"),
                 value: <DateText value={account.created_at} />,
               },
@@ -79,7 +92,7 @@ export function AccountPreview({
                 ? [
                     {
                       key: "email",
-                      fullWidth: true,
+                      kind: "email" as const,
                       label: t("profile.email"),
                       value: (
                         <a className="ui-link" href={`mailto:${account.email}`}>
@@ -93,7 +106,7 @@ export function AccountPreview({
                 ? [
                     {
                       key: "phone",
-                      fullWidth: true,
+                      kind: "phone" as const,
                       label: t("profile.phone"),
                       value: (
                         <a className="ui-link" href={`tel:${account.phone}`}>

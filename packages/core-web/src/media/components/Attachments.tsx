@@ -4,10 +4,13 @@ import { Paperclip } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { usePermissions } from "../../auth/hooks/usePermissions";
+import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { Stack } from "../../ui/layout/Flow";
+import { ItemTitle } from "../../ui/layout/Panel";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -15,7 +18,13 @@ import { useAttachmentList, useAttachments } from "../hooks/useAttachments";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { AttachmentPicker } from "./AttachmentQueue";
 
-export function Attachments({
+export function Attachments(props: Parameters<typeof AttachmentSession>[0]) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  const key = JSON.stringify([session, props.sourceType, props.sourceId, !!props.editable]);
+  return <AttachmentSession key={key} {...props} />;
+}
+
+function AttachmentSession({
   sourceType,
   sourceId,
   sourceLabel,
@@ -37,12 +46,12 @@ export function Attachments({
   const confirm = useConfirm();
   const [files, setFiles] = useState<File[]>([]);
   const busy = state.upload.isPending || state.remove.isPending;
-  const keepLast = keepLastHint && state.query.offset === 0 && state.query.data?.length === 1;
+  const keepLast = keepLastHint && state.query.data?.length === 1;
   useEffect(() => onBusyChange?.(busy), [onBusyChange, busy]);
   return (
-    <div className="ui-stack">
+    <Stack>
       {state.remove.isError && <ErrorState error={state.remove.error} />}
-      {state.query.isSuccess && !state.query.data.length && !state.query.offset && !editable && (
+      {state.query.isSuccess && !state.query.data.length && !editable && (
         <EmptyState title={t("media.empty")} />
       )}
       <AttachmentGallery
@@ -101,7 +110,7 @@ export function Attachments({
           )}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -118,6 +127,7 @@ type RecordFilesProps = AttachmentSource & {
   expected?: boolean;
 };
 
+// pro prilohy ulozeneho zaznamu, nove soubory patri do AttachmentQueue.
 export function RecordAttachments(props: RecordFilesProps) {
   const can = usePermissions();
   if (!can("profile.self.read")) return null;
@@ -150,7 +160,7 @@ function RecordFiles({ sourceAction, embedded, expected, ...source }: RecordFile
     return () => observer.disconnect();
   }, [visible]);
   const query = useAttachmentList(source.sourceType, source.sourceId, visible);
-  const hasFiles = !!query.data?.length || !!query.offset;
+  const hasFiles = !!query.data?.length;
   if (!hasFiles && query.isSuccess && !expected) return null;
   if (
     !expected &&
@@ -166,7 +176,7 @@ function RecordFiles({ sourceAction, embedded, expected, ...source }: RecordFile
       data-embedded={embedded || undefined}
       data-expected={expected || undefined}
     >
-      {!embedded && hasFiles && <h3>{t("media.attachments")}</h3>}
+      {!embedded && hasFiles && <ItemTitle>{t("media.attachments")}</ItemTitle>}
       {(visible || expected) && (!query.isPending || expected) && (
         <AttachmentGallery
           query={query}
@@ -222,6 +232,7 @@ export function AttachmentButton(
   );
 }
 
+// pro samostatne prohlizeni prilohy, pro kratky popis staci FileSummary.
 export function AttachmentDialog({
   onClose,
   ...source

@@ -1,6 +1,8 @@
 import type { NotificationRead, WorkItem } from "@bod/api-client";
+import type { LucideIcon } from "lucide-react";
 
 export interface NotificationPresentation {
+  icon?: (eventType: string) => LucideIcon | undefined;
   group?: (eventType: string) => string | undefined;
   title: (eventType: string) => string;
   href: (

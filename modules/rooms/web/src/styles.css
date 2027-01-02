@@ -1,3 +1,20 @@
 @import "tailwindcss/utilities" layer(utilities) source(none);
 @reference "../../../../packages/core-web/src/styles.css";
 @source "./";
+
+@layer components {
+  :where(.route-browser, .route-exception-grid) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--content-gap);
+    align-items: start;
+  }
+
+  .room-seats,
+  .route-duration {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+    font-variant-numeric: tabular-nums;
+  }
+}

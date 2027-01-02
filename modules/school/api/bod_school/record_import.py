@@ -1,11 +1,14 @@
+from collections.abc import Callable, Sequence
 from typing import Any
 from uuid import UUID, uuid5
 
+from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
 from bod_core.domain.service import require
 from bod_core.domain.workflows import audit
 from bod_core.people.models import Person
 from bod_core.users.models import utcnow
+from sqlalchemy.exc import IntegrityError
 
 from .models import (
     ClassEnrollments,
@@ -21,16 +24,50 @@ from .service import SchoolDomainService
 
 
 def apply_records(
-    current: SchoolDomainService, actor: AccessContext, request: Any, plan_id: UUID
+    current: SchoolDomainService,
+    actor: AccessContext,
+    request: Any,
+    plan_id: UUID,
+    *,
+    preview_errors: list[AccessError] | None = None,
+    invalid: frozenset[tuple[str, int]] = frozenset(),
 ) -> dict[str, Any]:
     from .imports import ImportParentLinkRow, grant_values
 
     current.access.require(actor, "people.manage")
     repo = current.repo
     seen: set[str] = set()
-    results = []
-    changed = []
-    for index, data in enumerate(request.records):
+    results: list[dict[str, Any]] = []
+    changed: list[dict[str, Any]] = []
+
+    def process(
+        section: str, rows: Sequence[Any], apply: Callable[[int, Any], None]
+    ) -> None:
+        for index, raw in enumerate(rows):
+            if preview_errors is None:
+                apply(index, raw)
+                continue
+            if (section, index) in invalid:
+                continue
+            # Keep successful rows visible to dependent links in the outer
+            # preview savepoint. Never recover a failed row during confirmation.
+            try:
+                with repo.db.begin_nested():
+                    apply(index, raw)
+            except AccessError as error:
+                error.context = {"field": f"{section}.{index}", **(error.context or {})}
+                preview_errors.append(error)
+            except IntegrityError:
+                preview_errors.append(
+                    AccessError(
+                        "conflict",
+                        "Řádek porušuje databázové pravidlo.",
+                        reason="preview_constraint_conflict",
+                        context={"field": f"{section}.{index}"},
+                    )
+                )
+
+    def apply_person(index: int, data: Any) -> None:
         row = RecordImportRow.model_validate(data)
         require(
             row.external_id not in seen,
@@ -120,7 +157,18 @@ def apply_records(
                 repo.flush()
                 from .people import person_changed
 
-                person_changed(current, actor, before, person.model_dump(), row.reason)
+                try:
+                    person_changed(
+                        current, actor, before, person.model_dump(), row.reason
+                    )
+                except AccessError as error:
+                    if error.status_code == 403 and not error.reason:
+                        error.reason = "record_import_registry_permission_required"
+                    error.context = {
+                        "field": f"records.{index}",
+                        **(error.context or {}),
+                    }
+                    raise
                 audit(current, actor, "people.updated", person, before)
         if not repo.rows("school_person_roles", person_id=person.id, role=row.role):
             updated = True
@@ -236,12 +284,16 @@ def apply_records(
                 role=row.role,
             ).model_dump(mode="json")
         )
+
+    process("records", request.records, apply_person)
     repo.flush()
     link_service = SchoolDomainService(
         repo.db, next(r for r in RESOURCES if r.name == "parent_students")
     )
-    links = []
-    for index, raw in enumerate(request.parent_links):
+    links: list[dict[str, Any]] = []
+    seen_links: set[tuple[UUID, UUID]] = set()
+
+    def apply_link(index: int, raw: Any) -> None:
         link = ImportParentLinkRow.model_validate(raw)
         parent = repo.one(
             "school_import_identities",
@@ -253,6 +305,13 @@ def apply_records(
             source=request.source,
             external_id=link.student_external_id,
         )["person_id"]
+        require(
+            (parent, student) not in seen_links,
+            "Vazba je v importu uvedena vícekrát.",
+            reason="record_import_duplicate_parent_link",
+            context={"field": f"parent_links.{index}"},
+        )
+        seen_links.add((parent, student))
         values = {"parent_id": parent, "student_id": student}
         link_service.validate(values, None, actor)
         existing_link = repo.rows("parent_students", **values)
@@ -328,6 +387,8 @@ def apply_records(
                 else None,
             }
         )
+
+    process("parent_links", request.parent_links, apply_link)
     current.validate_school()
     if changed:
         current.validate_roster_changes(changed)

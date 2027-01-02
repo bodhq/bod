@@ -6,7 +6,11 @@ import {
   lunchBreaksApiV1TimetableTimetableVersionsVersionIdLunchBreaksGet,
   schoolReadinessApiV1TimetableTimetableVersionsVersionIdReadinessGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData } from "@bod/core";
+import {
+  zAnalysisApiV1TimetableTimetableVersionsVersionIdAnalysisGetQuery as analysisQuery,
+  zSchoolReadinessApiV1TimetableTimetableVersionsVersionIdReadinessGetQuery as readinessQuery,
+} from "@bod/api-client/zod.gen";
+import { apiClient, apiData, PAGE_SIZE } from "@bod/core";
 
 export async function getPlanningLunch(
   versionId: string,
@@ -38,6 +42,11 @@ export async function getVersionDiagnostics(versionId: string, signal?: AbortSig
   );
 }
 
+export const metricPageSize = Math.min(PAGE_SIZE, analysisQuery.shape.limit.parse(undefined));
+export const readinessPageSize = Math.min(PAGE_SIZE, readinessQuery.shape.limit.parse(undefined));
+// Podrobné nálezy mají delší popisy než řádky metrik.
+export const findingPageSize = Math.min(20, analysisQuery.shape.issue_limit.parse(undefined));
+
 export async function getTimetableAnalysis(
   versionId: string,
   query: {
@@ -59,7 +68,7 @@ export async function getTimetableAnalysis(
     await analysisApiV1TimetableTimetableVersionsVersionIdAnalysisGet({
       client: apiClient,
       path: { version_id: versionId },
-      query: { ...query, limit: 50, issue_limit: 20 },
+      query: { ...query, limit: metricPageSize, issue_limit: findingPageSize },
       signal,
     }),
   );
@@ -82,7 +91,7 @@ export async function getSchoolReadiness(
     await schoolReadinessApiV1TimetableTimetableVersionsVersionIdReadinessGet({
       client: apiClient,
       path: { version_id: versionId },
-      query: { offset, limit: 50, ...filters },
+      query: { offset, limit: readinessPageSize, ...filters },
       signal,
     }),
   );

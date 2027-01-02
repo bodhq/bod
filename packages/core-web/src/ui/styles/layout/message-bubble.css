@@ -1,0 +1,75 @@
+@layer components {
+  .ui-message-line {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+
+  .ui-message-line[data-own="true"] {
+    flex-direction: row-reverse;
+  }
+
+  .ui-message-bubble {
+    min-width: 0;
+    max-width: 100%;
+    width: fit-content;
+    color: var(--color-text-primary);
+    line-height: var(--leading-copy);
+    overflow-wrap: anywhere;
+  }
+
+  .ui-message-bubble[data-variant="bubble"] {
+    --bubble-corner: min(var(--radius-panel), var(--bod-space-2));
+    padding: var(--bod-space-2) max(var(--bod-space-4), var(--control-inset-min));
+    border-radius: var(--chat-radius, var(--radius-panel));
+    background: var(--chat-received, var(--surface-elevated));
+  }
+
+  .ui-message-bubble[data-variant="bubble"][data-own="true"] {
+    background: color-mix(in oklab, var(--color-brand-base) 22%, var(--surface-elevated));
+  }
+
+  .ui-message-bubble[data-variant="emoji"] {
+    font-family: emoji, sans-serif;
+    font-size: var(--bod-type-page);
+    line-height: var(--leading-title);
+    text-wrap: balance;
+  }
+
+  .ui-message-bubble:is([data-emoji-count="2"], [data-emoji-count="3"]) {
+    font-size: calc(var(--bod-type-title) + var(--bod-type-body));
+  }
+
+  .ui-message-bubble[data-emoji-count="1"] {
+    font-size: calc(2 * var(--bod-type-title));
+  }
+
+  .ui-message-bubble[data-own="false"][data-joined-before] {
+    border-start-start-radius: var(--bubble-corner);
+  }
+
+  .ui-message-bubble[data-own="false"][data-joined-after] {
+    border-end-start-radius: var(--bubble-corner);
+  }
+
+  .ui-message-bubble[data-own="true"][data-joined-before] {
+    border-start-end-radius: var(--bubble-corner);
+  }
+
+  .ui-message-bubble[data-own="true"][data-joined-after] {
+    border-end-end-radius: var(--bubble-corner);
+  }
+
+  .ui-message-bubble:is([data-variant="plain"], [data-full-width]) {
+    width: 100%;
+  }
+
+  .ui-popover .nav-list .nav-label {
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
+}

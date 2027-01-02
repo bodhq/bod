@@ -83,6 +83,7 @@ function FormRecipients({
                   group.kind === "class" ? "selection.rosterClass" : "selection.rosterGroup",
                   { name: group.name, count },
                 ),
+                category: school(group.kind === "class" ? "copy.classes" : "copy.teachingGroups"),
                 members: group.members,
               },
             ]

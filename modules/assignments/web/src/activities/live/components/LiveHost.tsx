@@ -1,46 +1,61 @@
-import type { ControlLive, LiveRead } from "@bod/api-client";
+import type { ControlLive, LiveProgress } from "@bod/api-client";
 
+import { zControlLive } from "@bod/api-client/zod.gen";
 import {
   Button,
   CommandForm,
   DateText,
-  DetailList,
   EmptyState,
   ErrorState,
   Input,
   isUncertainCommandError,
   LoadingState,
-  Pagination,
+  LoadMore,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
+  requireValue,
+  usePagedRows,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ArrowRight, Flag, KeyRound, Pause, Play, Users } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { activityQueries, useActivityActions } from "../../api";
+import { useAutoRound } from "../hooks/useAutoRound";
+import { LiveFailure } from "./LiveFailure";
 import { Projection } from "./Projection";
 
 type HostAction = ControlLive["action"] | "code";
 
+const durationSchema = zControlLive.shape.duration_seconds.unwrap().unwrap();
+const durationRange = {
+  min: requireValue(durationSchema.minValue),
+  max: requireValue(durationSchema.maxValue),
+};
+
 export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation("assignments");
   const query = useQuery(activityQueries.host(id));
-  const version = useQuery(activityQueries.teacher(query.data?.session.version_id ?? ""));
-  const [editing, setEditing] = useState<{ action: HostAction; session: LiveRead } | null>(null);
-  const [projection, setProjection] = useState(false);
   const [participants, setParticipants] = useState(false);
-  if (editing && (!query.error || isUncertainCommandError(query.error)))
-    return (
-      <HostCommand
-        key={`${id}:${editing.action}`}
-        session={editing.session}
-        currentRevision={query.data?.session.revision ?? editing.session.revision}
-        action={editing.action}
-        onClose={() => setEditing(null)}
-      />
-    );
+  const [countdown, setCountdown] = useState<{ revision: string; value: number }>();
+  const [duration, setDuration] = useState("30");
+  const [auto, setAuto] = useState(false);
+  useEffect(() => {
+    function pause() {
+      if (document.hidden) {
+        setAuto(false);
+        setCountdown(undefined);
+      }
+    }
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, []);
+  useEffect(() => {
+    if (query.error) setAuto(false);
+  }, [query.error]);
   if (query.isPending)
     return (
       <Panel>
@@ -48,205 +63,304 @@ export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
       </Panel>
     );
   if (query.error)
-    return (
-      <Panel className="ui-stack">
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-        <div className="page-actions">
-          <Button variant="secondary" onClick={onClose}>
-            {t("back")}
-          </Button>
-        </div>
-      </Panel>
-    );
+    return <LiveFailure error={query.error} onRetry={() => query.refetch()} onClose={onClose} />;
   const state = query.data;
-  const session = state.session;
-  const known = version.data;
-  const lastQuestion = !!known && session.question_index >= known.questions.length - 1;
-  const available: HostAction[] =
-    session.status === "lobby"
-      ? ["start", "finish"]
-      : session.status === "started" || session.status === "revealed"
-        ? lastQuestion
-          ? ["finish"]
-          : ["open", "finish"]
-        : session.status === "open"
-          ? ["close"]
-          : session.status === "closed"
-            ? ["reveal", "finish"]
-            : [];
+  const secondsLeft = countdown?.revision === state.session.revision ? countdown.value : 0;
+  const completed = state.session.status === "completed";
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={known?.title ?? t("host.title")}
-          actions={
-            <Button variant="secondary" onClick={onClose}>
-              {t("back")}
-            </Button>
-          }
-        />
-        <DetailList
-          items={[
-            { key: "status", label: t("status"), value: t(`activity.live.${session.status}`) },
-            {
-              key: "created",
-              label: t("host.created"),
-              value: <DateText value={session.created_at} includeTime />,
-            },
-            {
-              key: "participation",
-              label: t("host.responses"),
-              value: t("activity.participation", {
-                answers: state.response_count,
-                participants: state.participant_count,
-              }),
-            },
-            ...(session.question_index >= 0
-              ? [
-                  {
-                    key: "question",
-                    label: t("host.currentQuestion"),
-                    value: known
-                      ? t("host.questionProgress", {
-                          current: session.question_index + 1,
-                          total: known.questions.length,
-                        })
-                      : session.question_index + 1,
-                  },
-                ]
-              : []),
-            ...(session.question_closes_at && session.status === "open"
-              ? [
-                  {
-                    key: "closes",
-                    label: t("activity.closesAt"),
-                    value: <DateText value={session.question_closes_at} includeTime />,
-                  },
-                ]
-              : []),
-            ...(session.join_code && session.status !== "completed"
-              ? [
-                  {
-                    key: "code",
-                    label: t("activity.joinCode"),
-                    value: <code>{session.join_code}</code>,
-                  },
-                ]
-              : []),
-          ]}
-        />
-        {session.status !== "completed" && <p>{t("host.progressHint")}</p>}
-        <div className="page-actions">
-          {available.map((next, index) => (
-            <Button
-              key={next}
-              variant={index === 0 ? "primary" : "secondary"}
-              tone={next === "finish" ? "danger" : undefined}
-              onClick={() => setEditing({ action: next, session })}
-            >
-              {t(
-                next === "open" && session.question_index < 0
-                  ? "host.firstQuestion"
-                  : `host.action.${next}`,
-              )}
-            </Button>
-          ))}
-          {!session.join_code && session.status !== "completed" && (
-            <Button variant="secondary" onClick={() => setEditing({ action: "code", session })}>
-              {t("host.action.code")}
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            aria-expanded={projection}
-            onClick={() => setProjection((value) => !value)}
-          >
-            {t(projection ? "activity.hideProjection" : "activity.showProjection")}
-          </Button>
-          <Button
-            variant="secondary"
+    <Projection auto={auto} host={state} countdown={secondsLeft} onClose={onClose}>
+      <div className="live-dock">
+        {!completed && (
+          <HostControls
+            key={state.session.revision}
+            state={state}
+            auto={auto}
+            setAuto={setAuto}
+            counting={secondsLeft > 0}
+            setCountdown={(value) => setCountdown({ revision: state.session.revision, value })}
+            duration={duration}
+            setDuration={setDuration}
+            refresh={() => query.refetch()}
+          />
+        )}
+        <div className="live-tools">
+          <NavigationButton
+            size="default"
             aria-expanded={participants}
-            onClick={() => setParticipants((value) => !value)}
+            onClick={() => setParticipants(!participants)}
           >
+            <Users />
             {t(participants ? "host.hideParticipants" : "host.participants")}
-          </Button>
+          </NavigationButton>
         </div>
-      </Panel>
-      {projection && <Projection id={id} />}
-      {participants && <HostParticipants id={id} completed={session.status === "completed"} />}
-    </div>
+      </div>
+      {participants && <HostParticipants id={id} completed={completed} />}
+    </Projection>
   );
 }
 
-function HostCommand({
-  session,
-  currentRevision,
-  action,
-  onClose,
+function HostControls({
+  state,
+  auto,
+  setAuto,
+  counting,
+  setCountdown,
+  duration,
+  setDuration,
+  refresh,
 }: {
-  session: LiveRead;
-  currentRevision: string;
-  action: HostAction;
-  onClose: () => void;
+  state: LiveProgress;
+  auto: boolean;
+  setAuto: (active: boolean) => void;
+  counting: boolean;
+  setCountdown: (value: number) => void;
+  duration: string;
+  setDuration: (value: string) => void;
+  refresh: () => Promise<unknown>;
 }) {
   const { t } = useTranslation("assignments");
   const actions = useActivityActions();
-  const [original] = useState(session);
-  const [duration, setDuration] = useState("30");
-  const stale = currentRevision !== original.revision;
+  const { session, allowed_actions: allowed } = state;
+  const [finishing, setFinishing] = useState(false);
+  const running = useRef(false);
   const seconds = Number(duration);
-  const label = t(
-    action === "open" && original.question_index < 0
-      ? "host.firstQuestion"
-      : `host.action.${action}`,
+  const send = (action: HostAction) =>
+    action === "code"
+      ? actions.joinCode(session.id, session.revision)
+      : actions.control(session.id, {
+          action,
+          expected_revision: session.revision,
+          ...(action === "open" ? { duration_seconds: seconds } : {}),
+        });
+  const step = useMutation({
+    mutationFn: send,
+    retry: false,
+    onSuccess: refresh,
+    onError: () => {
+      setCountdown(0);
+      setAuto(false);
+    },
+    onSettled: () => {
+      running.current = false;
+    },
+  });
+  const uncertain = step.isError && isUncertainCommandError(step.error);
+  const blocked = step.isPending || step.isSuccess;
+  function run(action: HostAction) {
+    if (running.current || blocked || (uncertain && step.variables !== action)) return;
+    running.current = true;
+    step.mutate(action);
+  }
+  const timers = useRef<number[]>([]);
+  const clearCountdown = useCallback(() => {
+    for (const timer of timers.current) window.clearTimeout(timer);
+    timers.current = [];
+  }, []);
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) clearCountdown();
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", pause);
+      clearCountdown();
+    };
+  }, [clearCountdown]);
+  function beginCountdown() {
+    if (timers.current.length) return;
+    setCountdown(3);
+    timers.current = [2, 1, 0].map((value) =>
+      window.setTimeout(
+        () => {
+          if (document.hidden) return;
+          if (value) setCountdown(value);
+          else {
+            clearCountdown();
+            run("open");
+          }
+        },
+        (3 - value) * 1000,
+      ),
+    );
+  }
+  const valid =
+    Number.isInteger(seconds) && seconds >= durationRange.min && seconds <= durationRange.max;
+  const canOpen = allowed.includes("open");
+  const next = allowed.find((action) => action !== "finish");
+  // Observe the projection cache without starting a second poll.
+  const projection = useQuery({ ...activityQueries.projection(session.id, true), enabled: false });
+  const ready =
+    session.status !== "revealed" ||
+    (projection.data?.status === "revealed" &&
+      projection.data.question_index === session.question_index);
+  useEffect(() => {
+    if (projection.error) setAuto(false);
+  }, [projection.error, setAuto]);
+  const remaining = useAutoRound(
+    state,
+    auto && ready && !counting && !blocked && !finishing && !step.isError,
+    (action) => {
+      if (action === "open") {
+        if (valid) beginCountdown();
+        else setAuto(false);
+      } else run(action);
+    },
   );
+  if (counting)
+    return (
+      <div className="live-controls">
+        <Button
+          isLoading={blocked}
+          onClick={() => {
+            clearCountdown();
+            run("open");
+          }}
+        >
+          {t("game.openNow")}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={blocked}
+          onClick={() => {
+            clearCountdown();
+            setAuto(false);
+            setCountdown(0);
+          }}
+        >
+          {t("game.stop")}
+        </Button>
+      </div>
+    );
+
   return (
-    <CommandForm
-      recoverable
-      title={label}
-      submitLabel={label}
-      submitTone={action === "finish" ? "danger" : undefined}
-      values={{ action, duration }}
-      onClose={onClose}
-      disabled={
-        stale ||
-        (action === "open" && (!Number.isInteger(seconds) || seconds < 5 || seconds > 3600))
-      }
-      onSubmit={() =>
-        action === "code"
-          ? actions.joinCode(original.id, original.revision)
-          : actions.control(original.id, {
-              expected_revision: original.revision,
-              action,
-              ...(action === "open" ? { duration_seconds: seconds } : {}),
-            })
-      }
-    >
-      <p>{t(`host.hint.${action}`)}</p>
-      {stale && <p role="alert">{t("host.changed")}</p>}
-      {action === "open" && (
-        <Input
-          label={t("host.duration")}
-          type="number"
-          min={5}
-          max={3600}
-          step={1}
-          required
-          value={duration}
-          onChange={(event) => setDuration(event.target.value)}
-        />
+    <>
+      {step.isError && <ErrorState error={step.error} />}
+      <div className="live-controls">
+        {uncertain ? (
+          <Button onClick={() => run(step.variables)}>{t("game.verify")}</Button>
+        ) : (
+          <>
+            {!session.join_code && (
+              <Button variant="secondary" disabled={blocked} onClick={() => run("code")}>
+                <KeyRound />
+                {t("host.action.code")}
+              </Button>
+            )}
+            {canOpen && (
+              <div className="live-timing">
+                <div className="live-duration">
+                  <Input
+                    label={t("host.duration")}
+                    type="number"
+                    min={durationRange.min}
+                    max={durationRange.max}
+                    step={1}
+                    required
+                    disabled={blocked}
+                    value={duration}
+                    onChange={(event) => {
+                      setAuto(false);
+                      setDuration(event.target.value);
+                    }}
+                  />
+                </div>
+                <div className="live-presets">
+                  {[15, 30, 60].map((value) => (
+                    <NavigationButton
+                      key={value}
+                      size="default"
+                      disabled={blocked}
+                      aria-pressed={seconds === value}
+                      onClick={() => setDuration(String(value))}
+                    >
+                      {t("host.seconds", { value })}
+                    </NavigationButton>
+                  ))}
+                </div>
+              </div>
+            )}
+            {remaining != null && (
+              <span className="live-next">
+                {t(canOpen ? "host.nextIn" : "host.endIn", { value: remaining })}
+              </span>
+            )}
+            {(canOpen || next !== "start") && (
+              <Button
+                variant="secondary"
+                disabled={blocked || (!auto && canOpen && !valid)}
+                onClick={() => {
+                  setAuto(!auto);
+                  if (
+                    !auto &&
+                    canOpen &&
+                    (session.status === "lobby" || session.status === "started")
+                  )
+                    beginCountdown();
+                }}
+              >
+                {auto ? <Pause /> : <Play />}
+                {t(auto ? "host.pauseAuto" : "host.auto")}
+              </Button>
+            )}
+            {next && (
+              <Button
+                size="lg"
+                isLoading={step.isPending && step.variables === next}
+                disabled={blocked || (next === "open" && !valid)}
+                onClick={() => (next === "open" ? beginCountdown() : run(next))}
+              >
+                {t(
+                  next === "open" && session.question_index < 0
+                    ? "host.firstQuestion"
+                    : `host.action.${next}`,
+                )}
+                <ArrowRight />
+              </Button>
+            )}
+            {allowed.includes("finish") && (
+              <Button
+                variant={next ? "secondary" : "primary"}
+                tone={next ? "danger" : undefined}
+                disabled={blocked}
+                onClick={() => {
+                  setAuto(false);
+                  setFinishing(true);
+                }}
+              >
+                <Flag />
+                {t("host.action.finish")}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+      {finishing && (
+        <CommandForm
+          recoverable
+          title={t("host.action.finish")}
+          submitTone="danger"
+          values={session.revision}
+          onClose={() => setFinishing(false)}
+          submitLabel={t("host.action.finish")}
+          onSubmit={() => send("finish")}
+        >
+          <p>{t("host.hint.finish")}</p>
+        </CommandForm>
       )}
-    </CommandForm>
+    </>
   );
 }
 
 function HostParticipants({ id, completed }: { id: string; completed: boolean }) {
   const { t } = useTranslation("assignments");
-  const [offset, setOffset] = useState(0);
-  const query = useQuery({
-    ...activityQueries.participants(id, offset, true),
-    ...(completed ? { refetchInterval: false as const } : {}),
-  });
+
+  const query = usePagedRows(
+    (offset) => ({
+      ...activityQueries.participants(id, offset, true),
+      ...(completed ? { refetchInterval: false as const } : {}),
+    }),
+    30,
+  );
   return (
     <Panel>
       <PanelHeader title={t("host.participants")} />
@@ -270,13 +384,7 @@ function HostParticipants({ id, completed }: { id: string; completed: boolean })
               ))}
             </ul>
           )}
-          <Pagination
-            offset={offset}
-            count={query.data.length}
-            pageSize={30}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Panel>

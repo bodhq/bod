@@ -1,7 +1,7 @@
 import type { AttemptRead, StudentActivityRead } from "@bod/api-client";
 
 import {
-  Button,
+  Badge,
   ChoiceGroup,
   CommandForm,
   DetailSection,
@@ -10,6 +10,7 @@ import {
   PanelHeader,
   ProgressMeter,
   RecordAttachments,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
@@ -42,7 +43,7 @@ export function AttemptEditor({
   const expired = Date.parse(activity.due_at) <= Date.now();
   const readOnly = attempt.status === "submitted" || expired;
   const questions = (
-    <div className="ui-stack">
+    <Stack>
       <RecordAttachments
         sourceType="activity_versions"
         sourceId={activity.id}
@@ -52,7 +53,7 @@ export function AttemptEditor({
         ? activity.questions.map((q, i) => (
             <DetailSection key={q.id} title={t("activity.questionNumber", { number: i + 1 })}>
               <p>{q.prompt}</p>
-              <strong>{answers[q.id] || t("flow.missing")}</strong>
+              <strong className="assignment-reading">{answers[q.id] || t("flow.missing")}</strong>
             </DetailSection>
           ))
         : question && (
@@ -87,7 +88,16 @@ export function AttemptEditor({
                   setAnswers((current) => ({ ...current, [question.id]: answer }))
                 }
                 layout="list"
-                options={question.options.map((option) => ({ value: option, label: option }))}
+                options={question.options.map((option, i) => ({
+                  value: option,
+                  label: option,
+                  content: (
+                    <span className="assignment-option">
+                      <span aria-hidden="true">{String.fromCharCode(65 + i)}</span>
+                      {option}
+                    </span>
+                  ),
+                }))}
               />
               {activity.questions.length > 1 && (
                 <div className="page-actions">
@@ -124,20 +134,28 @@ export function AttemptEditor({
               )}
             </>
           )}
-    </div>
+    </Stack>
   );
   if (readOnly)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
+          variant="page"
           title={activity.title}
+          description={t("activity.reviewHint")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
-        <p>{t(attempt.status === "submitted" ? "activity.submitted" : "activity.expired")}</p>
+        {attempt.status === "submitted" ? (
+          <Badge kind="status" tone="success">
+            {t("activity.submitted")}
+          </Badge>
+        ) : (
+          <p>{t("activity.expired")}</p>
+        )}
         {attempt.points !== null && (
           <p>
             {t("activity.points", { points: attempt.points, total: activity.questions.length })}
@@ -149,11 +167,13 @@ export function AttemptEditor({
   if (submitting)
     return (
       <CommandForm
+        presentation="inline"
         key="review"
         recoverable
         title={t("activity.submitTitle")}
         values={attempt.revision}
         onClose={() => setSubmitting(false)}
+        feedback="sent"
         submitLabel={t("activity.submit")}
         disabled={!complete}
         onSubmit={() => actions.submit(attempt.id, attempt.revision)}
@@ -165,6 +185,7 @@ export function AttemptEditor({
     );
   return (
     <CommandForm
+      presentation="inline"
       key={attempt.revision}
       recoverable
       title={activity.title}

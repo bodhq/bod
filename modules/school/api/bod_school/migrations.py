@@ -640,3 +640,82 @@ def identity_records(connection: Connection) -> None:
 
 
 UPGRADES += (identity_records,)
+
+
+def registry_scope_and_result_revisions(connection: Connection) -> None:
+    # Preserve old attestations. Never infer separate decisions or a snapshot
+    # revision from historical evidence that only recorded a file digest.
+    connection.execute(
+        text("""
+        ALTER TABLE registry_profile_confirmations
+        ADD COLUMN IF NOT EXISTS supplementary_files jsonb
+    """)
+    )
+    connection.execute(
+        text("""
+        ALTER TABLE registry_external_test_results
+        ADD COLUMN IF NOT EXISTS collection_revision varchar(64),
+        ADD COLUMN IF NOT EXISTS snapshot_revision varchar(64)
+    """)
+    )
+
+
+UPGRADES += (registry_scope_and_result_revisions,)
+
+
+def personnel(connection: Connection) -> None:
+    for name in ("school_workplaces", "school_employments"):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+    connection.execute(
+        text("""
+        CREATE OR REPLACE FUNCTION bod_guard_employment() RETURNS trigger
+        LANGUAGE plpgsql AS $$ BEGIN
+        RAISE EXCEPTION 'Employment changes require a correction'
+        USING ERRCODE = '23514'; END $$
+    """)
+    )
+    connection.execute(
+        text("""
+        CREATE OR REPLACE TRIGGER school_employment_history
+        BEFORE UPDATE OR DELETE ON school_employments
+        FOR EACH ROW EXECUTE FUNCTION bod_guard_employment()
+    """)
+    )
+
+
+UPGRADES += (personnel,)
+
+
+def concurrent_studies(connection: Connection) -> None:
+    # A named field is a single point. An unspecified field overlaps every field.
+    connection.execute(
+        text("""DO $$ BEGIN
+        IF to_regtype('bod_study_field_range') IS NULL THEN
+            CREATE TYPE bod_study_field_range AS RANGE (subtype = uuid);
+        END IF;
+    END $$""")
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE class_enrollments DROP CONSTRAINT "
+            "IF EXISTS ex_student_enrollment"
+        )
+    )
+    exclusion(
+        connection,
+        "class_enrollments",
+        "ex_student_enrollment",
+        "student_id WITH =, "
+        "bod_study_field_range(study_field_id, study_field_id, '[]') WITH &&, "
+        "daterange(valid_from, valid_to, '[)') WITH &&",
+    )
+    exclusion(
+        connection,
+        "class_enrollments",
+        "ex_student_class",
+        "student_id WITH =, class_id WITH =, "
+        "daterange(valid_from, valid_to, '[)') WITH &&",
+    )
+
+
+UPGRADES += (concurrent_studies,)

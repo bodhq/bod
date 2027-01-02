@@ -24,6 +24,7 @@ def as_utc(value: datetime) -> datetime:
 
 @dataclass(frozen=True)
 class LoginResult:
+    browser_token: str
     session_token: str
     context: AccessContext
 
@@ -58,6 +59,7 @@ class AuthService:
         user_agent: str | None,
         otp: str | None = None,
         recovery_code: str | None = None,
+        browser: str | None = None,
     ) -> LoginResult | None:
         normalized_username = canonical_username(username)
         self.login_limiter.assert_allowed(normalized_username, client_ip)
@@ -95,10 +97,14 @@ class AuthService:
             client_ip,
         )
 
+        from .history import record_login
+
         raw_token, context = self.access.new_session(user, client_ip, user_agent)
+        browser_token = record_login(self.access, context, "password", browser)
         self.access.repo.commit()
 
         return LoginResult(
+            browser_token=browser_token,
             session_token=raw_token,
             context=context,
         )

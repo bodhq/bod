@@ -1,5 +1,5 @@
 import type { MessageView, ReferenceCard } from "@bod/api-client";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { referenceCardsApiV1CommunicationReferencesCardsGet } from "@bod/api-client/sdk.gen";
 import {
@@ -7,9 +7,10 @@ import {
   apiData,
   Dialog,
   ErrorState,
-  Link,
   LoadingState,
+  NavigationLink,
   RecordAttachments,
+  SectionLink,
   useAuthUser,
   useExtension,
   useRouter,
@@ -84,6 +85,7 @@ export function ReferenceCards({
   return <Cards.Provider value={state}>{children}</Cards.Provider>;
 }
 
+// pri selhani odkazu ve zprave, samotnou zpravu ponech citelnou.
 export function ReferenceCardsError({ source }: { source?: ReturnType<typeof useReferenceCards> }) {
   const context = useContext(Cards);
   const state = source ?? context;
@@ -112,9 +114,7 @@ export function useReferenceTypes() {
 
 export function useReferenceTarget(card?: ReferenceCard) {
   const user = useAuthUser();
-  const link = useExtension<(id: string, role?: string | null) => string>(
-    `records.link.${card?.source_type ?? ""}`,
-  );
+  const link = useExtension(`records.link.${card?.source_type ?? ""}`);
   const href =
     card?.available && card.source_id && card.allowed_actions?.includes("open")
       ? link?.(card.source_id, user?.active_context ?? user?.active_role)
@@ -122,10 +122,9 @@ export function useReferenceTarget(card?: ReferenceCard) {
   return href?.startsWith("/app/") ? href : undefined;
 }
 
+// pro nahled odkazovaneho zaznamu, respektuj dostupnost zdroje.
 export function RecordPreview({ card, children }: { card: ReferenceCard; children: ReactNode }) {
-  const Preview = useExtension<ComponentType<{ sourceId: string; children: ReactNode }>>(
-    `records.preview.${card.source_type ?? ""}`,
-  );
+  const Preview = useExtension(`records.preview.${card.source_type ?? ""}`);
   return Preview &&
     card.available &&
     card.source_id &&
@@ -200,11 +199,11 @@ export function MessageReference({
       <div className="communication-record">
         <div className="communication-record-heading">
           {target ? (
-            <Link className="nav-link" href={target} title={t("references.openRecord")}>
+            <NavigationLink href={target} title={t("references.openRecord")}>
               {summary}
               <span className="sr-only"> {t("references.openRecord")}</span>
               <ArrowUpRight aria-hidden="true" size={17} />
-            </Link>
+            </NavigationLink>
           ) : (
             <div>{summary}</div>
           )}
@@ -250,29 +249,23 @@ export function ReferenceOrigin({ id, onClose }: { id: string; onClose: () => vo
     </Dialog>
   );
 }
+
 function AttachedRecord({ item }: { item: NonNullable<MessageView["attachments"]>[number] }) {
   const { t } = useTranslation("communication");
   const user = useAuthUser();
-  const resolve = useExtension<(id: string, role?: string | null) => string>(
-    `records.link.${item.source_type ?? ""}`,
-  );
+  const resolve = useExtension(`records.link.${item.source_type ?? ""}`);
   if (!item.available || !item.card || !item.source_id || !item.source_type)
     return <small>{t("references.unavailable")}</small>;
   const href = resolve?.(item.source_id, user?.active_context ?? user?.active_role);
   const Icon = recordIcons[item.source_type] ?? MessagesSquare;
-  return (
-    <div className="communication-result-record">
-      <Icon size={18} />
+  const content = (
+    <span className="communication-result-record">
+      <Icon size={18} aria-hidden="true" />
       <span className="communication-record-copy">
-        {href?.startsWith("/app/") ? (
-          <Link className="ui-link" href={href}>
-            {item.card.display_title}
-          </Link>
-        ) : (
-          <strong>{item.card.display_title}</strong>
-        )}
+        <strong>{item.card.display_title}</strong>
         <SourceDetails title={item.card.display_title} context={item.card.context} />
       </span>
-    </div>
+    </span>
   );
+  return href?.startsWith("/app/") ? <SectionLink href={href}>{content}</SectionLink> : content;
 }

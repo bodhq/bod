@@ -1,0 +1,36 @@
+@layer components {
+  .ui-content-columns {
+    columns: var(--bod-layout-column-min) 2;
+    column-gap: var(--section-gap);
+    min-inline-size: 0;
+  }
+
+  .ui-content-columns:empty {
+    display: none;
+  }
+
+  .ui-content-columns > * {
+    inline-size: 100%;
+    break-inside: avoid;
+    margin-block-end: var(--section-gap);
+    min-inline-size: 0;
+  }
+
+  .ui-content-columns[data-layout="flow"] > .ui-content-column-item,
+  :where(ul, ol).ui-content-columns[data-layout="flow"] > * {
+    display: inline-block;
+    vertical-align: top;
+  }
+
+  .ui-content-columns[data-layout="paired"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bod-layout-column-min)), 1fr));
+    align-items: start;
+    gap: var(--section-gap);
+    columns: auto;
+  }
+
+  .ui-content-columns[data-layout="paired"] > * {
+    margin-block: 0;
+  }
+}

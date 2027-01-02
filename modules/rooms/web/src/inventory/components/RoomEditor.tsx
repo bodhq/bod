@@ -1,4 +1,6 @@
-import type { Row } from "@bod/core";
+import type { RoomImpactRequest } from "@bod/api-client";
+import type { ApiError, Row } from "@bod/core";
+import type { ImpactConfirmation } from "../../availability/hooks/useRoomImpactReview";
 
 import {
   Badge,
@@ -6,10 +8,12 @@ import {
   Dialog,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
   i18n as moduleI18n,
   rowLabel,
   Select,
+  SupportingText,
   useConfirm,
   useTranslation as useModuleTranslation,
   useUnsavedChanges,
@@ -19,6 +23,7 @@ import { Users } from "lucide-react";
 import { useId, useState } from "react";
 
 import { RoomImpactReview } from "../../availability/components/RoomImpactReview";
+import { roomLimits } from "../../workspace/limits";
 
 export function RoomEditor({
   initial,
@@ -47,15 +52,16 @@ export function RoomEditor({
     capacity !== String(initial?.capacity ?? 30) ||
     type !== String(initial?.room_type_code ?? "") ||
     active !== (initial?.is_active !== false);
-  const save = useMutation({
-    mutationFn: () =>
-      onSave({
-        code: code.trim(),
-        name: name.trim() || null,
-        capacity: Number(capacity),
-        room_type_code: type,
-        is_active: active,
-      }),
+  const changes = {
+    code: code.trim(),
+    name: name.trim() || null,
+    capacity: Number(capacity),
+    room_type_code: type,
+    is_active: active,
+  } satisfies RoomImpactRequest["changes"];
+  const save = useMutation<void, ApiError, ImpactConfirmation | null>({
+    mutationFn: (confirmation) =>
+      onSave(confirmation ? { ...changes, impact_confirmation: confirmation } : changes),
   });
   useUnsavedChanges(changed && !save.isSuccess);
   const close = () => {
@@ -73,32 +79,33 @@ export function RoomEditor({
   if (review && initial?.id)
     return (
       <Dialog
+        dismissOnBackdrop
         open
-        size="wide"
+        contentKey="impact"
         title={moduleI18n.t("rooms:finder.impactTitle")}
         onClose={close}
         busy={save.isPending}
       >
         <RoomImpactReview
           roomId={String(initial.id)}
-          changes={{
-            code: code.trim(),
-            name: name.trim() || null,
-            capacity: Number(capacity),
-            room_type_code: type,
-            is_active: active,
-          }}
+          changes={changes}
+          clearError={save.reset}
           pending={save.isPending}
           error={save.error}
-          onBack={() => setReview(false)}
+          onBack={() => {
+            save.reset();
+            setReview(false);
+          }}
           onClose={close}
-          onConfirm={() => save.mutate()}
+          onConfirm={(confirmation) => save.mutate(confirmation)}
         />
       </Dialog>
     );
   return (
     <Dialog
+      dismissOnBackdrop
       open
+      contentKey="edit"
       title={initial ? moduleI18n.t("rooms:copy.editRoom") : moduleI18n.t("rooms:copy.newRoom")}
       onClose={close}
       busy={save.isPending}
@@ -109,39 +116,39 @@ export function RoomEditor({
         onSubmit={(event) => {
           event.preventDefault();
           if (initial && changed) setReview(true);
-          else save.mutate();
+          else save.mutate(null);
         }}
       >
-        <section
-          className="room-editor-preview"
-          aria-label={moduleI18n.t("rooms:copy.roomPreview")}
-        >
-          <div>
-            <p className="font-semibold">
-              {name.trim() || code.trim() || moduleI18n.t("rooms:copy.newRoom")}
-            </p>
-            <p className="text-sm text-(--color-text-secondary)">
-              {selectedType ? rowLabel(selectedType) : moduleI18n.t("rooms:copy.chooseARoomType")}
-            </p>
-          </div>
-          <span className="flex items-center gap-2">
-            <Users size={20} aria-hidden="true" />
-            {Number.isInteger(Number(capacity)) && Number(capacity) > 0
-              ? moduleI18n.t("rooms:copy.seats", { value0: capacity })
-              : moduleI18n.t("rooms:copy.capacityNotProvided")}
-          </span>
-          <Badge kind="status" tone={active ? "success" : "neutral"}>
-            {active
-              ? moduleI18n.t("rooms:copy.inService")
-              : moduleI18n.t("rooms:copy.outOfService")}
-          </Badge>
-        </section>
-        <div className="grid gap-3 sm:grid-cols-2">
+        {initial && (
+          <section
+            className="room-editor-preview"
+            aria-label={moduleI18n.t("rooms:copy.roomPreview")}
+          >
+            <div>
+              <p className="font-semibold">{name.trim() || code.trim() || rowLabel(initial)}</p>
+              <p className="text-sm text-(--color-text-secondary)">
+                {selectedType ? rowLabel(selectedType) : moduleI18n.t("rooms:copy.chooseARoomType")}
+              </p>
+            </div>
+            <span className="flex items-center gap-2">
+              <Users size={20} aria-hidden="true" />
+              {Number.isInteger(Number(capacity)) && Number(capacity) > 0
+                ? moduleI18n.t("rooms:copy.seats", { value0: capacity })
+                : moduleI18n.t("rooms:copy.capacityNotProvided")}
+            </span>
+            <Badge kind="status" tone={active ? "success" : "neutral"}>
+              {active
+                ? moduleI18n.t("rooms:copy.inService")
+                : moduleI18n.t("rooms:copy.outOfService")}
+            </Badge>
+          </section>
+        )}
+        <FormGrid>
           <Input
             label={moduleI18n.t("rooms:copy.code")}
             placeholder={moduleI18n.t("rooms:copy.forExample201")}
             required
-            maxLength={30}
+            maxLength={roomLimits.roomCode}
             value={code}
             disabled={save.isPending}
             onChange={(event) => setCode(event.target.value)}
@@ -149,12 +156,12 @@ export function RoomEditor({
           <Input
             label={moduleI18n.t("rooms:copy.name")}
             placeholder={moduleI18n.t("rooms:copy.forExampleChemistryLaboratory")}
-            maxLength={100}
+            maxLength={roomLimits.roomName}
             value={name}
             disabled={save.isPending}
             onChange={(event) => setName(event.target.value)}
           />
-        </div>
+        </FormGrid>
         <Select
           label={moduleI18n.t("rooms:copy.roomType")}
           required
@@ -171,9 +178,9 @@ export function RoomEditor({
           ))}
         </Select>
         {!types.length && (
-          <p className="text-sm text-(--color-warning)">
+          <SupportingText tone="warning">
             {moduleI18n.t("rooms:copy.createARoomTypeInTheRoom")}
-          </p>
+          </SupportingText>
         )}
         <Input
           label={moduleI18n.t("rooms:copy.capacity")}

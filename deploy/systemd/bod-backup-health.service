@@ -1,0 +1,10 @@
+[Unit]
+Description=BOD – dohled nad dostupností zálohy
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/bod/archive.env
+UMask=0077
+ExecStart=/usr/local/bin/bod backup-health --max-age-hours ${BOD_MAX_AGE_HOURS}
+TimeoutStartSec=10min

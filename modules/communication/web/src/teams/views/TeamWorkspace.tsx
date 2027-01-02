@@ -3,31 +3,29 @@ import type { useChannelDirectory } from "../api";
 
 import {
   Avatar,
+  Badge,
   Button,
+  CreateButton,
+  Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
   NavigationButton,
+  observeScrollEdges,
   Panel,
   PanelHeader,
+  PanelToolbar,
   SelectionButton,
+  SelectionList,
+  Stack,
   useConfirm,
   useTranslation,
-  WorkspaceDocument,
   WorkspaceHeader,
 } from "@bod/core";
-import {
-  Archive,
-  ArrowLeft,
-  ChevronRight,
-  Hash,
-  History,
-  MessagesSquare,
-  Plus,
-  UserCog,
-} from "lucide-react";
+import { Archive, ChevronRight, Hash, History, MessagesSquare, Plus, UserCog } from "lucide-react";
 
 import { ConversationRow } from "../../conversations/components/ConversationRow";
+import { ConversationPlaceholders } from "../../workspace/views/CommunicationLoadingView";
 import { useTeamActions } from "../api";
 import { ChannelPermissions } from "../components/ChannelPermissions";
 import { IdentityAction } from "../components/IdentityAction";
@@ -66,80 +64,72 @@ export function TeamWorkspace({
     team?.can_manage && !team.archived_at && channel && (channel.can_manage || channel.archived_at);
   if (section)
     return (
-      <Panel surface="plain" padded={false} className="communication-directory">
-        <WorkspaceHeader
-          title={t(
-            settings
-              ? "teamSettings"
-              : people
-                ? "teamMembers"
-                : section === "owners"
-                  ? "ownersTab"
-                  : section === "history"
-                    ? "accessHistory"
-                    : channel?.archived_at
-                      ? "archivedChannel"
-                      : "channelPermissions",
-          )}
-          leading={
-            <NavigationButton
-              aria-label={t(administration || channel ? "teamSettings" : "backToTeams")}
-              title={t(administration || channel ? "teamSettings" : "backToTeams")}
-              onClick={() => navigate(teamId, "", administration || channel ? "settings" : "")}
-            >
-              <ArrowLeft size={18} />
-            </NavigationButton>
-          }
-          actions={
-            settings && team?.my_role === "owner" ? (
-              <IdentityAction key={team.id} team={team} />
-            ) : editChannel && team && channel ? (
-              <>
-                <IdentityAction key={channel.id} team={team} channel={channel} />
-                <NavigationButton
-                  aria-label={t("teamGoToChannel")}
-                  title={t("teamGoToChannel")}
-                  onClick={() => navigate(teamId, channel.conversation_id)}
-                >
-                  <MessagesSquare size={18} />
-                </NavigationButton>
-              </>
-            ) : null
-          }
-        />
-        <WorkspaceDocument>
-          {settings && team?.my_role === "owner" ? (
-            <TeamSettings
-              key={team.id}
-              team={team}
-              channels={[...directory.channels.values()].filter((row) => row.team_id === teamId)}
-              navigate={navigate}
-            />
-          ) : people && team ? (
-            <TeamMembers key={team.id} team={team} />
-          ) : administration &&
-            team?.my_role === "owner" &&
-            (section === "history" || team.can_manage) ? (
-            <TeamAdministration
-              key={team.id}
-              team={team}
-              channels={[...directory.channels.values()].filter((item) => item.team_id === team.id)}
-              history={section === "history"}
-              onDone={() => navigate(teamId, "", "settings")}
-            />
-          ) : editChannel && channel?.archived_at ? (
-            <PanelHeader title={channel.name} description={t("archivedChannelHint")} />
-          ) : channel?.can_manage && team?.can_manage && !team.archived_at ? (
-            <ChannelPermissions key={channel.id} channel={channel} teamName={team.name} />
-          ) : directory.pending ? (
-            <LoadingState />
-          ) : directory.error ? (
-            <ErrorState error={directory.error} onRetry={directory.retry} />
-          ) : (
-            <EmptyState title={t("workspace.channelUnavailable")} />
-          )}
-        </WorkspaceDocument>
-      </Panel>
+      <Dialog
+        showCancel
+        open
+        size="wide"
+        onClose={() => navigate(teamId, "", administration || channel ? "settings" : "")}
+        title={t(
+          settings
+            ? "teamSettings"
+            : people
+              ? "teamMembers"
+              : section === "owners"
+                ? "ownersTab"
+                : section === "history"
+                  ? "accessHistory"
+                  : channel?.archived_at
+                    ? "archivedChannel"
+                    : "channelPermissions",
+        )}
+        headerActions={
+          settings && team?.my_role === "owner" ? (
+            <IdentityAction key={team.id} team={team} />
+          ) : editChannel && team && channel ? (
+            <>
+              <IdentityAction key={channel.id} team={team} channel={channel} />
+              <NavigationButton
+                aria-label={t("teamGoToChannel")}
+                title={t("teamGoToChannel")}
+                onClick={() => navigate(teamId, channel.conversation_id)}
+              >
+                <MessagesSquare size={18} />
+              </NavigationButton>
+            </>
+          ) : null
+        }
+      >
+        {settings && team?.my_role === "owner" ? (
+          <TeamSettings
+            key={team.id}
+            team={team}
+            channels={[...directory.channels.values()].filter((row) => row.team_id === teamId)}
+            navigate={navigate}
+          />
+        ) : people && team ? (
+          <TeamMembers key={team.id} team={team} />
+        ) : administration &&
+          team?.my_role === "owner" &&
+          (section === "history" || team.can_manage) ? (
+          <TeamAdministration
+            key={team.id}
+            team={team}
+            channels={[...directory.channels.values()].filter((item) => item.team_id === team.id)}
+            history={section === "history"}
+            onDone={() => navigate(teamId, "", "settings")}
+          />
+        ) : editChannel && channel?.archived_at ? (
+          <PanelHeader variant="page" title={channel.name} description={t("archivedChannelHint")} />
+        ) : channel?.can_manage && team?.can_manage && !team.archived_at ? (
+          <ChannelPermissions key={channel.id} channel={channel} teamName={team.name} />
+        ) : directory.pending ? (
+          <LoadingState layout="detail" />
+        ) : directory.error ? (
+          <ErrorState error={directory.error} onRetry={directory.retry} />
+        ) : (
+          <EmptyState title={t("workspace.channelUnavailable")} />
+        )}
+      </Dialog>
     );
   const destination = team ?? (teams.length === 1 ? teams[0] : undefined);
   const names = new Map(teams.map((item) => [item.id, item.name]));
@@ -150,30 +140,30 @@ export function TeamWorkspace({
   return (
     <Panel surface="plain" padded={false} className="communication-directory">
       <WorkspaceHeader title={t("teamActivity")} />
-      <div className="communication-directory-body">
+      <div ref={observeScrollEdges} className="communication-directory-body">
         {directory.error || error ? (
           <ErrorState
             error={directory.error ?? error}
             onRetry={directory.error ? directory.retry : retry}
           />
         ) : pending || directory.pending ? (
-          <LoadingState />
+          <LoadingState placeholder={<ConversationPlaceholders />} />
         ) : !rows.length ? (
           <EmptyState
             title={t(teams.length ? "noChannels" : "noTeams")}
             action={
               !teams.length ? (
-                <Button onClick={() => navigate("new")}>{t("newTeam")}</Button>
+                <CreateButton onClick={() => navigate("new")}>{t("newTeam")}</CreateButton>
               ) : destination?.can_manage && !destination.archived_at ? (
-                <Button onClick={() => navigate(destination.id, "new-channel")}>
+                <CreateButton onClick={() => navigate(destination.id, "new-channel")}>
                   {t("createChannel")}
-                </Button>
+                </CreateButton>
               ) : undefined
             }
           />
         ) : (
-          <div className="communication-conversations">
-            <ul className="ui-plain-list ui-selection-list">
+          <div ref={observeScrollEdges} className="communication-conversations">
+            <SelectionList>
               {rows.map(({ target, conversation }) => (
                 <ConversationRow
                   key={target.id}
@@ -186,7 +176,7 @@ export function TeamWorkspace({
                   onOpen={() => navigate(target.team_id, target.conversation_id)}
                 />
               ))}
-            </ul>
+            </SelectionList>
           </div>
         )}
       </div>
@@ -211,40 +201,38 @@ function TeamSettings({
   const open = (section: string) => navigate(team.id, "", section);
   const archiveLabel = t(archived ? "restoreTeam" : "archiveTeam");
   return (
-    <div className="ui-stack">
+    <Stack>
       <PanelHeader
+        variant="page"
         title={team.name}
         icon={<Avatar name={team.name} src={team.avatar_url} />}
-        description={team.description}
+        description={team.description?.trim() || t("teamChannelsHint")}
       />
       <div className="page-actions">
         {canEdit && (
-          <Button variant="secondary" onClick={() => open("owners")}>
+          <NavigationButton size="default" onClick={() => open("owners")}>
             <UserCog size={16} />
             {t("ownersTab")}
-          </Button>
+          </NavigationButton>
         )}
-        <Button variant="secondary" onClick={() => open("history")}>
+        <NavigationButton size="default" onClick={() => open("history")}>
           <History size={16} />
           {t("accessHistory")}
-        </Button>
+        </NavigationButton>
       </div>
       {canEdit && (
         <>
-          <PanelHeader
-            title={t("workspace.channels")}
-            description={t("channelSettingsHint")}
-            actions={
-              <Button size="sm" onClick={() => navigate(team.id, "new-channel", "settings")}>
-                <Plus size={16} />
-                {t("createChannel")}
-              </Button>
-            }
-          />
+          <PanelHeader title={t("workspace.channels")} description={t("channelSettingsHint")} />
+          <PanelToolbar>
+            <Button size="sm" onClick={() => navigate(team.id, "new-channel", "settings")}>
+              <Plus size={16} />
+              {t("createChannel")}
+            </Button>
+          </PanelToolbar>
           {!channels.length ? (
             <EmptyState title={t("noChannels")} />
           ) : (
-            <ul className="ui-plain-list ui-selection-list">
+            <SelectionList>
               {channels.map((row) => (
                 <li key={row.id}>
                   <SelectionButton
@@ -256,49 +244,52 @@ function TeamSettings({
                     {row.archived_at ? <Archive size={16} /> : <Hash size={16} />}
                     <span className="communication-conversation-copy">
                       <strong>{row.name}</strong>
-                      <small>
-                        {row.archived_at
-                          ? t("archivedChannel")
-                          : row.description || t("channelPermissions")}
-                      </small>
+                      {row.archived_at ? (
+                        <Badge kind="status" variant="plain">
+                          {t("archivedChannel")}
+                        </Badge>
+                      ) : (
+                        <small>{row.description || t("channelPermissions")}</small>
+                      )}
                     </span>
                     <ChevronRight size={16} />
                   </SelectionButton>
                 </li>
               ))}
-            </ul>
+            </SelectionList>
           )}
         </>
       )}
       <PanelHeader
         title={t(archived ? "archivedTeam" : "archiveTeam")}
         description={archived ? t("archivedTeamHint") : t("archiveTeamHint")}
-        actions={
-          <Button
-            variant="secondary"
-            tone={archived ? undefined : "danger"}
-            disabled={!team.revision || (!archived && !canEdit)}
-            isLoading={actions.isPending}
-            onClick={() =>
-              confirm({
-                title: archiveLabel,
-                description: archived
-                  ? t("restoreTeamHint", { team: team.name })
-                  : t("archiveTeamHint"),
-                confirmLabel: archiveLabel,
-                destructive: !archived,
-                onConfirm: () =>
-                  archived
-                    ? actions.restore(team.id, { expected_revision: team.revision ?? "" })
-                    : actions.archive(team.id, { expected_revision: team.revision ?? "" }),
-              })
-            }
-          >
-            {archiveLabel}
-          </Button>
-        }
       />
+      <PanelToolbar>
+        <Button
+          variant="secondary"
+          tone={archived ? undefined : "danger"}
+          disabled={!team.revision || (!archived && !canEdit)}
+          isLoading={actions.isPending}
+          onClick={() =>
+            confirm({
+              title: archiveLabel,
+              description: archived
+                ? t("restoreTeamHint", { team: team.name })
+                : t("archiveTeamHint"),
+              confirmLabel: archiveLabel,
+              destructive: !archived,
+              feedback: archived ? "restored" : "archived",
+              onConfirm: () =>
+                archived
+                  ? actions.restore(team.id, { expected_revision: team.revision ?? "" })
+                  : actions.archive(team.id, { expected_revision: team.revision ?? "" }),
+            })
+          }
+        >
+          {archiveLabel}
+        </Button>
+      </PanelToolbar>
       {actions.isError && <ErrorState error={actions.error} />}
-    </div>
+    </Stack>
   );
 }

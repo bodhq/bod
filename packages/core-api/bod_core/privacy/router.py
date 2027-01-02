@@ -3,7 +3,7 @@ from typing import Any
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.router import domain_router
-from bod_core.domain.service import require
+from bod_core.domain.service import audit_snapshot, require
 from bod_core.domain.workflows import check_revision
 from bod_core.operations.service import execute
 from bod_core.users.models import utcnow
@@ -109,8 +109,8 @@ def configure(
                 "privacy.policy_configured",
                 "data_policies",
                 dataset,
-                before=before,
-                after=entity.model_dump(mode="json"),
+                before=audit_snapshot(entity, before),
+                after=audit_snapshot(entity, entity.model_dump(mode="json")),
             )
             return PolicyRead.model_validate(
                 policy_view(dataset, entity.model_dump())

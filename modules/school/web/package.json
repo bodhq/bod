@@ -21,6 +21,6 @@
     "tailwindcss": "^4"
   },
   "scripts": {
-    "build": "BOD_MODULE=school pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=school corepack pnpm --filter @bod/web build"
   }
 }

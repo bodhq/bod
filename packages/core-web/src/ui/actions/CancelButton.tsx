@@ -4,6 +4,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { Button } from "./Button";
 
 // zahozeni rozpracovanych zmen ma vsude stejny vyznam i ton
+// pro zruseni uprav predej dirty, pro pouhy navrat pouzij NavigationLink.
 export function CancelButton({
   dirty = false,
   children,

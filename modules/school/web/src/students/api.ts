@@ -6,7 +6,16 @@ import {
   retiredMembershipHistoryApiV1SchoolStudentsStudentIdRetiredGroupMembershipsGet,
   studentContextApiV1SchoolStudentsStudentIdContextGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, collectPages, workspaceKey } from "@bod/core";
+import { zClassContextApiV1SchoolClassesClassIdContextGetQuery as classContextQuery } from "@bod/api-client/zod.gen";
+import {
+  apiClient,
+  apiData,
+  collectPages,
+  i18n,
+  maxPageSize,
+  useAuthStore,
+  workspaceKey,
+} from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
 
 export const studentQueries = {
@@ -27,29 +36,47 @@ export const studentQueries = {
             return page.students;
           },
           signal,
-          { pageSize: 100 },
+          { pageSize: maxPageSize(classContextQuery) },
         ),
       enabled: !!classId && !!day,
       gcTime: 0,
     }),
   context: (student: string, year: string, day: string) =>
     queryOptions({
-      queryKey: [...workspaceKey, "student-context", student, year, day],
-      queryFn: async ({ signal }) =>
-        apiData(
+      queryKey: [
+        ...workspaceKey,
+        "student-context",
+        student,
+        year,
+        day,
+        useAuthStore.getState().sessionVersion,
+      ],
+      queryFn: async ({ signal }) => {
+        const detail = apiData(
           await studentContextApiV1SchoolStudentsStudentIdContextGet({
             client: apiClient,
             signal,
             path: { student_id: student },
             query: { school_year_id: year, on_date: day },
           }),
-        ),
+        );
+        if (detail.id !== student || detail.school_year_id !== year || detail.on_date !== day)
+          throw new Error(i18n.t("school:student.unavailable"));
+        return detail;
+      },
       enabled: !!student && !!year && !!day,
       gcTime: 0,
     }),
   retired: (student: string, kind: "classes" | "groups", offset: number) =>
     queryOptions({
-      queryKey: [...workspaceKey, "student-retired", student, kind, offset],
+      queryKey: [
+        ...workspaceKey,
+        "student-retired",
+        student,
+        kind,
+        offset,
+        useAuthStore.getState().sessionVersion,
+      ],
       queryFn: async ({
         signal,
       }): Promise<Array<RetiredEnrollmentRead | RetiredMembershipRead>> => {
@@ -59,17 +86,21 @@ export const studentQueries = {
           path: { student_id: student },
           query: { offset, limit: 20 },
         };
-        return kind === "classes"
-          ? apiData(
-              await retiredEnrollmentHistoryApiV1SchoolStudentsStudentIdRetiredClassEnrollmentsGet(
-                options,
-              ),
-            )
-          : apiData(
-              await retiredMembershipHistoryApiV1SchoolStudentsStudentIdRetiredGroupMembershipsGet(
-                options,
-              ),
-            );
+        const rows =
+          kind === "classes"
+            ? apiData(
+                await retiredEnrollmentHistoryApiV1SchoolStudentsStudentIdRetiredClassEnrollmentsGet(
+                  options,
+                ),
+              )
+            : apiData(
+                await retiredMembershipHistoryApiV1SchoolStudentsStudentIdRetiredGroupMembershipsGet(
+                  options,
+                ),
+              );
+        if (rows.some((row) => row.student_id !== student))
+          throw new Error(i18n.t("school:student.unavailable"));
+        return rows;
       },
       gcTime: 0,
     }),

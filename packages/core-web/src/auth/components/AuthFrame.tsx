@@ -2,44 +2,55 @@ import { type ReactNode, Suspense } from "react";
 
 import { ThemeToggle } from "../../appearance/components/ThemeToggle";
 import { LanguageChoice } from "../../i18n/components/LanguageChoice";
-import { useTranslation } from "../../i18n/runtime";
-import { Logo } from "../../ui/brand/Logo";
+import { EntryHeader } from "../../ui/brand/EntryHeader";
+import { GlassBackdrop } from "../../ui/brand/GlassBackdrop";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { PageHeader, useDocumentTitle } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
-import "../login.css";
+import { useAuthLayout } from "../hooks/useAuthLayout";
 
-export function AuthFrame({
-  title,
-  description,
-  wide = false,
-  children,
-}: {
-  title: string;
-  description?: string;
-  wide?: boolean;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation();
+// pro cele vstupni prostredi, uvnitr neopakuj pozadi.
+export function AuthScene({ wide, children }: { wide?: boolean; children: ReactNode }) {
+  const { main, content } = useAuthLayout();
+  return (
+    <div className="login-scene">
+      <GlassBackdrop className="login-glass ui-glass-art" />
+      <div className="login-view">
+        <EntryHeader>
+          <div className="login-preferences ui-control-surface">
+            <LanguageChoice compact />
+            <ThemeToggle />
+          </div>
+        </EntryHeader>
+        <main ref={main} tabIndex={-1} className="login-main" data-wide={wide || undefined}>
+          <Panel surface="card" className="login-panel">
+            <div className="login-content" ref={content}>
+              {children}
+            </div>
+          </Panel>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+type AuthContentProps = { title: string; description?: string; children: ReactNode };
+
+// pro obsah jednoho kroku uvnitr AuthScene, pro vstupy pouzij AuthForm.
+export function AuthContent({ title, description, children }: AuthContentProps) {
   useDocumentTitle(title);
   return (
-    <div className="login-view">
-      <div className="login-pattern" aria-hidden="true">
-        <div className="login-pattern__tiles" />
-      </div>
-      <main className="login-main" data-wide={wide || undefined}>
-        <div className="login-preferences">
-          <LanguageChoice stretch={false} />
-          <ThemeToggle />
-        </div>
-        <Panel className="login-panel">
-          <PageHeader title={title} description={description} showBreadcrumbs={false} />
-          <Suspense fallback={<LoadingState layout="detail" />}>{children}</Suspense>
-        </Panel>
-        <footer className="login-footer">
-          {t("auth.poweredBy")} <Logo inline />
-        </footer>
-      </main>
-    </div>
+    <>
+      <PageHeader title={title} description={description} showBreadcrumbs={false} />
+      <Suspense fallback={<LoadingState layout="detail" />}>{children}</Suspense>
+    </>
+  );
+}
+
+export function AuthFrame({ wide, ...content }: AuthContentProps & { wide?: boolean }) {
+  return (
+    <AuthScene wide={wide}>
+      <AuthContent {...content} />
+    </AuthScene>
   );
 }

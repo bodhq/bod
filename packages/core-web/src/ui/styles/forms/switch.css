@@ -1,0 +1,123 @@
+@layer components {
+  .ui-switch {
+    --switch-face: var(--control-rest);
+    --switch-outline: var(--control-line);
+    --switch-width: max(var(--bod-layout-touch), 3em);
+    --switch-track: calc(var(--control-knob) + 2 * var(--switch-inset));
+    --switch-inset: var(--track-inset);
+    --switch-offset: var(--switch-inset);
+    --switch-radius: calc(var(--switch-track) / 2);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: var(--switch-width);
+    height: var(--field-size);
+    font-size: var(--bod-type-control);
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    appearance: none;
+    border-radius: var(--switch-radius);
+    background: transparent;
+    cursor: var(--cursor-link, pointer);
+    touch-action: manipulation;
+  }
+
+  :root[data-corners="subtle"] .ui-switch {
+    --switch-radius: var(--radius-control);
+  }
+
+  .ui-switch::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: var(--switch-track);
+    border: 1px solid var(--switch-outline);
+    border-radius: var(--switch-radius);
+    background: var(--switch-face);
+    transition:
+      background-color var(--bod-motion-control) var(--bod-easing-enter),
+      border-color var(--bod-motion-fast);
+  }
+
+  .ui-switch > span {
+    position: relative;
+    width: var(--control-knob);
+    aspect-ratio: 1;
+    border-radius: max(0px, var(--switch-radius) - var(--switch-inset));
+    background: var(--control-mark);
+    transform: translateX(var(--switch-offset));
+    transform-origin: center;
+    transition:
+      transform var(--bod-motion-surface) var(--bod-easing-glide),
+      scale var(--bod-motion-control) var(--bod-easing-settle),
+      background-color var(--bod-motion-fast);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion="true"]) .ui-switch:enabled:active > span {
+      scale: 1.04 0.98;
+      transition-duration:
+        var(--bod-motion-surface), var(--bod-motion-instant), var(--bod-motion-fast);
+    }
+  }
+
+  .ui-switch[aria-checked="true"] {
+    --switch-face: var(--control-active);
+    --switch-outline: var(--control-focus);
+    --switch-offset: calc(var(--switch-width) - var(--switch-track) + var(--switch-inset));
+  }
+
+  .ui-switch:dir(rtl) > span {
+    transform: translateX(calc(-1 * var(--switch-offset)));
+  }
+
+  .ui-switch[aria-checked="true"] > span {
+    background: var(--control-on-active);
+  }
+
+  @media (hover: hover) {
+    .ui-switch:enabled[aria-checked="false"]:hover {
+      --switch-face: var(--control-hover);
+      --switch-outline: var(--control-mark);
+    }
+  }
+
+  .ui-switch:focus-visible {
+    outline: none;
+  }
+
+  .ui-switch:focus-visible::before {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  @media (forced-colors: active) {
+    .ui-switch > span {
+      border: 1px solid ButtonText;
+    }
+  }
+
+  .ui-switch:disabled {
+    opacity: var(--opacity-disabled);
+    cursor: var(--cursor-blocked, not-allowed);
+  }
+
+  .switch-field {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-wrap: anywhere;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--control-gap);
+    min-block-size: var(--field-size);
+    min-inline-size: 0;
+    cursor: var(--cursor-link, pointer);
+  }
+
+  .switch-field:has(> .ui-switch:disabled),
+  .ui-field:has(:is(input, select, textarea, .ui-select-control):disabled) > label,
+  label:has(> input:disabled) {
+    cursor: var(--cursor-blocked, not-allowed);
+  }
+}

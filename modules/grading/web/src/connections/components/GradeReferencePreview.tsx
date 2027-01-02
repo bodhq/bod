@@ -2,10 +2,12 @@ import type { GradeRead } from "@bod/api-client";
 import type { ReactNode } from "react";
 
 import { gradesApiV1GradingGradesGet } from "@bod/api-client/sdk.gen";
+import { zGradesApiV1GradingGradesGetQuery as gradesQuery } from "@bod/api-client/zod.gen";
 import {
   apiClient,
   apiData,
   dateLabel,
+  maxPageSize,
   useAuthUser,
   usePermissions,
   useTranslation,
@@ -25,6 +27,7 @@ export function gradeSummary(row: GradeRead) {
   };
 }
 
+// pro souhrn hodnoceni, pro jednotlive znamky pouzij GradeDetail.
 export function GradeSummary({
   grade,
   context,
@@ -74,7 +77,7 @@ export function GradeReferencePreview({
         await gradesApiV1GradingGradesGet({
           client: apiClient,
           signal,
-          query: { status: "published", limit: 100, offset: 0 },
+          query: { status: "published", limit: maxPageSize(gradesQuery), offset: 0 },
         }),
       );
       return new Map(

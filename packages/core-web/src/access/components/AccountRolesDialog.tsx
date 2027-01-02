@@ -11,14 +11,14 @@ import { useAuthUser } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
-import { BadgeGroup } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
+import { useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { FormActions } from "../../ui/forms/FormActions";
-import { ValueText } from "../../ui/layout/ValueText";
+import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { accountRoleQuery } from "../api";
@@ -59,6 +59,7 @@ export function AccountRolesDialog(props: Props) {
     />
   );
 }
+
 function RoleEditor({ account, model, onClose, revision }: Props & { revision?: string }) {
   const client = useQueryClient();
   const user = useAuthUser();
@@ -69,6 +70,7 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
   const confirm = useConfirm();
   const [selected, setSelected] = useState(account.roles ?? []);
   const dirty = [...selected].sort().join("\n") !== [...base.roles].sort().join("\n");
+  const notify = useActionFeedback();
   const save = useMutation({
     mutationFn: async () => {
       if (!base.revision) {
@@ -82,7 +84,10 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
       });
       if (user?.id === account.id) await refreshAuthUser(client);
     },
-    onSuccess: onClose,
+    onSuccess: () => {
+      notify("saved");
+      onClose();
+    },
   });
   useUnsavedChanges(dirty && !save.isSuccess);
   const close = () => {
@@ -98,7 +103,7 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
   };
   const rolesQuery = model.accountRolesQuery;
   const roles = rolesQuery.data ?? [];
-  const codes = [...new Set([...roles.map((role) => role.code), ...(account.roles ?? [])])];
+  const codes = [...new Set([...roles.map((role) => role.code), ...base.roles])];
   return (
     <Dialog
       open
@@ -115,10 +120,10 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
           if (dirty && rolesQuery.isSuccess && !save.isPending) save.mutate();
         }}
       >
-        <BadgeGroup>
+        <ValueGroup>
           <ValueText>{account.display_name || account.username}</ValueText>
           <ValueText>{t("access.selectedRoles", { count: selected.length })}</ValueText>
-        </BadgeGroup>
+        </ValueGroup>
         <AsyncList
           state={queryContent(rolesQuery, () => codes)}
           label={t("access.roles")}

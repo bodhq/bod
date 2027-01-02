@@ -4,13 +4,14 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
-  PanelToolbar,
   RecordRow,
   Select,
+  usePagedRows,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -30,13 +31,18 @@ const statuses = [
   "withdrawn",
   "expired",
 ] as const;
+
+// pro pozadavky na opravu, jednotlive udaje over v detailu.
 export function CorrectionQueue({ student }: { student?: string }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
-  const [offset, page] = useState(0);
+
   const [filters, set] = useState<QueueFilter>({ status: student ? undefined : "submitted" });
   const [selected, open] = useState("");
-  const query = useQuery(records.queue({ ...filters, student_id: student }, offset));
+  const query = usePagedRows(
+    (offset) => records.queue({ ...filters, student_id: student }, offset),
+    20,
+  );
   const directory = useQuery({
     ...registryQueries.students(true),
     enabled: can("registry.manage") && !student && !!query.data?.length,
@@ -52,30 +58,33 @@ export function CorrectionQueue({ student }: { student?: string }) {
       : t("correction.reference", { id: item.student_id.slice(0, 8) });
   };
   const active = query.data?.find((row) => row.id === selected && isOpen(row));
-  if (active && !query.isError)
-    return (
-      <VerifyRecord
-        key={active.revision}
-        name={name(active)}
-        student={active.student_id}
-        item={active}
-        field={active.field}
-        close={() => open("")}
-      />
-    );
+  const overlay = active && !query.isError && (
+    <VerifyRecord
+      key={active.revision}
+      name={name(active)}
+      student={active.student_id}
+      item={active}
+      field={active.field}
+      close={() => open("")}
+    />
+  );
   return (
-    <Panel className="ui-stack">
-      <PanelHeader title={t("correction.queue")} description={t("correction.queueHint")} />
-      <PanelToolbar>
+    <Panel stack>
+      {overlay}
+      <PanelHeader
+        variant={student ? "section" : "page"}
+        title={t("correction.queue")}
+        description={t("correction.queueHint")}
+      />
+      <FormGrid layout="filters">
         <Select
-          label={t("correction.status")}
+          aria-label={t("correction.status")}
           value={filters.status ?? ""}
           onValueChange={(value) => {
-            page(0);
             set({ ...filters, status: statuses.find((s) => s === value) });
           }}
         >
-          <option value="">{t("correction.all")}</option>
+          <option value="">{t("correction.allStatuses")}</option>
           {statuses.map((s) => (
             <option key={s} value={s}>
               {t(`correction.status.${s}`)}
@@ -83,21 +92,20 @@ export function CorrectionQueue({ student }: { student?: string }) {
           ))}
         </Select>
         <Select
-          label={t("correction.field")}
+          aria-label={t("correction.field")}
           value={filters.field ?? ""}
           onValueChange={(value) => {
-            page(0);
             set({
               ...filters,
               field: value === "national_id" || value === "legal_name" ? value : undefined,
             });
           }}
         >
-          <option value="">{t("correction.all")}</option>
+          <option value="">{t("correction.allFields")}</option>
           <option value="national_id">{t("identity.number")}</option>
           <option value="legal_name">{t("correction.legal_name")}</option>
         </Select>
-      </PanelToolbar>
+      </FormGrid>
       {query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : !query.data ? (
@@ -129,7 +137,7 @@ export function CorrectionQueue({ student }: { student?: string }) {
               ))}
             </ul>
           )}
-          <Pagination offset={offset} pageSize={20} count={query.data.length} onChange={page} />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Panel>

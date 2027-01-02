@@ -108,7 +108,7 @@ export function useRoomStudio() {
     queries,
     room,
     roomType,
-    hasSelection: !!selectedRow,
+    selectedRow,
     rooms,
     types,
     search,

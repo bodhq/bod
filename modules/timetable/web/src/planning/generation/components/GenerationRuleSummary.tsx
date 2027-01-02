@@ -2,16 +2,17 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
   Button,
-  DetailList,
-  DisclosureSummary,
+  DialogActions,
   ErrorState,
+  InfoSection,
   LoadingState,
-  PanelHeader,
   type Row,
+  Stack,
   useRecordQuery,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
+import { ShieldCheck, SlidersHorizontal } from "lucide-react";
 
 import { preferenceProfileQuery } from "../../preferences/api";
 import { RuleSummary } from "../../preferences/components/RuleSummary";
@@ -31,19 +32,18 @@ export function GenerationRuleSummary({
     (row) => row.timetable_version_id === model.version.id && Number(row.weight) > 0,
   );
   return (
-    <div className="ui-stack">
-      <PanelHeader
-        title={t("generator.rulesTitle")}
-        actions={
-          onEdit && (
+    <Stack>
+      {onEdit && (
+        <DialogActions>
+          <div className="form-actions">
             <Button variant="secondary" onClick={onEdit}>
               {t("generator.editRules")}
             </Button>
-          )
-        }
-      />
+          </div>
+        </DialogActions>
+      )}
       {query.isLoading || profile.isPending ? (
-        <LoadingState layout="inline">{t("priority.loading")}</LoadingState>
+        <LoadingState layout="detail">{t("priority.loading")}</LoadingState>
       ) : query.isError || profile.isError ? (
         <ErrorState
           error={query.error ?? profile.error}
@@ -62,71 +62,65 @@ export function GenerationRuleSummary({
               rows.some((item) => item.code === code)
             );
           });
-          if (!codes.length && category === "preferences")
-            return <p key={category}>{t("generator.noPreferences")}</p>;
+          const required = category === "required";
           return (
-            <section className="ui-stack gap-2" key={category}>
-              <h3 className="font-semibold">{t(`priority.${category}`)}</h3>
-              {category === "required" && (
-                <details>
-                  <DisclosureSummary>{t("generator.hardRules")}</DisclosureSummary>
-                  <ul className="ui-stack gap-1 text-sm">
-                    {(["collisions", "coverage", "availability", "transfers"] as const).map(
-                      (rule) => (
-                        <li key={rule}>{t(`priority.required.${rule}`)}</li>
-                      ),
-                    )}
-                  </ul>
-                </details>
-              )}
-              {!!codes.length && (
-                <DetailList
-                  items={codes.map((code) => {
-                    const matching = rows.filter((row) => row.code === code);
-                    return {
-                      key: code,
-                      label: t(`priority.${code}`),
-                      value: (
-                        <div className="ui-stack gap-2">
-                          {matching.map((row) => {
-                            const params = (row.parameters ?? {}) as Row;
-                            const assignment = model.assignments.find(
-                              (item) => item.id === params.teaching_assignment_id,
-                            );
-                            const who = params.teacher_id
-                              ? model.name(params.teacher_id, "users", t("studio.teacher"))
-                              : params.group_id
-                                ? model.name(params.group_id, "teaching_groups", t("studio.group"))
-                                : assignment
-                                  ? model.label(assignment)
-                                  : params.subject_id
-                                    ? model.name(
-                                        params.subject_id,
-                                        "subjects",
-                                        t("studio.teaching"),
-                                      )
-                                    : "";
-                            return (
-                              <p key={String(row.id)}>
-                                {who && <strong>{who} </strong>}
-                                <RuleSummary
-                                  code={code}
-                                  parameters={params}
-                                  roomName={(id) => model.name(id, "rooms", t("studio.room"))}
-                                />
-                              </p>
-                            );
-                          })}
-                        </div>
-                      ),
-                    };
-                  })}
-                />
-              )}
-            </section>
+            <InfoSection
+              key={category}
+              title={t(`priority.${category}`)}
+              icon={required ? <ShieldCheck size={18} /> : <SlidersHorizontal size={18} />}
+              items={[
+                ...(required
+                  ? (["collisions", "coverage", "availability", "transfers"] as const).map(
+                      (rule) => ({
+                        key: rule,
+                        label: t(`generator.condition.${rule}`),
+                        content: t(`priority.required.${rule}`),
+                      }),
+                    )
+                  : !codes.length
+                    ? [{ key: "none", content: t("generator.noPreferences") }]
+                    : []),
+                ...codes.map((code) => {
+                  const matching = rows.filter((row) => row.code === code);
+                  return {
+                    key: code,
+                    label: t(`priority.${code}`),
+                    content: (
+                      <Stack spacing="related">
+                        {matching.map((row) => {
+                          const params = (row.parameters ?? {}) as Row;
+                          const assignment = model.assignments.find(
+                            (item) => item.id === params.teaching_assignment_id,
+                          );
+                          const who = params.teacher_id
+                            ? model.name(params.teacher_id, "users", t("studio.teacher"))
+                            : params.group_id
+                              ? model.name(params.group_id, "teaching_groups", t("studio.group"))
+                              : assignment
+                                ? model.label(assignment)
+                                : params.subject_id
+                                  ? model.name(params.subject_id, "subjects", t("studio.teaching"))
+                                  : "";
+                          return (
+                            <p key={String(row.id)}>
+                              {who && <strong>{who} </strong>}
+                              <RuleSummary
+                                code={code}
+                                parameters={params}
+                                roomName={(id) => model.name(id, "rooms", t("studio.room"))}
+                              />
+                            </p>
+                          );
+                        })}
+                      </Stack>
+                    ),
+                  };
+                }),
+              ]}
+            />
           );
         })
       )}
-    </div>
+    </Stack>
   );
 }

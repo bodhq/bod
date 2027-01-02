@@ -1,6 +1,23 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "rollover.firstYear": "Začněte založením prvního školního roku. Poté vytvořte třídy a skupiny.",
+  "rollover.needNext":
+    "Pro přechod nejprve založte navazující školní rok. Převod tříd a žáků spustíte až poté.",
+  "rollover.classesFor": "Třídy pro {{year}}",
+  "rollover.checkGroups": "Zkontrolovat skupiny v roce {{year}}",
+  "rollover.groupCheck": "Názvy a složení přenášených skupin",
+  "rollover.groupHint":
+    "U dělených a smíšených skupin může zůstat původní název. Porovnejte jej s očekávaným zařazením žáků. Skutečné složení ověřte po převodu.",
+  "rollover.expectedClasses": "Očekávané třídy žáků",
+  "rollover.groupSource": "Původní skupina",
+
+  "rollover.groupNameOriginal": "Převzato z původní skupiny",
+  "rollover.groupNameClass": "Podle cílové třídy",
+  "rollover.groupNameExplicit": "Vlastní název",
+  "rollover.groupTarget": "Název po převodu",
+  "rollover.unconfirmed": "Ověřit po převodu",
+  "rollover.classCount": "{{name}} ({{count}})",
   "rollover.forgetMissing": "Zapomenout nedostupný odkaz",
   "rollover.missingSavedHint":
     "Server uložený převod už nenalezl. Zapomenutí odkazu neruší ani nevrací případný zápis. Před novým převodem zkontrolujte cílový rok.",
@@ -61,6 +78,8 @@ export const cs = {
   "rollover.preferenceInvalid":
     "Vybraná varianta obsahuje pravidlo s neplatným nastavením. Opravte zdrojovou variantu, nebo vynechte její pravidla a obnovte náhled.",
   "rollover.workloadSelection": "Úvazky pro nový rok",
+  "rollover.openPlans": "Odemčené plány",
+  "rollover.lockedPlans": "Uzamčené plány",
   "rollover.sourcePlan": "Výchozí výukový plán",
   "rollover.allPlans": "Všechny plány",
   "rollover.unknownPlan": "Plán není dostupný",
@@ -138,6 +157,7 @@ export const cs = {
   "rollover.search": "Najít třídu nebo žáka",
   "rollover.includeClass": "Převést tuto třídu",
   "rollover.targetName": "Nový název třídy",
+  "rollover.targetNameTooLong": "Zkraťte název třídy na nejvýše {{limit}} znaků.",
   "rollover.grade": "Nový ročník",
   "rollover.gradeValue": "{{grade}}. ročník",
   "rollover.unspecified": "Neuvedený",
@@ -191,6 +211,22 @@ export const cs = {
 } as const;
 
 export const en = {
+  "rollover.firstYear": "Start by adding your first school year, then create classes and groups.",
+  "rollover.needNext": "Add the following school year first, then transfer classes and students.",
+  "rollover.classesFor": "Classes for {{year}}",
+  "rollover.checkGroups": "Review groups in {{year}}",
+  "rollover.groupCheck": "Names and membership of transferred groups",
+  "rollover.groupHint":
+    "Split and mixed groups may keep their original names. Compare the names with expected enrolments. Verify actual membership after the transfer.",
+  "rollover.expectedClasses": "Expected classes of students",
+  "rollover.groupSource": "Original group",
+
+  "rollover.groupNameOriginal": "Kept from the original group",
+  "rollover.groupNameClass": "Based on the target class",
+  "rollover.groupNameExplicit": "Custom name",
+  "rollover.groupTarget": "Name after transfer",
+  "rollover.unconfirmed": "Check after transfer",
+  "rollover.classCount": "{{name}} ({{count}})",
   "rollover.forgetMissing": "Forget unavailable reference",
   "rollover.missingSavedHint":
     "The server could not find this transfer. Forgetting the reference does not cancel or undo any changes. Check the target year before starting a new transfer.",
@@ -252,6 +288,8 @@ export const en = {
   "rollover.preferenceInvalid":
     "The selected version contains a rule with invalid settings. Correct the source version or omit its rules, then refresh the preview.",
   "rollover.workloadSelection": "Teaching assignments for the new year",
+  "rollover.openPlans": "Unlocked plans",
+  "rollover.lockedPlans": "Locked plans",
   "rollover.sourcePlan": "Source teaching plan",
   "rollover.allPlans": "All plans",
   "rollover.unknownPlan": "Plan unavailable",
@@ -329,6 +367,7 @@ export const en = {
   "rollover.search": "Find a class or student",
   "rollover.includeClass": "Transfer this class",
   "rollover.targetName": "New class name",
+  "rollover.targetNameTooLong": "Shorten the class name to {{limit}} characters or fewer.",
   "rollover.grade": "New grade",
   "rollover.gradeValue": "Grade {{grade}}",
   "rollover.unspecified": "Unspecified",

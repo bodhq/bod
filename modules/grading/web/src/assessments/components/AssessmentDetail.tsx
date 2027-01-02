@@ -3,14 +3,16 @@ import type { useGradebook } from "../../gradebook/hooks/useGradebook";
 import type { useTeachingContext } from "../../teaching/hooks/useTeachingContext";
 
 import {
+  Badge,
   Button,
-  ButtonLink,
   DateText,
+  DetailList,
   EmptyState,
   ErrorState,
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   useAuthUser,
   useConfirm,
@@ -23,6 +25,8 @@ import { useChildren } from "@bod/school";
 import { useState } from "react";
 
 import { AssessmentCoverage } from "../../academic/components/AssessmentCoverage";
+import { GradeDetail } from "../../gradebook/components/GradeDetail";
+import { GradePreview } from "../../gradebook/components/GradePreview";
 import { PolicyReview } from "../../policies/components/PolicyReview";
 import { useAssessmentActions, usePublishedOutcomes } from "../api";
 import { AssessmentForm, useAssessmentKind } from "./AssessmentForm";
@@ -33,12 +37,10 @@ export function AssessmentDetail({
   assessment,
   names,
   gradeQuery,
-  onClose,
 }: {
   assessment: AssessmentRead;
   names: ReturnType<typeof useTeachingContext>;
   gradeQuery: ReturnType<typeof useGradebook>["query"];
-  onClose: () => void;
 }) {
   const { t } = useTranslation("grading");
   const can = usePermissions();
@@ -53,6 +55,8 @@ export function AssessmentDetail({
   const grades =
     gradeQuery.data?.filter((g) => g.assessment_id === assessment.id && g.status === "published") ??
     [];
+  const [gradeId, setGradeId] = useState("");
+  const current = grades.find((g) => g.id === gradeId);
   const studentName = (id: string) =>
     children.data?.find((child) => child.student_id === id)?.name ??
     (user?.id === id ? user?.display_name : undefined);
@@ -63,62 +67,84 @@ export function AssessmentDetail({
     assessment.id,
     !staff && assessment.status === "published",
   );
-  if (editing)
-    return (
-      <AssessmentForm
-        assessment={assessment}
-        onClose={() => setEditing(false)}
-        onSaved={() => setEditing(false)}
-      />
-    );
   return (
     <>
+      {current && (
+        <GradeDetail
+          grade={current}
+          withinAssessment
+          records={gradeQuery.data ?? []}
+          identity={{
+            student: current.student_name ?? studentName(current.student_id) ?? t("myGrades"),
+            group: current.group_name ?? names.groups[current.group_id] ?? t("unknownGroup"),
+            subject:
+              current.subject_name ?? names.subjects[current.subject_id] ?? t("unknownSubject"),
+            teacher: current.teacher_name ?? undefined,
+          }}
+          onClose={() => setGradeId("")}
+        />
+      )}
+      {editing && (
+        <AssessmentForm
+          assessment={assessment}
+          onClose={() => setEditing(false)}
+          onSaved={() => setEditing(false)}
+        />
+      )}
       <Panel>
         <PanelHeader
+          variant="page"
           title={assessment.title}
-          description={[names.groups[assessment.group_id], names.subjects[assessment.subject_id]]
-            .filter(Boolean)
-            .join(", ")}
-          actions={
-            <>
-              <Button variant="secondary" onClick={onClose}>
-                {t("backToAssessments")}
-              </Button>
-              {editable && assessment.status === "draft" && (
-                <>
-                  <Button variant="secondary" onClick={() => setEditing(true)}>
-                    {t("edit")}
-                  </Button>
-                  <Button
-                    isLoading={actions.isPending}
-                    onClick={() =>
-                      confirm({
-                        title: t("publish"),
-                        description: t("publishAssessmentHint"),
-                        confirmLabel: t("publish"),
-                        onConfirm: () => actions.publish(assessment),
-                      })
-                    }
-                  >
-                    {t("publish")}
-                  </Button>
-                </>
-              )}
-            </>
+          description={
+            [names.groups[assessment.group_id], names.subjects[assessment.subject_id]]
+              .filter(Boolean)
+              .join(", ") || <DateText value={assessment.graded_on} />
           }
         />
-        <ValueGroup>
-          <ValueText>{kind(assessment.kind)}</ValueText>
-          <DateText value={assessment.graded_on} />
-          <GradeWeightValue weight={assessment.weight} unmapped={!hasMappings} />
-          <ValueText>{t(assessment.status)}</ValueText>
-        </ValueGroup>
-        <p>
-          <strong>{t("sharedScale")}</strong>{" "}
-          {assessment.scale
-            .map((mark) => (hasMappings ? label(mark, assessment.scale_values?.[mark]) : mark))
-            .join(", ")}
-        </p>
+        <PanelToolbar>
+          {editable && assessment.status === "draft" && (
+            <>
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                {t("edit")}
+              </Button>
+              <Button
+                isLoading={actions.isPending}
+                onClick={() =>
+                  confirm({
+                    title: t("publish"),
+                    description: t("publishAssessmentHint"),
+                    confirmLabel: t("publish"),
+                    feedback: "published",
+                    onConfirm: () => actions.publish(assessment),
+                  })
+                }
+              >
+                {t("publish")}
+              </Button>
+            </>
+          )}
+        </PanelToolbar>
+        <Panel surface="card" stack="compact">
+          <ValueGroup>
+            <ValueText kind="label">{kind(assessment.kind)}</ValueText>
+            <DateText value={assessment.graded_on} />
+            <GradeWeightValue weight={assessment.weight} unmapped={!hasMappings} />
+            <Badge kind="status">{t(assessment.status)}</Badge>
+          </ValueGroup>
+          <DetailList
+            items={[
+              {
+                key: "scale",
+                label: t("sharedScale"),
+                value: assessment.scale
+                  .map((mark) =>
+                    hasMappings ? label(mark, assessment.scale_values?.[mark]) : mark,
+                  )
+                  .join(", "),
+              },
+            ]}
+          />
+        </Panel>
         {!hasMappings && <p>{t("noMappedMarks")}</p>}
         {can("grading.manage") && assessment.status === "draft" && (
           <PolicyReview key={assessment.revision} record={assessment} />
@@ -157,15 +183,15 @@ export function AssessmentDetail({
                       key={grade.id}
                       title={grade.student_name ?? studentName(grade.student_id) ?? t("myGrades")}
                       actions={
-                        <ButtonLink
-                          variant="secondary"
-                          href={`/app/grading?grade=${encodeURIComponent(grade.id)}&student=${encodeURIComponent(grade.student_id)}&subject=${encodeURIComponent(grade.subject_id)}`}
+                        <GradePreview
+                          variant="row"
+                          grade={grade}
+                          onOpen={() => setGradeId(grade.id)}
                         >
-                          {t("open")}
-                        </ButtonLink>
+                          <strong>{t("gradeValue", { value: grade.value })}</strong>
+                        </GradePreview>
                       }
                     >
-                      <strong>{t("gradeValue", { value: grade.value })}</strong>
                       {grade.comment && <p>{grade.comment}</p>}
                     </RecordRow>
                   ))}

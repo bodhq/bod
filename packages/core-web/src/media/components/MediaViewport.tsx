@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { Tooltip } from "../../ui/overlays/Tooltip";
 import { useMediaZoom } from "../hooks/useMediaZoom";
 
+// pro vice souboru v prohlizeci, pro jedinou prilohu staci MediaViewport.
 export function MediaPager({
   kind,
   current,
@@ -20,41 +22,53 @@ export function MediaPager({
 }) {
   const { t } = useTranslation();
   const label = t(kind === "file" ? "media.position" : "media.page", { current, count });
+  const Back = kind === "file" ? ChevronLeft : ChevronUp;
+  const Forward = kind === "file" ? ChevronRight : ChevronDown;
+  const previous = t(kind === "file" ? "media.previous" : "media.previousPage");
+  const next = t(kind === "file" ? "media.next" : "media.nextPage");
   return (
-    <div className="media-pager">
+    <div className="ui-viewer-stepper">
       <NavigationButton
-        aria-label={t(kind === "file" ? "media.previous" : "media.previousPage")}
+        aria-label={previous}
+        title={previous}
         disabled={current <= 1}
         onClick={() => select(current - 1)}
       >
-        <ChevronLeft />
+        <Back aria-hidden="true" />
       </NavigationButton>
-      <span aria-live="polite" title={label}>
-        <span className="media-position">{label}</span>
-        <span aria-hidden="true" className="media-short-position">
-          {t("media.counter", { current, count })}
+      <Tooltip label={label}>
+        <span aria-live="polite">
+          <span className="sr-only">{label}</span>
+          <span aria-hidden="true" className="ui-viewer-position">
+            {label}
+          </span>
+          <span aria-hidden="true" className="ui-viewer-counter">
+            {t("media.counter", { current, count })}
+          </span>
         </span>
-      </span>
+      </Tooltip>
       <NavigationButton
-        aria-label={t(kind === "file" ? "media.next" : "media.nextPage")}
+        aria-label={next}
+        title={next}
         disabled={current >= count}
         onClick={() => select(current + 1)}
       >
-        <ChevronRight />
+        <Forward aria-hidden="true" />
       </NavigationButton>
     </div>
   );
 }
 
+// pro zobrazeni vybraneho media, prepinani souboru ponech MediaPager.
 export function MediaViewport({
   ready,
   onZoomSettled,
-  tools,
+  pages,
   children,
 }: {
   ready: boolean;
   onZoomSettled?: (scale: number) => void;
-  tools?: ReactNode;
+  pages?: ReactNode;
   children: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
@@ -76,12 +90,12 @@ export function MediaViewport({
   }, [onZoomSettled, ready, percent, level]);
   return (
     <>
-      <div ref={stage} className="media-stage" data-ready={ready || undefined}>
+      <div ref={stage} data-viewer-space className="media-stage" data-ready={ready || undefined}>
         {children}
       </div>
-      <div className="media-tools">
-        {tools}
-        <div className="media-zoom">
+      <div className="ui-viewer-controls">
+        {pages}
+        <div className="ui-viewer-stepper">
           <span className="sr-only" role="status">
             {ready && announcement}
           </span>

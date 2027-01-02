@@ -3,24 +3,25 @@ import type { useRoomTransfers } from "../hooks/useRoomTransfers";
 
 import {
   Button,
+  Dialog,
   ErrorState,
   FormActions,
   Input,
-  Panel,
-  PanelHeader,
-  StepProgress,
+  SupportingText,
   useConfirm,
   useTranslation,
   ValueText,
   ViewSwitcher,
 } from "@bod/core";
-import { GitBranch, List, Map as MapIcon, Route } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { GitBranch, Grid3X3, List, Map as MapIcon, Route } from "lucide-react";
+import { useId, useState } from "react";
 
 import "../../floor-plans/styles.css";
 import { SchoolPlanEditor } from "../../floor-plans/views/SchoolPlanEditor";
+import { roomLimits } from "../../workspace/limits";
 import { useTransferSetup } from "../hooks/useTransferSetup";
 import { RoomTransferBoard } from "./RoomTransferBoard";
+import { TransferMatrix } from "./TransferMatrix";
 import { TransferReview } from "./TransferReview";
 
 export function TransferSetup({
@@ -37,21 +38,17 @@ export function TransferSetup({
   startTarget?: string;
 }) {
   const { t } = useTranslation("rooms");
-  const titles = [t("setup.nameTitle"), t("setup.planTitle"), t("setup.reviewTitle")];
+
   const formId = useId();
   const setup = useTransferSetup(editor, initial, onClose, startRoomId, !startTarget);
-  const [view, setView] = useState(startRoomId ? "exceptions" : "map");
+  const [view, setView] = useState(
+    startTarget && !initial ? "matrix" : startRoomId ? "exceptions" : "map",
+  );
   const [picked, setPicked] = useState<string[]>(startTarget ? [startTarget] : []);
-  const heading = useRef<HTMLHeadingElement>(null);
+
   const confirm = useConfirm();
-  const { stage, step, stages, save } = setup;
-  const pendingCost = stage === 1 && view === "exceptions" && picked.length > 0;
-  useEffect(() => {
-    if (stage >= 0) {
-      heading.current?.focus({ preventScroll: true });
-      heading.current?.closest(".app-main")?.scrollTo({ top: 0 });
-    }
-  }, [stage]);
+  const { step, stages, save } = setup;
+  const pendingCost = step === 0 && view === "exceptions" && picked.length > 0;
   const close = () => {
     if (save.isPending) return;
     if (save.isSuccess) {
@@ -75,32 +72,20 @@ export function TransferSetup({
     setPicked([]);
     setView("exceptions");
     setup.setOriginId(id);
-    setup.setStep(initial ? 0 : 1);
+    setup.setStep(0);
   };
   const total = editor.rooms.length * (editor.rooms.length - 1);
   return (
-    <Panel className="ui-stack transfer-studio" data-compact="true">
-      <PanelHeader
-        title={initial?.name ?? t("setup.newTransfers")}
-        actions={
-          stage === 1 ? (
-            <ValueText
-              tone={
-                (view === "exceptions" ? setup.missing : setup.unplaced.length)
-                  ? "warning"
-                  : "neutral"
-              }
-            >
-              {view === "exceptions"
-                ? t("setup.directionProgress", { placed: total - setup.missing, total })
-                : t("setup.roomProgress", {
-                    placed: editor.rooms.length - setup.unplaced.length,
-                    total: editor.rooms.length,
-                  })}
-            </ValueText>
-          ) : undefined
-        }
-      />
+    <Dialog
+      open
+      size="workspace"
+      title={initial?.name ?? t("setup.newTransfers")}
+      description={t("matrix.step", { step: step + 1, name: stages[step] ?? t("setup.plan") })}
+      busy={save.isPending}
+      onClose={close}
+      contentKey={step}
+      initialFocus="title"
+    >
       <form
         id={formId}
         className="transfer-setup ui-stack"
@@ -108,42 +93,35 @@ export function TransferSetup({
         onSubmit={(event) => {
           event.preventDefault();
           if (!setup.canContinue || save.isPending || pendingCost) return;
-          if (stage === 2) save.mutate();
+          if (step === 1) save.mutate();
           else setup.setStep(step + 1);
         }}
       >
-        <StepProgress steps={stages} current={step} compactOnNarrow />
         <div className="ui-stack transfer-setup-content" data-compact="true">
-          <div className={stage === 1 ? "sr-only" : undefined}>
-            <h3 ref={heading} tabIndex={-1} className="transfer-step-title">
-              {titles[stage]}
-            </h3>
-            <p className="text-sm text-(--color-muted-foreground)">
-              {t(
-                stage === 0
-                  ? "setup.nameHint"
-                  : stage === 1
-                    ? "setup.planHint"
-                    : "setup.reviewHint",
+          {step === 1 && (
+            <>
+              <h3 className="transfer-step-title">{t("setup.reviewTitle")}</h3>
+              <SupportingText>{t("setup.reviewHint")}</SupportingText>
+              {!initial && (
+                <Input
+                  label={t("setup.nameLabel")}
+                  required
+                  maxLength={roomLimits.modelName}
+                  disabled={save.isPending || save.isSuccess || setup.persisted}
+                  value={setup.name}
+                  onChange={(event) => setup.setName(event.target.value)}
+                />
               )}
-            </p>
-          </div>
-          {stage === 0 && (
-            <Input
-              label={t("setup.nameLabel")}
-              required
-              maxLength={100}
-              value={setup.name}
-              onChange={(event) => setup.setName(event.target.value)}
-            />
+            </>
           )}
-          {stage === 1 && (
+          {step === 0 && (
             <>
               <div className="transfer-setup-nav">
                 <ViewSwitcher
                   label={t("setup.mode")}
                   items={[
                     { id: "map", title: t("plan.map"), icon: MapIcon },
+                    { id: "matrix", title: t("matrix.title"), icon: Grid3X3 },
                     { id: "list", title: t("plan.list"), icon: List },
                     { id: "links", title: t("plan.links"), icon: Route },
                     { id: "exceptions", title: t("setup.exceptions"), icon: GitBranch },
@@ -151,12 +129,42 @@ export function TransferSetup({
                   value={view}
                   onChange={(value) => {
                     if (value !== view) setPicked([]);
+                    if (value === "matrix" && value !== view) setup.setBoth(false);
                     setView(value);
                   }}
                 />
+                <ValueText
+                  tone={
+                    (
+                      view === "exceptions" || view === "matrix"
+                        ? setup.missing
+                        : setup.unplaced.length
+                    )
+                      ? "warning"
+                      : "neutral"
+                  }
+                >
+                  {view === "exceptions" || view === "matrix"
+                    ? t("setup.directionProgress", { placed: total - setup.missing, total })
+                    : t("setup.roomProgress", {
+                        placed: editor.rooms.length - setup.unplaced.length,
+                        total: editor.rooms.length,
+                      })}
+                </ValueText>
               </div>
               {setup.localReady &&
-                (view !== "exceptions" ? (
+                (view === "matrix" ? (
+                  <TransferMatrix
+                    initialTarget={picked[0]}
+                    rooms={editor.rooms}
+                    connections={setup.effective}
+                    setup={setup}
+                    onEdit={(from, to) => {
+                      inspect(from);
+                      setPicked([to]);
+                    }}
+                  />
+                ) : view !== "exceptions" ? (
                   <SchoolPlanEditor view={view} setup={setup} rooms={editor.rooms} />
                 ) : (
                   <RoomTransferBoard
@@ -168,7 +176,7 @@ export function TransferSetup({
                 ))}
             </>
           )}
-          {stage === 2 && (
+          {step === 1 && (
             <TransferReview
               setup={setup}
               rooms={editor.rooms}
@@ -193,16 +201,6 @@ export function TransferSetup({
               }
             />
           )}
-          {save.isPending && (
-            <p role="status" className="text-sm">
-              {editor.mutation.isPending
-                ? t("setup.savingDirections", {
-                    done: editor.progress.done,
-                    total: editor.progress.total,
-                  })
-                : t("setup.preparing")}
-            </p>
-          )}
         </div>
         <FormActions
           onCancel={save.isSuccess ? undefined : close}
@@ -212,13 +210,26 @@ export function TransferSetup({
           backDisabled={save.submittedAt > 0}
           form={formId}
           pending={save.isPending}
-          status={pendingCost ? <span role="status">{t("board.pendingCost")}</span> : undefined}
+          status={
+            save.isPending ? (
+              <p role="status" className="text-sm">
+                {editor.mutation.isPending
+                  ? t("setup.savingDirections", {
+                      done: editor.progress.done,
+                      total: editor.progress.total,
+                    })
+                  : t("setup.preparing")}
+              </p>
+            ) : pendingCost ? (
+              <span role="status">{t("board.pendingCost")}</span>
+            ) : undefined
+          }
           disabled={pendingCost || (!save.isSuccess && !setup.canContinue)}
           onSubmit={save.isSuccess ? onClose : undefined}
           submitLabel={t(
             save.isSuccess
               ? "setup.done"
-              : stage === 2
+              : step === 1
                 ? save.isError
                   ? "setup.retrySave"
                   : setup.missing
@@ -228,6 +239,6 @@ export function TransferSetup({
           )}
         />
       </form>
-    </Panel>
+    </Dialog>
   );
 }

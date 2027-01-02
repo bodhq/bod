@@ -14,7 +14,7 @@ import * as shell from "./shell";
 import * as system from "./system";
 import * as time from "./time";
 
-export const { cs, en } = mergeMessages(
+export const coreMessages = mergeMessages(
   access,
   account,
   auth,
@@ -30,3 +30,5 @@ export const { cs, en } = mergeMessages(
   system,
   time,
 );
+
+export const { cs, en } = coreMessages;

@@ -3,18 +3,21 @@ import type { useTransferSetup } from "../hooks/useTransferSetup";
 
 import {
   Badge,
-  BadgeGroup,
   Button,
   Checkbox,
   ChoiceGroup,
   EmptyState,
+  FormGrid,
+  GroupCheckbox,
   Input,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Select,
   SelectionButton,
+  Stack,
   searchText,
   useTranslation,
+  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
@@ -82,13 +85,13 @@ export function RoomTransferBoard({
     setSelected([]);
   };
   const start = offset < visible.length ? offset : 0;
-  const page = visible.slice(start, start + pageSize);
+  const page = visible.slice(0, start + pageSize);
   const picked = new Set(selected);
   const all = visible.length > 0 && visible.every((room) => picked.has(room.id));
   const missing = setup.coverage.some((row) => row.room.id !== origin.id && row.counts.missing);
   return (
     <div className="ui-stack route-exceptions">
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Select
           searchable
           label={t("board.origin")}
@@ -97,7 +100,11 @@ export function RoomTransferBoard({
           disabled={busy}
         >
           {setup.coverage.map(({ room, counts }) => (
-            <option key={room.id} value={room.id}>
+            <option
+              data-category={t(counts.missing ? "board.incompleteRoutes" : "board.completeRoutes")}
+              key={room.id}
+              value={room.id}
+            >
               {counts.missing
                 ? t("board.originOption", { name: roomOption(room), count: counts.missing })
                 : roomOption(room)}
@@ -118,17 +125,15 @@ export function RoomTransferBoard({
             setOffset(0);
           }}
         />
-      </div>
+      </FormGrid>
       <div className="route-exception-grid">
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <div className="ui-inline-summary">
-            <Checkbox
+            <GroupCheckbox
+              some={visible.some((room) => picked.has(room.id))}
               label={t("board.visibleCount", { count: visible.length })}
               checked={all}
               disabled={busy || !visible.length}
-              ref={(node) => {
-                if (node) node.indeterminate = !all && visible.some((room) => picked.has(room.id));
-              }}
               onChange={() => {
                 const next = new Set(selected);
                 for (const room of visible)
@@ -174,7 +179,7 @@ export function RoomTransferBoard({
                 >
                   <span className="ui-stack items-start text-left" data-compact="true">
                     <strong>{roomOption(room)}</strong>
-                    <BadgeGroup>
+                    <ValueGroup>
                       <ValueText tone={cost === undefined ? "warning" : "neutral"}>
                         {cost === undefined
                           ? t("transfers.unset")
@@ -195,7 +200,7 @@ export function RoomTransferBoard({
                         </Badge>
                       )}
                       {!room.is_active && <Badge kind="status">{t("room.inactive")}</Badge>}
-                    </BadgeGroup>
+                    </ValueGroup>
                   </span>
                 </SelectionButton>
               );
@@ -206,11 +211,10 @@ export function RoomTransferBoard({
           )}
 
           {visible.length > pageSize && (
-            <Pagination
+            <MoreRows
               offset={start}
               total={visible.length}
               pageSize={pageSize}
-              count={page.length}
               onChange={setOffset}
             />
           )}
@@ -224,9 +228,9 @@ export function RoomTransferBoard({
               {t("board.nextMissing")}
             </NavigationButton>
           )}
-        </div>
+        </Stack>
         <section
-          className="ui-stack route-exception-editor"
+          className="ui-stack ui-context-pane"
           data-compact="true"
           aria-label={t("board.selection")}
         >

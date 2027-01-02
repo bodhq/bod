@@ -1,29 +1,12 @@
-import type { QRCodeSVG } from "qrcode.react";
-import type { ComponentProps, ComponentType } from "react";
-
 import { Check, Copy, KeyRound, QrCode as QrIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
-import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
+import { Stack } from "../../ui/layout/Flow";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
-
-function QrUnavailable() {
-  const { t } = useTranslation();
-  return (
-    <p role="alert" className="field-error">
-      {t("identity.qrUnavailable")}
-    </p>
-  );
-}
-
-const QrCode = lazy<ComponentType<ComponentProps<typeof QRCodeSVG>>>(() =>
-  import("qrcode.react")
-    .then(({ QRCodeSVG }) => ({ default: QRCodeSVG }))
-    .catch(() => ({ default: QrUnavailable })),
-);
+import { QrCode } from "../../ui/visuals/QrCode";
 
 export function AuthenticatorSetup({
   enrollment,
@@ -49,7 +32,7 @@ export function AuthenticatorSetup({
     <div className="account-pairing">
       <div className="account-pairing-method">
         {manual ? (
-          <div className="ui-stack">
+          <Stack>
             <p className="field-description">{t("identity.secret")}</p>
             <code className="account-setup-key" dir="ltr">
               {enrollment.secret.match(/.{1,4}/g)?.map((part, index) => (
@@ -81,25 +64,23 @@ export function AuthenticatorSetup({
                 {t("identity.copyFailed")}
               </p>
             )}
-          </div>
+          </Stack>
         ) : (
-          <div className="account-qr">
-            <Suspense fallback={<LoadingState layout="inline" />}>
-              <QrCode
-                value={enrollment.uri}
-                size={224}
-                level="M"
-                marginSize={4}
-                role="img"
-                aria-label={t("identity.qrLabel")}
-              />
-            </Suspense>
+          <div className="ui-qr-frame">
+            <QrCode
+              value={enrollment.uri}
+              size={224}
+              label={t("identity.qrLabel")}
+              unavailable={t("identity.qrUnavailable")}
+            />
           </div>
         )}
       </div>
-      <div className="ui-stack">
-        <div className="preference-field">
-          <p aria-live="polite">{t(manual ? "identity.manualHint" : "identity.enrollHint")}</p>
+      <Stack>
+        <Stack spacing="compact">
+          <p className="field-description" aria-live="polite">
+            {t(manual ? "identity.manualHint" : "identity.enrollHint")}
+          </p>
           <div className="page-actions">
             <NavigationButton
               size="default"
@@ -117,7 +98,7 @@ export function AuthenticatorSetup({
               {alternate}
             </NavigationButton>
           </div>
-        </div>
+        </Stack>
         <Input
           ref={otp}
           label={t("identity.otp")}
@@ -134,7 +115,7 @@ export function AuthenticatorSetup({
             if (/^\d{0,6}$/.test(next)) onChange(next);
           }}
         />
-      </div>
+      </Stack>
     </div>
   );
 }

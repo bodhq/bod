@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.repository import DomainRepository
 from bod_core.domain.router import domain_router
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, service
@@ -31,10 +32,10 @@ from .schemas import (
 )
 from .service import (
     catalog_item,
+    evaluate_answers,
     manager,
     permission,
     student_access,
-    validate_answers,
     validate_content,
     view,
 )
@@ -486,6 +487,18 @@ def own_attempts(
     return current.transaction(actor, "activities.respond", read)
 
 
+def current_attempt(
+    repo: DomainRepository, actor: AccessContext, version_id: UUID, attempt_id: UUID
+) -> dict[str, Any]:
+    row = repo.one(
+        "activity_attempts",
+        id=attempt_id,
+        version_id=version_id,
+        student_id=actor.person_id,
+    )
+    return AttemptRead.model_validate(view(row)).model_dump(mode="json")
+
+
 @router.post(
     "/versions/{version_id}/attempts", response_model=AttemptRead, status_code=201
 )
@@ -527,13 +540,12 @@ def start_attempt(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.attempt_started", entity)
-            return AttemptRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.attempt_start", version_id, apply
         )
+        return current_attempt(current.repo, fresh, version_id, UUID(result["id"]))
 
     return current.transaction(actor, "activities.respond", action)
 
@@ -573,17 +585,18 @@ def save_attempt(
                 and utcnow() <= instant(version["due_at"]),
                 "Pokus již nelze upravit.",
             )
-            validate_answers(version["questions"], payload.answers)
+            evaluate_answers(version, payload.answers)
             entity.answers = payload.answers
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.attempt_saved", entity, before)
-            return AttemptRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.attempt_save", attempt_id, apply
+        )
+        return current_attempt(
+            current.repo, fresh, attempt["version_id"], UUID(result["id"])
         )
 
     return current.transaction(actor, "activities.respond", action)
@@ -624,17 +637,14 @@ def submit_attempt(
                 and utcnow() <= instant(version["due_at"]),
                 "Pokus již nelze odevzdat.",
             )
-            validate_answers(version["questions"], entity.answers)
+            outcomes = evaluate_answers(version, entity.answers)
             require(
                 set(entity.answers)
                 == {question["id"] for question in version["questions"]},
                 "Vyplň všechny otázky.",
             )
             entity.points = (
-                sum(
-                    entity.answers[question["id"]] == question["correct_option"]
-                    for question in version["questions"]
-                )
+                sum(result is True for result in outcomes.values())
                 if version["kind"] == "quiz"
                 else None
             )
@@ -642,12 +652,13 @@ def submit_attempt(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.attempt_submitted", entity, before)
-            return AttemptRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.attempt_submit", attempt_id, apply
+        )
+        return current_attempt(
+            current.repo, fresh, attempt["version_id"], UUID(result["id"])
         )
 
     return current.transaction(actor, "activities.respond", action)

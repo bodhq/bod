@@ -1,8 +1,10 @@
+import type { Period } from "../../availability/components/RoomPeriod";
+
 import {
   ActionDropdown,
   Button,
+  CreateButton,
   Dialog,
-  DialogActions,
   Distribution,
   EmptyState,
   ErrorState,
@@ -10,21 +12,25 @@ import {
   LoadingState,
   MenuAction,
   NavigationButton,
+  NoResults,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordDialog,
   request,
   resourcePath,
   rowLabel,
   Select,
+  Stack,
   StepProgress,
+  TaskPage,
   useQueryValue,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
 import { CalendarSearch, Ellipsis, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { RoomFinder } from "../../availability/views/RoomFinder";
 import { BuildingSelector } from "../components/BuildingSelector";
@@ -35,8 +41,10 @@ import { RoomTypes } from "../components/RoomTypes";
 import { useRoomStudio } from "../hooks/useRoomStudio";
 
 export function RoomStudio() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("rooms");
   const studio = useRoomStudio();
+  const [origin] = useQueryValue("roomOrigin");
   const [typesOpen, setTypesOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState<boolean>();
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -47,7 +55,7 @@ export function RoomStudio() {
     queries,
     room,
     roomType,
-    hasSelection,
+    selectedRow,
     rooms,
     types,
     search,
@@ -60,7 +68,6 @@ export function RoomStudio() {
     setEditor,
     typeOpen,
     setTypeOpen,
-    selected,
     directory,
     locations,
     building,
@@ -76,176 +83,209 @@ export function RoomStudio() {
         onRetry={() => Promise.all(queries.map((query) => query.refetch()))}
       />
     );
-  const expanded = filtersOpen ?? (!!type || Number(capacity) > 0);
+  const filtered = !!type || Number(capacity) > 0;
+  const expanded = filtersOpen ?? filtered;
+  const selected = studio.selected ?? selectedRow;
   const finding = tool === "availability";
   const pendingRoom = room.isError ? (
     <ErrorState error={room.error} onRetry={() => room.refetch()} />
   ) : !room.data ? (
     <LoadingState layout="detail" />
   ) : null;
-  return (
-    <section className="ui-stack">
-      {finding && (
-        <div hidden={hasSelection}>
-          <RoomFinder
-            model={studio}
-            initial={{ q: search, type, capacity: capacity === "0" ? "1" : capacity }}
-            onClose={() => setTool("")}
-          />
-        </div>
+  const renderDetail = (period?: Period) =>
+    selected && (
+      <Dialog
+        open
+        showCancel
+        size="wide"
+        title={[...new Set([selected.code, rowLabel(selected)])].filter(Boolean).join(" · ")}
+        description={studio.locationFor(selected) ?? t("directory.unplaced")}
+        cancelLabel={t(
+          finding
+            ? "finder.backToResults"
+            : origin === "buildings"
+              ? "directory.fromBuilding"
+              : "detail.back",
+        )}
+        onClose={() =>
+          studio.setSelectedId("", {
+            section: "",
+            roomOrigin: "",
+            ...(!finding && origin === "buildings" ? { evidence: "buildings" } : {}),
+          })
+        }
+      >
+        {pendingRoom ?? <RoomDetails model={studio} initialPeriod={period} />}
+      </Dialog>
+    );
+  const management = (
+    <ActionDropdown
+      contextual
+      lazy
+      label={t("directory.manage")}
+      align="end"
+      trigger={(props) => (
+        <NavigationButton
+          {...props}
+          aria-label={t("directory.manage")}
+          title={t("directory.manage")}
+        >
+          <Ellipsis aria-hidden="true" />
+        </NavigationButton>
       )}
-      {hasSelection && pendingRoom ? (
-        <Panel className="ui-stack">
-          <Button variant="secondary" onClick={() => studio.setSelectedId("", { section: "" })}>
-            {t(finding ? "finder.backToResults" : "detail.back")}
-          </Button>
-          {pendingRoom}
-        </Panel>
-      ) : selected ? (
-        <RoomDetails model={studio} fromSearch={finding} />
-      ) : finding ? null : (
+    >
+      {(close) => (
         <>
-          <Panel className="ui-stack room-search">
-            <PanelHeader
-              title={t("directory.overview")}
-              actions={
-                <div className="page-actions">
-                  {!!types.length && !!rooms.length && (
-                    <Button variant="secondary" onClick={() => setEditor({})}>
-                      {t("overview.create")}
-                    </Button>
-                  )}
-                  {!!rooms.length && (
-                    <Button onClick={() => setTool("availability")}>
-                      <CalendarSearch aria-hidden="true" />
-                      {t("directory.find")}
-                    </Button>
-                  )}
-
-                  <ActionDropdown
-                    contextual
-                    lazy
-                    label={t("directory.manage")}
-                    align="end"
-                    trigger={(props) => (
-                      <NavigationButton
-                        {...props}
-                        aria-label={t("directory.manage")}
-                        title={t("directory.manage")}
-                      >
-                        <Ellipsis aria-hidden="true" />
-                      </NavigationButton>
-                    )}
-                  >
-                    {(close) => (
-                      <>
-                        <MenuAction
-                          aria-label={t("types.title")}
-                          onClick={() => {
-                            close();
-                            setTypesOpen(true);
-                          }}
-                        >
-                          {t("types.title")}
-                        </MenuAction>
-                        {!!rooms.length && (
-                          <MenuAction
-                            aria-label={t("overview.summary")}
-                            onClick={() => {
-                              close();
-                              setSummaryOpen(true);
-                            }}
-                          >
-                            {t("overview.summary")}
-                          </MenuAction>
-                        )}
-                      </>
-                    )}
-                  </ActionDropdown>
-                </div>
-              }
-            />
-            {locations.length > 1 && (
-              <BuildingSelector
-                locations={locations}
-                building={building}
-                setBuilding={setBuilding}
-              />
-            )}
-            {rooms.length > 0 && (
-              <div className="room-filter-bar" data-expanded={expanded || undefined}>
-                <Input
-                  type="search"
-                  label={t("overview.search")}
-                  placeholder={t("overview.searchHint")}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <div className="room-filter-toggle">
-                  <NavigationButton
-                    aria-label={t("directory.filters")}
-                    aria-expanded={expanded}
-                    onClick={() => setFiltersOpen(!expanded)}
-                    title={t("directory.filters")}
-                  >
-                    <SlidersHorizontal aria-hidden="true" />
-                  </NavigationButton>
-                </div>
-                <Select
-                  label={t("overview.type")}
-                  value={type}
-                  onValueChange={(value) => setType(value)}
-                >
-                  <option value="">{t("overview.allTypes")}</option>
-                  {types.map((row) => (
-                    <option key={String(row.code)} value={String(row.code)}>
-                      {rowLabel(row)}
-                    </option>
-                  ))}
-                </Select>
-                <Input
-                  label={t("overview.capacity")}
-                  type="number"
-                  min={1}
-                  step={1}
-                  placeholder={t("overview.anyCapacity")}
-                  value={capacity === "0" ? "" : capacity}
-                  onChange={(e) => setCapacity(e.target.value, {}, { replace: true })}
-                />
-              </div>
-            )}
-
-            {rooms.length > 0 && !directory.length && (
-              <EmptyState
-                title={t("overview.noMatch")}
-                description={t("overview.noMatchHint")}
-                action={
-                  <Button variant="secondary" onClick={studio.clearFilters}>
-                    {t("finder.clear")}
-                  </Button>
-                }
-              />
-            )}
-          </Panel>
-          {!!directory.length && <RoomList model={studio} />}
-          {!rooms.length && (
-            <Panel className="ui-stack">
-              <StepProgress
-                steps={[t("setup.type"), t("setup.room"), t("setup.transfers")]}
-                current={types.length ? 1 : 0}
-              />
-              <EmptyState
-                title={t(types.length ? "setup.firstRoom" : "setup.firstType")}
-                description={t(types.length ? "setup.roomHint" : "setup.typeHint")}
-                action={
-                  <Button onClick={() => (types.length ? setEditor({}) : setTypeOpen({}))}>
-                    {t(types.length ? "overview.create" : "setup.createType")}
-                  </Button>
-                }
-              />
-            </Panel>
+          <MenuAction
+            aria-label={t("types.title")}
+            onClick={() => {
+              close();
+              setTypesOpen(true);
+            }}
+          >
+            {t("types.title")}
+          </MenuAction>
+          {!!rooms.length && (
+            <MenuAction
+              aria-label={t("overview.summary")}
+              onClick={() => {
+                close();
+                setSummaryOpen(true);
+              }}
+            >
+              {t("overview.summary")}
+            </MenuAction>
           )}
         </>
+      )}
+    </ActionDropdown>
+  );
+  return (
+    <section className="ui-stack">
+      <Panel className="ui-stack room-search">
+        <PanelHeader
+          variant="page"
+          title={t("directory.overview")}
+          description={t("directory.overviewHint")}
+        />
+        {locations.length > 1 && (
+          <BuildingSelector locations={locations} building={building} setBuilding={setBuilding} />
+        )}
+        {!rooms.length && <PanelToolbar>{management}</PanelToolbar>}
+        {rooms.length > 0 && (
+          <div className="room-filter-bar ui-filter-surface" data-expanded={expanded || undefined}>
+            <Input
+              ref={searchRef}
+              type="search"
+              label={t("overview.search")}
+              placeholder={t("overview.searchHint")}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <Select
+              label={t("overview.type")}
+              value={type}
+              onValueChange={(value) => setType(value)}
+            >
+              <option value="">{t("overview.allTypes")}</option>
+              {types.map((row) => (
+                <option key={String(row.code)} value={String(row.code)}>
+                  {rowLabel(row)}
+                </option>
+              ))}
+            </Select>
+            <Input
+              label={t("overview.capacity")}
+              type="number"
+              min={1}
+              step={1}
+              placeholder={t("overview.anyCapacity")}
+              value={capacity === "0" ? "" : capacity}
+              onChange={(e) => setCapacity(e.target.value, {}, { replace: true })}
+            />
+            <div className="room-filter-tools ui-field-actions">
+              <NavigationButton
+                aria-label={t("directory.find")}
+                title={t("directory.find")}
+                onClick={() => setTool("availability")}
+              >
+                <CalendarSearch aria-hidden="true" />
+              </NavigationButton>
+              <NavigationButton
+                aria-label={t("directory.filters")}
+                data-filter-toggle=""
+                aria-expanded={expanded}
+                onClick={() => setFiltersOpen(!expanded)}
+                title={t("directory.filters")}
+              >
+                <SlidersHorizontal aria-hidden="true" />
+              </NavigationButton>
+              {!!types.length && (
+                <CreateButton onClick={() => setEditor({})}>{t("overview.create")}</CreateButton>
+              )}
+              {management}
+            </div>
+          </div>
+        )}
+
+        {filtered && !expanded && !!directory.length && (
+          <div className="room-filter-summary page-actions">
+            <ValueGroup>
+              {type && <ValueText kind="room">{studio.typeName(type)}</ValueText>}
+              {Number(capacity) > 0 && (
+                <ValueText kind="group">
+                  {t("overview.capacity")} {capacity}
+                </ValueText>
+              )}
+            </ValueGroup>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setType("", { minimumCapacity: "" });
+                searchRef.current?.focus();
+              }}
+            >
+              {t("directory.clearCriteria")}
+            </Button>
+          </div>
+        )}
+        {rooms.length > 0 && !directory.length && (
+          <NoResults
+            searchRef={searchRef}
+            title={t("overview.noMatch")}
+            description={t("overview.noMatchHint")}
+            onClear={studio.clearFilters}
+            clearLabel={t("finder.clear")}
+          />
+        )}
+      </Panel>
+      {!!directory.length && <RoomList model={studio} />}
+      {!rooms.length && (
+        <Panel stack>
+          <StepProgress
+            steps={[t("setup.type"), t("setup.room"), t("setup.transfers")]}
+            current={types.length ? 1 : 0}
+          />
+          <EmptyState
+            title={t(types.length ? "setup.firstRoom" : "setup.firstType")}
+            description={t(types.length ? "setup.roomHint" : "setup.typeHint")}
+            action={
+              <CreateButton onClick={() => (types.length ? setEditor({}) : setTypeOpen({}))}>
+                {t(types.length ? "overview.create" : "setup.createType")}
+              </CreateButton>
+            }
+          />
+        </Panel>
+      )}
+      {finding ? (
+        <RoomFinder
+          renderDetail={renderDetail}
+          model={studio}
+          initial={{ q: search, type, capacity: capacity === "0" ? "1" : capacity }}
+          onClose={() => setTool("")}
+        />
+      ) : (
+        renderDetail()
       )}
       <Dialog
         open={summaryOpen}
@@ -253,7 +293,7 @@ export function RoomStudio() {
         onClose={() => setSummaryOpen(false)}
         showCancel
       >
-        <div className="ui-stack">
+        <Stack>
           <ValueGroup>
             <ValueText>{t("types.count", { count: rooms.length })}</ValueText>
             <ValueText tone="success">
@@ -275,24 +315,27 @@ export function RoomStudio() {
               value: rooms.filter((room) => room.room_type_code === row.code).length,
             }))}
           />
-        </div>
+        </Stack>
       </Dialog>
-      <Dialog
+      <TaskPage
         open={typesOpen}
         title={t("types.title")}
         description={t("types.description")}
         onClose={() => setTypesOpen(false)}
-        showCancel
       >
         <RoomTypes model={studio} />
-        <DialogActions>
-          <div className="form-actions">
-            <Button onClick={() => setTypeOpen({})}>{t("types.create")}</Button>
-          </div>
-        </DialogActions>
-      </Dialog>
+        <div className="form-actions">
+          <CreateButton onClick={() => setTypeOpen({})}>{t("types.create")}</CreateButton>
+        </div>
+      </TaskPage>
       {editor?.row && pendingRoom ? (
-        <Dialog open title={t("room.edit")} onClose={() => setEditor(null)} showCancel>
+        <Dialog
+          open
+          dismissOnBackdrop
+          showCancel
+          title={t("room.edit")}
+          onClose={() => setEditor(null)}
+        >
           {pendingRoom}
         </Dialog>
       ) : (

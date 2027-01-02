@@ -1,0 +1,17 @@
+@layer components {
+  .ui-entry-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--control-gap);
+    width: 100%;
+    min-height: var(--bod-layout-touch);
+    align-self: start;
+  }
+
+  .ui-entry-header .ui-logo {
+    height: var(--bod-space-6);
+    width: auto;
+    flex: none;
+  }
+}

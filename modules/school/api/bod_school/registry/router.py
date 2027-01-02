@@ -203,22 +203,7 @@ def correct_student_name(
             entity.last_name = payload.last_name.strip()
             current.repo.add(entity)
             current.repo.flush()
-            current.access.repo.audit(
-                fresh,
-                "registry.student_name_corrected",
-                "registry_students",
-                str(entity.id),
-                before={
-                    "first_name": before["first_name"],
-                    "last_name": before["last_name"],
-                },
-                after={
-                    "first_name": entity.first_name,
-                    "last_name": entity.last_name,
-                    "reason": payload.reason,
-                },
-                operation="updated",
-            )
+            audit(current, fresh, "registry.student_name_corrected", entity, before)
             return detail(current, fresh, entity.id)
 
         result = execute(
@@ -359,7 +344,6 @@ def change_student_account(
                         "linked_user_id": str(entity.linked_user_id)
                         if entity.linked_user_id
                         else None,
-                        "reason": payload.reason,
                     },
                     operation="updated",
                 )

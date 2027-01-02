@@ -11,7 +11,12 @@ import {
   createPreviewApiV1SchoolTeachingGroupsFilterPreviewsPost,
   readPreviewApiV1SchoolTeachingGroupsFilterPreviewsPreviewIdGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, request, useDomainCommand } from "@bod/core";
+import { zMembershipSelection } from "@bod/api-client/zod.gen";
+import { apiClient, apiData, request, requireValue, useDomainCommand } from "@bod/core";
+
+export const membershipLimit = requireValue(
+  zMembershipSelection.shape.student_ids.toJSONSchema().maxItems,
+);
 
 export const GROUP_PREVIEW_PAGE_SIZE = 10;
 
@@ -54,6 +59,7 @@ export function membershipPreview(
     { body: selection, signal },
   );
 }
+
 export function useMembershipChange() {
   const command = useDomainCommand("module-records");
   return (id: string, selection: MembershipSelection, revision: string) => {

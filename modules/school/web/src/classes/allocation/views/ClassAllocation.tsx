@@ -1,12 +1,12 @@
 import {
   Button,
-  ButtonLink,
-  Dialog,
-  DialogActions,
   ErrorState,
   FormActions,
+  NavigationLink,
   RecordRow,
+  Stack,
   StepProgress,
+  TaskPage,
   useDiscardChanges,
   useSearchParams,
   useUnsavedChanges,
@@ -38,15 +38,14 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
     m.setOffset(0);
   };
   return (
-    <Dialog
+    <TaskPage
       open
-      size="wide"
       title={m.t("allocation.title")}
       onClose={close}
       busy={m.pending}
       contentKey={`${m.step}:${m.editing ?? ""}:${!!m.result}`}
     >
-      <div className="ui-stack">
+      <Stack>
         {m.result ? (
           <>
             <p role="status">{m.t("allocation.done")}</p>
@@ -66,21 +65,17 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
                     key={row.class_id}
                     title={m.snapshot?.request.classes.find((item) => item.key === row.key)?.name}
                     actions={
-                      <ButtonLink
-                        variant="secondary"
-                        href={`/app/school?${query}`}
-                        onClick={onClose}
-                      >
+                      <NavigationLink href={`/app/school?${query}`} onClick={onClose}>
                         {m.t("allocation.openClass")}
-                      </ButtonLink>
+                      </NavigationLink>
                     }
                   />
                 );
               })}
             </ul>
-            <DialogActions>
+            <div className="form-actions">
               <Button onClick={onClose}>{m.t("allocation.close")}</Button>
-            </DialogActions>
+            </div>
           </>
         ) : (
           <>
@@ -136,7 +131,7 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
             />
           </>
         )}
-      </div>
-    </Dialog>
+      </Stack>
+    </TaskPage>
   );
 }

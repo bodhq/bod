@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+// pro kratky text uvnitr radku, pro bloky pouzij TextContent.
 export function InlineText({ children }: { children: string }) {
   const parts: ReactNode[] = [];
   let start = 0;
@@ -43,6 +44,7 @@ export function InlineText({ children }: { children: string }) {
   return <>{parts}</>;
 }
 
+// pro viceodstavcovy obsah, v radku pouzij InlineText.
 export function TextContent({
   children,
   linkify = false,

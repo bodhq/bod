@@ -20,16 +20,38 @@ export function buildJournalDay(
   return journalPages(entries.filter(matches), planned.filter(matches));
 }
 
+export function matchesScheduledLesson(entry: ClassbookEntriesRead, lesson: ScheduleLesson) {
+  if (entry.extra_lesson_id) return false;
+  if (lesson.lesson_occurrence_id && entry.lesson_occurrence_id)
+    return entry.lesson_occurrence_id === lesson.lesson_occurrence_id;
+  return (
+    Date.parse(entry.starts_at) === Date.parse(lesson.starts_at) &&
+    Date.parse(entry.ends_at) === Date.parse(lesson.ends_at) &&
+    entry.group_id === lesson.group_id &&
+    entry.subject_id === lesson.subject_id &&
+    entry.actual_teacher_id === lesson.teacher_id
+  );
+}
+
 function journalPages(written: ClassbookEntriesRead[], planned: ScheduleLesson[]) {
   // po zapisu jeste nemusi mit hodina v rozvrhu identifikator vyskytu
   const recorded = written.map((entry) => ({ key: entry.id, starts: entry.starts_at, entry }));
-  const occurrences = new Set(written.map((entry) => entry.lesson_occurrence_id));
-  const identities = new Set(recorded.map(journalIdentity));
-  const pending = planned.filter(
-    (lesson) =>
-      !(lesson.lesson_occurrence_id && occurrences.has(lesson.lesson_occurrence_id)) &&
-      !identities.has(journalIdentity({ starts: lesson.starts_at, lesson })),
-  );
+  const occurrences = new Set<string>();
+  const slots = new Set<string>();
+  const unlinked = new Set<string>();
+  for (const page of recorded) {
+    if (page.entry.extra_lesson_id) continue;
+    const slot = periodIdentity(page);
+    slots.add(slot);
+    if (page.entry.lesson_occurrence_id) occurrences.add(page.entry.lesson_occurrence_id);
+    else unlinked.add(slot);
+  }
+  const pending = planned.filter((lesson) => {
+    const slot = periodIdentity({ starts: lesson.starts_at, lesson });
+    return lesson.lesson_occurrence_id
+      ? !occurrences.has(lesson.lesson_occurrence_id) && !unlinked.has(slot)
+      : !slots.has(slot);
+  });
   const pages: JournalPage[] = [
     ...recorded,
     ...pending.map((lesson) => ({
@@ -42,6 +64,15 @@ function journalPages(written: ClassbookEntriesRead[], planned: ScheduleLesson[]
 }
 
 export function journalIdentity(page: Omit<JournalPage, "key">) {
+  const occurrence = page.entry?.lesson_occurrence_id ?? page.lesson?.lesson_occurrence_id;
+  return page.entry?.id ?? (occurrence ? `occurrence:${occurrence}` : periodIdentity(page));
+}
+
+function periodIdentity(page: Omit<JournalPage, "key">) {
+  return `${slotIdentity(page)}:${Date.parse(page.entry?.ends_at ?? page.lesson?.ends_at ?? "")}`;
+}
+
+function slotIdentity(page: Omit<JournalPage, "key">) {
   return [
     Date.parse(page.starts),
     page.entry?.group_id ?? page.lesson?.group_id,
@@ -49,6 +80,7 @@ export function journalIdentity(page: Omit<JournalPage, "key">) {
     page.entry?.actual_teacher_id ?? page.lesson?.teacher_id,
   ].join(":");
 }
+
 export function chooseJournalPage(pages: JournalPage[], selected = "", now = Date.now()) {
   const explicit = pages.find((page) => matchesJournalSelection(page, selected));
   return (
@@ -66,6 +98,7 @@ export function chooseJournalPage(pages: JournalPage[], selected = "", now = Dat
     pages[0]
   );
 }
+
 export function nextUnfinishedLesson(
   entries: ClassbookEntriesRead[],
   lessons: ScheduleLesson[],
@@ -89,13 +122,17 @@ export function nextUnfinishedLesson(
 }
 
 export function matchesJournalSelection(page: JournalPage, selected: string) {
+  const occurrence = page.entry?.lesson_occurrence_id ?? page.lesson?.lesson_occurrence_id;
   return [
-    journalIdentity(page),
+    occurrence ? `occurrence:${occurrence}` : undefined,
+    page.entry?.extra_lesson_id ? undefined : periodIdentity(page),
+    page.entry?.extra_lesson_id ? undefined : slotIdentity(page),
     page.key,
     page.entry?.id,
     page.lesson?.timetable_entry_id,
   ].includes(selected);
 }
+
 export function journalHref(page: JournalPage, day: string) {
   return `/app/classbook?den=${encodeURIComponent(day)}&hodina=${encodeURIComponent(page.entry?.id ?? page.lesson?.timetable_entry_id ?? page.key)}`;
 }

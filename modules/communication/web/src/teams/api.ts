@@ -17,17 +17,24 @@ import type {
 } from "@bod/api-client";
 
 import {
+  zListTeamMembersApiV1CommunicationTeamsTeamIdMembersGetQuery as listTeamMembersQuery,
+  zTeachingTeamPreviewApiV1CommunicationTeamsTeachingPreviewGetQuery as teachingTeamPreviewQuery,
+} from "@bod/api-client/zod.gen";
+import {
   collectPages,
+  maxPageSize,
   request,
+  useCollectionSeries,
   useDomainCommand,
-  usePagedCollection,
   useTranslation,
 } from "@bod/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/communication/teams";
+
 export const useTeamHistory = (teamId: string) =>
-  usePagedCollection<TeamEvent>("communication", `${path}/${teamId}/history`);
+  useCollectionSeries<TeamEvent>("communication", `${path}/${teamId}/history`);
+
 export const useTeams = () =>
   useQuery({
     queryKey: ["communication", "teams"],
@@ -37,6 +44,7 @@ export const useTeams = () =>
         signal,
       ),
   });
+
 const channelOptions = (teamId: string) => ({
   queryKey: ["communication", "channels", teamId],
   staleTime: 60_000,
@@ -51,7 +59,9 @@ const channelOptions = (teamId: string) => ({
     ),
   enabled: !!teamId && teamId !== "new",
 });
+
 export const useChannels = (teamId: string) => useQuery(channelOptions(teamId));
+
 export function useChannelDirectory() {
   const teams = useTeams();
   const queries = useQueries({
@@ -71,6 +81,7 @@ export function useChannelDirectory() {
     },
   };
 }
+
 export const useTeamMembers = (teamId: string, enabled = true) =>
   useQuery({
     queryKey: ["communication", "team-members", teamId],
@@ -83,9 +94,10 @@ export const useTeamMembers = (teamId: string, enabled = true) =>
             query: { offset, limit },
           }),
         signal,
-        { pageSize: 100 },
+        { pageSize: maxPageSize(listTeamMembersQuery) },
       ),
   });
+
 export const teamApi = {
   preview: (
     schoolYear: string,
@@ -103,7 +115,7 @@ export const teamApi = {
         subject_id: subject,
         context_date: date,
         offset,
-        limit: 100,
+        limit: maxPageSize(teachingTeamPreviewQuery),
       },
     }),
   syncPreview: (id: string, date: string, signal?: AbortSignal) =>
@@ -122,6 +134,7 @@ export const teamApi = {
       signal,
     ),
 };
+
 export function useTeachingTeamPreview(course?: TeachingChoice) {
   const { t } = useTranslation("communication");
   return useQuery({
@@ -188,4 +201,18 @@ export function useTeamActions() {
     sync: (id: string, body: Omit<TeamSyncCommand, "command_id">) =>
       command.mutateAsync({ path: `${path}/${id}/sync`, body }) as Promise<TeamSyncPreview>,
   };
+}
+
+export function useOwnershipImpact(user: string) {
+  return useQuery({
+    queryKey: ["communication", "ownership-impact", user],
+    enabled: !!user,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      request<import("@bod/api-client").OwnershipImpact[]>(
+        "GET",
+        `${path}/ownership-impact/${user}`,
+        { signal },
+      ),
+  });
 }

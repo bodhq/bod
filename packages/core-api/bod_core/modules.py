@@ -8,28 +8,44 @@ from importlib import import_module
 from importlib.metadata import entry_points, version
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from bod_module_kit import Plugin, select, validate
 
-plugins: dict[str, Plugin] = {}
-for entry in entry_points(group="bod.modules"):
-    plugin = entry.load()()
-    if (
-        not isinstance(plugin, Plugin)
-        or plugin.manifest.get("id") != entry.name
-        or entry.name in plugins
-    ):
-        raise RuntimeError(f"Neplatný nebo duplicitní plugin: {entry.name}")
-    plugins[entry.name] = plugin
-catalog = {identifier: plugin.manifest for identifier, plugin in plugins.items()}
-validate(catalog)
 core_version = version("bod-core")
 runtime_file = os.environ.get("BOD_MODULES_FILE")
+selected: dict[str, Any] | None = None
 if runtime_file:
     descriptor = json.loads(Path(runtime_file).read_text())
     if descriptor.get("core_version") != core_version:
         raise RuntimeError("Instalační lock neodpovídá verzi core.")
     selected = descriptor["modules"]
+    if not isinstance(selected, dict):
+        raise RuntimeError("Instalační lock neobsahuje seznam modulů.")
+
+# pred importem kodu zkontrolujeme vyber a verze v cele instalaci
+entries = {}
+for entry in entry_points(group="bod.modules"):
+    if selected is not None and entry.name not in selected:
+        continue
+    if entry.name in entries:
+        raise RuntimeError(f"Duplicitní plugin: {entry.name}")
+    entries[entry.name] = entry
+if selected is not None:
+    for identifier, record in selected.items():
+        package = entries[identifier].dist if identifier in entries else None
+        if package is None or package.version != record["version"]:
+            raise RuntimeError(f"Instalovaný balíček neodpovídá locku: {identifier}")
+
+plugins: dict[str, Plugin] = {}
+for entry in entries.values():
+    plugin = entry.load()()
+    if not isinstance(plugin, Plugin) or plugin.manifest.get("id") != entry.name:
+        raise RuntimeError(f"Neplatný nebo duplicitní plugin: {entry.name}")
+    plugins[entry.name] = plugin
+catalog = {identifier: plugin.manifest for identifier, plugin in plugins.items()}
+validate(catalog)
+if selected is not None:
     for identifier, record in selected.items():
         if (
             identifier not in plugins
@@ -118,3 +134,47 @@ def run_hooks(event: str, *args: Any) -> None:
 
 def hook_results(event: str, *args: Any) -> list[Any]:
     return [callback(*args) for callback in _callbacks(event)]
+
+
+def run_pair_hooks(event: str, context: Any, pairs: list[tuple[UUID, Any]]) -> None:
+    """Prefer one call per module while supporting existing single-account hooks."""
+    if not pairs:
+        return
+    for identifier, manifest in definitions.items():
+        hooks = manifest.get("api", {}).get("hooks", {})
+        batch = hooks.get(event + "_batch")
+        target = batch or hooks.get(event)
+        if not target:
+            continue
+        module, _, function = target.rpartition(".")
+        callback = getattr(import_module(f"{namespace(identifier)}.{module}"), function)
+        if batch:
+            callback(context, pairs)
+        else:
+            for key, value in pairs:
+                callback(context, key, value)
+
+
+def batch_hook_results(
+    event: str, repo: Any, identities: set[UUID]
+) -> dict[UUID, list[Any]]:
+    """Keep single-person hooks working for modules without a batch hook."""
+    results: dict[UUID, list[Any]] = {key: [] for key in identities}
+    if not results:
+        return results
+    for identifier, manifest in definitions.items():
+        hooks = manifest.get("api", {}).get("hooks", {})
+        batch = hooks.get(event + "_batch")
+        target = batch or hooks.get(event)
+        if not target:
+            continue
+        module, _, function = target.rpartition(".")
+        callback = getattr(import_module(f"{namespace(identifier)}.{module}"), function)
+        values = (
+            callback(repo, identities)
+            if batch
+            else {key: callback(repo, key) for key in identities}
+        )
+        for key in identities:
+            results[key].append(values[key])
+    return results

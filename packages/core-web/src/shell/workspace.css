@@ -1,0 +1,175 @@
+@layer components {
+  .app-main {
+    --module-topbar-height: calc(var(--shell-top, 0px) + var(--module-bar-height, 0px));
+    --main-safe-start: var(--bod-safe-left);
+    --main-safe-end: var(--bod-safe-right);
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding-inline: var(--main-safe-start) var(--main-safe-end);
+    padding-bottom: var(--bod-safe-bottom);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--module-topbar-height) var(--bod-safe-bottom);
+    outline: none;
+    background-color: var(--theme-surface-0);
+  }
+
+  @media (min-width: 768px) {
+    /* prekryvny posuvnik nezabira misto v rozvrzeni. druhou polovinu mezery dava stranka */
+    .app-main:not(:has([data-fullscreen-workspace])) {
+      --main-safe-end: max(var(--bod-safe-right), var(--shell-inset));
+    }
+
+    .app-main:not(:has([data-fullscreen-workspace], .ui-master-detail[data-fill="true"])) {
+      scrollbar-gutter: stable;
+    }
+  }
+
+  .module-topbar,
+  .ui-safe-inline {
+    margin-inline: calc(-1 * var(--main-safe-start, 0px)) calc(-1 * var(--main-safe-end, 0px));
+    padding-inline: calc(var(--bar-gutter, 0px) + var(--main-safe-start, 0px))
+      calc(var(--bar-gutter, 0px) + var(--main-safe-end, 0px));
+  }
+
+  .ui-navigation-surface {
+    background: var(--theme-surface-0);
+  }
+
+  .module-topbar {
+    position: sticky;
+    top: var(--shell-top, 0px);
+    z-index: var(--layer-sticky);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--nav-gap);
+    min-height: calc(var(--control-size) + 2 * (var(--shell-inset) + var(--track-inset)));
+    --bar-gutter: var(--page-padding);
+    padding-block: var(--shell-inset);
+    background: var(--surface-toolbar);
+    backdrop-filter: var(--filter-floating);
+  }
+
+  .module-topbar,
+  .ui-navigation-surface {
+    --navigation-selected: var(--surface-navigation-active);
+    --navigation-edge: var(--surface-navigation-edge);
+  }
+
+  .module-topbar .nav-link:is([aria-current="page"], [aria-pressed="true"]) > svg {
+    color: var(--color-brand-accessible);
+    stroke-width: 2.25;
+  }
+
+  /* hlavni obsah sdili posuv se zahlavim, proto zjemnime jen hranu pod nim */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    /* Na stránce bez karet chybí lišta, která běžně nese horní přechod. */
+    :root:not([data-high-contrast="true"])
+      .app-main[data-fade-top]:not(:has(.module-topbar:not(:empty)))::before,
+    :root:not([data-high-contrast="true"]) .app-main[data-fade-bottom]::after {
+      content: "";
+      display: block;
+      position: sticky;
+      block-size: var(--edge-span);
+      pointer-events: none;
+      background: var(--theme-surface-0);
+      z-index: 1;
+    }
+
+    :root:not([data-high-contrast="true"])
+      .app-main[data-fade-top]:not(:has(.module-topbar:not(:empty)))::before {
+      top: 0;
+      margin-block-end: calc(-1 * var(--edge-span));
+      mask-image: linear-gradient(var(--edge-ramp));
+    }
+
+    :root:not([data-high-contrast="true"]) .app-main[data-fade-bottom]::after {
+      bottom: 0;
+      margin-block-start: calc(-1 * var(--edge-span));
+      mask-image: linear-gradient(to top, var(--edge-ramp));
+    }
+
+    :root:not([data-high-contrast="true"])
+      .app-main[data-fade-top]
+      .module-topbar:not(:empty)::after {
+      content: "";
+      position: absolute;
+      inset: 100% 0 auto;
+      height: var(--edge-span);
+      pointer-events: none;
+      background: color-mix(in srgb, var(--theme-surface-0) 92%, transparent);
+      backdrop-filter: var(--filter-edge);
+      mask-image: linear-gradient(var(--edge-ramp));
+    }
+  }
+
+  .module-topbar:empty {
+    display: none;
+  }
+
+  .module-topbar > * {
+    min-width: 0;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  /* pozadi saha k okraji, prvni ovladac zacina na ose obsahu stranky */
+  .module-layout > .module-topbar > * {
+    max-inline-size: var(--module-nav-limit);
+    margin-inline: auto;
+  }
+
+  .module-topbar .responsive-navigation-links {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .module-topbar :where(.nav-list[data-orientation="horizontal"]) {
+    align-items: center;
+    gap: var(--nav-gap);
+    min-height: var(--control-size);
+    padding-bottom: 0;
+  }
+
+  .module-topbar :where(.nav-link) {
+    flex: 0 1 auto;
+    max-width: 100%;
+    letter-spacing: var(--tracking-label);
+  }
+
+  .module-topbar .responsive-navigation .nav-link {
+    font-size: var(--bod-type-navigation);
+  }
+
+  .mobile-shell-header {
+    display: none;
+  }
+
+  .skip-link {
+    position: absolute;
+    top: max(var(--bod-space-2), var(--bod-safe-top));
+    left: max(var(--bod-space-2), var(--bod-safe-left));
+    z-index: var(--layer-skip);
+    padding: var(--bod-space-3);
+    clip-path: inset(50%);
+    pointer-events: none;
+    border-radius: var(--radius);
+    background: var(--theme-surface-100);
+    color: var(--color-text-primary);
+  }
+
+  .skip-link:focus {
+    clip-path: none;
+    pointer-events: auto;
+    outline: var(--focus-ring-width) solid var(--color-ring);
+  }
+
+  @media (width < 1024px) {
+    .module-topbar {
+      min-height: 0;
+      gap: var(--shell-inset);
+    }
+  }
+}

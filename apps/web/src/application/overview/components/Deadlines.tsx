@@ -1,17 +1,14 @@
-import type { WorkOverview } from "@bod/api-client";
-import type { NotificationPresentation } from "@bod/core";
-
 import {
-  ButtonLink,
+  accountPaths,
+  Badge,
   DateText,
+  NavigationLink,
   queryContent,
-  request,
-  useExtension,
   useSchoolDay,
   useTranslation,
+  useWorkOverview,
   ValueText,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 
 import { OverviewRow } from "./OverviewList";
 import { TaskPanel } from "./TaskPanel";
@@ -25,18 +22,9 @@ export function Deadlines({
 }) {
   const { t } = useTranslation("overview");
   const { now } = useSchoolDay();
-  const presentation = useExtension<NotificationPresentation>("notifications.presentation");
-  const query = useQuery({
-    queryKey: ["notifications", "work"],
-    queryFn: ({ signal }) => request<WorkOverview>("GET", "/api/v1/notifications/work", { signal }),
-  });
+  const { work: query, href } = useWorkOverview();
   const items = (query.data?.providers ?? [])
-    .flatMap((provider) =>
-      provider.items.flatMap((item) => {
-        const href = presentation?.href(item.source_type, item.source_id);
-        return href ? [{ ...item, href }] : [];
-      }),
-    )
+    .flatMap((provider) => provider.items.map((item) => ({ ...item, href: href(item) })))
     .sort(
       (a, b) =>
         Number(b.action_available) - Number(a.action_available) ||
@@ -45,9 +33,8 @@ export function Deadlines({
   if (hideEmpty && query.isSuccess && !items.length) return null;
   return (
     <TaskPanel
-      title={t("work.title")}
-      description={parent ? t("work.account") : undefined}
-      href="/app/notifications?tab=work"
+      title={t(parent ? "work.account" : "work.title")}
+      href={`${accountPaths.notifications}?tab=work`}
       linkLabel={t("work.all")}
       state={queryContent(query, () => items)}
       retry={query.refetch}
@@ -62,15 +49,19 @@ export function Deadlines({
               <span>{t(item.source_type === "assignment" ? "work.assignment" : "work.form")}</span>
               <DateText value={item.due_at} includeTime />
               {now != null && Date.parse(item.due_at) < now && (
-                <ValueText tone="warning">{t("work.overdue")}</ValueText>
+                <Badge kind="status" tone="warning">
+                  {t("work.overdue")}
+                </Badge>
               )}
               {item.state === "returned" && <ValueText>{t("work.returned")}</ValueText>}
             </>
           }
           action={
-            <ButtonLink variant="secondary" href={item.href}>
-              {t(item.action_available ? "work.respond" : "work.open")}
-            </ButtonLink>
+            item.href && (
+              <NavigationLink href={item.href}>
+                {t(item.action_available ? "work.respond" : "work.open")}
+              </NavigationLink>
+            )
           }
         />
       )}

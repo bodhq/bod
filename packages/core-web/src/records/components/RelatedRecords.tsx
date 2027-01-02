@@ -10,8 +10,10 @@ import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../.
 import { Button } from "../../ui/actions/Button";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
+import { SupportingText } from "../../ui/layout/Flow";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
+import { Dialog } from "../../ui/overlays/Dialog";
 import { patchRow } from "../api";
 import { useRecordCatalog } from "../catalog";
 import { rowLabel } from "../format";
@@ -30,19 +32,26 @@ export interface RelatedSection {
 }
 
 // A relationship has one entry point: open its parent, then work with its children.
+// pro vazby aktualniho zaznamu, pro vyber nove vazby pouzij RecordPicker.
 export function RelatedRecords({
   resourceId,
   sections,
   bound = {},
   readOnly = false,
+  searchMode = "always",
   createLabel,
+  headerVariant = "section",
   renderSection,
+  renderList,
 }: {
   resourceId: string;
   sections: RelatedSection[];
   bound?: Row;
   readOnly?: boolean;
+  searchMode?: "always" | "multiple";
   createLabel?: string;
+  headerVariant?: "page" | "section";
+  renderList?: (rows: Row[], menu: (row: Row) => ReactNode, open: (row: Row) => void) => ReactNode;
   renderSection?: (section: RelatedSection, parent: Row, readOnly: boolean) => ReactNode;
 }) {
   useModuleTranslation("core");
@@ -64,39 +73,38 @@ export function RelatedRecords({
     readOnly ||
     !!selected?.frozen_at ||
     (selected ? (resource.isLocked?.(selected) ?? false) : false);
-  if (!selection || !accessible)
-    return (
-      <ResourceManager
-        resource={resource}
-        bound={bound}
-        readOnly={readOnly}
-        onOpen={
-          available.length
-            ? (row) => {
-                setSelected(row);
-                setTab("");
-              }
-            : undefined
-        }
-        createLabel={createLabel}
-      />
-    );
-  const back = (
-    <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>
-      {moduleI18n.t("core:copy.backTo")}
-      {resource.title.toLocaleLowerCase(moduleI18n.language)}
-    </Button>
+  const open = (row: Row) => {
+    setSelected(row);
+    setTab("");
+  };
+  const list = (
+    <ResourceManager
+      headerVariant={headerVariant}
+      resource={resource}
+      searchMode={searchMode}
+      bound={bound}
+      readOnly={readOnly}
+      onOpen={accessible ? open : undefined}
+      renderList={
+        accessible && renderList ? (rows, menu) => renderList(rows, menu, open) : undefined
+      }
+      createLabel={createLabel}
+    />
   );
+  if (!selection || !accessible) return list;
+  const close = () => setSelected(null);
   if (!selected || current.isError)
     return (
-      <Panel className="ui-stack">
-        <PanelHeader title={resource.title} actions={back} />
-        {current.isError ? (
-          <ErrorState error={current.error} onRetry={() => current.refetch()} />
-        ) : (
-          <LoadingState layout="detail" />
-        )}
-      </Panel>
+      <>
+        {list}
+        <Dialog showCancel open size="workspace" title={resource.title} onClose={close}>
+          {current.isError ? (
+            <ErrorState error={current.error} onRetry={() => current.refetch()} />
+          ) : (
+            <LoadingState layout="detail" />
+          )}
+        </Dialog>
+      </>
     );
   const childBound = {
     [section.parentField]: selected.id ?? selected.code,
@@ -109,82 +117,85 @@ export function RelatedRecords({
   };
   const child = getResource(section.id);
   return (
-    <section className="ui-stack">
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={rowLabel(selected)}
-          eyebrow={resource.title}
-          actions={
-            <>
-              {back}
-              {!locked && resource.parsePatch && (
-                <Button variant="secondary" onClick={() => setEditing(true)}>
-                  {moduleI18n.t("core:copy.editDetails")}
-                </Button>
-              )}
-            </>
-          }
-        />
-        {locked && (
-          <p className="text-sm text-(--color-muted-foreground)">
-            {moduleI18n.t("core:copy.thisVersionIsLockedItsDataIs")}
-          </p>
-        )}
-        {available.length > 1 && (
-          <ViewSwitcher
-            label={moduleI18n.t("core:copy.contentsOf", { title: resource.title })}
-            value={section.id}
-            onChange={setTab}
-            items={available.map((item) => ({
-              id: item.id,
-              title: item.title ?? getResource(item.id).title,
-              icon: getResource(item.id).icon ?? List,
-            }))}
-          />
-        )}
-      </Panel>
-      {renderSection ? (
-        renderSection(section, selected, locked)
-      ) : section.children ? (
-        <RelatedRecords
-          key={section.id}
-          resourceId={section.id}
-          sections={section.children}
-          bound={childBound}
-          readOnly={locked}
-          createLabel={section.createLabel}
-        />
-      ) : (
-        <ResourceManager
-          key={section.id}
-          resource={child}
-          bound={childBound}
-          readOnly={locked}
-          createLabel={section.createLabel}
-        />
-      )}
-      {editing && !locked && (
-        <RecordDialog
-          title={moduleI18n.t("core:copy.editResource", { title: resource.title })}
-          editing
-          initial={selected}
-          fields={resource.fields.filter(
-            (field) =>
-              resource.patchFields.includes(field.name) &&
-              !Object.hasOwn(bound, field.name) &&
-              !["status", "origin"].includes(field.name),
+    <>
+      {list}
+      <Dialog showCancel open size="workspace" title={rowLabel(selected)} onClose={close}>
+        <section className="ui-stack">
+          <Panel stack>
+            <PanelHeader
+              title={resource.title}
+              actions={
+                !locked &&
+                resource.parsePatch && (
+                  <Button variant="secondary" onClick={() => setEditing(true)}>
+                    {moduleI18n.t("core:copy.editDetails")}
+                  </Button>
+                )
+              }
+            />
+            {locked && (
+              <SupportingText>
+                {moduleI18n.t("core:copy.thisVersionIsLockedItsDataIs")}
+              </SupportingText>
+            )}
+            {available.length > 1 && (
+              <ViewSwitcher
+                label={moduleI18n.t("core:copy.contentsOf", { title: resource.title })}
+                value={section.id}
+                onChange={setTab}
+                items={available.map((item) => ({
+                  id: item.id,
+                  title: item.title ?? getResource(item.id).title,
+                  icon: getResource(item.id).icon ?? List,
+                }))}
+              />
+            )}
+          </Panel>
+          {renderSection ? (
+            renderSection(section, selected, locked)
+          ) : section.children ? (
+            <RelatedRecords
+              key={section.id}
+              resourceId={section.id}
+              sections={section.children}
+              bound={childBound}
+              readOnly={locked}
+              createLabel={section.createLabel}
+            />
+          ) : (
+            <ResourceManager
+              headerVariant="section"
+              key={section.id}
+              resource={child}
+              bound={childBound}
+              readOnly={locked}
+              createLabel={section.createLabel}
+            />
           )}
-          onClose={() => setEditing(false)}
-          onSave={async (body) => {
-            if (!resource.parsePatch) return;
-            const saved = await patchRow(resource, selected, body);
-            if (!resource.detailFromList) client.setQueryData(item.queryKey, saved);
-            setSelected(saved);
-            await refresh();
-            setEditing(false);
-          }}
-        />
-      )}
-    </section>
+          {editing && !locked && (
+            <RecordDialog
+              title={moduleI18n.t("core:copy.editResource", { title: resource.title })}
+              editing
+              initial={selected}
+              fields={resource.fields.filter(
+                (field) =>
+                  resource.patchFields.includes(field.name) &&
+                  !Object.hasOwn(bound, field.name) &&
+                  !["status", "origin"].includes(field.name),
+              )}
+              onClose={() => setEditing(false)}
+              onSave={async (body) => {
+                if (!resource.parsePatch) return;
+                const saved = await patchRow(resource, selected, body);
+                if (!resource.detailFromList) client.setQueryData(item.queryKey, saved);
+                setSelected(saved);
+                await refresh();
+                setEditing(false);
+              }}
+            />
+          )}
+        </section>
+      </Dialog>
+    </>
   );
 }

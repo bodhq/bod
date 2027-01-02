@@ -8,9 +8,12 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   PanelHeader,
   Select,
+  SettingRow,
+  SettingsList,
+  Stack,
   useAuthUser,
   useConfirm,
   useTranslation,
@@ -71,51 +74,61 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
   const member = candidates.find((candidate) => candidate.user_id === selected);
   const action = t(transfer ? "transferTeam" : "addOwner");
   return (
-    <div className="ui-stack">
-      <PanelHeader title={team.name} description={t("ownerAccess")} />
-      <ChoiceGroup<OwnershipChange["operation"]>
-        label={t("ownersTab")}
-        value={operation}
-        disabled={actions.isPending}
-        options={[
-          { value: "add_owner", label: t("addOwner") },
-          { value: "transfer", label: t("transferTeam") },
-        ]}
-        onChange={(next) => {
-          setOperation(next);
-          select("");
-          setHistory(false);
-          actions.reset();
-        }}
-      />
-      {!candidates.length ? (
-        <EmptyState title={t("noOwnerCandidate")} />
-      ) : (
-        <>
-          <Select
-            searchable
-            label={t("ownerRecipient")}
-            value={member?.user_id ?? ""}
+    <Stack>
+      <PanelHeader variant="page" title={team.name} description={t("ownerAccess")} />
+      <SettingsList>
+        <SettingRow title={t("ownersTab")}>
+          <ChoiceGroup<OwnershipChange["operation"]>
+            label={t("ownersTab")}
+            value={operation}
             disabled={actions.isPending}
-            onValueChange={(id) => {
-              select(id);
+            options={[
+              { value: "add_owner", label: t("addOwner") },
+              { value: "transfer", label: t("transferTeam") },
+            ]}
+            onChange={(next) => {
+              setOperation(next);
+              select("");
               setHistory(false);
               actions.reset();
             }}
-          >
-            <option value="">{t("chooseTeacher")}</option>
-            {candidates.map((person) => (
-              <option key={person.user_id} value={person.user_id}>
-                {person.display_label}
-              </option>
-            ))}
-          </Select>
-          <Checkbox
-            label={t("historyAccess")}
-            checked={history}
-            disabled={!member || actions.isPending}
-            onChange={(event) => setHistory(event.target.checked)}
           />
+        </SettingRow>
+        {!candidates.length ? (
+          <EmptyState title={t("noOwnerCandidate")} />
+        ) : (
+          <>
+            <SettingRow title={t("ownerRecipient")}>
+              <Select
+                searchable
+                aria-label={t("ownerRecipient")}
+                value={member?.user_id ?? ""}
+                disabled={actions.isPending}
+                onValueChange={(id) => {
+                  select(id);
+                  setHistory(false);
+                  actions.reset();
+                }}
+              >
+                <option value="">{t("chooseTeacher")}</option>
+                {candidates.map((person) => (
+                  <option key={person.user_id} value={person.user_id}>
+                    {person.display_label}
+                  </option>
+                ))}
+              </Select>
+            </SettingRow>
+            <Checkbox
+              label={t("historyAccess")}
+              checked={history}
+              disabled={!member || actions.isPending}
+              onChange={(event) => setHistory(event.target.checked)}
+            />
+          </>
+        )}{" "}
+      </SettingsList>
+      {!!candidates.length && (
+        <>
           {actions.isError && <ErrorState error={actions.error} />}
           <div className="page-actions">
             <Button
@@ -132,6 +145,7 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
                   }),
                   confirmLabel: action,
                   destructive: transfer,
+                  feedback: "saved",
                   onConfirm: async () => {
                     await actions.ownership(team.id, {
                       user_id: member.user_id,
@@ -149,7 +163,7 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
           </div>
         </>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -161,8 +175,8 @@ function AccessHistory({ team, members, channels }: TeamContext & { channels: Ch
   const name = (id: string) => names.get(id) ?? t("unknownMember");
   const events = history.data ?? [];
   return (
-    <div className="ui-stack">
-      <PanelHeader title={team.name} />
+    <Stack>
+      <PanelHeader variant="page" title={team.name} description={t("teamHistoryHint")} />
       {history.isError ? (
         <ErrorState error={history.error} onRetry={history.refetch} />
       ) : history.isPending ? (
@@ -199,12 +213,7 @@ function AccessHistory({ team, members, channels }: TeamContext & { channels: Ch
           })}
         </ol>
       )}
-      <Pagination
-        offset={history.offset}
-        count={events.length}
-        pending={history.isFetching}
-        onChange={history.setOffset}
-      />
-    </div>
+      <LoadMore {...history.continuation} />
+    </Stack>
   );
 }

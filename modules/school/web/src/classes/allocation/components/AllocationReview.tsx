@@ -1,6 +1,14 @@
 import type { AllocationModel } from "../hooks/useClassAllocation";
 
-import { DataTable, DetailSection, Pagination, RecordRow, ValueText } from "@bod/core";
+import {
+  clampPageOffset,
+  DataTable,
+  DetailSection,
+  MoreRows,
+  RecordRow,
+  Stack,
+  ValueText,
+} from "@bod/core";
 
 const conflictKeys = {
   class_name_exists: "allocation.conflict.class_name_exists",
@@ -14,6 +22,7 @@ const conflictKeys = {
   selected_class_capacity_exceeded: "allocation.conflict.selected_class_capacity_exceeded",
   allocation_unassigned: "allocation.conflict.allocation_unassigned",
 } as const;
+
 export function AllocationReview({ m }: { m: AllocationModel }) {
   const preview = m.snapshot?.data;
   if (!preview) return null;
@@ -23,12 +32,9 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
         ? conflictKeys[code as keyof typeof conflictKeys]
         : "allocation.conflict.unknown",
     );
-  const offset = Math.min(
-    m.offset,
-    Math.max(0, Math.floor((preview.students.length - 1) / 30) * 30),
-  );
+  const offset = clampPageOffset(m.offset, preview.students.length, 30);
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{m.t("allocation.reviewHint")}</p>
       {!preview.confirmation_available && <p role="alert">{m.t("allocation.blocked")}</p>}
       <DetailSection title={m.t("allocation.classSummary")}>
@@ -52,7 +58,7 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
       <DetailSection title={m.t("allocation.assigned")}>
         <DataTable
           label={m.t("allocation.assigned")}
-          rows={preview.students.slice(offset, offset + 30)}
+          rows={preview.students.slice(0, offset + 30)}
           getKey={(row) => row.student_id}
           columns={[
             {
@@ -92,14 +98,13 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
             },
           ]}
         />
-        <Pagination
+        <MoreRows
           offset={offset}
           pageSize={30}
-          count={preview.students.slice(offset, offset + 30).length}
           total={preview.students.length}
           onChange={m.setOffset}
         />
       </DetailSection>
-    </div>
+    </Stack>
   );
 }

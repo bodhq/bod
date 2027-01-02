@@ -2,7 +2,7 @@ import { workspaceKey } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
 
 import { getExcuseDetail, getExcuseInbox, getMyExcuses } from "../excuses/api";
-import { getMyLessons } from "../journal/api";
+import { getLessonDetail, getMyLessons } from "../journal/api";
 
 export const classbookQueries = {
   myExcuses: () =>
@@ -28,6 +28,27 @@ export const classbookQueries = {
               (request.pending_count > 0 || request.announced_from != null),
           )
           .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)),
+    }),
+  lessonAttendance: (entry: string) =>
+    queryOptions({
+      queryKey: [...workspaceKey, "lesson-attendance", entry],
+      enabled: !!entry,
+      gcTime: 0,
+      queryFn: async ({ signal }) => {
+        const { participants } = await getLessonDetail(entry, signal);
+        // v prehledu neuchovavej jmena, poznamky ani duvody absence
+        return participants.map(
+          ({ attendance }) =>
+            attendance && {
+              status: attendance.status,
+              excuse_state: attendance.is_excused
+                ? ("excused" as const)
+                : attendance.unexcused_at
+                  ? ("unexcused" as const)
+                  : ("unresolved" as const),
+            },
+        );
+      },
     }),
   lessons: (period?: { from: string; to: string }) =>
     queryOptions({

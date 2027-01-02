@@ -1,6 +1,7 @@
 from bod_core.access.router import admin_router, profile_router
 from bod_core.auth.router import router as auth_router
 from bod_core.auth.routes.identity import router as identity_router
+from bod_core.auth.routes.methods import router as methods_router
 from bod_core.media.router import router as media_router
 from bod_core.modules import core_version, definitions, installed, plugins, routers
 from bod_core.notifications.router import router as notifications_router
@@ -11,6 +12,8 @@ from bod_core.people.routes.accounts import router as accounts_router
 from bod_core.privacy.router import router as privacy_router
 from bod_core.users.router import router as avatar_router
 from fastapi import APIRouter
+
+from .community import router as community_router
 
 api_router = APIRouter()
 for router in routers():
@@ -23,8 +26,10 @@ def installed_modules() -> dict[str, list[str]]:
 
 
 for router in (
+    community_router,
     auth_router,
     identity_router,
+    methods_router,
     admin_router,
     profile_router,
     avatar_router,

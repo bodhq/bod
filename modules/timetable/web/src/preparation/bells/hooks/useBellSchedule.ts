@@ -8,6 +8,7 @@ import {
   useDiscardChanges,
   useTranslation as useModuleTranslation,
   useRecordCatalog,
+  useUnsavedChanges,
   useWorkspaceRefresh,
 } from "@bod/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,10 +42,21 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
     [longPause, setLongPause] = useState(bellDayDefaults.longPause),
     [longAfter, setLongAfter] = useState(bellDayDefaults.longAfter);
   const [editor, setEditor] = useState<{ row?: Row; initial: Row } | null>(null);
+  // prestavka ma smysl jen mezi dvema hodinami. pri docasnem zkraceni dne zachovej puvodni volbu.
+  const breakAfter = longAfter < count ? longAfter : 0;
+  const build = () =>
+    buildBellDay(
+      start,
+      count,
+      duration,
+      count === 1 ? 0 : pause,
+      breakAfter ? longPause : 0,
+      breakAfter,
+    );
   let preview: ReturnType<typeof buildBellDay> = [],
     previewError = "";
   try {
-    preview = buildBellDay(start, count, duration, pause, longPause, longAfter);
+    preview = build();
   } catch (error) {
     previewError = (error as Error).message;
   }
@@ -52,7 +64,7 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
     mutationFn: async () => {
       if (readOnly)
         throw new Error(moduleI18n.t("timetable:copy.aPublishedBellScheduleCannotBeChanged"));
-      const planned = buildBellDay(start, count, duration, pause, longPause, longAfter);
+      const planned = build();
       setStarted(true);
       try {
         for (const row of planned) {
@@ -85,6 +97,7 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
       pause !== bellDayDefaults.pause ||
       longPause !== bellDayDefaults.longPause ||
       longAfter !== bellDayDefaults.longAfter);
+  useUnsavedChanges(building && (dirty || create.isPending));
   const closeBuild = useDiscardChanges(dirty, create.isPending, () => {
     if (!started) {
       setStart(bellDayDefaults.start);
@@ -98,11 +111,13 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
   });
   const add = () => {
     const last = slots.at(-1);
-    const next = last ? Math.min(1380, clockMinutes(String(last.end_time)) + 10) : 480;
+    const next = last
+      ? Math.min(1380, clockMinutes(String(last.end_time)) + bellDayDefaults.pause)
+      : clockMinutes(bellDayDefaults.start);
     setEditor({
       initial: {
         start_time: clockTime(next),
-        end_time: clockTime(Math.min(1439, next + 45)),
+        end_time: clockTime(Math.min(1439, next + bellDayDefaults.duration)),
         position: last ? Number(last.position) + 1 : 1,
       },
     });
@@ -129,7 +144,7 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
     setPause,
     longPause,
     setLongPause,
-    longAfter,
+    longAfter: breakAfter,
     setLongAfter,
     editor,
     setEditor,

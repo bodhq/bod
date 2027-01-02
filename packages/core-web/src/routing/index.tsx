@@ -20,8 +20,12 @@ export function useRouter() {
     () => ({
       push: (href: string, options?: { scroll?: boolean }) =>
         current.current(href, { preventScrollReset: options?.scroll === false }),
-      replace: (href: string, options?: { scroll?: boolean }) =>
-        current.current(href, { replace: true, preventScrollReset: options?.scroll === false }),
+      replace: (href: string, options?: { scroll?: boolean; state?: unknown }) =>
+        current.current(href, {
+          replace: true,
+          preventScrollReset: options?.scroll === false,
+          state: options?.state,
+        }),
       back: () => current.current(-1),
     }),
     [],

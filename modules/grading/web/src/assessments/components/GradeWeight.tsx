@@ -1,5 +1,6 @@
 import { Input, i18n, useTranslation, ValueText } from "@bod/core";
-import { Weight } from "lucide-react";
+import { weightDigits, weightValue } from "@bod/core/grade-weight";
+import { CircleOff, Weight } from "lucide-react";
 
 export const standardScale = ["1", "2", "3", "4", "5"];
 export const standardValues = Object.fromEntries(standardScale.map((mark) => [mark, Number(mark)]));
@@ -10,14 +11,10 @@ export function isStandardScale(scale: string[]) {
   );
 }
 
-export function weightValue(input: string) {
-  const decimal = input.trim().replace(",", ".").replace(/^\./, "0.");
-  return /^\d{1,8}(?:\.\d{0,4})?$/.test(decimal) && Number(decimal) > 0
-    ? decimal.replace(/\.$/, "")
-    : "";
-}
+export { weightValue };
 
 const formats = new Map<string, Intl.NumberFormat>();
+
 export function formatWeight(weight: string | number) {
   const locale = i18n.language;
   let format = formats.get(locale);
@@ -38,10 +35,13 @@ export function useGradeLabel() {
   };
 }
 
+// jako doprovod vahy, presnou hodnotu uved pres GradeWeightValue.
 export function GradeWeightIcon({ unmapped }: { unmapped?: boolean }) {
-  return <Weight aria-hidden="true">{unmapped && <path d="M2 2l20 20" />}</Weight>;
+  const Icon = unmapped ? CircleOff : Weight;
+  return <Icon aria-hidden="true" />;
 }
 
+// pro vypis vahy v textu, samotna ikona hodnotu nenahradi.
 export function GradeWeightValue({
   weight,
   unmapped,
@@ -65,6 +65,7 @@ export function GradeWeightValue({
   );
 }
 
+// pro vahu hodnoceni, nezamenuj se samotnou znamkou.
 export function GradeWeight({
   label,
   value,
@@ -85,9 +86,18 @@ export function GradeWeight({
       required
       disabled={disabled}
       value={value}
-      error={value && !weightValue(value) ? t("invalidWeight") : undefined}
+      reserveErrors={[t("invalidWeight", weightDigits)]}
+      error={value && !weightValue(value) ? t("invalidWeight", weightDigits) : undefined}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(event.target.value)}
     />
   );
+}
+
+export function formatShare(weight: number, total: number, language: string) {
+  const ratio = weight / total;
+  const percent = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 2 });
+  if (ratio < 0.0001) return `< ${percent.format(0.0001)}`;
+  if (ratio > 0.9999 && weight < total) return `> ${percent.format(0.9999)}`;
+  return percent.format(ratio);
 }

@@ -1,22 +1,26 @@
 import type { RevealedValue } from "@bod/api-client";
 
-import { Button, Dialog, Input, useTranslation } from "@bod/core";
+import { Button, Dialog, Input, Stack, useAuthStore, useTranslation } from "@bod/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { schoolLimits as limits } from "../../limits";
 import { type Field, records } from "../api";
 
-export function RevealValue({
-  student,
-  field,
-  proposal,
-  report,
-}: {
+// pro opravnene odkryti chranene hodnoty, ve vychozim stavu ji skryj.
+type Props = {
   student: string;
   field: Field;
   proposal?: string;
-  report?: string;
-}) {
+};
+
+export function RevealValue(props: Props) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  const key = JSON.stringify([session, props.student, props.field, props.proposal]);
+  return <ScopedReveal key={key} {...props} />;
+}
+
+function ScopedReveal({ student, field, proposal }: Props) {
   const { t } = useTranslation("school");
   const [open, show] = useState(false);
   const [data, set] = useState<RevealedValue>();
@@ -46,9 +50,7 @@ export function RevealValue({
     const timer = setTimeout(close, 30000);
     return () => clearTimeout(timer);
   }, [close, data]);
-  const label = t(
-    proposal ? "correction.showProposal" : report ? "correction.showReport" : "correction.show",
-  );
+  const label = t(proposal ? "correction.showProposal" : "correction.show");
   // heslo, kod a plna hodnota nesmi zustat v mezipameti dotazu
   return (
     <>
@@ -64,7 +66,7 @@ export function RevealValue({
             showCancel
             cancelLabel={t(data ? "identity.hide" : "correction.cancel")}
           >
-            <div className="ui-stack">
+            <Stack>
               {data ? (
                 <strong role="status">{data.value ?? t("correction.unassigned")}</strong>
               ) : (
@@ -90,7 +92,6 @@ export function RevealValue({
                             password: String(form.get("password")),
                             otp: String(form.get("otp") ?? "").trim() || undefined,
                             proposal_id: proposal,
-                            report_id: report,
                           },
                           controller.signal,
                         );
@@ -112,7 +113,7 @@ export function RevealValue({
                     <Input
                       name="otp"
                       autoComplete="one-time-code"
-                      maxLength={12}
+                      maxLength={limits.otp}
                       label={t("correction.otp")}
                     />
                     {error && <p role="alert">{t("correction.denied")}</p>}
@@ -122,7 +123,7 @@ export function RevealValue({
                   </form>
                 </>
               )}
-            </div>
+            </Stack>
           </Dialog>,
           document.body,
         )}

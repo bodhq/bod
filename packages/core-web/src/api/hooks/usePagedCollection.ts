@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { request } from "../../records/api";
+import { PAGE_SIZE } from "../pagination";
 
 export function usePagedCollection<T>(
   scope: string,
@@ -9,6 +10,7 @@ export function usePagedCollection<T>(
   filters: Record<string, string | number> = {},
   enabled = true,
   refetchInterval?: number,
+  refetchOnMount?: boolean | "always",
 ) {
   const [offset, setOffset] = useState(0);
   const query = useQuery({
@@ -16,10 +18,11 @@ export function usePagedCollection<T>(
     queryFn: ({ signal }) =>
       request<T[]>("GET", path, {
         signal,
-        query: { ...filters, offset, limit: 50 },
+        query: { ...filters, offset, limit: PAGE_SIZE },
       }),
     enabled,
     refetchInterval,
+    ...(refetchOnMount !== undefined && { refetchOnMount }),
   });
   return { ...query, offset, setOffset };
 }

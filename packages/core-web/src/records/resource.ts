@@ -28,6 +28,7 @@ type Definition = Omit<
   ResourceDefinition,
   "readFields" | "patchFields" | "parseCreate" | "parsePatch"
 > & {
+  description: string;
   createSchema: ObjectSchema;
   patchSchema?: ObjectSchema;
   readFields: (string | FieldDefinition)[];

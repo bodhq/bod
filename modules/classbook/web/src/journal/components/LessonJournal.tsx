@@ -1,28 +1,24 @@
 import {
   Button,
-  ChoiceGroup,
-  DayNavigator,
   dateLabel,
   EmptyState,
   ErrorState,
   LoadingState,
   NavigationButton,
   Panel,
-  PanelHeader,
   personIdFor,
   RecordDialog,
   ReferenceOptionsProvider,
-  Select,
   schoolDay,
   useTranslation as useModuleTranslation,
 } from "@bod/core";
-import { ArrowRight, Plus, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Plus } from "lucide-react";
 
 import { createLesson } from "../api";
 import { useLessonJournal } from "../hooks/useLessonJournal";
 import { journalIdentity } from "../journal";
 import { LessonPage } from "../views/LessonPage";
+import { JournalHeader } from "./JournalHeader";
 import { JournalLessons } from "./JournalLessons";
 
 export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
@@ -56,157 +52,87 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     completed,
     chosen,
   } = model;
-  const [toolsOpen, setToolsOpen] = useState(false);
   const ready = !loading && !failed;
-  const hasStatusFilter = ready && (completed > 0 || model.unfinishedOnly) && pages.length > 0;
-  const hasGroupFilter = schoolScope || groups.length > 1;
-  const showFilters = schoolScope || !!group || model.unfinishedOnly || !chosen;
-  const hasTools =
-    ready &&
-    chosen &&
-    (can("classbook.write") ||
-      next ||
-      (!showFilters && (hasGroupFilter || hasStatusFilter || can("classbook.manage"))));
   return (
     <section className="lesson-journal" aria-label={t("copy.dayAndLesson")}>
-      <div className="journal-workbench">
-        <Panel as="div" className="journal-context">
-          <div className="journal-desktop">
-            <PanelHeader
-              title={t("journal.lessons")}
-              description={
-                ready && pages.length
-                  ? t("journal.progress", { completed, total: pages.length })
-                  : undefined
-              }
-            />
-          </div>
-          <div className="journal-day">
-            <DayNavigator
-              compact
-              week
-              value={day}
-              onChange={(value) => navigate(() => setDay(value))}
-            />
-          </div>
-          <div className="journal-mobile journal-quick-select">
-            <DayNavigator compact value={day} onChange={(value) => navigate(() => setDay(value))} />
-            {hasTools && (
-              <NavigationButton
-                aria-label={t("journal.tools")}
-                title={t("journal.tools")}
-                aria-expanded={toolsOpen}
-                onClick={() => setToolsOpen(!toolsOpen)}
-              >
-                <SlidersHorizontal size={18} aria-hidden="true" />
-              </NavigationButton>
-            )}
-          </div>
-          <div className="journal-filters" data-open={toolsOpen || showFilters}>
-            {can("classbook.manage") && (hasOwnLessons || !schoolScope) && (
-              <ChoiceGroup
-                variant="filter"
-                layout="wrap"
-                label={t("journal.scope")}
-                value={schoolScope ? "school" : "own"}
-                onChange={(value) => navigate(() => setScope(value))}
-                options={[
-                  { value: "own", label: t("journal.ownLessons") },
-                  { value: "school", label: t("journal.schoolLessons") },
-                ]}
-              />
-            )}
-
-            {hasGroupFilter && (
-              <Select
-                label={t("copy.classGroup")}
-                searchable
-                value={group}
-                onValueChange={(value) => {
-                  navigate(() => setGroup(value));
-                }}
-              >
-                {!schoolScope && <option value="">{t("journal.allOwnGroups")}</option>}
-                {groups.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-
-            {hasStatusFilter && (
-              <ChoiceGroup
-                label={t("copy.dailyRecordStatus")}
-                value={model.unfinishedOnly ? "open" : "all"}
-                onChange={(value) => navigate(() => model.setLessonFilter(value))}
-                variant="filter"
-                layout="wrap"
-                options={[
-                  { value: "all", label: t("journal.all", { count: pages.length }) },
-                  {
-                    value: "open",
-                    label: t("journal.unsigned", { count: pages.length - completed }),
-                  },
-                ]}
-              />
-            )}
-          </div>
+      <div className="ui-split journal-workbench">
+        <Panel scrollable="pane" as="div" className="journal-context ui-context-pane" data-sticky>
+          <JournalHeader
+            day={day}
+            onChange={(value) => navigate(() => setDay(value))}
+            filters={{
+              schoolScope,
+              onScope:
+                can("classbook.manage") && (hasOwnLessons || !schoolScope)
+                  ? (value) => navigate(() => setScope(value))
+                  : undefined,
+              groups,
+              group,
+              onGroup: (value) => navigate(() => setGroup(value)),
+              unfinishedOnly: model.unfinishedOnly,
+              onStatus: (value) => navigate(() => model.setLessonFilter(value)),
+              completed: ready ? completed : 0,
+              total: ready ? pages.length : 0,
+            }}
+          />
           {ready && chosen && <JournalLessons model={model} />}
-          <div className="journal-tools" data-open={toolsOpen || !chosen}>
-            {ready && next && (
-              <Button
-                variant="secondary"
-                title={t("journal.nextTitle", {
-                  date: dateLabel(next.starts, true),
-                  subject: [
-                    names.subjects?.[next.entry?.subject_id ?? next.lesson?.subject_id ?? ""] ??
-                      t("copy.scheduledTeaching"),
-                    names.teaching_groups?.[next.entry?.group_id ?? next.lesson?.group_id ?? ""],
-                  ]
-                    .filter(Boolean)
-                    .join(", "),
-                })}
-                onClick={() =>
-                  navigate(() =>
-                    setSelected(journalIdentity(next), {
-                      den: schoolDay(next.starts),
-                      journalGroup: group,
-                    }),
-                  )
-                }
-              >
-                <ArrowRight size={17} aria-hidden="true" />
-                {t(schoolScope ? "journal.reviewNext" : "journal.next")}
-              </Button>
-            )}
-            {can("classbook.write") && (
-              <Button variant="secondary" onClick={() => navigate(() => setExtra(true))}>
-                <Plus size={17} aria-hidden="true" />
-                {t("copy.teachingOutsideTheTimetable")}
-              </Button>
-            )}
-          </div>
+          {ready && next && (
+            <NavigationButton
+              size="default"
+              title={t("journal.nextTitle", {
+                date: dateLabel(next.starts, true),
+                subject: [
+                  names.subjects?.[next.entry?.subject_id ?? next.lesson?.subject_id ?? ""] ??
+                    t("copy.scheduledTeaching"),
+                  names.teaching_groups?.[next.entry?.group_id ?? next.lesson?.group_id ?? ""],
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              })}
+              onClick={() =>
+                navigate(() =>
+                  setSelected(journalIdentity(next), {
+                    den: schoolDay(next.starts),
+                    journalGroup: group,
+                  }),
+                )
+              }
+            >
+              <ArrowRight size={17} aria-hidden="true" />
+              {t(schoolScope ? "journal.reviewNext" : "journal.next")}
+            </NavigationButton>
+          )}
+          {can("classbook.write") && (
+            <Button variant="secondary" onClick={() => navigate(() => setExtra(true))}>
+              <Plus size={17} aria-hidden="true" />
+              {t("copy.teachingOutsideTheTimetable")}
+            </Button>
+          )}
         </Panel>
         <div className="journal-current-lesson">
-          {loading && <LoadingState>{t("copy.openingTheClassRegister")}</LoadingState>}
-          {entriesQuery.isError && (
-            <ErrorState error={entriesQuery.error} onRetry={() => entriesQuery.refetch()} />
+          {loading && !failed && (
+            <LoadingState layout="detail">{t("copy.openingTheClassRegister")}</LoadingState>
           )}
-          {schedule.isError && (
+          {failed && (
             <ErrorState
-              title={t("copy.couldNotLoadScheduledLessons")}
-              error={schedule.error}
-              onRetry={() => schedule.refetch()}
+              title={t(
+                entriesQuery.isError
+                  ? "copy.classRegisterRecords"
+                  : "copy.couldNotLoadScheduledLessons",
+              )}
+              error={entriesQuery.error ?? schedule.error}
+              onRetry={() => {
+                if (entriesQuery.isError) void entriesQuery.refetch();
+                if (schedule.isError) void schedule.refetch();
+              }}
             />
           )}
 
           {ready && !pages.length && (
-            <Panel>
-              <EmptyState title={t("copy.thereAreNoLessonsOnThisDay")}>
-                {t("copy.chooseAnotherDayRegularLessonsComeFrom")}
-              </EmptyState>
-            </Panel>
+            <EmptyState
+              title={t("copy.thereAreNoLessonsOnThisDay")}
+              description={t("copy.chooseAnotherDayRegularLessonsComeFrom")}
+            />
           )}
           {ready && chosen && (
             <LessonPage
@@ -218,16 +144,14 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             />
           )}
           {ready && !!pages.length && !chosen && model.unfinishedOnly && (
-            <Panel>
-              <EmptyState
-                title={t("journal.done")}
-                action={
-                  <Button variant="secondary" onClick={() => model.setLessonFilter("all")}>
-                    {t("journal.all", { count: pages.length })}
-                  </Button>
-                }
-              />
-            </Panel>
+            <EmptyState
+              title={t("journal.done")}
+              action={
+                <NavigationButton size="default" onClick={() => model.setLessonFilter("all")}>
+                  {t("journal.all", { count: pages.length })}
+                </NavigationButton>
+              }
+            />
           )}
         </div>
       </div>

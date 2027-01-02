@@ -7,6 +7,7 @@ import {
   LoadingState,
   request,
   Select,
+  Stack,
   useRecordOptions,
   useTranslation,
   ValueText,
@@ -18,12 +19,17 @@ import { formatWeight } from "../../assessments/components/GradeWeight";
 const path = "/api/v1/grading/policy-drafts";
 
 export function usePolicyCheck() {
+  const { t } = useTranslation("grading");
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: CheckGrade }) =>
-      request<DraftCheck>("POST", `${path}/${id}/check-grade`, { body }),
+    mutationFn: async ({ id, body }: { id: string; body: CheckGrade }) => {
+      const result = await request<DraftCheck>("POST", `${path}/${id}/check-grade`, { body });
+      if (result.policy_draft_id !== id) throw new Error(t("noPolicyCheck"));
+      return result;
+    },
   });
 }
 
+// pro vysledek pravidel hodnoceni, upravy patri do PolicyForm.
 export function PolicyResult({ check }: { check: ReturnType<typeof usePolicyCheck> }) {
   const { t } = useTranslation("grading");
   if (check.isPending) return <LoadingState layout="inline" />;
@@ -62,7 +68,14 @@ export function PolicyResult({ check }: { check: ReturnType<typeof usePolicyChec
 
 type RecordToCheck = Pick<GradeRead, "group_id" | "subject_id" | "graded_on" | "weight" | "scale">;
 
+// pro kontrolu pravidel pred potvrzenim, chyby zobraz u dotcene volby.
 export function PolicyReview({ record }: { record: RecordToCheck }) {
+  const { group_id, subject_id, graded_on, weight, scale } = record;
+  const key = JSON.stringify([group_id, subject_id, graded_on, weight, scale]);
+  return <RecordReview key={key} record={record} />;
+}
+
+function RecordReview({ record }: { record: RecordToCheck }) {
   const { t } = useTranslation("grading");
   const groups = useRecordOptions("teaching_groups");
   const year = groups.rows.find((row) => row.id === record.group_id)?.school_year_id;
@@ -82,6 +95,7 @@ export function PolicyReview({ record }: { record: RecordToCheck }) {
   });
   const matches = drafts.data?.filter(
     (policy) =>
+      policy.school_year_id === year &&
       (!policy.subject_id || policy.subject_id === record.subject_id) &&
       policy.effective_from <= record.graded_on &&
       record.graded_on < policy.effective_to,
@@ -90,7 +104,7 @@ export function PolicyReview({ record }: { record: RecordToCheck }) {
   if (!matches?.length) return null;
   const selected = matches.find((policy) => policy.id === check.variables?.id);
   return (
-    <div className="ui-stack">
+    <Stack>
       <Select
         label={t("comparePolicy")}
         value={selected?.id ?? ""}
@@ -113,6 +127,6 @@ export function PolicyReview({ record }: { record: RecordToCheck }) {
           <p>{t("policyDraftHint")}</p>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

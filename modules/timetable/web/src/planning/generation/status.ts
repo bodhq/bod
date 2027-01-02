@@ -1,5 +1,14 @@
 import type { GenerationResult, GenerationRunRead } from "@bod/api-client/types.gen";
 
+export function needsGenerationReview(result?: GenerationResult | null) {
+  return (
+    !!result?.complete &&
+    (!result.verification_complete ||
+      result.confirmation_required ||
+      (result.quality_history?.at(-1)?.missing_rooms ?? 0) > 0)
+  );
+}
+
 export function generationActive(run: GenerationRunRead) {
   return run.status === "running" || run.status === "queued";
 }
@@ -18,7 +27,10 @@ export function generationStatus(
     return `generator.phase.${run.search_progress?.phase ?? "unknown"}` as const;
   }
   if (stale) return "generator.stale";
-  if (result?.complete && result.can_accept) return "generator.succeeded";
+  if (run.status === "timed_out" && run.termination_reason === "node_limit" && !result?.can_accept)
+    return "generator.nodeLimit";
+  if (result?.complete && result.can_accept)
+    return needsGenerationReview(result) ? "generator.checkProposal" : "generator.succeeded";
   // seznam potvrzuje jen ulozeny vysledek, jeho pouzitelnost overi az detail
   if (!result && run.has_result && run.status !== "failed" && run.status !== "infeasible")
     return "generator.savedProposal";
@@ -31,11 +43,19 @@ export function generationDescription(
   stale: boolean,
   differences?: number,
 ) {
-  if (!run || stale || run.accepted_at || run.cancel_requested) return;
+  if (!run || stale || run.accepted_at || (run.cancel_requested && generationActive(run))) return;
   if (run.status === "queued") return "generator.queuedHint";
-  if (!generationActive(run))
-    return result?.complete && result.can_accept ? "generator.readyHint" : undefined;
+  if (!generationActive(run)) {
+    if (!result?.complete || !result.can_accept) return;
+    if (run.status === "cancelled") return "generator.savedAfterStop";
+    if (run.status === "interrupted") return "generator.savedAfterInterruption";
+    if (run.termination_reason === "time_limit") return "generator.savedAfterTime";
+    if (run.termination_reason === "node_limit") return "generator.savedAfterLimit";
+    if (run.termination_reason === "improvement_budget") return "generator.savedAfterBudget";
+    return "generator.readyHint";
+  }
   if (!result?.complete) return "generator.runningHint";
+  if (needsGenerationReview(result) || result.soft_penalty === 0) return;
   if (run.search_progress?.phase === "local_search" && (run.search_progress.cycle ?? 0) > 1)
     return "generator.strategyChange";
   return differences === 0 ? "generator.existingBaseline" : "generator.improvingHint";
@@ -63,7 +83,12 @@ export function generationFailureMessage(run: GenerationRunRead | undefined) {
     return inputMessages[reason as keyof typeof inputMessages];
   if (reason === "solver_failure") return "generator.error.solver_failure";
   if (run?.termination_reason === "invalid_inputs") return "generator.error.invalid_inputs";
-  if (reason === "worker_stopped" || reason === "worker_lease_expired")
+  if (reason === "worker_process_exited") return "generator.error.worker_process_exited";
+  if (
+    run?.status === "interrupted" ||
+    reason === "worker_stopped" ||
+    reason === "worker_lease_expired"
+  )
     return "generator.error.worker_stopped";
   return "generator.error.unknown";
 }

@@ -1,9 +1,11 @@
 import type { IncidentRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   ChoiceGroup,
   CommandForm,
+  clampPageOffset,
   DateText,
   DateTimePicker,
   DetailList,
@@ -11,9 +13,10 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   rowLabel,
   Select,
@@ -27,6 +30,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 
 export function IncidentsView() {
@@ -38,29 +42,39 @@ export function IncidentsView() {
   const [offset, setOffset] = useState(0);
   const query = useQuery(administrationQueries.incidents(kind));
   const rows = query.data ?? [];
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
-  if (form === "new") return <IncidentForm kind={kind} onClose={() => setForm(null)} />;
-  if (form) return <AssessmentForm incident={form} onClose={() => setForm(null)} />;
+  const personName = (id: string) => {
+    const account = accounts.rows.find((item) => item.id === id);
+    if (account) return rowLabel(account);
+    return id === user?.person_id
+      ? (user.display_name ?? user.username)
+      : t("admin.personUnavailable");
+  };
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
+        variant="page"
         title={t("admin.incidents")}
         description={t("admin.incidentsHint")}
+      />
+      <PanelToolbar
+        align="end"
         actions={<Button onClick={() => setForm("new")}>{t("admin.addIncident")}</Button>}
-      />
-      <ChoiceGroup
-        variant="filter"
-        label={t("admin.personKind")}
-        value={kind}
-        onChange={(value) => {
-          setKind(value);
-          setOffset(0);
-        }}
-        options={[
-          { value: "student", label: t("admin.students") },
-          { value: "employee", label: t("admin.employees") },
-        ]}
-      />
+      >
+        <ChoiceGroup
+          variant="filter"
+          label={t("admin.personKind")}
+          value={kind}
+          onChange={(value) => {
+            setKind(value);
+            setOffset(0);
+          }}
+          options={[
+            { value: "student", label: t("admin.students") },
+            { value: "employee", label: t("admin.employees") },
+          ]}
+        />
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -69,17 +83,26 @@ export function IncidentsView() {
         <EmptyState title={t("admin.noIncidents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => {
-            const account = accounts.rows.find((item) => item.id === row.person_id);
-            const name = account
-              ? rowLabel(account)
-              : row.person_id === user?.person_id
-                ? (user.display_name ?? user.username)
-                : t("admin.personUnavailable");
+          {rows.slice(0, start + 30).map((row) => {
+            const name = personName(row.person_id);
             return (
               <RecordRow
                 key={row.id}
                 title={name}
+                badge={
+                  <Badge
+                    kind="status"
+                    tone={
+                      row.report_assessment === "required"
+                        ? "warning"
+                        : row.report_assessment === "undetermined"
+                          ? "info"
+                          : "neutral"
+                    }
+                  >
+                    {t(`admin.assessment.${row.report_assessment}`)}
+                  </Badge>
+                }
                 actions={
                   <Button variant="secondary" onClick={() => setForm(row)}>
                     {t("admin.assess")}
@@ -87,7 +110,7 @@ export function IncidentsView() {
                 }
               >
                 <DetailList
-                  layout="columns"
+                  layout="summary"
                   items={[
                     {
                       key: "date",
@@ -95,27 +118,35 @@ export function IncidentsView() {
                       value: <DateText value={row.occurred_at} includeTime />,
                     },
                     { key: "location", label: t("admin.location"), value: row.location },
-                    {
-                      key: "assessment",
-                      label: t("admin.assessment"),
-                      value: t(`admin.assessment.${row.report_assessment}`),
-                    },
+                    ...(row.assessed_at
+                      ? [
+                          {
+                            key: "assessed",
+                            label: t("admin.assessedAt"),
+                            value: <DateText value={row.assessed_at} includeTime />,
+                          },
+                        ]
+                      : []),
                   ]}
                 />
                 {row.assessment_reason && <TextContent>{row.assessment_reason}</TextContent>}
-                {row.assessed_at && <DateText value={row.assessed_at} includeTime />}
               </RecordRow>
             );
           })}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      {form === "new" ? (
+        <IncidentForm kind={kind} onClose={() => setForm(null)} />
+      ) : (
+        form && (
+          <AssessmentForm
+            person={personName(form.person_id)}
+            incident={form}
+            onClose={() => setForm(null)}
+          />
+        )
+      )}
     </Panel>
   );
 }
@@ -135,6 +166,7 @@ function IncidentForm({ kind, onClose }: { kind: "student" | "employee"; onClose
   const validTime = !!time && Date.parse(time) <= Date.now();
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("admin.addIncident")}
       values={values}
@@ -184,7 +216,7 @@ function IncidentForm({ kind, onClose }: { kind: "student" | "employee"; onClose
       {values.time && !validTime && <p role="alert">{t("admin.pastTime")}</p>}
       <Input
         required
-        maxLength={500}
+        maxLength={limits.incidentLocation}
         label={t("admin.location")}
         value={values.location}
         onChange={(e) => set({ ...values, location: e.target.value })}
@@ -193,14 +225,24 @@ function IncidentForm({ kind, onClose }: { kind: "student" | "employee"; onClose
   );
 }
 
-function AssessmentForm({ incident, onClose }: { incident: IncidentRead; onClose: () => void }) {
+function AssessmentForm({
+  incident,
+  person,
+  onClose,
+}: {
+  person: string;
+  incident: IncidentRead;
+  onClose: () => void;
+}) {
   const { t } = useTranslation("school");
   const actions = useSchoolAdministrationActions();
   const [assessment, setAssessment] = useState(incident.report_assessment);
   const [reason, setReason] = useState("");
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
+      initialFocus="title"
       title={t("admin.assess")}
       values={{ assessment, reason }}
       onClose={onClose}
@@ -213,9 +255,9 @@ function AssessmentForm({ incident, onClose }: { incident: IncidentRead; onClose
         })
       }
     >
-      <p>{t("admin.incidentsHint")}</p>
       <DetailList
         items={[
+          { key: "person", label: t("admin.person"), value: person },
           {
             key: "date",
             label: t("admin.occurred"),
@@ -224,19 +266,21 @@ function AssessmentForm({ incident, onClose }: { incident: IncidentRead; onClose
           { key: "place", label: t("admin.location"), value: incident.location },
         ]}
       />
-      <ChoiceGroup
+      <Select
         label={t("admin.assessment")}
         value={assessment}
-        onChange={setAssessment}
-        options={[
-          { value: "undetermined", label: t("admin.assessment.undetermined") },
-          { value: "not_required", label: t("admin.assessment.not_required") },
-          { value: "required", label: t("admin.assessment.required") },
-        ]}
-      />
+        onValueChange={(value) => setAssessment(value as IncidentRead["report_assessment"])}
+      >
+        {(["undetermined", "not_required", "required"] as const).map((value) => (
+          <option key={value} value={value}>
+            {t(`admin.assessment.${value}`)}
+          </option>
+        ))}
+      </Select>
+      <p className="panel-description">{t("admin.incidentsHint")}</p>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={limits.assessmentReason}
         label={t("admin.reason")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}

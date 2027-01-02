@@ -4,6 +4,7 @@ import {
   Panel,
   RelatedRecords,
   ResourceManager,
+  Stack,
   useAuthStore,
   useTranslation as useModuleTranslation,
   usePermissions,
@@ -19,6 +20,7 @@ import { StudentRegistryView } from "../../registry/students/views/StudentRegist
 import { SchoolYearsView } from "../../years/views/SchoolYearsView";
 import { schoolRole } from "../roles";
 import { SchoolWorkspace } from "./SchoolWorkspace";
+
 export function SchoolView() {
   useModuleTranslation("school");
   const role = useAuthStore((state) => schoolRole(state.user));
@@ -48,10 +50,10 @@ export function SchoolView() {
           );
         if (resource.id === "teaching_groups")
           return (
-            <div className="ui-stack">
+            <Stack>
               <PlanningGroups filters={filters} />
               <Panel as="details">
-                <DisclosureSummary tabIndex={0} className="cursor-pointer text-sm font-medium">
+                <DisclosureSummary tabIndex={0} className="text-sm font-medium">
                   {moduleI18n.t("school:copy.manageGroupMembershipsAndRules")}
                 </DisclosureSummary>
                 <div className="mt-4">
@@ -81,7 +83,7 @@ export function SchoolView() {
                   />
                 </div>
               </Panel>
-            </div>
+            </Stack>
           );
       }}
     />

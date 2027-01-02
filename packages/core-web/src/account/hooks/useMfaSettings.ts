@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { usePermissions } from "../../auth/hooks/usePermissions";
-import { identityApi, secondFactor, validSecondFactor } from "../../auth/identity-api";
+import { identityApi } from "../../auth/identity-api";
+import { authPaths } from "../../auth/routes";
 import { replaceAuthUser } from "../../auth/session";
-import { useAuthStore } from "../../auth/store";
+import { useAuthStore, useAuthUser } from "../../auth/store";
+import { secondFactor, validOtp, validSecondFactor } from "../../auth/validations";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
@@ -13,13 +15,18 @@ const enrollmentLifetime = 15 * 60 * 1000;
 
 export function useMfaStatus(paused = false) {
   const can = usePermissions();
+  const user = useAuthUser();
+  const required = !!user?.mfa_setup_required && !user.must_change_password;
   const canRead = can("profile.self.read");
+  const canManage = canRead && can("profile.self.update");
   const status = useQuery({
     queryKey: ["identity", "mfa"],
     queryFn: ({ signal }) => identityApi.status(signal),
-    enabled: canRead && !paused,
+    enabled: (canRead || required) && !paused,
   });
-  return { status, canRead, canManage: canRead && can("profile.self.update") };
+  // povinny zapis povoluje jen stav, zahajeni a potvrzeni druheho faktoru
+  const canEnroll = (required || canManage) && status.data?.enabled === false;
+  return { status, required, canRead, canManage, canEnroll };
 }
 
 export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
@@ -32,8 +39,9 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
   const [enrollment, setEnrollment] = useState<{ uri: string; secret: string; expires: number }>();
   const [expired, setExpired] = useState(false);
   const [recovery, setRecovery] = useState<string[]>();
-  const { status, canManage } = useMfaStatus(!!enrollment || !!recovery);
+  const { status, required, canManage, canEnroll } = useMfaStatus(!!enrollment || !!recovery);
   const enabled = status.data?.enabled === true;
+  const canSubmit = canEnroll || (canManage && enabled && !enrollment);
 
   function clearProof() {
     setPassword("");
@@ -44,7 +52,7 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
     retry: false,
     gcTime: 0,
     mutationFn: async () => {
-      if (!canManage || !status.data || status.isFetching) return;
+      if (!canSubmit || !status.data || status.isError || status.isFetching) return;
       const version = useAuthStore.getState().sessionVersion;
       if (enrollment) {
         if (Date.now() >= enrollment.expires) {
@@ -61,6 +69,7 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
         setExpired(false);
         const expires = Date.now() + enrollmentLifetime;
         const { provisioning_uri: uri } = await identityApi.enroll({ password });
+        if (version !== useAuthStore.getState().sessionVersion) return;
         const link = URL.canParse(uri) ? new URL(uri) : null;
         const secret = link?.searchParams.get("secret");
         if (link?.protocol !== "otpauth:" || link.hostname !== "totp" || !secret) {
@@ -69,12 +78,13 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
         setEnrollment({ uri, secret, expires });
       } else if (action === "rotate") {
         const { codes } = await identityApi.rotate({ password, ...secondFactor(factor) });
+        if (version !== useAuthStore.getState().sessionVersion) return;
         setRecovery(codes);
         clearProof();
       } else {
         await identityApi.disable({ password, ...secondFactor(factor) });
         clearProof();
-        if (await replaceAuthUser(client, null, version)) router.replace("/login");
+        if (await replaceAuthUser(client, null, version)) router.replace(authPaths.login);
       }
     },
   });
@@ -95,10 +105,11 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
   }, [enrollment, save.isPending]);
 
   const valid =
-    !!password && (enrollment ? /^\d{6}$/.test(factor) : !enabled || validSecondFactor(factor));
+    !!password && (enrollment ? validOtp(factor) : !enabled || validSecondFactor(factor));
   return {
     status,
-    canManage,
+    required,
+    canAccess: canManage || (required && !enabled),
     enabled,
     enrollment,
     expired,
@@ -114,7 +125,7 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
     factor,
     setFactor,
     save,
-    valid: valid && !status.isFetching && !save.isPending && canManage,
+    valid: valid && !status.isError && !status.isFetching && !save.isPending && canSubmit,
     back() {
       if (enrollment) {
         clearProof();

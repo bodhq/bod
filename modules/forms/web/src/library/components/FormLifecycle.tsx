@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 
 import { useFormActions } from "../api";
+import { formLimits } from "../field-contract";
 
 export function FormLifecycle({ form, onClose }: { form: FormVersionRead; onClose: () => void }) {
   const { t } = useTranslation("forms");
@@ -30,6 +31,7 @@ export function FormLifecycle({ form, onClose }: { form: FormVersionRead; onClos
       title={t("manageForm")}
       values={values}
       onClose={onClose}
+      feedback={values.decision === "archive" ? "archived" : "saved"}
       submitLabel={t(
         values.decision === "close"
           ? "closeForm"
@@ -67,7 +69,7 @@ export function FormLifecycle({ form, onClose }: { form: FormVersionRead; onClos
         required
         label={t("reason")}
         value={values.reason}
-        maxLength={10000}
+        maxLength={formLimits.reason}
         onChange={(event) => set({ ...values, reason: event.target.value })}
       />
     </CommandForm>

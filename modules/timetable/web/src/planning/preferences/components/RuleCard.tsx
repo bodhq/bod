@@ -4,24 +4,25 @@ import type { PreferenceCode } from "../options";
 
 import {
   Badge,
-  Button,
-  Pagination,
-  Panel,
-  PanelHeader,
+  CreateButton,
+  clampPageOffset,
+  ItemTitle,
+  MoreRows,
   RowActions,
+  Stack,
+  SupportingText,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
-import { RuleVisual } from "./RuleVisual";
+import { RuleSummary } from "./RuleSummary";
 
 export function RuleCard({
   code,
   definition,
   rows,
-  slots,
   writable,
   busy,
   canAdd,
@@ -35,7 +36,6 @@ export function RuleCard({
   code: PreferenceCode;
   definition: PreferenceDefault;
   rows: Row[];
-  slots: Row[];
   writable: boolean;
   busy: boolean;
   canAdd: boolean;
@@ -48,118 +48,99 @@ export function RuleCard({
 }) {
   const { t } = useTranslation("timetable");
   const [offset, setOffset] = useState(0);
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 5) * 5));
-  const page = rows.slice(start, start + 5);
+  const start = clampPageOffset(offset, rows.length, 5);
+  const page = rows.slice(0, start + 5);
+  const title = t(`priority.${code}`);
+  const add = writable && canAdd && (
+    <CreateButton variant="secondary" disabled={busy} onClick={onAdd}>
+      {t(
+        !rows.length
+          ? "priority.configure"
+          : addTeacherLunch
+            ? "priority.addTeacherLunch"
+            : "commands.addRule",
+      )}
+    </CreateButton>
+  );
   return (
-    <Panel className="ui-stack planner-rule-card">
-      <PanelHeader
-        level="h3"
-        title={t(`priority.${code}`)}
-        context={
-          <Badge kind="status">
-            {t(
-              definition.enforcement === "required" ? "priority.required" : "priority.preferences",
-            )}
-          </Badge>
-        }
-        actions={
-          writable &&
-          canAdd &&
-          rows.length > 0 && (
-            <Button variant="secondary" disabled={busy} onClick={onAdd}>
-              {t(addTeacherLunch ? "priority.addTeacherLunch" : "commands.addRule")}
-            </Button>
-          )
-        }
-      />
+    <section className="planner-rule-card" aria-label={title}>
+      <Stack spacing="label">
+        <ItemTitle>{title}</ItemTitle>
+        {rows.length ? add : <SupportingText>{t(`priority.visual.empty.${code}`)}</SupportingText>}
+      </Stack>
       {rows.length ? (
-        <>
+        <Stack spacing="compact">
           <ul className="ui-plain-list">
             {page.map((row) => {
-              const p = (row.parameters ?? {}) as Row;
-              const scope =
-                ["minimize_gaps", "avoid_late_ends", "minimize_transfers"].includes(code) &&
-                p.scope === "both"
-                  ? t("priority.scope.both")
-                  : ["minimize_gaps", "avoid_late_ends", "minimize_transfers"].includes(code) &&
-                      p.scope === "student"
-                    ? t("priority.scope.student")
-                    : ["minimize_gaps", "avoid_late_ends", "minimize_transfers"].includes(code) &&
-                        p.scope === "teacher"
-                      ? t("priority.scope.teacher")
-                      : ruleName(row);
+              const parameters = (row.parameters ?? {}) as Row;
+              const scope = ruleName(row);
               const enabled = Number(row.weight) > 0;
               return (
                 <li key={String(row.id)} className="planner-rule-instance">
-                  <h4>{scope}</h4>
-                  {enabled ? (
-                    <RuleVisual code={code} parameters={p} slots={slots} roomName={roomName} />
-                  ) : (
-                    <p>{t("priority.visual.disabledHint")}</p>
-                  )}
-                  <div className="planner-rule-footer">
+                  <Stack spacing="label">
                     <ValueGroup>
-                      <ValueText>
+                      <Badge kind="status" variant="plain" tone={enabled ? "success" : "neutral"}>
                         {t(enabled ? "priority.visual.enabled" : "priority.disabled")}
-                      </ValueText>
+                      </Badge>
                       {enabled && definition.enforcement === "preference" && (
                         <ValueText>
                           {t("priority.enabled", { weight: Number(row.weight) })}
                         </ValueText>
                       )}
                     </ValueGroup>
-                    <RowActions
-                      label={t(`priority.${code}`)}
-                      primary={{
-                        label: t(writable ? "commands.editRule" : "priority.visual.open"),
-                        onClick: () => onEdit(row),
-                        disabled: busy,
-                      }}
-                      actions={
-                        writable && (enabled || definition.requires_target)
-                          ? [
-                              {
-                                label: t(
-                                  definition.requires_target
-                                    ? "commands.removeRule"
-                                    : "priority.disableRule",
-                                ),
-                                tone: "danger",
-                                disabled: busy,
-                                onClick: () => onRemove(row),
-                              },
-                            ]
-                          : []
-                      }
-                    />
-                  </div>
+                    {definition.requires_target ||
+                    parameters.group_id ||
+                    (code === "lunch_break" && !enabled) ? (
+                      <strong>{scope}</strong>
+                    ) : null}
+                    <SupportingText>
+                      {enabled ? (
+                        <RuleSummary code={code} parameters={parameters} roomName={roomName} />
+                      ) : (
+                        t("priority.visual.disabledHint")
+                      )}
+                    </SupportingText>
+                  </Stack>
+                  <RowActions
+                    label={[title, scope].join(", ")}
+                    primary={{
+                      label: t(writable ? "commands.editRule" : "priority.visual.open"),
+                      onClick: () => onEdit(row),
+                      disabled: busy,
+                    }}
+                    actions={
+                      writable && (enabled || definition.requires_target)
+                        ? [
+                            {
+                              label: t(
+                                definition.requires_target
+                                  ? "commands.removeRule"
+                                  : "priority.disableRule",
+                              ),
+                              tone: "danger",
+                              disabled: busy,
+                              onClick: () => onRemove(row),
+                            },
+                          ]
+                        : []
+                    }
+                  />
                 </li>
               );
             })}
           </ul>
           {rows.length > 5 && (
-            <Pagination
-              offset={start}
-              count={page.length}
-              total={rows.length}
-              pageSize={5}
-              onChange={setOffset}
-            />
+            <MoreRows offset={start} total={rows.length} pageSize={5} onChange={setOffset} />
           )}
-        </>
+        </Stack>
       ) : (
-        <div className="ui-stack">
-          <p>{t(`priority.visual.empty.${code}`)}</p>
-          <ValueText>{t("priority.notConfigured")}</ValueText>
-          {writable && (
-            <div className="page-actions">
-              <Button variant="secondary" disabled={busy || !canAdd} onClick={onAdd}>
-                {t("priority.configure")}
-              </Button>
-            </div>
-          )}
+        <div className="planner-rule-instance">
+          <Badge kind="status" variant="plain">
+            {t("priority.notConfigured")}
+          </Badge>
+          {add}
         </div>
       )}
-    </Panel>
+    </section>
   );
 }

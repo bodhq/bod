@@ -67,13 +67,35 @@ it.each([
   if (changed) act(() => useAuthStore.getState().setUser({ ...user, active_role: "teacher" }));
   await act(async () => {
     finish({
-      data: { temporary_password: "generated-secret", user: { username: "new.account" } },
+      data: {
+        activation_code: "generated-secret",
+        expires_at: "2030-01-01T10:00:00Z",
+        user: { username: "new.account" },
+      },
       response: new Response(),
     });
     await pending;
   });
   expect(result.current.issuedAccounts).toEqual(
-    changed ? [] : [{ user: { username: "new.account" }, temporary_password: "generated-secret" }],
+    changed
+      ? []
+      : [
+          {
+            user: { username: "new.account" },
+            activation_code: "generated-secret",
+            expires_at: "2030-01-01T10:00:00Z",
+          },
+        ],
   );
   expect(toast.success).toHaveBeenCalledTimes(changed ? 0 : 1);
+});
+
+it("keeps a failed account creation in the form without a duplicate toast", async () => {
+  const { result } = setup();
+  const failure = new Error("Username already taken");
+  vi.mocked(createUserApiV1AdminUsersPost).mockRejectedValueOnce(failure);
+  act(() => result.current.createAccount.mutate());
+  await waitFor(() => expect(result.current.createAccount.error).toBe(failure));
+  expect(toast.error).not.toHaveBeenCalled();
+  expect(toast.success).not.toHaveBeenCalled();
 });

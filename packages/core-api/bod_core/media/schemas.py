@@ -32,6 +32,11 @@ class MediaLinkRead(DomainRead):
     created_at: datetime
 
 
+class ArchiveEntry(DomainRead):
+    name: str
+    size_bytes: int
+
+
 class MediaPreview(DomainRead):
     id: UUID
     filename: str
@@ -40,6 +45,7 @@ class MediaPreview(DomainRead):
     text: str | None = None
     truncated: bool = False
     inline_url: str | None = None
+    entries: list[ArchiveEntry] | None = None
 
 
 class MediaAttachmentRead(MediaLinkRead):

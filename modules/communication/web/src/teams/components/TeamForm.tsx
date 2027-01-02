@@ -1,26 +1,29 @@
 import type { ChannelCreate, ChannelRead, TeamRead } from "@bod/api-client";
 
+import { zChannelCreate, zTeamCreate } from "@bod/api-client/zod.gen";
 import {
-  Button,
   Checkbox,
   ChoiceGroup,
   CommandForm,
   DatePicker,
   DetailList,
+  Dialog,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
   Select,
+  Stack,
   today,
   useAuthUser,
   useTranslation,
 } from "@bod/core";
 import { schoolRole, useTeachingChoices } from "@bod/school";
+import { LockKeyhole, Megaphone, MessagesSquare } from "lucide-react";
 import { useState } from "react";
 
 import { InvitePicker, PeoplePicker } from "../../people/components/PeoplePicker";
-import { maxSelectedMembers } from "../../people/selection";
+import { memberLimits } from "../../people/selection";
 import { useTeachingTeamPreview, useTeamActions, useTeamMembers, useTeams } from "../api";
 
 export function TeamForm({
@@ -46,7 +49,7 @@ export function TeamForm({
     (row) => `${row.group_id}:${row.subject_id}:${row.school_year_id}` === values.course,
   );
   const preview = useTeachingTeamPreview(values.kind === "teaching" ? course : undefined);
-  const memberLimit = preview.data?.member_limit ?? maxSelectedMembers;
+  const memberLimit = Math.min(preview.data?.member_limit ?? memberLimits.team, memberLimits.team);
   const available = (preview.data?.students ?? []).filter(
     (person) => person.account_active && !person.activation_pending && person.user_id !== user?.id,
   );
@@ -55,13 +58,15 @@ export function TeamForm({
     : available.filter((row) => row.suggested).map((row) => row.user_id);
   const membersValid =
     values.kind === "project"
-      ? values.memberIds.length <= maxSelectedMembers
+      ? values.memberIds.length <= memberLimits.team
       : !!course &&
         preview.isSuccess &&
         !preview.isFetching &&
         teachingMembers.length <= memberLimit;
   return (
     <CommandForm
+      feedback="created"
+      size="standard"
       title={t("newTeam")}
       values={values}
       onClose={onClose}
@@ -94,7 +99,7 @@ export function TeamForm({
               <Input
                 label={t("name")}
                 value={values.name}
-                maxLength={200}
+                maxLength={zTeamCreate.shape.name.maxLength ?? undefined}
                 required
                 onChange={(event) => set({ ...values, name: event.target.value })}
               />
@@ -117,10 +122,10 @@ export function TeamForm({
           title: t("teamMembers"),
           complete: membersValid,
           content: (
-            <>
+            <Stack className="communication-team-members">
               {values.kind === "project" ? (
                 <InvitePicker
-                  limit={maxSelectedMembers}
+                  limit={memberLimits.team}
                   value={values.memberIds}
                   onChange={(memberIds) => set({ ...values, memberIds })}
                   exclude={user ? [user.id] : []}
@@ -136,7 +141,7 @@ export function TeamForm({
                     }
                   />
                   {choices.isPending ? (
-                    <LoadingState />
+                    <LoadingState layout="field" />
                   ) : choices.isError ? (
                     <ErrorState error={choices.error} onRetry={choices.refetch} />
                   ) : (
@@ -152,6 +157,10 @@ export function TeamForm({
                       <option value="">{t("chooseCourse")}</option>
                       {choices.data?.map((row) => (
                         <option
+                          data-short-label={[row.group_name, row.school_year_name]
+                            .filter(Boolean)
+                            .join(", ")}
+                          data-category={row.subject_name}
                           key={`${row.group_id}:${row.subject_id}:${row.school_year_id}`}
                           value={`${row.group_id}:${row.subject_id}:${row.school_year_id}`}
                         >
@@ -170,7 +179,7 @@ export function TeamForm({
                     <ErrorState error={preview.error} onRetry={preview.refetch} />
                   ) : (
                     preview.data && (
-                      <div className="ui-stack">
+                      <Stack>
                         <p>
                           {t("teamStudentCount", { count: preview.data.proposed_member_count })}
                         </p>
@@ -197,12 +206,12 @@ export function TeamForm({
                             set({ ...values, selectionMade: true, memberIds })
                           }
                         />
-                      </div>
+                      </Stack>
                     )
                   )}
                 </>
               )}
-            </>
+            </Stack>
           ),
         },
         {
@@ -277,21 +286,21 @@ export function ChannelForm({
       avatar: person.avatar_url,
     }));
   const memberIds = isPrivate ? selected : [];
-  if (teams.isPending || (!team && teams.isFetching)) return <LoadingState layout="detail" />;
-  if (teams.error) return <ErrorState error={teams.error} onRetry={() => teams.refetch()} />;
-  if (!team?.can_manage || team.archived_at)
+  if (teams.isPending || teams.error || !team?.can_manage || team.archived_at)
     return (
-      <EmptyState
-        title={t("workspace.channelUnavailable")}
-        action={
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
-          </Button>
-        }
-      />
+      <Dialog showCancel open title={t("createChannel")} onClose={onClose}>
+        {teams.isPending || (!team && teams.isFetching) ? (
+          <LoadingState layout="detail" />
+        ) : teams.error ? (
+          <ErrorState error={teams.error} onRetry={() => teams.refetch()} />
+        ) : (
+          <EmptyState title={t("workspace.channelUnavailable")} />
+        )}
+      </Dialog>
     );
   return (
     <CommandForm
+      feedback="created"
       recoverable
       title={t("createChannel")}
       values={{ name, mode, memberIds, configure }}
@@ -305,28 +314,35 @@ export function ChannelForm({
       <Input
         label={t("channelName")}
         required
-        maxLength={200}
+        maxLength={zChannelCreate.shape.name.maxLength ?? undefined}
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
       <ChoiceGroup<NonNullable<ChannelCreate["mode"]>>
         label={t("channelMode")}
         showLabel
-        layout="list"
+        layout="methods"
         value={mode}
         onChange={setMode}
         options={[
           {
             value: "discussion",
+            icon: <MessagesSquare size={20} aria-hidden="true" />,
             label: t("channelDiscussion"),
             description: t("teamChannelDefault"),
           },
           {
             value: "announcement",
+            icon: <Megaphone size={20} aria-hidden="true" />,
             label: t("channelAnnouncement"),
             description: t("channelAnnouncementHint"),
           },
-          { value: "private", label: t("channelPrivate"), description: t("channelPrivateHint") },
+          {
+            value: "private",
+            icon: <LockKeyhole size={20} aria-hidden="true" />,
+            label: t("channelPrivate"),
+            description: t("channelPrivateHint"),
+          },
         ]}
       />
       {isPrivate &&
@@ -339,7 +355,7 @@ export function ChannelForm({
             people={options}
             value={selected}
             onChange={select}
-            limit={maxSelectedMembers}
+            limit={memberLimits.channel}
           />
         ) : (
           <p>{t("teamNoOthers")}</p>

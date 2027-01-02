@@ -1,23 +1,39 @@
 import type { ChannelRead, ConversationView, MessageView } from "@bod/api-client";
 
 import {
+  BackButton,
+  ChoiceGroup,
   NavigationButton,
+  observeScrollEdges,
+  playMotion,
+  SettingsList,
   SwitchField,
+  useContainerMatch,
   useOverlayPresence,
+  usePanelMotion,
   useQueryValue,
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, ListTodo, Paperclip, Pin, Settings2, Users, X } from "lucide-react";
+import { ListTodo, Paperclip, Pin, Settings2, Users, X } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { useChatPreferences, useChatSession } from "../../messages/components/ChatSession";
 import { ConversationPins } from "../../messages/components/ConversationPins";
 import { MessageFinder } from "../../messages/components/MessageFinder";
 import { draftKey } from "../../messages/components/Outbox";
+import { detailMotion, directoryMotion, drawerMotion } from "../../workspace/panel-motion";
 import { ConversationPane } from "../views/ConversationPane";
 import { ConversationMembers } from "./ConversationMembers";
 import { ChannelTasks, SharedItems } from "./SharedItems";
+
+// 22 rem pro kanál, 1 rem mezera a 21 rem pro odpovědi.
+const threadWidth = (rem: number) => 44 * rem;
+const splitWidth = (rem: number) => 52 * rem;
+
+function adaptiveMotion(layout: HTMLElement) {
+  return layout.dataset.split === "true" ? detailMotion(layout) : drawerMotion(layout);
+}
 
 export function ConversationDetail({
   conversation,
@@ -42,24 +58,14 @@ export function ConversationDetail({
 }) {
   const session = useChatSession();
   const preferences = useChatPreferences(conversation.id);
+  const [threadActions, setThreadActions] = useState<HTMLSpanElement | null>(null);
   const [rootId, setThread] = useQueryValue("thread");
   const [panel, setPanel] = useQueryValue("panel");
   const { t } = useTranslation("communication");
   const layout = useRef<HTMLDivElement>(null);
-  const [split, setSplit] = useState(false);
-  useLayoutEffect(() => {
-    const element = layout.current;
-    if (!element) return;
-    const measure = () => {
-      const unit = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-      setSplit(element.clientWidth >= 46 * unit);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    observer.observe(document.documentElement);
-    return () => observer.disconnect();
-  }, []);
+  const wide = useContainerMatch(layout, splitWidth);
+  const fitsThread = useContainerMatch(layout, threadWidth);
+  const [focused, setFocused] = useState(false);
   const mode = searchScope
     ? "search"
     : panel === "closed"
@@ -68,19 +74,29 @@ export function ConversationDetail({
         ? panel
         : rootId
           ? "thread"
-          : split && !session.panelClosed
+          : wide && !session.panelClosed
             ? "members"
             : "";
   const aside = useRef<HTMLElement>(null);
+  usePanelMotion(layout, !focused, directoryMotion);
+  usePanelMotion(layout, !!mode, wide ? detailMotion : fitsThread ? adaptiveMotion : drawerMotion);
   const present = useOverlayPresence(aside, !!mode);
   const [lastContext, setLastContext] = useState({ mode, rootId, searchScope });
   useLayoutEffect(() => {
     if (mode) setLastContext({ mode, rootId, searchScope });
   }, [mode, rootId, searchScope]);
   const context = mode ? { mode, rootId, searchScope } : lastContext;
+  const split = context.mode === "thread" ? fitsThread : wide;
+  const fullThread = context.mode === "thread" && !split;
+  const closePanel = useCallback(() => {
+    if (split) session.panelClosed = true;
+    setPanel("closed", { thread: "", search: "" });
+  }, [session, split, setPanel]);
+  const contextTrigger = useRef<HTMLElement | null>(null);
   const openThread = useCallback(
-    (message: MessageView) => {
+    (message: MessageView, trigger?: HTMLElement) => {
       const root = message.thread_root_id || message.id;
+      if (trigger && mode === "thread" && root === rootId) return closePanel();
       if (
         channel &&
         channel.can_write !== false &&
@@ -88,21 +104,34 @@ export function ConversationDetail({
         !message.thread_root_id
       )
         session.composeFor = draftKey(conversation.id, root);
+      contextTrigger.current = trigger ?? null;
       setThread(root, { panel: "thread", search: "" });
     },
-    [setThread, session, conversation.id, channel],
+    [setThread, session, conversation.id, channel, mode, rootId, closePanel],
   );
   const openOriginal = useCallback(
     (id: string) => setThread("", { message: id, panel: "closed", search: "" }),
     [setThread],
   );
   const contextPanel = useRef<HTMLDivElement>(null);
-  const contextTrigger = useRef<HTMLElement | null>(null);
   const previousMode = useRef(mode);
   useLayoutEffect(() => {
     const focused = document.activeElement;
+    // pri zmene sekce uvnitr otevreneho panelu zustane jeho sirka na miste
+    const motion =
+      mode && previousMode.current && previousMode.current !== mode && contextPanel.current
+        ? playMotion(
+            contextPanel.current,
+            [
+              { opacity: 0.8, translate: "var(--bod-space-1) 0" },
+              { opacity: 1, translate: "none" },
+            ],
+            "control",
+          )
+        : undefined;
     if (mode && mode !== previousMode.current) {
       if (
+        (mode !== "thread" || !contextTrigger.current?.isConnected) &&
         focused instanceof HTMLElement &&
         layout.current?.contains(focused) &&
         !contextPanel.current?.contains(focused)
@@ -121,15 +150,33 @@ export function ConversationDetail({
       }
     }
     previousMode.current = mode;
+    return () => motion?.cancel();
   }, [mode]);
-  const closePanel = useCallback(() => {
-    if (split) session.panelClosed = true;
-    setPanel("closed", { thread: "", search: "" });
-  }, [session, split, setPanel]);
   const changePanel = (value: string) => {
     if (split) session.panelClosed = false;
     setPanel(value, { search: "", thread: "" });
   };
+  useLayoutEffect(() => {
+    const handle = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== "f" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        document.querySelector("dialog[open], [role=dialog][aria-modal=true]")
+      )
+        return;
+      if (!layout.current?.getClientRects().length) return;
+      event.preventDefault();
+      if (mode === "search")
+        contextPanel.current?.querySelector<HTMLInputElement>("input")?.select();
+      else onSearch();
+    };
+    document.addEventListener("keydown", handle);
+    return () => document.removeEventListener("keydown", handle);
+  }, [mode, onSearch]);
   const sections = [
     { id: "members", label: t("members"), icon: Users },
     { id: "pins", label: t("pinnedMessages"), icon: Pin },
@@ -137,8 +184,15 @@ export function ConversationDetail({
     ...(channel ? [{ id: "work", label: t("shared.work"), icon: ListTodo }] : []),
     { id: "settings", label: t("chat.settings"), icon: Settings2 },
   ];
+  const section = sections.find((item) => item.id === context.mode);
   useLayoutEffect(() => {
-    if (!mode || split || mode === "search") return;
+    if (
+      !mode ||
+      split ||
+      mode === "search" ||
+      contextPanel.current?.contains(document.activeElement)
+    )
+      return;
     contextPanel.current
       ?.querySelector<HTMLButtonElement>("button")
       ?.focus({ preventScroll: true });
@@ -149,23 +203,42 @@ export function ConversationDetail({
       className="communication-thread-layout"
       data-thread={!!mode || undefined}
       data-split={split}
+      data-full-thread={fullThread || undefined}
+      data-focused={focused || undefined}
     >
       <ConversationPane
+        focused={focused}
+        onToggleFocus={() => setFocused((value) => !value)}
         conversation={conversation}
         onClose={onClose}
         channel={channel}
         active={!mode || split}
-        onFiles={() => changePanel("files")}
+        onFiles={() => (mode === "files" ? closePanel() : changePanel("files"))}
         onSearch={mode === "search" ? closePanel : onSearch}
         onMembers={() =>
-          mode && mode !== "search" && mode !== "thread" ? closePanel() : changePanel("members")
+          mode && !["search", "thread", "files"].includes(mode)
+            ? closePanel()
+            : changePanel("members")
         }
         contextView={mode}
+        selectedThread={mode === "thread" ? rootId : undefined}
         onThread={openThread}
         onOpenOriginal={openOriginal}
         focusMessageId={focusMessageId}
         onClearFocus={onClearFocus}
       />
+      {present && !split && (
+        <button
+          type="button"
+          className="communication-context-dismiss"
+          tabIndex={-1}
+          inert={!mode || undefined}
+          aria-label={t("workspace.closeContext")}
+          onClick={closePanel}
+        >
+          <span className="ui-drawer-shade" aria-hidden="true" />
+        </button>
+      )}
       {present && context.mode && (
         <aside
           ref={aside}
@@ -186,15 +259,23 @@ export function ConversationDetail({
                 ? t("channelThread", { name: channel.name })
                 : t("relatedReplies")
           }
-          className="communication-context-panel"
+          className="communication-context-panel ui-context-pane"
+          data-docked="end"
+          data-discussion={context.mode === "thread" || undefined}
           aria-hidden={!mode || undefined}
           inert={!mode || undefined}
         >
           <div ref={contextPanel} className="communication-context-content">
             <WorkspaceHeader
+              leading={
+                fullThread ? (
+                  <BackButton iconOnly label={t("backToChat")} onClick={closePanel} />
+                ) : undefined
+              }
               title={
-                sections.find((section) => section.id === context.mode)?.label ??
-                (context.mode === "search" ? (
+                section ? (
+                  section.label
+                ) : context.mode === "search" ? (
                   t(
                     context.searchScope.startsWith("author:")
                       ? "people.authorMessages"
@@ -209,46 +290,49 @@ export function ConversationDetail({
                     {t("thread")}
                     <small>#{channel.name}</small>
                   </span>
-                ))
+                )
               }
               actions={
-                <NavigationButton
-                  aria-label={t(split ? "workspace.closeContext" : "workspace.backToConversation")}
-                  onClick={closePanel}
-                >
-                  {split ? <X size={18} /> : <ArrowLeft size={18} />}
-                </NavigationButton>
+                <>
+                  {channel && context.mode === "thread" && <span ref={setThreadActions} />}
+                  {!fullThread && (
+                    <NavigationButton aria-label={t("workspace.closeContext")} onClick={closePanel}>
+                      <X size={18} />
+                    </NavigationButton>
+                  )}
+                </>
               }
             />
-            {context.mode !== "thread" && context.mode !== "search" && (
+            {section && (
               <div className="communication-context-tabs">
-                {sections.map(({ id, label, icon: Icon }) => (
-                  <NavigationButton
-                    key={id}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={mode === id}
-                    onClick={() => changePanel(id)}
-                  >
-                    <Icon size={18} />
-                  </NavigationButton>
-                ))}
+                <ChoiceGroup
+                  layout="icons"
+                  variant="filter"
+                  label={t("workspace.conversationContext")}
+                  value={section.id}
+                  onChange={changePanel}
+                  options={sections.map(({ id, label, icon: Icon }) => ({
+                    value: id,
+                    label,
+                    content: <Icon size={18} aria-hidden="true" />,
+                  }))}
+                />
               </div>
             )}
             {context.mode === "settings" ? (
-              <div className="communication-directory-body">
-                <SwitchField
-                  id="chat-pin"
-                  label={t("chat.pinChat")}
-                  checked={preferences.pinned}
-                  onChange={() => session.toggle(conversation.id, "pinned")}
-                />
-                <SwitchField
-                  id="chat-mute"
-                  label={t("chat.quietChat")}
-                  checked={preferences.muted}
-                  onChange={() => session.toggle(conversation.id, "muted")}
-                />
+              <div ref={observeScrollEdges} className="communication-directory-body">
+                <SettingsList>
+                  <SwitchField
+                    label={t("chat.pinChat")}
+                    checked={preferences.pinned}
+                    onChange={() => session.toggle(conversation.id, "pinned")}
+                  />
+                  <SwitchField
+                    label={t("chat.quietChat")}
+                    checked={preferences.muted}
+                    onChange={() => session.toggle(conversation.id, "muted")}
+                  />
+                </SettingsList>
                 <p className="communication-note">{t("chat.localSettings")}</p>
               </div>
             ) : context.mode === "files" ? (
@@ -296,6 +380,7 @@ export function ConversationDetail({
                   onOpenOriginal={openOriginal}
                   channel={channel}
                   threadId={context.rootId}
+                  threadActions={threadActions}
                   active={!!mode}
                   showReadOnly={!split}
                   onSearch={onSearch}

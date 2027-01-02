@@ -1,19 +1,23 @@
 import {
   Avatar,
-  Button,
+  BackButton,
+  ClearFiltersButton,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
+  observeScrollEdges,
   Panel,
+  SelectionList,
   searchText,
   useActiveNavigation,
   useAuthUser,
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, BookmarkMinus, Users } from "lucide-react";
+import { BookmarkMinus, Users } from "lucide-react";
 import { useState } from "react";
 
 import { conversationTitle, useConversationsById } from "../../conversations/api";
@@ -73,24 +77,22 @@ export function SavedMessages({
     <Panel surface="plain" padded={false} className="communication-directory">
       <WorkspaceHeader
         title={t("savedMessages")}
-        leading={
-          <NavigationButton aria-label={t("backToConversations")} onClick={onClose}>
-            <ArrowLeft size={18} />
-          </NavigationButton>
-        }
+        leading={<BackButton iconOnly label={t("backToConversations")} onClick={onClose} />}
       />
-      <div className="communication-directory-body">
+      <div ref={observeScrollEdges} className="communication-directory-body">
         {(!!saved.data?.length || !!query) && (
-          <Input
-            type="search"
-            aria-label={t("chat.savedFind")}
-            placeholder={t("chat.savedFind")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setVisible(30);
-            }}
-          />
+          <div className="ui-pane-filters">
+            <Input
+              type="search"
+              aria-label={t("chat.savedFind")}
+              placeholder={t("chat.savedFind")}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setVisible(30);
+              }}
+            />
+          </div>
         )}
         <ReferenceCardsError source={references} />
         {actions.isError && <ErrorState error={actions.error} />}
@@ -98,7 +100,7 @@ export function SavedMessages({
         {saved.isPending ||
         (!saved.isError && !!term && (saved.loadMore || chats.isLoading || references.pending)) ? (
           <LoadingState layout="list" />
-        ) : saved.isError ? (
+        ) : saved.isError && !saved.isFetchNextPageError ? (
           <ErrorState error={saved.error} onRetry={saved.refetch} />
         ) : !rows.length ? (
           <EmptyState
@@ -106,17 +108,14 @@ export function SavedMessages({
             description={term ? undefined : t("chat.savedHint")}
             action={
               term ? (
-                <Button variant="secondary" onClick={() => setQuery("")}>
+                <ClearFiltersButton onClick={() => setQuery("")}>
                   {t("clearSearch")}
-                </Button>
+                </ClearFiltersButton>
               ) : undefined
             }
           />
         ) : (
-          <ul
-            className="ui-plain-list ui-selection-list communication-directory-list"
-            ref={results}
-          >
+          <SelectionList className="communication-directory-list" ref={results}>
             {rows.slice(0, visible).map((item) => {
               const conversation = byId.get(item.conversation_id);
               const name = names.get(item.conversation_id) || t("savedMessage");
@@ -171,16 +170,20 @@ export function SavedMessages({
             })}
             {(visible < rows.length || saved.hasNextPage) && (
               <li>
-                <Button
-                  variant="secondary"
-                  isLoading={saved.loadMore}
-                  onClick={() => setVisible((count) => count + 30)}
-                >
-                  {t("chat.savedMore")}
-                </Button>
+                <LoadMore
+                  hasMore
+                  loaded={visible}
+                  failed={saved.isFetchNextPageError}
+                  pending={saved.isFetching || (saved.loadMore && !saved.isFetchNextPageError)}
+                  onLoad={() => {
+                    if (saved.isFetchNextPageError)
+                      void saved.fetchNextPage({ cancelRefetch: false });
+                    else setVisible((count) => count + 30);
+                  }}
+                />
               </li>
             )}
-          </ul>
+          </SelectionList>
         )}
       </div>
     </Panel>

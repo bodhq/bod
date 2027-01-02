@@ -2,21 +2,19 @@ import type { AssignmentRead } from "@bod/api-client";
 
 import {
   AsyncContent,
-  Button,
   EmptyState,
   FormNavigation,
   LoadingState,
   ModuleLayout,
   Panel,
   queryContent,
-  useAuthUser,
+  Stack,
   useFormNavigation,
   usePermissions,
   useQueryValue,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
-import { ClipboardList, Radio, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { TeacherActivities } from "../../activities/authoring/views/TeacherActivities";
@@ -27,6 +25,8 @@ import { AssignmentForm } from "../../workflow/components/AssignmentForm";
 import { useAssignments } from "../../workflow/hooks/useAssignments";
 import { AssignmentBoard } from "../../workflow/views/AssignmentBoard";
 import { AssignmentDetail } from "../../workflow/views/AssignmentDetail";
+import { useAssignmentNavigation } from "../hooks/useAssignmentNavigation";
+import { AssignmentDialog } from "./AssignmentDialog";
 
 export function AssignmentsView() {
   return (
@@ -35,40 +35,15 @@ export function AssignmentsView() {
     </FormNavigation>
   );
 }
+
 function AssignmentWorkspace() {
   const navigate = useFormNavigation();
   const { t } = useTranslation("assignments");
-  const can = usePermissions();
-  const user = useAuthUser();
-  const student = (user?.active_context ?? user?.active_role) === "student";
-  const canHost = can("activities.write") || can("activities.manage");
-  const [document] = useQueryValue("assignment");
-  const [activity] = useQueryValue("activity");
-  const [liveSession] = useQueryValue("liveSession");
-  const [submission] = useQueryValue("submission");
-  const [requested, setArea] = useQueryValue("assignmentArea", "assignments");
-  const items = [
-    ...(["assignments.read", "assignments.write", "assignments.submit", "assignments.manage"].some(
-      can,
-    )
-      ? [{ id: "assignments", title: t("pageTitle"), icon: ClipboardList }]
-      : []),
-    ...((student && can("activities.read")) || canHost
-      ? [{ id: "quizzes", title: t(canHost ? "author.title" : "activity.quizzes"), icon: Sparkles }]
-      : []),
-    ...((student && can("activities.respond")) || canHost
-      ? [{ id: "live", title: t("activity.live"), icon: Radio }]
-      : []),
-  ];
-  const area = items.some((item) => item.id === requested) ? requested : items[0]?.id;
+  const { area, items, canHost, setArea } = useAssignmentNavigation();
   return (
     <ModuleLayout
       title={t("activity.workspaceTitle")}
-      contentKey={
-        area === "assignments"
-          ? [area, document, submission].join(":")
-          : [area, area === "live" ? liveSession : activity].join(":")
-      }
+      contentKey={area}
       navigation={
         items.length > 1 ? (
           <ViewSwitcher
@@ -116,62 +91,53 @@ function AssignmentAgenda() {
     list.data?.find((item) => item.id === selected) ??
     (created?.id === selected ? created : undefined);
 
+  const reset = {
+    assignmentTab: "",
+    submission: "",
+    attempt: "",
+    progressState: "",
+    progressSearch: "",
+    progressPage: "",
+  };
+  const close = () => select("", reset);
   return (
-    <div className="ui-stack">
+    <Stack>
+      <AssignmentBoard
+        onCreate={() => select("new", reset)}
+        active={!selected}
+        onOpen={(row, progress, submission) =>
+          select(row.id, {
+            ...reset,
+            assignmentTab: progress ? "progress" : "instructions",
+            submission: submission ?? "",
+          })
+        }
+      />
       {selected === "new" && canWrite ? (
         <AssignmentForm
-          onClose={() => select("")}
+          onClose={close}
           onCreated={(item) => {
             setCreated(item);
-            select(item.id, {
-              assignmentTab: "",
-              submission: "",
-              attempt: "",
-              filter: "",
-              search: "",
-              subject: "",
-              assignmentGroup: "",
-            });
+            select(item.id, reset, { replace: true });
           }}
         />
       ) : selected ? (
-        record ? (
-          <AssignmentDetail key={record.id} assignment={record} onClose={() => select("")} />
-        ) : (
-          <Panel>
+        <AssignmentDialog title={record?.title || t("pageTitle")} onClose={close}>
+          {record ? (
+            <AssignmentDetail key={record.id} assignment={record} />
+          ) : (
             <AsyncContent state={queryContent(list)} onRetry={() => list.refetch()}>
               {(state) =>
                 state.status === "loading" ? (
                   <LoadingState layout="detail" />
                 ) : (
-                  <EmptyState
-                    title={t("unavailable")}
-                    action={
-                      <Button variant="secondary" onClick={() => select("")}>
-                        {t("back")}
-                      </Button>
-                    }
-                  />
+                  <EmptyState title={t("unavailable")} />
                 )
               }
             </AsyncContent>
-          </Panel>
-        )
-      ) : (
-        <AssignmentBoard
-          onCreate={() => select("new")}
-          onOpen={(row, progress, submission) =>
-            select(row.id, {
-              assignmentTab: progress ? "progress" : "instructions",
-              submission: submission ?? "",
-              progressState: "",
-              progressSearch: "",
-              progressPage: "",
-              attempt: "",
-            })
-          }
-        />
-      )}
-    </div>
+          )}
+        </AssignmentDialog>
+      ) : null}
+    </Stack>
   );
 }

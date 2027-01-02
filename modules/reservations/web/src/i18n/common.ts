@@ -10,6 +10,7 @@ export const cs = {
   minutes: "{{count}} minut",
   duration: "Délka rezervace",
   resourceSearch: "Najít učebnu nebo vybavení",
+  showAllResources: "Zobrazit všechny učebny a vybavení",
   allResources: "Všechny typy",
   noMatchingResources: "Výběru neodpovídá žádná učebna ani vybavení.",
   allReservations: "Všechny rezervace",
@@ -45,6 +46,8 @@ export const cs = {
   purpose: "Účel rezervace",
   unverified: "Dostupnost není plně ověřena",
   cancelHint: "{{purpose}}, {{resource}}, {{date}}. Zrušením se kapacita uvolní pro ostatní.",
+  scheduleHint: "Vyberte termín a otevřete podrobnosti rezervace.",
+  catalogHint: "Přehled učeben a vybavení dostupných k rezervaci.",
   pageTitle: "Rezervace",
   status: "Stav",
 } as const;
@@ -59,6 +62,7 @@ export const en = {
   minutes: "{{count}} minutes",
   duration: "Booking length",
   resourceSearch: "Find a room or equipment",
+  showAllResources: "Show all rooms and equipment",
   allResources: "All types",
   noMatchingResources: "No rooms or equipment match your filters.",
   allReservations: "All reservations",
@@ -93,6 +97,8 @@ export const en = {
   purpose: "Purpose",
   unverified: "Availability is not fully verified",
   cancelHint: "{{purpose}}, {{resource}}, {{date}}. Cancelling frees capacity for others.",
+  scheduleHint: "Select a date and open a booking for details.",
+  catalogHint: "Browse rooms and equipment available for booking.",
   pageTitle: "Reservations",
   status: "Status",
 } satisfies MessageShape<typeof cs>;

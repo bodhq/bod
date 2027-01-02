@@ -1,7 +1,18 @@
 import type { GenerationPreview, TimetableIssue } from "@bod/api-client/types.gen";
 
-import { Button, DataTable, useTranslation, ValueText } from "@bod/core";
+import {
+  DataTable,
+  DetailSection,
+  NavigationButton,
+  ProgressMeter,
+  RecordRow,
+  Stack,
+  SupportingText,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
 
+import { findingTitleKey, isPreferenceFinding } from "../../analysis/findings";
 import { comparisonIssue, type GenerationFindingFilter } from "../review";
 
 const impactAreas = [
@@ -20,6 +31,7 @@ const impactAreas = [
   },
 ] as const;
 
+// pro dopad preferenci na sestaveni, odlis tvrde podminky.
 export function GenerationPreferenceImpact({
   preview,
   issues,
@@ -29,7 +41,18 @@ export function GenerationPreferenceImpact({
   issues: TimetableIssue[];
   onFindings: (code: GenerationFindingFilter) => void;
 }) {
-  const { t } = useTranslation("timetable");
+  const { t, i18n } = useTranslation("timetable");
+  const totals = new Map<TimetableIssue["code"], number>();
+  for (const issue of issues) {
+    if (!isPreferenceFinding(issue) || !issue.penalty) continue;
+    totals.set(issue.code, (totals.get(issue.code) ?? 0) + issue.penalty);
+  }
+  const drivers = [...totals].sort((a, b) => b[1] - a[1]);
+  const total = drivers.reduce((sum, [, cost]) => sum + cost, 0);
+  const percent = new Intl.NumberFormat(i18n.resolvedLanguage, {
+    style: "percent",
+    maximumFractionDigits: 1,
+  });
   const unavailable = preview && comparisonIssue(preview);
   const comparable = preview && !unavailable;
   const rows = impactAreas
@@ -71,68 +94,100 @@ export function GenerationPreferenceImpact({
       </ValueText>
     );
   };
-  if (!rows.length)
-    return (
-      <>
-        <p>{t("generator.emptyImpact")}</p>
-        {unavailable && <p>{t(unavailable)}</p>}
-      </>
-    );
   return (
-    <div className="ui-stack gap-2">
-      <DataTable
-        label={t("generator.peopleTitle")}
-        rows={rows}
-        getKey={(row) => row.key}
-        columns={[
-          {
-            key: "area",
-            label: t("generator.impactArea"),
-            render: (row) =>
-              row.code === "room_transfer" &&
-              (pairCount > 0 || (comparable && preview.before_quality.room_transfer_pairs)) ? (
-                <div className="ui-stack gap-1">
-                  <span>{t(row.titleKey)}</span>
-                  <span className="text-sm font-normal text-(--color-muted-foreground)">
-                    {t("generator.transferPairs")}{" "}
-                    {compared(
-                      pairCount,
-                      comparable ? preview.before_quality.room_transfer_pairs : null,
-                    )}
-                  </span>
-                </div>
-              ) : (
-                t(row.titleKey)
-              ),
-          },
-          {
-            key: "students",
-            label: t("generator.impactStudents"),
-            render: (row) => compared(row.after.students, row.before?.students),
-          },
-          {
-            key: "teachers",
-            label: t("generator.impactTeachersLabel"),
-            render: (row) => compared(row.after.teachers, row.before?.teachers),
-          },
-        ]}
-        actions={(row) =>
-          row.findings.length ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={t(row.action)}
-              onClick={() => onFindings(row.code)}
-            >
-              {t("generator.show")}
-            </Button>
-          ) : null
-        }
-      />
-      <p className="text-sm text-(--color-muted-foreground)">
-        {t(comparable ? "generator.peopleCompared" : "generator.peopleScope")}
-      </p>
-      {unavailable && <p>{t(unavailable)}</p>}
-    </div>
+    <Stack spacing="compact">
+      {!rows.length ? (
+        <>
+          <p>{t("generator.emptyImpact")}</p>
+          {unavailable && <p>{t(unavailable)}</p>}
+        </>
+      ) : (
+        <Stack spacing="related">
+          <DataTable
+            label={t("generator.peopleTitle")}
+            rows={rows}
+            getKey={(row) => row.key}
+            columns={[
+              {
+                key: "area",
+                label: t("generator.impactArea"),
+                render: (row) =>
+                  row.code === "room_transfer" &&
+                  (pairCount > 0 || (comparable && preview.before_quality.room_transfer_pairs)) ? (
+                    <Stack spacing="label">
+                      <span>{t(row.titleKey)}</span>
+                      <SupportingText as="span">
+                        {t("generator.transferPairs")}{" "}
+                        {compared(
+                          pairCount,
+                          comparable ? preview.before_quality.room_transfer_pairs : null,
+                        )}
+                      </SupportingText>
+                    </Stack>
+                  ) : (
+                    t(row.titleKey)
+                  ),
+              },
+              {
+                key: "students",
+                numeric: true,
+                label: t("generator.impactStudents"),
+                render: (row) => compared(row.after.students, row.before?.students),
+              },
+              {
+                key: "teachers",
+                numeric: true,
+                label: t("generator.impactTeachersLabel"),
+                render: (row) => compared(row.after.teachers, row.before?.teachers),
+              },
+            ]}
+            actions={(row) =>
+              row.findings.length ? (
+                <NavigationButton
+                  size="default"
+                  aria-label={t(row.action)}
+                  onClick={() => onFindings(row.code)}
+                >
+                  {t("generator.show")}
+                </NavigationButton>
+              ) : null
+            }
+          />
+          <SupportingText>
+            {t(comparable ? "generator.peopleCompared" : "generator.peopleScope")}
+          </SupportingText>
+          {unavailable && <p>{t(unavailable)}</p>}
+        </Stack>
+      )}
+      {total > 0 && (
+        <DetailSection title={t("generator.costDrivers")}>
+          <SupportingText>{t("generator.costHint")}</SupportingText>
+          <ul className="ui-plain-list">
+            {drivers.map(([code, value]) => {
+              const label = t(findingTitleKey({ code }));
+              const share = t("generator.costShare", { percent: percent.format(value / total) });
+              return (
+                <RecordRow
+                  key={code}
+                  title={label}
+                  metadata={share}
+                  actions={
+                    <NavigationButton
+                      size="default"
+                      aria-label={t("generator.inspectRule", { rule: label })}
+                      onClick={() => onFindings(code)}
+                    >
+                      {t("generator.show")}
+                    </NavigationButton>
+                  }
+                >
+                  <ProgressMeter label={label} value={value} max={total} />
+                </RecordRow>
+              );
+            })}
+          </ul>
+        </DetailSection>
+      )}
+    </Stack>
   );
 }

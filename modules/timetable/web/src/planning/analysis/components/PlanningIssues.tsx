@@ -1,24 +1,36 @@
 import type { TimetableIssue } from "@bod/api-client/types.gen";
+import type { Ref } from "react";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
   Badge,
-  BadgeGroup,
-  Button,
-  DateBadge,
+  DateText,
   DetailList,
   dateLabel,
+  NavigationButton,
   RecordRow,
   type Row,
+  SupportingText,
   useTranslation,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
 
-import { combineStudentFindings, findingTitleKey, isPreferenceFinding } from "../findings";
+import { PlacementTerms } from "../../editor/components/PlacementTerms";
+import {
+  combineStudentFindings,
+  findingIdentity,
+  findingTitleKey,
+  isPreferenceFinding,
+} from "../findings";
 import { FindingGroups } from "./FindingGroups";
 
+// pro nalezy v planu, pro samotna pravidla pouzij PlanningRules.
 export function PlanningIssues({
   issues,
   onLocate,
+  returnTarget,
+  listRef,
   onRule,
   context,
   grouped = true,
@@ -27,7 +39,9 @@ export function PlanningIssues({
   resolved = false,
 }: {
   issues: TimetableIssue[];
-  onLocate?: (id: string, week: string) => void;
+  onLocate?: (id: string, week: string, finding: string) => void;
+  returnTarget?: { finding: string; ref: Ref<HTMLButtonElement> };
+  listRef?: Ref<HTMLUListElement>;
   onRule?: (id: string) => void;
   grouped?: boolean;
   inGroup?: boolean;
@@ -36,7 +50,11 @@ export function PlanningIssues({
   context?: Omit<
     Pick<ReturnType<typeof useTimetableStudio>, "assignments" | "subject" | "group" | "name">,
     "assignments"
-  > & { assignments: Row[]; entries?: Row[] };
+  > & {
+    assignments: Row[];
+    entries?: Row[];
+    terms?: Pick<ReturnType<typeof useTimetableStudio>, "slots" | "weeks">;
+  };
 }) {
   const { t, i18n } = useTranslation("timetable");
   issues = combineStudentFindings(issues);
@@ -94,9 +112,9 @@ export function PlanningIssues({
               status: status(first),
               action:
                 onRule && rule && findings.every((issue) => issue.preference_id === rule) ? (
-                  <Button variant="secondary" onClick={() => onRule(rule)}>
+                  <NavigationButton size="default" onClick={() => onRule(rule)}>
                     {t("analysis.openRule")}
-                  </Button>
+                  </NavigationButton>
                 ) : undefined,
             },
           ];
@@ -116,9 +134,14 @@ export function PlanningIssues({
       />
     );
   }
+  const occurrences = new Map<string, number>();
   return (
-    <ul className="ui-plain-list">
+    <ul ref={listRef} className="ui-plain-list">
       {issues.map((issue, index) => {
+        const identity = findingIdentity(issue.code, issue);
+        const occurrence = occurrences.get(identity) ?? 0;
+        occurrences.set(identity, occurrence + 1);
+        const key = `${identity}:${occurrence}`;
         const entries =
           context?.entries?.filter((row) => issue.entry_ids?.includes(String(row.id))) ?? [];
         const assignments =
@@ -140,34 +163,44 @@ export function PlanningIssues({
         const headingDate = inGroup && !teacher && issue.first_date;
         return (
           <RecordRow
-            key={JSON.stringify(issue)}
+            key={key}
             title={teacher || (headingDate ? dateLabel(headingDate) : title(issue))}
             actions={
               onLocate &&
               localEntryId && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onLocate(String(localEntryId), issue.cycle_week_id ?? "")}
+                <NavigationButton
+                  size="default"
+                  ref={key === returnTarget?.finding ? returnTarget.ref : undefined}
+                  onClick={() => onLocate(localEntryId, issue.cycle_week_id ?? "", key)}
                 >
                   {t("analysis.locate")}
-                </Button>
+                </NavigationButton>
               )
             }
             metadata={
               <>
                 {!inGroup && status(issue)}
-                {!headingDate && issue.first_date && <DateBadge value={issue.first_date} />}
+                {!headingDate && issue.first_date && <DateText value={issue.first_date} />}
                 {(issue.occurrences ?? 0) > 1 && (
-                  <Badge kind="count">
+                  <ValueText kind="count">
                     {t("suggestions.occurrences", { count: issue.occurrences ?? 1 })}
-                  </Badge>
+                  </ValueText>
                 )}
               </>
             }
           >
+            {issue.code === "consecutive_substitution" &&
+              issue.required_consecutive_periods != null &&
+              issue.actual_consecutive_periods != null && (
+                <p>
+                  {t("analysis.consecutiveLength", {
+                    required: issue.required_consecutive_periods,
+                    actual: issue.actual_consecutive_periods,
+                  })}
+                </p>
+              )}
             {explain && index === 0 && isPreferenceFinding(issue) && (
-              <p>{t("analysis.preferenceHint")}</p>
+              <SupportingText>{t("analysis.preferenceHint")}</SupportingText>
             )}
             {!isPreferenceFinding(issue) && !!issue.recommendation && <p>{issue.recommendation}</p>}
             <DetailList
@@ -246,27 +279,34 @@ export function PlanningIssues({
             )}
             {onRule && issue.preference_id && (
               <div className="page-actions">
-                <Button variant="secondary" onClick={() => onRule(issue.preference_id ?? "")}>
+                <NavigationButton size="default" onClick={() => onRule(issue.preference_id ?? "")}>
                   {t("analysis.openRule")}
-                </Button>
+                </NavigationButton>
               </div>
             )}
             {context && !!assignments.length && (
-              <ul className="ui-stack gap-2">
+              <ul className="ui-stack" data-spacing="related">
                 {assignments.map((row) => (
                   <li key={String(row.id)} className="flex flex-wrap items-center gap-2">
                     <span>{context.subject(row)}</span>
-                    <BadgeGroup>
-                      <Badge kind="group">{context.group(row)}</Badge>
+                    <ValueGroup>
+                      <ValueText kind="group">{context.group(row)}</ValueText>
                       {row.teacher_id !== issue.teacher_id && (
-                        <Badge kind="person">
+                        <ValueText kind="person">
                           {context.name(row.teacher_id, "users", t("studio.teacher"))}
-                        </Badge>
+                        </ValueText>
                       )}
-                    </BadgeGroup>
+                    </ValueGroup>
                   </li>
                 ))}
               </ul>
+            )}
+            {context?.terms && entries.length > 0 && (
+              <PlacementTerms
+                model={{ slots: context.terms.slots, name: context.name }}
+                weeks={context.terms.weeks}
+                rows={entries}
+              />
             )}
             {external && <p>{t("review.externalLesson")}</p>}
           </RecordRow>

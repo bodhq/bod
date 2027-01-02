@@ -1,17 +1,19 @@
-import { Fragment, type ReactNode, useLayoutEffect, useRef } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { ContentColumns } from "../layout/ContentColumns";
-import { playMotion } from "../motion";
+import { SelectionList } from "../layout/SelectionList";
 import { ErrorState } from "./ErrorState";
 
 export type ContentValue<T> = { status: "loading" } | { status: "ready"; data: T };
+
 export type ContentState<T> =
   | { status: "loading" }
   | { status: "error"; error: unknown }
   | { status: "ready"; data: T; refreshing: boolean; refreshError?: unknown };
 
+// pro stav nacteni jednoho obsahu, pro seznam s prazdnym stavem pouzij AsyncList.
 export function AsyncContent<T>({
   state,
   onRetry,
@@ -26,22 +28,13 @@ export function AsyncContent<T>({
   loadingLabel?: string;
 }) {
   const { t } = useTranslation();
-  const region = useRef<HTMLDivElement>(null);
-  const previous = useRef(state.status);
-  useLayoutEffect(() => {
-    const changed = previous.current !== state.status;
-    previous.current = state.status;
-    if (!changed || !region.current || state.status === "loading") return;
-    const animation = playMotion(region.current, [{ opacity: 0.92 }, { opacity: 1 }], "fast");
-    return () => animation?.cancel();
-  }, [state.status]);
   const busy = state.status === "loading" || (state.status === "ready" && state.refreshing);
   return (
     <div className={cn("ui-async-content", className)}>
       <span className="sr-only" role="status">
         {busy ? (loadingLabel ?? t("common.loading")) : ""}
       </span>
-      <div ref={region} aria-busy={busy}>
+      <div aria-busy={busy}>
         {state.status === "error" ? (
           <ErrorState error={state.error} onRetry={onRetry} />
         ) : (
@@ -62,6 +55,7 @@ export function AsyncContent<T>({
   );
 }
 
+// pro nacitany seznam vcetne prazdneho stavu, pro jeden objekt pouzij AsyncContent.
 export function AsyncList<T>({
   state,
   onRetry,
@@ -82,10 +76,11 @@ export function AsyncList<T>({
   getKey: (item: T) => string;
   className?: string;
   loadingCount?: number;
-  layout?: "list" | "columns";
+  layout?: "list" | "columns" | "selection";
   limit?: number;
 }) {
-  const List = layout === "columns" ? ContentColumns : "ul";
+  const List =
+    layout === "columns" ? ContentColumns : layout === "selection" ? SelectionList : "ul";
   return (
     <AsyncContent state={state} onRetry={onRetry}>
       {(value) =>

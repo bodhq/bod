@@ -2,14 +2,17 @@ import type { YearRolloverModel } from "../hooks/useYearRollover";
 
 import {
   ChoiceGroup,
+  clampPageOffset,
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
+  MoreRows,
   NavigationButton,
-  Pagination,
   rowLabel,
   Select,
+  Stack,
   searchText,
   useTranslation,
   ValueGroup,
@@ -18,6 +21,8 @@ import {
 } from "@bod/core";
 import { GraduationCap, School } from "lucide-react";
 import { useEffect, useState } from "react";
+
+import { gradeOptions, targetNameLimit, targetNameTooLong } from "../model";
 
 export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
   const { t } = m;
@@ -47,10 +52,10 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
     ),
   );
   const total = view === "classes" ? classes.length : students.length;
-  const start = Math.min(offset, Math.max(0, Math.floor((total - 1) / m.pageSize) * m.pageSize));
-  const count = Math.min(m.pageSize, Math.max(0, total - start));
+  const start = clampPageOffset(offset, total, m.pageSize);
+
   return (
-    <div className="ui-stack">
+    <Stack>
       <ViewSwitcher
         label={t("rollover.mapping")}
         value={view}
@@ -73,6 +78,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
       </ValueGroup>
       {(view === "classes" ? m.drafts.length : m.students.length) > m.pageSize && (
         <Input
+          type="search"
           label={t("rollover.search")}
           value={search}
           onChange={(e) => {
@@ -83,7 +89,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
       )}
 
       {view === "classes"
-        ? classes.slice(start, start + m.pageSize).map((row) => (
+        ? classes.slice(0, start + m.pageSize).map((row) => (
             <DetailSection
               key={row.key}
               title={
@@ -92,7 +98,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                   : t("rollover.additionalTarget", { source: sourceName(row.source_class_id) })
               }
             >
-              <div className="ui-stack">
+              <Stack>
                 {row.default_for_source && (
                   <ChoiceGroup
                     label={t("rollover.classOutcome")}
@@ -112,12 +118,16 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                   </p>
                 )}
                 {row.outcome === "transfer" && (
-                  <div className="ui-form-grid">
+                  <FormGrid>
                     <Input
                       id={`rollover-target-${row.key}`}
                       label={t("rollover.targetName")}
                       value={row.target_name}
-                      maxLength={100}
+                      error={
+                        targetNameTooLong(row.target_name)
+                          ? t("rollover.targetNameTooLong", { limit: targetNameLimit })
+                          : undefined
+                      }
                       onChange={(e) => m.update(row.key, { target_name: e.target.value })}
                     />
                     <Select
@@ -130,7 +140,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                       }
                     >
                       <option value="">{t("rollover.unspecified")}</option>
-                      {Array.from({ length: 13 }, (_, i) => i + 1).map((grade) => (
+                      {gradeOptions.map((grade) => (
                         <option key={grade} value={grade}>
                           {t("rollover.gradeValue", { grade })}
                         </option>
@@ -157,7 +167,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                         </option>
                       ))}
                     </Select>
-                  </div>
+                  </FormGrid>
                 )}
                 {row.outcome === "transfer" &&
                   (row.default_for_source ? (
@@ -183,10 +193,10 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                       {t("rollover.removeTarget", { name: row.target_name })}
                     </NavigationButton>
                   ))}
-              </div>
+              </Stack>
             </DetailSection>
           ))
-        : students.slice(start, start + m.pageSize).map((row) => {
+        : students.slice(0, start + m.pageSize).map((row) => {
             const id = String(row.student_id),
               value = Object.hasOwn(m.destinations, id)
                 ? m.destinations[id] === null
@@ -228,7 +238,15 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                         item.target_name.trim() && !m.graduatingIds.has(String(row.class_id)),
                     )
                     .map((item) => (
-                      <option key={item.key} value={`target:${item.key}`}>
+                      <option
+                        data-category={
+                          item.target_grade_level
+                            ? t("rollover.gradeValue", { grade: item.target_grade_level })
+                            : undefined
+                        }
+                        key={item.key}
+                        value={`target:${item.key}`}
+                      >
                         {item.target_name.trim()}
                       </option>
                     ))}
@@ -237,13 +255,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
             );
           })}
       {!total && <EmptyState title={t("rollover.noMatches")} />}
-      <Pagination
-        offset={start}
-        count={count}
-        total={total}
-        pageSize={m.pageSize}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} total={total} pageSize={m.pageSize} onChange={setOffset} />
       {view === "classes" && <p>{t("rollover.classHint")}</p>}
       {view === "classes" && m.included.some((row) => !row.default_for_source) && (
         <p>{t("rollover.splitHint")}</p>
@@ -265,6 +277,6 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
           </NavigationButton>
         </DetailSection>
       )}
-    </div>
+    </Stack>
   );
 }

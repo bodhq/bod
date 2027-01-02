@@ -1,8 +1,11 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   ChoiceGroup,
+  ClearFiltersButton,
+  CreateButton,
   DataTable,
   DatePicker,
   dateLabel,
@@ -13,10 +16,12 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
-  SelectionButton,
+  PanelToolbar,
   toast,
+  useAuthUser,
   usePermissions,
   useQueryValue,
+  useScrollEdges,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -30,12 +35,17 @@ import {
   GradeWeightValue,
   useGradeLabel,
 } from "../../assessments/components/GradeWeight";
+import { GradePreview } from "../../gradebook/components/GradePreview";
 import { BookCourse } from "../../teaching/components/BookCourse";
 import { type GradePeriod, useTeachingBook } from "../../teaching/hooks/useTeachingBook";
+import { DraftPublication } from "../components/DraftPublication";
 import { GradeEntry } from "../components/GradeEntry";
 import { GradeForm } from "../components/GradeForms";
+import { PeriodAverage } from "../components/PeriodAverage";
 
 type Entry = { student: string; weight: string; initialMark?: string; period?: GradePeriod };
+
+import { RosterProgress } from "../../workspace/components/RosterProgress";
 
 export function TeacherBook({
   grades,
@@ -66,20 +76,38 @@ export function TeacherBook({
   const [entry, setEntry] = useState<Entry | null>(null);
   const [savedFor, setSavedFor] = useState("");
   const book = useRef<HTMLElement>(null);
-  const [, setArea] = useQueryValue("area");
+  const bookRef = useScrollEdges(book, "horizontal");
+  const [, setAssessment] = useQueryValue("assessment");
   const [, select] = useQueryValue("grade");
-  const enabled = can("grading.write") && model.ready;
-  const busy = !!entry;
+  const user = useAuthUser();
+  const canWrite = can("grading.write");
+  const enabled = canWrite && model.ready;
+  const busy = canWrite && !!entry;
   const dates = model.dates;
-  const graded = new Set(
-    model.courseGrades
-      .filter((g) => g.graded_on === day && g.status !== "withdrawn")
-      .map((g) => g.student_id),
-  );
+  const drafts = visible
+    .filter(
+      (g) =>
+        g.status === "draft" &&
+        rows.includes(g.student_id) &&
+        (g.created_by === user?.id || can("grading.manage")),
+    )
+    .map((grade) => ({ grade, name: studentLabel(grade.student_id) }));
+  const averages = new Map<string, Map<string, GradeRead>>();
+  for (const grade of model.courseGrades) {
+    if (grade.status !== "published") continue;
+    const periods = averages.get(grade.student_id) ?? new Map<string, GradeRead>();
+    periods.set(`${grade.period_from}:${grade.period_to}`, grade);
+    averages.set(grade.student_id, periods);
+  }
+  const multiplePeriods =
+    new Set(
+      model.courseGrades
+        .filter((g) => g.status === "published")
+        .map((g) => `${g.period_from}:${g.period_to}`),
+    ).size > 1;
+  const firstUngraded = model.ungraded[0];
   const eligible = (id: string) => enabled && model.members.has(id);
-  const index = entry ? rows.indexOf(entry.student) : -1;
-  const next =
-    index >= 0 ? rows.slice(index + 1).find((id) => eligible(id) && !graded.has(id)) : undefined;
+  const next = entry && enabled ? model.nextUngraded(entry.student) : undefined;
   function openEntry(student: string, initialMark = "") {
     if (busy || !eligible(student)) return;
     model.pinCourse();
@@ -94,44 +122,47 @@ export function TeacherBook({
         ?.focus(),
     );
   }
-  if (create === "shared")
-    return (
-      <AssessmentForm
-        initial={{ group, subject, date: day, period }}
-        onClose={() => setCreate(null)}
-        onSaved={(assessment) =>
-          setArea("assessments", {
-            assessment: assessment.id,
-            group: assessment.group_id,
-            subject: assessment.subject_id,
-            grade: "",
-            gradeTools: "",
-          })
-        }
-      />
-    );
-  if (create === "single")
-    return (
-      <GradeForm
-        initialGroup={group}
-        initialSubject={subject}
-        initialDate={day}
-        initialPeriod={period}
-        initialStudent={model.student || (model.search && rows.length === 1 ? rows[0] : "")}
-        onClose={() => setCreate(null)}
-      />
-    );
   return (
     <Panel className="grading-teacher">
+      {create === "shared" && (
+        <AssessmentForm
+          initial={{ group, subject, date: day, period }}
+          onClose={() => setCreate(null)}
+          onSaved={(assessment) => {
+            setCreate(null);
+            setAssessment(assessment.id, {
+              group: assessment.group_id,
+              subject: assessment.subject_id,
+              grade: "",
+              gradeTools: "",
+            });
+          }}
+        />
+      )}
+      {create === "single" && canWrite && (
+        <GradeForm
+          initialGroup={group}
+          initialSubject={subject}
+          initialDate={day}
+          initialPeriod={period}
+          initialStudent={model.student || (model.search && rows.length === 1 ? rows[0] : "")}
+          onClose={() => setCreate(null)}
+        />
+      )}
+
       <PanelHeader
+        variant="page"
         title={t("gradebook")}
-        actionLayout="inline"
+        description={canWrite ? (enabled ? t("quickKeys") : t("bookHint")) : t("manageGradesOnly")}
+      />
+      <PanelToolbar
+        align="end"
         actions={
           <>
-            {can("grading.write") && (
+            {canWrite && <DraftPublication drafts={drafts} disabled={busy} />}
+            {canWrite && (
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={busy || !enabled}
                 title={t("detailedEntry")}
                 onClick={() => setCreate("single")}
@@ -139,18 +170,16 @@ export function TeacherBook({
                 {t("singleMark")}
               </Button>
             )}
-            <Button
-              size="sm"
+            <CreateButton
+              variant={canWrite && drafts.length ? "secondary" : "primary"}
               disabled={busy || (teacher && !choice)}
               onClick={() => setCreate("shared")}
             >
-              <Plus aria-hidden="true" />
               {t("newAssessment")}
-            </Button>
+            </CreateButton>
           </>
         }
-      />
-      <div className="grading-scope" data-teacher={teacher}>
+      >
         <BookCourse model={model} busy={busy} />
         <DatePicker
           disabled={busy}
@@ -170,12 +199,9 @@ export function TeacherBook({
           value={model.search}
           onChange={(e) => model.setSearch(e.target.value)}
         />
-      </div>
-      <div className="grading-toolbar">
         <ChoiceGroup
           variant="filter"
           layout="grid"
-          className="grading-filters"
           label={t("status")}
           disabled={busy}
           value={view}
@@ -187,14 +213,12 @@ export function TeacherBook({
             { value: "withdrawn", label: t("withdrawnGrades") },
           ]}
         />
-        {model.student ? (
-          <Button size="sm" disabled={busy} variant="secondary" onClick={model.clearStudent}>
-            {t("resetStudents")}
-          </Button>
-        ) : (
-          enabled && <span className="grading-caption">{t("quickKeys")}</span>
-        )}
-      </div>
+      </PanelToolbar>
+      {model.student && (
+        <ClearFiltersButton disabled={busy} onClick={model.clearStudent}>
+          {t("resetStudents")}
+        </ClearFiltersButton>
+      )}
       {teacher && model.choices.isError ? (
         <ErrorState error={model.choices.error} onRetry={model.choices.refetch} />
       ) : model.loading ? (
@@ -207,19 +231,47 @@ export function TeacherBook({
           }
           action={
             model.search ? (
-              <Button variant="secondary" onClick={() => model.setSearch("")}>
+              <ClearFiltersButton onClick={() => model.setSearch("")}>
                 {t("resetStudents")}
-              </Button>
+              </ClearFiltersButton>
             ) : undefined
           }
         />
       ) : (
         <>
+          {enabled && model.rosterSize > 0 && (
+            <RosterProgress
+              done={model.rosterSize - model.ungraded.length}
+              total={model.rosterSize}
+              label={t("dayProgress", {
+                done: model.rosterSize - model.ungraded.length,
+                total: model.rosterSize,
+              })}
+            >
+              {firstUngraded && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => openEntry(firstUngraded)}
+                >
+                  {t("gradeNext", { name: studentLabel(firstUngraded) })}
+                </Button>
+              )}
+            </RosterProgress>
+          )}
           {teacher && !choice && <p role="status">{t("historicalTeaching")}</p>}
+          {averages.size > 0 && (
+            <small className="grading-caption">
+              {t(teacher ? "averageScopeTeaching" : "averageScopeBook")}
+            </small>
+          )}
           <section
+            data-entry={rows.some(eligible) || undefined}
+            data-averages={averages.size > 0 || undefined}
+            data-sparse={dates.length <= 2 || undefined}
             aria-label={t("gradebook")}
             className="grading-book"
-            ref={book}
+            ref={bookRef}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: posuvna tabulka musi jit ovladat klavesnici
             tabIndex={0}
             style={{ "--grading-columns": dates.length } as CSSProperties}
@@ -230,7 +282,7 @@ export function TeacherBook({
               rows={rows.map((id) => ({ id }))}
               getKey={(row) => row.id}
               rowDetail={(row) =>
-                entry?.student === row.id ? (
+                canWrite && entry?.student === row.id ? (
                   <div className="grading-row-entry">
                     {savedFor && <p role="status">{t("savedFor", { name: savedFor })}</p>}
                     <GradeEntry
@@ -269,35 +321,39 @@ export function TeacherBook({
                         {model.handle(row.id) != null && (
                           <small>{String(model.handle(row.id))}</small>
                         )}
-                      </span>{" "}
-                      {eligible(row.id) && (
-                        <NavigationButton
-                          disabled={busy}
-                          data-student={row.id}
-                          aria-label={t("newGradeOnDate", {
-                            name: studentLabel(row.id),
-                            date: dateLabel(day),
-                          })}
-                          title={t("newGradeForStudent", { name: studentLabel(row.id) })}
-                          onKeyDown={(event) => {
-                            if (
-                              /^[1-5]$/.test(event.key) &&
-                              !event.altKey &&
-                              !event.ctrlKey &&
-                              !event.metaKey
-                            ) {
-                              event.preventDefault();
-                              openEntry(row.id, event.key);
-                            }
-                          }}
-                          onClick={() => openEntry(row.id)}
-                        >
-                          <Plus size={17} aria-hidden="true" />
-                        </NavigationButton>
-                      )}
+                      </span>
                     </div>
                   ),
                 },
+                ...(averages.size
+                  ? [
+                      {
+                        key: "average",
+                        label: t("weightedAverage"),
+                        numeric: true,
+                        render: ({ id }: { id: string }) => {
+                          const periods = averages.get(id);
+                          return periods ? (
+                            [...periods.values()].map((grade) => (
+                              <PeriodAverage
+                                key={grade.id}
+                                grade={grade}
+                                records={grades}
+                                student={studentLabel(id)}
+                                disabled={busy}
+                                showPeriod={multiplePeriods}
+                              />
+                            ))
+                          ) : (
+                            <small title={t("noPublishedMark")}>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">{t("noPublishedMark")}</span>
+                            </small>
+                          );
+                        },
+                      },
+                    ]
+                  : []),
                 ...dates.map((date) => ({
                   key: date,
                   label: dateLabel(date),
@@ -318,18 +374,20 @@ export function TeacherBook({
                             .filter(Boolean)
                             .join(", ");
                           return (
-                            <SelectionButton
-                              variant="quiet"
-                              selected={false}
+                            <GradePreview
+                              variant="row"
+                              grade={grade}
+                              student={studentLabel(row.id)}
                               disabled={busy}
                               key={grade.id}
-                              aria-label={[studentLabel(row.id), description].join(", ")}
-                              title={[description, grade.comment].filter(Boolean).join(", ")}
-                              onClick={() => select(grade.id, { group, subject })}
+                              aria-description={[studentLabel(row.id), description].join(", ")}
+                              onOpen={() => select(grade.id, { group, subject })}
                               contentClassName="grading-mark"
                             >
                               <span className="grading-score">
-                                <strong>{grade.value}</strong>
+                                <strong data-withdrawn={grade.status === "withdrawn" || undefined}>
+                                  {grade.value}
+                                </strong>
                                 <small>
                                   <GradeWeightValue
                                     weight={grade.weight}
@@ -337,14 +395,69 @@ export function TeacherBook({
                                   />
                                 </small>
                               </span>
-                              {grade.status !== "published" && <small>{t(grade.status)}</small>}
-                            </SelectionButton>
+                              {dates.length <= 2 && grade.assessment_title && (
+                                <span className="grading-mark-note">{grade.assessment_title}</span>
+                              )}
+                              {grade.status !== "published" && (
+                                <Badge kind="status" variant="plain">
+                                  {t(grade.status)}
+                                </Badge>
+                              )}
+                            </GradePreview>
                           );
                         })}
                       </div>
                     );
                   },
                 })),
+                ...(rows.some(eligible)
+                  ? [
+                      {
+                        key: "add",
+                        label: t("newGrade"),
+                        render: (row: { id: string }) =>
+                          eligible(row.id) ? (
+                            <NavigationButton
+                              disabled={busy}
+                              data-student={row.id}
+                              aria-label={t("newGradeOnDate", {
+                                name: studentLabel(row.id),
+                                date: dateLabel(day),
+                              })}
+                              title={t("newGradeForStudent", { name: studentLabel(row.id) })}
+                              onKeyDown={(event) => {
+                                if (
+                                  event.altKey ||
+                                  event.ctrlKey ||
+                                  event.metaKey ||
+                                  event.nativeEvent.isComposing
+                                )
+                                  return;
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                  const buttons = book.current?.querySelectorAll<HTMLButtonElement>(
+                                    "button[data-student]:enabled",
+                                  );
+                                  if (!buttons) return;
+                                  const current = Array.from(buttons).indexOf(event.currentTarget);
+                                  const target =
+                                    buttons[current + (event.key === "ArrowDown" ? 1 : -1)];
+                                  if (target) {
+                                    event.preventDefault();
+                                    target.focus();
+                                  }
+                                } else if (/^[1-5]$/.test(event.key)) {
+                                  event.preventDefault();
+                                  openEntry(row.id, event.key);
+                                }
+                              }}
+                              onClick={() => openEntry(row.id)}
+                            >
+                              <Plus size={17} aria-hidden="true" />
+                            </NavigationButton>
+                          ) : null,
+                      },
+                    ]
+                  : []),
               ]}
             />
           </section>

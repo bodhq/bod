@@ -6,13 +6,18 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
-  DetailList,
+  DetailSection,
   Dialog,
-  DisclosureSummary,
   ErrorState,
   FormActions,
+  FormGrid,
   Input,
   Select,
+  SettingRow,
+  SettingsList,
+  Stack,
+  SupportingText,
+  SwitchField,
   TimePicker,
   useConfirm,
   useTranslation,
@@ -20,12 +25,16 @@ import {
 } from "@bod/core";
 import { useId, useState } from "react";
 
+import { dayName } from "../daily-ends";
 import { usePriorityEditor } from "../hooks/usePriorityEditor";
+import { lunchMinutes, lunchOverlap } from "../lunch-example";
 import { DailyEndEditor } from "./DailyEndEditor";
+import { RuleVisual } from "./RuleVisual";
 
 export function PriorityEditor({
   code,
   current,
+  slots,
   definition,
   version,
   teachers,
@@ -36,6 +45,7 @@ export function PriorityEditor({
 }: {
   code: PreferenceCode;
   current?: Row;
+  slots: Row[];
   definition: PreferenceDefault;
   version: Row;
   teachers: Record<string, string>;
@@ -144,12 +154,6 @@ export function PriorityEditor({
     </Select>
   );
   const days = parameters.preferred_days as number[] | undefined;
-  const lunchMinutes = (value: unknown) => {
-    const [hour = Number.NaN, minute = Number.NaN] = String(value ?? "")
-      .split(":")
-      .map(Number);
-    return hour * 60 + minute;
-  };
   const invalidWindow =
     (code === "lunch_break" &&
       !(
@@ -168,6 +172,7 @@ export function PriorityEditor({
     !invalidWindow &&
     Number.isInteger(lunchDuration) &&
     lunchDuration > 0;
+  const overlap = showLunchExample ? lunchOverlap(slots, lunchStart, lunchEnd) : undefined;
   const lunchTime = (minutes: number) =>
     new Intl.DateTimeFormat(i18n.resolvedLanguage, {
       hour: "2-digit",
@@ -204,211 +209,255 @@ export function PriorityEditor({
             save.mutate();
         }}
       >
-        {version.status === "draft" && (
-          <Button variant="secondary" disabled={save.isPending} onClick={model.resetDefaults}>
-            {t("priority.restoreDefaults")}
-          </Button>
-        )}
-        {code === "lunch_break" ? (
-          <Checkbox
-            label={t("priority.lunchEnabled")}
-            checked={Number(model.weight) > 0}
-            onChange={(event) => model.setWeight(event.target.checked ? "1" : "0")}
-            disabled={save.isPending || version.status !== "draft"}
-          />
-        ) : (
-          <Input
-            type="number"
-            label={t("priority.weight")}
-            required
-            min={0}
-            step={1}
-            max={1000000}
-            value={model.weight}
-            onChange={(event) => model.setWeight(event.target.value)}
-            disabled={save.isPending || version.status !== "draft"}
-            description={t("priority.weightHint")}
-          />
-        )}
-        {code === "lunch_break" && (
-          <>
-            <ChoiceGroup
-              label={t("priority.lunchAudience")}
-              value={String(parameters.scope ?? "class")}
-              onChange={(value) => {
-                change("scope", value);
-                change("group_id", null);
-                change("teacher_id", null);
-              }}
+        <SettingsList>
+          {code === "lunch_break" ? (
+            <SwitchField
+              label={t("priority.lunchEnabled")}
+              checked={Number(model.weight) > 0}
+              onChange={(checked) => model.setWeight(checked ? "1" : "0")}
               disabled={save.isPending || version.status !== "draft"}
-              options={[
-                { value: "class", label: t("priority.scope.student") },
-                { value: "teacher", label: t("priority.scope.teacher") },
-              ]}
             />
-            <Select
-              searchable
-              label={t("priority.lunchScope")}
-              value={String(
-                (parameters.scope === "teacher" ? parameters.teacher_id : parameters.group_id) ??
-                  "",
-              )}
-              onValueChange={(value) =>
-                change(parameters.scope === "teacher" ? "teacher_id" : "group_id", value || null)
-              }
+          ) : (
+            <Input
+              type="number"
+              label={t("priority.weight")}
+              required
+              min={0}
+              step={1}
+              max={1000000}
+              value={model.weight}
+              onChange={(event) => model.setWeight(event.target.value)}
               disabled={save.isPending || version.status !== "draft"}
-            >
-              <option value="">
-                {t(parameters.scope === "teacher" ? "priority.allTeachers" : "priority.allClasses")}
-              </option>
-              {Object.entries(parameters.scope === "teacher" ? teachers : classes).map(
-                ([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ),
-              )}
-            </Select>
-            <div className="ui-form-grid">
-              {time("window_start", true)}
-              {time("window_end", true)}
-              {number("duration_minutes", 1, 180)}
-            </div>
-            <p>{t("priority.lunchTimingHint")}</p>
-            {showLunchExample && (
-              <>
-                <DetailList
-                  items={[
-                    {
-                      key: "earliestLunch",
-                      label: t("priority.lunchEarliest"),
-                      value: t("priority.lunchInterval", {
-                        start: lunchTime(lunchStart),
-                        end: lunchTime(lunchEnd),
-                      }),
-                    },
-                  ]}
-                />
-                <p>{t("priority.lunchExampleHint")}</p>
-              </>
-            )}
-          </>
-        )}
-        {code !== "lunch_break" && "scope" in parameters && (
-          <ChoiceGroup
-            label={t("priority.field.scope")}
-            value={String(parameters.scope)}
-            onChange={(value) => change("scope", value)}
-            disabled={save.isPending || version.status !== "draft"}
-            options={(["both", "teacher", "student"] as const).map((value) => ({
-              value,
-              label: t(`priority.scope.${value}`),
-            }))}
-          />
-        )}
-        {code === "minimize_gaps" && (
-          <>
-            {number("max_gaps", 0, 30)}
-            {"student_weight" in definition.parameters && parameters.scope !== "teacher" && (
-              <details>
-                <DisclosureSummary>{t("priority.studentGapImportance")}</DisclosureSummary>
-                <div className="ui-stack">
-                  <p>{t("priority.studentGapHint")}</p>
-                  {number("student_weight", 1, 1000)}
-                </div>
-              </details>
-            )}
-          </>
-        )}
-        {code === "avoid_late_ends" && (
-          <>
-            {time("latest_end", true)}
-            {"penalty_mode" in definition.parameters && (
+              description={t("priority.weightHint")}
+            />
+          )}
+          {code === "lunch_break" && (
+            <Stack spacing="compact">
               <ChoiceGroup
-                label={t("priority.lateScoring")}
-                value={String(parameters.penalty_mode ?? "days")}
-                options={(["days", "quarter_hours"] as const).map((value) => ({
-                  value,
-                  label: t(`priority.lateScoring.${value}`),
-                }))}
-                onChange={(value) => change("penalty_mode", value)}
+                showLabel
+                label={t("priority.lunchAudience")}
+                value={String(parameters.scope ?? "class")}
+                onChange={(value) => {
+                  change("scope", value);
+                  change("group_id", null);
+                  change("teacher_id", null);
+                }}
                 disabled={save.isPending || version.status !== "draft"}
+                options={[
+                  { value: "class", label: t("priority.scope.student") },
+                  { value: "teacher", label: t("priority.scope.teacher") },
+                ]}
               />
-            )}
-            {"latest_end_by_day" in definition.parameters && (
-              <DailyEndEditor
-                parameters={parameters}
-                onChange={(key, value) => change(key, value)}
-                priorities={"day_weights" in definition.parameters}
+              <Select
+                searchable
+                label={t("priority.lunchScope")}
+                value={String(
+                  (parameters.scope === "teacher" ? parameters.teacher_id : parameters.group_id) ??
+                    "",
+                )}
+                onValueChange={(value) =>
+                  change(parameters.scope === "teacher" ? "teacher_id" : "group_id", value || null)
+                }
                 disabled={save.isPending || version.status !== "draft"}
-              />
-            )}
-          </>
-        )}
-        {code === "spread_subjects" && (
-          <div className="ui-form-grid">
-            {number("min_day_distance", 1, 6)}
-            {number("max_periods_per_day", 1, 16)}
-          </div>
-        )}
-        {["teaching_time", "prefer_room"].includes(code) && (
-          <>
-            <ChoiceGroup
-              label={t("commands.target")}
-              value={target}
-              disabled={save.isPending || version.status !== "draft"}
-              onChange={(value) => {
-                setTarget(value as typeof target);
-                for (const key of ["teaching_assignment_id", "subject_id", "group_id"])
-                  change(key, null);
-              }}
-              options={[
-                { value: "teaching_assignment_id", label: t("commands.assignment") },
-                { value: "subject_id", label: t("commands.subject") },
-                { value: "group_id", label: t("commands.group") },
-              ]}
-            />
-            {reference(target, targets[target])}
-          </>
-        )}
-        {code === "prefer_room" && reference("room_id", rooms)}
-        {["teacher_time", "prefer_near_office"].includes(code) && reference("teacher_id", teachers)}
-        {["teacher_time", "teaching_time"].includes(code) && (
-          <>
-            <div className="ui-form-grid">
-              {time("earliest_start")}
-              {time("latest_end")}
-            </div>
-            <fieldset className="ui-stack">
-              <legend>{t("priority.days")}</legend>
-              {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-                <Checkbox
-                  key={day}
-                  label={new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                    weekday: "long",
-                    timeZone: "UTC",
-                  }).format(new Date(Date.UTC(2026, 0, 4 + day)))}
-                  checked={days?.includes(day) ?? false}
-                  disabled={save.isPending || version.status !== "draft"}
-                  onChange={(event) =>
-                    change(
-                      "preferred_days",
-                      event.target.checked
-                        ? [...(days ?? []), day].sort((a, b) => a - b)
-                        : days?.filter((value) => value !== day),
-                    )
+              >
+                <option value="">
+                  {t(
+                    parameters.scope === "teacher" ? "priority.allTeachers" : "priority.allClasses",
+                  )}
+                </option>
+                {Object.entries(parameters.scope === "teacher" ? teachers : classes).map(
+                  ([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ),
+                )}
+              </Select>
+              <FormGrid>
+                {time("window_start", true)}
+                {time("window_end", true)}
+              </FormGrid>
+              {number("duration_minutes", 1, 180)}
+              <p className="field-description">{t("priority.lunchTimingHint")}</p>
+              {showLunchExample && (
+                <SettingRow
+                  title={t("priority.lunchEarliest")}
+                  description={
+                    overlap
+                      ? t("priority.lunchOverlap", {
+                          from: lunchTime(overlap.from),
+                          to: lunchTime(overlap.to),
+                          start: lunchTime(lunchStart),
+                        })
+                      : t("priority.lunchExampleHint")
                   }
+                >
+                  <strong>
+                    {t("priority.lunchInterval", {
+                      start: lunchTime(lunchStart),
+                      end: lunchTime(lunchEnd),
+                    })}
+                  </strong>
+                </SettingRow>
+              )}
+              {overlap &&
+                overlap.to + lunchDuration <= lunchMinutes(parameters.window_end) &&
+                version.status === "draft" && (
+                  <div className="page-actions">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={save.isPending}
+                      onClick={() =>
+                        change(
+                          "window_start",
+                          `${String(Math.floor(overlap.to / 60)).padStart(2, "0")}:${String(overlap.to % 60).padStart(2, "0")}`,
+                        )
+                      }
+                    >
+                      {t("priority.lunchAfter", { time: lunchTime(overlap.to) })}
+                    </Button>
+                  </div>
+                )}
+            </Stack>
+          )}
+          {code !== "lunch_break" && "scope" in parameters && (
+            <ChoiceGroup
+              showLabel
+              label={t("priority.field.scope")}
+              value={String(parameters.scope)}
+              onChange={(value) => change("scope", value)}
+              disabled={save.isPending || version.status !== "draft"}
+              options={(["both", "teacher", "student"] as const).map((value) => ({
+                value,
+                label: t(`priority.scope.${value}`),
+              }))}
+            />
+          )}
+          {code === "minimize_gaps" && (
+            <>
+              {number("max_gaps", 0, 30)}
+              {"student_weight" in definition.parameters && parameters.scope !== "teacher" && (
+                <DetailSection title={t("priority.studentGapImportance")}>
+                  <Stack>
+                    <SupportingText>{t("priority.studentGapHint")}</SupportingText>
+                    {number("student_weight", 1, 1000)}
+                  </Stack>
+                </DetailSection>
+              )}
+            </>
+          )}
+          {code === "avoid_late_ends" && (
+            <>
+              {time("latest_end", true)}
+              {"penalty_mode" in definition.parameters && (
+                <ChoiceGroup
+                  showLabel
+                  label={t("priority.lateScoring")}
+                  value={String(parameters.penalty_mode ?? "days")}
+                  options={(["days", "quarter_hours"] as const).map((value) => ({
+                    value,
+                    label: t(`priority.lateScoring.${value}`),
+                  }))}
+                  onChange={(value) => change("penalty_mode", value)}
+                  disabled={save.isPending || version.status !== "draft"}
                 />
-              ))}
-            </fieldset>
-          </>
-        )}
-        {code === "prefer_near_office" && (
-          <>
-            {reference("office_room_id", rooms)}
-            {number("max_distance", 0, 100000)}
-          </>
-        )}
+              )}
+              {"latest_end_by_day" in definition.parameters && (
+                <DailyEndEditor
+                  parameters={parameters}
+                  onChange={(key, value) => change(key, value)}
+                  priorities={"day_weights" in definition.parameters}
+                  disabled={save.isPending || version.status !== "draft"}
+                />
+              )}
+            </>
+          )}
+          {code === "spread_subjects" && (
+            <FormGrid>
+              {number("min_day_distance", 1, 6)}
+              {number("max_periods_per_day", 1, 16)}
+            </FormGrid>
+          )}
+          {["teaching_time", "prefer_room"].includes(code) && (
+            <>
+              <ChoiceGroup
+                showLabel
+                label={t("commands.target")}
+                value={target}
+                disabled={save.isPending || version.status !== "draft"}
+                onChange={(value) => {
+                  setTarget(value as typeof target);
+                  for (const key of ["teaching_assignment_id", "subject_id", "group_id"])
+                    change(key, null);
+                }}
+                options={[
+                  { value: "teaching_assignment_id", label: t("commands.assignment") },
+                  { value: "subject_id", label: t("commands.subject") },
+                  { value: "group_id", label: t("commands.group") },
+                ]}
+              />
+              {reference(target, targets[target])}
+            </>
+          )}
+          {code === "prefer_room" && reference("room_id", rooms)}
+          {["teacher_time", "prefer_near_office"].includes(code) &&
+            reference("teacher_id", teachers)}
+          {["teacher_time", "teaching_time"].includes(code) && (
+            <>
+              <FormGrid>
+                {time("earliest_start")}
+                {time("latest_end")}
+              </FormGrid>
+              <fieldset className="ui-field">
+                <legend>{t("priority.days")}</legend>
+                <div className="planner-rule-weekdays">
+                  {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                    <Checkbox
+                      key={day}
+                      label={dayName(day, i18n.resolvedLanguage, "short")}
+                      aria-label={dayName(day, i18n.resolvedLanguage)}
+                      checked={days?.includes(day) ?? false}
+                      disabled={save.isPending || version.status !== "draft"}
+                      onChange={(event) =>
+                        change(
+                          "preferred_days",
+                          event.target.checked
+                            ? [...(days ?? []), day].sort((a, b) => a - b)
+                            : days?.filter((value) => value !== day),
+                        )
+                      }
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
+          {code === "prefer_near_office" && (
+            <>
+              {reference("office_room_id", rooms)}
+              {number("max_distance", 0, 100000)}
+            </>
+          )}
+        </SettingsList>
+        {Number(model.weight) > 0 &&
+          !invalidWindow &&
+          !missing &&
+          [
+            "lunch_break",
+            "avoid_late_ends",
+            "teaching_time",
+            "teacher_time",
+            "spread_subjects",
+            "minimize_gaps",
+          ].includes(code) && (
+            <RuleVisual
+              code={code}
+              parameters={parameters}
+              slots={slots}
+              roomName={(id) => rooms[id] ?? t("priority.selectedRoom")}
+            />
+          )}
         {invalidWindow && (
           <ErrorState
             message={t(
@@ -417,16 +466,27 @@ export function PriorityEditor({
           />
         )}
         {save.isError && <ErrorState error={save.error} />}
-        <FormActions
-          form={formId}
-          onCancel={close}
-          pending={save.isPending}
-          dirty={dirty}
-          disabled={
-            (!dirty && !!current) || !!missing || invalidWindow || version.status !== "draft"
-          }
-          submitLabel={t(code === "lunch_break" ? "priority.saveRule" : "priority.save")}
-        />
+        {version.status === "draft" && (
+          <FormActions
+            status={
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={save.isPending}
+                onClick={model.resetDefaults}
+              >
+                {t("priority.restoreDefaults")}
+              </Button>
+            }
+            form={formId}
+            onCancel={close}
+            pending={save.isPending}
+            dirty={dirty}
+            disabled={(!dirty && !!current) || !!missing || invalidWindow}
+            submitLabel={t(code === "lunch_break" ? "priority.saveRule" : "priority.save")}
+          />
+        )}
       </form>
     </Dialog>
   );

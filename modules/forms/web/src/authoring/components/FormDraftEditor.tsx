@@ -1,6 +1,6 @@
 import type { FormVersionRead, MissingRespondent } from "@bod/api-client";
 
-import { collectPages, ErrorState, LoadingState, useTranslation } from "@bod/core";
+import { collectPages, Dialog, ErrorState, LoadingState, useTranslation } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { formApi } from "../../library/api";
@@ -18,9 +18,18 @@ export function FormDraftEditor({ form, onClose }: { form: FormVersionRead; onCl
         return page.missing;
       }, signal),
   });
-  if (recipients.isPending) return <LoadingState />;
+  if (recipients.isPending)
+    return (
+      <Dialog showCancel open size="wide" title={form.title} onClose={onClose}>
+        <LoadingState />
+      </Dialog>
+    );
   if (recipients.isError)
-    return <ErrorState error={recipients.error} onRetry={recipients.refetch} />;
+    return (
+      <Dialog showCancel open size="wide" title={form.title} onClose={onClose}>
+        <ErrorState error={recipients.error} onRetry={recipients.refetch} />
+      </Dialog>
+    );
   return (
     <FormBuilder
       previous={form}

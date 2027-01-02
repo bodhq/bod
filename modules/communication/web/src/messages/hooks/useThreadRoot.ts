@@ -14,7 +14,8 @@ export function useThreadRoot(conversationId: string, id: string) {
     refetchInterval: live ? false : 15_000,
     queryFn: async ({ signal }) => {
       const message = await messageApi.get(id, signal);
-      if (message.conversation_id !== conversationId) throw new Error(t("workspace.wrongThread"));
+      if (message.conversation_id !== conversationId || message.id !== id || message.thread_root_id)
+        throw new Error(t("workspace.wrongThread"));
       return message;
     },
   });

@@ -1,6 +1,23 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "loads.unsaved": "Rozepsané dotace ({{count}})",
+  "loads.sessionHint":
+    "Změny zůstanou v této kartě do obnovení stránky. Před sestavením je uložte.",
+  "loads.discard": "Zahodit",
+  "loads.discardHint":
+    "Zahodíte všechny rozepsané dotace tohoto plánu včetně skrytých řádků. Uložené hodnoty zůstanou stejné.",
+  "loads.changed":
+    "Uložená dotace se změnila. Původně {{before}}, nyní {{current}}. Před uložením zkontrolujte rozdíl.",
+  "loads.changedConfirm": "Chci přepsat změněné dotace svými hodnotami.",
+  "loads.revert": "Vrátit uloženou hodnotu",
+  "loads.retryPreview": "Načíst nové porovnání",
+  "loads.recheck": "Dotace se mezitím změnily. Zkontrolujte aktuální hodnoty před dalším uložením.",
+  "loads.invalidDraft":
+    "Zkontrolujte rozepsané hodnoty i ve skrytých řádcích. Každý týden potřebuje celé nezáporné číslo. Pro týden bez výuky zadejte 0.",
+  "loads.askGroups":
+    "Požádejte správce školy, aby pro rok {{year}} připravil třídy a skupiny výuky.",
+  "loads.context": "{{name}} ({{classes}})",
   "loads.equipment": "Požadované pevné vybavení",
   "workload.select": "Výběr",
   "workload.needSelection": "Nejdřív vyberte úvazky v prvním kroku.",
@@ -24,9 +41,22 @@ export const cs = {
   "loads.focused": "Vybraný úvazek k opravě",
   "loads.showAll": "Zobrazit všechny úvazky",
   "loads.assignmentLabel": "{{subject}}, {{group}}",
-  "loads.title": "Úvazky výuky",
+  "loads.filters": "Filtry",
+  "loads.status": "Úvazky podle zadaných hodin",
+  "loads.tools": "Nástroje",
+  "loads.editLabel": "Upravit úvazek pro {{subject}}, {{group}}, {{teacher}}",
+  "loads.column": "Týden {{code}}",
+  "loads.title": "Úvazky",
+  "loads.summary":
+    "Úvazky: {{assignments}} · Třídy a skupiny: {{groups}} · Vyučující: {{teachers}}",
+  "loads.none": "Bez výuky",
+  "loads.periods_one": "{{count}} hod.",
+  "loads.periods_few": "{{count}} hod.",
+  "loads.periods_other": "{{count}} hod.",
+  "loads.reset": "Zrušit filtry",
   "loads.description":
     "Přiřaďte skupině předmět a vyučujícího. Počty hodin nastavte zvlášť pro každý týden cyklu.",
+  "loads.unavailableGroup": "Vybraná skupina není v tomto školním roce dostupná",
   "loads.loading": "Načítám úvazky…",
   "loads.add": "Přidat úvazek",
   "loads.edit": "Upravit úvazek",
@@ -36,15 +66,15 @@ export const cs = {
   "loads.allGroups": "Všechny třídy a skupiny",
   "loads.groupScope": "Třída nebo skupina",
   "loads.allTeachers": "Všichni vyučující",
-  "loads.incompleteOnly": "Jen bez úplné dotace",
-  "loads.count": "Úvazky: {{count}}",
-  "loads.missingCount": "Bez úplné dotace: {{count}}",
+  "loads.count": "Vše ({{count}})",
+  "loads.missingCount": "Chybí ({{count}})",
   "loads.noWeeks": "Nejprve nastavte týdny cyklu. Potom můžete doplnit počty hodin.",
   "loads.distribution": "Rozložení výuky mezi vyučující",
   "loads.distributionHint":
     "Součet uložených hodin pro všechny týdny cyklu. Nejde o průměrný týdenní úvazek.",
   "loads.distributionLabel": "Celkové hodiny vyučujících v cyklu",
   "loads.subject": "Předmět",
+  "loads.requirements": "Požadavky na výuku, {{subject}}, {{group}}",
   "loads.group": "Skupina",
   "loads.roomType": "Typ učebny pro všechny hodiny",
   "loads.type": "Typ",
@@ -52,7 +82,6 @@ export const cs = {
   "loads.block": "Navazující hodiny: {{count}}",
   "loads.start": "Preferovaně od hodiny {{position}}",
   "loads.week": "Týden {{code}}",
-  "loads.weekHours": "Hodin v týdnu {{code}}",
   "loads.hours": "Počet hodin",
   "loads.hoursLabel": "Počet hodin: {{assignment}}, týden {{week}}",
   "loads.missing": "Dotace chybí",
@@ -63,10 +92,6 @@ export const cs = {
   "loads.emptyHint": "Přiřaďte skupině předmět a vyučujícího.",
   "loads.noMatches": "Výběru neodpovídají žádné úvazky",
   "loads.noMatchesHint": "Změňte hledání nebo filtry. Uložené úvazky zůstávají zachované.",
-  "loads.locked": "Uzamčený plán",
-  "loads.lockedHint":
-    "Publikovaný plán chrání hotový rozvrh. Pro změnu úvazků otevřete plátno a vytvořte kopii návrhu.",
-  "loads.openCanvas": "Otevřít plátno",
   "loads.editorHint":
     "Typ učebny i minimální počty kusů vybavení platí pro každou hodinu tohoto úvazku.",
   "loads.consecutive": "Počet navazujících hodin",
@@ -74,6 +99,23 @@ export const cs = {
 } as const;
 
 export const en = {
+  "loads.unsaved": "Unsaved weekly hours ({{count}})",
+  "loads.sessionHint":
+    "Changes stay in this tab until you reload. Save before building the timetable.",
+  "loads.discard": "Discard",
+  "loads.discardHint":
+    "Discard all unsaved hours in this plan, including hidden rows. Saved values will stay the same.",
+  "loads.changed":
+    "Saved hours changed from {{before}} to {{current}}. Review the difference before saving.",
+  "loads.changedConfirm": "Overwrite changed hours with my values.",
+  "loads.revert": "Restore saved value",
+  "loads.retryPreview": "Refresh comparison",
+  "loads.recheck": "Weekly hours have changed. Review the current values before saving again.",
+  "loads.invalidDraft":
+    "Check draft values, including hidden rows. Enter a non-negative integer for each week, or 0 for no lessons.",
+  "loads.askGroups":
+    "Ask the school administrator to prepare classes and teaching groups for {{year}}.",
+  "loads.context": "{{name}} ({{classes}})",
   "loads.equipment": "Required fixed equipment",
   "workload.select": "Selection",
   "workload.needSelection": "Select assignments in the first step.",
@@ -97,9 +139,22 @@ export const en = {
   "loads.focused": "Selected assignment to fix",
   "loads.showAll": "Show all assignments",
   "loads.assignmentLabel": "{{subject}}, {{group}}",
+  "loads.filters": "Filters",
+  "loads.status": "Assignment status",
+  "loads.tools": "Tools",
+  "loads.editLabel": "Edit assignment for {{subject}}, {{group}}, {{teacher}}",
+  "loads.column": "Week {{code}}",
   "loads.title": "Teaching assignments",
+  "loads.summary":
+    "Assignments: {{assignments}} · Classes and groups: {{groups}} · Teachers: {{teachers}}",
+  "loads.none": "No lessons",
+  "loads.periods_one": "{{count}} lesson",
+  "loads.periods_few": "{{count}} lessons",
+  "loads.periods_other": "{{count}} lessons",
+  "loads.reset": "Clear filters",
   "loads.description":
     "Assign a subject and teacher to a group. Set the number of lessons separately for each cycle week.",
+  "loads.unavailableGroup": "The selected group is unavailable in this school year",
   "loads.loading": "Loading teaching assignments…",
   "loads.add": "Add teaching assignment",
   "loads.edit": "Edit teaching assignment",
@@ -109,15 +164,15 @@ export const en = {
   "loads.allGroups": "All classes and groups",
   "loads.groupScope": "Class or group",
   "loads.allTeachers": "All teachers",
-  "loads.incompleteOnly": "Only incomplete workloads",
-  "loads.count": "Assignments: {{count}}",
-  "loads.missingCount": "Incomplete workloads: {{count}}",
+  "loads.count": "All ({{count}})",
+  "loads.missingCount": "Missing ({{count}})",
   "loads.noWeeks": "Set up cycle weeks first. Then enter the lesson counts.",
   "loads.distribution": "Teaching distribution",
   "loads.distributionHint":
     "Total saved lesson counts across all cycle weeks. This is not an average weekly workload.",
   "loads.distributionLabel": "Total teacher lessons in the cycle",
   "loads.subject": "Subject",
+  "loads.requirements": "Teaching requirements, {{subject}}, {{group}}",
   "loads.group": "Group",
   "loads.roomType": "Room type for all lessons",
   "loads.type": "Type",
@@ -125,7 +180,6 @@ export const en = {
   "loads.block": "Consecutive lessons: {{count}}",
   "loads.start": "Prefer starting from period {{position}}",
   "loads.week": "Week {{code}}",
-  "loads.weekHours": "Lessons in week {{code}}",
   "loads.hours": "Lesson count",
   "loads.hoursLabel": "Lesson count: {{assignment}}, week {{week}}",
   "loads.missing": "Workload not set",
@@ -136,10 +190,6 @@ export const en = {
   "loads.emptyHint": "Assign a subject and teacher to a group.",
   "loads.noMatches": "No assignments match your filters",
   "loads.noMatchesHint": "Change your search or filters. Saved assignments are retained.",
-  "loads.locked": "Locked plan",
-  "loads.lockedHint":
-    "The published plan protects the current timetable. To change assignments, open the canvas and create a draft copy.",
-  "loads.openCanvas": "Open the canvas",
   "loads.editorHint":
     "Room type and minimum equipment quantities apply to every lesson of this assignment.",
   "loads.consecutive": "Consecutive lesson count",

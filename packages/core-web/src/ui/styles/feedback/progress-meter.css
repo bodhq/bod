@@ -1,0 +1,25 @@
+@layer components {
+  .ui-progress-meter {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: var(--bod-space-2);
+    border: 0;
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    background: var(--color-muted);
+    color: var(--color-primary-accessible);
+  }
+
+  .ui-progress-meter::-webkit-progress-bar {
+    background: var(--color-muted);
+  }
+
+  .ui-progress-meter::-webkit-progress-value {
+    background: var(--color-primary-accessible);
+  }
+
+  .ui-progress-meter::-moz-progress-bar {
+    background: var(--color-primary-accessible);
+  }
+}

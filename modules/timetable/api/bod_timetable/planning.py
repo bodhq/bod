@@ -44,7 +44,7 @@ def command(
     authorize_command: Callable[[AccessContext], None] | None = None,
 ) -> dict[str, Any]:
     request_hash = content_hash(
-        {"target_id": target_id, "payload": payload.model_dump(mode="json")}
+        {"target_id": target_id, "payload": payload.command_data()}
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:

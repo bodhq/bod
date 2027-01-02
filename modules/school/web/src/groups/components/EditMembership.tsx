@@ -3,13 +3,16 @@ import type { useGroupStudents } from "../hooks/useGroupStudents";
 import type { GroupContext } from "../membership";
 
 import {
+  addDays,
   Button,
   ChoiceGroup,
   CommandForm,
   DatePicker,
+  DateRangePicker,
   ErrorState,
   LoadingState,
   SelectionPicker,
+  Stack,
   today,
   useTranslation,
   workspaceKey,
@@ -17,7 +20,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { membershipPreview, useMembershipChange } from "../api";
+import { membershipLimit, membershipPreview, useMembershipChange } from "../api";
+import { StudentIdentifier, studentCode } from "./StudentIdentifier";
 
 type Props = {
   group: string;
@@ -25,6 +29,7 @@ type Props = {
   context: GroupContext;
   students: ReturnType<typeof useGroupStudents>;
 };
+
 export function EditMembership(props: Props) {
   const { t } = useTranslation("school");
   const [show, toggle] = useState(false);
@@ -37,6 +42,7 @@ export function EditMembership(props: Props) {
     </>
   );
 }
+
 function Editor({ group, name, context, students, close }: Props & { close: () => void }) {
   const { t } = useTranslation("school");
   const day = today();
@@ -54,6 +60,12 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
       )
       .map((item) => String(item.student_id)),
   );
+  const labelFor = (id: string) => {
+    const row = students.roster.get(id);
+    return row
+      ? [row.name, studentCode(row.identifier)].filter(Boolean).join(" / ")
+      : t("selection.unavailable");
+  };
   const options = Array.from(students.roster.values())
     .filter((row) =>
       operation === "remove"
@@ -64,7 +76,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
     )
     .map((row) => ({
       value: row.id,
-      label: [row.name, row.identifier].filter(Boolean).join(" / "),
+      label: [row.name, row.identifier].filter(Boolean).join(" "),
     }));
   const selection: MembershipSelection = {
     student_ids: ids,
@@ -89,8 +101,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
   });
   const submit = useMembershipChange();
   const plan = valid ? query.data : undefined;
-  const names = (entries: string[]) =>
-    entries.map((id) => students.roster.get(id)?.name ?? t("selection.unavailable")).join(", ");
+  const names = (entries: string[]) => entries.map(labelFor).join(", ");
   return (
     <CommandForm
       title={name}
@@ -121,30 +132,58 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
         }))}
       />
       {operation === "replace" && <p>{t("members.replaceHint")}</p>}
-      <DatePicker
-        label={t("members.start")}
-        value={start}
-        onChange={(value) => {
-          from(value);
-          select([]);
-        }}
-      />
-      {operation === "add" && <DatePicker label={t("members.end")} value={end} onChange={to} />}
+      {operation === "add" ? (
+        <DateRangePicker
+          required
+          label={t("manual.period")}
+          min={context.from}
+          max={addDays(context.to, -1)}
+          value={{ from: start, to: addDays(end, -1) }}
+          onChange={(range) => {
+            if (range.from !== start) select([]);
+            from(range.from);
+            to(addDays(range.to, 1));
+          }}
+        />
+      ) : (
+        <DatePicker
+          label={t("members.start")}
+          value={start}
+          required
+          min={context.from}
+          max={addDays(context.to, -1)}
+          onChange={(value) => {
+            from(value);
+            select([]);
+          }}
+        />
+      )}
       <SelectionPicker
         key={operation + start}
         bulk
         label={t("members.students")}
-        limit={2000}
+        limit={membershipLimit}
         options={options}
+        renderLabel={({ value }) => {
+          const row = students.roster.get(value);
+          return (
+            row && (
+              <span className="ui-stack" data-spacing="label">
+                <span>{row.name}</span>
+                <StudentIdentifier value={row.identifier} />
+              </span>
+            )
+          );
+        }}
         value={ids}
         onChange={select}
       />
-      {query.isFetching ? (
+      {query.isLoading ? (
         <LoadingState layout="inline" />
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : plan ? (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           {!!plan.added.length && <p>{t("members.added", { names: names(plan.added) })}</p>}
           {!!plan.removed.length && <p>{t("members.removed", { names: names(plan.removed) })}</p>}
           <p>
@@ -158,7 +197,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
             <p>{t("members.overlap", { names: names(plan.overlap_student_ids) })}</p>
           )}
           {!plan.confirmation_available && <p role="alert">{t("members.blocked")}</p>}
-        </div>
+        </Stack>
       ) : (
         !!ids.length && !valid && <p role="alert">{t("manual.invalid")}</p>
       )}

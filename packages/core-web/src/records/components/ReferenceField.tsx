@@ -1,13 +1,14 @@
 import type { FieldDefinition, Row } from "../types";
 
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
+import { usePagedRows } from "../../api/hooks/usePageSeries";
 import { PAGE_SIZE } from "../../api/pagination";
 import { useAuthUser } from "../../auth/store";
 import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Select } from "../../ui/forms/Select";
+import { SupportingText } from "../../ui/layout/Flow";
 import { useRecordCatalog } from "../catalog";
 import { rowLabel } from "../format";
 import { referenceRows } from "../hooks/useRecordOptions";
@@ -37,20 +38,21 @@ export function ReferenceField({
   const filter =
     referenceScope[field.reference ?? ""] ??
     (applyScope ? scope?.referenceFilters?.[field.reference ?? ""] : undefined);
-  const [offset, setOffset] = useState(0);
+
   const source = resources.find((resource) => resource.id === field.reference);
   const labels = useReferenceNames(source?.labelReferences ?? []);
   const canRead = user?.permissions?.includes(source?.permission ?? "users.manage") ?? false;
-  const options = filter
-    ? source
-      ? recordQueries.all(source)
-      : recordQueries.directory()
-    : recordQueries.page(source, offset);
-  const query = useQuery<Row[]>({
-    queryKey: options.queryKey,
-    queryFn: options.queryFn,
-    enabled: canRead,
-  });
+  const query = usePagedRows<Row>(
+    (offset) => {
+      const options = filter
+        ? source
+          ? recordQueries.all(source)
+          : recordQueries.directory()
+        : recordQueries.page(source, offset);
+      return { queryKey: options.queryKey, queryFn: options.queryFn, enabled: canRead };
+    },
+    filter ? Infinity : PAGE_SIZE,
+  );
   const choices = useMemo(() => {
     const rows = referenceRows(query.data ?? [], field.referenceKey);
     if (!filter) return rows;
@@ -96,6 +98,7 @@ export function ReferenceField({
         onValueChange={(value) => onChange(value)}
         required={field.required}
         disabled={disabled || query.isLoading}
+        continuation={query.continuation.hasMore ? query.continuation : undefined}
       >
         <option value="">
           {query.isLoading ? moduleI18n.t("core:copy.loading") : t("records.select")}
@@ -106,7 +109,7 @@ export function ReferenceField({
         {choices.map((row) => {
           const key = String(row.id ?? row.code ?? row.group_id);
           return (
-            <option key={key} value={key}>
+            <option data-category={source?.getCategory?.(row, labels)} key={key} value={key}>
               {source?.getLabel?.(row, labels) || rowLabel(row)}
             </option>
           );
@@ -121,41 +124,16 @@ export function ReferenceField({
         </p>
       )}
       {!query.isLoading && !query.isError && !rows.length && (
-        <p className="text-sm text-(--color-muted-foreground)">
+        <SupportingText>
           {source
             ? moduleI18n.t("core:copy.theResourceIsEmptyCreateTheRequired", {
                 value0: source.title,
               })
             : moduleI18n.t("core:copy.thereAreNoAccountsOnThisPage")}
-        </p>
+        </SupportingText>
       )}
       {rows.length > 0 && choices.length === 0 && (
-        <p className="text-sm text-(--color-muted-foreground)">
-          {moduleI18n.t("core:copy.thereAreNoRecordsForTheSelected")}
-        </p>
-      )}
-      {!filter && (offset > 0 || rows.length === PAGE_SIZE) && (
-        <div className="flex items-center gap-2 text-xs">
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={offset === 0 || query.isFetching}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-          >
-            {moduleI18n.t("core:copy.previous")}
-          </Button>
-          <span>
-            {offset + 1}–{offset + rows.length}
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={rows.length < PAGE_SIZE || query.isFetching}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-          >
-            {moduleI18n.t("core:copy.next")}
-          </Button>
-        </div>
+        <SupportingText>{moduleI18n.t("core:copy.thereAreNoRecordsForTheSelected")}</SupportingText>
       )}
     </div>
   );

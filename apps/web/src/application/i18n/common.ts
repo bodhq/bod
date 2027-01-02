@@ -1,6 +1,14 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "diagnostics.module_load_failed": "Vstup agendy se nepodařilo načíst.",
+  "diagnostics.module_timeout": "Vypršel čas pro načtení vstupu agendy.",
+  "diagnostics.module_preload_failed":
+    "Přednačtení agend selhalo. Agendy se mohou načíst při otevření.",
+  "diagnostics.unsupported_extension_version":
+    "Verze rozšíření není podporovaná. Rozšíření agendy se nepoužijí.",
+  "diagnostics.invalid_module_extension": "Rozšíření neodpovídá smlouvě agendy a bylo vynecháno.",
+  "diagnostics.duplicate_module_extension": "Rozšíření poskytuje více agend. Nebylo použito.",
   "notification.absenceReminder": "Připomenutí neomluvené absence",
   "notification.announcement": "Oznámení v kanálu",
   "notification.directMessage": "Nová soukromá zpráva",
@@ -34,12 +42,12 @@ export const cs = {
   "notification.eventCancelled": "Školní událost zrušena",
   "notification.eventAudienceRemoved": "Změna účasti na události",
   "notification.eventOccurrenceChanged": "Změna termínu události",
-  "copy.overviewUnavailable": "Přehled se nepodařilo načíst",
   "copy.recordLesson": "Zapsat hodinu",
   "copy.youDoNotHavePermissionToAccess": "K této agendě nemáte oprávnění",
   accessHelp:
     "Zkontrolujte svou aktivní roli. Pokud vám přístup chybí, obraťte se na správce školy.",
   pageNotFound: "Stránku jsme nenašli",
+  invalidLink: "Zkontrolujte adresu. Odkaz může být neúplný nebo zastaralý.",
   pageNotFoundHelp: "Odkaz už nemusí platit nebo škola tuto agendu nepoužívá.",
   "copy.open": "Otevřít",
   "copy.yourAccountIsReady": "Váš účet je připraven",
@@ -49,8 +57,9 @@ export const cs = {
   "modules.versionMismatch":
     "Verze aplikace a serveru se liší. Zkuste to znovu po dokončení aktualizace.",
   "modules.updating": "Načítá se nová verze aplikace.",
-  "modules.invalid":
-    "Modul {{module}} se nespustil. Pokud se chyba opakuje, obraťte se na správce školy.",
+  "modules.unavailable": "Načtení se nezdařilo. Zkuste to znovu nebo se obraťte na správce školy.",
+  "modules.dependency":
+    "K otevření je potřeba agenda {{module}}, která je teď nedostupná. Zkuste to za chvíli znovu.",
   "copy.studentsAndParents": "Žáci a rodiče",
   "copy.excuseRequestsToProcess": "Omluvenky k vyřízení",
   "copy.allExcuseRequests": "Všechny omluvenky",
@@ -116,6 +125,15 @@ export const cs = {
 } as const;
 
 export const en = {
+  "diagnostics.module_load_failed": "The module entry could not be loaded.",
+  "diagnostics.module_timeout": "The module entry timed out while loading.",
+  "diagnostics.module_preload_failed": "Module preload failed. Modules may still load when opened.",
+  "diagnostics.unsupported_extension_version":
+    "Unsupported extension version. The module's extensions were skipped.",
+  "diagnostics.invalid_module_extension":
+    "The extension did not match the module contract and was skipped.",
+  "diagnostics.duplicate_module_extension":
+    "Multiple modules provide this extension. It was skipped.",
   "notification.absenceReminder": "Absence reminder",
   "notification.announcement": "Channel announcement",
   "notification.directMessage": "New direct message",
@@ -149,12 +167,12 @@ export const en = {
   "notification.eventCancelled": "School event cancelled",
   "notification.eventAudienceRemoved": "Event audience changed",
   "notification.eventOccurrenceChanged": "Event occurrence changed",
-  "copy.overviewUnavailable": "Could not load the overview",
   "copy.recordLesson": "Record lesson",
   "copy.youDoNotHavePermissionToAccess": "You do not have permission to access this agenda",
   accessHelp:
     "Check your active role. If you still need access, contact your school administrator.",
   pageNotFound: "Page not found",
+  invalidLink: "Check the address. The link may be incomplete or out of date.",
   pageNotFoundHelp: "The link may be outdated or your school may not use this module.",
   "copy.open": "Open",
   "copy.yourAccountIsReady": "Your account is ready",
@@ -164,8 +182,10 @@ export const en = {
   "modules.versionMismatch":
     "The web and API versions do not match. Try again after the update finishes.",
   "modules.updating": "Loading a new application version.",
-  "modules.invalid":
-    "Module {{module}} could not start. If the problem persists, contact your school administrator.",
+  "modules.unavailable":
+    "Could not load this page. Try again or contact your school administrator.",
+  "modules.dependency":
+    "This page requires {{module}}, which is currently unavailable. Try again in a moment.",
   "copy.studentsAndParents": "Students and parents",
   "copy.excuseRequestsToProcess": "Excuse requests to process",
   "copy.allExcuseRequests": "All excuse requests",

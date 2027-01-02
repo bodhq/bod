@@ -2,6 +2,7 @@
 import PageTitle from "@astrojs/starlight/components/PageTitle.astro";
 
 import { isTechnical } from "../navigation";
+import { sourceRoot } from "../repository";
 
 const { id } = Astro.locals.starlightRoute;
 ---
@@ -11,6 +12,6 @@ const { id } = Astro.locals.starlightRoute;
 {isTechnical(id) && !id.startsWith("preview/") && (
   <p class="docs-edition" data-pagefind-ignore>
     {id.startsWith("development/") ? "Vývojová dokumentace" : "Správa serveru"}
-    <a href="https://github.com/bodhq/bod/tree/main">Zdrojový kód</a>
+    <a href={sourceRoot}>Zdrojový kód</a>
   </p>
 )}

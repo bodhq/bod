@@ -3,14 +3,15 @@ import type { SchoolMembership } from "@bod/api-client";
 import {
   addDays,
   Button,
-  ButtonLink,
   DateText,
   DetailList,
   DetailSection,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationLink,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   today,
   usePermissions,
@@ -20,11 +21,12 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
-import { EnrollmentDialog } from "../../../classes/components/EnrollmentDialog";
+import { EnrollmentPage } from "../../../classes/components/EnrollmentPage";
 import { StudentDetailsButton } from "../../../students/components/StudentDetails";
 import { familyHref } from "../../../workspace/school-navigation";
 import { SchoolYearScope } from "../../../years/components/SchoolYearScope";
 import { registryQueries } from "../../api";
+
 export function Memberships({
   student,
   accountId,
@@ -42,21 +44,17 @@ export function Memberships({
   if (!can("school.manage")) return null;
   return (
     <>
-      <PanelHeader
-        title={t("registry.memberships")}
-        actions={
-          person && (
-            <>
-              <StudentDetailsButton student={person} accountId={accountId} name={name} />
-              {can("registry.manage") && (
-                <ButtonLink variant="secondary" href={familyHref(person)}>
-                  {t("families.edit")}
-                </ButtonLink>
-              )}
-            </>
-          )
-        }
-      />
+      <PanelHeader title={t("registry.memberships")} />
+      <PanelToolbar>
+        {person && (
+          <>
+            <StudentDetailsButton student={person} accountId={accountId} name={name} />
+            {can("registry.manage") && (
+              <NavigationLink href={familyHref(person)}>{t("families.edit")}</NavigationLink>
+            )}
+          </>
+        )}
+      </PanelToolbar>
       {query.isPending ? (
         <LoadingState />
       ) : query.isError ? (
@@ -147,7 +145,7 @@ function EnrollmentAction({
         {t("registry.enroll")}
       </Button>
       {open && (
-        <EnrollmentDialog
+        <EnrollmentPage
           key={String(scope.defaults.school_year_id)}
           student={{ id: person, name, enrollments }}
           date={

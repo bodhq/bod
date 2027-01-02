@@ -1,0 +1,176 @@
+@layer components {
+  :where(
+    .ui-master-detail-navigation > .communication-directory > .communication-directory-body,
+    .communication-context-content
+  ) {
+    mask-image: var(--chat-reveal, none);
+  }
+}
+
+@container master-detail (min-width: 56.001rem) {
+  .communication-back {
+    display: none;
+  }
+}
+
+@container master-detail (max-width: 56rem) {
+  .communication-focus,
+  .communication-jump .communication-results-back {
+    display: none;
+  }
+}
+
+.ui-master-detail:has(.communication-directory, .communication-thread-layout) {
+  --chat-header-inset: calc(var(--menu-inset) + var(--menu-edge));
+  --chat-content-offset: max(var(--control-gap), var(--context-inset) - var(--chat-header-inset));
+  --chat-panel-radii: var(--radius-menu);
+}
+
+.communication-thread-layout {
+  --drawer-width: 22rem;
+  --chat-panel-width: clamp(19rem, 20vi, 22rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
+  container-type: inline-size;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.communication-thread-layout[data-split="true"] {
+  column-gap: 0;
+}
+
+.communication-thread-layout[data-thread="true"][data-split="true"] {
+  column-gap: var(--content-gap);
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--chat-panel-width));
+}
+
+/* Rámeček leží nad posuvným obsahem i nad podkladem záhlaví. */
+.communication-thread-layout > .communication-context-panel {
+  position: relative;
+  background: var(--surface-context);
+  --chat-received: var(--field-surface);
+  transition: visibility 0s var(--bod-motion-sidebar);
+}
+
+/* Mezi celoobrazovkovým a dvousloupcovým režimem chybí odsazení seznamu. */
+@container master-detail (26rem < width <= 56rem) {
+  .ui-master-detail-content:has(> .communication-thread-layout) {
+    padding-inline: max(var(--shell-inset), var(--bod-safe-left))
+      max(var(--shell-inset), var(--bod-safe-right));
+    padding-block-end: max(var(--shell-inset), var(--bod-safe-bottom));
+  }
+}
+
+@container master-detail (width > 26rem) {
+  .communication-thread-layout[data-split="false"] > .communication-context-panel {
+    border-radius: var(--chat-panel-radii);
+  }
+
+  .communication-context-panel::after {
+    content: "";
+  }
+}
+
+@container master-detail (width > 56rem) {
+  .ui-master-detail-navigation[data-docked] > .communication-directory::after {
+    content: "";
+  }
+}
+
+.communication-context-panel::after,
+.ui-master-detail-navigation[data-docked] > .communication-directory::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: var(--surface-outline);
+  pointer-events: none;
+}
+
+.communication-thread-layout[data-split="true"] > .communication-context-panel {
+  width: var(--chat-panel-width);
+  justify-self: start;
+  border-radius: var(--chat-panel-radii);
+}
+
+.communication-thread-layout[data-split="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.communication-thread-layout[data-split="false"] > * {
+  grid-area: 1 / 1;
+}
+
+.communication-context-dismiss {
+  position: relative;
+  overflow: clip;
+  z-index: 1;
+  background: transparent;
+  pointer-events: none;
+  border: 0;
+  padding: 0;
+}
+
+.communication-thread-layout[data-thread] > .communication-context-dismiss {
+  pointer-events: auto;
+}
+
+.communication-thread-layout[data-split="false"] > .communication-context-panel {
+  z-index: 2;
+  justify-self: end;
+  width: min(100%, var(--drawer-width));
+  transform: translateX(100%);
+}
+
+.communication-thread-layout[data-thread="true"] > .communication-context-panel {
+  visibility: visible;
+  transform: translateX(0);
+  transition-delay: 0s;
+}
+
+/* Na telefonu nenechávej úzký pruh chatu vedle detailu. */
+@container master-detail (width <= 26rem) {
+  .communication-thread-layout {
+    --drawer-width: 100cqi;
+  }
+}
+
+.communication-context-dismiss > .ui-drawer-shade {
+  position: absolute;
+  inset: 0 0 0 auto;
+  --drawer-cover: var(--drawer-width);
+  --drawer-direction: to right;
+}
+
+.communication-thread-layout:not([data-thread])
+  > .communication-context-dismiss
+  > .ui-drawer-shade {
+  transform: translateX(100%);
+}
+
+.communication-thread-layout[data-split="false"][data-thread] > .communication-thread {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-master-detail:has(> .ui-master-detail-navigation > .communication-directory),
+  .ui-master-detail-navigation[data-docked]:has(> .communication-directory),
+  .communication-context-dismiss,
+  .communication-thread-layout[data-split],
+  .communication-thread-layout[data-split] > .communication-context-panel {
+    transition: none;
+  }
+}
+
+:root[data-reduce-motion="true"]
+  :is(
+    .ui-master-detail:has(> .ui-master-detail-navigation > .communication-directory),
+    .ui-master-detail-navigation[data-docked]:has(> .communication-directory),
+    .communication-context-dismiss,
+    .communication-thread-layout[data-split],
+    .communication-thread-layout > .communication-context-panel
+  ) {
+  transition: none;
+}

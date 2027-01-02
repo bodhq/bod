@@ -21,6 +21,6 @@
     "tailwindcss": "^4"
   },
   "scripts": {
-    "build": "BOD_MODULE=rooms pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=rooms corepack pnpm --filter @bod/web build"
   }
 }

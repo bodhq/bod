@@ -8,11 +8,12 @@ import { useQuery } from "@tanstack/react-query";
 
 import { versionQueries } from "../queries";
 
-export function useVersionOverview(versionId: string) {
+export function useVersionOverview(versionId: string, planId?: string) {
   useModuleTranslation("timetable");
   const { getResource } = useRecordCatalog();
   const query = useQuery(versionQueries.overview(versionId));
-  const overview = query.data;
+  const wrongPlan = planId !== undefined && query.data && query.data.plan.id !== planId;
+  const overview = wrongPlan ? undefined : query.data;
   const metadata = useQuery({
     ...recordQueries.all(getResource("teaching_assignments"), {
       teaching_plan_id: overview?.plan.id ?? "",
@@ -59,7 +60,7 @@ export function useVersionOverview(versionId: string) {
     error:
       query.error ??
       metadata.error ??
-      (incomplete ? new Error(moduleI18n.t("timetable:commands.changed")) : null),
+      (wrongPlan || incomplete ? new Error(moduleI18n.t("timetable:commands.changed")) : null),
     retry: () => Promise.all([query.refetch(), ...(overview?.plan.id ? [metadata.refetch()] : [])]),
   };
 }

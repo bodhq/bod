@@ -1,13 +1,13 @@
 import type { Row } from "@bod/core";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
-import { useTranslation, workspaceKey } from "@bod/core";
+import { textMatcher, useTranslation, workspaceKey } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { weekdays } from "../../../grid/names";
 import { generationApi } from "../api";
-import { generationChanges } from "../review";
+import { generationChanges, matchesGeneration } from "../review";
 
 export function useGenerationPreview(
   model: ReturnType<typeof useTimetableStudio>,
@@ -21,16 +21,22 @@ export function useGenerationPreview(
       ...workspaceKey,
       "generation-preview",
       runId,
+      model.version.id,
       attempt,
       finalRevision,
       model.data.overview?.revision,
     ],
-    queryFn: ({ signal }) => generationApi.preview(runId, signal),
+    queryFn: async ({ signal }) => {
+      const preview = await generationApi.preview(runId, signal);
+      if (!matchesGeneration(preview, runId, String(model.version.id)))
+        throw new Error(t("generator.resultChanged"));
+      return preview;
+    },
     staleTime: Infinity,
   });
   const [side, setSide] = useState("after");
   const [requestedGroup, setGroupId] = useState(model.groupId);
-  const [teacherId, setTeacherId] = useState("");
+  const [teacherId, setTeacherId] = useState(model.teacherId);
   const [weekId, setWeekId] = useState(String(model.week?.id ?? ""));
   const [selectedId, setSelectedId] = useState("");
   const overview = side === "before" ? query.data?.before : query.data?.after;
@@ -67,8 +73,35 @@ export function useGenerationPreview(
   );
   const group = (row: Row) => String(row.group_name ?? t("studio.group"));
   const subject = (row: Row) => String(row.subject_name ?? t("studio.teaching"));
-  const selected = entries.find((entry) => entry.id === selectedId);
+  const selected = visibleEntries.find((entry) => entry.id === selectedId);
   const changes = useMemo(() => (query.data ? generationChanges(query.data) : []), [query.data]);
+  const [changeSearch, setChangeSearch] = useState("");
+  const matchingChanges = useMemo(() => {
+    const data = query.data;
+    if (!data || !changeSearch.trim()) return changes;
+    const matches = textMatcher(changeSearch, "words");
+    const labels = (snapshot: typeof data.before) =>
+      new Map(
+        snapshot.assignments.map((row) => [
+          row.teaching_assignment_id,
+          [row.subject_name, row.group_name, row.teacher_name].join(" "),
+        ]),
+      );
+    const beforeLabels = labels(data.before);
+    const afterLabels = labels(data.after);
+    return changes.filter(({ before, after }) =>
+      matches(
+        [
+          before && beforeLabels.get(before.teaching_assignment_id),
+          before?.room_code,
+          before?.room_name,
+          after && afterLabels.get(after.teaching_assignment_id),
+          after?.room_code,
+          after?.room_name,
+        ].join(" "),
+      ),
+    );
+  }, [changes, changeSearch, query.data]);
   const locate = (id: string, side: "before" | "after" = "after") => {
     const snapshot = query.data?.[side];
     const entry = snapshot?.entries.find((row) => row.id === id);
@@ -117,6 +150,9 @@ export function useGenerationPreview(
     setSelectedId,
     assignments,
     changes,
+    changeSearch,
+    setChangeSearch,
+    matchingChanges,
     locate,
   };
 }

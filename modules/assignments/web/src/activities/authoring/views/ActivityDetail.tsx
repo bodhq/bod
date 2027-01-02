@@ -1,8 +1,7 @@
 import type { ActivityRead, ActivityResult, TeacherActivityRead } from "@bod/api-client";
-import type { ChannelChoiceProps, LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
 
 import {
+  Badge,
   Button,
   DateText,
   DetailList,
@@ -11,18 +10,20 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordAttachments,
   RecordShareButton,
+  Stack,
   useConfirm,
-  useExtension,
-  usePermissions,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
+import { useTeachingContextChoices } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { activityQueries, useActivityActions } from "../../api";
+import { QuestionPreview } from "../../views/QuestionPreview";
 import { ActivityContextEditor, PublishActivity, StartLive } from "../components/ActivityCommands";
 import { ActivityGradeFlow } from "../components/ActivityGradeFlow";
 import { ActivityResults } from "../components/ActivityResults";
@@ -40,7 +41,6 @@ export function ActivityDetail({
   onLive: (id: string) => void;
 }) {
   const { t } = useTranslation("assignments");
-  const can = usePermissions();
   const confirm = useConfirm();
   const actions = useActivityActions();
   const { capabilities, group_name, subject_name } = activity.context;
@@ -49,13 +49,13 @@ export function ActivityDetail({
       title: t("author.archiveTitle", { title: activity.title }),
       description: t("author.archiveHint"),
       confirmLabel: t("author.archive"),
+      feedback: "archived",
       onConfirm: async () => {
         await actions.archive(activity.id, activity.revision);
         onClose();
       },
     });
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const { available } = useTeachingContextChoices();
 
   const results =
     activity.status === "published" &&
@@ -76,39 +76,41 @@ export function ActivityDetail({
     edit(null);
     onChanged(value);
   };
-  if (editing === "revise")
-    return <ActivityBuilder previous={activity} onClose={() => edit(null)} onSaved={updated} />;
-  if (editing === "publish")
-    return <PublishActivity activity={activity} onClose={() => edit(null)} onSaved={updated} />;
-  if (editing === "context")
-    return <ActivityContextEditor activity={activity} onClose={() => edit(null)} />;
-  if (editing === "live")
-    return <StartLive activity={activity} onClose={() => edit(null)} onStarted={onLive} />;
-  if (grading)
-    return (
-      <ActivityGradeFlow
-        result={grading.result}
-        name={grading.name}
-        version={activity.id}
-        offset={grading.offset}
-        onClose={() => setGrading(null)}
-      />
-    );
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
+    <Stack>
+      {grading && (
+        <ActivityGradeFlow
+          result={grading.result}
+          name={grading.name}
+          version={activity.id}
+          offset={grading.offset}
+          onClose={() => setGrading(null)}
+        />
+      )}
+      {editing === "revise" && (
+        <ActivityBuilder previous={activity} onClose={() => edit(null)} onSaved={updated} />
+      )}
+      {editing === "publish" && (
+        <PublishActivity activity={activity} onClose={() => edit(null)} onSaved={updated} />
+      )}
+      {editing === "context" && (
+        <ActivityContextEditor activity={activity} onClose={() => edit(null)} />
+      )}
+      {editing === "live" && (
+        <StartLive activity={activity} onClose={() => edit(null)} onStarted={onLive} />
+      )}
+      <Panel stack>
         <PanelHeader
-          title={activity.title}
-          description={[
+          title={[
             group_name,
             subject_name,
             activity.archived_at ? t("author.archived") : t(activity.status),
           ].join(", ")}
+        />
+        <PanelToolbar
+          align="end"
           actions={
             <>
-              <Button variant="secondary" onClick={onClose}>
-                {t("back")}
-              </Button>
               {capabilities.can_edit && (
                 <Button variant="secondary" onClick={() => edit("revise")}>
                   {t("author.edit")}
@@ -135,29 +137,41 @@ export function ActivityDetail({
               )}
             </>
           }
-        />
-        <ViewSwitcher
-          label={activity.title}
-          value={tab}
-          onChange={setTab}
-          items={[
-            ...(results ? [{ id: "results", title: t("author.results") }] : []),
-            { id: "questions", title: t("author.questionsStep") },
-            { id: "settings", title: t("author.settingsStep") },
-          ]}
-        />
+        >
+          <ViewSwitcher
+            label={activity.title}
+            value={tab}
+            onChange={setTab}
+            items={[
+              ...(results ? [{ id: "results", title: t("author.results") }] : []),
+              { id: "questions", title: t("author.questionsStep") },
+              { id: "settings", title: t("author.settingsStep") },
+            ]}
+          />
+        </PanelToolbar>
         {tab === "settings" && (
           <>
             <DetailList
               items={[
                 {
                   key: "status",
+                  kind: "label" as const,
                   label: t("status"),
-                  value: activity.archived_at ? t("author.archived") : t(activity.status),
+                  value: (
+                    <Badge kind="status">
+                      {activity.archived_at ? t("author.archived") : t(activity.status)}
+                    </Badge>
+                  ),
                 },
-                { key: "version", label: t("author.versionLabel"), value: activity.number },
+                {
+                  key: "version",
+                  kind: "code" as const,
+                  label: t("author.versionLabel"),
+                  value: activity.number,
+                },
                 {
                   key: "kind",
+                  kind: "label" as const,
                   label: t("author.kind"),
                   value: t(activity.kind === "quiz" ? "author.quiz" : "author.poll"),
                 },
@@ -168,6 +182,7 @@ export function ActivityDetail({
                 },
                 {
                   key: "due",
+                  kind: "time" as const,
                   label: t("due"),
                   value: <DateText value={activity.due_at} includeTime />,
                 },
@@ -191,6 +206,7 @@ export function ActivityDetail({
                 items={[
                   {
                     key: "lesson",
+                    kind: "subject" as const,
                     label: t("host.lesson"),
                     value: t(
                       context.data.lesson_occurrence_id ? "author.linked" : "author.unlinked",
@@ -206,15 +222,13 @@ export function ActivityDetail({
             ) : (
               <>
                 <p>{t("author.noContext")}</p>
-                {capabilities.can_edit &&
-                  ((LessonChoice && can("timetable.read")) ||
-                    (ChannelChoice && can("communication.use"))) && (
-                    <div className="page-actions">
-                      <Button variant="secondary" onClick={() => edit("context")}>
-                        {t("author.connect")}
-                      </Button>
-                    </div>
-                  )}
+                {capabilities.can_edit && available && (
+                  <div className="page-actions">
+                    <Button variant="secondary" onClick={() => edit("context")}>
+                      {t("author.connect")}
+                    </Button>
+                  </div>
+                )}
               </>
             )}
           </DetailSection>
@@ -232,15 +246,11 @@ export function ActivityDetail({
               key={question.id}
               title={t("activity.questionNumber", { number: index + 1 })}
             >
-              <p>{question.prompt}</p>
-              <ul>
-                {question.options.map((option) => (
-                  <li key={option}>{option}</li>
-                ))}
-              </ul>
-              {question.correct_option != null && (
-                <p>{t("activity.correctAnswer", { answer: question.correct_option })}</p>
-              )}
+              <QuestionPreview
+                prompt={question.prompt}
+                options={question.options}
+                correct={question.correct_option}
+              />
             </DetailSection>
           ))}
       </Panel>
@@ -250,6 +260,6 @@ export function ActivityDetail({
           onGrade={(result, name, offset) => setGrading({ result, name, offset })}
         />
       )}
-    </div>
+    </Stack>
   );
 }

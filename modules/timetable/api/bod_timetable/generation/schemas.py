@@ -48,7 +48,7 @@ class GenerationRequest(PlanningCommand):
 
 class GenerationAccept(PlanningCommand):
     confirm_warnings: StrictBool = False
-    result_revision: str | None = None
+    result_revision: str = Field(min_length=1)
 
 
 GenerationPhase = Literal[
@@ -144,7 +144,14 @@ class GenerationRunRead(DomainRead):
     has_result: bool = False
 
 
+class GenerationPlacementChanges(DomainRead):
+    changed: int
+    added: int
+    removed: int
+
+
 class GenerationResultPage(DomainRead):
+    placement_changes: GenerationPlacementChanges | None = None
     result_revision: str | None = None
     run: GenerationRunRead
     result: GenerationResult | None

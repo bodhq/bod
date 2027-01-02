@@ -1,12 +1,15 @@
+import type { ReactNode } from "react";
 import type { PickerChoice } from "./ChoicePicker";
 
 import { useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { Stack, SupportingText } from "../layout/Flow";
+import { FormGrid } from "../layout/FormGrid";
+import { MoreRows } from "../navigation/LoadMore";
 import { NavigationButton } from "../navigation/NavigationButton";
-import { Pagination } from "../navigation/Pagination";
 import { searchText } from "../search";
-import { Checkbox } from "./Checkbox";
+import { Checkbox, GroupCheckbox } from "./Checkbox";
 import { Input } from "./Input";
 import { Select } from "./Select";
 
@@ -15,19 +18,22 @@ interface SelectionProps {
   value: string[];
   onChange: (selection: string[]) => void;
   options: PickerChoice[];
+  renderLabel?: (choice: PickerChoice) => ReactNode;
   selectedLabels?: Record<string, string>;
   limit?: number;
   bulk?: boolean;
-  groups?: { id: string; label: string; members: ReadonlySet<string> }[];
+  groups?: { id: string; label: string; category?: string; members: ReadonlySet<string> }[];
 }
 
 const size = 12;
 
+// pro vice polozek s prehledem vyberu, pro jednu hodnotu pouzij Select.
 export function SelectionPicker({
   label,
   value,
   onChange,
   options,
+  renderLabel,
   selectedLabels,
   limit,
   bulk,
@@ -54,20 +60,31 @@ export function SelectionPicker({
       terms.every((term) => searchText(option.label).includes(term)),
   );
   const start = offset < matches.length ? offset : 0;
-  const page = matches.slice(start, start + size);
+  const page = matches.slice(0, start + size);
   const ids = new Set(matches.map((item) => item.value));
   const marked = matches.filter((row) => checked.has(row.value)).length;
   const all = marked > 0 && marked === matches.length;
   const full = limit !== undefined && value.length >= limit;
   const reviewLabel = review
     ? t("records.showOptions")
-    : t("records.reviewSelection", { count: value.length });
+    : limit !== undefined
+      ? t("records.viewSelection")
+      : t("records.reviewSelection", { count: value.length });
   return (
     <fieldset className="ui-stack" data-compact="true" aria-label={label}>
       <div className="ui-inline-summary">
-        <strong>
-          {review ? t("records.selectionSummary", { label, count: value.length }) : label}
-        </strong>
+        <Stack spacing="label">
+          <strong>
+            {review && limit === undefined
+              ? t("records.selectionSummary", { label, count: value.length })
+              : label}
+          </strong>
+          {limit !== undefined && (
+            <SupportingText role="status">
+              {t("records.selectionLimit", { count: value.length, limit })}
+            </SupportingText>
+          )}
+        </Stack>
         <NavigationButton
           aria-label={reviewLabel}
           size="default"
@@ -83,7 +100,7 @@ export function SelectionPicker({
         </NavigationButton>
       </div>
       {(pool.length > size || query !== "" || !!groups?.length || !!scope) && (
-        <div className="ui-form-grid" data-layout="filters">
+        <FormGrid layout="filters">
           <Input
             type="search"
             aria-label={t("records.searchOptions", { label })}
@@ -107,56 +124,52 @@ export function SelectionPicker({
             >
               <option value="">{t("records.allOptions")}</option>
               {groups?.map((row) => (
-                <option key={row.id} value={row.id}>
+                <option data-category={row.category} key={row.id} value={row.id}>
                   {row.label}
                 </option>
               ))}
             </Select>
           )}
-        </div>
+        </FormGrid>
       )}
-      {!review && !!matches.length && (bulk || group) && (
-        <Checkbox
-          checked={all}
-          ref={(node) => {
-            if (node) node.indeterminate = marked > 0 && !all;
-          }}
-          disabled={!all && limit !== undefined && value.length + matches.length - marked > limit}
-          label={t("records.selectMatches", { count: matches.length })}
-          onChange={() =>
-            onChange(all ? value.filter((id) => !ids.has(id)) : [...new Set([...value, ...ids])])
-          }
-        />
-      )}
-      {limit !== undefined && (options.length > limit || full) && (
-        <small role="status">{t("records.selectionLimit", { count: value.length, limit })}</small>
-      )}
-      {page.length ? (
-        <ul className="ui-plain-list ui-picker-grid">
-          {page.map((row) => (
-            <li key={row.value}>
-              <Checkbox
-                label={row.label}
-                checked={checked.has(row.value)}
-                disabled={!checked.has(row.value) && (full || !labels.has(row.value))}
-                onChange={(event) =>
-                  onChange(
-                    event.target.checked
-                      ? [...value, row.value]
-                      : value.filter((id) => id !== row.value),
-                  )
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p role="status">{t("records.noOptions")}</p>
-      )}
+      <Stack spacing="label" className="ui-picker-options">
+        {!review && !!matches.length && (bulk || group) && (
+          <GroupCheckbox
+            some={marked > 0}
+            checked={all}
+            disabled={!all && limit !== undefined && value.length + matches.length - marked > limit}
+            label={t("records.selectMatches", { count: matches.length })}
+            onChange={() =>
+              onChange(all ? value.filter((id) => !ids.has(id)) : [...new Set([...value, ...ids])])
+            }
+          />
+        )}
+        {page.length ? (
+          <ul className="ui-plain-list ui-picker-grid">
+            {page.map((row) => (
+              <li key={row.value}>
+                <Checkbox
+                  label={renderLabel?.(row) ?? row.label}
+                  checked={checked.has(row.value)}
+                  disabled={!checked.has(row.value) && (full || !labels.has(row.value))}
+                  onChange={(event) =>
+                    onChange(
+                      event.target.checked
+                        ? [...value, row.value]
+                        : value.filter((id) => id !== row.value),
+                    )
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p role="status">{t("records.noOptions")}</p>
+        )}
+      </Stack>
       {matches.length > size && (
-        <Pagination
+        <MoreRows
           label={label}
-          count={page.length}
           total={matches.length}
           pageSize={size}
           offset={start}

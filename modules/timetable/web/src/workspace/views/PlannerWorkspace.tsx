@@ -1,16 +1,14 @@
+import type { Row } from "@bod/core";
 import type { ReactNode } from "react";
 
 import {
-  ActionDropdown,
   Badge,
-  BadgeGroup,
   Button,
-  ButtonLink,
   EmptyState,
   ErrorState,
   LoadingState,
-  MenuAction,
   NavigationButton,
+  NavigationLink,
   Panel,
   RecordDialog,
   ReferenceScopeProvider,
@@ -18,38 +16,37 @@ import {
   ResourceManager,
   rowLabel,
   Select,
-  StepProgress,
-  SubNavigation,
+  Skeleton,
+  standaloneLabel,
   usePermissions,
   useQueryValue,
+  useRecordScope,
   useTranslation,
+  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { PlanningGroups } from "@bod/school";
-import {
-  CalendarDays,
-  ChartNoAxesCombined,
-  FolderOpen,
-  GitCompareArrows,
-  History,
-  List,
-  Settings2,
-  WandSparkles,
-} from "lucide-react";
 import { useState } from "react";
 
+import { ReadGrantsButton } from "../../access/views/ReadGrants";
 import "../../planning/editor/styles.css";
 import { TimetableEditor } from "../../planning/editor/views/TimetableEditor";
 import { PlanningPreferences } from "../../planning/preferences/views/PlanningPreferences";
 import { TimetableVersionDialog } from "../../planning/versions/components/TimetableVersionDialog";
+import { BellSchedules } from "../../preparation/bells/components/BellSchedules";
 import { BellSchedule } from "../../preparation/bells/views/BellSchedule";
 import { CommonTeachingBlocks } from "../../preparation/blocks/views/CommonTeachingBlocks";
 import { AcademicCalendar } from "../../preparation/calendar/views/AcademicCalendar";
+import { LockedPlanNotice } from "../../preparation/components/LockedPlanNotice";
+import { PreparationOverview } from "../../preparation/components/PreparationOverview";
 import { CycleDesigner } from "../../preparation/cycles/views/CycleDesigner";
+import { useTeachingLoadDrafts } from "../../preparation/teaching-loads/hooks/useTeachingLoadDrafts";
 import { TeachingLoads } from "../../preparation/teaching-loads/views/TeachingLoads";
 import { StartTimetable } from "../../preparation/views/StartTimetable";
+import { TeachingPlans } from "../../preparation/views/TeachingPlans";
+import { PlannerNavigation } from "../components/PlannerNavigation";
 import { usePlannerWorkspace } from "../hooks/usePlannerWorkspace";
-import { phases, plannerPhase, steps } from "../planner-navigation";
+import { phases, plannerPhase, reviewWorkspace, usesPlannerVersion } from "../planner-navigation";
 
 export function PlannerWorkspace({
   yearSelector,
@@ -58,16 +55,15 @@ export function PlannerWorkspace({
   yearSelector?: ReactNode;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const { t } = useTranslation("timetable");
+  const { t, i18n } = useTranslation("timetable");
   const can = usePermissions();
+  const scope = useRecordScope();
   const [workspace] = useQueryValue("workspace", "manual");
-  const [contextOpen, setContextOpen] = useState(false);
   const [batchPlan, setBatchPlan] = useState("");
-  const [canvasFocus] = useQueryValue("canvasFocus");
   const {
-    getResource,
     hasSchoolYear,
-    stepHref,
+    assemblyGroup,
+    preparationGroup,
     step,
     setStep,
     setCycleDirty,
@@ -90,82 +86,140 @@ export function PlannerWorkspace({
     availableVersions,
     version,
     needsPlan,
-    section,
     resourceId,
     resource,
     bound,
   } = usePlannerWorkspace({ onDirtyChange });
+  const selectCreatedVersion = (created: Row) =>
+    setPlanId(String(created.teaching_plan_id), {
+      version: String(created.id),
+      step: "versions",
+      workspace: "manual",
+      generationRun: "",
+      loadAssignment: "",
+      tab: "",
+      placement: "",
+      canvasFocus: "",
+    });
+  const drafts = useTeachingLoadDrafts(activePlanId);
+  const report = reviewWorkspace(step, workspace);
   const go = (value: string, assignmentId?: string) => {
-    if (value !== step || assignmentId)
+    if (value !== step || assignmentId || report)
       navigate(() =>
         setStep(value, {
           plan: activePlanId,
-          version: String(version?.id ?? ""),
+          ...(version ? { version: String(version.id) } : {}),
           tab: "",
           loadAssignment: assignmentId ?? "",
-          ...(value === "versions" && (step === "review" || assignmentId)
-            ? { workspace: "manual", generationRun: "" }
+          planningGroup: preparationGroup,
+          loadGroup: value === "teaching" && !assignmentId ? preparationGroup : "",
+          groupClass: "",
+          record: "",
+          section: "",
+          ...(value === "versions" && assemblyGroup
+            ? { group: assemblyGroup, teacher: "", lessonSearch: "", room: "", placement: "" }
             : {}),
+          workspace: value === "versions" ? "manual" : "",
+          canvasFocus: "",
+          ...(value === "versions" || value === "review" ? { generationRun: "" } : {}),
         }),
       );
   };
-  const phase = phases[plannerPhase(step)] ?? phases[0];
-  const isDraftArea = ["versions", "preferences", "review"].includes(step);
+  const phaseIndex = plannerPhase(step, workspace);
+  const phase = phases[phaseIndex] ?? phases[0];
+  const isDraftArea = usesPlannerVersion(step);
+  const versionTitle =
+    version && (version.status === "published" || version.status === "archived")
+      ? t("planner.namedState", {
+          name: rowLabel(version),
+          state: t(version.status === "published" ? "review.publishedStep" : "review.archivedStep"),
+        })
+      : version && rowLabel(version);
   const versionControls = version ? (
     availableVersions.length > 1 ? (
       <Select
         searchable
-        label={t("planner.draft")}
+        aria-label={t("planner.draft")}
         fieldWidth="standard"
         value={String(version?.id ?? "")}
         onValueChange={(id) => setVersionId(id, { generationRun: "", placement: "" })}
       >
-        {availableVersions.map((row) => (
-          <option key={String(row.id)} value={String(row.id)}>
-            {t("planner.namedState", {
-              name: rowLabel(row),
-              state: t(
-                row.status === "draft"
-                  ? "planner.draftStatus"
-                  : row.status === "published"
-                    ? "planner.publishedStatus"
-                    : "planner.closedStatus",
-              ),
-            })}
-          </option>
-        ))}
+        {availableVersions.map((row) => {
+          const state = t(
+            row.status === "draft"
+              ? "planner.draftStatus"
+              : row.status === "published"
+                ? "planner.publishedStatus"
+                : "planner.closedStatus",
+          );
+          return (
+            <option
+              key={String(row.id)}
+              value={String(row.id)}
+              data-category={standaloneLabel(state, i18n.language)}
+            >
+              {t("planner.namedState", { name: rowLabel(row), state })}
+            </option>
+          );
+        })}
       </Select>
-    ) : undefined
+    ) : (
+      <ValueGroup className="planner-current-plan">
+        <ValueText emphasis title={versionTitle}>
+          {versionTitle}
+        </ValueText>
+      </ValueGroup>
+    )
   ) : undefined;
+  const selectPlan = (value: string, open = false) =>
+    navigate(() =>
+      setPlanId(value, {
+        ...(open ? { step: "prepare", workspace: "", record: "", section: "" } : {}),
+        version: "",
+        group: "",
+        teacher: "",
+        lessonSearch: "",
+        room: "",
+        cycleWeek: "",
+        tab: "",
+        generationRun: "",
+        placement: "",
+        loadGroup: "",
+        planningGroup: "",
+        groupClass: "",
+        loadAssignment: "",
+      }),
+    );
   const contextSelectors = (
     <>
       {yearSelector}
       {availablePlans.length > 1 ? (
         <Select
           searchable
-          label={t("planner.plan")}
+          aria-label={t("planner.plan")}
           fieldWidth="standard"
           value={activePlanId}
-          onValueChange={(value) =>
-            navigate(() =>
-              setPlanId(value, { version: "", tab: "", generationRun: "", placement: "" }),
-            )
-          }
+          onValueChange={(value) => selectPlan(value)}
         >
           {availablePlans.map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>
+            <option
+              data-category={t(row.frozen_at ? "planner.lockedPlans" : "planner.openPlans")}
+              key={String(row.id)}
+              value={String(row.id)}
+            >
               {rowLabel(row)}
-              {row.frozen_at ? `, ${t("planner.locked")}` : ""}
+              {row.frozen_at ? `, ${t("planner.lockedInline")}` : ""}
             </option>
           ))}
         </Select>
       ) : plan ? (
-        <BadgeGroup>
-          <ValueText>{rowLabel(plan)}</ValueText>
+        <ValueGroup className="planner-current-plan">
+          <ValueText title={rowLabel(plan)}>{rowLabel(plan)}</ValueText>
           {!!plan.frozen_at && <Badge kind="locked">{t("planner.locked")}</Badge>}
-        </BadgeGroup>
+        </ValueGroup>
       ) : null}
-      {isDraftArea && versionControls}
+      {isDraftArea &&
+        (versions.isPending && plan ? <Skeleton variant="control" /> : versionControls)}
     </>
   );
   const editingLoads =
@@ -174,19 +228,6 @@ export function PlannerWorkspace({
     !plan.frozen_at &&
     can("timetable.edit") &&
     batchPlan === activePlanId;
-  const assemblyNavigation = [
-    { id: "manual", title: t("assembly.manual"), icon: CalendarDays },
-    { id: "generate", title: t("generator.open"), icon: WandSparkles },
-    { id: "history", title: t("commands.history"), icon: History },
-    { id: "compare", title: t("compare.open"), icon: GitCompareArrows },
-    { id: "analysis", title: t("analysis.open"), icon: ChartNoAxesCombined },
-  ];
-  const assemblyHref = (id: string) => {
-    const [path, search] = stepHref("versions").split("?");
-    const query = new URLSearchParams(search);
-    query.set("workspace", id);
-    return `${path}?${query}`;
-  };
   if (!hasSchoolYear && !plans.isPending && !plans.isError && !availablePlans.length)
     return (
       <EmptyState
@@ -194,165 +235,91 @@ export function PlannerWorkspace({
         description={t(can("school.manage") ? "planner.needYearHint" : "planner.askForYear")}
         action={
           can("school.manage") && (
-            <ButtonLink href="/app/school?evidence=school_years">
+            <NavigationLink href="/app/school?evidence=school_years">
               {t("planner.openYears")}
-            </ButtonLink>
+            </NavigationLink>
           )
         }
       />
     );
   return (
     <div className="ui-stack planner-workspace">
-      {!editingLoads &&
-        !(step === "versions" && workspace === "manual" && canvasFocus === "true") && (
-          <Panel>
-            <div className="ui-stack gap-3 w-full planner-header">
-              <div className="planner-context-row">
-                <NavigationButton
-                  className="planner-context-switch"
-                  size="default"
-                  title={t("studio.planNavigation")}
-                  aria-controls="planner-context-selectors"
-                  aria-expanded={contextOpen}
-                  aria-label={t("studio.planNavigation")}
-                  onClick={() => setContextOpen((value) => !value)}
-                >
-                  <FolderOpen aria-hidden="true" size={18} />
-                </NavigationButton>
-                <div className="planner-context-selectors" id="planner-context-selectors">
-                  {contextSelectors}
-                  {availablePlans.length > 0 && (
-                    <div className="planner-plan-actions">
-                      <ActionDropdown
-                        label={t("workspace.planActions")}
-                        trigger={(props) => (
-                          <NavigationButton
-                            {...props}
-                            size="default"
-                            aria-label={t("workspace.planActions")}
-                            title={t("workspace.planActions")}
-                          >
-                            <Settings2 size={18} aria-hidden="true" />
-                          </NavigationButton>
-                        )}
-                      >
-                        {(close) => (
-                          <>
-                            <MenuAction
-                              aria-label={t("planner.createPlan")}
-                              disabled={!hasSchoolYear}
-                              onClick={() => {
-                                close();
-                                setCreatingPlan(true);
-                              }}
-                            >
-                              {t("planner.createPlan")}
-                            </MenuAction>
-                            <MenuAction
-                              aria-label={t("planner.managePlans")}
-                              onClick={() => {
-                                close();
-                                go("plans");
-                              }}
-                            >
-                              {t("planner.managePlans")}
-                            </MenuAction>
-                          </>
-                        )}
-                      </ActionDropdown>
-                    </div>
-                  )}
-                </div>
-                <StepProgress
-                  compactOnNarrow
-                  label={t("planner.navigation")}
-                  steps={phases.map((item) => t(item.titleKey))}
-                  current={plannerPhase(step)}
-                  onChange={(index) => go(phases[index]?.id ?? "prepare")}
-                />
-              </div>
-              {phase.ids.length > 1 && (
-                <SubNavigation
-                  label={t("planner.subcategories")}
-                  items={
-                    phase.id === "versions"
-                      ? [
-                          ...assemblyNavigation.map((item) => ({
-                            id: `timetable-assembly-${item.id}`,
-                            title: item.title,
-                            icon: item.icon,
-                            href: assemblyHref(item.id),
-                            isActive: () =>
-                              step === "versions" &&
-                              (assemblyNavigation.some((view) => view.id === workspace)
-                                ? workspace
-                                : "manual") === item.id,
-                          })),
-                          {
-                            id: "timetable-assembly-preferences",
-                            title: t("planner.category.preferences"),
-                            icon: Settings2,
-                            href: stepHref("preferences"),
-                            isActive: () => step === "preferences",
-                          },
-                        ]
-                      : steps
-                          .filter(
-                            (item) =>
-                              (phase.ids as readonly string[]).includes(item.id) &&
-                              item.id !== "plans" &&
-                              (item.id !== "groups" ||
-                                can(getResource("teaching_groups").permission)),
-                          )
-                          .map((item) => ({
-                            title: t(item.categoryKey),
-                            icon: item.icon,
-                            href: stepHref(item.id),
-                            isActive: () => item.id === step,
-                          }))
-                  }
-                />
-              )}
-
-              {plans.isError && <ErrorState error={plans.error} onRetry={plans.refetch} />}
-              {isDraftArea && versions.isError && (
-                <ErrorState error={versions.error} onRetry={versions.refetch} />
-              )}
+      {!editingLoads && (
+        <Panel>
+          {!can("timetable.read") && (
+            <div className="page-actions">
+              <ReadGrantsButton />
             </div>
-          </Panel>
-        )}
+          )}
+
+          <PlannerNavigation
+            step={step}
+            activePlanId={activePlanId}
+            version={version}
+            go={go}
+            yearLabel={scope?.interval.label}
+            planLabel={plan ? rowLabel(plan) : undefined}
+            versionLabel={isDraftArea ? versionTitle : undefined}
+          >
+            {contextSelectors}
+          </PlannerNavigation>
+          {plans.isError && <ErrorState error={plans.error} onRetry={plans.refetch} />}
+          {(isDraftArea || (step === "prepare" && !!plan?.frozen_at)) && versions.isError && (
+            <ErrorState error={versions.error} onRetry={versions.refetch} />
+          )}
+        </Panel>
+      )}
+      {drafts.count > 0 && step !== "teaching" && (
+        <Panel>
+          <div className="page-actions">
+            <NavigationButton size="default" onClick={() => go("teaching")}>
+              {t("loads.unsaved", { count: drafts.count })}
+            </NavigationButton>
+            <ValueText>{t("loads.sessionHint")}</ValueText>
+          </div>
+        </Panel>
+      )}
       {step === "groups" ? (
-        <PlanningGroups />
-      ) : needsPlan && plans.isPending ? (
-        <LoadingState>{t("planner.loading")}</LoadingState>
-      ) : needsPlan && !plan ? (
+        <PlanningGroups
+          planId={activePlanId}
+          onOpenLoads={
+            plan
+              ? (id) =>
+                  setStep("teaching", {
+                    plan: activePlanId,
+                    loadGroup: id,
+                    planningGroup: id,
+                    loadAssignment: "",
+                    groupClass: "",
+                    tab: "",
+                  })
+              : undefined
+          }
+        />
+      ) : step === "prepare" && plans.isPending ? (
+        <PreparationOverview />
+      ) : (needsPlan && plans.isPending) || (isDraftArea && plan && versions.isPending) ? (
+        <LoadingState layout={step === "versions" ? "canvas" : "list"}>
+          {t("planner.loading")}
+        </LoadingState>
+      ) : needsPlan && plans.isError && !plan ? null : needsPlan && !plan ? (
         <EmptyState
           title={t("planner.needPlan")}
           description={t("planner.needPlanHint")}
-          action={<Button onClick={() => setCreatingPlan(true)}>{t("planner.createPlan")}</Button>}
+          action={<Button onClick={() => go("plans")}>{t("planner.managePlans")}</Button>}
         />
       ) : (
         <>
-          {section.ids.length > 1 && !["cycle", "calendar"].includes(step) && (
-            <SubNavigation
-              label={t("planner.subsection")}
-              items={section.ids.map((id) => {
-                const item = getResource(id);
-                return {
-                  title: item.title,
-                  icon: item.icon ?? List,
-                  href: stepHref(step, id),
-                  isActive: () => id === resourceId,
-                };
-              })}
-            />
-          )}
+          {!!plan?.frozen_at &&
+            ["blocks", "cycle", "calendar", "teaching", "preferences"].includes(step) && (
+              <LockedPlanNotice onPrepare={go} />
+            )}
           {isDraftArea &&
             plan &&
             !versions.isPending &&
             !versions.isError &&
             !version &&
-            (step === "review" ? (
+            (phase.id === "review" ? (
               <EmptyState
                 title={t("planner.noDraft")}
                 description={t("planner.noDraftHint")}
@@ -361,10 +328,26 @@ export function PlannerWorkspace({
             ) : (
               <StartTimetable
                 planId={activePlanId}
+                locked={!!plan.frozen_at}
                 onCreate={() => setCreatingVersion(true)}
                 onPrepare={go}
               />
             ))}
+          {step === "prepare" && plan && (
+            <StartTimetable
+              planId={activePlanId}
+              onPrepare={go}
+              locked={!!plan.frozen_at}
+              published={
+                versions.isSuccess &&
+                availableVersions.length === 1 &&
+                version?.status === "published"
+                  ? version
+                  : undefined
+              }
+              onCopied={selectCreatedVersion}
+            />
+          )}
           {step === "blocks" && plan && (
             <CommonTeachingBlocks
               key={activePlanId}
@@ -383,7 +366,15 @@ export function PlannerWorkspace({
                   ...(version ? { time_slots: { time_grid_id: version.time_grid_id } } : {}),
                 }}
               >
-                {resourceId === "timetable_entries" && version ? (
+                {step === "plans" ? (
+                  <TeachingPlans
+                    resource={resource}
+                    yearId={String(scope?.defaults.school_year_id ?? "")}
+                    selected={activePlanId}
+                    onOpen={(id) => selectPlan(id, true)}
+                    onCreate={() => setCreatingPlan(true)}
+                  />
+                ) : resourceId === "timetable_entries" && version ? (
                   <TimetableEditor
                     key={String(version.id)}
                     planId={activePlanId}
@@ -393,20 +384,14 @@ export function PlannerWorkspace({
                     onReview={() => go("review")}
                     onEdit={() => go("versions")}
                     onPrepare={go}
-                    onSelectVersion={(created) =>
-                      setPlanId(String(created.teaching_plan_id), {
-                        version: String(created.id),
-                        step: "versions",
-                        workspace: "manual",
-                        generationRun: "",
-                        loadAssignment: "",
-                      })
-                    }
+                    onSelectVersion={selectCreatedVersion}
                   />
                 ) : resourceId === "timetable_preferences" && version ? (
                   <PlanningPreferences version={version} />
                 ) : resourceId === "teaching_assignments" ? (
                   <TeachingLoads
+                    key={activePlanId}
+                    drafts={drafts}
                     editingBatch={editingLoads}
                     setBatchPlan={setBatchPlan}
                     planId={activePlanId}
@@ -419,11 +404,25 @@ export function PlannerWorkspace({
                   <CycleDesigner
                     plan={plan}
                     onDirtyChange={setCycleDirty}
-                    onSaved={() => setStep("groups", { plan: activePlanId, version: "", tab: "" })}
+                    onSaved={() =>
+                      setStep("setup", {
+                        plan: activePlanId,
+                        version: "",
+                        tab: "",
+                        groupClass: "",
+                        loadGroup: "",
+                        loadAssignment: "",
+                      })
+                    }
                   />
                 ) : resourceId === "time_grids" ? (
                   <RelatedRecords
+                    searchMode="multiple"
+                    headerVariant="page"
                     resourceId={resourceId}
+                    renderList={(rows, menu, open) => (
+                      <BellSchedules rows={rows} menu={menu} open={open} />
+                    )}
                     renderSection={(_section, grid, locked) => (
                       <BellSchedule key={String(grid.id)} grid={grid} readOnly={locked} />
                     )}
@@ -449,22 +448,15 @@ export function PlannerWorkspace({
                 )}
               </ReferenceScopeProvider>
             )}
-          {needsPlan &&
-            !!plan?.frozen_at &&
-            !["timetable_entries", "teaching_assignments"].includes(resourceId) && (
-              <Panel>
-                <p className="text-sm text-(--color-muted-foreground)">{t("planner.lockedHint")}</p>
-              </Panel>
-            )}
         </>
       )}
-      {creatingPlan && (
+      {step === "plans" && creatingPlan && (
         <RecordDialog
           title={t("planner.createPlan")}
-          description={t("planner.needPlanHint")}
+          description={t("planner.newPlanHint", { year: scope?.interval.label ?? "" })}
           fields={planFields}
           initial={planInitial}
-          label={t("planner.createPlan")}
+          label={t("planner.confirmPlan")}
           onClose={() => setCreatingPlan(false)}
           onSave={createPlan}
         />

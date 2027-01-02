@@ -1,15 +1,20 @@
+import { zPushDeviceCreate } from "@bod/api-client/zod.gen";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { usePagedRows } from "../../api/hooks/usePageSeries";
 import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
+import { Badge } from "../../ui/feedback/Badge";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
-import { Pagination } from "../../ui/navigation/Pagination";
-import { notificationsApi } from "../api";
+import { Stack } from "../../ui/layout/Flow";
+import { LoadMore } from "../../ui/navigation/LoadMore";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { deliveryPageSize, notificationsApi } from "../api";
 
 async function registerBrowser(key: string, title: string) {
   const registration = await navigator.serviceWorker.register(
@@ -84,10 +89,11 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
     return <p>{t("notifications.unsupported")}</p>;
   if (Notification.permission === "denied") return <p>{t("notifications.denied")}</p>;
   return (
-    <div className="ui-stack">
+    <Stack>
       <Input
         label={t("notifications.deviceName")}
-        maxLength={200}
+        description={t("notifications.labelAudit")}
+        maxLength={zPushDeviceCreate.shape.label.maxLength ?? undefined}
         disabled={register.isPending}
         value={label}
         onChange={(event) => {
@@ -98,7 +104,9 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
       <div className="page-actions">
         <Button
           type="button"
-          disabled={!label.trim() || config.isFetching}
+          disabled={
+            !zPushDeviceCreate.shape.label.safeParse(label.trim()).success || config.isFetching
+          }
           isLoading={register.isPending}
           onClick={() => register.mutate()}
         >
@@ -109,26 +117,29 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
       {register.isError && (
         <ErrorState title={t("notifications.failedSetup")} error={register.error} />
       )}
-    </div>
+    </Stack>
   );
 }
 
 export function DeliveryHistory({ id }: { id: string }) {
   const { t } = useTranslation();
   const [open, toggle] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const list = useQuery({
-    queryKey: ["notifications", "deliveries", id, offset],
-    enabled: open,
-    gcTime: 0,
-    queryFn: ({ signal }) => notificationsApi.deliveries(id, offset, signal),
-  });
+
+  const list = usePagedRows(
+    (offset) => ({
+      queryKey: ["notifications", "deliveries", id, offset],
+      enabled: open,
+      gcTime: 0,
+      queryFn: ({ signal }) => notificationsApi.deliveries(id, offset, signal),
+    }),
+    deliveryPageSize,
+  );
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       <div>
-        <Button size="sm" variant="secondary" aria-expanded={open} onClick={() => toggle(!open)}>
+        <NavigationButton size="default" aria-expanded={open} onClick={() => toggle(!open)}>
           {t("notifications.history")}
-        </Button>
+        </NavigationButton>
       </div>
       {open &&
         (list.error ? (
@@ -140,19 +151,27 @@ export function DeliveryHistory({ id }: { id: string }) {
             {!list.data.length && <p>{t("notifications.noDelivery")}</p>}
             {list.data.map((row) => (
               <div key={row.id}>
-                <strong>{t(`notifications.delivery.${row.status}` as const)}</strong>{" "}
+                <Badge
+                  kind="status"
+                  tone={
+                    row.status === "failed"
+                      ? "danger"
+                      : row.status === "accepted"
+                        ? "success"
+                        : row.status === "sending"
+                          ? "info"
+                          : "neutral"
+                  }
+                >
+                  {t(`notifications.delivery.${row.status}` as const)}
+                </Badge>{" "}
                 <DateText value={row.finished_at ?? row.available_at} includeTime />{" "}
                 {t("notifications.attempts", { count: row.attempts })}
               </div>
             ))}
-            <Pagination
-              offset={offset}
-              count={list.data.length}
-              pageSize={10}
-              onChange={setOffset}
-            />
+            <LoadMore {...list.continuation} />
           </>
         ))}
-    </div>
+    </Stack>
   );
 }

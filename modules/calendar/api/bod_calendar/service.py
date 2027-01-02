@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -7,12 +7,14 @@ from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import record_revision
+from bod_core.modules import table_available
 from bod_core.operations.service import digest
 from bod_school.audiences import record_recipient_allowed, teaches_group
 from bod_school.repository import group_students
+from sqlalchemy import select
 
 from .intervals import actual_intervals, audience_day
-from .schemas import CreateEvent
+from .schemas import CreateEvent, TeachingContext
 
 
 def timetable_change_impacts(
@@ -90,6 +92,75 @@ def validate(payload: CreateEvent) -> None:
             and payload.ends_at.astimezone(zone).time() == time.min,
             "Celodenní událost začíná a končí o místní půlnoci; konec je výlučný.",
         )
+
+
+def check_source_day(
+    repo: DomainRepository, teaching: dict[str, Any] | None, group_ids: list[UUID]
+) -> None:
+    if not teaching or not teaching.get("source_date"):
+        return
+    day = date.fromisoformat(teaching["source_date"])
+    groups = repo.table("teaching_groups")
+    years = repo.table("school_years")
+    covered = (
+        select(groups.c.id)
+        .join(years, groups.c.school_year_id == years.c.id)
+        .where(
+            groups.c.id.in_(group_ids), years.c.starts_on <= day, day < years.c.ends_on
+        )
+    )
+    require(
+        set(repo.db.scalars(covered)) == set(group_ids),
+        "Zdrojový den musí patřit do školního roku všech cílových skupin.",
+        reason="calendar_source_date_outside_school_year",
+        context={"field": "source_date"},
+    )
+
+
+def checked_teaching(
+    repo: DomainRepository, actor: AccessContext, context: TeachingContext
+) -> dict[str, Any]:
+    require(
+        (context.mode == "extra_day") == (context.source_date is not None)
+        and (context.activity != "principal_day_off" or context.mode == "day_off"),
+        "Mimořádný den vyžaduje zdrojové datum. Ředitelské volno musí mít režim volna.",
+        reason="calendar_teaching_mode_invalid",
+    )
+    if (
+        context.workplace_id
+        or context.institution_id
+        or context.escort_ids
+        or context.room_ids
+    ):
+        authorize(
+            "calendar.manage" in actor.permissions,
+            "Zdroje akce spravuje správce kalendáře.",
+        )
+    if context.institution_id:
+        repo.one("registry_institutions", id=context.institution_id)
+    if context.workplace_id:
+        workplace = repo.one("school_workplaces", id=context.workplace_id)
+        require(
+            context.institution_id == workplace["institution_id"],
+            "Pracoviště nepatří vybrané škole.",
+            reason="calendar_workplace_mismatch",
+        )
+    for name, ids in (("people", context.escort_ids), ("rooms", context.room_ids)):
+        if not ids:
+            continue
+        require(
+            name == "people" or table_available(name),
+            "Evidence místností není dostupná.",
+            reason="calendar_rooms_unavailable",
+        )
+        table = repo.table(name)
+        found = set(repo.db.scalars(select(table.c.id).where(table.c.id.in_(ids))))
+        require(
+            len(found) == len(ids),
+            "Neznámý nebo opakovaný doprovod či místnost.",
+            reason="calendar_event_resource_invalid",
+        )
+    return context.model_dump(mode="json")
 
 
 def event_audience(

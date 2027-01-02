@@ -1,0 +1,151 @@
+@layer components {
+  .page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--control-gap);
+  }
+
+  .page-actions:empty {
+    display: none;
+  }
+
+  .form-action-status {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  .form-action-status:empty {
+    display: none;
+  }
+
+  @container (max-width: 36rem) {
+    .form-actions > .form-action-status {
+      flex-basis: 100%;
+    }
+  }
+
+  .ui-form-feedback {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    min-width: 0;
+    min-block-size: 2lh;
+    color: var(--color-text-secondary);
+  }
+
+  .ui-form-feedback > span {
+    grid-area: 1 / 1;
+  }
+
+  /* i skryta napoveda zachova vysku pri zalomeni nebo zvetseni pisma */
+  .ui-form-feedback > [aria-hidden="true"] {
+    visibility: hidden;
+  }
+
+  .ui-form-feedback > [role="alert"] {
+    color: var(--status-destructive);
+  }
+
+  .ui-form-feedback[data-saved] > [role="status"] {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--bod-space-1);
+    color: var(--status-success);
+  }
+
+  .ui-form-feedback[data-saved] > [role="status"] > svg {
+    flex: none;
+    width: 1.15em;
+    height: 1lh;
+  }
+
+  .form-actions,
+  .ui-save-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--control-gap);
+  }
+
+  .form-actions {
+    container-type: inline-size;
+    padding-block-start: var(--content-gap);
+  }
+
+  .ui-save-bar {
+    padding-block-start: var(--group-gap);
+    background: var(--color-surface-100);
+  }
+
+  @media (min-height: 34rem) {
+    .ui-save-bar[data-sticky="true"] {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 1;
+      padding-block-end: max(var(--bod-space-3), var(--bod-safe-bottom));
+    }
+  }
+
+  .dialog-footer .ui-save-bar {
+    position: static;
+  }
+
+  /* prazdny zivy region zustava dostupny ctecce i bez rezervace radku */
+  .form-action-status:has(> .ui-form-feedback:only-child > [role="status"]:only-child:empty),
+  .ui-form-feedback:has(> [role="status"]:only-child:empty) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    min-block-size: 0;
+  }
+
+  @container (max-width: 26rem) {
+    .form-actions > :is(.ui-button, .ui-navigation-button),
+    .form-actions > .form-action-status {
+      flex-basis: 100%;
+      width: 100%;
+    }
+
+    /* zprava nezmeni polohu tlacitek pri potvrzeni */
+    .form-actions > .form-action-status {
+      order: 1;
+    }
+  }
+
+  @container (max-width: 26rem) {
+    .app-dialog:has(.step-progress-wrap)
+      > .dialog-footer
+      .form-actions
+      > :is(.ui-button, .ui-navigation-button) {
+      min-block-size: calc(var(--control-size) + 1lh);
+    }
+  }
+
+  @container (16rem <= width <= 26rem) {
+    /* dvojice sdili radek, hlavni akce muze vyuzit misto za kratkym zrusenim */
+    .form-actions:has(> .ui-button[data-submit-action]:nth-child(2 of .ui-button):last-child) {
+      & > .ui-button {
+        width: auto;
+        flex: 1 1 0;
+        min-width: min(100%, 7rem);
+        align-self: stretch;
+        padding-inline: var(--bod-space-3);
+      }
+
+      & > .ui-button[data-submit-action] {
+        flex-grow: 2;
+      }
+    }
+
+    /* dvojice kratkych akci v oddilu sdili radek, dlouhe nazvy se zalomi po tlacitkach */
+    .section-content .form-actions:has(> .ui-button:first-child + .ui-button:last-child)
+      > .ui-button {
+      flex: 1 0 max-content;
+      width: auto;
+    }
+  }
+}

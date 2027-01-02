@@ -1,13 +1,16 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
+import { useLocation } from "react-router";
 
 import { useTranslation } from "../../i18n/runtime";
-import { usePathname, useRouter } from "../../routing";
+import { useRouter } from "../../routing";
 import { RetryButton } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
-import { refreshAuthUser } from "../session";
-import { useAuthStore, useAuthUser } from "../store";
-import { AuthFrame } from "./AuthFrame";
+import { RecoveryContent } from "../../ui/feedback/RecoveryPage";
+import { NavigationLink } from "../../ui/navigation/NavigationButton";
+import { useSessionCheck } from "../hooks/useSessionCheck";
+import { authPaths } from "../routes";
+import { useAuthStore } from "../store";
+import { AuthScene } from "./AuthFrame";
 
 export function AuthProvider({
   children,
@@ -21,45 +24,41 @@ export function AuthProvider({
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const router = useRouter();
-  const pathname = usePathname();
-  const user = useAuthUser();
+  const { pathname, search, hash } = useLocation();
+  const { user, state, retry } = useSessionCheck("protected");
+  const changePassword = user?.must_change_password && pathname !== authPaths.security;
   const hadUser = useRef(!!user);
   if (user) hadUser.current = true;
   const version = useAuthStore((state) => state.sessionVersion);
-  const [state, setState] = useState<"loading" | "ready" | "error">(user ? "ready" : "loading");
-  const [attempt, retry] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter deliberately restarts this request.
-  useEffect(() => {
-    const controller = new AbortController();
-    void refreshAuthUser(client, { signal: controller.signal })
-      .then(() => {
-        if (!controller.signal.aborted) setState("ready");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState(useAuthStore.getState().user ? "ready" : "error");
-      });
-    return () => controller.abort();
-  }, [client, attempt]);
   useEffect(() => {
     if (state !== "ready") return;
-    if (!user) router.replace(hadUser.current ? "/login?error=unauthorized" : "/login");
-    else if (user.must_change_password && pathname !== "/app/settings/security")
-      router.replace("/app/settings/security");
-  }, [state, user, pathname, router]);
-  if (state === "error") {
-    function retrySession() {
-      setState("loading");
-      retry((value) => value + 1);
-    }
+    if (!user) {
+      if (hadUser.current) router.replace(`${authPaths.login}?error=unauthorized`);
+      else router.replace(authPaths.login, { state: { returnTo: pathname + search + hash } });
+    } else if (changePassword) router.replace(authPaths.security);
+  }, [state, user, changePassword, pathname, search, hash, router]);
+  if (state === "error" || state === "retrying") {
     return (
-      <AuthFrame title={t("auth.verifyFailed")} description={t("common.loadHelp")}>
-        <RetryButton onRetry={onRetry ?? retrySession} />
-      </AuthFrame>
+      <AuthScene>
+        <RecoveryContent
+          kind="load"
+          title={t("auth.verifyFailed")}
+          description={t("common.loadHelp")}
+        >
+          <RetryButton onRetry={onRetry ?? retry} pending={state === "retrying"} />
+          <NavigationLink href={authPaths.login} replace>
+            {t("auth.signIn")}
+          </NavigationLink>
+        </RecoveryContent>
+      </AuthScene>
     );
   }
   return layout(
-    state === "loading" ? fallback : <Fragment key={version}>{user ? children : null}</Fragment>,
+    state === "loading" || !user || changePassword ? (
+      fallback
+    ) : (
+      <Fragment key={version}>{children}</Fragment>
+    ),
   );
 }

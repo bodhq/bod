@@ -1,10 +1,11 @@
-import type { ScheduleLesson, TemplateEntry } from "@bod/api-client/types.gen";
+import type { ExtraPublicRead, ScheduleLesson, TemplateEntry } from "@bod/api-client/types.gen";
+import type { BoardLesson } from "./board-lesson";
 
-import { i18n, schoolDay, timeLabel, useQueryValue } from "@bod/core";
+import { i18n, schoolDay, textMatcher, timeLabel, useQueryValue } from "@bod/core";
 import { useEffect, useMemo, useState } from "react";
-
 export type EntityKind = "class" | "group" | "teacher" | "room";
 export type ScheduleEntity = { id: string; kind: EntityKind; name: string; label: string };
+
 export function commonClassLabel(lessons: ScheduleLesson[]) {
   const classes = new Map(
     lessons.flatMap((lesson) => (lesson.classes ?? []).map((row) => [row.id, row.name] as const)),
@@ -22,7 +23,13 @@ export function commonClassLabel(lessons: ScheduleLesson[]) {
 export function normalize(value: string) {
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
-function entities(lessons: ScheduleLesson[], locale: string, template: TemplateEntry[] = []) {
+
+function entities(
+  lessons: ScheduleLesson[],
+  locale: string,
+  extras: ExtraPublicRead[],
+  template: TemplateEntry[] = [],
+) {
   const byId = new Map<string, ScheduleEntity>();
   const add = (kind: EntityKind, key: string, name: string) => {
     const id = `${kind}:${key}`;
@@ -39,17 +46,26 @@ function entities(lessons: ScheduleLesson[], locale: string, template: TemplateE
     );
     byId.set(id, { kind, id, name, label });
   };
-  for (const lesson of lessons)
-    for (const row of lesson.classes ?? []) add("class", row.id, row.name);
-  for (const lesson of [...lessons, ...template]) {
-    if (!lesson.group_source_class_id || !byId.has(`class:${lesson.group_source_class_id}`))
+  for (const lesson of [...lessons, ...extras]) {
+    if ("classes" in lesson) {
+      for (const row of lesson.classes ?? []) add("class", row.id, row.name);
+    }
+  }
+  for (const lesson of [...lessons, ...template, ...extras]) {
+    if (
+      !("group_source_class_id" in lesson) ||
+      !lesson.group_source_class_id ||
+      !byId.has(`class:${lesson.group_source_class_id}`)
+    )
       add("group", lesson.group_id, lesson.group_name);
     add("teacher", lesson.teacher_id, lesson.teacher_name);
     if (lesson.room_id)
       add(
         "room",
         lesson.room_id,
-        lesson.room_code ?? lesson.room_name ?? i18n.t("timetable:copy.room"),
+        ("room_code" in lesson ? lesson.room_code : null) ??
+          lesson.room_name ??
+          i18n.t("timetable:copy.room"),
       );
   }
   const order = ["class", "group", "teacher", "room"];
@@ -58,15 +74,17 @@ function entities(lessons: ScheduleLesson[], locale: string, template: TemplateE
     (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || compare.compare(a.name, b.name),
   );
 }
-export function belongs(lesson: ScheduleLesson, scope: string) {
+
+export function belongs(lesson: BoardLesson, scope: string) {
   return (
     !scope ||
     scope === `group:${lesson.group_id}` ||
     scope === `teacher:${lesson.teacher_id}` ||
     scope === `room:${lesson.room_id}` ||
-    !!lesson.classes?.some((row) => scope === `class:${row.id}`)
+    ("classes" in lesson && !!lesson.classes?.some((row) => scope === `class:${row.id}`))
   );
 }
+
 function stored(key: string) {
   try {
     const ids: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
@@ -74,6 +92,7 @@ function stored(key: string) {
   } catch {}
   return [];
 }
+
 function useList(key: string) {
   const [items, set] = useState(() => stored(key));
   const update = (values: string[]) => {
@@ -84,11 +103,13 @@ function useList(key: string) {
   };
   return [items, update] as const;
 }
+
 export function useScheduleEntities(
   lessons: ScheduleLesson[],
   overview: boolean,
   owner: string,
   locale: string,
+  extras: ExtraPublicRead[],
   preferredTeacher?: string,
   template?: TemplateEntry[],
 ) {
@@ -98,8 +119,8 @@ export function useScheduleEntities(
   const [last, setLast] = useState<{ request: string; item: ScheduleEntity }>();
   const previous = last?.request === requested ? last.item : undefined;
   const options = useMemo(
-    () => (overview ? entities(lessons, locale, template) : []),
-    [lessons, overview, locale, template],
+    () => (overview ? entities(lessons, locale, extras, template) : []),
+    [lessons, overview, locale, extras, template],
   );
   const selected = overview
     ? (options.find((item) => item.id === (requested || previous?.id)) ??
@@ -133,16 +154,16 @@ export function useScheduleEntities(
     },
   };
 }
+
 export type ScopeModel = ReturnType<typeof useScheduleEntities>;
-export function indexSchedule(lessons: ScheduleLesson[], locale: string) {
-  const rows = new Map<string, ScheduleLesson[]>(),
-    dates = new Set<string>(),
-    teachingDates = new Set<string>();
+
+export function indexSchedule(lessons: BoardLesson[], locale: string) {
+  const rows = new Map<string, BoardLesson[]>(),
+    dates = new Set<string>();
   const compare = new Intl.Collator(locale, { numeric: true });
   for (const lesson of lessons) {
     const day = schoolDay(lesson.starts_at);
     dates.add(day);
-    if (lesson.change_type !== "cancelled") teachingDates.add(day);
     const id = `${day}:${timeLabel(lesson.starts_at)}:${timeLabel(lesson.ends_at)}`;
     const cell = rows.get(id) ?? [];
     cell.push(lesson);
@@ -150,8 +171,9 @@ export function indexSchedule(lessons: ScheduleLesson[], locale: string) {
   }
   for (const values of rows.values())
     if (values.length > 1) values.sort((a, b) => compare.compare(a.group_name, b.group_name));
-  return { rows, dates, teachingDates };
+  return { rows, dates };
 }
+
 export function lessonChanges(lesson: ScheduleLesson) {
   return {
     teacher: lesson.teacher_id !== lesson.original_teacher_id,
@@ -161,20 +183,19 @@ export function lessonChanges(lesson: ScheduleLesson) {
       Date.parse(lesson.ends_at) !== Date.parse(lesson.original_ends_at),
   };
 }
-export function matchingLesson(lesson: ScheduleLesson, search: string, changes: boolean) {
-  return (
-    (!changes || !!lesson.change_type || !!lesson.unresolved_reasons.length) &&
+
+export function lessonMatcher(search: string, changes = false) {
+  const matches = textMatcher(search, "words");
+  return (lesson: BoardLesson) =>
+    (!changes || "id" in lesson || !!lesson.change_type || !!lesson.unresolved_reasons.length) &&
     (!search ||
-      normalize(
-        [
-          lesson.subject_name,
-          lesson.subject_code,
-          lesson.group_name,
-          lesson.room_code,
-          lesson.room_name,
-          lesson.teacher_name,
-          ...(lesson.classes ?? []).map((row) => row.name),
-        ].join(" "),
-      ).includes(search))
-  );
+      matches(
+        lesson.subject_name,
+        "subject_code" in lesson ? lesson.subject_code : "",
+        lesson.group_name,
+        "room_code" in lesson ? lesson.room_code : "",
+        lesson.room_name,
+        lesson.teacher_name,
+        ...("classes" in lesson ? (lesson.classes ?? []) : []).map((row) => row.name),
+      ));
 }

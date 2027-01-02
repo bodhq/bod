@@ -1,10 +1,12 @@
 import type { AdjustmentRead, GradeRead } from "@bod/api-client";
 
+import { zAdjustmentCreate, zRevokeAdjustment } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Button,
   Checkbox,
   CommandForm,
+  clampPageOffset,
   DateRangePicker,
   DateText,
   DetailList,
@@ -12,9 +14,10 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Textarea,
   TextContent,
@@ -27,18 +30,32 @@ import { schoolRole } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { lastPeriodDay } from "../../assessments/period";
 import { academicQueries, useAcademicActions } from "../api";
 
 export function Adjustments({ grade }: { grade: GradeRead }) {
-  const { t } = useTranslation("grading");
   const can = usePermissions();
+  const user = useAuthUser();
   const manage = can("grading.adjustments.manage");
-  const teacher = schoolRole(useAuthUser()) === "teacher";
+  if (!manage && !(schoolRole(user) === "teacher" && can("grading.write"))) return null;
+  const scope = [
+    user?.id,
+    manage,
+    grade.student_id,
+    grade.group_id,
+    grade.subject_id,
+    grade.period_from,
+    grade.period_to,
+    grade.graded_on,
+  ];
+  return <AdjustmentPanel key={JSON.stringify(scope)} grade={grade} manage={manage} />;
+}
+
+function AdjustmentPanel({ grade, manage }: { grade: GradeRead; manage: boolean }) {
+  const { t } = useTranslation("grading");
   const course = useQuery(academicQueries.course(grade, manage));
   const managed = useQuery(academicQueries.adjustments(grade.student_id, manage && !!course.data));
-  const teaching = useQuery(
-    academicQueries.teachingAdjustments(grade, !manage && teacher && can("grading.write")),
-  );
+  const teaching = useQuery(academicQueries.teachingAdjustments(grade, !manage));
   const query = manage ? managed : teaching;
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<AdjustmentRead | null>(null);
@@ -50,28 +67,24 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
           (!row.subject_id || row.subject_id === grade.subject_id),
       )
     : (teaching.data ?? []);
-  if (creating && course.data)
-    return (
-      <AdjustmentForm
-        grade={grade}
-        year={course.data.school_year_id}
-        onClose={() => setCreating(false)}
-      />
-    );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 20) * 20));
+  const start = clampPageOffset(offset, rows.length, 20);
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("academic.adjustments")}
-        actions={
-          manage && (
-            <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
-              {t("academic.createAdjustment")}
-            </Button>
-          )
-        }
-      />
-      <p>{t("academic.adjustmentHint")}</p>
+    <Panel stack>
+      {creating && course.data && (
+        <AdjustmentForm
+          grade={grade}
+          year={course.data.school_year_id}
+          onClose={() => setCreating(false)}
+        />
+      )}
+      <PanelHeader title={t("academic.adjustments")} description={t("academic.adjustmentHint")} />
+      <PanelToolbar>
+        {manage && (
+          <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
+            {t("academic.createAdjustment")}
+          </Button>
+        )}
+      </PanelToolbar>
       {manage && course.error ? (
         <ErrorState error={course.error} onRetry={() => course.refetch()} />
       ) : (manage && course.isPending) || query.isPending ? (
@@ -82,8 +95,8 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
         <EmptyState title={t("academic.emptyAdjustments")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 20).map((row) => {
-            const record = managed.data?.find((item) => item.id === row.id);
+          {rows.slice(0, start + 20).map((row) => {
+            const record = manage ? managed.data?.find((item) => item.id === row.id) : undefined;
             return (
               <RecordRow
                 key={row.id}
@@ -129,17 +142,12 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
           })}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={20}
-        count={rows.slice(start, start + 20).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={20} total={rows.length} onChange={setOffset} />
       {revoking && <RevokeForm row={revoking} onClose={() => setRevoking(null)} />}
     </Panel>
   );
 }
+
 function AdjustmentForm({
   grade,
   year,
@@ -153,7 +161,7 @@ function AdjustmentForm({
   const actions = useAcademicActions();
   const [v, set] = useState({
     from: grade.period_from,
-    to: addDays(grade.period_to, -1),
+    to: lastPeriodDay(grade),
     all: false,
     instructions: "",
     source: "",
@@ -190,13 +198,15 @@ function AdjustmentForm({
       />
       <Textarea
         required
-        maxLength={10000}
+        maxLength={zAdjustmentCreate.shape.instructions.maxLength ?? undefined}
         label={t("academic.instructions")}
         value={v.instructions}
         onChange={(e) => set({ ...v, instructions: e.target.value })}
       />
       <Input
-        maxLength={1000}
+        maxLength={
+          zAdjustmentCreate.shape.source_reference.unwrap().unwrap().maxLength ?? undefined
+        }
         label={t("academic.adjustmentSource")}
         value={v.source}
         onChange={(e) => set({ ...v, source: e.target.value })}
@@ -204,6 +214,7 @@ function AdjustmentForm({
     </CommandForm>
   );
 }
+
 function RevokeForm({ row, onClose }: { row: AdjustmentRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
   const actions = useAcademicActions();
@@ -221,10 +232,18 @@ function RevokeForm({ row, onClose }: { row: AdjustmentRead; onClose: () => void
         actions.revoke(row.id, { expected_revision: row.revision, reason: reason.trim() })
       }
     >
-      <TextContent>{row.instructions}</TextContent>
+      <DetailList
+        items={[
+          {
+            key: "instructions",
+            label: t("academic.instructions"),
+            value: <TextContent>{row.instructions}</TextContent>,
+          },
+        ]}
+      />
       <Textarea
         required
-        maxLength={1000}
+        maxLength={zRevokeAdjustment.shape.reason.maxLength ?? undefined}
         label={t("academic.revokeReason")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}

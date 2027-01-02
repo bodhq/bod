@@ -10,7 +10,14 @@ import {
   timetableMode,
   timetableViews,
 } from "./navigation";
-import { defaultPlannerStep, phases, plannerPhase, sections, steps } from "./planner-navigation";
+import {
+  defaultPlannerStep,
+  phases,
+  plannerPhase,
+  reviewWorkspace,
+  sections,
+  steps,
+} from "./planner-navigation";
 
 export function timetableBreadcrumbs(
   pathname: string,
@@ -51,9 +58,19 @@ export function timetableBreadcrumbs(
     const step =
       steps.find((item) => item.id === requested) ??
       steps.find((item) => item.id === defaultPlannerStep);
-    const phase = step ? phases[plannerPhase(step.id)] : undefined;
+    const workspace = params.get("workspace");
+    const report = step && reviewWorkspace(step.id, workspace);
+    const phase = step ? phases[plannerPhase(step.id, workspace)] : undefined;
     if (phase && phase.id !== step?.id)
       result.push({ title: phase.title, href: `${pathname}?view=manage&step=${phase.id}` });
+    if (report) {
+      result.push({
+        title: moduleI18n.t(
+          report === "analysis" ? "timetable:analysis.open" : "timetable:compare.open",
+        ),
+      });
+      return result;
+    }
     if (step)
       result.push({
         title: step.title.replace(/^\d+\.\s*/, ""),

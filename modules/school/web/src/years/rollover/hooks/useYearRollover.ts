@@ -8,6 +8,7 @@ import {
   today,
   useAuthStore,
   useDiscardChanges,
+  usePageSeries,
   useRecordCatalog,
   useTranslation,
   useUnsavedChanges,
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { rolloverApi, rolloverPageSize } from "../api";
 import {
+  additionalTargetName,
   type ClassDraft,
   classDraft,
   sameSelection,
@@ -26,6 +28,8 @@ import {
   workloadChoices,
 } from "../model";
 import {
+  canResumeAttempt,
+  currentPreview,
   type RolloverReference,
   readRolloverReference,
   restoreRolloverDraft,
@@ -75,7 +79,7 @@ export function useYearRollover(onClose: () => void) {
   >(null);
   const [result, setResult] = useState<RolloverResult | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [offset, setOffset] = useState(0);
+
   const [changed, setChanged] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [confirmationAttempted, setConfirmationAttempted] = useState(false);
@@ -131,13 +135,22 @@ export function useYearRollover(onClose: () => void) {
   const pendingData =
     years.isPending || classes.isPending || enrollments.isPending || accounts.isPending;
   const dataError = years.error ?? classes.error ?? enrollments.error ?? accounts.error;
-  const review = useQuery({
-    queryKey: [...workspaceKey, "year-rollover", session, preview?.id, offset],
-    queryFn: ({ signal }) => rolloverApi.state(preview?.id ?? "", offset, signal),
-    enabled: !!preview && step === 2 && !result,
-    staleTime: 0,
-    refetchInterval: 30_000,
-  });
+  const review = usePageSeries(
+    (offset) => ({
+      queryKey: [...workspaceKey, "year-rollover", session, preview?.id, offset],
+      queryFn: ({ signal }) => rolloverApi.state(preview?.id ?? "", offset, signal),
+      enabled: !!preview && step === 2 && !result,
+      staleTime: 0,
+      refetchInterval: 30_000,
+    }),
+    {
+      size: rolloverPageSize,
+      revision: (page) => page.revision,
+      count: (p) => p.students.length,
+      total: (p) => p.total_students,
+      merge: (pages) => ({ ...pages[0], students: pages.flatMap((p) => p.students) }),
+    },
+  );
   const expiresAt = preview ? Date.parse(review.data?.expires_at ?? preview.expires_at) : NaN;
   useEffect(() => {
     if (!Number.isFinite(expiresAt)) return;
@@ -148,11 +161,7 @@ export function useYearRollover(onClose: () => void) {
   const reviewStale =
     !!preview &&
     (!(expiresAt > now) ||
-      (!!review.data &&
-        (review.data.stale ||
-          review.data.id !== preview.id ||
-          review.data.revision !== preview.revision ||
-          review.data.status !== "preview")));
+      (!!review.data && !currentPreview(review.data, preview.id, preview.revision, now)));
   const blockingIssues = review.data?.blocking_issues ?? preview?.blocking_issues ?? [];
   const workloads = workloadChoices(preview);
   const contextResources = ["teaching_plans", "teaching_assignments", "timetable_versions"].flatMap(
@@ -217,7 +226,9 @@ export function useYearRollover(onClose: () => void) {
     !workloadContextError &&
     !blockingIssues.length &&
     !review.isFetching &&
-    !review.error;
+    !review.error &&
+    !review.continuation.failed &&
+    !review.continuation.pending;
   const makePreview = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -258,10 +269,10 @@ export function useYearRollover(onClose: () => void) {
       setConfirmationAttempted(false);
       const commandId = crypto.randomUUID();
       setPreview({ ...response, commandId });
-      persist({ planId: response.id, commandId, attempted: false });
+      persist({ planId: response.id, revision: response.revision, commandId, attempted: false });
       setRecoveryDismissed(true);
       setAcknowledged(false);
-      setOffset(0);
+
       setStep(2);
     },
   });
@@ -275,17 +286,17 @@ export function useYearRollover(onClose: () => void) {
       const state = await rolloverApi.state(preview.id);
       assertSession();
       if (state.status === "completed" && state.result) return state.result;
-      if (
-        state.stale ||
-        state.status !== "preview" ||
-        state.revision !== preview.revision ||
-        Date.parse(state.expires_at) <= Date.now()
-      )
+      if (!currentPreview(state, preview.id, preview.revision, Date.now()))
         throw new Error(t("rollover.expired"));
       if (!state.can_confirm || state.blocking_issues?.length)
         throw new Error(t("rollover.blocked"));
       setConfirmationAttempted(true);
-      persist({ planId: preview.id, commandId: preview.commandId, attempted: true });
+      persist({
+        planId: preview.id,
+        revision: preview.revision,
+        commandId: preview.commandId,
+        attempted: true,
+      });
       const response = await rolloverApi.confirm(preview.id, {
         command_id: preview.commandId,
         expected_revision: preview.revision,
@@ -303,7 +314,12 @@ export function useYearRollover(onClose: () => void) {
       if (error.status && error.status < 500) {
         setConfirmationAttempted(false);
         if (preview)
-          persist({ planId: preview.id, commandId: preview.commandId, attempted: false });
+          persist({
+            planId: preview.id,
+            revision: preview.revision,
+            commandId: preview.commandId,
+            attempted: false,
+          });
       }
     },
   });
@@ -337,7 +353,10 @@ export function useYearRollover(onClose: () => void) {
       )
         throw new Error(t("rollover.savedYearUnavailable"));
       if (savedReference.attempted) {
-        if (!state.can_confirm || state.stale || !(Date.parse(state.expires_at) > Date.now()))
+        if (
+          !canResumeAttempt(state, savedReference) ||
+          state.revision !== savedState.data?.revision
+        )
           throw new Error(t("rollover.savedAttemptUnavailable"));
         const result = await rolloverApi.confirm(savedReference.planId, {
           command_id: savedReference.commandId,
@@ -456,9 +475,7 @@ export function useYearRollover(onClose: () => void) {
     affectedAssignments,
     handledError:
       step === 2 && reason === "rollover_block_incomplete" && affectedAssignments.size > 0,
-    offset,
     pageSize: rolloverPageSize,
-    setOffset,
     acknowledged,
     setAcknowledged,
     pending,
@@ -549,13 +566,11 @@ export function useYearRollover(onClose: () => void) {
       setDrafts((rows) => {
         const original = rows.find((row) => row.key === key);
         if (!original) return rows;
-        let suffix = 2;
         const names = new Set([
           ...rows.map((row) => row.target_name.trim()),
           ...targetClasses.map((row) => String(row.name)),
         ]);
-        let name = `${original.target_name.slice(0, 90)} (${suffix})`;
-        while (names.has(name)) name = `${original.target_name.slice(0, 90)} (${++suffix})`;
+        const name = additionalTargetName(original.target_name, names);
         return [
           ...rows,
           { ...original, key: newKey, target_name: name, default_for_source: false },

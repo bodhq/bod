@@ -16,6 +16,9 @@ const errorKeys = {
   RESOURCE_CONFLICT: "errors.RESOURCE_CONFLICT",
   MEDIA_FILE_TOO_LARGE: "errors.MEDIA_FILE_TOO_LARGE",
   MEDIA_UNSUPPORTED_TYPE: "errors.MEDIA_UNSUPPORTED_TYPE",
+  MEDIA_UNSAFE_ARCHIVE: "errors.MEDIA_UNSAFE_ARCHIVE",
+  MEDIA_SCAN_REJECTED: "errors.MEDIA_SCAN_REJECTED",
+  MEDIA_SCAN_UNAVAILABLE: "errors.MEDIA_SCAN_UNAVAILABLE",
   MEDIA_UNAVAILABLE: "errors.MEDIA_UNAVAILABLE",
   DATABASE_UNAVAILABLE: "errors.DATABASE_UNAVAILABLE",
   INTERNAL_SERVER_ERROR: "errors.INTERNAL_SERVER_ERROR",
@@ -30,6 +33,11 @@ export type ApiError = Error & {
   reason?: string;
   context?: Record<string, unknown>;
 };
+
+export function localizedApiError(cause: ApiError, message: string): ApiError {
+  const { code, reason, context, status } = cause;
+  return Object.assign(new Error(message, { cause }), { code, reason, context, status });
+}
 
 export function isUncertainCommandError(error: unknown): boolean {
   const failure = error as ApiError | null;
@@ -58,7 +66,12 @@ function makeApiError(
     value.error && typeof value.error === "object"
       ? (value.error as Record<string, unknown>)
       : value;
-  if (detail.reason === "account_activation_required")
+  // Unexpected server failures may include internal diagnostics in the response.
+  if (status && status >= 500 && typeof message === "string")
+    message = () => translated("INTERNAL_SERVER_ERROR");
+  else if (status === 409 && detail.reason === "account_invitation_required")
+    message = () => i18n.t("access.invitationRequired");
+  else if (detail.reason === "account_activation_required")
     message = () => i18n.t("profile.activationRequired");
   const result = Object.assign(
     new Error(

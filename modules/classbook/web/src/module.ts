@@ -10,8 +10,16 @@ import { ClassbookLoadingView } from "./workspace/views/ClassbookLoadingView";
 
 export const definition: ModuleDefinition = {
   id: "classbook",
+  permissionNotes: {
+    "classbook.manage": {
+      message: { namespace: "classbook", key: "journal.roleDraft" },
+      unless: "classbook.write",
+    },
+  },
   loading: ClassbookLoadingView,
   navigation: {
+    sections: (can, role) =>
+      classbookViews(can, role).map(({ id, title }) => ({ title, query: { view: id } })),
     get title() {
       return moduleI18n.t("classbook:copy.classRegister");
     },
@@ -26,5 +34,5 @@ export const definition: ModuleDefinition = {
   resources,
   workflows,
   breadcrumbs: classbookBreadcrumbs,
-  canAccess: (can, role) => classbookViews(can, role).length > 0,
+  canAccess: (can, role) => classbookViews(can, role, "own").length > 0,
 };

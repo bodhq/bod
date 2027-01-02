@@ -7,7 +7,13 @@ import { useState } from "react";
 import { bookingQueries } from "../api";
 import { BookingEditor } from "./BookingEditor";
 
-export function RoomBooking({ available, interval, onSaved, children }: RoomBookingProps) {
+export function RoomBooking({
+  available,
+  showUnavailableReason,
+  interval,
+  onSaved,
+  children,
+}: RoomBookingProps) {
   const { t } = useTranslation("reservations");
   const allowed = usePermissions()("reservations.use");
   const [resource, select] = useState("");
@@ -44,6 +50,8 @@ export function RoomBooking({ available, interval, onSaved, children }: RoomBook
   const rooms = resources.data?.filter((item) => item.kind === "room" && item.is_active);
   return children((roomId) => {
     const options = rooms?.filter((item) => item.room_id === roomId);
+    if (showUnavailableReason && resources.isSuccess && !options?.length)
+      return <p>{t("booking.roomNotListed")}</p>;
     return options?.map((item) => (
       <Button key={item.id} onClick={() => select(item.id)}>
         {options.length === 1 ? t("newReservation") : t("booking.bookRoom", { name: item.name })}

@@ -1,0 +1,39 @@
+@layer components {
+  .ui-section {
+    container: page-section / inline-size;
+    display: grid;
+    grid-template-columns: minmax(min(10rem, 40%), 0.7fr) minmax(0, 1.8fr);
+    gap: var(--group-gap) var(--section-gap);
+  }
+
+  .section-header {
+    min-width: 0;
+    padding-block-start: var(--context-inset);
+  }
+
+  .section-content {
+    container: section-content / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--context-inset);
+    min-width: 0;
+  }
+
+  .section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--related-gap);
+  }
+
+  /* i na velkem monitoru muze byt sekce v uzkem panelu */
+  @container page-section (width < 42rem) {
+    .ui-section > :is(.section-header, .section-content) {
+      grid-column: 1 / -1;
+    }
+
+    .ui-section > .section-header {
+      padding-block-start: 0;
+    }
+  }
+}

@@ -26,6 +26,7 @@ function setup() {
   );
   return { client, ...renderHook(() => useSwitchRole(), { wrapper }) };
 }
+
 beforeEach(() => {
   vi.clearAllMocks();
   useAuthStore.getState().setSessionUser(user);
@@ -41,6 +42,15 @@ it("clears previous role data and navigates after a role switch", async () => {
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(useAuthStore.getState().user).toEqual(updated);
   expect(router.replace).toHaveBeenCalledWith("/app");
+});
+
+it("opens enrollment when the new role requires a second factor", async () => {
+  vi.mocked(switchRole).mockResolvedValue({ ...updated, mfa_setup_required: true });
+  const { result } = setup();
+  await act(async () => {
+    await result.current.mutateAsync("scheduler");
+  });
+  expect(router.replace).toHaveBeenCalledWith("/app/settings/security/mfa");
 });
 
 it("keeps the current role and cache when the backend rejects a role switch", async () => {

@@ -11,16 +11,17 @@ import type {
   SetRegistration,
 } from "@bod/api-client";
 
+import { changeApiV1SchoolCalendarEventsEventIdPatch } from "@bod/api-client/sdk.gen";
 import {
+  apiClient,
+  apiData,
   collectPages,
   request,
-  useAuthStore,
-  useDomainCommand,
-  usePagedCollection,
-  useTranslation,
+  useCollectionSeries,
+  useCommandSender,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+
 export function useMonthEvents(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
     queryKey: ["calendar", "month", date_from, date_to],
@@ -36,8 +37,9 @@ export function useMonthEvents(date_from: string, date_to: string, enabled: bool
       ),
   });
 }
+
 export const useEvents = (date_from: string, date_to: string, enabled = true) =>
-  usePagedCollection<EventRead>(
+  useCollectionSeries<EventRead>(
     "calendar",
     "/api/v1/school-calendar/events",
     {
@@ -46,29 +48,25 @@ export const useEvents = (date_from: string, date_to: string, enabled = true) =>
     },
     enabled,
   );
+
 export function useEventActions() {
-  const command = useDomainCommand("calendar");
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async (
-    path: string,
-    body: Record<string, unknown>,
-    method: "POST" | "PATCH" = "POST",
-  ) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path, body, method });
-    check();
-    return result;
-  };
+  const { command, send } = useCommandSender("calendar");
   return {
     ...command,
     create: (body: Omit<CreateEvent, "command_id">) => send("/api/v1/school-calendar/events", body),
     change: (id: string, body: Omit<ChangeEvent, "command_id">) =>
-      send(`/api/v1/school-calendar/events/${id}`, body, "PATCH"),
+      command.mutateAsync({
+        key: ["change-event", id],
+        body,
+        execute: async (command_id) =>
+          apiData(
+            await changeApiV1SchoolCalendarEventsEventIdPatch({
+              client: apiClient,
+              path: { event_id: id },
+              body: { ...body, command_id },
+            }),
+          ),
+      }),
     publish: (id: string, body: Omit<PublishEvent, "command_id">) =>
       send(`/api/v1/school-calendar/events/${id}/publish`, body),
     addOccurrence: (id: string, body: Omit<OccurrenceCreate, "command_id">) =>

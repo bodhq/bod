@@ -1,5 +1,6 @@
 import type { AssignmentRead } from "@bod/api-client";
 
+import { zAssignmentLifecycle, zAssignmentUpdate } from "@bod/api-client/zod.gen";
 import {
   Checkbox,
   CommandForm,
@@ -40,6 +41,7 @@ export function AssignmentEditor({
   }
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t("workflow.edit")}
       values={values}
@@ -65,14 +67,14 @@ export function AssignmentEditor({
       <p>{t("workflow.editHint")}</p>
       <Input
         required
-        maxLength={200}
+        maxLength={zAssignmentUpdate.shape.title.maxLength ?? undefined}
         label={t("name")}
         value={values.title}
         onChange={(event) => set({ ...values, title: event.target.value })}
       />
       <Textarea
         required
-        maxLength={30000}
+        maxLength={zAssignmentUpdate.shape.instructions.maxLength ?? undefined}
         label={t("instructions")}
         value={values.instructions}
         onChange={(event) => set({ ...values, instructions: event.target.value })}
@@ -95,7 +97,7 @@ export function AssignmentEditor({
       />
       <Textarea
         required={assignment.status === "published"}
-        maxLength={10000}
+        maxLength={zAssignmentUpdate.shape.reason.unwrap().unwrap().maxLength ?? undefined}
         label={t("workflow.reason")}
         value={values.reason}
         onChange={(event) => set({ ...values, reason: event.target.value })}
@@ -119,6 +121,7 @@ export function AssignmentStateForm({
   const [expectedRevision] = useState(assignment.revision);
   return (
     <CommandForm
+      presentation="dialog"
       recoverable
       title={t(decision === "withdraw" ? "workflow.withdraw" : "workflow.archive")}
       values={reason}
@@ -136,7 +139,7 @@ export function AssignmentStateForm({
       <p>{t(decision === "withdraw" ? "workflow.withdrawHint" : "workflow.archiveHint")}</p>
       <Textarea
         required
-        maxLength={10000}
+        maxLength={zAssignmentLifecycle.shape.reason.maxLength ?? undefined}
         label={t("workflow.reason")}
         value={reason}
         onChange={(event) => setReason(event.target.value)}

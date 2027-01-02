@@ -1,8 +1,9 @@
 import type { AttendanceView } from "./attendance";
 
-import { i18n as moduleI18n, schoolDay } from "@bod/core";
+import { formatLocale, i18n as moduleI18n, schoolDay, standaloneLabel } from "@bod/core";
 
 export type AttendanceGrouping = "subjects" | "days";
+
 /** Percentages measure time, including partial absence, across all recorded attendance. */
 export function summarizeAttendance(records: AttendanceView[]) {
   let lessonMinutes = 0;
@@ -73,12 +74,15 @@ export function groupAttendance(
           grouping === "subjects"
             ? record.subject_name
             : day
-              ? new Date(`${day}T12:00:00Z`).toLocaleDateString(
-                  moduleI18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ",
-                  {
-                    timeZone: "UTC",
-                    weekday: "long",
-                  },
+              ? standaloneLabel(
+                  new Date(`${day}T12:00:00Z`).toLocaleDateString(
+                    formatLocale(moduleI18n.language),
+                    {
+                      timeZone: "UTC",
+                      weekday: "long",
+                    },
+                  ),
+                  moduleI18n.language,
                 )
               : moduleI18n.t("classbook:copy.dateNotProvided"),
         date: grouping === "days" ? day : undefined,
@@ -91,7 +95,7 @@ export function groupAttendance(
   return [...groups.values()]
     .sort((a, b) =>
       grouping === "subjects"
-        ? a.label.localeCompare(b.label, "cs", { numeric: true })
+        ? a.label.localeCompare(b.label, moduleI18n.language, { numeric: true })
         : (b.date ?? "").localeCompare(a.date ?? ""),
     )
     .map((group) => ({

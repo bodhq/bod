@@ -5,7 +5,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 
 import { useAuthStore } from "../../auth/store";
 import { i18n } from "../../i18n/runtime";
@@ -43,6 +43,24 @@ export async function getCommandStatus(client: QueryClient, commandId: string, t
   return receipt.status;
 }
 
+// prikaz, cekani na potvrzeni i navazujici zapis do cache patri stejne relaci
+export function assertCommandSession(session: number) {
+  if (session !== useAuthStore.getState().sessionVersion)
+    throw Object.assign(new Error(i18n.t("command.sessionChanged")), { status: 409 });
+}
+
+export function useCommandSession() {
+  const session = useRef(useAuthStore.getState().sessionVersion).current;
+  return useCallback(() => assertCommandSession(session), [session]);
+}
+
+interface SdkCommand {
+  key: QueryKey;
+  body: Record<string, unknown>;
+  execute: (commandId: string) => Promise<unknown>;
+  refresh?: (key: QueryKey) => boolean;
+}
+
 interface Command {
   method?: "POST" | "PATCH" | "PUT";
   path: string;
@@ -50,20 +68,37 @@ interface Command {
   refresh?: (key: QueryKey) => boolean;
 }
 
+// jeden odesilatel pro agendy se stejnym protokolem, kontrakt tela a odpovedi vlastni agenda
+export function useCommandSender(scope: string, prefix = "") {
+  const command = useDomainCommand(scope);
+  const checkSession = useCommandSession();
+  const send = async <T = unknown>(
+    path: string,
+    body: Command["body"] = {},
+    method: Command["method"] = "POST",
+  ) => {
+    checkSession();
+    const result = await command.mutateAsync({ path: prefix + path, body, method });
+    checkSession();
+    return result as T;
+  };
+  return { command, send };
+}
+
 // stejny obsah po nejiste odpovedi opakuje puvodni prikaz, nikoli novy zapis
 export function useDomainCommand(scope: string) {
   const client = useQueryClient();
   const attempt = useRef<{ signature: string; id: string; uncertain?: boolean } | null>(null);
-  const session = useRef(useAuthStore.getState().sessionVersion).current;
+  const checkSession = useCommandSession();
   const mutation = useMutation({
     retry: false,
-    mutationFn: async ({ method = "POST", path, body }: Command) => {
-      const checkSession = () => {
-        if (session !== useAuthStore.getState().sessionVersion)
-          throw Object.assign(new Error(i18n.t("command.sessionChanged")), { status: 409 });
-      };
+    mutationFn: async (input: Command | SdkCommand) => {
       checkSession();
-      const signature = JSON.stringify([method, path, body]);
+      const signature = JSON.stringify(
+        "execute" in input
+          ? [scope, input.key, input.body]
+          : [input.method ?? "POST", input.path, input.body],
+      );
       if (attempt.current?.signature !== signature) {
         attempt.current = { signature, id: crypto.randomUUID() };
       }
@@ -74,9 +109,12 @@ export function useDomainCommand(scope: string) {
         checkSession();
       }
       try {
-        const result = await request<unknown>(method, path, {
-          body: { ...body, command_id: current.id },
-        });
+        const result =
+          "execute" in input
+            ? await input.execute(current.id)
+            : await request<unknown>(input.method ?? "POST", input.path, {
+                body: { ...input.body, command_id: current.id },
+              });
         checkSession();
         attempt.current = null;
         return result;

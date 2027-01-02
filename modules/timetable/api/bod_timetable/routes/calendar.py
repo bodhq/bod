@@ -1,10 +1,9 @@
 import hashlib
-import logging
 import secrets
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Annotated, Any
-from urllib.parse import unquote, urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 from bod_core.access.repository import AccessError
@@ -32,15 +31,6 @@ from ..calendar import (
 )
 from ..models import CalendarSubscriptions
 from ..planning import service
-
-
-class CalendarAccessLogFilter(logging.Filter):
-    def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
-        return "/timetable/calendar-feed" not in unquote(unquote(message))
-
-
-logging.getLogger("uvicorn.access").addFilter(CalendarAccessLogFilter())
 
 router = APIRouter(
     prefix="/timetable", tags=["personal calendars"], responses=ERROR_RESPONSES

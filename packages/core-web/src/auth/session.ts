@@ -22,7 +22,7 @@ export async function replaceAuthUser(
 
 export async function refreshAuthUser(
   queryClient: QueryClient,
-  options?: Pick<ApiRequestOptions, "signal">,
+  options?: Pick<ApiRequestOptions, "signal"> & { passive?: boolean },
 ): Promise<{ user: User | null; applied: boolean }> {
   const snapshot = useAuthStore.getState();
   const currentResult = () => ({ user: useAuthStore.getState().user, applied: false });
@@ -36,7 +36,11 @@ export async function refreshAuthUser(
       networkMode: "always",
       queryFn: async ({ signal }) => {
         try {
-          return await getMe({ signal });
+          // sdileny dotaz muze potrebovat i dalsi obrazovka po odpojeni volajiciho
+          return await getMe({
+            signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+            ...(options?.passive && { headers: { "X-Session-Refresh": "skip" } }),
+          });
         } catch (error) {
           // o ukonceni relace rozhoduje az kontrola verze po dokonceni dotazu
           if (isUnauthenticated(error)) return null;

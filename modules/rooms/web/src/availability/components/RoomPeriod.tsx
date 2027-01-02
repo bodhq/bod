@@ -1,11 +1,8 @@
-import type { ComponentType } from "react";
 import type { RoomBookingProps } from "../../public";
 
 import {
-  DateTimePicker,
+  DateTimeRangePicker,
   localInstant,
-  NavigationButton,
-  PanelToolbar,
   schoolInstant,
   useExtension,
   useTranslation,
@@ -16,8 +13,9 @@ export type Period = { starts: string; ends: string };
 function WithoutBooking({ children }: RoomBookingProps) {
   return children();
 }
+
 export function useRoomBooking() {
-  return useExtension<ComponentType<RoomBookingProps>>("rooms.booking") ?? WithoutBooking;
+  return useExtension("rooms.booking") ?? WithoutBooking;
 }
 
 export function currentPeriod(minutes = 45): Period {
@@ -36,6 +34,7 @@ export function roomInterval(v: Period) {
   return { starts_at, ends_at };
 }
 
+// pro casovy interval hledani volne mistnosti, pro ulozeni rezervace pouzij formular.
 export function RoomPeriod({
   value: v,
   onChange: set,
@@ -45,33 +44,17 @@ export function RoomPeriod({
 }) {
   const { t } = useTranslation("rooms");
   return (
-    <>
-      <PanelToolbar compact>
-        {[45, 90].map((minutes) => (
-          <NavigationButton
-            key={minutes}
-            size="default"
-            aria-label={t("finder.startNow", { minutes })}
-            onClick={() => set(currentPeriod(minutes))}
-          >
-            {t("finder.startNow", { minutes })}
-          </NavigationButton>
-        ))}
-      </PanelToolbar>
-      <div className="ui-form-grid">
-        <DateTimePicker
-          label={t("finder.starts")}
-          value={v.starts}
-          required
-          onChange={(starts) => set({ ...v, starts })}
-        />
-        <DateTimePicker
-          label={t("finder.ends")}
-          value={v.ends}
-          required
-          onChange={(ends) => set({ ...v, ends })}
-        />
-      </div>
-    </>
+    <DateTimeRangePicker
+      presets={[45, 90].map((minutes) => ({
+        label: t("finder.startNow", { minutes }),
+        resolve: () => {
+          const { starts, ends } = currentPeriod(minutes);
+          return { from: starts, to: ends };
+        },
+      }))}
+      required
+      value={{ from: v.starts, to: v.ends }}
+      onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
+    />
   );
 }

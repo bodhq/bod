@@ -1,6 +1,12 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "attemptLinks.assignment": "Hodnocený úkol",
+  "attemptLinks.openAttempt": "Otevřít pokus č. {{number}}",
+  "attemptLinks.attempt": "Pokus č. {{number}}",
+  "attemptLinks.missingCourse":
+    "Pro dnešní datum se ve vaší výuce nenašla skupina s předmětem tohoto úkolu.",
+  "attemptLinks.missingStudent": "Žák není pro dnešní datum v seznamu této výukové skupiny.",
   "attemptLinks.existing": "Připojit existující",
   "attemptLinks.saveLink": "Uložit a připojit koncept",
   "attemptLinks.pending": "Připojuji uložený koncept k pokusu…",
@@ -14,7 +20,7 @@ export const cs = {
   "attemptLinks.unavailable": "Připojená známka není v tomto pohledu dostupná",
   "attemptLinks.title": "Hodnocení pokusu",
   "attemptLinks.add": "Připojit známku",
-  "attemptLinks.hint": "Známka se váže na tento konkrétní pokus. Propojení samo nic nezveřejňuje.",
+  "attemptLinks.hint": "Odesláním komentáře se známka nezveřejní.",
   "attemptLinks.empty": "Tento pokus zatím nemá připojenou známku",
   "attemptLinks.remove": "Odpojit známku",
   "attemptLinks.removeHint": "Odebere se pouze vazba na pokus. Koncept známky zůstane zachovaný.",
@@ -32,6 +38,12 @@ export const cs = {
 } as const;
 
 export const en = {
+  "attemptLinks.assignment": "Graded assignment",
+  "attemptLinks.openAttempt": "Open attempt {{number}}",
+  "attemptLinks.attempt": "Attempt {{number}}",
+  "attemptLinks.missingCourse":
+    "Your teaching list for today does not include this assignment’s group and subject.",
+  "attemptLinks.missingStudent": "The student is not listed in this teaching group for today.",
   "attemptLinks.existing": "Link existing grade",
   "attemptLinks.saveLink": "Save and link draft",
   "attemptLinks.pending": "Linking the saved draft to the attempt…",
@@ -44,8 +56,7 @@ export const en = {
   "attemptLinks.unavailable": "The linked grade is not available in this view",
   "attemptLinks.title": "Attempt grades",
   "attemptLinks.add": "Link a grade",
-  "attemptLinks.hint":
-    "Grades are linked to this specific attempt. Linking does not publish a grade.",
+  "attemptLinks.hint": "Sending feedback does not publish this grade.",
   "attemptLinks.empty": "No grade is linked to this attempt yet",
   "attemptLinks.remove": "Unlink grade",
   "attemptLinks.removeHint": "Only the attempt link will be removed. The draft grade will remain.",

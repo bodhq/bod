@@ -203,6 +203,7 @@ class TeachingPlanCalendarDays(SQLModel, table=True):
     )
     teaching_plan_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     calendar_date: date = Field(sa_column=Column(Date, nullable=False))
+    calendar_batch_id: UUID | None = None
     is_teaching_day: bool = Field(sa_column=Column(Boolean, nullable=False))
     reason: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
 
@@ -335,6 +336,9 @@ class TimeSlots(SQLModel, table=True):
 
 
 class TimetableVersions(SQLModel, table=True):
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"id", "status", "is_fully_replaced", "valid_from", "valid_to"}
+    )
     __tablename__: ClassVar[Any] = "timetable_versions"
     __table_args__ = (
         ForeignKeyConstraint(["teaching_plan_id"], ["teaching_plans.id"]),
@@ -530,6 +534,17 @@ class LessonOccurrences(SQLModel, table=True):
 
 class LessonChanges(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "lesson_changes"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {
+            "lesson_occurrence_id",
+            "change_type",
+            "replacement_teacher_id",
+            "replacement_date",
+            "replacement_time_slot_id",
+            "room_changed",
+            "replacement_room_id",
+        }
+    )
     __table_args__ = (
         ForeignKeyConstraint(["lesson_occurrence_id"], ["lesson_occurrences.id"]),
         ForeignKeyConstraint(["replacement_teacher_id"], ["persons.id"]),
@@ -789,7 +804,7 @@ class CalendarSubscriptions(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "timetable_calendar_subscriptions"
     __table_args__ = (
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(["student_id"], ["users.id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["student_id"], ["persons.id"], ondelete="CASCADE"),
         UniqueConstraint("token_hash"),
         Index("ix_timetable_calendar_subscriptions_owner", "owner_id"),
     )
@@ -989,3 +1004,24 @@ class TimetableReadGrant(SQLModel, table=True):
     revoked_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
+
+
+class LessonChangeHistory(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_lesson_change_history"
+    event_id: UUID = Field(primary_key=True)
+    lesson_occurrence_id: UUID = Field(index=True)
+    changed_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    previous_teacher_id: UUID | None = Field(default=None, index=True)
+    next_teacher_id: UUID | None = Field(default=None, index=True)
+    previous_date: date | None = None
+    previous_time_slot_id: UUID | None = None
+    cancelled: bool
+
+
+class CalendarArchive(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_calendar_archives"
+    version_id: UUID = Field(primary_key=True)
+    cutoff: date
+    previous_end: date | None = None

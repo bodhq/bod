@@ -1,30 +1,63 @@
-import type {
-  ExtraDecision,
-  ExtraLessonContext,
-  ExtraLessonRead,
-  ExtraProposal,
-  ExtraPublicRead,
-} from "@bod/api-client";
+import type { ExtraDecision, ExtraProposal } from "@bod/api-client";
 
-import { request } from "@bod/core";
+import {
+  decideExtraApiV1TimetableExtraLessonRequestsRequestIdDecisionPost,
+  extraRequestContextApiV1TimetableExtraLessonRequestsRequestIdContextGet,
+  extraRequestsApiV1TimetableExtraLessonRequestsGet,
+  proposeExtraApiV1TimetableExtraLessonRequestsPost,
+  publicExtraLessonsApiV1TimetableExtraLessonsGet,
+} from "@bod/api-client/sdk.gen";
+import {
+  zExtraDecision,
+  zExtraProposal,
+  zExtraRequestsApiV1TimetableExtraLessonRequestsGetQuery,
+} from "@bod/api-client/zod.gen";
+import { apiClient, apiData } from "@bod/core";
 
-const path = "/api/v1/timetable/extra-lesson-requests";
+export const extraLimits = {
+  page: zExtraRequestsApiV1TimetableExtraLessonRequestsGetQuery.shape.limit.parse(undefined),
+  proposal: zExtraProposal.shape.note.unwrap().unwrap().maxLength ?? undefined,
+  decision: zExtraDecision.shape.note.unwrap().unwrap().maxLength ?? undefined,
+};
+
 export const extraApi = {
-  list: (offset: number, signal?: AbortSignal) =>
-    request<ExtraLessonRead[]>("GET", path, { query: { offset, limit: 20 }, signal }),
-  context: (id: string, signal?: AbortSignal) =>
-    request<ExtraLessonContext>("GET", `${path}/${id}/context`, { signal }),
-  create: (body: ExtraProposal) => request<ExtraLessonContext>("POST", path, { body }),
-  decide: (id: string, body: ExtraDecision) =>
-    request<ExtraLessonRead>("POST", `${path}/${id}/decision`, { body }),
-  published: (from: string, to: string, studentId: string, signal?: AbortSignal) =>
-    request<ExtraPublicRead[]>("GET", "/api/v1/timetable/extra-lessons", {
-      query: {
-        date_from: from,
-        date_to: to,
-        include_cancelled: "true",
-        ...(studentId ? { student_id: studentId } : {}),
-      },
-      signal,
-    }),
+  list: async (offset: number, signal?: AbortSignal) =>
+    apiData(
+      await extraRequestsApiV1TimetableExtraLessonRequestsGet({
+        client: apiClient,
+        query: { offset, limit: extraLimits.page },
+        signal,
+      }),
+    ),
+  context: async (id: string, signal?: AbortSignal) =>
+    apiData(
+      await extraRequestContextApiV1TimetableExtraLessonRequestsRequestIdContextGet({
+        client: apiClient,
+        path: { request_id: id },
+        signal,
+      }),
+    ),
+  create: async (body: ExtraProposal) =>
+    apiData(await proposeExtraApiV1TimetableExtraLessonRequestsPost({ client: apiClient, body })),
+  decide: async (id: string, body: ExtraDecision) =>
+    apiData(
+      await decideExtraApiV1TimetableExtraLessonRequestsRequestIdDecisionPost({
+        client: apiClient,
+        path: { request_id: id },
+        body,
+      }),
+    ),
+  published: async (from: string, to: string, studentId: string, signal?: AbortSignal) =>
+    apiData(
+      await publicExtraLessonsApiV1TimetableExtraLessonsGet({
+        client: apiClient,
+        signal,
+        query: {
+          date_from: from,
+          date_to: to,
+          include_cancelled: true,
+          ...(studentId ? { student_id: studentId } : {}),
+        },
+      }),
+    ),
 };

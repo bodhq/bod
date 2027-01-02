@@ -1,5 +1,6 @@
 import type { ClassificationScope, ClosureRead } from "@bod/api-client";
 
+import { zClosureConfirm } from "@bod/api-client/zod.gen";
 import {
   Button,
   ChoiceGroup,
@@ -7,16 +8,17 @@ import {
   DataTable,
   DateText,
   DetailList,
+  Dialog,
   ErrorState,
   LoadingState,
   Panel,
-  PanelHeader,
+  Stack,
   Textarea,
   TextContent,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { classificationQueries, useClassificationActions } from "../api";
 import { ReviewIssues } from "./Review";
@@ -37,83 +39,83 @@ export function Closure({
   const preview = useQuery(classificationQueries.closurePreview(scope));
   const actions = useClassificationActions();
   const data = preview.data;
-  if (!data || preview.error)
-    return (
-      <Panel>
-        <PanelHeader
-          title={t("closePeriod")}
-          actions={
-            <Button variant="secondary" onClick={onClose}>
-              {t("back")}
-            </Button>
-          }
-        />
-        {preview.error ? (
-          <ErrorState error={preview.error} onRetry={preview.refetch} />
-        ) : (
-          <LoadingState />
-        )}
-      </Panel>
-    );
+  const closeForm = useRef<(() => void) | null>(null);
   return (
-    <CommandForm
+    <Dialog
+      open
+      showCancel={!data}
       title={t("closePeriod")}
-      values={reason}
-      onClose={onClose}
-      recoverable
-      disabled={!reason.trim() || !data.confirmation_available || preview.isFetching}
-      submitLabel={t("confirmClosure")}
-      onSubmit={() =>
-        actions.close({
-          ...scope,
-          reason: reason.trim(),
-          expected_preview_revision: data.preview_revision,
-        })
-      }
-      onSaved={(item) => onSaved((item as ClosureRead).id)}
+      initialFocus="title"
+      onClose={() => (closeForm.current ?? onClose)()}
     >
-      <p>
-        {t("closureCoverage", { done: data.decision_ids.length, total: data.student_ids.length })}
-      </p>
-      <ReviewIssues issues={data.issues} names={names} />
-      {data.confirmation_available && (
-        <>
-          <p>{t("closureEffect")}</p>
-          <Textarea
-            required
-            maxLength={10000}
-            label={t("closureReason")}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </>
+      {data ? (
+        <CommandForm
+          presentation="inline"
+          closeRef={closeForm}
+          title={t("closePeriod")}
+          values={reason}
+          onClose={onClose}
+          recoverable
+          disabled={
+            !reason.trim() || !data.confirmation_available || preview.isFetching || preview.isError
+          }
+          submitLabel={t("confirmClosure")}
+          onSubmit={() =>
+            actions.close({
+              ...scope,
+              reason: reason.trim(),
+              expected_preview_revision: data.preview_revision,
+            })
+          }
+          onSaved={(item) => onSaved((item as ClosureRead).id)}
+        >
+          <p>
+            {t("closureCoverage", {
+              done: data.decision_ids.length,
+              total: data.student_ids.length,
+            })}
+          </p>
+          <ReviewIssues issues={data.issues} names={names} />
+          {data.confirmation_available && (
+            <>
+              <p>{t("closureEffect")}</p>
+              <Textarea
+                required
+                maxLength={zClosureConfirm.shape.reason.maxLength ?? undefined}
+                label={t("closureReason")}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </>
+          )}
+          {preview.isError ? (
+            <ErrorState error={preview.error} onRetry={preview.refetch} />
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void preview.refetch()}
+              isLoading={preview.isFetching}
+            >
+              {t("checkAgain")}
+            </Button>
+          )}
+        </CommandForm>
+      ) : preview.isError ? (
+        <ErrorState error={preview.error} onRetry={preview.refetch} />
+      ) : (
+        <LoadingState layout="detail" />
       )}
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={() => void preview.refetch()}
-        isLoading={preview.isFetching}
-      >
-        {t("checkAgain")}
-      </Button>
-    </CommandForm>
+    </Dialog>
   );
 }
 
-export function ClosureDetail({ id, onClose }: { id: string; onClose: () => void }) {
+export function ClosureDetail({ id }: { id: string }) {
   const { t } = useTranslation("grading");
   const query = useQuery(classificationQueries.closure(id));
   const row = query.data;
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("closedPeriod")}
-        actions={
-          <Button variant="secondary" onClick={onClose}>
-            {t("back")}
-          </Button>
-        }
-      />
+    <Panel stack>
       {query.error ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : !row ? (
@@ -121,7 +123,7 @@ export function ClosureDetail({ id, onClose }: { id: string; onClose: () => void
       ) : (
         <>
           <DetailList
-            layout="columns"
+            layout="summary"
             items={[
               {
                 key: "date",
@@ -147,7 +149,7 @@ function ClosureResults({ id }: { id: string }) {
   const query = useQuery(classificationQueries.extract(id, variant));
   const first = query.data?.lines[0];
   return (
-    <div className="ui-stack">
+    <Stack>
       <ChoiceGroup
         label={t("extract")}
         value={variant}
@@ -186,6 +188,6 @@ function ClosureResults({ id }: { id: string }) {
           />
         </>
       )}
-    </div>
+    </Stack>
   );
 }

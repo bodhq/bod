@@ -25,19 +25,3 @@ export function assignmentSourceUrl(source: AssignmentSource): string {
   });
   return `/app/assignments?${query}`;
 }
-
-export function attemptGradebookUrl(
-  source: AssignmentSource & { studentId: string; groupId: string; subjectId: string },
-): string {
-  const query = new URLSearchParams({
-    area: "book",
-    view: "all",
-    student: source.studentId,
-    group: source.groupId,
-    subject: source.subjectId,
-    sourceAssignment: source.assignmentId,
-    sourceSubmission: source.submissionId,
-    sourceAttempt: source.attemptId,
-  });
-  return `/app/grading?${query}`;
-}

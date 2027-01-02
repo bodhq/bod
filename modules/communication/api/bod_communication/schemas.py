@@ -158,7 +158,12 @@ def plain_message_body(value: str) -> str:
 
 class SendMessage(IdempotentCommand):
     expected_audience_revision: str | None = Field(
-        default=None, pattern=r"^[0-9a-f]{64}$"
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description=(
+            "Revize z náhledu skupinových zmínek. Při zmínce skupiny se souborem "
+            "nebo jinou přílohou je povinná i při použití file_ids."
+        ),
     )
     destination: Literal["main", "thread"] | None = None
     thread_root_id: UUID | None = None
@@ -261,15 +266,31 @@ class SavedMessageRead(MessageOrigin):
 
 
 class EditMessage(RevisionCommand):
+    expected_audience_revision: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description=(
+            "Revize z náhledu skupinových zmínek. Při zmínce skupiny je povinná, "
+            "pokud upravená zpráva obsahuje novou nebo ponechanou přílohu."
+        ),
+    )
     attachments: list[Item] | None = Field(default=None, max_length=20)
     expected_preview_revision: str | None = Field(
         default=None, pattern=r"^[0-9a-f]{64}$"
     )
     legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
-        {"content", "attachments", "expected_preview_revision"}
+        {
+            "content",
+            "attachments",
+            "expected_preview_revision",
+            "expected_audience_revision",
+        }
     )
     legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
-        frozenset({"attachments", "expected_preview_revision"}),
+        frozenset({"expected_audience_revision"}),
+        frozenset(
+            {"attachments", "expected_preview_revision", "expected_audience_revision"}
+        ),
     )
     body: str = Field(max_length=20000)
     content: list[ContentPart] = Field(default_factory=list, max_length=100)

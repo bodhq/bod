@@ -2,6 +2,7 @@ import type { useAccessBatch } from "../hooks/useAccessBatch";
 
 import { Checkbox, ErrorState, useTranslation } from "@bod/core";
 
+// pro kontrolu rozsahu pristupu, prava over i pri potvrzeni.
 export function AccessReview({ batch }: { batch: ReturnType<typeof useAccessBatch> }) {
   const { t } = useTranslation("communication");
   return (

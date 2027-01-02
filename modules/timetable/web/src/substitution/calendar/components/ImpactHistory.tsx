@@ -2,11 +2,12 @@ import type { TeachingImpactDecision } from "@bod/api-client";
 
 import {
   Button,
+  clampPageOffset,
   DateText,
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -16,7 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { eventImpactQueries } from "../api";
+import { eventImpactQueries, impactLimits } from "../api";
 import { RevertImpactForm } from "./ImpactForms";
 
 export function ImpactHistory({
@@ -31,24 +32,27 @@ export function ImpactHistory({
   const query = useQuery(eventImpactQueries.decisions(event, true));
   const [selected, select] = useState<TeachingImpactDecision | null>(null);
   const [offset, setOffset] = useState(0);
-  if (selected)
-    return <RevertImpactForm event={event} decision={selected} onClose={() => select(null)} />;
   const rows = (query.data ?? []).filter(
-    (row) => (row.occurrence_id ?? null) === (occurrence ?? null),
+    (row) => row.event_id === event && (row.occurrence_id ?? null) === (occurrence ?? null),
   );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, impactLimits.history);
   return (
-    <Panel className="ui-stack">
-      <PanelHeader title={t("eventImpact.history")} description={t("eventImpact.historyHint")} />
+    <Panel stack>
+      <PanelHeader
+        title={t("eventImpact.history")}
+        description={
+          rows.some((row) => row.status === "applied") ? t("eventImpact.historyHint") : undefined
+        }
+      />
       {query.isPending ? (
-        <LoadingState />
+        <LoadingState layout="list" />
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : !rows.length ? (
         <EmptyState title={t("eventImpact.noDecisions")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => {
+          {rows.slice(0, start + impactLimits.history).map((row) => {
             const needsExtra = row.changes.some((change) => change.kind === "extra_lesson");
             return (
               <RecordRow
@@ -80,13 +84,15 @@ export function ImpactHistory({
           })}
         </ul>
       )}
-      <Pagination
+      <MoreRows
         offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
+        pageSize={impactLimits.history}
         total={rows.length}
         onChange={setOffset}
       />
+      {selected && (
+        <RevertImpactForm event={event} decision={selected} onClose={() => select(null)} />
+      )}
     </Panel>
   );
 }

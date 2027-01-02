@@ -1,13 +1,16 @@
 import {
   Button,
+  CancelButton,
   Checkbox,
   ChoiceGroup,
   EmptyState,
   ErrorState,
+  GroupCheckbox,
   Input,
   LoadingState,
   Panel,
   PanelHeader,
+  ProgressMeter,
   SelectionButton,
   usePermissions,
   useTranslation,
@@ -58,7 +61,8 @@ function TransferDirectory() {
   const missing = m.total - m.saved;
 
   return (
-    <Panel>
+    <Panel stack>
+      <PanelHeader variant="page" title={t("verified.title")} description={t("matrix.timesHint")} />
       <RouteDirectory rooms={m.directory} origin={origin} onChange={m.setOrigin} disabled={m.batch}>
         {m.times.error ? (
           <ErrorState error={m.times.error} onRetry={() => m.times.refetch()} />
@@ -66,20 +70,28 @@ function TransferDirectory() {
           <LoadingState />
         ) : (
           <>
-            <div className="route-search">
-              <Input
-                type="search"
-                label={t("routes.workspace", { room: origin.code })}
-                placeholder={t("verified.search")}
-                value={m.search}
-                onChange={(e) => m.filter(e.target.value)}
-              />
-              {!m.batch && missing > 1 && (
-                <Button variant="secondary" onClick={m.start}>
-                  <ListChecks aria-hidden="true" />
-                  {t("routes.batch")}
-                </Button>
-              )}
+            <div className="ui-stack" data-compact="true">
+              <div className="route-search ui-filter-surface">
+                <Input
+                  type="search"
+                  label={t("routes.workspace", { room: origin.code })}
+                  placeholder={t("verified.search")}
+                  value={m.search}
+                  onChange={(e) => m.filter(e.target.value)}
+                />
+                {!m.batch && missing > 1 && (
+                  <Button variant="secondary" onClick={m.start}>
+                    <ListChecks aria-hidden="true" />
+                    {t("routes.batch")}
+                  </Button>
+                )}
+              </div>
+              <div className="route-summary route-progress">
+                <strong>
+                  {t("matrix.progress", { room: origin.code, saved: m.saved, total: m.total })}
+                </strong>
+                <ProgressMeter max={m.total} value={m.saved} label={t("verified.title")} />
+              </div>
             </div>
             {m.batch ? (
               <PanelHeader
@@ -88,9 +100,7 @@ function TransferDirectory() {
                 description={t("routes.batchHint")}
                 actions={
                   <>
-                    <Button variant="secondary" onClick={m.reset}>
-                      {t("routes.cancel")}
-                    </Button>
+                    <CancelButton onClick={m.reset}>{t("routes.cancel")}</CancelButton>
                     <Button disabled={!m.selected.length} onClick={m.apply}>
                       {t("routes.use", { count: m.selected.length })}
                     </Button>
@@ -141,12 +151,9 @@ function TransferDirectory() {
                   <section className="ui-stack" data-compact="true" key={rooms[0]?.floor}>
                     <div className="ui-inline-summary">
                       <h3 className="ui-eyebrow">{rooms[0]?.area}</h3>
-                      <Checkbox
+                      <GroupCheckbox
+                        some={ids.some((id) => m.selection.includes(id))}
                         label={t("routes.selectFloor", { count: ids.length })}
-                        ref={(node) => {
-                          if (node)
-                            node.indeterminate = !all && ids.some((id) => m.selection.includes(id));
-                        }}
                         checked={all}
                         onChange={(e) => m.toggle(ids, e.target.checked)}
                       />

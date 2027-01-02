@@ -1,7 +1,9 @@
 import type { SubmissionRead } from "@bod/api-client";
 
+import { zFeedback } from "@bod/api-client/zod.gen";
 import {
   AsyncList,
+  Badge,
   Button,
   ChoiceGroup,
   CommandForm,
@@ -9,13 +11,15 @@ import {
   DateText,
   DetailSection,
   EmptyState,
-  Pagination,
+  LoadMore,
+  NavigationButton,
   Panel,
   PanelHeader,
   personIdFor,
   queryContent,
   RecordAttachments,
   RecordRow,
+  Stack,
   Textarea,
   TextContent,
   toast,
@@ -27,6 +31,7 @@ import { useState } from "react";
 
 import { useAssignmentActions, useSubmissionHistory } from "../../workflow/hooks/useAssignments";
 import { SubmissionAttempts } from "../components/SubmissionAttempts";
+
 export function SubmissionDetail({
   submission,
   assignmentTitle,
@@ -53,7 +58,7 @@ export function SubmissionDetail({
   const { t } = useTranslation("assignments");
   const user = useAuthUser();
   const [showHistory, setShowHistory] = useState(false);
-  const history = useSubmissionHistory(submission.id, showHistory);
+  const history = useSubmissionHistory(submission.id, submission.student_id, showHistory);
   const navigate = useFormNavigation();
   const [editing, edit] = useState(
     editable &&
@@ -67,22 +72,17 @@ export function SubmissionDetail({
     canReturn &&
     (submission.workflow_status === "submitted" || submission.workflow_status === "reviewed");
   return (
-    <div className="ui-stack">
+    <Stack>
       <Panel>
         <PanelHeader
           title={studentName || t("board.studentWork")}
-          description={assignmentTitle}
           actions={
             <>
-              <Button variant="secondary" disabled={grading} onClick={() => navigate(onClose)}>
+              <NavigationButton size="default" disabled={grading} onClick={() => navigate(onClose)}>
                 {t("back")}
-              </Button>
+              </NavigationButton>
               {next && (
-                <Button
-                  variant={editing ? "secondary" : "primary"}
-                  disabled={grading}
-                  onClick={() => navigate(next)}
-                >
+                <Button variant="secondary" disabled={grading} onClick={() => navigate(next)}>
                   {t("board.next")}
                 </Button>
               )}
@@ -91,7 +91,9 @@ export function SubmissionDetail({
         />
         <div className="assignment-facts">
           {submission.workflow_status !== "submitted" || !remaining ? (
-            <strong>{t(`workflow.state.${submission.workflow_status ?? "submitted"}`)}</strong>
+            <Badge kind="status">
+              {t(`workflow.state.${submission.workflow_status ?? "submitted"}`)}
+            </Badge>
           ) : null}
           {remaining != null && remaining > 0 && (
             <span>{t("board.remaining", { count: remaining })}</span>
@@ -112,19 +114,30 @@ export function SubmissionDetail({
           locked={locked}
           onEditingChange={setGrading}
         />
-        <div className="ui-stack">
-          {editing ? (
-            <FeedbackForm
-              submission={submission}
-              returnable={returnable}
-              onClose={() => edit(false)}
-            />
+        <Stack>
+          {editable && editing ? (
+            <Panel stack>
+              <PanelHeader title={t("board.feedbackFor", { number: submission.attempt })} />
+              <FeedbackForm
+                key={JSON.stringify([
+                  submission.id,
+                  submission.student_id,
+                  submission.attempt,
+                  returnable,
+                ])}
+                submission={submission}
+                returnable={returnable}
+                onClose={() => edit(false)}
+              />
+            </Panel>
           ) : (
-            <Panel className="ui-stack">
+            <Panel stack>
               <PanelHeader title={t("board.feedbackFor", { number: submission.attempt })} />
               {submission.feedback && (
                 <DetailSection title={t("attempts.latestFeedback")}>
-                  <TextContent>{submission.feedback}</TextContent>
+                  <div className="assignment-reading">
+                    <TextContent>{submission.feedback}</TextContent>
+                  </div>
                 </DetailSection>
               )}
               {!submission.feedback && !editable && <p>{t("board.state.submitted")}</p>}
@@ -138,9 +151,9 @@ export function SubmissionDetail({
               )}
               <div className="page-actions">
                 {!showHistory && (
-                  <Button variant="secondary" onClick={() => setShowHistory(true)}>
+                  <NavigationButton size="default" onClick={() => setShowHistory(true)}>
                     {t("history")}
-                  </Button>
+                  </NavigationButton>
                 )}
                 {editable && (
                   <Button disabled={grading} onClick={() => edit(true)}>
@@ -155,9 +168,9 @@ export function SubmissionDetail({
               <PanelHeader
                 title={t("history")}
                 actions={
-                  <Button variant="secondary" onClick={() => setShowHistory(false)}>
+                  <NavigationButton size="default" onClick={() => setShowHistory(false)}>
                     {t("attempts.hideHistory")}
-                  </Button>
+                  </NavigationButton>
                 }
               />
               <AsyncList
@@ -176,27 +189,27 @@ export function SubmissionDetail({
                       title={t("attempt", { number: Number(item.data.data.attempt ?? 1) })}
                     >
                       <DateText value={item.data.created_at} includeTime />
-                      <TextContent>{String(item.data.data.text ?? "")}</TextContent>
+                      <div className="assignment-reading">
+                        <TextContent>{String(item.data.data.text ?? "")}</TextContent>
+                      </div>
                       {item.data.data.feedback != null && (
-                        <TextContent>{String(item.data.data.feedback)}</TextContent>
+                        <div className="assignment-reading">
+                          <TextContent>{String(item.data.data.feedback)}</TextContent>
+                        </div>
                       )}
                     </RecordRow>
                   )
                 }
               </AsyncList>
-              <Pagination
-                offset={history.offset}
-                count={history.data?.length ?? 0}
-                pending={history.isFetching}
-                onChange={history.setOffset}
-              />
+              <LoadMore {...history.continuation} />
             </Panel>
           )}
-        </div>
+        </Stack>
       </ContentColumns>
-    </div>
+    </Stack>
   );
 }
+
 function FeedbackForm({
   submission,
   returnable,
@@ -213,6 +226,8 @@ function FeedbackForm({
   const [expectedRevision] = useState(submission.revision);
   return (
     <CommandForm
+      presentation="inline"
+      feedback={false}
       recoverable
       title={t("board.feedbackFor", { number: submission.attempt })}
       values={{ feedback, returning }}
@@ -223,7 +238,7 @@ function FeedbackForm({
         onClose();
       }}
       onClose={onClose}
-      disabled={!feedback.trim()}
+      disabled={!feedback.trim() || !zFeedback.shape.feedback.safeParse(feedback).success}
       onSubmit={() =>
         (returning ? actions.returnWork : actions.feedback)(submission.id, {
           feedback,
@@ -245,13 +260,13 @@ function FeedbackForm({
       )}
       {returning && <p>{t("workflow.returnHint")}</p>}
       <Textarea
-        rows={5}
-        aria-label={t("feedback")}
+        rows={4}
+        label={t("board.visibleComment")}
         placeholder={t(returning ? "board.revision" : "board.comment")}
         value={feedback}
         onChange={(event) => setFeedback(event.target.value)}
         required
-        maxLength={20000}
+        maxLength={zFeedback.shape.feedback.maxLength ?? undefined}
       />
     </CommandForm>
   );

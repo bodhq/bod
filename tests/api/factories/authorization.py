@@ -16,7 +16,7 @@ def scoped_client(clients, engine, code, scope, permissions):
     return actor
 
 
-def grant_read(api, parent, student):
+def grant_read(api, parent, student, *, access_until=None, record_to=None):
     parent_id, student_id = str(parent.actor_id), str(student.actor_id)
     path = "school/parent-access-grants"
     revision = api.get(f"/api/v1/{path}/context/{parent_id}/{student_id}").json()[
@@ -31,6 +31,8 @@ def grant_read(api, parent, student):
             relationship="parent",
             access_from="2025-01-01",
             can_read=True,
+            access_until=access_until,
+            record_to=record_to,
             source="school",
             command_id=str(uuid4()),
             expected_revision=revision,

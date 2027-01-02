@@ -4,12 +4,15 @@ import type { ReactNode } from "react";
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import {
+  Badge,
+  ItemTitle,
   NavigationButton,
   Panel,
   PanelHeader,
   rowLabel,
+  Stack,
+  Tooltip,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { Building2, ChevronRight, DoorOpen, Users } from "lucide-react";
 import { useState } from "react";
@@ -20,6 +23,7 @@ type Model = Pick<ReturnType<typeof useRoomStudio>, "typeName" | "setSelectedId"
   results?: Map<string, RoomAvailabilityRead>;
   reserve?: (id: string) => ReactNode;
 };
+
 type Floor = Model["directory"][number]["floors"][number];
 
 function footprint(room: Row, floor: Floor) {
@@ -53,6 +57,31 @@ function footprint(room: Row, floor: Floor) {
   };
 }
 
+export function RoomIdentity({ room, name }: { room: Row; name: string }) {
+  const { t } = useTranslation("rooms");
+  const seats = t("room.capacity", { count: Number(room.capacity) });
+  return (
+    <>
+      <span className="room-identity">
+        <strong>{String(room.code)}</strong>
+        {name && <span>{name}</span>}
+        {room.is_active === false && (
+          <Badge kind="status" tone="neutral">
+            {t("directory.inactive")}
+          </Badge>
+        )}
+      </span>
+      <Tooltip label={seats}>
+        <span className="room-seats">
+          <Users size={16} aria-hidden="true" />
+          {String(room.capacity)}
+        </span>
+      </Tooltip>
+      <ChevronRight size={16} aria-hidden="true" />
+    </>
+  );
+}
+
 function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
   const { t } = useTranslation("rooms");
   const [highlight, setHighlight] = useState<Row | null>(null);
@@ -70,7 +99,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
   });
   return (
     <section className="room-floor" aria-label={floor.name || undefined}>
-      {floor.name && <h3>{floor.name}</h3>}
+      {floor.name && <ItemTitle group>{floor.name}</ItemTitle>}
       <div className="room-floor-layout" data-map={!!placed.length || undefined}>
         {placed.length > 0 && (
           <figure
@@ -91,7 +120,9 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                   {match && (
                     <NavigationButton
                       size="default"
-                      aria-label={t("directory.open", { room: rowLabel(room) })}
+                      aria-label={t("directory.open", {
+                        room: [room.code, room.name].filter(Boolean).join(", "),
+                      })}
                       title={rowLabel(room)}
                       {...events(room)}
                     >
@@ -105,34 +136,19 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
         )}
         <ul className="room-directory">
           {floor.matches.map((room) => {
-            const code = String(room.code);
             const result = model.results?.get(String(room.id));
             const name = String(room.name || model.typeName(room.room_type_code));
             const seats = t("room.capacity", { count: Number(room.capacity) });
-            const inactive = room.is_active === false;
+
             return (
               <li key={String(room.id)} data-highlight={highlight === room || undefined}>
-                <NavigationButton
-                  size="default"
-                  aria-label={[code, name, seats, inactive ? t("directory.inactive") : ""]
-                    .filter(Boolean)
-                    .join(", ")}
-                  {...events(room)}
-                >
-                  <span className="room-identity">
-                    <strong>{code}</strong>
-                    <span>{name}</span>
-                    {inactive && <span className="room-inactive">{t("directory.inactive")}</span>}
-                  </span>
-                  <span className="room-seats" title={seats}>
-                    <Users size={16} aria-hidden="true" />
-                    {String(room.capacity)}
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
+                <NavigationButton size="default" aria-description={seats} {...events(room)}>
+                  <RoomIdentity room={room} name={name} />
                 </NavigationButton>
                 {result && (
                   <div className="room-slot">
-                    <ValueText
+                    <Badge
+                      kind="status"
                       tone={
                         result.status === "available"
                           ? "success"
@@ -142,7 +158,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                       }
                     >
                       {t(`finder.${result.status}`)}
-                    </ValueText>
+                    </Badge>
                     {result.reasons.map((reason) => (
                       <span key={reason}>{t(roomReason(reason))}</span>
                     ))}
@@ -166,12 +182,13 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
   );
 }
 
+// pro seznam mistnosti ve vybrane budove, pro budovy pouzij BuildingSelector.
 export function RoomList({ model }: { model: Model }) {
   const { t } = useTranslation("rooms");
   return (
-    <div className="ui-stack">
+    <Stack>
       {model.directory.map((area) => (
-        <Panel className="room-building" key={area.id}>
+        <Panel surface="card" className="room-building" key={area.id}>
           <PanelHeader
             title={area.name}
             icon={area.code ? <Building2 aria-hidden="true" /> : <DoorOpen aria-hidden="true" />}
@@ -188,6 +205,6 @@ export function RoomList({ model }: { model: Model }) {
           ))}
         </Panel>
       ))}
-    </div>
+    </Stack>
   );
 }

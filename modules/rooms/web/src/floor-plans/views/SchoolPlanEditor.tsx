@@ -4,22 +4,24 @@ import type { SchoolAreaTarget } from "../components/SchoolAreaDialog";
 
 import {
   Button,
+  CancelButton,
   Checkbox,
+  DetailSection,
   Dialog,
   DialogActions,
-  DisclosureSummary,
   EmptyState,
   ErrorState,
+  FileInput,
   Input,
+  LoadMore,
   NavigationButton,
   Select,
-  searchText,
+  Stack,
+  textMatcher,
   useConfirm,
   useTranslation,
-  ValueGroup,
-  ValueText,
 } from "@bod/core";
-import { Download, Plus, Settings2, Undo2, Upload, X } from "lucide-react";
+import { Download, Plus, SearchX, Settings2, Undo2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -45,7 +47,7 @@ export function SchoolPlanEditor({
   const [destination, setDestination] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(12);
   const [target, setTarget] = useState<SchoolAreaTarget | null>(null);
   const [error, setError] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -53,21 +55,26 @@ export function SchoolPlanEditor({
   const { plan } = setup;
   const disabled = setup.save.submittedAt > 0;
   const locations = planLocations(plan);
-  const unplaced = rooms.filter((room) => !locations.has(room.id));
-  const matches = unplaced.filter((room) =>
-    searchText(`${room.code} ${room.name ?? ""}`).includes(searchText(search)),
-  );
-  const pages = Math.max(1, Math.ceil(matches.length / 12));
-  const currentPage = Math.min(page, pages - 1);
-  const visible = matches.slice(currentPage * 12, (currentPage + 1) * 12);
+  const needle = search.trim();
+  const matchesRoom = textMatcher(needle);
+  const filtered = needle ? rooms.filter((room) => matchesRoom(room.code, room.name)) : rooms;
+  const matchingIds = new Set(filtered.map((room) => room.id));
+  const hiddenCount = selected.filter((id) => !matchingIds.has(id)).length;
+  const matches = filtered.filter((room) => !locations.has(room.id));
+  const showPlan = !needle || selected.length > 0 || filtered.length > matches.length;
+  const selectedIds = new Set(selected);
+  const visible = matches.filter((room, index) => index < limit || selectedIds.has(room.id));
   const select = (id: string) =>
     setSelected((previous) =>
       previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
     );
+  const changesFloor = (ids: string[], floorId: string | null) =>
+    ids.some((id) => (locations.get(id)?.floor.id ?? null) !== floorId);
   const move = (floorId: string | null, draggedId?: string) => {
     if (disabled) return;
     const ids = draggedId && !selected.includes(draggedId) ? [draggedId] : selected;
-    if (!ids.length || ids.some((id) => !rooms.some((room) => room.id === id))) return;
+    if (!changesFloor(ids, floorId) || ids.some((id) => !rooms.some((room) => room.id === id)))
+      return;
     setup.changePlan(placeRooms(plan, ids, floorId));
     setSelected([]);
     setDestination("");
@@ -121,14 +128,20 @@ export function SchoolPlanEditor({
             }}
             onChange={(event) => {
               setSearch(event.target.value);
-              setPage(0);
+              setLimit(12);
             }}
           />
         )}
         <div className="page-actions">
           {selected.length > 0 && view !== "links" ? (
             <>
-              <Button disabled={disabled} onClick={() => setPlacing(true)}>
+              <Button
+                disabled={disabled}
+                onClick={() => {
+                  setDestination("");
+                  setPlacing(true);
+                }}
+              >
                 {t("plan.openPlacement", { count: selected.length })}
               </Button>
               <NavigationButton
@@ -169,7 +182,10 @@ export function SchoolPlanEditor({
           <NavigationButton
             aria-label={t("plan.options")}
             title={t("plan.options")}
-            onClick={() => setOptionsOpen(true)}
+            onClick={() => {
+              setError("");
+              setOptionsOpen(true);
+            }}
           >
             <Settings2 aria-hidden="true" />
           </NavigationButton>
@@ -179,10 +195,16 @@ export function SchoolPlanEditor({
         createPortal(
           <Dialog open title={t("plan.placeTitle")} onClose={() => setPlacing(false)}>
             <section className="ui-stack" aria-label={t("plan.selection")}>
-              <ValueGroup>
-                <ValueText>{t("plan.selectedCount", { count: selected.length })}</ValueText>
-              </ValueGroup>
-              <div className="ui-stack">
+              <DetailSection title={t("plan.selectedCount", { count: selected.length })}>
+                <ul className="school-plan-selection">
+                  {rooms
+                    .filter((room) => selectedIds.has(room.id))
+                    .map((room) => (
+                      <li key={room.id}>{room.code}</li>
+                    ))}
+                </ul>
+              </DetailSection>
+              <Stack>
                 <Select
                   searchable
                   label={t("plan.destination")}
@@ -192,31 +214,36 @@ export function SchoolPlanEditor({
                 >
                   <option value="">{t("plan.chooseFloor")}</option>
                   {plan.buildings.flatMap((building) =>
-                    building.floors.map((floor) => (
-                      <option key={floor.id} value={floor.id}>
-                        {t("plan.floorLocation", { building: building.name, floor: floor.name })}
-                      </option>
-                    )),
+                    building.floors
+                      .filter((floor) => changesFloor(selected, floor.id))
+                      .map((floor) => (
+                        <option data-category={building.name} key={floor.id} value={floor.id}>
+                          {t("plan.floorLocation", { building: building.name, floor: floor.name })}
+                        </option>
+                      )),
                   )}
-                  <option value="unplaced">{t("plan.unplace")}</option>
+                  {changesFloor(selected, null) && (
+                    <option value="unplaced">{t("plan.unplace")}</option>
+                  )}
                 </Select>
-              </div>
+              </Stack>
               <DialogActions>
-                <Button variant="secondary" onClick={() => setPlacing(false)}>
-                  {coreT("common.cancel")}
-                </Button>
-                <Button
-                  disabled={disabled || !destination}
-                  onClick={() => move(destination === "unplaced" ? null : destination)}
-                >
-                  {t("plan.applyPlacement")}
-                </Button>
+                <div className="page-actions">
+                  <CancelButton onClick={() => setPlacing(false)}>
+                    {coreT("common.cancel")}
+                  </CancelButton>
+                  <Button
+                    disabled={disabled || !destination}
+                    onClick={() => move(destination === "unplaced" ? null : destination)}
+                  >
+                    {t("plan.applyPlacement")}
+                  </Button>
+                </div>
               </DialogActions>
             </section>
           </Dialog>,
           document.body,
         )}
-      {error && <ErrorState title={t("plan.importFailed")} message={error} />}
       {setup.localNotice && <p role="status">{setup.localNotice}</p>}
       {view === "links" ? (
         <BuildingLinks
@@ -229,17 +256,33 @@ export function SchoolPlanEditor({
         <EmptyState title={t("plan.emptyTitle")} description={t("plan.emptyHint")} />
       ) : (
         <>
-          {unplaced.length > 0 && (
-            <details open>
-              <DisclosureSummary>
-                {t("plan.unplacedCount", { count: unplaced.length })}
-              </DisclosureSummary>
-              <div className="ui-stack">
+          {needle && (
+            <div className="school-plan-results">
+              <span role="status">
+                {filtered.length
+                  ? t("plan.foundCount", { count: filtered.length })
+                  : t("overview.noMatch")}
+                {hiddenCount > 0 && (
+                  <strong>{t("plan.hiddenCount", { count: hiddenCount })}</strong>
+                )}
+              </span>
+              <NavigationButton
+                aria-label={t("plan.clearSearch")}
+                title={t("plan.clearSearch")}
+                onClick={() => setSearch("")}
+              >
+                <SearchX aria-hidden="true" />
+              </NavigationButton>
+            </div>
+          )}
+          {matches.length > 0 && (
+            <DetailSection title={t("plan.unplacedCount", { count: matches.length })}>
+              <Stack>
                 <p>{t("plan.assignHint")}</p>
                 <NavigationButton
                   size="default"
                   aria-label={t("plan.selectMatches")}
-                  disabled={disabled || !matches.length}
+                  disabled={disabled}
                   onClick={() =>
                     setSelected((previous) => [
                       ...new Set([...previous, ...matches.map((room) => room.id)]),
@@ -263,39 +306,20 @@ export function SchoolPlanEditor({
                     />
                   ))}
                 </div>
-                {!matches.length && <p>{t("plan.noMatches")}</p>}
-                {pages > 1 && (
-                  <div className="page-actions">
-                    <NavigationButton
-                      size="default"
-                      aria-label={coreT("pagination.previous")}
-                      disabled={currentPage === 0}
-                      onClick={() => setPage(currentPage - 1)}
-                    >
-                      {coreT("pagination.previous")}
-                    </NavigationButton>
-                    <ValueText>
-                      {t("plan.page", { current: currentPage + 1, total: pages })}
-                    </ValueText>
-                    <NavigationButton
-                      size="default"
-                      aria-label={coreT("pagination.next")}
-                      disabled={currentPage + 1 >= pages}
-                      onClick={() => setPage(currentPage + 1)}
-                    >
-                      {coreT("pagination.next")}
-                    </NavigationButton>
-                  </div>
-                )}
-              </div>
-            </details>
+                <LoadMore
+                  loaded={visible.length}
+                  hasMore={visible.length < matches.length}
+                  onLoad={() => setLimit(visible.length + 12)}
+                />
+              </Stack>
+            </DetailSection>
           )}
-          {view === "list" ? (
+          {!showPlan ? null : view === "list" ? (
             <SchoolPlanList
               plan={plan}
-              rooms={rooms}
+              rooms={filtered}
               selected={selected}
-              search={search}
+              search={needle}
               disabled={disabled}
               onSelect={select}
               onMove={move}
@@ -307,8 +331,9 @@ export function SchoolPlanEditor({
               <SchoolCanvas
                 plan={plan}
                 rooms={rooms}
+                matchingIds={matchingIds}
                 selected={selected}
-                search={search}
+                search={needle}
                 disabled={disabled}
                 onSelect={select}
                 onMove={move}
@@ -320,31 +345,32 @@ export function SchoolPlanEditor({
           )}
         </>
       )}
-      <input
+      <FileInput
         ref={file}
-        type="file"
         accept="application/json,.json"
-        hidden
-        onChange={async (event) => {
-          const input = event.currentTarget;
-          const chosen = input.files?.[0];
+        onFiles={async ([chosen]) => {
           if (!chosen) return;
           try {
             if (chosen.size > 2_000_000) throw new Error(t("plan.fileTooLarge"));
             setup.importPlan(await chosen.text());
             setError("");
             setSelected([]);
+            setDestination("");
+            setSearch("");
+            setOptionsOpen(false);
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : t("plan.invalidFile"));
-          } finally {
-            input.value = "";
+            setError(
+              cause instanceof Error && cause.name === "Error"
+                ? cause.message
+                : t("plan.invalidFile"),
+            );
           }
         }}
       />
       {optionsOpen &&
         createPortal(
           <Dialog open title={t("plan.options")} onClose={() => setOptionsOpen(false)} showCancel>
-            <div className="ui-stack">
+            <Stack>
               <div className="page-actions">
                 <Button
                   variant="secondary"
@@ -363,8 +389,9 @@ export function SchoolPlanEditor({
                   {t("plan.import")}
                 </Button>
               </div>
+              {error && <ErrorState title={t("plan.importFailed")} message={error} />}
               <p>{t("plan.storageHint")}</p>
-            </div>
+            </Stack>
           </Dialog>,
           document.body,
         )}

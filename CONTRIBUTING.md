@@ -1,11 +1,17 @@
 # Spolupráce
 
-Začni v [návodu pro vývoj](docs/content/development/setup.md).
+bod je maturitní práce Eliáše Jana Procházky a Filipa Nagye. Na práci se
+podílejí pouze oba autoři. Externí příspěvky ani pull requesty během
+zpracování maturitní práce nepřijímáme.
+
 Nápad můžeš nejdřív probrat na [Discordu](https://discord.gg/EVzeUAKp7c).
 Reprodukovatelnou chybu nebo návrh změny zapiš do
 [GitHub Issues](https://github.com/bodhq/bod/issues/new/choose).
 Používej fiktivní příklady. [Bezpečnostní chyby](.github/SECURITY.md) řešíme soukromě.
 
+## Postup pro autory projektu
+
+Začni v [návodu pro vývoj](docs/content/development/setup.md).
 Změny začleňuj přes Pull Request do `develop` nebo `main`. Před sloučením
 vyžádej review podle `.github/CODEOWNERS`. Vynucení review a povinných kontrol
 se nastavuje v pravidlech větví na GitHubu; samotný CODEOWNERS je nezapíná.
@@ -25,17 +31,17 @@ první písmeno popisu a žádnou tečku na konci. Zbytek zprávy piš také ang
 Popis pojmenuje konkrétní změnu a její účel. `update`, `wip`, `tmp`, `changes`
 a `fix bug` nestačí. Delší vysvětlení důvodu patří do těla za prázdný řádek.
 
-| Povolený typ | Použití |
-| --- | --- |
-| `feat` | Nová funkce |
-| `fix` | Oprava chování |
-| `refactor` | Změna struktury bez změny chování |
-| `docs` | Dokumentace |
-| `test` | Testy a jejich scénáře |
-| `chore` | Údržba repozitáře a závislostí |
-| `ci` | Automatické kontroly a vydávání |
-| `perf` | Zrychlení nebo menší spotřeba prostředků |
-| `build` | Sestavení a balení |
+| Povolený typ | Použití                                  |
+| ------------ | ---------------------------------------- |
+| `feat`       | Nová funkce                              |
+| `fix`        | Oprava chování                           |
+| `refactor`   | Změna struktury bez změny chování        |
+| `docs`       | Dokumentace                              |
+| `test`       | Testy a jejich scénáře                   |
+| `chore`      | Údržba repozitáře a závislostí           |
+| `ci`         | Automatické kontroly a vydávání          |
+| `perf`       | Zrychlení nebo menší spotřeba prostředků |
+| `build`      | Sestavení a balení                       |
 
 Scope píš malými písmeny, začíná písmenem a může obsahovat číslice a pomlčky.
 Odpovídá vlastníkovi změny, například `api`, `web`, `core-api`, `core-web`,
@@ -89,7 +95,7 @@ Kontrolu lze spustit přímo:
 
 ```sh
 python3 scripts/commit_conventions.py range origin/develop HEAD
-python3 -m unittest discover -s tests/tooling -v
+python3 scripts/checks.py unit --suite metadata
 ```
 
 Automatická kontrola ověřuje formát, délku, běžné nesprávné tvary sloves,
@@ -108,6 +114,21 @@ Název PR má stejná pravidla jako hlavička commitu. U breaking PR uveď také
 `BREAKING CHANGE:` v jeho popisu a zachovej jej v následném squash commitu.
 Popis stručně vysvětlí problém, výsledné chování, skutečně provedené kontroly
 a podstatná omezení. Review vyžádej podle `.github/CODEOWNERS`.
+
+Formát sjednotíš přes `pnpm format`. Kontrolu bez zápisu spustíš přes `pnpm lint`.
+Příkazy `format:web`, `format:python` a `format:docs` lze spustit samostatně přes pnpm.
+
+- Biome spravuje JS, TS, JSX, TSX, JSON a CSS včetně Tailwindu. Používáme dvě mezery,
+  šířku 100 znaků a oddělené skupiny importů. `scripts/lint/layout.mjs` doplní prázdný
+  řádek kolem samostatných funkcí, tříd a větších deklarací na úrovni souboru
+  a mezi pravidly CSS. Souvislé deklarace vlastností nechává u sebe.
+- Ruff řadí importy a formátuje Python se čtyřmi mezerami a šířkou 88 znaků.
+  Uvnitř funkce odděluj samostatné kroky jedním prázdným řádkem podle významu.
+- Prettier spravuje Markdown a YAML. Zachovává zalomení odstavců a obsah ukázek
+  kódu. Zámek závislostí aktualizuje pnpm. Podklady maturitní práce jsou mimo formátování.
+- TOML a shellové skripty včetně Git hooků kontrolujeme syntakticky bez spuštění.
+  U SQL, HTML, Astro, pravidel Grit, jq, Dockerfile a jednotek systemd hlídáme
+  UTF-8, ukončení řádků a koncové mezery.
 
 Před **každým commitem** prohlédni `git diff --staged` a spusť lint, typecheck
 a relevantní testy. Standardní příkazy z kořene jsou:
@@ -172,8 +193,8 @@ Verze a lockfiles měň ve stejném PR.
 - Dokumentace popisuje dostupné funkce, skutečné kontrakty a reprodukovatelné postupy.
   Návrhy budoucího nasazení, produktové plány a průběžné výsledky práce patří do
   lokálních poznámek, nikoli do verzovaného obsahu.
-- Pracovní audity, screenshoty a poznámky ke konkrétním instalacím ukládej lokálně
-  do ignorované `.local-notes/`. Do `docs` patří trvalé návody a pravidla.
+- Pracovní audity, screenshoty a poznámky ke konkrétním instalacím uchovávej mimo
+  repozitář. Do `docs` patří trvalé návody a pravidla.
 - `.gitignore` již sledovaný soubor neodstraní. Pokud byly lokální poznámky
   omylem verzované, ponech je na disku a odeber pouze ze sledování Gitem
   pomocí `git rm --cached`.
@@ -181,3 +202,17 @@ Verze a lockfiles měň ve stejném PR.
 Tón značky je přímočarý: „Nová generace školních systémů. Navrženo pro lepší
 školu. Od studentů, pro studenty. #myslimenabudoucnost“.
 V technických návodech mají přednost konkrétní kroky.
+
+## Společná pravidla kódu
+
+Používej anglické identifikátory, PascalCase pro komponenty a pohledy,
+snake_case pro soubory Pythonu a stručné komentáře vysvětlující důvod.
+Dodržuj .editorconfig a formátovač projektu. Uživatelské texty piš
+s diakritikou a respektuj lokalizaci.
+
+Jádro rozhraní nepřebírá kontrakty agend. Vzhled ovladačů definuj v jádře, specifické vizualizace v agendě. Před úpravou společných prvků přečti vývojový návod k architektuře a systému rozhraní.
+
+Z kořene repozitáře spusť `python3 .github/standards.py`. Stejnou kontrolu
+spouští CI. Pravidla v `.github/standards.json` určují kontrolované oblasti,
+vyžadované soubory a otisky. Při změně otisku nejprve ověř zdroj a popiš
+důvod změny v PR. Kontrola struktury doplňuje lint, kontrolu typů a revizi.

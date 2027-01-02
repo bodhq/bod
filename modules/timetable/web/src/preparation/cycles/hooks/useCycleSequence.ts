@@ -21,19 +21,21 @@ import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand"
 import { cycleApi } from "../api";
 import { type CyclePhase, cyclePhases } from "../cycle";
 
+export interface CycleSequenceOptions {
+  plan: Row;
+  weeks: Row[];
+  steps: Row[];
+  onDirtyChange?: (dirty: boolean) => void;
+  onSaved?: () => void;
+}
+
 export function useCycleSequence({
   plan,
   weeks: providedWeeks,
   steps: providedSteps,
   onDirtyChange,
   onSaved,
-}: {
-  plan: Row;
-  weeks: Row[];
-  steps: Row[];
-  onDirtyChange?: (dirty: boolean) => void;
-  onSaved?: () => void;
-}) {
+}: CycleSequenceOptions) {
   const { t } = useTranslation("timetable");
   const { getResource } = useRecordCatalog();
   const refresh = useWorkspaceRefresh(),
@@ -60,6 +62,33 @@ export function useCycleSequence({
     steps = baseline?.steps ?? providedSteps;
   const phases = draft ?? cyclePhases(steps),
     locked = !!plan.frozen_at;
+  const [custom, setCustom] = useState(false);
+  const [customDraft, setCustomDraft] = useState<CyclePhase[] | null>(null);
+  const preset =
+    !custom &&
+    phases.length > 0 &&
+    phases.length <= 2 &&
+    phases.every((phase, index) => phase.duration === 1 && phase.weekId === weeks[index]?.id)
+      ? phases.length === 1
+        ? "weekly"
+        : "alternating"
+      : "custom";
+  const choosePreset = (value: string) => {
+    setCustom(value === "custom");
+    if (value === "custom") {
+      if (customDraft) setDraft(customDraft);
+      return;
+    }
+    if (preset === "custom") setCustomDraft(phases);
+    setDraft(
+      weeks.slice(0, value === "weekly" ? 1 : 2).map((week) => ({
+        key: crypto.randomUUID(),
+        weekId: String(week.id),
+        duration: 1,
+      })),
+    );
+    setSaved(false);
+  };
   const positionsValid = [...steps]
     .sort((a, b) => Number(a.position) - Number(b.position))
     .every((row, index) => Number(row.position) === index + 1);
@@ -96,6 +125,7 @@ export function useCycleSequence({
       { cycle_anchor_monday: anchor, weeks: weekDefinitions, steps: stepDefinitions },
       (body) => cycleApi.replaceCycle({ path: { plan_id: String(plan.id) }, body }),
     );
+    setCustomDraft(null);
     setBaseline(result);
     setAnchor(result.cycle_anchor_monday);
     setDraft(null);
@@ -104,9 +134,10 @@ export function useCycleSequence({
     await refresh();
     return result;
   };
+  const patternCodes = pattern === "alternating" ? ["A", "B"] : ["A"];
   const prepare = useMutation({
     mutationFn: async () => {
-      const codes = pattern === "alternating" ? ["A", "B"] : ["A"];
+      const codes = patternCodes;
       return write(
         codes.map((code) => ({ code, name: t("loads.week", { code }) })),
         codes.map((code) => ({ week_code: code, duration_weeks: 1 })),
@@ -168,6 +199,8 @@ export function useCycleSequence({
         const result = await query.refetch();
         if (result.error) throw result.error;
         if (result.data) {
+          setCustomDraft(null);
+          setCustom(false);
           setBaseline(result.data);
           setAnchor(result.data.cycle_anchor_monday);
           setDraft(null);
@@ -179,6 +212,15 @@ export function useCycleSequence({
     getResource,
     quickStart,
     pattern,
+    patternCodes,
+    preset,
+    choosePreset,
+    resetSequence: () => {
+      setDraft(null);
+      setCustom(false);
+      setCustomDraft(null);
+      setAnchor(String(baseline?.cycle_anchor_monday ?? plan.cycle_anchor_monday ?? ""));
+    },
     setPattern,
     prepare,
     weeks,
@@ -187,7 +229,6 @@ export function useCycleSequence({
     reload,
     refresh,
     draft,
-    setDraft,
     anchor,
     setAnchor,
     editor,
@@ -206,12 +247,5 @@ export function useCycleSequence({
     },
     save,
     code: (id: string) => String(weeks.find((week) => week.id === id)?.code ?? "?"),
-    tone: (id: string) =>
-      String(
-        Math.max(
-          0,
-          weeks.findIndex((week) => week.id === id),
-        ) % 3,
-      ),
   };
 }

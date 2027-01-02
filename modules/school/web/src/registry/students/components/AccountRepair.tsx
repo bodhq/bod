@@ -1,4 +1,5 @@
 import type { PersonChoice, RegistryStudentRead, RepairPlan, RepairRequest } from "@bod/api-client";
+import type { ApiError } from "@bod/core";
 
 import {
   Button,
@@ -9,16 +10,18 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
   Textarea,
+  usePageSeries,
   useRouter,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { peopleQueries } from "../../../people/api";
 import { personHref, registryHref } from "../../../workspace/school-navigation";
 import { previewRepair, useRegistryActions } from "../../api";
@@ -36,12 +39,20 @@ function TargetPicker({
 }) {
   const { t } = useTranslation("school");
   const [search, setSearch] = useState("");
-  const [offset, setOffset] = useState(0);
+
   const term = search.trim();
-  const query = useQuery({
-    ...peopleQueries.list(term, offset, "registry", "student"),
-    enabled: !!term && !target,
-  });
+  const query = usePageSeries(
+    (offset) => ({
+      ...peopleQueries.list(term, offset, "registry", "student"),
+      enabled: !!term && !target,
+    }),
+    {
+      size: 30,
+      count: (p) => p.items.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) }),
+    },
+  );
   if (target)
     return (
       <ul className="ui-plain-list">
@@ -59,11 +70,11 @@ function TargetPicker({
   return (
     <>
       <Input
+        type="search"
         label={t("registry.search")}
         value={search}
         onChange={(event) => {
           setSearch(event.target.value);
-          setOffset(0);
         }}
       />
       {term &&
@@ -91,13 +102,7 @@ function TargetPicker({
                 />
               ))}
             </ul>
-            <Pagination
-              offset={offset}
-              pageSize={30}
-              count={candidates.length}
-              total={query.data.total}
-              onChange={setOffset}
-            />
+            <LoadMore {...query.continuation} />
           </>
         ))}
     </>
@@ -112,6 +117,16 @@ const blockedReasons = {
   student_role_missing: "repair.student",
 } as const;
 
+function RepairHistory({ entry }: { entry: RepairPlan["source"] }) {
+  const { t } = useTranslation("school");
+  return (
+    <>
+      <p>{t("repair.history", { ...entry })}</p>
+      {entry.reports > 0 && <p>{t("repair.reportingRecords", { count: entry.reports })}</p>}
+    </>
+  );
+}
+
 function RepairSummary({
   plan,
   row,
@@ -122,17 +137,26 @@ function RepairSummary({
   target?: PersonChoice;
 }) {
   const { t } = useTranslation("school");
+  const history = plan.account_history;
+  const calendars =
+    history && "active_calendar_subscriptions" in history
+      ? history.active_calendar_subscriptions
+      : undefined;
+  const grants =
+    history && "unexpired_timetable_grants" in history
+      ? history.unexpired_timetable_grants
+      : undefined;
   const reason = Object.entries(blockedReasons).find(([key]) => key === plan.reason)?.[1];
   return (
     <>
       <DetailSection title={t(target ? "repair.source" : "repair.record")}>
         <strong>{identity(row)}</strong>
-        <p>{t("repair.history", { ...plan.source })}</p>
+        <RepairHistory entry={plan.source} />
       </DetailSection>
       {target && (
         <DetailSection title={t("repair.target")}>
           <strong>{identity(target)}</strong>
-          <p>{t("repair.history", { ...plan.target })}</p>
+          <RepairHistory entry={plan.target} />
         </DetailSection>
       )}
       {plan.account_history && (
@@ -145,6 +169,10 @@ function RepairSummary({
           })}
         </p>
       )}
+      {typeof calendars === "number" && (
+        <p>{t("correction.calendarCount", { count: calendars })}</p>
+      )}
+      {typeof grants === "number" && <p>{t("correction.timetableCount", { count: grants })}</p>}
       {plan.history_stays_with_account && <p>{t("correction.retained")}</p>}
       {plan.requires_personal_activation && <p role="alert">{t("correction.activation")}</p>}
       {plan.issue_separate_account && <p>{t("correction.separate")}</p>}
@@ -163,11 +191,13 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
   const [person, choose] = useState<PersonChoice>();
   const [reason, setReason] = useState("");
   const [verified, verify] = useState(false);
+  const [stale, setStale] = useState(false);
   const moving = mode === "move";
   const target = moving ? person : undefined;
   const targetId = moving ? target?.person_id : row.person_id;
   const preview = useMutation({
     retry: false,
+    onSuccess: () => setStale(false),
     gcTime: 0,
     mutationFn: async (body: RepairRequest) => {
       actions.checkSession();
@@ -184,7 +214,7 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
         same_person_confirmed: moving && verified,
       });
   };
-  const snapshot = preview.data;
+  const snapshot = stale ? undefined : preview.data;
   const ready =
     !!snapshot &&
     snapshot.body.target_person_id === targetId &&
@@ -206,15 +236,22 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
           );
       }}
       recoverable
+      errorKey={String(preview.submittedAt)}
       busy={preview.isPending}
       submitTone="danger"
       submitLabel={t(moving ? "repair.move" : "repair.restore")}
       onSubmit={async () => {
         if (!ready) throw new Error(t("registry.stale"));
-        return actions.repair(row.id, {
-          ...snapshot.body,
-          expected_revision: snapshot.plan.preview_revision,
-        });
+        try {
+          return await actions.repair(row.id, {
+            ...snapshot.body,
+            expected_revision: snapshot.plan.preview_revision,
+          });
+        } catch (error) {
+          const failure = error as ApiError | null;
+          if (failure?.status === 409 || failure?.code === "RESOURCE_CONFLICT") setStale(true);
+          throw error;
+        }
       }}
       steps={[
         {
@@ -259,7 +296,7 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
               <Textarea
                 required
                 label={t("registry.reason")}
-                maxLength={1000}
+                maxLength={limits.repairReason}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
@@ -273,12 +310,16 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
           complete: ready,
           content: preview.isError ? (
             <ErrorState error={preview.error} onRetry={review} />
-          ) : !snapshot ? (
+          ) : preview.isPending ? (
             <LoadingState />
           ) : (
             <>
-              <RepairSummary plan={snapshot.plan} row={row} target={target} />
-              <p>{reason}</p>
+              {snapshot && (
+                <>
+                  <RepairSummary plan={snapshot.plan} row={row} target={target} />
+                  <p>{reason}</p>
+                </>
+              )}
 
               <Button variant="secondary" onClick={review}>
                 {t("repair.refresh")}

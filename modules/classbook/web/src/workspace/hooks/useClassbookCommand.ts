@@ -1,21 +1,22 @@
 import type { ApiError } from "@bod/core";
 
-import { useAuthStore, useDomainCommand, useTranslation, workspaceKey } from "@bod/core";
+import {
+  localizedApiError,
+  useCommandSession,
+  useDomainCommand,
+  useTranslation,
+  workspaceKey,
+} from "@bod/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 export { isUncertainCommandError as isUncertainClassbookError } from "@bod/core";
 
 export function useClassbookCommand() {
   const command = useDomainCommand("classbook");
   const client = useQueryClient();
-  const session = useRef(useAuthStore.getState().sessionVersion).current;
+  const assertSession = useCommandSession();
   const { t } = useTranslation("classbook");
   return async (payload: Parameters<typeof command.mutateAsync>[0]) => {
-    const assertSession = () => {
-      if (session !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("administration.sessionChanged")), { status: 409 });
-    };
     assertSession();
     let result: unknown;
     try {
@@ -43,12 +44,7 @@ export function useClassbookCommand() {
               ? "administration.invalidCommand"
               : null;
       if (!key) throw error;
-      throw Object.assign(new Error(t(key), { cause: error }), {
-        code: failure.code,
-        reason: failure.reason,
-        context: failure.context,
-        status: failure.status,
-      });
+      throw localizedApiError(failure, t(key));
     }
     assertSession();
     void client.invalidateQueries({ queryKey: workspaceKey });

@@ -34,6 +34,9 @@ class Conversation(SQLModel, table=True):
 
 
 class ConversationMember(SQLModel, table=True):
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"conversation_id", "user_id", "removed_at"}
+    )
     __tablename__: ClassVar[Any] = "conversation_members"
     __table_args__ = (
         ForeignKeyConstraint(["conversation_id"], ["conversations.id"]),
@@ -95,6 +98,9 @@ class CommunicationTeam(SQLModel, table=True):
 
 
 class CommunicationTeamMember(SQLModel, table=True):
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"team_id", "user_id", "role", "removed_at"}
+    )
     __tablename__: ClassVar[Any] = "communication_team_members"
     __table_args__ = (
         ForeignKeyConstraint(["team_id"], ["communication_teams.id"]),
@@ -145,6 +151,9 @@ class CommunicationChannel(SQLModel, table=True):
 
 
 class CommunicationChannelPermission(SQLModel, table=True):
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"channel_id", "user_id", "can_read", "can_write", "can_moderate", "can_pin"}
+    )
     __tablename__: ClassVar[Any] = "communication_channel_permissions"
     __table_args__ = (
         ForeignKeyConstraint(["channel_id"], ["communication_channels.id"]),
@@ -222,6 +231,7 @@ class Message(SQLModel, table=True):
 
 
 class ConversationRead(SQLModel, table=True):
+    audit_fields: ClassVar[frozenset[str]] = frozenset({"conversation_id"})
     __tablename__: ClassVar[Any] = "conversation_reads"
     __table_args__ = (
         ForeignKeyConstraint(

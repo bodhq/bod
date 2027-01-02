@@ -2,10 +2,12 @@ import type { ConversationView } from "@bod/api-client";
 
 import {
   AsyncList,
+  Button,
   EmptyState,
   ErrorState,
+  LoadMore,
   NavigationButton,
-  Pagination,
+  observeScrollEdges,
   queryContent,
   RecordRow,
   useAuthUser,
@@ -19,6 +21,7 @@ import { useState } from "react";
 import { PersonCard } from "../../people/components/PersonCard";
 import { useConversationActions, useMembers } from "../api";
 import { MemberForm } from "./ConversationForms";
+
 export function ConversationMembers({
   conversation,
   onLeave,
@@ -39,22 +42,24 @@ export function ConversationMembers({
     !readOnly &&
     conversation.kind === "group" &&
     (conversation.created_by === user?.id || can("communication.manage"));
-  if (add && editable) {
-    const exclude = new Set((conversation.participants ?? []).map((person) => person.id));
-    for (const person of members.data ?? []) exclude.add(person.user_id);
-    if (user) exclude.add(user.id);
-    return <MemberForm id={conversation.id} exclude={[...exclude]} onClose={() => setAdd(false)} />;
-  }
+
+  const exclude = new Set((conversation.participants ?? []).map((person) => person.id));
+  for (const person of members.data ?? []) exclude.add(person.user_id);
+  if (user) exclude.add(user.id);
+
   return (
-    <div className="communication-directory-body">
+    <div ref={observeScrollEdges} className="communication-directory-body">
+      {add && editable && (
+        <MemberForm id={conversation.id} exclude={[...exclude]} onClose={() => setAdd(false)} />
+      )}
       {actions.isError && <ErrorState error={actions.error} />}
       {editable && (
-        <NavigationButton size="default" aria-label={t("addMember")} onClick={() => setAdd(true)}>
+        <Button variant="secondary" aria-label={t("addMember")} onClick={() => setAdd(true)}>
           <UserPlus size={18} />
           {t("addMember")}
-        </NavigationButton>
+        </Button>
       )}
-      <div className="communication-directory-list">
+      <div ref={observeScrollEdges} className="communication-directory-list">
         <AsyncList
           state={queryContent(members)}
           onRetry={() => members.refetch()}
@@ -96,6 +101,7 @@ export function ConversationMembers({
                         description: t("removeHint"),
                         confirmLabel: t("remove"),
                         destructive: true,
+                        feedback: "saved",
                         onConfirm: async () => {
                           await actions.member(conversation.id, {
                             user_id: item.data.user_id,
@@ -114,12 +120,7 @@ export function ConversationMembers({
           }
         </AsyncList>
       </div>
-      <Pagination
-        offset={members.offset}
-        count={members.data?.length ?? 0}
-        pending={members.isFetching}
-        onChange={members.setOffset}
-      />
+      <LoadMore {...members.continuation} />
     </div>
   );
 }

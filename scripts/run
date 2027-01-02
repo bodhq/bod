@@ -3,17 +3,18 @@
 
 import hashlib
 import os
+import shlex
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 IDENTITY = hashlib.sha256(str(ROOT).encode()).hexdigest()[:12]
-CACHE = (
+DEFAULT_CACHE = (
     Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "bod" / IDENTITY
 )
+CACHE = Path(os.environ.get("BOD_CACHE_DIR", DEFAULT_CACHE)).expanduser().resolve()
 DEFAULTS = {
     "BOD_PROJECT_ROOT": str(ROOT),
-    "BOD_CACHE_DIR": str(CACHE),
     "UV_PROJECT_ENVIRONMENT": str(CACHE / "venv"),
     "PYTHONPYCACHEPREFIX": str(CACHE / "python"),
     "MYPY_CACHE_DIR": str(CACHE / "mypy"),
@@ -27,6 +28,9 @@ if __name__ == "__main__":
     environment = dict(os.environ)
     for key, value in DEFAULTS.items():
         environment.setdefault(key, value)
+    environment["BOD_CACHE_DIR"] = str(CACHE)
+    options = shlex.join(["-o", f"cache_dir={CACHE / 'pytest'}"])
+    environment["PYTEST_ADDOPTS"] = f"{options} {environment.get('PYTEST_ADDOPTS', '')}"
     CACHE.mkdir(parents=True, exist_ok=True)
     (CACHE / "coverage").mkdir(exist_ok=True)
     os.chdir(ROOT)

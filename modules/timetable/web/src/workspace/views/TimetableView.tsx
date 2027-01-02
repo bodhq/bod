@@ -1,35 +1,27 @@
-import { EmptyState, ModuleLayout, useConfirm, useTranslation, ViewSwitcher } from "@bod/core";
+import { EmptyState, ModuleLayout, useDiscardGuard, useTranslation, ViewSwitcher } from "@bod/core";
 import { SchoolYearScope } from "@bod/school";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { ScheduleWorkspace } from "../../schedule/views/ScheduleWorkspace";
 import { SubstitutionWorkspace } from "../../substitution/views/SubstitutionWorkspace";
 import { workspaceApi } from "../api";
 import { useTimetableNavigation } from "../hooks/useTimetableNavigation";
 import "../visuals.css";
-import { PlannerWorkspace } from "./PlannerWorkspace";
+import { PlannerLoadingView } from "./PlannerLoadingView";
+
+const PlannerWorkspace = lazy(async () => ({
+  default: (await import("./PlannerWorkspace")).PlannerWorkspace,
+}));
 
 export function TimetableView() {
   const { t } = useTranslation("timetable");
   const [dirty, setDirty] = useState(false);
-  const confirm = useConfirm();
-  const navigate = (action: () => void) => {
-    if (!dirty) {
-      action();
-      return;
-    }
-    confirm({
-      title: t("view.discardTitle"),
-      description: t("view.discardDescription"),
-      confirmLabel: t("view.discard"),
-      destructive: true,
-      onConfirm: action,
-    });
-  };
+  const navigate = useDiscardGuard(dirty, false);
   const navigation = useTimetableNavigation(navigate);
   const { can, read, manage, selected } = navigation;
   return (
     <ModuleLayout
+      contentKey={selected}
       variant={selected === "schedule" ? "workspace" : "wide"}
       title={t("navigation.title")}
       navigation={
@@ -52,12 +44,17 @@ export function TimetableView() {
       ) : (
         <SchoolYearScope
           compact
+          inline
+          showLabel={false}
+          fallback={<PlannerLoadingView />}
           beforeChange={navigate}
           source={{ key: "timetable-planning", load: workspaceApi.schoolYears }}
         >
           {(yearSelector) =>
             can("timetable.edit") ? (
-              <PlannerWorkspace yearSelector={yearSelector} onDirtyChange={setDirty} />
+              <Suspense fallback={<PlannerLoadingView />}>
+                <PlannerWorkspace yearSelector={yearSelector} onDirtyChange={setDirty} />
+              </Suspense>
             ) : null
           }
         </SchoolYearScope>

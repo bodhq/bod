@@ -2,15 +2,18 @@ import type { YearRolloverModel } from "../hooks/useYearRollover";
 
 import {
   Checkbox,
+  clampPageOffset,
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
   Input,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
   Select,
+  Stack,
   searchText,
   ValueGroup,
   ValueText,
@@ -44,16 +47,13 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
       ).includes(searchText(search)),
   );
   const selectable = matches.filter((row) => !row.skip_reasons.includes("group_not_copied"));
-  const start = Math.min(
-    offset,
-    Math.max(0, Math.floor((matches.length - 1) / m.pageSize) * m.pageSize),
-  );
+  const start = clampPageOffset(offset, matches.length, m.pageSize);
   const blockCanBeSelected = [...m.affectedAssignments].every((id) =>
     available.some((row) => row.id === id),
   );
   return (
     <DetailSection title={t("rollover.workloadSelection")}>
-      <div className="ui-stack">
+      <Stack>
         <p>{t("rollover.workloadSelectionHint")}</p>
         <ValueText>
           {t("rollover.workloadCount", { count: selected.length, total: available.length })}
@@ -61,7 +61,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
         {m.selectionChanged && <p role="status">{t("rollover.selectionChanged")}</p>}
         {m.workloads.length > 0 ? (
           <>
-            <div className="ui-form-grid" data-layout="filters">
+            <FormGrid layout="filters">
               <Select
                 searchable
                 label={t("rollover.sourcePlan")}
@@ -73,12 +73,17 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               >
                 <option value="">{t("rollover.allPlans")}</option>
                 {m.sourcePlans.map((row) => (
-                  <option key={String(row.id)} value={String(row.id)}>
+                  <option
+                    data-category={t(row.frozen_at ? "rollover.lockedPlans" : "rollover.openPlans")}
+                    key={String(row.id)}
+                    value={String(row.id)}
+                  >
                     {m.plansById.get(String(row.id))}
                   </option>
                 ))}
               </Select>
               <Input
+                type="search"
                 label={t("rollover.findWorkload")}
                 value={search}
                 onChange={(event) => {
@@ -86,7 +91,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
                   setOffset(0);
                 }}
               />
-            </div>
+            </FormGrid>
             <div className="page-actions">
               <NavigationButton
                 size="default"
@@ -114,7 +119,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               </NavigationButton>
             </div>
             {m.affectedAssignments.size > 0 && (
-              <div className="ui-stack">
+              <Stack>
                 <ErrorState error={m.error} message={t("rollover.incompleteBlock")} />
                 <div className="page-actions">
                   {blockCanBeSelected && (
@@ -140,10 +145,10 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
                     {t("rollover.omitBlock")}
                   </NavigationButton>
                 </div>
-              </div>
+              </Stack>
             )}
             <ul className="ui-plain-list">
-              {matches.slice(start, start + m.pageSize).map((row) => {
+              {matches.slice(0, start + m.pageSize).map((row) => {
                 const eligible = !row.skip_reasons.includes("group_not_copied");
                 const checked = eligible && m.selectedAssignments.has(row.id);
                 const subject = row.subject_name ?? t("rollover.unknownSubject");
@@ -206,9 +211,8 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               })}
             </ul>
             {!matches.length && <EmptyState title={t("rollover.noMatches")} />}
-            <Pagination
+            <MoreRows
               offset={start}
-              count={matches.slice(start, start + m.pageSize).length}
               total={matches.length}
               pageSize={m.pageSize}
               onChange={setOffset}
@@ -218,7 +222,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
         ) : (
           <EmptyState title={t("rollover.noWorkloads")} />
         )}
-      </div>
+      </Stack>
     </DetailSection>
   );
 }

@@ -1,57 +1,63 @@
 import type { SubstitutionPreview } from "@bod/api-client/types.gen";
 
-import { DisclosureSummary, useTranslation } from "@bod/core";
+import {
+  DisclosureSummary,
+  dateLabel,
+  ItemTitle,
+  Stack,
+  SupportingText,
+  useTranslation,
+} from "@bod/core";
 
 import { PlanningIssues } from "../../../planning/analysis/components/PlanningIssues";
 
 export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview }) {
-  const { t, i18n } = useTranslation("timetable");
+  const { t } = useTranslation("timetable");
   const changes = preview.issue_changes;
-  if (!changes) return <PlanningIssues issues={preview.issues} />;
+  const errorsFirst = (issues: SubstitutionPreview["issues"]) => [
+    ...issues.filter((issue) => issue.severity === "error"),
+    ...issues.filter((issue) => issue.severity !== "error"),
+  ];
+  if (!changes)
+    return preview.issues.length ? <PlanningIssues issues={errorsFirst(preview.issues)} /> : null;
   const existingErrors = changes.existing.filter((issue) => issue.severity === "error");
   const existingWarnings = changes.existing.filter((issue) => issue.severity !== "error");
   return (
-    <div className="ui-stack">
+    <Stack>
       {!!preview.checked_dates?.length && (
         <p>
           {t("substitute.checkedDates", {
-            dates: preview.checked_dates
-              .map((day) =>
-                new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                  day: "numeric",
-                  month: "numeric",
-                  year: "numeric",
-                  timeZone: "UTC",
-                }).format(new Date(`${day}T12:00:00Z`)),
-              )
-              .join(", "),
+            dates: preview.checked_dates.map((day) => dateLabel(day)).join(", "),
           })}
         </p>
       )}
-      <div className="ui-stack">
-        <h3>{t("substitute.newFindings")}</h3>
-        {changes.introduced.length ? (
-          <PlanningIssues issues={changes.introduced} />
-        ) : (
-          <p>{t("substitute.noNewFindings")}</p>
-        )}
-      </div>
+      {(changes.introduced.length > 0 ||
+        (preview.can_apply && !preview.agenda_impacts?.length)) && (
+        <Stack>
+          <ItemTitle>{t("substitute.newFindings")}</ItemTitle>
+          {changes.introduced.length ? (
+            <PlanningIssues issues={errorsFirst(changes.introduced)} />
+          ) : preview.can_apply ? (
+            <p>{t("substitute.noNewFindings")}</p>
+          ) : null}
+        </Stack>
+      )}
       {!!existingErrors.length && (
-        <div className="ui-stack">
-          <h3>{t("substitute.existingErrors")}</h3>
-          <p>{t("substitute.existingErrorsHint")}</p>
+        <Stack>
+          <ItemTitle>{t("substitute.existingErrors")}</ItemTitle>
+          <SupportingText>{t("substitute.existingErrorsHint")}</SupportingText>
           <PlanningIssues issues={existingErrors} />
-        </div>
+        </Stack>
       )}
       {!!existingWarnings.length && (
         <details>
           <DisclosureSummary>
             {t("substitute.existingFindings", { count: existingWarnings.length })}
           </DisclosureSummary>
-          <div className="ui-stack">
-            <p>{t("substitute.existingFindingsHint")}</p>
+          <Stack>
+            <SupportingText>{t("substitute.existingFindingsHint")}</SupportingText>
             <PlanningIssues issues={existingWarnings} />
-          </div>
+          </Stack>
         </details>
       )}
       {!!changes.resolved.length && (
@@ -62,6 +68,6 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
           <PlanningIssues issues={changes.resolved} resolved />
         </details>
       )}
-    </div>
+    </Stack>
   );
 }

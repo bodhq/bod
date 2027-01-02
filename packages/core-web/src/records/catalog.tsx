@@ -8,6 +8,7 @@ interface RecordCatalog {
   resources: ResourceDefinition[];
   workflows: WorkflowDefinition[];
 }
+
 const CatalogContext = createContext<ReturnType<typeof indexCatalog> | null>(null);
 
 export function RecordCatalogProvider({
@@ -20,6 +21,7 @@ export function RecordCatalogProvider({
   const value = useMemo(() => indexCatalog(catalog), [catalog]);
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
+
 export function useRecordCatalog() {
   useModuleTranslation("core");
   const catalog = useContext(CatalogContext);

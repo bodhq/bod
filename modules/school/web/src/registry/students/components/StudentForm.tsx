@@ -1,10 +1,12 @@
 import type { RegistryStudentRead } from "@bod/api-client";
 
-import { CommandForm, Input, Textarea, usePermissions, useTranslation } from "@bod/core";
+import { CommandForm, FormGrid, Input, Textarea, usePermissions, useTranslation } from "@bod/core";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { PersonMatches, usePersonMatches } from "../../../people/components/PersonMatches";
 import { useRegistryActions } from "../../api";
+
 export function StudentForm({
   row,
   onOpen,
@@ -60,22 +62,22 @@ export function StudentForm({
       }}
     >
       <p>{t("registry.nameHint")}</p>
-      <div className="ui-form-grid">
+      <FormGrid>
         <Input
           required
           label={t("registry.firstName")}
-          maxLength={150}
+          maxLength={row ? limits.correctFirst : limits.createFirst}
           value={values.first_name}
           onChange={(e) => set({ ...values, first_name: e.target.value })}
         />
         <Input
           required
           label={t("registry.lastName")}
-          maxLength={150}
+          maxLength={row ? limits.correctLast : limits.createLast}
           value={values.last_name}
           onChange={(e) => set({ ...values, last_name: e.target.value })}
         />
-      </div>
+      </FormGrid>
       {!row && (
         <PersonMatches
           model={model}
@@ -90,7 +92,7 @@ export function StudentForm({
         <Textarea
           required
           label={t("registry.reason")}
-          maxLength={1000}
+          maxLength={limits.nameReason}
           value={values.reason}
           onChange={(e) => set({ ...values, reason: e.target.value })}
         />

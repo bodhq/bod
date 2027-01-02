@@ -7,17 +7,21 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
+  Stack,
   useTranslation,
   ValueText,
 } from "@bod/core";
 
+import { schoolLimits as limits } from "../../../limits";
 import { useRegistryAccounts } from "../hooks/useRegistryAccounts";
+
+// pro volbu postupu s uctem, odlis existujici ucet od noveho.
 export function AccountChoices({
   selected,
   onSelect,
-  limit = 100,
+  limit = limits.reconcileAccounts,
 }: {
   selected: string[];
   onSelect: (row: StudentAccount, checked: boolean) => void;
@@ -30,10 +34,11 @@ export function AccountChoices({
       ?.filter((row) => row.is_active && !selected.includes(row.account_id))
       .slice(0, Math.max(0, limit - selected.length)) ?? [];
   return (
-    <div className="ui-stack">
+    <Stack>
       <Input
+        type="search"
         label={t("registry.accountSearch")}
-        maxLength={100}
+        maxLength={limits.accountSearch}
         value={m.search}
         onChange={(e) => m.setSearch(e.target.value)}
       />
@@ -78,13 +83,7 @@ export function AccountChoices({
           })}
         </ul>
       )}
-      <Pagination
-        offset={m.offset}
-        pageSize={20}
-        count={m.query.data?.length ?? 0}
-        pending={m.query.isPending}
-        onChange={m.setOffset}
-      />
-    </div>
+      <LoadMore {...m.query.continuation} />
+    </Stack>
   );
 }

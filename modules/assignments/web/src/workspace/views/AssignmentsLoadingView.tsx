@@ -1,36 +1,66 @@
 import {
+  CreateButton,
   LoadingState,
   ModuleLayout,
   Panel,
   PanelHeader,
-  useQueryValue,
+  Skeleton,
+  usePermissions,
   useTranslation,
+  ViewSwitcher,
 } from "@bod/core";
 
 import "../../styles.css";
+import { AssignmentBoardFilters } from "../../workflow/components/AssignmentBoardFilters";
+import { AssignmentRow } from "../../workflow/components/AssignmentRow";
+import { useAssignmentNavigation } from "../hooks/useAssignmentNavigation";
 
+// zachovej stejne sloupce terminu, zadani a akci jako v nactenem seznamu.
 export function AssignmentBoardPlaceholder() {
   return (
-    <div className="ui-stack">
-      {["active", "past"].map((id) => (
-        <Panel key={id}>
-          <LoadingState layout="detail" />
-        </Panel>
-      ))}
-    </div>
+    <Panel className="ui-stack assignment-lane" data-skeleton-group="" aria-hidden="true">
+      <Skeleton variant="title" />
+      <ul className="ui-group-list">
+        {["first", "second", "third"].map((key) => (
+          <AssignmentRow key={key} pending />
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
 export function AssignmentsLoadingView() {
   const { t } = useTranslation("assignments");
-  const [selected] = useQueryValue("assignment");
+  const canWrite = usePermissions()("assignments.write");
+  const { area, items, setArea } = useAssignmentNavigation();
+  const board = area === "assignments";
   return (
-    <ModuleLayout title={t("pageTitle")}>
-      <Panel className="ui-stack">
-        <PanelHeader title={t("pageTitle")} />
-        {selected && <LoadingState layout="detail" />}
-      </Panel>
-      {!selected && <AssignmentBoardPlaceholder />}
+    <ModuleLayout
+      title={t("activity.workspaceTitle")}
+      navigation={
+        items.length > 1 ? (
+          <ViewSwitcher
+            label={t("activity.workspaceTitle")}
+            items={items}
+            value={area ?? ""}
+            onChange={(value) => setArea(value)}
+          />
+        ) : undefined
+      }
+    >
+      {board ? (
+        <>
+          <Panel stack>
+            <PanelHeader variant="page" title={t("pageTitle")} description={t("listHint")} />
+            <AssignmentBoardFilters
+              actions={canWrite && <CreateButton disabled>{t("newAssignment")}</CreateButton>}
+            />
+          </Panel>
+          <AssignmentBoardPlaceholder />
+        </>
+      ) : (
+        <LoadingState layout="detail" />
+      )}
     </ModuleLayout>
   );
 }

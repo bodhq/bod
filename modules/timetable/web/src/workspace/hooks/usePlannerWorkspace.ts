@@ -5,7 +5,7 @@ import {
   recordQueries,
   request,
   useConfirm,
-  usePathname,
+  usePermissions,
   useQueryValue,
   useRecordCatalog,
   useRecordScope,
@@ -16,7 +16,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { defaultPlannerStep, sections } from "../planner-navigation";
+import { preparationGroup, sections, usesPlannerVersion } from "../planner-navigation";
+import { usePlannerStep } from "./usePlannerStep";
 
 export function usePlannerWorkspace({
   onDirtyChange,
@@ -25,15 +26,10 @@ export function usePlannerWorkspace({
 }) {
   const { t } = useTranslation("timetable");
   const { getResource } = useRecordCatalog();
+  const can = usePermissions();
   const scope = useRecordScope();
   const params = useSearchParams();
-  const pathname = usePathname();
-  const [requestedStep, setStep] = useQueryValue(
-    "step",
-    Object.entries(sections).find(([, section]) =>
-      section.ids.includes(params.get("evidence") ?? ""),
-    )?.[0] ?? "",
-  );
+  const { step, setStep } = usePlannerStep();
   const refresh = useWorkspaceRefresh();
   const confirm = useConfirm();
   const [cycleDirty, setCycleDirty] = useState(false);
@@ -69,13 +65,14 @@ export function usePlannerWorkspace({
   let defaultPlanName: string = basePlanName;
   for (let number = 2; planNames.has(defaultPlanName); number++)
     defaultPlanName = t("planner.numberedPlanName", { name: basePlanName, number });
-  const step = Object.hasOwn(sections, requestedStep) ? requestedStep : defaultPlannerStep;
-  const versions = useQuery({
-    ...recordQueries.all(getResource("timetable_versions")),
-    enabled: ["versions", "preferences", "review"].includes(step),
-  });
   const plan = availablePlans.find((row) => row.id === planId) ?? availablePlans[0];
   const activePlanId = String(plan?.id ?? "");
+  const versions = useQuery({
+    ...recordQueries.all(getResource("timetable_versions")),
+    enabled:
+      usesPlannerVersion(step) ||
+      (step === "prepare" && !!plan?.frozen_at && can("timetable.edit")),
+  });
   const availableVersions = (versions.data ?? []).filter(
     (row) => row.teaching_plan_id === activePlanId,
   );
@@ -84,6 +81,7 @@ export function usePlannerWorkspace({
     availableVersions.find((row) => row.status === "draft") ??
     availableVersions[0];
   const needsPlan = [
+    "prepare",
     "blocks",
     "cycle",
     "teaching",
@@ -102,20 +100,9 @@ export function usePlannerWorkspace({
         : { teaching_plan_id: activePlanId }
       : {};
   return {
-    getResource,
     hasSchoolYear: !!scope?.defaults.school_year_id,
-    stepHref: (value: string, nextTab = "") => {
-      const query = new URLSearchParams(params);
-      query.set("step", value);
-      query.delete("record");
-      query.delete("section");
-      if (value !== "teaching") query.delete("loadAssignment");
-      if (activePlanId) query.set("plan", activePlanId);
-      if (version?.id) query.set("version", String(version.id));
-      if (nextTab) query.set("tab", nextTab);
-      else query.delete("tab");
-      return `${pathname}?${query}`;
-    },
+    preparationGroup: preparationGroup(step, params),
+    assemblyGroup: step === "groups" || step === "teaching" ? preparationGroup(step, params) : null,
     step,
     setStep,
     setCycleDirty,
@@ -143,7 +130,15 @@ export function usePlannerWorkspace({
         }),
       });
       await refresh();
-      setPlanId(String(created.id), { step: "cycle", version: "", tab: "" });
+      setPlanId(String(created.id), {
+        step: "cycle",
+        version: "",
+        tab: "",
+        loadGroup: "",
+        planningGroup: "",
+        groupClass: "",
+        loadAssignment: "",
+      });
       setCreatingPlan(false);
     },
     createVersion: async (body: Row) => {
@@ -156,6 +151,11 @@ export function usePlannerWorkspace({
         plan: activePlanId,
         version: String(created.id),
         tab: "timetable_entries",
+        workspace: "manual",
+        placement: "",
+        generationRun: "",
+        canvasFocus: "",
+        rule: "",
       });
       setCreatingVersion(false);
     },
@@ -172,7 +172,6 @@ export function usePlannerWorkspace({
     availableVersions,
     version,
     needsPlan,
-    section,
     resourceId,
     resource,
     bound,

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import type { kindIcons } from "../value-icons";
 
-import { BadgeGroup } from "../feedback/Badge";
+import { ValueGroup, ValueText } from "./ValueText";
 
+// pro identitu otevreneho zaznamu, pro nazev cele stranky pouzij PageHeader.
 export function DetailHeader({
   title,
   status,
@@ -17,11 +19,12 @@ export function DetailHeader({
         <h3>{title}</h3>
         {status}
       </div>
-      {metadata && <BadgeGroup>{metadata}</BadgeGroup>}
+      {metadata && <ValueGroup>{metadata}</ValueGroup>}
     </header>
   );
 }
 
+// pro tematickou cast detailu, pro jednotlive hodnoty pouzij DetailList.
 export function DetailSection({
   title,
   children,
@@ -35,24 +38,32 @@ export function DetailSection({
     <section className="ui-detail-section">
       <h3>{title}</h3>
       {children}
-      {actions && <div className="ui-detail-section-actions">{actions}</div>}
+      {actions && <div className="page-actions ui-detail-section-actions">{actions}</div>}
     </section>
   );
 }
 
+// summary pro kratka fakta v detailu, delsi hodnoty patri do rows.
+// pro dvojice popisku a hodnot, pro vice zaznamu pouzij DataTable.
 export function DetailList({
   items,
   layout = "rows",
 }: {
-  items: { key: string; label: ReactNode; value: ReactNode; fullWidth?: boolean }[];
-  layout?: "rows" | "columns" | "pairs";
+  items: {
+    key: string;
+    label: ReactNode;
+    kind?: keyof typeof kindIcons;
+    value: ReactNode;
+    fullWidth?: boolean;
+  }[];
+  layout?: "rows" | "columns" | "pairs" | "metrics" | "summary";
 }) {
   if (!items.length) return null;
   return (
     <dl className="ui-detail-list" data-layout={layout}>
       {items.map((item) => (
         <div key={item.key} data-full-width={item.fullWidth || undefined}>
-          <dt>{item.label}</dt>
+          <dt>{item.kind ? <ValueText kind={item.kind}>{item.label}</ValueText> : item.label}</dt>
           <dd>{item.value}</dd>
         </div>
       ))}

@@ -1,24 +1,19 @@
-import type { ChannelRead, FormVersionRead, ScheduleLesson } from "@bod/api-client";
-import type { ChannelChoiceProps, LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
+import type { FormVersionRead } from "@bod/api-client";
 
 import {
   Button,
-  ButtonLink,
-  CommandForm,
   DateText,
   DetailList,
-  DetailSection,
   ErrorState,
   LoadingState,
+  NavigationLink,
   Panel,
   PanelHeader,
-  useExtension,
   usePermissions,
   useTranslation,
 } from "@bod/core";
+import { TeachingContextForm, useTeachingContextChoices } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { useFormActions } from "../../library/api";
 import { formContextQuery } from "../api";
@@ -26,8 +21,7 @@ import { formContextQuery } from "../api";
 export function FormContext({ form, onEdit }: { form: FormVersionRead; onEdit: () => void }) {
   const { t } = useTranslation("forms");
   const can = usePermissions();
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const { available } = useTeachingContextChoices();
   const context = useQuery({
     ...formContextQuery(form.id),
     enabled: !!form.can_manage || can("forms.read"),
@@ -35,6 +29,7 @@ export function FormContext({ form, onEdit }: { form: FormVersionRead; onEdit: (
   const canLink =
     form.can_manage && form.status === "draft" && (can("forms.write") || can("forms.manage"));
   if (!form.can_manage && !can("forms.read")) return null;
+  if (!context.data && !context.error && !(canLink && available)) return null;
   return (
     <Panel>
       <PanelHeader title={t("context.title")} description={t("context.hint")} />
@@ -65,24 +60,20 @@ export function FormContext({ form, onEdit }: { form: FormVersionRead; onEdit: (
           />
           {context.data.channel_id && (
             <div className="page-actions">
-              <ButtonLink variant="secondary" href="/app/communication">
-                {t("context.openMessages")}
-              </ButtonLink>
+              <NavigationLink href="/app/communication">{t("context.openMessages")}</NavigationLink>
             </div>
           )}
         </>
       ) : (
         <>
           <p>{t("context.empty")}</p>
-          {canLink &&
-            ((LessonChoice && can("timetable.read")) ||
-              (ChannelChoice && can("communication.use"))) && (
-              <div className="page-actions">
-                <Button variant="secondary" onClick={onEdit}>
-                  {t("context.add")}
-                </Button>
-              </div>
-            )}
+          {canLink && available && (
+            <div className="page-actions">
+              <Button variant="secondary" onClick={onEdit}>
+                {t("context.add")}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </Panel>
@@ -97,49 +88,20 @@ export function FormContextEditor({
   onClose: () => void;
 }) {
   const { t } = useTranslation("forms");
-  const can = usePermissions();
   const actions = useFormActions();
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
-  const [revision] = useState(form.revision);
-  const [lesson, setLesson] = useState<ScheduleLesson | null>(null);
-  const [channel, setChannel] = useState<ChannelRead | null>(null);
   return (
-    <CommandForm
-      recoverable
+    <TeachingContextForm
       title={t("context.add")}
-      values={{ lesson, channel }}
-      onClose={onClose}
-      disabled={!lesson && !channel}
+      revision={form.revision}
+      lessonLabel={t("context.lesson")}
+      channelLabel={t("context.channel")}
+      requiredMessage={t("context.choose")}
       submitLabel={t("context.save")}
-      onSubmit={() => {
-        if (!lesson && !channel) throw new Error(t("context.choose"));
-        return actions.context(form.id, {
-          expected_revision: revision,
-          ...(lesson
-            ? lesson.lesson_occurrence_id
-              ? { lesson_occurrence_id: lesson.lesson_occurrence_id }
-              : {
-                  timetable_entry_id: lesson.timetable_entry_id,
-                  scheduled_date: lesson.scheduled_date,
-                }
-            : {}),
-          ...(channel ? { channel_id: channel.id } : {}),
-        });
-      }}
+      onClose={onClose}
+      onSubmit={(body) => actions.context(form.id, body)}
     >
       <p>{t("context.validationHint")}</p>
       <p>{t("context.permanentHint")}</p>
-      {LessonChoice && can("timetable.read") && (
-        <DetailSection title={t("context.lesson")}>
-          <LessonChoice value={lesson} onChange={setLesson} />
-        </DetailSection>
-      )}
-      {ChannelChoice && can("communication.use") && (
-        <DetailSection title={t("context.channel")}>
-          <ChannelChoice value={channel} onChange={setChannel} />
-        </DetailSection>
-      )}
-    </CommandForm>
+    </TeachingContextForm>
   );
 }

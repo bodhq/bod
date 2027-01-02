@@ -4,6 +4,7 @@ import { Badge, i18n as moduleI18n, useTranslation as useModuleTranslation } fro
 
 import { excuseDecisionStates, excuseRequestStates } from "../excuse-status";
 
+// pro stav omluvenky, duvod a hodiny zobraz v detailu.
 export function ExcuseRequestStatus({ status }: { status: AbsenceExcuseRequestsRead["status"] }) {
   const state = excuseRequestStates[status];
   return (

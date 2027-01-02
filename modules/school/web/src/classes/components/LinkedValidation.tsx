@@ -2,6 +2,7 @@ import type { EnrollmentValidationIssue, ImportValidationIssue } from "@bod/api-
 
 import { DateText, useTranslation } from "@bod/core";
 
+// pro nalez s cestou k oprave, zachovej vazbu na kontrolovany zaznam.
 export function LinkedValidation({
   issues,
 }: {

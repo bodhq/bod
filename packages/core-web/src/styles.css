@@ -2,27 +2,138 @@
 
 @import "tailwindcss" source(none);
 @import "./ui/styles/tokens.css";
+@import "./ui/styles/foundations.css";
+@import "./ui/styles/cursors.css";
 @import "react-loading-skeleton/dist/skeleton.css" layer(components);
-@import "./ui/styles/primitives.css";
-@import "./ui/styles/calendar.css";
+@import "./ui/styles/forms/question-workspace.css";
+@import "./ui/styles/forms/control-copy.css";
+@import "./ui/styles/layout/context-pane.css";
+@import "./ui/styles/layout/content-columns.css";
+@import "./ui/styles/layout/disclosure-summary.css";
+@import "./ui/styles/brand/brand-header.css";
+@import "./ui/styles/brand/logo.css";
+@import "./ui/styles/visuals/qr-code.css";
+@import "./ui/styles/brand/entry-header.css";
+@import "./ui/styles/feedback/profile-preview.css";
+@import "./ui/styles/forms/choice-group.css";
+@import "./ui/styles/forms/selection-button.css";
+@import "./ui/styles/layout/selection-list.css";
+@import "./ui/styles/layout/page.css";
+@import "./ui/styles/layout/headings.css";
+@import "./ui/styles/navigation/page-breadcrumbs.css";
+@import "./ui/styles/forms/form-actions.css";
+@import "./ui/styles/layout/section.css";
+@import "./ui/styles/layout/form-grid.css";
+@import "./ui/styles/forms/field.css";
+@import "./ui/styles/feedback/progress-meter.css";
+@import "./ui/styles/forms/input.css";
+@import "./ui/styles/forms/select.css";
+@import "./ui/styles/forms/select-options.css";
+@import "./ui/styles/forms/input-controls.css";
+@import "./ui/styles/forms/slider.css";
+@import "./ui/styles/forms/switch.css";
+@import "./ui/styles/navigation/nav-list.css";
+@import "./ui/styles/navigation/scroll-edges.css";
+@import "./ui/styles/navigation/step-progress.css";
+@import "./ui/styles/navigation/nav-link.css";
+@import "./ui/styles/navigation/navigation-button.css";
+@import "./ui/styles/feedback/empty-state.css";
+@import "./ui/styles/feedback/inline-notice.css";
+@import "./ui/styles/overlays/dialog.css";
+@import "./ui/styles/layout/stack.css";
+@import "./ui/styles/layout/value-text.css";
+@import "./ui/styles/layout/panel.css";
+@import "./ui/styles/navigation/link.css";
+@import "./ui/styles/layout/control-surface.css";
+@import "./ui/styles/layout/panel-header.css";
+@import "./ui/styles/feedback/badge.css";
+@import "./ui/styles/layout/panel-header-copy.css";
+@import "./ui/styles/feedback/skeleton.css";
+@import "./ui/styles/layout/record-row.css";
+@import "./ui/styles/feedback/loading-state.css";
+@import "./ui/styles/forms/checkbox.css";
+@import "./ui/styles/navigation/responsive-navigation.css";
+@import "./ui/styles/navigation/load-more-and-days.css";
+@import "./ui/styles/overlays/popover.css";
+@import "./ui/styles/forms/reaction-picker.css";
+@import "./ui/styles/layout/message-bubble.css";
+@import "./ui/styles/layout/detail.css";
+@import "./ui/styles/layout/timeline-marker.css";
+@import "./ui/styles/actions/row-actions.css";
+@import "./ui/styles/layout/panel-actions.css";
+@import "./ui/styles/layout/master-detail.css";
+@import "./ui/styles/forms/checkbox-contrast.css";
+@import "./ui/styles/layout/settings.css";
+@import "./ui/styles/actions/drag-and-drop.css";
+@import "./ui/styles/brand/glass-clock.css";
+@import "./ui/styles/layout/row-guides.css";
+@import "./ui/styles/layout/data-table.css";
+@import "./ui/styles/overlays/viewer.css";
+@import "./ui/styles/forms/calendar.css";
 @import "./ui/styles/buttons.css";
 @import "./ui/styles/motion.css";
-@import "./ui/styles/commands.css";
+@import "./ui/styles/overlays/command-palette.css";
+@import "./ui/styles/overlays/tooltip.css";
+@import "./ui/styles/overlays/command-palette-compact.css";
 @import "./shell/shell.css";
+@import "./auth/login.css";
+@import "./access/accounts.css";
 @import "./records/records.css";
 @import "./media/media.css";
 @source "./";
 @source "../../../apps/web/src/application";
 
 @layer accessibility {
-  :where(input, select, textarea, button, a[href], summary, [tabindex]) {
-    scroll-margin-block: 6rem 10rem;
+  :where(input, select, textarea, button, a[href], summary, [tabindex], [contenteditable="true"]) {
+    scroll-margin-block: var(--focus-scroll-margin, 6rem 10rem);
+
+    .app-main & {
+      scroll-margin-block: calc(
+          var(--page-scroll-start, 0px) +
+          var(--control-scroll-start, var(--bod-space-3))
+        )
+        var(--bod-space-3);
+
+      @media (min-height: 34rem) {
+        scroll-margin-block-end: calc(var(--save-bar-height, 0px) + var(--bod-space-3));
+      }
+    }
   }
+
   summary {
-    min-height: 44px;
+    min-height: var(--bod-layout-touch);
     align-content: center;
   }
+
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root[data-pointer-focus]:not([data-high-contrast="true"]) {
+      :where(
+          button,
+          a[href],
+          summary,
+          .ui-checkbox,
+          .ui-slider,
+          .ui-switch,
+          .dialog-content
+        ):focus-visible:not([aria-invalid="true"], .skip-link),
+      .ui-switch:focus-visible::before,
+      :is(.ui-button, .ui-record-target):focus-visible::after,
+      :where(.ui-selection:focus-visible > span, .ui-choice > input:focus-visible + span) {
+        outline-style: none;
+      }
+
+      .ui-composer-field:has(textarea:focus-visible) {
+        outline: none;
+        border-color: var(--color-text-secondary);
+      }
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    :root {
+      --bod-motion-override: 0ms;
+    }
+
     *,
     *::before,
     *::after,
@@ -35,6 +146,14 @@
       scroll-behavior: auto;
     }
   }
+
+  :root[data-reduce-motion="true"] {
+    --bod-motion-override: 0ms;
+  }
+
+  :root[data-reduce-motion="true"],
+  :root[data-reduce-motion="true"]::before,
+  :root[data-reduce-motion="true"]::after,
   :root[data-reduce-motion="true"] *,
   :root[data-reduce-motion="true"] *::before,
   :root[data-reduce-motion="true"] *::after,
@@ -54,6 +173,7 @@
   font-weight: 200 800;
   font-display: swap;
 }
+
 :root {
   --font-jakarta: "Plus Jakarta Sans";
 }
@@ -64,6 +184,7 @@
       display: none;
     }
   }
+
   :root[data-reduce-motion="true"] .ui-skeleton .react-loading-skeleton::after {
     display: none;
   }

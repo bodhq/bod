@@ -2,22 +2,25 @@ import type { DelegationRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
   Button,
   CommandForm,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   localInstant,
-  Pagination,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   Select,
+  Stack,
   SwitchField,
   schoolInstant,
   usePermissions,
@@ -53,16 +56,17 @@ export function MyDelegationsButton() {
   );
 }
 
+// pro povereni v tridnici, nezamenuj s obecnou spravou roli.
 export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
-  const [offset, setOffset] = useState(0);
-  const query = useDelegations(offset);
+
+  const query = useDelegations();
   const [editing, setEditing] = useState<DelegationRead | "new" | null>(null);
   const manage = !readOnly && can("classbook.manage");
   const content = (
-    <div className="ui-stack">
-      <p>{t("delegations.hint")}</p>
+    <Stack>
+      {readOnly && <p className="panel-description">{t("delegations.hint")}</p>}
       <AsyncList
         state={queryContent(query)}
         onRetry={() => query.refetch()}
@@ -86,6 +90,7 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
               }
             >
               <DetailList
+                layout="summary"
                 items={[
                   {
                     key: "class",
@@ -115,14 +120,18 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
                   {
                     key: "status",
                     label: t("delegations.status"),
-                    value: t(
-                      item.data.revoked_at
-                        ? "delegations.revoked"
-                        : item.data.active
-                          ? "delegations.active"
-                          : Date.parse(item.data.starts_at) > Date.now()
-                            ? "delegations.upcoming"
-                            : "delegations.expired",
+                    value: (
+                      <Badge kind="status">
+                        {t(
+                          item.data.revoked_at
+                            ? "delegations.revoked"
+                            : item.data.active
+                              ? "delegations.active"
+                              : Date.parse(item.data.starts_at) > Date.now()
+                                ? "delegations.upcoming"
+                                : "delegations.expired",
+                        )}
+                      </Badge>
                     ),
                   },
                 ]}
@@ -131,33 +140,29 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
           )
         }
       </AsyncList>
-      <Pagination
-        offset={offset}
-        pageSize={20}
-        count={query.data?.length ?? 0}
-        pending={query.isFetching}
-        onChange={setOffset}
-      />
+      <LoadMore {...query.continuation} />
       {editing && (
         <DelegationForm
           existing={editing === "new" ? undefined : editing}
           onClose={() => setEditing(null)}
         />
       )}
-    </div>
+    </Stack>
   );
   return readOnly ? (
     content
   ) : (
-    <Panel>
+    <Panel stack>
       <PanelHeader
+        variant="page"
+        description={t("delegations.hint")}
         title={t("delegations.title")}
-        actions={
-          manage ? (
-            <Button onClick={() => setEditing("new")}>{t("delegations.add")}</Button>
-          ) : undefined
-        }
       />
+      <PanelToolbar>
+        {manage ? (
+          <Button onClick={() => setEditing("new")}>{t("delegations.add")}</Button>
+        ) : undefined}
+      </PanelToolbar>
       {content}
     </Panel>
   );
@@ -223,6 +228,7 @@ function DelegationForm({ existing, onClose }: { existing?: DelegationRead; onCl
         <>
           <p>{t("delegations.revokeHint")}</p>
           <DetailList
+            layout="summary"
             items={[
               {
                 key: "person",
@@ -256,7 +262,11 @@ function DelegationForm({ existing, onClose }: { existing?: DelegationRead; onCl
           >
             <option value="">{t("delegations.chooseClass")}</option>
             {choices.data.classes.map((row) => (
-              <option key={row.id} value={row.id}>
+              <option
+                data-category={years.get(row.school_year_id ?? "")}
+                key={row.id}
+                value={row.id}
+              >
                 {[row.name, years.get(row.school_year_id ?? "")].filter(Boolean).join(", ")}
               </option>
             ))}
@@ -277,18 +287,11 @@ function DelegationForm({ existing, onClose }: { existing?: DelegationRead; onCl
               </option>
             ))}
           </Select>
-          <div className="ui-form-grid">
-            <DateTimePicker
-              label={t("delegations.from")}
-              value={v.starts}
-              onChange={(starts) => set({ ...v, starts })}
-            />
-            <DateTimePicker
-              label={t("delegations.to")}
-              value={v.ends}
-              onChange={(ends) => set({ ...v, ends })}
-            />
-          </div>
+          <DateTimeRangePicker
+            required
+            value={{ from: v.starts, to: v.ends }}
+            onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
+          />
           <SwitchField
             id={`${id}-read`}
             label={t("delegations.read")}

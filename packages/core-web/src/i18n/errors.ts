@@ -12,6 +12,11 @@ export const cs = {
   "errors.RESOURCE_CONFLICT": "Tato změna je v konfliktu s aktuálními daty.",
   "errors.MEDIA_FILE_TOO_LARGE": "Soubor je příliš velký.",
   "errors.MEDIA_UNSUPPORTED_TYPE": "Tento typ souboru není podporován.",
+  "errors.MEDIA_UNSAFE_ARCHIVE":
+    "Zkontrolujte obsah archivu. Nesmí být šifrovaný ani obsahovat další archivy. Po rozbalení může mít nejvýše 64 MiB a 2 000 položek.",
+  "errors.MEDIA_SCAN_REJECTED": "Antivirová kontrola soubor odmítla. Soubor se neuložil.",
+  "errors.MEDIA_SCAN_UNAVAILABLE":
+    "Antivirová kontrola není dostupná. Soubor se neuložil. Zkuste to později.",
   "errors.MEDIA_UNAVAILABLE": "Úložiště souborů je dočasně nedostupné.",
   "errors.DATABASE_UNAVAILABLE": "Databáze je dočasně nedostupná.",
   "errors.INTERNAL_SERVER_ERROR": "Vnitřní chyba serveru.",
@@ -35,6 +40,11 @@ export const en = {
   "errors.RESOURCE_CONFLICT": "This change conflicts with the current data.",
   "errors.MEDIA_FILE_TOO_LARGE": "The file is too large.",
   "errors.MEDIA_UNSUPPORTED_TYPE": "This file type is not supported.",
+  "errors.MEDIA_UNSAFE_ARCHIVE":
+    "Check the archive. Encrypted or nested archives are not allowed. The extracted limit is 64 MiB and 2,000 entries.",
+  "errors.MEDIA_SCAN_REJECTED": "The antivirus scanner rejected this file. It was not saved.",
+  "errors.MEDIA_SCAN_UNAVAILABLE":
+    "Antivirus scanning is unavailable. The file was not saved. Try again later.",
   "errors.MEDIA_UNAVAILABLE": "File storage is temporarily unavailable.",
   "errors.DATABASE_UNAVAILABLE": "The service is temporarily unavailable.",
   "errors.INTERNAL_SERVER_ERROR": "An internal server error occurred.",

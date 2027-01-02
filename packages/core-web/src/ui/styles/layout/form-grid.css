@@ -1,0 +1,84 @@
+@layer components {
+  .ui-form-grid {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--content-gap);
+    /* dva sloupce se vejdou az pri dostatku mista pro obe pole i mezeru */
+    --field-basis: max(15rem, (100% - var(--content-gap)) / 2);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--field-basis)), 1fr));
+  }
+
+  .ui-form-grid[data-layout="filters"] {
+    --field-basis: 16rem;
+    gap: var(--surface-inset);
+  }
+
+  .ui-form-grid[data-layout="filters"] > .ui-choice-strip > .ui-choice-group {
+    flex-grow: 1;
+  }
+
+  /* prepinac na samostatnem radku nesmi drzet prazdne sloupce nad sebou */
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + :is(.ui-choice-strip, .ui-choice-group):last-child
+  ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + .ui-field + :is(.ui-choice-strip, .ui-choice-group):last-child
+  ) {
+    --field-basis: max(16rem, (100% - var(--surface-inset)) / 2);
+  }
+
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + .ui-field + .ui-field:nth-last-child(1 of .ui-field)
+  ) {
+    container: filter-trio / inline-size;
+    --field-basis: max(
+      (50rem - 2 * var(--surface-inset)) /
+      3,
+      (100% - 2 * var(--surface-inset)) /
+      3
+    );
+  }
+
+  @container filter-trio (width < 50rem) {
+    .ui-form-grid[data-layout="filters"] > .ui-field:nth-child(3) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* ctyri filtry se deli na dve dvojice, nikdy na trojici a sirotka */
+  .ui-form-grid[data-layout="filters"]:has(
+    > .ui-field:first-child + .ui-field + .ui-field + .ui-field:nth-last-child(1 of .ui-field)
+  ) {
+    container: filter-quartet / inline-size;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ui-form-grid[data-layout="filters"] > .ui-field[data-width="short"] {
+    max-width: none;
+  }
+
+  @container filter-quartet (34rem <= width < 68rem) {
+    .ui-form-grid[data-layout="filters"] > .ui-field {
+      grid-column: span 2;
+    }
+  }
+
+  @container filter-quartet (width < 34rem) {
+    .ui-form-grid[data-layout="filters"] > .ui-field {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .ui-form-grid[data-layout="filters"]:has(> .ui-field > .ui-choice-group[data-segmented])
+    > .ui-field:not(:has(> label, > legend)) {
+    justify-content: center;
+  }
+
+  .ui-form-grid > .ui-field-wide,
+  .ui-form-grid > :not(.ui-field) {
+    grid-column: 1 / -1;
+  }
+}

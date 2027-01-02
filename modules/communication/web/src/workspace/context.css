@@ -1,0 +1,75 @@
+.communication-context-content > .communication-thread,
+.communication-context-content > .communication-directory {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.communication-channel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-1);
+}
+
+.communication-channel-row > .ui-selection {
+  flex: 1;
+  min-width: 0;
+}
+
+@container master-detail (max-width: 56rem) {
+  .communication-roster-list {
+    max-block-size: clamp(10rem, 32dvh, 22rem);
+  }
+}
+
+.communication-last:empty {
+  display: none;
+}
+
+.communication-context-content .communication-directory-list {
+  min-height: var(--bod-layout-touch);
+}
+
+.communication-context-panel .ui-workspace-header {
+  padding: var(--context-inset) var(--context-inset) 0;
+  border: 0;
+  background: transparent;
+}
+
+@container master-detail (width > 26rem) {
+  .communication-context-panel:not([data-discussion]) > .communication-context-content {
+    --workspace-inset: var(--chat-header-inset);
+  }
+
+  .communication-context-content > .ui-workspace-header {
+    min-block-size: calc(var(--control-size) + var(--chat-header-inset));
+    padding-block-start: var(--chat-header-inset);
+    padding-inline: calc(var(--chat-header-inset) + var(--chat-content-offset))
+      var(--chat-header-inset);
+  }
+}
+
+.communication-context-tabs {
+  flex: none;
+  padding: var(--menu-inset) var(--workspace-inset);
+  overflow-x: auto;
+  background: transparent;
+}
+
+.communication-context-tabs .ui-choice-group {
+  min-inline-size: max-content;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"])
+    :is(.communication-thread, .communication-chat-group, .communication-team > ul) {
+    transition:
+      opacity var(--bod-motion-control),
+      translate var(--bod-motion-control) var(--bod-easing-enter);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 var(--bod-space-1);
+    }
+  }
+}

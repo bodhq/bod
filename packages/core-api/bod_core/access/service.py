@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from bod_core.audit.models import AuditEvent
+from bod_core.audit.privacy import ACCOUNT_FIELDS
 from bod_core.auth.models import AuthSession
 from bod_core.config import settings
 from bod_core.modules import permission_available
@@ -18,15 +18,17 @@ from .catalog import (
     DEFAULT_ROLE_CONTEXTS,
     DEFAULT_ROLES,
     PERMISSIONS,
-    PERSON_PERMISSIONS,
 )
 from .models import Permission, Role, RolePermission
 from .repository import AccessError, AccessRepository
 from .schemas import (
+    AccountInvitation,
+    AuditEventRead,
     IssuedAccount,
     MeRead,
     ProfilePatch,
     ProfileSources,
+    RoleCreate,
     RoleWrite,
     UserCreate,
     UserDirectoryRead,
@@ -70,6 +72,15 @@ class AccessService:
 
     def context(self, user: User, session: AuthSession) -> AccessContext:
         roles = self.repo.role_codes(user.id)
+        if session.login_method != "password":
+            from bod_core.auth.policy import effective
+
+            policy = effective(self.repo, roles)
+            method = session.login_method
+            if not policy.allows("passkey" if method == "passkey_uv" else method) or (
+                method == "passkey_uv" and not policy.passkey_alone
+            ):
+                raise AccessError("unauthenticated", "Změnila se pravidla přihlášení.")
         active = session.active_role_code if session.active_role_code in roles else None
         permissions = {
             code
@@ -169,7 +180,13 @@ class AccessService:
         return fresh
 
     def new_session(
-        self, user: User, ip: str | None, agent: str | None, active: str | None = None
+        self,
+        user: User,
+        ip: str | None,
+        agent: str | None,
+        active: str | None = None,
+        *,
+        method: str = "password",
     ) -> tuple[str, AccessContext]:
         roles = self.repo.role_codes(user.id)
         if active not in roles:
@@ -179,6 +196,7 @@ class AccessService:
             user_id=user.id,
             token_hash=token_hash(raw_token),
             active_role_code=active,
+            login_method=method,
             ip_address=ip,
             user_agent=agent[:512] if agent else None,
             expires_at=utcnow() + timedelta(days=settings.session_idle_days),
@@ -206,7 +224,9 @@ class AccessService:
         user.updated_at = utcnow()
         self.repo.revoke_sessions(user.id)
         self.repo.audit(context, "password.changed", "users", str(user.id))
-        token, new_context = self.new_session(user, ip, agent, active)
+        token, new_context = self.new_session(
+            user, ip, agent, active, method=context.session.login_method
+        )
         self.repo.commit()
         return token, new_context
 
@@ -223,7 +243,6 @@ class AccessService:
     def update_profile(self, actor: AccessContext, payload: ProfilePatch) -> UserRead:
         actor = self.manage(actor, "profile.self.update")
         user = self.repo.user(actor.user.id, lock=True)
-        before = self.present_user(user).model_dump(mode="json")
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(user, field, value)
         user.updated_at = utcnow()
@@ -232,8 +251,6 @@ class AccessService:
             "profile.updated",
             "users",
             str(user.id),
-            before=before,
-            after=self.present_user(user).model_dump(mode="json"),
         )
         self.repo.commit()
         return self.present_user(user)
@@ -257,10 +274,58 @@ class AccessService:
                 "invalid_request", "Správa systému patří na oddělenou roli admin."
             )
 
+    def _invite(self, actor: AccessContext, user: User) -> AccountInvitation:
+        from bod_core.auth.identity import issue
+        from bod_core.domain.repository import DomainRepository
+        from bod_core.domain.service import instant
+
+        repo = DomainRepository(self.repo.db)
+        code = issue(
+            repo,
+            user,
+            "account_activation",
+            delivery_method="handoff",
+            issued_by=actor.user.id,
+        )
+        invitation_id = UUID(code.split(".", 1)[0])
+        token = repo.one("identity_tokens", id=invitation_id)
+        self.repo.audit(
+            actor,
+            "identity.invitation_handoff_read",
+            "identity_tokens",
+            str(invitation_id),
+        )
+        return AccountInvitation(
+            user=self.present_user(user),
+            activation_code=code,
+            expires_at=instant(token["expires_at"]),
+        )
+
+    def reissue_invitation(
+        self, actor: AccessContext, user_id: UUID
+    ) -> AccountInvitation:
+        actor = self.manage(actor, "users.manage")
+        user = self.repo.user(user_id, lock=True)
+        if (
+            user.is_active
+            or not user.activation_pending
+            or not user.must_change_password
+        ):
+            raise AccessError("conflict", "Účet nečeká na aktivaci.")
+        invitation = self._invite(actor, user)
+        self.repo.commit()
+        return invitation
+
     def create_users(
         self, actor: AccessContext, payloads: list[UserCreate]
-    ) -> list[IssuedAccount]:
+    ) -> list[AccountInvitation]:
         actor = self.manage(actor, "users.manage")
+        if settings.require_account_invitations:
+            raise AccessError(
+                "conflict",
+                "Vyber osobu a před vydáním pozvánky ověř náhled.",
+                reason="account_invitation_required",
+            )
         issued = []
         for payload in payloads:
             roles = set(payload.role_codes)
@@ -276,21 +341,27 @@ class AccessService:
                 ]
             username = payload.username or f"u_{secrets.token_hex(6)}"
             user = User(
-                username=username, hashed_password=hash_password(password), **fields
+                username=username,
+                hashed_password=hash_password(password),
+                is_active=False,
+                activation_pending=True,
+                **fields,
             )
             self.repo.add(user)
             self.repo.flush()
             self.repo.replace_user_roles(user.id, roles)
-            public = self.present_user(user)
+            invitation = self._invite(actor, user)
             self.repo.audit(
                 actor,
                 "user.created",
                 "users",
                 str(user.id),
-                after=public.model_dump(mode="json"),
+                after=invitation.user.model_dump(
+                    mode="json", include=set(ACCOUNT_FIELDS)
+                ),
                 operation="created",
             )
-            issued.append(IssuedAccount(user=public, temporary_password=password))
+            issued.append(invitation)
         self.repo.commit()
         return issued
 
@@ -312,7 +383,9 @@ class AccessService:
     ) -> UserRead:
         actor = self.manage(actor, "users.manage")
         user = self.repo.user(user_id, lock=True)
-        before = self.present_user(user).model_dump(mode="json")
+        before = self.present_user(user).model_dump(
+            mode="json", include=set(ACCOUNT_FIELDS)
+        )
         fields = payload.model_dump(exclude_unset=True)
         if user.activation_pending and (
             fields.get("is_active") is True
@@ -323,7 +396,9 @@ class AccessService:
                 "Nejdříve dokončete aktivaci účtu.",
                 reason="account_activation_required",
             )
-        roles = set(fields.pop("role_codes", self.repo.role_codes(user_id)))
+        previous_email = user.email
+        previous_roles = set(self.repo.role_codes(user_id))
+        roles = set(fields.pop("role_codes", previous_roles))
         self.validate_roles(roles)
         self.protect_last_admin(user, roles, fields.get("is_active", user.is_active))
         from bod_core.modules import run_hooks
@@ -341,6 +416,10 @@ class AccessService:
         for field, value in fields.items():
             setattr(user, field, value)
         user.updated_at = utcnow()
+        if user.activation_pending and (
+            previous_roles != roles or previous_email != user.email
+        ):
+            self.repo.revoke_activation(user_id)
         self.repo.replace_user_roles(user_id, roles)
         if not user.is_active:
             self.repo.revoke_sessions(user_id)
@@ -350,7 +429,9 @@ class AccessService:
             "users",
             str(user_id),
             before=before,
-            after=self.present_user(user).model_dump(mode="json"),
+            after=self.present_user(user).model_dump(
+                mode="json", include=set(ACCOUNT_FIELDS)
+            ),
         )
         self.repo.commit()
         return self.present_user(user)
@@ -379,7 +460,9 @@ class AccessService:
         self.protect_last_admin(user, set(), False)
         if user.id == actor.user.id:
             raise AccessError("conflict", "Vlastní účet nemaž v aktuálním přihlášení.")
-        before = self.present_user(user).model_dump(mode="json")
+        before = self.present_user(user).model_dump(
+            mode="json", include=set(ACCOUNT_FIELDS)
+        )
         avatar_key = (
             self.avatar_storage.key_from_url(user.id, user.avatar_url)
             if user.avatar_url is not None
@@ -391,6 +474,7 @@ class AccessService:
             run_hooks("access.before_deactivation", self.repo.db, user.id)
         self.repo.revoke_sessions(user_id)
         self.repo.replace_user_roles(user_id, set())
+        self.repo.remove_identity_tokens(user_id)
         self.repo.remove(user)
         self.repo.audit(
             actor,
@@ -404,7 +488,9 @@ class AccessService:
         self.avatar_storage.delete(avatar_key)
 
     def role_data(self, role: Role) -> dict[str, object]:
-        return {
+        from bod_core.operations.service import digest
+
+        data = {
             "code": role.code,
             "name": role.name,
             "description": role.description,
@@ -416,15 +502,33 @@ class AccessService:
             "school_role_code": self.repo.role_context(role.code),
         }
 
+        return {**data, "revision": digest(data)}
+
     def write_role(
         self,
         actor: AccessContext,
         code: str,
-        payload: RoleWrite,
+        payload: RoleWrite | RoleCreate,
         *,
         create: bool = False,
     ) -> dict[str, object]:
         actor = self.manage(actor, "roles.manage")
+        role = Role(code=code, name=payload.name) if create else self.repo.role(code)
+        before = None if create else self.role_data(role)
+        if before is not None:
+            from bod_core.operations.service import reject
+
+            if (
+                not isinstance(payload, RoleWrite)
+                or before["revision"] != payload.expected_revision
+            ):
+                reject(
+                    "stale_revision",
+                    "Role se mezitím změnila.",
+                    record_id=code,
+                    current_revision=before["revision"],
+                    expected_revision=getattr(payload, "expected_revision", None),
+                )
         permissions = set(payload.permission_codes)
         if not create:
             permissions |= {
@@ -438,8 +542,6 @@ class AccessService:
             DEFAULT_ROLE_CONTEXTS.get(code),
         }:
             raise AccessError("invalid_request", "Kontext výchozí role je neměnný.")
-        role = Role(code=code, name=payload.name) if create else self.repo.role(code)
-        before = None if create else self.role_data(role)
         role.name, role.description = payload.name, payload.description
         self.repo.add(role)
         self.repo.flush()
@@ -453,6 +555,11 @@ class AccessService:
         if code not in DEFAULT_ROLES:
             self.repo.set_role_context(code, payload.school_role_code)
         after = self.role_data(role)
+        if before is not None and any(
+            before[key] != after[key]
+            for key in ("permission_codes", "school_role_code")
+        ):
+            self.repo.revoke_role_activations(code)
         self.repo.audit(
             actor,
             "role.created" if create else "role.updated",
@@ -492,10 +599,7 @@ class AccessService:
                 self.repo.flush()
             existing = self.repo.permission_codes(code)
             for permission in defaults - existing:
-                if created or (
-                    code == "admin"
-                    and permission in (ADMIN_PERMISSIONS | PERSON_PERMISSIONS)
-                ):
+                if created or (code == "admin" and permission in ADMIN_PERMISSIONS):
                     self.repo.add(
                         RolePermission(role_code=code, permission_code=permission)
                     )
@@ -520,7 +624,7 @@ class AccessService:
             "admin.bootstrapped",
             "users",
             str(user.id),
-            after=public.model_dump(mode="json"),
+            after=public.model_dump(mode="json", include=set(ACCOUNT_FIELDS)),
             operation="created",
         )
         self.repo.commit()
@@ -563,6 +667,6 @@ class AccessService:
 
     def read_audit(
         self, actor: AccessContext, offset: int, limit: int
-    ) -> list[AuditEvent]:
-        self.require(actor, "audit.read")
+    ) -> list[AuditEventRead]:
+        self.require(self.refresh_actor(actor, domain=True), "audit.read")
         return self.repo.audit_events(offset, limit)

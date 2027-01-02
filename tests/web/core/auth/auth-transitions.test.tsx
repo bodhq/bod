@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("clears the previous account cache and navigates after login", async () => {
+it("replaces the session and leaves the destination to the login route", async () => {
   vi.mocked(login).mockResolvedValue(user);
   const { client, result } = setup();
   await act(async () => {
@@ -45,7 +45,7 @@ it("clears the previous account cache and navigates after login", async () => {
   });
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(useAuthStore.getState().user).toEqual(user);
-  expect(router.replace).toHaveBeenCalledWith("/app");
+  expect(router.replace).not.toHaveBeenCalled();
 });
 
 it("clears account state and cache after logout", async () => {

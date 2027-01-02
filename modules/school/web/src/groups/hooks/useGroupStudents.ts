@@ -1,10 +1,12 @@
 import type { Row } from "@bod/core";
 
 import { listPeopleApiV1PeopleGet } from "@bod/api-client/sdk.gen";
+import { zListPeopleApiV1PeopleGetQuery as listPeopleQuery } from "@bod/api-client/zod.gen";
 import {
   apiClient,
   apiData,
   collectPages,
+  maxPageSize,
   recordQueries,
   rowLabel,
   usePermissions,
@@ -46,7 +48,7 @@ export function useGroupStudents(
           }));
         },
         signal,
-        { pageSize: 100 },
+        { pageSize: maxPageSize(listPeopleQuery) },
       ),
   });
   const accounts = useQuery({ ...recordQueries.directory(), enabled: accountsAllowed });

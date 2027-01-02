@@ -1,0 +1,165 @@
+@layer components {
+  .timetable-lesson-content[aria-hidden="true"] {
+    pointer-events: none;
+
+    .timetable-lesson-subject {
+      display: grid;
+      width: min(75%, 10rem);
+      gap: var(--bod-space-2);
+    }
+
+    .timetable-lesson-context {
+      flex-wrap: nowrap;
+      max-width: 65%;
+      gap: var(--bod-space-1);
+    }
+
+    .timetable-lesson-context .ui-skeleton {
+      flex: 1;
+      height: 0.75em;
+    }
+  }
+
+  .timetable-grid .timetable-lesson-content[aria-hidden="true"] .timetable-lesson-subject {
+    justify-items: center;
+  }
+
+  .timetable-grid .timetable-lesson-subject strong {
+    font-size: clamp(var(--bod-type-emphasis), 21cqi, calc(var(--bod-type-emphasis) * 1.3));
+  }
+
+  .timetable-grid .timetable-lesson-subject strong:not(.timetable-lesson-code),
+  .timetable-grid .timetable-shared-subject span:first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    font-size: var(--bod-type-body);
+  }
+
+  .timetable-grid .timetable-lesson-teacher {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .timetable-grid .timetable-group-name,
+  .timetable-group-short,
+  .timetable-agenda .timetable-group-letter {
+    display: none;
+  }
+
+  @container lesson (min-width: 7rem) {
+    .timetable-grid .timetable-cell-stack:not([data-split]) .timetable-group-letter {
+      display: none;
+    }
+
+    .timetable-grid .timetable-cell-stack:not([data-split]) .timetable-group-short {
+      display: inline;
+    }
+  }
+
+  .timetable-grid .timetable-lesson-name,
+  .timetable-cell-stack[data-shared] .timetable-lesson-subject {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  .timetable-shared-subject {
+    text-align: center;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .timetable-grid .timetable-shared-subject {
+    font-size: var(--bod-type-emphasis);
+    padding: var(--bod-space-1);
+  }
+
+  .timetable-grid .timetable-shared-subject span:last-child,
+  .timetable-agenda .timetable-shared-subject span:first-child {
+    display: none;
+  }
+
+  /* u soubehu ma kazda hodina vlastni cil, mistnost je vzdy napravo */
+  .timetable-grid [data-split] .timetable-lesson-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(52%);
+    grid-template-areas: "subject room" "teacher group";
+    padding: var(--bod-space-1) clamp(var(--bod-space-2), 9cqi, var(--bod-space-3));
+    gap: 0 var(--bod-space-1);
+    text-align: start;
+  }
+
+  .timetable-grid [data-split] .timetable-lesson-subject {
+    grid-area: subject;
+  }
+
+  .timetable-grid [data-split] .timetable-lesson-subject strong {
+    font-size: var(--bod-type-body);
+  }
+
+  .timetable-grid [data-split] .timetable-lesson-context {
+    display: contents;
+  }
+
+  .timetable-grid [data-split] .timetable-lesson-teacher {
+    grid-area: teacher;
+  }
+
+  .timetable-grid [data-split] .timetable-context-room {
+    grid-area: room;
+    justify-self: end;
+  }
+
+  .timetable-grid [data-split] .timetable-context-group {
+    grid-area: group;
+    justify-self: end;
+  }
+
+  .timetable-grid [data-split] .timetable-lesson-status {
+    grid-column: 1 / -1;
+  }
+
+  .timetable-grid [data-split] .timetable-lesson-content:not(:has(.timetable-context-group)) {
+    grid-template-areas: "subject room" "teacher teacher";
+  }
+
+  .timetable-grid [data-split] .timetable-lesson-content:not(:has(.timetable-lesson-teacher)) {
+    grid-template-areas: "subject room" "group group";
+  }
+
+  .timetable-grid
+    [data-split]
+    .timetable-lesson-content:not(:has(.timetable-lesson-teacher))
+    .timetable-context-group {
+    justify-self: start;
+  }
+
+  .timetable-grid [data-shared] .timetable-cell-lessons .timetable-lesson-content {
+    grid-template-areas: "group room" "teacher teacher";
+  }
+
+  .timetable-grid [data-shared] .timetable-lesson-content:not(:has(.timetable-context-group)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "teacher" "room";
+    justify-items: center;
+
+    .timetable-context-room {
+      justify-self: center;
+    }
+  }
+
+  .timetable-grid [data-shared] .timetable-cell-lessons .timetable-context-group {
+    justify-self: start;
+    color: var(--color-text-primary);
+  }
+
+  .timetable-grid [data-split] .ui-drag-handle {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}

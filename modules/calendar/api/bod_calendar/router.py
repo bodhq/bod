@@ -36,7 +36,14 @@ from .schemas import (
     EventRead,
     PublishEvent,
 )
-from .service import editable, event_audience, validate, view
+from .service import (
+    check_source_day,
+    checked_teaching,
+    editable,
+    event_audience,
+    validate,
+    view,
+)
 
 router = domain_router("/school-calendar", "school calendar")
 
@@ -177,10 +184,17 @@ def create(
                 payload.starts_at,
                 payload.timezone,
             )
+            teaching = (
+                checked_teaching(current.repo, fresh, payload.teaching)
+                if payload.teaching
+                else None
+            )
+            check_source_day(current.repo, teaching, payload.target_group_ids)
             entity = SchoolEvent(
                 **payload.model_dump(
-                    exclude={"command_id", "target_group_ids", "publish"}
+                    exclude={"command_id", "target_group_ids", "publish", "teaching"}
                 ),
+                teaching=teaching,
                 target_group_ids=list(map(str, payload.target_group_ids)),
                 recipient_ids=sorted(map(str, recipients)),
                 organizer_id=fresh.user.id,
@@ -548,6 +562,10 @@ def change(
                         )
                     )
                     and status == entity.status
+                    and (
+                        payload.teaching is None
+                        or payload.teaching.model_dump(mode="json") == entity.teaching
+                    )
                     and payload.audience_revision is None
                     and (
                         payload.target_group_ids is None
@@ -615,8 +633,32 @@ def change(
                     )
                 entity.target_group_ids = sorted(map(str, group_ids))
                 entity.recipient_ids = sorted(map(str, recipients))
+            if payload.teaching is not None:
+                if entity.teaching and any(
+                    entity.teaching.get(key)
+                    for key in (
+                        "workplace_id",
+                        "institution_id",
+                        "escort_ids",
+                        "room_ids",
+                    )
+                ):
+                    authorize(
+                        "calendar.manage" in fresh.permissions,
+                        "Zdroje akce spravuje správce kalendáře.",
+                    )
+                entity.teaching = checked_teaching(
+                    current.repo, fresh, payload.teaching
+                )
+            if payload.teaching is not None or payload.target_group_ids is not None:
+                check_source_day(
+                    current.repo,
+                    entity.teaching,
+                    [UUID(i) for i in entity.target_group_ids],
+                )
             for key, value in payload.model_dump(
                 exclude={
+                    "teaching",
                     "command_id",
                     "expected_revision",
                     "target_group_ids",

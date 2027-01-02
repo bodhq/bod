@@ -1,65 +1,42 @@
 import { useTranslation } from "../../i18n/runtime";
-import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { DatePicker } from "../../ui/forms/DatePicker";
-import { addDays, monday } from "../school";
+import { addDays } from "../school";
+import { PeriodNavigator } from "./PeriodNavigator";
 
+// pro okamzitou zmenu dne nebo tydne v prehledu. pro formular pouzij DatePicker.
+// zkratky uvadej jen tam, kde je registruje nadrazena obrazovka.
 export function DayNavigator({
   value,
   onChange,
-  compact = false,
-  week = false,
+  selection = "day",
+  onStep,
+  shortcuts = false,
 }: {
   value: string;
   onChange: (day: string) => void;
-  compact?: boolean;
-  week?: boolean;
+  selection?: "day" | "week";
+  onStep?: (direction: -1 | 1) => void;
+  shortcuts?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ";
+  const { t } = useTranslation();
+  const daily = selection === "day";
+  const before = t(daily ? "time.previousDay" : "time.previousWeek");
+  const after = t(daily ? "time.nextDay" : "time.nextWeek");
+  const step = (direction: -1 | 1) => {
+    if (onStep) onStep(direction);
+    else onChange(addDays(value, direction * (daily ? 1 : 7)));
+  };
   return (
-    <div className="day-selector">
-      <div className="day-navigator" data-compact={compact}>
-        <DatePicker
-          required
-          selection={week ? "week" : "day"}
-          label={compact ? undefined : t(week ? "date.week" : "time.day")}
-          aria-label={t(week ? "date.week" : "time.day")}
-          fieldWidth="standard"
-          value={value}
-          onChange={onChange}
-        />
-      </div>
-      {week && (
-        <ChoiceGroup
-          variant="filter"
-          label={t("time.weekDay")}
-          value={value}
-          onChange={onChange}
-          options={Array.from({ length: 7 }, (_, index) => {
-            const day = addDays(monday(value), index);
-            return {
-              value: day,
-              content: (
-                <span className="day-choice-label">
-                  <span>
-                    {new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
-                      timeZone: "UTC",
-                      weekday: "short",
-                    })}
-                  </span>
-                  <span>{Number(day.slice(-2))}.</span>
-                </span>
-              ),
-              label: new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
-                timeZone: "UTC",
-                weekday: "short",
-                day: "numeric",
-                month: "numeric",
-              }),
-            };
-          })}
-        />
-      )}
-    </div>
+    <PeriodNavigator before={before} after={after} step={step} shortcuts={shortcuts}>
+      <DatePicker
+        selection={selection}
+        showWeekday={daily}
+        navigation
+        todayShortcut={shortcuts ? "Alt+T" : undefined}
+        required
+        value={value}
+        onChange={onChange}
+      />
+    </PeriodNavigator>
   );
 }

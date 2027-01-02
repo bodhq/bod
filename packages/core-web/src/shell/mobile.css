@@ -1,0 +1,105 @@
+@layer components {
+  @media (width < 768px) {
+    .app-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .app-shell-content {
+      container: mobile-shell / inline-size;
+    }
+
+    .app-shell > .app-sidebar {
+      display: none;
+    }
+
+    .mobile-shell-header {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      --mobile-header-inset: var(--shell-inset);
+      gap: var(--menu-inset);
+      min-height: calc(var(--bod-layout-touch) + 2 * var(--mobile-header-inset));
+      padding: max(var(--mobile-header-inset), var(--bod-safe-top))
+        max(var(--mobile-header-inset), var(--bod-safe-right)) var(--mobile-header-inset)
+        max(var(--mobile-header-inset), var(--bod-safe-left));
+      background: var(--surface-toolbar);
+    }
+
+    .mobile-shell-navigation:empty,
+    .module-topbar:has(> .responsive-navigation[data-in-header]:only-child) {
+      display: none;
+    }
+
+    .mobile-shell-navigation:not(:empty) {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .mobile-shell-navigation .responsive-navigation-toggle[data-size="default"] {
+      display: flex;
+      width: 100%;
+      font-size: var(--bod-type-small);
+      /* nazev zustava v jednom radku, cela volba je citelna v nabidce */
+      padding-block: 0;
+    }
+
+    .mobile-shell-title {
+      flex: 1;
+      padding-inline: var(--bod-space-1);
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      line-height: var(--leading-compact);
+      font-size: var(--bod-type-emphasis);
+      letter-spacing: var(--bod-tracking-heading);
+      font-weight: var(--bod-type-semibold);
+    }
+
+    .mobile-shell-header:has(.mobile-shell-navigation:not(:empty)) .mobile-shell-title {
+      display: none;
+    }
+
+    .mobile-shell-account.nav-link {
+      flex-shrink: 0;
+      justify-content: center;
+      min-width: var(--bod-layout-touch);
+      min-height: var(--bod-layout-touch);
+      padding: 0;
+    }
+  }
+
+  @container mobile-shell (width < 23rem) {
+    .mobile-shell-header {
+      --mobile-header-inset: var(--bod-space-1);
+    }
+  }
+
+  @container mobile-shell (width < 18rem) {
+    .mobile-shell-header {
+      flex-wrap: wrap;
+    }
+
+    .mobile-shell-header > :first-child {
+      margin-inline-end: auto;
+    }
+
+    .mobile-shell-navigation:not(:empty),
+    .mobile-shell-title {
+      order: 1;
+      flex: 0 0 100%;
+      padding-inline: var(--bod-space-2);
+      padding-block-end: var(--bod-space-2);
+    }
+  }
+
+  .mobile-shell-header .inbox-bell:has(> .ui-count-indicator) {
+    inset-block-start: var(--menu-inset);
+  }
+
+  .mobile-shell-header .sidebar-notifications {
+    min-width: var(--bod-layout-touch);
+    padding: 0;
+    justify-content: center;
+  }
+}

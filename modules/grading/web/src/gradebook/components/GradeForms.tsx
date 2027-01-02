@@ -1,6 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 import type { GradePeriod } from "../../teaching/hooks/useTeachingBook";
 
+import { zCreateGrade, zGradeCorrection, zWithdrawGrade } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Button,
@@ -9,8 +10,11 @@ import {
   CommandForm,
   DatePicker,
   DateRangePicker,
+  DateText,
+  DetailHeader,
   DetailSection,
   ErrorState,
+  FormGrid,
   LoadingState,
   RecordPicker,
   Select,
@@ -32,6 +36,7 @@ import {
   standardValues,
   weightValue,
 } from "../../assessments/components/GradeWeight";
+import { lastPeriodDay } from "../../assessments/period";
 import { BlockedGrade } from "../../policies/components/GradeExceptions";
 import { CoursePicker } from "../../teaching/components/CoursePicker";
 import { useTeachingContext } from "../../teaching/hooks/useTeachingContext";
@@ -123,7 +128,9 @@ export function GradeForm({
   };
   return (
     <CommandForm
+      presentation="dialog"
       title={t("newGrade")}
+      feedback="draft"
       submitLabel={t("saveDraft")}
       values={v}
       onClose={onClose}
@@ -141,7 +148,8 @@ export function GradeForm({
         !ready ||
         v.period_from > v.period_to ||
         new Set(scale).size !== scale.length ||
-        scale.length > 20 ||
+        !zCreateGrade.shape.scale.safeParse(scale).success ||
+        !scale.every((mark) => zCreateGrade.shape.value.safeParse(mark).success) ||
         v.graded_on < v.period_from ||
         v.graded_on > v.period_to
       }
@@ -221,7 +229,7 @@ export function GradeForm({
           </>
         )}
       </DetailSection>
-      <div className="ui-form-grid">
+      <FormGrid>
         {own ? (
           <Select
             label={t("student")}
@@ -274,13 +282,14 @@ export function GradeForm({
           }
           required
         />
-      </div>
+      </FormGrid>
       {!!v.student_id && ready && !studentIds.has(v.student_id) && (
         <p role="alert">{t("studentOutsideGroup")}</p>
       )}
       <GradeWeight value={v.weight} onChange={(weight) => set({ ...v, weight })} />
       {!customScale ? (
         <ChoiceGroup
+          layout="icons"
           label={t("value")}
           stretch={false}
           value={v.value}
@@ -332,7 +341,7 @@ export function GradeForm({
       </div>
       <Textarea
         label={t("comment")}
-        maxLength={10000}
+        maxLength={zCreateGrade.shape.comment.unwrap().unwrap().maxLength ?? undefined}
         value={v.comment}
         onChange={(e) => set({ ...v, comment: e.target.value })}
       />
@@ -342,6 +351,7 @@ export function GradeForm({
     </CommandForm>
   );
 }
+
 export function GradeChangeForm({
   grade,
   mode,
@@ -367,7 +377,9 @@ export function GradeChangeForm({
   const weight = weightValue(v.weight);
   return (
     <CommandForm
+      presentation="dialog"
       title={mode === "withdraw" ? t("withdraw") : t("edit")}
+      feedback={mode === "withdraw" ? "withdrawn" : "saved"}
       submitLabel={mode === "withdraw" ? t("withdraw") : t("saveCorrection")}
       submitTone={mode === "withdraw" ? "danger" : undefined}
       values={v}
@@ -394,15 +406,23 @@ export function GradeChangeForm({
             })
       }
     >
-      <ValueGroup>
-        <strong>{grade.student_name ?? t("student")}</strong>
-        <ValueText>{grade.assessment_title ?? grade.subject_name ?? t("subject")}</ValueText>
-        <ValueText>{t("gradeValue", { value: grade.value })}</ValueText>
-      </ValueGroup>
+      <DetailHeader
+        title={grade.student_name ?? t("student")}
+        metadata={
+          <>
+            <ValueText kind="subject">
+              {grade.assessment_title ?? grade.subject_name ?? t("subject")}
+            </ValueText>
+            <ValueText>{t("gradeValue", { value: grade.value })}</ValueText>
+            <DateText value={grade.graded_on} />
+          </>
+        }
+      />
       {mode === "correct" && (
         <>
           {isStandardScale(grade.scale) ? (
             <ChoiceGroup
+              layout="icons"
               label={t("singleMark")}
               showLabel
               value={v.value}
@@ -423,14 +443,14 @@ export function GradeChangeForm({
               ))}
             </Select>
           )}
-          <div className="ui-form-grid">
+          <FormGrid>
             <DatePicker
               label={t("gradedOn")}
               value={v.graded_on}
               disabled={linked}
               onChange={(graded_on) => set({ ...v, graded_on })}
               min={grade.period_from}
-              max={addDays(grade.period_to, -1)}
+              max={lastPeriodDay(grade)}
               error={
                 v.graded_on && (v.graded_on < grade.period_from || v.graded_on >= grade.period_to)
                   ? t("dateOutsidePeriod")
@@ -443,7 +463,7 @@ export function GradeChangeForm({
               disabled={linked}
               onChange={(weight) => set({ ...v, weight })}
             />
-          </div>
+          </FormGrid>
           {linked && <p>{t("fixedWeight")}</p>}
           {!linked && weight && Number(weight) !== Number(grade.weight) && (
             <ValueText tone="warning" role="status">
@@ -465,7 +485,7 @@ export function GradeChangeForm({
           )}
           <Textarea
             label={t("comment")}
-            maxLength={10000}
+            maxLength={zGradeCorrection.shape.comment.unwrap().unwrap().maxLength ?? undefined}
             value={v.comment}
             onChange={(e) => set({ ...v, comment: e.target.value })}
           />
@@ -476,7 +496,10 @@ export function GradeChangeForm({
         value={v.reason}
         onChange={(e) => set({ ...v, reason: e.target.value })}
         required
-        maxLength={10000}
+        maxLength={
+          (mode === "withdraw" ? zWithdrawGrade : zGradeCorrection).shape.reason.maxLength ??
+          undefined
+        }
       />
     </CommandForm>
   );

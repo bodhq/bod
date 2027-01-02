@@ -8,16 +8,20 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
+  NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProgressMeter,
   RecordRow,
+  Stack,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
 import { ArrowRight } from "lucide-react";
+
 export function AssignmentProgressView({
   queue,
   onOpen,
@@ -40,9 +44,18 @@ export function AssignmentProgressView({
       </Panel>
     );
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("workflow.summary", { submitted, expected: total })}
+    <Panel stack>
+      <PanelHeader title={t("workflow.summary", { submitted, expected: total })} />
+      {total > 0 && (
+        <div className="assignment-summary">
+          <strong>
+            {new Intl.NumberFormat(undefined, { style: "percent" }).format(submitted / total)}
+          </strong>
+          <ProgressMeter label={t("workflow.progress")} value={submitted} max={total} />
+          {queue.pending > 0 && <span>{t("board.pendingReview", { count: queue.pending })}</span>}
+        </div>
+      )}
+      <PanelToolbar
         actions={
           next && (
             <Button onClick={() => onOpen(next)}>
@@ -51,9 +64,17 @@ export function AssignmentProgressView({
             </Button>
           )
         }
-      />
-      <ProgressMeter label={t("workflow.progress")} value={submitted} max={total} />
-      <div className="assignment-students">
+      >
+        <Input
+          type="search"
+          fieldWidth="standard"
+          aria-label={t("workflow.findStudent")}
+          placeholder={t("workflow.findStudent")}
+          value={queue.search}
+          onChange={(event) =>
+            queue.setSearch(event.target.value, { progressPage: "" }, { replace: true })
+          }
+        />
         <ChoiceGroup
           variant="filter"
           stretch={false}
@@ -68,32 +89,24 @@ export function AssignmentProgressView({
             }),
           }))}
         />
-        <Input
-          type="search"
-          aria-label={t("workflow.findStudent")}
-          placeholder={t("workflow.findStudent")}
-          value={queue.search}
-          onChange={(event) =>
-            queue.setSearch(event.target.value, { progressPage: "" }, { replace: true })
-          }
-        />
-      </div>
+      </PanelToolbar>
+
       {!students.length ? (
         <EmptyState
           title={t("workflow.noStudents")}
           action={
             (state !== "all" || queue.search) && (
-              <Button
-                variant="secondary"
+              <NavigationButton
+                size="default"
                 onClick={() => queue.setState("all", { progressPage: "", progressSearch: "" })}
               >
                 {t("workflow.state.all")}
-              </Button>
+              </NavigationButton>
             )
           }
         />
       ) : (
-        <div className="ui-stack">
+        <Stack>
           {queue.states.slice(1).map((group) => {
             const entries = students.filter((row) => row.state === group);
             if (!entries.length) return null;
@@ -133,14 +146,13 @@ export function AssignmentProgressView({
               </section>
             );
           })}
-        </div>
+        </Stack>
       )}
-      <Pagination
+      <MoreRows
         offset={queue.offset}
         pageSize={queue.pageSize}
-        count={students.length}
         total={queue.matched}
-        onChange={(value) => queue.setPage(String(value / queue.pageSize))}
+        onChange={(value) => queue.setPage(String(value / queue.pageSize), {}, { replace: true })}
       />
     </Panel>
   );

@@ -1,4 +1,4 @@
-"""Install and maintain bod school deployments."""
+"""instalace a udrzba skolniho systemu bod."""
 
 from pathlib import Path
 

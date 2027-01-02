@@ -6,10 +6,15 @@ from bod_core.access.service import AccessContext
 from bod_core.domain.service import DomainService, conflict, overlaps, require
 from bod_core.modules import run_hooks
 from bod_core.users.models import utcnow
+from sqlmodel import SQLModel
 
 from .checks import block_occurrence_issues
 from .cycles import cycle_type, mondays
-from .models import TeachingPlanCalendarWeeks, TimetableVersions
+from .models import (
+    TeachingPlanCalendarDays,
+    TeachingPlanCalendarWeeks,
+    TimetableVersions,
+)
 from .repository import filtered_page, resolved_lessons
 from .room_selection import room_equipment_matches, room_type_matches
 from .validation import validate_collisions
@@ -26,25 +31,19 @@ class TimetableService(DomainService):
         from .repository import PlanningSnapshot
 
         if isinstance(self.repo, PlanningSnapshot):
-            user = self.repo.one("people", id=user_id)
-            scopes = {
-                r["role_code"]: r["school_role_code"]
-                for r in self.repo.rows("role_school_scopes")
-            }
-            scopes.update({code: code for code in ("student", "parent", "teacher")})
-            require(user["is_active"], "Účet musí být aktivní.")
             require(
-                any(
-                    scopes.get(r["role_code"]) == role
-                    for r in self.repo.rows(
-                        "user_roles", user_id=user.get("account_id")
-                    )
-                )
-                or any(
-                    r["role"] == role
-                    for r in self.repo.rows("school_person_roles", person_id=user_id)
+                bool(
+                    self.repo.rows("school_person_roles", person_id=user_id, role=role)
                 ),
-                f"Účet musí mít roli {role}.",
+                f"Osoba musí být evidována jako {role}.",
+                reason="person_role_missing",
+                context={"person_id": str(user_id), "role": role},
+            )
+            person = self.repo.one("people", id=user_id)
+            require(
+                person["is_active"],
+                "Evidenční osoba není aktivní.",
+                reason="person_inactive",
             )
             return
         super().user_role(user_id, role)
@@ -454,37 +453,13 @@ class TimetableService(DomainService):
         if data.get("replacement_room_id"):
             room = self.repo.one("rooms", id=data["replacement_room_id"])
             require(room["is_active"], "Náhradní místnost není aktivní.")
-        if data["change_type"] == "cancelled":
-            require(
-                not any(
-                    data.get(k)
-                    for k in (
-                        "replacement_teacher_id",
-                        "room_changed",
-                        "replacement_room_id",
-                        "replacement_date",
-                        "replacement_time_slot_id",
-                    )
-                ),
-                "Zrušená hodina nesmí mít náhrady.",
-            )
-        else:
-            require(
-                any(
-                    data.get(k)
-                    for k in (
-                        "replacement_teacher_id",
-                        "room_changed",
-                        "replacement_date",
-                        "replacement_time_slot_id",
-                    )
-                ),
-                "Změna je prázdná.",
-            )
-        require(
-            data.get("room_changed") or data.get("replacement_room_id") is None,
-            "Náhradní místnost vyžaduje room_changed.",
-        )
+        validate_replacements(data)
+
+    def touch(self, entity: SQLModel, actor: AccessContext) -> None:
+        super().touch(entity, actor)
+        if isinstance(entity, TeachingPlanCalendarDays):
+            # Even restoring the same text later is a new manual decision.
+            entity.calendar_batch_id = None
 
     def validate_delete(self, old: dict[str, Any], actor: AccessContext) -> None:
         self.frozen(old)
@@ -688,3 +663,24 @@ class TimetableService(DomainService):
             return entity
 
         return self.transaction(actor, "timetable.publish", action)
+
+
+def validate_replacements(data: dict[str, Any]) -> None:
+    replacements = any(
+        data.get(key)
+        for key in (
+            "replacement_teacher_id",
+            "room_changed",
+            "replacement_room_id",
+            "replacement_date",
+            "replacement_time_slot_id",
+        )
+    )
+    if data["change_type"] == "cancelled":
+        require(not replacements, "Zrušená hodina nesmí mít náhrady.")
+    else:
+        require(replacements, "Změna je prázdná.")
+    require(
+        data.get("room_changed") or data.get("replacement_room_id") is None,
+        "Náhradní místnost vyžaduje room_changed.",
+    )

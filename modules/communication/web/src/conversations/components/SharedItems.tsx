@@ -1,15 +1,19 @@
 import type { ChannelWork, SharedItem } from "@bod/api-client";
 
 import {
-  Button,
-  ChoiceGroup,
   DateText,
   EmptyState,
   ErrorState,
   Input,
-  Link,
   LoadingState,
+  LoadMore,
+  NavigationLink,
+  observeScrollEdges,
+  Select,
   SelectionButton,
+  SelectionList,
+  Stack,
+  Tooltip,
   useAuthUser,
   useExtension,
   useTranslation,
@@ -18,6 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, File, Image, Link2, NotebookTabs } from "lucide-react";
 import { useState } from "react";
 
+import { sharedQueryLimit } from "../../messages/limits";
 import { channelWork, useSharedItems } from "../../messages/queries";
 
 export function SharedItems({
@@ -36,36 +41,37 @@ export function SharedItems({
   const rows = items.data?.pages.flatMap((page) => page.items) ?? [];
   const icons = { image: Image, file: File, reference: NotebookTabs, link: Link2 };
   return (
-    <div className="communication-directory-body">
-      <Input
-        type="search"
-        maxLength={200}
-        aria-label={t("shared.search")}
-        placeholder={t("shared.search")}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <ChoiceGroup<SharedItem["kind"] | "">
-        variant="filter"
-        label={t("chat.sharedFiles")}
-        value={kind}
-        onChange={choose}
-        options={[
-          { value: "", label: t("chat.all") },
-          ...(["image", "file", "link", "reference"] as const).map((value) => ({
-            value,
-            label: t(`shared.${value}` as const),
-          })),
-        ]}
-      />
-      {items.isError ? (
+    <div ref={observeScrollEdges} className="communication-directory-body">
+      <div className="ui-pane-filters">
+        <Input
+          type="search"
+          maxLength={sharedQueryLimit}
+          aria-label={t("shared.search")}
+          placeholder={t("shared.search")}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Select
+          aria-label={t("chat.sharedFiles")}
+          value={kind}
+          onValueChange={(value) => choose(value as SharedItem["kind"] | "")}
+        >
+          <option value="">{t("chat.all")}</option>
+          {(["image", "file", "link", "reference"] as const).map((value) => (
+            <option key={value} value={value}>
+              {t(`shared.${value}` as const)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {items.isError && !items.isFetchNextPageError ? (
         <ErrorState error={items.error} onRetry={items.refetch} />
       ) : items.isPending ? (
-        <LoadingState />
+        <LoadingState layout="list" />
       ) : !rows.length ? (
         <EmptyState title={t("shared.empty")} />
       ) : (
-        <ul className="ui-plain-list ui-selection-list">
+        <SelectionList>
           {rows.map((item) => {
             const Icon = icons[item.kind];
             const label =
@@ -83,7 +89,9 @@ export function SharedItems({
                   <Icon size={17} />
                   <span className="communication-conversation-copy">
                     <span className="communication-conversation-heading">
-                      <strong title={label}>{label}</strong>
+                      <Tooltip label={label}>
+                        <strong>{label}</strong>
+                      </Tooltip>
                     </span>
                     <DateText value={item.created_at} includeTime />
                   </span>
@@ -92,17 +100,15 @@ export function SharedItems({
               </li>
             );
           })}
-        </ul>
+        </SelectionList>
       )}
-      {items.hasNextPage && (
-        <Button
-          variant="secondary"
-          isLoading={items.isFetchingNextPage}
-          onClick={() => void items.fetchNextPage()}
-        >
-          {t("notice.more")}
-        </Button>
-      )}
+      <LoadMore
+        loaded={items.data?.pages.length ?? 0}
+        hasMore={items.hasNextPage}
+        failed={items.isFetchNextPageError}
+        pending={items.isFetching}
+        onLoad={() => void items.fetchNextPage({ cancelRefetch: false })}
+      />
     </div>
   );
 }
@@ -111,9 +117,9 @@ export function ChannelTasks({ id }: { id: string }) {
   const { t } = useTranslation("communication");
   const work = useQuery(channelWork(id));
   return (
-    <div className="communication-directory-body">
+    <div ref={observeScrollEdges} className="communication-directory-body">
       {work.isPending ? (
-        <LoadingState />
+        <LoadingState layout="list" />
       ) : work.isError ? (
         <ErrorState error={work.error} onRetry={work.refetch} />
       ) : !work.data.length ? (
@@ -130,23 +136,22 @@ export function ChannelTasks({ id }: { id: string }) {
     </div>
   );
 }
+
 function WorkLink({ item }: { item: ChannelWork }) {
   const { t } = useTranslation("communication");
   const user = useAuthUser();
-  const resolve = useExtension<(id: string, role?: string | null) => string>(
-    `records.link.${item.source_type}`,
-  );
+  const resolve = useExtension(`records.link.${item.source_type}`);
   const target = resolve?.(item.source_id, user?.active_context ?? user?.active_role);
   const href =
     item.live_session_id && target?.startsWith("/app/assignments")
       ? `/app/assignments?assignmentArea=live&liveSession=${encodeURIComponent(item.live_session_id)}`
       : target;
   return (
-    <div className="ui-stack">
+    <Stack>
       <strong>{item.display_title}</strong>
       {item.context?.due_at && <DateText value={item.context.due_at} includeTime />}
       {href?.startsWith("/app/") && (
-        <Link className="ui-link" href={href}>
+        <NavigationLink href={href}>
           {t(
             item.action === "join"
               ? "shared.join"
@@ -154,8 +159,8 @@ function WorkLink({ item }: { item: ChannelWork }) {
                 ? "shared.continue"
                 : "shared.open",
           )}
-        </Link>
+        </NavigationLink>
       )}
-    </div>
+    </Stack>
   );
 }

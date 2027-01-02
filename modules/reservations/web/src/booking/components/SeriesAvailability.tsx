@@ -1,11 +1,12 @@
 import type { SeriesPreviewEntry } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
+  Button,
   Checkbox,
   dateLabel,
   EmptyState,
-  NavigationButton,
-  Pagination,
+  MoreRows,
   ProgressMeter,
   RecordRow,
   useTranslation,
@@ -16,6 +17,7 @@ import { useState } from "react";
 import { reservationReasonKeys } from "../model";
 
 const size = 6;
+
 export function SeriesAvailability({
   entries,
   checking,
@@ -40,7 +42,7 @@ export function SeriesAvailability({
   const issues = included.filter((row) => row.status !== "available" || !row.verified);
   const shown = issuesOnly && issues.length ? issues : entries;
   const start = offset < shown.length ? offset : 0;
-  const page = shown.slice(start, start + size);
+  const page = shown.slice(0, start + size);
   const count = included.length - issues.length;
   const summary = t("booking.seriesReady", { count, total: included.length });
   return (
@@ -91,22 +93,23 @@ export function SeriesAvailability({
                 }
                 actions={
                   ready && from && to && row.local_date !== entries[0]?.local_date ? (
-                    <NavigationButton
+                    <Button
+                      variant="secondary"
                       aria-label={t("booking.seriesDate", { date: dateLabel(row.local_date) })}
-                      size="default"
                       disabled={checking}
                       onClick={() => choose(from, to)}
                     >
                       {t("booking.seriesUse")}
-                    </NavigationButton>
+                    </Button>
                   ) : null
                 }
               >
-                <ValueText
+                <Badge
+                  kind="status"
                   tone={ready ? "success" : row.status === "excluded" ? undefined : "warning"}
                 >
                   {t(`booking.series.${row.status}`)}
-                </ValueText>
+                </Badge>
                 {!room && row.available_quantity !== null && (
                   <small>{t("booking.seriesQuantity", { count: row.available_quantity })}</small>
                 )}
@@ -128,13 +131,7 @@ export function SeriesAvailability({
         </ul>
       )}
       {shown.length > size && (
-        <Pagination
-          offset={start}
-          total={shown.length}
-          count={page.length}
-          pageSize={size}
-          onChange={setOffset}
-        />
+        <MoreRows offset={start} total={shown.length} pageSize={size} onChange={setOffset} />
       )}
     </div>
   );

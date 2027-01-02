@@ -2,47 +2,50 @@ import type { AssignmentRead } from "@bod/api-client";
 
 import {
   AsyncList,
+  Badge,
   Button,
   ContentColumns,
   DateText,
   DetailSection,
   EmptyState,
   ErrorState,
-  Pagination,
+  FormNavigation,
+  LoadMore,
   Panel,
   PanelHeader,
   queryContent,
   RecordAttachments,
   RecordRow,
   RecordShareButton,
+  Stack,
   TextContent,
+  useActionFeedback,
   useAuthUser,
   useFormNavigation,
   usePermissions,
   useQueryValue,
   useReferenceNames,
   useTranslation,
+  ValueGroup,
+  ValueText,
   ViewSwitcher,
 } from "@bod/core";
 import { ClipboardCheck, FileText, History, Users } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import { AssignmentConnections } from "../../connections/components/AssignmentConnections";
-import { StudentWork } from "../../submissions/components/StudentWork";
+import { ClosedDraft, StudentWork } from "../../submissions/components/StudentWork";
 import { SubmissionRoute } from "../../submissions/components/SubmissionRoute";
+import { AssignmentDialog } from "../../workspace/views/AssignmentDialog";
 import { AssignmentEditor, AssignmentStateForm } from "../components/AssignmentEditor";
 import { AssignmentProgressView } from "../components/AssignmentProgress";
 import { AssignmentVersions } from "../components/AssignmentVersions";
 import { WorkGroups } from "../components/WorkGroups";
 import { useAssignmentActions, useSubmissions } from "../hooks/useAssignments";
 import { useReviewQueue } from "../hooks/useReviewQueue";
-export function AssignmentDetail({
-  assignment,
-  onClose,
-}: {
-  assignment: AssignmentRead;
-  onClose: () => void;
-}) {
+
+export function AssignmentDetail({ assignment }: { assignment: AssignmentRead }) {
+  const notify = useActionFeedback();
   const { t } = useTranslation("assignments");
   const can = usePermissions();
   const user = useAuthUser();
@@ -80,7 +83,6 @@ export function AssignmentDetail({
   const visibleWork =
     !editable &&
     instructions &&
-    !selected &&
     !editing &&
     assignment.status !== "draft" &&
     can("assignments.read");
@@ -91,8 +93,10 @@ export function AssignmentDetail({
     assignment.group_name ?? names.teaching_groups?.[assignment.group_id] ?? t("unknownGroup");
   const subject =
     assignment.subject_name ?? names.subjects?.[assignment.subject_id] ?? t("unknownSubject");
-  if (editing && editable)
-    return editing === "edit" ? (
+  const editor =
+    editing &&
+    editable &&
+    (editing === "edit" ? (
       <AssignmentEditor assignment={assignment} onClose={() => setEditing(null)} />
     ) : (
       <AssignmentStateForm
@@ -100,48 +104,61 @@ export function AssignmentDetail({
         decision={editing}
         onClose={() => setEditing(null)}
       />
-    );
-  if (selected)
-    return (
-      <SubmissionRoute
-        assignment={assignment}
-        submissionId={selected}
-        names={names.users ?? {}}
-        editable={editable}
-        review={
-          reviewing
-            ? {
-                next: queue.next
-                  ? () => {
-                      if (queue.next) openSubmission(queue.next);
-                    }
-                  : undefined,
-                count: queue.pending,
-                recipient: queue.current,
-              }
-            : undefined
-        }
-        canReturn={editable && assignment.status === "published"}
-        onClose={() => setSelected("", { attempt: "" })}
-      />
-    );
+    ));
+  const closeSubmission = () => setSelected("", { attempt: "" });
+  // I při přímém odkazu se musí nejdřív otevřít nadřazený dialog zadání.
+  const [ready, setReady] = useState(!selected);
+  useLayoutEffect(() => setReady(true), []);
   const solving = instructions && eligible && submit;
+  const closedDraft =
+    instructions &&
+    assignment.own_workflow_state === "draft" &&
+    assignment.can_submit === false &&
+    can("assignments.submit");
   return (
-    <div className="ui-stack">
-      <ContentColumns layout="paired">
-        <div className="ui-stack">
-          <Panel className="ui-stack">
-            <PanelHeader
-              title={assignment.title}
-              description={[subject, group, !editable && assignment.author_name]
-                .filter(Boolean)
-                .join(", ")}
-              actions={
-                <Button variant="secondary" onClick={() => navigate(onClose)}>
-                  {t("back")}
-                </Button>
+    <Stack>
+      {editor}
+      {ready && selected && (
+        <FormNavigation>
+          <AssignmentDialog
+            title={assignment.title}
+            contentKey={selected}
+            onClose={closeSubmission}
+          >
+            <SubmissionRoute
+              assignment={assignment}
+              submissionId={selected}
+              names={names.users ?? {}}
+              editable={editable}
+              review={
+                reviewing
+                  ? {
+                      next: queue.next
+                        ? () => {
+                            if (queue.next) openSubmission(queue.next);
+                          }
+                        : undefined,
+                      count: queue.pending,
+                      recipient: queue.current,
+                    }
+                  : undefined
               }
+              canReturn={editable && assignment.status === "published"}
+              onClose={closeSubmission}
             />
+          </AssignmentDialog>
+        </FormNavigation>
+      )}
+      <ContentColumns layout="paired">
+        <Stack>
+          <Panel stack>
+            <ValueGroup>
+              {subject && <ValueText kind="subject">{subject}</ValueText>}
+              {group && <ValueText kind="group">{group}</ValueText>}
+              {!editable && assignment.author_name && (
+                <ValueText kind="person">{assignment.author_name}</ValueText>
+              )}
+            </ValueGroup>
             {tabs.length > 1 && (
               <ViewSwitcher
                 label={assignment.title}
@@ -159,12 +176,14 @@ export function AssignmentDetail({
                     {t("due")} <DateText value={assignment.due_at} includeTime />
                   </strong>
                   {student && assignment.own_workflow_state ? (
-                    <span>{t(`board.state.${assignment.own_workflow_state}`)}</span>
+                    <Badge kind="status">{t(`board.state.${assignment.own_workflow_state}`)}</Badge>
                   ) : (
-                    <span>{t(assignment.status)}</span>
+                    <Badge kind="status">{t(assignment.status)}</Badge>
                   )}
                 </div>
-                <TextContent>{assignment.instructions}</TextContent>
+                <div className="assignment-reading">
+                  <TextContent>{assignment.instructions}</TextContent>
+                </div>
                 {own?.feedback && (
                   <DetailSection
                     title={t(
@@ -173,7 +192,9 @@ export function AssignmentDetail({
                         : "attempts.latestFeedback",
                     )}
                   >
-                    <TextContent>{own.feedback}</TextContent>
+                    <div className="assignment-reading">
+                      <TextContent>{own.feedback}</TextContent>
+                    </div>
                   </DetailSection>
                 )}
                 {student && late && !assignment.allow_late && <p>{t("pastDue")}</p>}
@@ -220,6 +241,7 @@ export function AssignmentDetail({
                       onClick={() =>
                         actions
                           .publish(assignment.id, { expected_revision: assignment.revision })
+                          .then(() => notify("published"))
                           .catch(() => {})
                       }
                     >
@@ -236,7 +258,7 @@ export function AssignmentDetail({
             )}
           </Panel>
           {instructions && <AssignmentConnections assignment={assignment} editable={editable} />}
-        </div>
+        </Stack>
         {solving ? (
           <StudentWork
             previous={student && own?.workflow_status === "returned" ? own.text : undefined}
@@ -245,6 +267,8 @@ export function AssignmentDetail({
               setSubmit(false);
             }}
           />
+        ) : closedDraft ? (
+          <ClosedDraft assignmentId={assignment.id} />
         ) : null}
       </ContentColumns>
       {reviewing && <AssignmentProgressView queue={queue} onOpen={openSubmission} />}
@@ -276,29 +300,30 @@ export function AssignmentDetail({
                   }
                   open={{
                     label: t("open"),
-                    onClick: () => navigate(() => openSubmission(item.data.id)),
+                    onClick: () => openSubmission(item.data.id),
                   }}
                 >
                   <DateText value={item.data.submitted_at} includeTime />
                   {item.data.late && <p>{t("late")}</p>}
-                  {!student && <TextContent>{item.data.text}</TextContent>}
+                  {!student && (
+                    <div className="assignment-reading">
+                      <TextContent>{item.data.text}</TextContent>
+                    </div>
+                  )}
                   {!student && item.data.feedback && (
                     <DetailSection title={t("feedback")}>
-                      <TextContent>{item.data.feedback}</TextContent>
+                      <div className="assignment-reading">
+                        <TextContent>{item.data.feedback}</TextContent>
+                      </div>
                     </DetailSection>
                   )}
                 </RecordRow>
               )
             }
           </AsyncList>
-          <Pagination
-            offset={submissions.offset}
-            count={submissions.data?.length ?? 0}
-            pending={submissions.isFetching}
-            onChange={submissions.setOffset}
-          />
+          <LoadMore {...submissions.continuation} />
         </Panel>
       )}
-    </div>
+    </Stack>
   );
 }

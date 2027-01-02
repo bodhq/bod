@@ -1,29 +1,41 @@
+import type { ScheduleBellSchedule } from "../../schedule/api";
+
 import {
   isSchoolDate,
+  LoadingState,
   ModuleLayout,
   monday,
-  ResourceLoading,
+  NavigationButton,
   Skeleton,
   today,
+  useAuthUser,
   useQueryValue,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
+import { schoolRole } from "@bod/school";
+import { useQueryClient } from "@tanstack/react-query";
+import { Printer } from "lucide-react";
 
 import { TimetableGrid } from "../../grid/components/TimetableGrid";
 import { TimetableLesson } from "../../grid/components/TimetableLesson";
-import { loadingPeriods, scheduleDays } from "../../grid/schedule-periods";
+import { pendingPeriods, scheduleDays } from "../../grid/schedule-periods";
+import { bellKey } from "../../schedule/bell-key";
+import { ScheduleBar } from "../../schedule/components/ScheduleBar";
+import { WeekChanges } from "../../schedule/components/WeekChanges";
 import "../../schedule/workspace.css";
 import { useTimetableNavigation } from "../hooks/useTimetableNavigation";
-import { resources } from "../resources";
+import "../visuals.css";
+import { PlannerLoadingView } from "./PlannerLoadingView";
 
 export function TimetableLoadingView() {
   const { t, i18n } = useTranslation("timetable");
   const [selected] = useQueryValue("den");
-  const [view] = useQueryValue("scheduleView");
+  const [view, setView] = useQueryValue("scheduleView");
   const [variant] = useQueryValue("scheduleVariant");
-  const [step] = useQueryValue("step");
   const navigation = useTimetableNavigation();
+  const cache = useQueryClient();
+  const parent = schoolRole(useAuthUser()) === "parent";
   const { selected: mode, manage, can } = navigation;
   const tabs = manage ? (
     <ViewSwitcher
@@ -36,51 +48,52 @@ export function TimetableLoadingView() {
   const day = isSchoolDate(selected) ? selected : today();
   const start = monday(day);
   if (mode !== "schedule") {
-    const resource = resources.find(
-      (item) =>
-        item.id ===
-        (mode === "changes"
-          ? "lesson_occurrences"
-          : step === "versions"
-            ? "timetable_versions"
-            : "teaching_plans"),
-    );
     return (
       <ModuleLayout title={t("navigation.title")} navigation={tabs} variant="wide">
-        {resource && <ResourceLoading resource={resource} />}
+        {mode === "manage" && can("timetable.edit") ? (
+          <PlannerLoadingView />
+        ) : (
+          <LoadingState layout="list" />
+        )}
       </ModuleLayout>
     );
   }
   return (
     <ModuleLayout variant="workspace" title={t("navigation.title")} navigation={tabs}>
-      <div className="timetable-workspace">
+      <div className="timetable-workspace ui-safe-inline">
         <TimetableGrid
           workspace
           view={view === "day" ? "day" : "week"}
+          onViewChange={setView}
           label={t("schedule.label")}
           pending
           selectedDay={day}
-          days={scheduleDays(
-            start,
-            i18n.resolvedLanguage ?? "cs",
-            [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()),
-            variant === "regular",
-          )}
-          periods={loadingPeriods}
-          controls={() => (
-            <div className="schedule-tools">
-              <div className="schedule-period">
-                <Skeleton variant="control" className="col-span-full w-full" />
-              </div>
-              {(can("timetable.edit") || can("timetable.substitute")) && (
+          days={scheduleDays(start, i18n.resolvedLanguage ?? "cs", variant === "regular")}
+          weekdaysOnly
+          periods={
+            parent || !can("timetable.read") || variant === "regular"
+              ? []
+              : pendingPeriods(cache.getQueryData<ScheduleBellSchedule[]>(bellKey(start)))
+          }
+          controls={(daily, mode) => (
+            <ScheduleBar
+              date={day}
+              daily={daily}
+              regular={variant === "regular"}
+              mode={mode}
+              changes={<WeekChanges />}
+              printAction={
+                <NavigationButton disabled aria-label={t("permanent.open")}>
+                  <Printer size={18} />
+                </NavigationButton>
+              }
+            >
+              {(parent || can("timetable.edit") || can("timetable.substitute")) && (
                 <div className="schedule-picker">
                   <Skeleton variant="control" className="w-full" />
                 </div>
               )}
-              <div className="schedule-modes">
-                <Skeleton variant="control" />
-              </div>
-            </div>
+            </ScheduleBar>
           )}
           renderCell={() => <TimetableLesson title="" pending />}
         />

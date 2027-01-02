@@ -2,13 +2,14 @@ import type { GradeRead } from "@bod/api-client";
 import type { AttemptGradingProps } from "@bod/assignments";
 
 import {
-  Button,
+  BackButton,
   ErrorState,
   LoadingState,
   Panel,
-  PanelHeader,
   toast,
   today,
+  useFormState,
+  usePermissions,
   useReferenceNames,
   useTranslation,
 } from "@bod/core";
@@ -33,14 +34,28 @@ export function AttemptGradeEntry({
   const [day] = useState(today);
   const { studentId, groupId, subjectId, assignmentTitle, attemptId } = context;
   const teaching = useTeachingContext(day);
+  const can = usePermissions();
+  const needsTeaching = teaching.teacher && !can("grading.manage");
   const users = useReferenceNames(["users"]);
   const course = teaching.choices.data?.find(
     (row) => row.group_id === groupId && row.subject_id === subjectId,
   );
+  const student = course?.students.find((row) => row.id === studentId);
   const name =
-    course?.students.find((student) => student.id === studentId)?.name ??
-    users.users?.[studentId] ??
-    grades[0]?.student_name;
+    student?.name ??
+    (needsTeaching
+      ? undefined
+      : (grades.find(
+          (row) =>
+            row.student_id === studentId &&
+            row.group_id === groupId &&
+            row.subject_id === subjectId,
+        )?.student_name ?? users.users?.[studentId]));
+  const missing = !teaching.teacher
+    ? "unknownPerson"
+    : !course
+      ? "attemptLinks.missingCourse"
+      : "attemptLinks.missingStudent";
   const send = useAttemptLinkActions();
   const link = useMutation({
     mutationFn: (grade: GradeRead) => send(grade, attemptId),
@@ -49,9 +64,10 @@ export function AttemptGradeEntry({
       onClose();
     },
   });
+  useFormState(attemptId, false, link.isPending);
   return (
     <Panel>
-      <PanelHeader title={t("newGrade")} description={assignmentTitle} />
+      <p>{assignmentTitle}</p>
       {link.isPending || link.isSuccess ? (
         <p role="status">{t("attemptLinks.pending")}</p>
       ) : link.isError ? (
@@ -59,20 +75,20 @@ export function AttemptGradeEntry({
           <p>{t("attemptLinks.partial")}</p>
           <ErrorState error={link.error} onRetry={() => link.mutate(link.variables)} />
           <div className="page-actions">
-            <Button variant="secondary" onClick={onClose}>
-              {t("attemptLinks.backToAttempt")}
-            </Button>
+            <BackButton onClick={onClose} label={t("attemptLinks.backToAttempt")} />
           </div>
         </>
-      ) : !name && teaching.choices.isLoading ? (
+      ) : !name && teaching.choices.isFetching ? (
         <LoadingState />
       ) : !name ? (
         <>
-          <p>{t("unknownPerson")}</p>
+          {teaching.choices.error ? (
+            <ErrorState error={teaching.choices.error} onRetry={() => teaching.choices.refetch()} />
+          ) : (
+            <p>{t(missing)}</p>
+          )}
           <div className="page-actions">
-            <Button variant="secondary" onClick={onClose}>
-              {t("attemptLinks.backToAttempt")}
-            </Button>
+            <BackButton onClick={onClose} label={t("attemptLinks.backToAttempt")} />
           </div>
         </>
       ) : (

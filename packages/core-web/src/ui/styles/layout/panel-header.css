@@ -1,0 +1,272 @@
+@layer components {
+  .ui-eyebrow {
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+    font-weight: var(--bod-type-semibold);
+    letter-spacing: var(--tracking-group-label);
+    text-transform: uppercase;
+  }
+
+  .ui-panel-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--group-gap);
+    min-width: 0;
+  }
+
+  .ui-panel-toolbar[data-compact] {
+    gap: var(--related-gap);
+  }
+
+  /* jen skupina textovych akci muze roztahnout posledni radek */
+  .ui-panel-toolbar:has(> :nth-child(2)):not(
+    :has(> :not(:is(.ui-button, .ui-navigation-button)[data-size="default"]))
+  ) {
+    container: panel-actions / inline-size;
+  }
+
+  @container panel-actions (width < 28rem) {
+    .ui-panel-toolbar > :is(.ui-button, .ui-navigation-button)[data-size="default"] {
+      flex: 1 1 max-content;
+    }
+  }
+
+  .ui-panel-toolbar > .ui-form-grid {
+    flex: 1 1 24rem;
+  }
+
+  .ui-panel-toolbar:has(> .ui-field[data-width="short"]):has(
+    > .ui-field[data-width="standard"] input[type="search"]
+  ) {
+    align-items: end;
+
+    & > .ui-field[data-width="short"] {
+      flex: 1 1 12rem;
+      max-width: none;
+    }
+
+    & > .ui-field[data-width="standard"]:has(input[type="search"]) {
+      flex: 3 1 14rem;
+      max-width: none;
+    }
+  }
+
+  .ui-panel-toolbar:has(> .ui-choice-group[data-segmented], > .ui-choice-strip)
+    > .ui-field[data-width="standard"] {
+    flex: 1 1 14rem;
+    max-width: none;
+  }
+
+  .ui-panel-toolbar > .ui-choice-strip {
+    flex: 0 1 max-content;
+  }
+
+  .ui-panel-toolbar:has(> .ui-field input[type="search"]):has(> .ui-choice-strip) {
+    container: search-filters / inline-size;
+  }
+
+  /* pod hledanim sdili volby jeho hrany, delsi nazvy si ponechaji posuv */
+  @container search-filters (width < 32rem) {
+    .ui-panel-toolbar > .ui-choice-strip {
+      flex-basis: 100%;
+
+      & > .ui-choice-group[data-layout="scroll"]:has(> :nth-child(2):last-child) > .ui-choice {
+        flex-basis: 0;
+        min-width: min-content;
+      }
+
+      & > .ui-choice-group[data-layout="scroll"],
+      & > .ui-choice-group > .ui-choice {
+        flex-grow: 1;
+      }
+    }
+  }
+
+  /* po zvetseni pisma nesmi sipky vytlacit samotny nazev volby */
+  @container search-filters (width < 14rem) {
+    .ui-choice-strip > .ui-choice-group[data-layout="scroll"]:not(:has(> :nth-child(5))) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+
+      & > .ui-choice > span {
+        white-space: normal;
+      }
+    }
+  }
+
+  .ui-panel-toolbar > .ui-choice-group[data-segmented] {
+    flex: 1 1 20rem;
+    max-inline-size: 100%;
+  }
+
+  .ui-panel-toolbar > .ui-choice-group[data-layout="grid"]:has(> :nth-child(2):last-child) {
+    flex-basis: 14rem;
+  }
+
+  /* Čtyři filtry potřebují alespoň 30rem. Jinak patří pod pole jako celek. */
+  .ui-panel-toolbar > .ui-choice-group[data-layout="grid"]:has(> :nth-child(4):last-child) {
+    flex-basis: 32rem;
+  }
+
+  .ui-panel-toolbar:has(> .ui-field > :is(label, legend))
+    > :is(.ui-choice-strip, .ui-choice-group[data-segmented]) {
+    align-self: end;
+  }
+
+  .ui-panel-toolbar[data-align="end"] {
+    align-items: end;
+  }
+
+  .ui-panel[data-padded="false"]:not([data-surface="default"]) > .ui-panel-toolbar {
+    padding: var(--surface-inset, var(--section-gap));
+  }
+
+  .ui-panel[data-surface="default"][data-padded="false"] > .ui-panel-toolbar:not(:last-child) {
+    padding-block-end: var(--surface-inset, var(--bod-space-3));
+  }
+
+  .ui-panel[data-padded="false"]:not([data-surface="default"]) > .ui-panel-toolbar[data-compact] {
+    padding: var(--surface-inset, var(--bod-space-3));
+  }
+
+  .panel-heading-icon {
+    display: inline-flex;
+    margin-inline-end: var(--bod-space-2);
+    vertical-align: middle;
+    color: var(--color-text-secondary);
+  }
+
+  .panel-heading-icon svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--group-gap) var(--content-gap);
+    min-inline-size: 0;
+  }
+
+  /* velikost titulku vychazi ze sirky zahlavi i bez tlacitek */
+  .panel-header[data-variant="page"],
+  .panel-header[data-action-layout="wrap"]:where(:not([data-variant="intro"])):has(
+    > .page-actions
+  ) {
+    container: panel-heading / inline-size;
+  }
+
+  .panel-header > :first-child {
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
+
+  .panel-header > .page-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .panel-header:has(> .page-actions > .ui-section-link:only-child) {
+    row-gap: var(--bod-space-1);
+  }
+
+  @container panel-heading (width < 30rem) {
+    .panel-header > .page-actions:has(> [data-size="default"]) {
+      flex-basis: 100%;
+    }
+
+    .panel-header > .page-actions > :is(.ui-button, .ui-navigation-button)[data-size="default"] {
+      flex: 1 1 max-content;
+    }
+  }
+
+  .panel-header h1,
+  .panel-header[data-variant="page"] h2 {
+    font-size: var(--bod-type-title);
+    font-weight: var(--bod-type-bold);
+    line-height: var(--leading-title);
+    letter-spacing: var(--tracking-title);
+  }
+
+  .panel-header[data-variant="page"] :is(h1, h2) {
+    font-size: clamp(var(--bod-type-title), 5cqi, var(--bod-type-page));
+    line-height: var(--leading-title);
+    letter-spacing: var(--tracking-title);
+    text-wrap: balance;
+  }
+
+  .panel-header[data-variant="intro"] {
+    container-type: inline-size;
+    min-width: 0;
+  }
+
+  .panel-header[data-variant="intro"] :is(h1, h2, h3) {
+    font-size: min(var(--type-intro), var(--intro-title-max, var(--bod-type-display)));
+    font-weight: var(--bod-type-bold);
+    letter-spacing: var(--bod-tracking-display);
+    line-height: var(--leading-title);
+    text-wrap: balance;
+  }
+
+  .ui-group-title {
+    min-width: 0;
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-semibold);
+    line-height: var(--leading-compact);
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .panel-header h3,
+  .ui-item-title {
+    min-width: 0;
+    font-size: var(--bod-type-emphasis);
+    font-weight: var(--bod-type-strong);
+    line-height: var(--leading-compact);
+    overflow-wrap: anywhere;
+    letter-spacing: var(--tracking-label);
+  }
+
+  .panel-header .ui-eyebrow {
+    margin-bottom: var(--field-gap);
+  }
+
+  .panel-description {
+    max-width: 60ch;
+    margin-top: var(--bod-space-1);
+    text-wrap: pretty;
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    line-height: var(--leading-copy);
+    overflow-wrap: anywhere;
+  }
+
+  .ui-recovery-content > :is([role="alert"], [role="status"]) {
+    justify-self: stretch;
+  }
+
+  .ui-recovery-content .panel-header {
+    justify-content: center;
+    margin: 0;
+  }
+
+  .ui-recovery-content .panel-header h1 {
+    text-wrap: balance;
+  }
+
+  .ui-recovery-content .panel-description {
+    max-inline-size: 40ch;
+    margin-block-start: var(--bod-space-2);
+    text-wrap: balance;
+  }
+
+  .panel-header[data-variant="intro"] .panel-description {
+    margin-block-start: var(--bod-space-2);
+    font-size: clamp(var(--bod-type-small), 3cqi, var(--bod-type-emphasis));
+    overflow-wrap: anywhere;
+  }
+}

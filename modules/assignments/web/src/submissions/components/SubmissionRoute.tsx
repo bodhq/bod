@@ -1,17 +1,19 @@
 import type { AssignmentProgressStudent, AssignmentRead } from "@bod/api-client";
 
 import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
+  Stack,
+  useAuthStore,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { submissionQuery } from "../api";
+import { submissionQueries } from "../api";
 import { SubmissionDetail } from "../views/AssignmentSubmission";
 
 export function SubmissionRoute({
@@ -32,14 +34,13 @@ export function SubmissionRoute({
   onClose: () => void;
 }) {
   const { t } = useTranslation("assignments");
-  const query = useQuery({
-    ...submissionQuery(assignment.id, submissionId),
-  });
+  const session = useAuthStore((state) => state.sessionVersion);
+  const query = useQuery(submissionQueries.detail(assignment.id, submissionId, session));
   const status = (query.error as { status?: number } | null)?.status;
   const inaccessible = status === 401 || status === 403 || status === 404;
   if (query.data && !inaccessible) {
     return (
-      <div className="ui-stack">
+      <Stack>
         {query.error && (
           <Panel>
             <ErrorState error={query.error} onRetry={() => query.refetch()} />
@@ -58,18 +59,19 @@ export function SubmissionRoute({
           canReturn={canReturn && (review?.recipient?.can_return ?? true)}
           onClose={onClose}
         />
-      </div>
+      </Stack>
     );
   }
   return (
     <Panel>
       <PanelHeader
+        variant="page"
         title={t("submissions")}
         description={assignment.title}
         actions={
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         }
       />
       {query.isPending ? (

@@ -1,4 +1,6 @@
+import { zWorkGroupCreate } from "@bod/api-client/zod.gen";
 import {
+  Badge,
   Button,
   CommandForm,
   DetailSection,
@@ -8,8 +10,10 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProgressMeter,
   RecordRow,
+  requireValue,
   SelectionPicker,
   useTranslation,
   ValueGroup,
@@ -21,13 +25,18 @@ import { useState } from "react";
 import { assignmentWorkflowQueries } from "../api";
 import { useAssignmentActions } from "../hooks/useAssignments";
 
+const members = zWorkGroupCreate.shape.student_ids.toJSONSchema();
+const minMembers = requireValue(members.minItems);
+const maxMembers = requireValue(members.maxItems);
+const defaultDraw = Math.min(maxMembers, Math.max(minMembers, 4));
+
 export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }) {
   const { t } = useTranslation("assignments");
   const groups = useQuery(assignmentWorkflowQueries.groups(id));
   const recipients = useQuery(assignmentWorkflowQueries.recipients(id));
   const actions = useAssignmentActions();
   const [creating, setCreating] = useState(false);
-  const [drawSize, setDrawSize] = useState("4");
+  const [drawSize, setDrawSize] = useState(String(defaultDraw));
   const [name, setName] = useState("");
   const [selected, select] = useState<string[]>([]);
   const close = () => {
@@ -74,96 +83,98 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
   const stale = selected.some((id) => !eligible.has(id));
   const remaining = candidates.length - selected.length;
   const size = Number(drawSize);
-  const maxSize = Math.min(eligible.size, 30);
-  if (creating)
-    return (
-      <CommandForm
-        recoverable
-        title={t("workflow.addGroup")}
-        values={{ name, selected }}
-        onClose={close}
-        disabled={stale || !name.trim() || selected.length < 2 || selected.length > 30}
-        onSubmit={() => actions.createWorkGroup(id, { name: name.trim(), student_ids: selected })}
-      >
-        <p>{t("workflow.groupsHint")}</p>
-        <div className="assignment-group-form">
-          <Input
-            required
-            maxLength={200}
-            label={t("name")}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <Input
-            type="number"
-            label={t("workflow.size")}
-            value={drawSize}
-            error={
-              size > maxSize || size < 2 || !Number.isInteger(size)
-                ? t("workflow.drawLimit", { max: maxSize })
-                : undefined
-            }
-            onChange={(event) => setDrawSize(event.target.value)}
-          />
-          <Button
-            variant="secondary"
-            disabled={
-              stale ||
-              !Number.isInteger(size) ||
-              size > maxSize ||
-              size < 2 ||
-              size <= selected.length
-            }
-            onClick={() => {
-              const pool = [...eligible].filter((id) => !selected.includes(id));
-              const next = [...selected];
-              while (next.length < size && pool.length)
-                next.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
-              select(next);
-            }}
-          >
-            {t("workflow.draw")}
-          </Button>
-        </div>
-        {stale && <p role="alert">{t("workflow.rosterChanged")}</p>}
-        {remaining === 1 && !stale && <ValueText tone="warning">{t("workflow.oneLeft")}</ValueText>}
-        {!candidates.length && !stale ? (
-          <EmptyState title={t("workflow.noStudents")} />
-        ) : (
-          <SelectionPicker
-            value={selected}
-            onChange={select}
-            limit={30}
-            bulk
-            selectedLabels={Object.fromEntries(names)}
-            label={t("workflow.members")}
-            options={candidates.map((row) => ({
-              value: row.student_id,
-              label: names.get(row.student_id) ?? t("workflow.unknownStudent"),
-            }))}
-          />
-        )}
-      </CommandForm>
-    );
+  const maxSize = Math.min(eligible.size, maxMembers);
+  const createDialog = creating && (
+    <CommandForm
+      recoverable
+      title={t("workflow.addGroup")}
+      values={{ name, selected }}
+      onClose={close}
+      disabled={
+        stale || !name.trim() || selected.length < minMembers || selected.length > maxMembers
+      }
+      onSubmit={() => actions.createWorkGroup(id, { name: name.trim(), student_ids: selected })}
+    >
+      <p>{t("workflow.groupsHint", { min: minMembers, max: maxMembers })}</p>
+      <div className="assignment-group-form">
+        <Input
+          required
+          maxLength={zWorkGroupCreate.shape.name.maxLength ?? undefined}
+          label={t("name")}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Input
+          type="number"
+          label={t("workflow.size")}
+          value={drawSize}
+          error={
+            size > maxSize || size < minMembers || !Number.isInteger(size)
+              ? t("workflow.drawLimit", { min: minMembers, max: maxSize })
+              : undefined
+          }
+          onChange={(event) => setDrawSize(event.target.value)}
+        />
+        <Button
+          variant="secondary"
+          disabled={
+            stale ||
+            !Number.isInteger(size) ||
+            size > maxSize ||
+            size < minMembers ||
+            size <= selected.length
+          }
+          onClick={() => {
+            const pool = [...eligible].filter((id) => !selected.includes(id));
+            const next = [...selected];
+            while (next.length < size && pool.length)
+              next.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
+            select(next);
+          }}
+        >
+          {t("workflow.draw")}
+        </Button>
+      </div>
+      {stale && <p role="alert">{t("workflow.rosterChanged")}</p>}
+      {remaining === 1 && !stale && <ValueText tone="warning">{t("workflow.oneLeft")}</ValueText>}
+      {!candidates.length && !stale ? (
+        <EmptyState title={t("workflow.noStudents")} />
+      ) : (
+        <SelectionPicker
+          value={selected}
+          onChange={select}
+          limit={maxMembers}
+          bulk
+          selectedLabels={Object.fromEntries(names)}
+          label={t("workflow.members")}
+          options={candidates.map((row) => ({
+            value: row.student_id,
+            label: names.get(row.student_id) ?? t("workflow.unknownStudent"),
+          }))}
+        />
+      )}
+    </CommandForm>
+  );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
+      {createDialog}
       <PanelHeader
         title={t("workflow.groups")}
-        description={t("workflow.groupsHint")}
-        actions={
-          canCreate && (
-            <Button
-              disabled={candidates.length < 2}
-              onClick={() => {
-                setDrawSize(String(Math.min(candidates.length, 4)));
-                setCreating(true);
-              }}
-            >
-              {t("workflow.addGroup")}
-            </Button>
-          )
-        }
+        description={t("workflow.groupsHint", { min: minMembers, max: maxMembers })}
       />
+      <PanelToolbar>
+        {canCreate && (
+          <Button
+            disabled={candidates.length < minMembers}
+            onClick={() => {
+              setDrawSize(String(Math.min(maxSize, defaultDraw)));
+              setCreating(true);
+            }}
+          >
+            {t("workflow.addGroup")}
+          </Button>
+        )}
+      </PanelToolbar>
       {total > 0 && (
         <div className="assignment-facts">
           <strong>{summary}</strong>
@@ -191,7 +202,8 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
                         <ValueGroup>
                           <strong>{names.get(id) ?? t("workflow.unknownStudent")}</strong>
                           {state && (
-                            <ValueText
+                            <Badge
+                              kind="status"
                               tone={
                                 state === "reviewed"
                                   ? "success"
@@ -201,7 +213,7 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
                               }
                             >
                               {t(`workflow.state.${state}`)}
-                            </ValueText>
+                            </Badge>
                           )}
                         </ValueGroup>
                       </li>

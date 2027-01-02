@@ -27,6 +27,7 @@ export const cs = {
   "lunch.unverified": "Chybí složení třídy. Společnou pauzu nelze potvrdit.",
   "lunch.invalidScope":
     "Vyberte jeden týden a třídu, skupinu nebo vyučujícího ze stejného školního roku.",
+  "analysis.explainShort": "Jak se počítá",
   "analysis.explain": "O výpočtu a úplnosti podkladů",
   "analysis.noGaps": "Pro tento výběr nejsou k zobrazení žádná okna",
   "analysis.openFindingList": "Zobrazit nálezy ({{count}})",
@@ -87,6 +88,8 @@ export const cs = {
   "analysis.block_terms": "Hodiny bloku nejsou umístěné společně",
   "analysis.block_substitution": "Změna nerespektuje společný blok",
   "analysis.consecutive_periods": "Nevhodný počet navazujících hodin",
+  "analysis.consecutiveLength":
+    "Počet hodin v povinném bloku: {{required}}. Počet navazujících hodin: {{actual}}.",
   "analysis.consecutive_substitution": "Změna rozděluje navazující výuku",
   "analysis.preferred_start": "Nesplněný preferovaný začátek výuky",
   "analysis.calendar_no_teaching_dates": "Pro výuku nejsou platné termíny v kalendáři",
@@ -139,6 +142,11 @@ export const cs = {
   "analysis.sources": "Zdrojové hodiny a souvislosti",
   "analysis.noSources": "Metrika nemá odkaz na konkrétní hodinu.",
   "analysis.locate": "Ukázat hodinu",
+  "analysis.findingProgress": "Nalezené problémy ({{loaded}} z {{total}})",
+  "analysis.sourceChanged":
+    "Původní hodina už mezi podklady metriky není. Zkontrolujte aktuální výsledky.",
+  "analysis.findingChanged":
+    "Původní nález už v načteném seznamu není. Zkontrolujte aktuální výsledky.",
   "analysis.prepare": "Otevřít podklady",
   "analysis.source": "{{subject}}, {{group}}",
   "analysis.weight": "Váha: {{value}}",
@@ -264,6 +272,7 @@ export const en = {
   "lunch.missing": "There is no continuous free interval for the required break.",
   "lunch.unverified": "Class membership is missing. A shared break cannot be confirmed.",
   "lunch.invalidScope": "Select one week and a class, group or teacher from the same school year.",
+  "analysis.explainShort": "How it works",
   "analysis.explain": "Calculation and input completeness",
   "analysis.noGaps": "There are no gaps to display for this selection",
   "analysis.openFindingList": "View findings ({{count}})",
@@ -324,6 +333,8 @@ export const en = {
   "analysis.block_terms": "Block lessons are not placed together",
   "analysis.block_substitution": "The change does not preserve the block",
   "analysis.consecutive_periods": "An unsuitable number of consecutive periods",
+  "analysis.consecutiveLength":
+    "Required block length: {{required}} lessons. Consecutive lessons: {{actual}}.",
   "analysis.consecutive_substitution": "The change splits consecutive teaching",
   "analysis.preferred_start": "The preferred teaching start is not met",
   "analysis.calendar_no_teaching_dates": "The calendar has no valid teaching dates",
@@ -377,6 +388,11 @@ export const en = {
   "analysis.sources": "Source lessons and context",
   "analysis.noSources": "This metric has no reference to a specific lesson.",
   "analysis.locate": "Show lesson",
+  "analysis.findingProgress": "Findings ({{loaded}} of {{total}})",
+  "analysis.sourceChanged":
+    "The original lesson is no longer a source for this metric. Check the current results.",
+  "analysis.findingChanged":
+    "The original finding is no longer in the loaded list. Check the current results.",
   "analysis.prepare": "Open preparation",
   "analysis.source": "{{subject}}, {{group}}",
   "analysis.weight": "Weight: {{value}}",

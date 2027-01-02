@@ -4,13 +4,14 @@
     "includes": [
       "**",
       "!**/.venv",
+      "!**/.vscode",
       "!**/node_modules",
       "!**/dist",
       "!**/.astro",
       "!**/coverage",
       "!**/playwright-report",
       "!**/test-results",
-      "!**/.local-notes",
+      "!var/demo-school.json",
       "!packages/api-client/src",
       "!apps/api/schema/openapi.json"
     ]
@@ -20,7 +21,8 @@
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 100,
-    "lineEnding": "lf"
+    "lineEnding": "lf",
+    "useEditorconfig": true
   },
   "linter": {
     "enabled": true,
@@ -33,6 +35,13 @@
             "inputComponents": ["Checkbox"]
           }
         }
+      },
+      "suspicious": {
+        "noDuplicateProperties": "error",
+        "noDuplicateCustomProperties": "error",
+        "noShorthandPropertyOverrides": "error",
+        "noEmptyBlock": "error",
+        "noImportantInKeyframe": "error"
       }
     }
   },
@@ -69,7 +78,30 @@
   },
   "overrides": [
     {
-      "includes": ["modules/school/api/bod_school/registry/data/ss_026_code_lists.json"],
+      "includes": ["packages/core-api/bod_core/auth/templates/reset.html"],
+      "linter": {
+        "rules": {
+          "complexity": { "noImportantStyles": "info" }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/**/*.{ts,tsx}",
+        "packages/core-web/src/**/*.{ts,tsx}",
+        "modules/*/web/src/**/*.{ts,tsx}",
+        "!apps/web/src/application/module-diagnostics.ts"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/application/module-library/community.json"],
       "formatter": {
         "enabled": false
       }
@@ -159,12 +191,22 @@
       "quoteStyle": "double",
       "jsxQuoteStyle": "double",
       "trailingCommas": "all",
-      "semicolons": "always"
+      "semicolons": "always",
+      "arrowParentheses": "always",
+      "bracketSpacing": true,
+      "bracketSameLine": false
     }
   },
   "css": {
     "parser": {
       "tailwindDirectives": true
+    },
+    "formatter": {
+      "enabled": true,
+      "quoteStyle": "double"
+    },
+    "linter": {
+      "enabled": true
     }
   }
 }

@@ -1,10 +1,18 @@
 ---
-const { head, entry } = Astro.locals.starlightRoute;
----
+import developer from "../cards/developer.jpg";
+import docs from "../cards/docs.jpg";
+import { isTechnical } from "../navigation";
+import SearchHead from "./SearchHead.astro";
 
-{head.map(({ tag: Tag, attrs, content }) => (
-  <Tag {...attrs} set:html={Tag === "title" ? entry.data.title : content} />
-))}
+const technical = isTechnical(Astro.locals.starlightRoute.id);
+---
+<SearchHead
+  siteName="Návody k bodu"
+  section="Nápověda pro školy"
+  article
+  image={technical ? developer.src : docs.src}
+  alt={technical ? "bod – Dokumentace" : "bod – Návody"}
+/>
 
 <script>
   import { bindButtonInteractions } from "../../../../packages/core-web/src/ui/actions/button-interactions";

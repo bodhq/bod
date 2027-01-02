@@ -228,11 +228,322 @@ def test_substitution_recommendations_respect_scope_and_do_not_change_schedule(
     )
     post(api, "rooms/room-types", {"code": "STD", "name": "Třída"})
     room = post(api, "rooms", {"code": "A101", "room_type_code": "STD", "capacity": 10})
+    blocked = post(api, "rooms", dict(code="B102", room_type_code="STD", capacity=10))
+    post(
+        api,
+        "rooms/room-unavailability",
+        dict(
+            room_id=blocked["id"],
+            starts_at="2026-09-01T08:00:00+02:00",
+            ends_at="2026-09-01T09:00:00+02:00",
+            reason="private-note",
+        ),
+    )
     rooms = teacher.post(url, json=payload | {"replace": "room"})
     assert rooms.status_code == 200, rooms.text
+    assert rooms.json()["rejected_candidates"] == [
+        dict(kind="room", candidate_id=blocked["id"], reasons=["room_unavailable"])
+    ]
+    assert "private-note" not in rooms.text
     assert any(
         item["change"]["replacement_room_id"] == room["id"]
         for item in rooms.json()["candidates"]
     )
     assert replacement.post(url, json=payload | {"replace": "room"}).status_code == 403
     assert api.get("/api/v1/timetable/lesson-changes").json() == []
+
+
+def test_extra_lesson_link_audits_reference_only(
+    api, teacher, lesson_setup, engine, monkeypatch
+):
+    from bod_classbook.routes import absence_notices
+    from bod_core.audit.models import AuditEvent
+    from sqlmodel import Session, select
+
+    monkeypatch.setattr(
+        absence_notices, "utcnow", lambda: datetime(2026, 10, 1, tzinfo=UTC)
+    )
+    base = "/api/v1/timetable/extra-lesson-requests"
+    payload = proposal(lesson_setup, teacher)
+    context = api.post(base, json=payload).json()
+    identifier = context["request"]["id"]
+    published = api.post(
+        f"{base}/{identifier}/decision",
+        json=dict(
+            command_id=str(uuid4()),
+            expected_revision=context["revision"],
+            decision="publish",
+        ),
+    )
+    assert published.status_code == 200
+    lesson = post(
+        api,
+        "classbook/lessons",
+        dict(
+            group_id=payload["group_id"],
+            subject_id=payload["subject_id"],
+            actual_teacher_id=payload["teacher_id"],
+            starts_at=payload["starts_at"],
+            ends_at=payload["ends_at"],
+            topic="Test",
+        ),
+    )
+    linked = teacher.post(
+        f"/api/v1/classbook/lessons/{lesson['id']}/link-extra-lesson",
+        json=dict(
+            command_id=str(uuid4()),
+            expected_updated_at=lesson["updated_at"],
+            extra_lesson_id=identifier,
+            correction_reason="synthetic-link",
+        ),
+    )
+    assert linked.status_code == 200, linked.text
+    with Session(engine) as db:
+        event = db.exec(
+            select(AuditEvent).where(
+                AuditEvent.event_code == "classbook.extra_lesson_linked"
+            )
+        ).one()
+        assert event.after_data == {"extra_lesson_id": identifier}
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_calendar_extra_lesson_cancel_and_restore(
+    api, teacher, student, lesson_setup, engine, monkeypatch, clients
+):
+    from datetime import date
+
+    import bod_school.parent_access as parent_access
+    from bod_timetable import calendar_event_impact as impact
+    from bod_timetable.routes import calendar_event_impact as routes
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    from tests.api.factories.authorization import grant_read
+    from tests.api.modules.timetable.test_calendar_history import export, subscribe
+
+    other = clients("student", {"profile.self.read"})
+    clients("teacher", {"profile.self.read"})
+    parent = clients("parent", {"profile.self.read", "timetable.read"})
+    late_parent = clients("parent")
+    for guardian in (parent, late_parent):
+        post(
+            api,
+            "school/parent-students",
+            dict(parent_id=str(guardian.actor_id), student_id=str(student.actor_id)),
+        )
+    monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 9, 1))
+    grant_read(api, parent, student, access_until="2026-09-11")
+
+    for module in (impact, routes):
+        monkeypatch.setattr(module, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC))
+    data = lesson_setup
+    cycle = f"/api/v1/timetable/teaching-plans/{data['plan']['id']}/cycle"
+    data["revision"] = api.get(cycle).json()["revision"]
+    context = post(api, "timetable/extra-lesson-requests", proposal(data, teacher))
+    identity = context["request"]["id"]
+    path = f"/api/v1/timetable/extra-lesson-requests/{identity}"
+
+    def notices(client):
+        response = client.get("/api/v1/notifications")
+        assert response.status_code == 200, response.text
+        items = [
+            item for item in response.json()["items"] if item["source_id"] == identity
+        ]
+        for item in items:
+            assert item["event_type"] == "timetable.lesson_changed"
+            assert item["source_type"] == "timetable_extra_lessons"
+            assert set(item["parameters"]) == {
+                "extra_lesson_id",
+                "scheduled_date",
+                "change_type",
+            }
+        return [item["parameters"]["change_type"] for item in items]
+
+    assert notices(student) == []
+    published = api.post(
+        path + "/decision",
+        json=dict(
+            command_id=str(uuid4()),
+            expected_revision=context["revision"],
+            decision="publish",
+        ),
+    )
+    assert published.status_code == 200, published.text
+    event = post(
+        api,
+        "school-calendar/events",
+        dict(
+            command_id=str(uuid4()),
+            title="Kurz",
+            starts_at="2026-09-10T11:00:00+02:00",
+            ends_at="2026-09-10T13:00:00+02:00",
+            target_group_ids=[data["group"]["id"]],
+            teaching={"mode": "teaching_change", "activity": "course"},
+        ),
+    )
+    base = f"/api/v1/timetable/calendar-events/{event['id']}/teaching-impact"
+    dates = dict(date_from="2026-09-10", date_to="2026-09-11")
+    public = "/api/v1/timetable/extra-lessons"
+    original = export(teacher, dates)
+    feed = subscribe(teacher, monkeypatch)
+    assert original[0] in feed().text
+    choice = dict(extra_lesson_ids=[identity], reason="Kurz")
+    preview = api.post(base + "/preview", json=choice)
+    assert preview.status_code == 200, preview.text
+    selected = preview.json()
+    assert selected["confirmation_available"], selected
+    assert selected["extra_lessons"][0]["disposition"] == "cancel"
+    assert selected["preserved_count"] == 0
+    assert notices(student) == notices(teacher) == notices(parent) == ["published"]
+    assert student.get(public, params=dates).json()[0]["id"] == identity
+    payload = choice | dict(
+        command_id=str(uuid4()),
+        expected_impact_revision=selected["impact_revision"],
+        expected_selection_revision=selected["selection_revision"],
+    )
+    applied = api.post(base + "/apply", json=payload)
+    assert applied.status_code == 201, applied.text
+    assert api.post(base + "/apply", json=payload).json() == applied.json()
+    assert student.get(public, params=dates).json() == []
+    assert export(teacher, dates) == [*original, "STATUS:CANCELLED"]
+    assert notices(student) == notices(parent) == ["cancelled", "published"]
+    assert "STATUS:CANCELLED" in feed().text
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn, pytest.raises(IntegrityError):
+            conn.execute(
+                text(
+                    "UPDATE timetable_extra_lessons SET status='published' WHERE id=:id"
+                ),
+                {"id": identity},
+            )
+    undo = f"{base}/{applied.json()['id']}/revert"
+    revert = dict(command_id=str(uuid4()), reason="Změna programu")
+    restored = api.post(undo, json=revert)
+    assert restored.status_code == 200, restored.text
+    assert api.post(undo, json=revert).json() == restored.json()
+    stale = payload | dict(command_id=str(uuid4()))
+    assert api.post(base + "/apply", json=stale).status_code == 409
+    assert student.get(public, params=dates).json()[0]["id"] == identity
+    assert export(teacher, dates) == original
+    assert "STATUS:CANCELLED" not in feed().text
+    assert original[0] in feed().text
+    history = api.get(path + "/context").json()["history"]
+    assert sorted(r["decision"] for r in history) == ["cancel", "publish", "publish"]
+    assert (
+        notices(student)
+        == notices(parent)
+        == notices(teacher)
+        == ["published", "cancelled", "published"]
+    )
+    assert notices(other) == []
+    grant_read(api, late_parent, student)
+    assert notices(late_parent) == []
+    monkeypatch.setattr(parent_access, "school_today", lambda _: date(2026, 9, 11))
+    assert notices(parent) == []
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_substitution_limits_and_actual_teacher_after_second_change(
+    api, teacher, clients, lesson_setup, monkeypatch
+):
+    from bod_timetable.routes import substitution
+
+    from tests.api.modules.timetable.test_calendar_history import BASE, DAY, teaching
+
+    first, second, excluded = [clients("teacher") for _ in range(3)]
+    subject = lesson_setup["subject"]["id"]
+    qualification = (
+        f"/api/v1/school/teacher-qualifications/{excluded.actor_id}/{subject}"
+    )
+    saved = api.put(
+        qualification,
+        json=dict(
+            command_id=str(uuid4()),
+            expected_revision=api.get(qualification).json()["revision"],
+            status="not_qualified",
+            valid_from=DAY["date_from"],
+            source="Zkušební evidence",
+        ),
+    )
+    assert saved.status_code == 200, saved.text
+    occurrence = post(
+        api,
+        "timetable/lesson-occurrences",
+        dict(
+            timetable_entry_id=lesson_setup["entries"][0]["id"],
+            scheduled_date=DAY["date_from"],
+        ),
+    )
+    payload = dict(lesson_occurrence_id=occurrence["id"], replace="teacher")
+
+    def recommend(**limits):
+        response = api.post(
+            BASE + "substitution-recommendations", json=payload | limits
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def candidates(result):
+        return {r["change"]["replacement_teacher_id"] for r in result["candidates"]}
+
+    limited = recommend(max_evaluations=1)
+    assert limited["evaluated_candidates"] == 1
+    assert (
+        not limited["search_complete"] and limited["stop_reason"] == "evaluation_limit"
+    )
+    with monkeypatch.context() as clock:
+        ticks = iter([0, 0, 5])
+        clock.setattr(substitution, "monotonic", lambda: next(ticks))
+        timed = recommend()
+    assert timed["evaluated_candidates"] == 1
+    assert not timed["search_complete"] and timed["stop_reason"] == "time_limit"
+    assert candidates(timed) == candidates(limited)
+    assert timed["rejection_counts"] == limited["rejection_counts"]
+    assert timed["rejected_candidates"] == limited["rejected_candidates"]
+    assert len(timed["rejected_candidates"]) + len(timed["candidates"]) == 1
+    for limit in (1, 10):
+        full = recommend(limit=limit)
+        assert full["search_complete"] and full["stop_reason"] is None
+        assert full["evaluated_candidates"] == 3
+        assert full["rejection_counts"] == {"teacher_not_qualified": 1}
+        assert full["rejected_candidates"] == [
+            dict(
+                candidate_id=str(excluded.actor_id),
+                kind="teacher",
+                reasons=["teacher_not_qualified"],
+            )
+        ]
+        assert len(full["candidates"]) == min(limit, 2)
+    assert candidates(full) == {str(first.actor_id), str(second.actor_id)}
+    change = post(
+        api,
+        "timetable/lesson-changes",
+        dict(
+            lesson_occurrence_id=occurrence["id"],
+            change_type="modified",
+            replacement_teacher_id=str(first.actor_id),
+        ),
+    )
+    assert teaching(first) == ["current"]
+    assert str(first.actor_id) not in candidates(recommend())
+    changed = api.patch(
+        BASE + "lesson-changes/" + change["id"],
+        json=dict(replacement_teacher_id=str(second.actor_id)),
+    )
+    assert changed.status_code == 200, changed.text
+    after = recommend()
+    assert after["search_complete"] and after["evaluated_candidates"] == 3
+    assert after["rejection_counts"] == {"teacher_not_qualified": 1}
+    assert candidates(after) == {str(teacher.actor_id), str(first.actor_id)}
+    assert teaching(teacher) == teaching(first) == ["replaced"]
+    assert teaching(second) == ["current"]
+    assert teaching(excluded) == []

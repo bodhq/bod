@@ -1,0 +1,24 @@
+@layer components {
+  .load-quantity,
+  .load-edit {
+    display: flex;
+    align-items: center;
+    gap: var(--menu-inset);
+    min-inline-size: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .load-quantity {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .load-quantity > :first-child:not(:only-child) {
+    margin-inline-end: auto;
+  }
+
+  .load-edit > .ui-field {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}

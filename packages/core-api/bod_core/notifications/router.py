@@ -289,7 +289,7 @@ def register_push_device(
                 "notification_push_devices",
                 str(entity.id),
                 before={"revoked": bool(before and before["revoked_at"])},
-                after={"label": entity.label},
+                after={"revoked": False},
                 operation="updated" if before else "created",
             )
             return (

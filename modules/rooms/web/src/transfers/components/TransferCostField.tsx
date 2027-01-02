@@ -1,7 +1,8 @@
-import { Slider, useTranslation } from "@bod/core";
+import { Slider, SupportingText, useTranslation } from "@bod/core";
 
 import { displayCost, relativeCost } from "../connections";
 
+// pro zadani narocnosti presunu, nezamenuj nezadanou hodnotu s nulou.
 export function TransferCostField({
   label,
   description = "",
@@ -39,9 +40,9 @@ export function TransferCostField({
         disabled={disabled}
       />
       {!onScale && (
-        <p className="text-sm text-(--color-muted-foreground)">
+        <SupportingText>
           {valid ? t("cost.originalValue", { value: displayCost(value) }) : t("cost.invalidValue")}
-        </p>
+        </SupportingText>
       )}
     </div>
   );

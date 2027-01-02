@@ -5,10 +5,19 @@ import type {
 } from "@bod/api-client";
 
 import { choicesApiV1TimetableAssignmentRequestChoicesGet } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, collectPages, useDomainCommand, usePagedCollection } from "@bod/core";
+import { zChoicesApiV1TimetableAssignmentRequestChoicesGetQuery as choicesQuery } from "@bod/api-client/zod.gen";
+import {
+  apiClient,
+  apiData,
+  collectPages,
+  maxPageSize,
+  useCollectionSeries,
+  useDomainCommand,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/timetable/assignment-requests";
+
 export function useAssignmentChoices(enabled = true) {
   return useQuery({
     queryKey: ["timetable", "assignment-request-choices"],
@@ -25,12 +34,14 @@ export function useAssignmentChoices(enabled = true) {
             }),
           ),
         signal,
-        { pageSize: 100 },
+        { pageSize: maxPageSize(choicesQuery) },
       ),
   });
 }
+
 export const useAssignmentRequests = () =>
-  usePagedCollection<AssignmentRequestRead>("timetable", path);
+  useCollectionSeries<AssignmentRequestRead>("timetable", path, {}, true, undefined, "always");
+
 export function useAssignmentRequestActions() {
   const command = useDomainCommand("timetable");
   return {

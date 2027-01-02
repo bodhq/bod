@@ -4,12 +4,13 @@ import {
   delegationChoicesApiV1ClassbookTeacherDelegationsChoicesGet,
   listDelegationsApiV1ClassbookTeacherDelegationsGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData } from "@bod/core";
+import { apiClient, apiData, usePagedRows } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { useClassbookCommand } from "../workspace/hooks/useClassbookCommand";
 
 const path = "/api/v1/classbook/teacher-delegations";
+
 export function useDelegationChoices(enabled: boolean) {
   return useQuery({
     queryKey: ["classbook", "delegation-choices"],
@@ -34,18 +35,23 @@ export function useDelegationChoices(enabled: boolean) {
     },
   });
 }
-export const useDelegations = (offset: number) =>
-  useQuery({
-    queryKey: ["classbook", "delegations", offset],
-    queryFn: async ({ signal }) =>
-      apiData(
-        await listDelegationsApiV1ClassbookTeacherDelegationsGet({
-          client: apiClient,
-          signal,
-          query: { offset, limit: 20 },
-        }),
-      ),
-  });
+
+export const useDelegations = () =>
+  usePagedRows(
+    (offset) => ({
+      queryKey: ["classbook", "delegations", offset],
+      queryFn: async ({ signal }) =>
+        apiData(
+          await listDelegationsApiV1ClassbookTeacherDelegationsGet({
+            client: apiClient,
+            signal,
+            query: { offset, limit: 20 },
+          }),
+        ),
+    }),
+    20,
+  );
+
 export function useDelegationActions() {
   const command = useClassbookCommand();
   return {

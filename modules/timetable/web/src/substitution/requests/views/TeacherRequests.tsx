@@ -1,24 +1,26 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
-  Badge,
-  Button,
-  DateBadge,
   DateRangePicker,
   EmptyState,
   ErrorState,
+  Input,
   LoadingState,
-  Pagination,
+  MasterDetail,
+  NavigationButton,
   Panel,
   PanelHeader,
-  RecordRow,
-  timeLabel,
-  useConfirm,
+  Stack,
+  useDiscardGuard,
+  useQueryValue,
   useTranslation,
 } from "@bod/core";
-import { useState } from "react";
+import { History } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-import { RequestChangeSummary } from "../components/RequestChangeSummary";
+import { substitutionLessonKey } from "../../lessons/model";
+import { RequestHistory } from "../components/RequestHistory";
+import { RequestLessons } from "../components/RequestLessons";
 import { TeacherRequestForm } from "../components/TeacherRequestForm";
 import { useTeacherRequests } from "../hooks/useTeacherRequests";
 
@@ -31,129 +33,123 @@ export function TeacherRequests({
   onPeriodChange: (value: { from: string; to: string }) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const { t } = useTranslation("timetable"),
-    confirm = useConfirm();
+  const { t } = useTranslation("timetable");
   const m = useTeacherRequests(period);
   const [selected, setSelected] = useState<ScheduleLesson | null>(null);
+  const [focus, setFocus] = useQueryValue("focusLesson");
+  useEffect(() => {
+    if (!focus || selected || !m.schedule.isSuccess) return;
+    const target = m.lessons.find((row) => substitutionLessonKey(row) === focus);
+    if (target) setSelected(target);
+    setFocus("", {}, { replace: true });
+  }, [focus, setFocus, m.lessons, selected, m.schedule.isSuccess]);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
+  const [history, setHistory] = useState(false);
+  const [draft, setDraft] = useState({ dirty: false, pending: false });
+  const dirty = !!selected && draft.dirty;
+  const pending = !!selected && draft.pending;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+  const guard = useDiscardGuard(dirty, pending);
+  const close = () => {
+    setSelected(null);
+    setHistory(false);
+  };
+  const key = selected ? substitutionLessonKey(selected) : undefined;
   return (
-    <div className="ui-stack">
-      <Panel className="ui-stack">
-        <PanelHeader title={t("requests.new")} description={t("requests.approvalHint")} />
-        <DateRangePicker
-          label={t("substitute.period")}
-          value={period}
-          onChange={onPeriodChange}
-          error={m.valid ? undefined : t("daily.invalidPeriod")}
-        />
-        {m.schedule.isLoading ? (
-          <LoadingState>{t("review.loading")}</LoadingState>
-        ) : m.schedule.isError ? (
-          <ErrorState error={m.schedule.error} onRetry={m.schedule.refetch} />
-        ) : !m.lessons.length ? (
-          <EmptyState title={t("requests.noLessons")} />
-        ) : (
-          <ul className="ui-plain-list">
-            {m.lessons.map((lesson) => (
-              <RecordRow
-                key={`${lesson.timetable_entry_id}:${lesson.scheduled_date}`}
-                title={lesson.subject_name}
-                metadata={
-                  <>
-                    <DateBadge value={lesson.starts_at} />
-                    <Badge kind="time">
-                      {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
-                    </Badge>
-                    <Badge kind="group">{lesson.group_name}</Badge>
-                  </>
-                }
-                actions={
-                  <Button variant="secondary" onClick={() => setSelected(lesson)}>
-                    {t("requests.new")}
-                  </Button>
-                }
-              />
-            ))}
-          </ul>
-        )}
-      </Panel>
-      <Panel className="ui-stack">
-        <PanelHeader title={t("requests.title")} description={t("requests.historyHint")} />
-        {m.requests.isPending ? (
-          <LoadingState>{t("review.loading")}</LoadingState>
-        ) : m.requests.isError ? (
-          <ErrorState error={m.requests.error} onRetry={m.requests.refetch} />
-        ) : !m.requests.data.length ? (
-          <EmptyState title={t("requests.empty")} />
-        ) : (
-          <>
-            <ul className="ui-plain-list">
-              {m.requests.data.map((request) => (
-                <RecordRow
-                  key={request.id}
-                  title={request.reason}
-                  metadata={
-                    <>
-                      <DateBadge value={request.created_at} />
-                      <Badge
-                        kind="status"
-                        tone={
-                          request.status === "proposed"
-                            ? "warning"
-                            : request.status === "applied"
-                              ? "success"
-                              : "neutral"
-                        }
-                      >
-                        {t(`substitute.${request.status}`)}
-                      </Badge>
-                    </>
-                  }
-                  actions={
-                    request.status === "proposed" && (
-                      <Button
-                        variant="secondary"
-                        disabled={m.withdraw.isPending}
-                        onClick={() =>
-                          confirm({
-                            title: t("requests.withdraw"),
-                            description: t("requests.withdrawHint"),
-                            confirmLabel: t("requests.withdraw"),
-                            onConfirm: () => m.withdraw.mutateAsync(request.id),
-                          })
-                        }
-                      >
-                        {t("requests.withdraw")}
-                      </Button>
-                    )
-                  }
-                >
-                  <RequestChangeSummary request={request} />
-                  {request.decision_note && <p>{request.decision_note}</p>}
-                </RecordRow>
-              ))}
-            </ul>
-            <Pagination
-              offset={m.offset}
-              pageSize={20}
-              count={m.requests.data.length}
-              pending={m.requests.isFetching}
-              onChange={m.setOffset}
+    <Stack>
+      <PanelHeader
+        variant="page"
+        title={t("substitute.proposals")}
+        description={t("substitute.proposalsHint")}
+      />
+      <MasterDetail
+        active={history}
+        navigation={
+          <Panel stack>
+            <PanelHeader
+              level="h3"
+              title={t("requests.new")}
+              description={t("requests.approvalHint")}
             />
-          </>
-        )}
-        {m.withdraw.isError && <ErrorState error={m.withdraw.error} />}
-      </Panel>
+            <div className="ui-master-detail-compact">
+              <NavigationButton
+                size="default"
+                onClick={() => setHistory(true)}
+                data-pane-focus={!selected || undefined}
+              >
+                <History aria-hidden="true" size={16} />
+                {t("requests.sent")}
+              </NavigationButton>
+            </div>
+            <div className="ui-pane-filters">
+              <DateRangePicker
+                label={t("substitute.period")}
+                value={period}
+                disabled={pending}
+                onChange={(value) =>
+                  guard(() => {
+                    close();
+                    setSearch("");
+                    onPeriodChange(value);
+                  })
+                }
+                error={m.valid ? undefined : t("daily.invalidPeriod")}
+              />
+              {m.valid && m.schedule.isSuccess && m.lessons.length > 0 && (
+                <Input
+                  ref={searchRef}
+                  type="search"
+                  label={t("requests.search")}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              )}
+            </div>
+            {!m.valid ? null : m.schedule.isLoading ? (
+              <LoadingState>{t("review.loading")}</LoadingState>
+            ) : m.schedule.isError ? (
+              <ErrorState error={m.schedule.error} onRetry={m.schedule.refetch} />
+            ) : !m.lessons.length ? (
+              <EmptyState title={t("requests.noLessons")} />
+            ) : (
+              <RequestLessons
+                key={`${period.from}:${period.to}`}
+                lessons={m.lessons}
+                search={search}
+                searchRef={searchRef}
+                onClear={() => setSearch("")}
+                active={key}
+                disabled={pending}
+                onSelect={(lesson) => {
+                  if (substitutionLessonKey(lesson) !== key)
+                    guard(() => {
+                      setDraft({ dirty: false, pending: false });
+                      setSelected(lesson);
+                    });
+                }}
+              />
+            )}
+          </Panel>
+        }
+      >
+        <RequestHistory model={m} onBack={close} />
+      </MasterDetail>
       {selected && (
         <TeacherRequestForm
-          onDirtyChange={onDirtyChange}
+          key={key}
           lesson={selected}
-          onClose={() => setSelected(null)}
+          onClose={close}
+          onStateChange={setDraft}
           onSaved={() => {
             setSelected(null);
-            void m.requests.refetch();
+            setHistory(true);
           }}
         />
       )}
-    </div>
+    </Stack>
   );
 }

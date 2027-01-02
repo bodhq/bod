@@ -13,6 +13,7 @@ export interface LessonDetailProps {
 }
 
 const LessonDetail = createContext<ComponentType<LessonDetailProps> | null>(null);
+
 export function LessonDetailProvider({
   lessonDetail,
   children,
@@ -20,13 +21,14 @@ export function LessonDetailProvider({
   lessonDetail?: ComponentType<LessonDetailProps>;
   children: ReactNode;
 }) {
-  const extension = useExtension<ComponentType<LessonDetailProps>>("timetable.lesson-detail");
+  const extension = useExtension("timetable.lesson-detail");
   return (
     <LessonDetail.Provider value={lessonDetail ?? extension ?? null}>
       {children}
     </LessonDetail.Provider>
   );
 }
+
 export function useClassbookLessonDetail() {
   return useContext(LessonDetail);
 }

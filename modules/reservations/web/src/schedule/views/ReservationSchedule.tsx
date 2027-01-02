@@ -4,24 +4,25 @@ import {
   AgendaMonth,
   AsyncList,
   AttachmentButton,
-  addDays,
+  agendaPeriod,
+  Badge,
   Button,
   ChoiceGroup,
+  CreateButton,
   DateText,
   dateLabel,
   daysInPeriod,
   EmptyState,
   ErrorState,
-  isSchoolDate,
+  LoadMore,
   monthRange,
-  Pagination,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordRow,
   RowActions,
   schoolDay,
-  schoolInstant,
   timeLabel,
   useAuthUser,
   useConfirm,
@@ -29,7 +30,6 @@ import {
   useQueryValue,
   useSchoolDay,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 
 import { useMonthReservations, useReservationActions, useReservations } from "../api";
@@ -54,17 +54,9 @@ export function ReservationSchedule({
   const monthly = mode !== "all";
   const [requested, setDate] = useQueryValue("bookingDay");
   const [month, selectMonth] = useQueryValue("bookingMonth");
-  const range = monthRange(isSchoolDate(month) ? month : isSchoolDate(requested) ? requested : day);
-  const selected =
-    monthly && isSchoolDate(requested) && requested >= range.from && requested <= range.to
-      ? requested
-      : "";
+  const { range, selected, start, end } = agendaPeriod(month, requested, day, monthly);
   const list = useReservations(!monthly);
-  const current = useMonthReservations(
-    schoolInstant(`${range.from}T00:00`),
-    schoolInstant(`${addDays(range.to, 1)}T00:00`),
-    monthly,
-  );
+  const current = useMonthReservations(start, end, monthly);
   const source = monthly ? current : list;
   const dates = (item: ReservationRead) => daysInPeriod(item.starts_at, item.ends_at, range);
   const select = (date: string) =>
@@ -147,6 +139,7 @@ export function ReservationSchedule({
                               }),
                               confirmLabel: t("cancelRecord"),
                               destructive: true,
+                              feedback: "cancelled",
                               onConfirm: () =>
                                 actions.cancel(row.id, { expected_revision: row.revision }),
                             }),
@@ -171,9 +164,15 @@ export function ReservationSchedule({
               {same ? timeLabel(row.ends_at) : <DateText value={row.ends_at} includeTime />}
             </p>
             {row.status === "cancelled" ? (
-              <ValueText tone="warning">{t("cancelled")}</ValueText>
+              <Badge kind="status" tone="warning">
+                {t("cancelled")}
+              </Badge>
             ) : (
-              !row.availability_verified && <ValueText tone="warning">{t("unverified")}</ValueText>
+              !row.availability_verified && (
+                <Badge kind="status" tone="warning">
+                  {t("unverified")}
+                </Badge>
+              )
             )}
           </RecordRow>
         );
@@ -181,29 +180,29 @@ export function ReservationSchedule({
     </AsyncList>
   );
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={title}
+    <Panel stack>
+      <PanelHeader variant="page" title={title} description={t("scheduleHint")} />
+      <PanelToolbar
         actions={
           can("reservations.use") && (
-            <Button onClick={() => book(selected)}>{t("newReservation")}</Button>
+            <CreateButton onClick={() => book(selected)}>{t("newReservation")}</CreateButton>
           )
         }
-      />
-      <ChoiceGroup
-        variant="filter"
-        stretch={false}
-        label={t("period")}
-        value={monthly ? "month" : "all"}
-        onChange={(value) => {
-          list.setOffset(0);
-          setMode(value);
-        }}
-        options={[
-          { value: "month", label: t("calendar") },
-          { value: "all", label: t("fullList") },
-        ]}
-      />
+      >
+        <ChoiceGroup
+          variant="filter"
+          layout="grid"
+          label={t("period")}
+          value={monthly ? "month" : "all"}
+          onChange={(value) => {
+            setMode(value);
+          }}
+          options={[
+            { value: "month", label: t("calendar") },
+            { value: "all", label: t("fullList") },
+          ]}
+        />
+      </PanelToolbar>
       {actions.isError && <ErrorState error={actions.error} />}
       {monthly ? (
         <AgendaMonth
@@ -218,12 +217,7 @@ export function ReservationSchedule({
       ) : (
         <>
           {agenda}
-          <Pagination
-            offset={list.offset}
-            count={list.data?.length ?? 0}
-            pending={list.isFetching}
-            onChange={list.setOffset}
-          />
+          <LoadMore {...list.continuation} />
         </>
       )}
     </Panel>

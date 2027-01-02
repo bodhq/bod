@@ -2,23 +2,23 @@ import type { Row } from "@bod/core";
 
 import {
   addDays,
-  Badge,
   Button,
-  ButtonLink,
   Checkbox,
   DatePicker,
   DateRangePicker,
   Dialog,
   DialogActions,
-  DisclosureSummary,
   dateLabel,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
+  NavigationLink,
+  observeScrollEdges,
   Panel,
   PanelHeader,
+  PanelToolbar,
   ProfilePreview,
   RecordDialog,
   RecordRow,
@@ -28,27 +28,49 @@ import {
   resourcePath,
   rowLabel,
   Select,
+  Stack,
+  SupportingText,
+  TaskPage,
+  useAuthStore,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { StudentFamilies } from "../../families/components/StudentFamilies";
 import { PersonCode } from "../../people/components/PersonCode";
 import { StudentDetailsButton } from "../../students/components/StudentDetails";
 import { registryHref } from "../../workspace/school-navigation";
 import { useClassRoster } from "../hooks/useClassRoster";
-import { EnrollmentDialog } from "./EnrollmentDialog";
+import { EnrollmentPage } from "./EnrollmentPage";
 
-export function ClassRoster({
-  classroom,
-  initialSearch,
-  initialDay,
-}: {
+function RosterLoading() {
+  return (
+    <LoadingState
+      placeholder={
+        <ul className="ui-plain-list">
+          <RecordRow pending />
+          <RecordRow pending />
+          <RecordRow pending />
+        </ul>
+      }
+    />
+  );
+}
+
+type RosterProps = {
+  filters?: ReactNode;
   classroom: Row;
   initialSearch?: string;
   initialDay?: string;
-}) {
+};
+
+export function ClassRoster(props: RosterProps) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <RosterContent key={session} {...props} />;
+}
+
+function RosterContent({ filters, classroom, initialSearch, initialDay }: RosterProps) {
   const { t } = useTranslation("school");
   const [transferStudent, setTransferStudent] = useState<{
     id: string;
@@ -101,17 +123,9 @@ export function ClassRoster({
   } = useClassRoster({ classroom, initialSearch, initialDay });
   if (years.isPending)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader title={t("roster.title")} />
-        <LoadingState
-          placeholder={
-            <ul className="ui-plain-list">
-              <RecordRow pending />
-              <RecordRow pending />
-              <RecordRow pending />
-            </ul>
-          }
-        />
+        <RosterLoading />
       </Panel>
     );
   if (years.isError)
@@ -125,9 +139,15 @@ export function ClassRoster({
       />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("roster.title")}
+        description={
+          context.data && <span role="status">{t("roster.count", { count: matched })}</span>
+        }
+      />
+      <PanelToolbar
+        align="end"
         actions={
           <>
             {can("school.manage") && (
@@ -154,8 +174,9 @@ export function ClassRoster({
             )}
           </>
         }
-      />
-      <div className="ui-form-grid" data-layout="filters">
+      >
+        {filters}
+
         <DatePicker
           label={t("student.day")}
           value={day}
@@ -164,12 +185,14 @@ export function ClassRoster({
           onChange={setDay}
           required
         />
+
         <Input
           type="search"
           label={t("roster.find")}
           value={studentSearch}
           onChange={(event) => filterStudents(event.target.value)}
         />
+
         {(groups.size > 0 || group) && (
           <Select searchable label={t("roster.group")} value={group} onValueChange={filterGroup}>
             <option value="">{t("roster.anyGroup")}</option>
@@ -180,8 +203,8 @@ export function ClassRoster({
             ))}
           </Select>
         )}
-      </div>
-      {context.data && <p role="status">{t("roster.count", { count: matched })}</p>}
+      </PanelToolbar>
+
       {(directoryQuery.isError || enrollments.isError) && (
         <ErrorState
           error={directoryQuery.error ?? enrollments.error}
@@ -192,15 +215,7 @@ export function ClassRoster({
         />
       )}
       {context.isPending ? (
-        <LoadingState
-          placeholder={
-            <ul className="ui-plain-list">
-              <RecordRow pending />
-              <RecordRow pending />
-              <RecordRow pending />
-            </ul>
-          }
-        />
+        <RosterLoading />
       ) : context.isError ? (
         <ErrorState error={context.error} onRetry={() => context.refetch()} />
       ) : !rows.length && (studentSearch || group) ? (
@@ -225,6 +240,7 @@ export function ClassRoster({
           {rows.map((row) => {
             const student = directory.get(row.student_id);
             const name = row.name;
+            const otherGroups = row.groups.filter((item) => item.name !== rowLabel(classroom));
             return (
               <RecordRow
                 key={String(row.id)}
@@ -236,7 +252,7 @@ export function ClassRoster({
                   />
                 }
                 metadata={
-                  <Badge kind="date">
+                  <ValueText kind="date">
                     {row.valid_from !== yearStart || row.valid_to !== yearEnd
                       ? row.valid_to
                         ? t("student.range", {
@@ -245,7 +261,7 @@ export function ClassRoster({
                           })
                         : t("student.from", { date: dateLabel(row.valid_from) })
                       : t("roster.wholeYear")}
-                  </Badge>
+                  </ValueText>
                 }
                 actions={
                   <>
@@ -259,23 +275,23 @@ export function ClassRoster({
                       onDate={day}
                     />
                     {can("registry.manage") && row.registry_student_id && (
-                      <ButtonLink variant="secondary" href={registryHref(row.registry_student_id)}>
+                      <NavigationLink href={registryHref(row.registry_student_id)}>
                         {t("registry.navigation")}
-                      </ButtonLink>
+                      </NavigationLink>
                     )}
                     {can("school.manage") && (
                       <RowActions
                         label={name}
-                        primary={{
-                          label: t("enrollment.transfer"),
-                          onClick: () =>
-                            setTransferStudent({
-                              id: String(row.student_id),
-                              name,
-                              classId: String(classroom.id),
-                            }),
-                        }}
                         actions={[
+                          {
+                            label: t("enrollment.transfer"),
+                            onClick: () =>
+                              setTransferStudent({
+                                id: String(row.student_id),
+                                name,
+                                classId: String(classroom.id),
+                              }),
+                          },
                           {
                             label: t("roster.editEnrollment"),
                             onClick: () => setEditingRange(row),
@@ -290,46 +306,37 @@ export function ClassRoster({
                   </>
                 }
               >
-                {!!row.groups.length && (
-                  <ValueText>{row.groups.map((item) => item.name).join(", ")}</ValueText>
+                {!!otherGroups.length && (
+                  <ValueText>{otherGroups.map((item) => item.name).join(", ")}</ValueText>
                 )}
               </RecordRow>
             );
           })}
         </ul>
       )}
-      <Pagination
-        offset={offset}
-        pageSize={pageSize}
-        count={rows.length}
-        total={matched}
-        pending={context.isFetching}
-        onChange={setOffset}
-      />
+      <MoreRows offset={offset} pageSize={pageSize} total={matched} onChange={setOffset} />
       {enrolling && (
-        <EnrollmentDialog
+        <EnrollmentPage
           target={String(classroom.id)}
           date={yearStart}
           onClose={() => setEnrolling(false)}
         />
       )}
       {transferStudent && (
-        <EnrollmentDialog
+        <EnrollmentPage
           student={transferStudent}
           date={day}
           onClose={() => setTransferStudent(null)}
         />
       )}
       {familyStudent && (
-        <Dialog
+        <TaskPage
           open
           title={t("roster.familyTitle", { name: rowLabel(classroom) })}
           onClose={() => setFamilyStudent(null)}
-          size="wide"
-          showCancel
         >
           <StudentFamilies key={familyStudent} studentId={familyStudent} />
-        </Dialog>
+        </TaskPage>
       )}
       {editingRange && (
         <RecordScopeProvider value={null}>
@@ -379,42 +386,43 @@ export function ClassRoster({
           { name: rowLabel(classroom), year: String(year?.name ?? "") },
         )}
       >
-        <div className="ui-stack">
+        <Stack>
           <Input
+            type="search"
             label={t("selection.search")}
             placeholder={t("selection.searchPlaceholder")}
             value={search}
             disabled={assign.isPending}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <details>
-            <DisclosureSummary tabIndex={0}>{t("roster.otherPeriod")}</DisclosureSummary>
-            <div className="mt-4">
-              <DateRangePicker
-                min={yearStart}
-                max={yearEnd ? addDays(yearEnd, -1) : undefined}
-                value={{ from: periodStart, to: periodEnd ? addDays(periodEnd, -1) : "" }}
-                disabled={assign.isPending}
-                onChange={({ from, to }) => {
-                  setSelected([]);
-                  setPeriodStart(from);
-                  setPeriodEnd(to ? addDays(to, 1) : "");
-                }}
-              />
-            </div>
-          </details>
-          <p className="text-sm text-(--color-muted-foreground)">{t("roster.candidatesHint")}</p>
+          <DateRangePicker
+            label={t("roster.otherPeriod")}
+            min={yearStart}
+            max={yearEnd ? addDays(yearEnd, -1) : undefined}
+            value={{ from: periodStart, to: periodEnd ? addDays(periodEnd, -1) : "" }}
+            disabled={assign.isPending}
+            onChange={({ from, to }) => {
+              setSelected([]);
+              setPeriodStart(from);
+              setPeriodEnd(to ? addDays(to, 1) : "");
+            }}
+          />
+
+          <SupportingText>{t("roster.candidatesHint")}</SupportingText>
           {pool.isError ? (
             <ErrorState error={pool.error} onRetry={pool.refetch} />
           ) : pool.isPending ? (
             <LoadingState layout="inline" />
           ) : (
-            <div className="max-h-72 space-y-1 overflow-y-auto">
+            <div
+              ref={observeScrollEdges}
+              className="ui-picker-options max-h-72 space-y-1 overflow-y-auto"
+            >
               {candidates.map((user) => (
                 <Checkbox
                   key={user.id}
                   label={
-                    <span className="ui-stack gap-1">
+                    <span className="ui-stack" data-spacing="label">
                       <span>{user.name}</span>
                       <PersonCode code={user.record_code} />
                     </span>
@@ -431,9 +439,7 @@ export function ClassRoster({
                 />
               ))}
               {!candidates.length && (
-                <p className="py-5 text-sm text-(--color-muted-foreground)">
-                  {t("roster.noCandidates")}
-                </p>
+                <SupportingText className="py-5">{t("roster.noCandidates")}</SupportingText>
               )}
             </div>
           )}
@@ -461,7 +467,7 @@ export function ClassRoster({
               </Button>
             </div>
           </DialogActions>
-        </div>
+        </Stack>
       </Dialog>
     </Panel>
   );

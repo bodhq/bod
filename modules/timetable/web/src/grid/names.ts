@@ -54,10 +54,18 @@ export function teacherSurname(displayName: string) {
   return parts.at(-1) || name || displayName;
 }
 
-export const weekdays = () =>
-  Array.from({ length: 7 }, (_, index) =>
-    new Intl.DateTimeFormat(moduleI18n.resolvedLanguage, {
-      weekday: "long",
-      timeZone: "UTC",
-    }).format(new Date(Date.UTC(2026, 0, 5 + index))),
-  );
+let weekLabels: { language?: string; days: string[] } | undefined;
+
+export function weekdays() {
+  const language = moduleI18n.resolvedLanguage;
+  if (!weekLabels || weekLabels.language !== language) {
+    const format = new Intl.DateTimeFormat(language, { weekday: "long", timeZone: "UTC" });
+    weekLabels = {
+      language,
+      days: Array.from({ length: 7 }, (_, index) =>
+        format.format(new Date(Date.UTC(2026, 0, 5 + index))),
+      ),
+    };
+  }
+  return weekLabels.days.slice();
+}

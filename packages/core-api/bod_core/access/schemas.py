@@ -148,6 +148,7 @@ class UserRead(BaseModel):
     username: str
     locale: Literal["cs", "en"] = "cs"
     is_active: bool
+    activation_pending: bool = False
     must_change_password: bool
     first_name: str | None
     last_name: str | None
@@ -188,6 +189,12 @@ class MeRead(UserRead):
     permissions: list[str] = Field(default_factory=list)
 
 
+class AccountInvitation(BaseModel):
+    user: UserRead
+    activation_code: str = Field(repr=False)
+    expires_at: datetime
+
+
 class IssuedAccount(BaseModel):
     user: UserRead
     temporary_password: str
@@ -219,7 +226,7 @@ class RoleSwitch(InputModel):
     role_code: RoleCode
 
 
-class RoleWrite(InputModel):
+class RoleFields(InputModel):
     school_role_code: RoleCode | None = Field(
         default=None,
         description=(
@@ -255,11 +262,16 @@ class RoleWrite(InputModel):
         return (value.strip() or None) if isinstance(value, str) else value
 
 
-class RoleCreate(RoleWrite):
+class RoleWrite(RoleFields):
+    expected_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class RoleCreate(RoleFields):
     code: RoleCode
 
 
-class RoleRead(RoleWrite):
+class RoleRead(RoleFields):
+    revision: str
     code: str
 
 

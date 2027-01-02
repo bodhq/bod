@@ -1,9 +1,10 @@
 import math
 from datetime import date
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from bod_core.domain.schemas import DomainInput
+from bod_core.access.repository import AccessError
+from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.service import require
 from pydantic import (
     Field,
@@ -13,6 +14,23 @@ from pydantic import (
 )
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
+
+
+class FormFieldRules(DomainRead):
+    default_text_max_length: dict[str, int]
+    default_max_files: int
+    max_option_length: int
+    max_rating_label_length: int
+    min_rating_labels: int
+
+
+FIELD_RULES = FormFieldRules(
+    default_text_max_length={"text": 10000, "short_text": 500, "long_text": 10000},
+    default_max_files=1,
+    max_option_length=1000,
+    max_rating_label_length=500,
+    min_rating_labels=2,
+)
 
 
 class FieldCondition(DomainInput):
@@ -37,7 +55,18 @@ class FormField(DomainInput):
         "file",
     ]
     required: bool = True
-    options: list[str] = Field(default_factory=list, max_length=100)
+    # meze kontroluje validate_fields s cestou k otazce, i starsi verze musi jit nacist
+    options: list[
+        Annotated[
+            str,
+            Field(
+                json_schema_extra={
+                    "minLength": 1,
+                    "maxLength": FIELD_RULES.max_option_length,
+                }
+            ),
+        ]
+    ] = Field(default_factory=list, max_length=100)
     min_length: int | None = Field(default=None, ge=0, le=10000)
     max_length: int | None = Field(default=None, ge=1, le=10000)
     minimum: float | None = Field(default=None, allow_inf_nan=False, ge=-1e15, le=1e15)
@@ -47,7 +76,17 @@ class FormField(DomainInput):
     max_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     min_choices: int | None = Field(default=None, ge=0, le=100)
     max_choices: int | None = Field(default=None, ge=1, le=100)
-    rating_labels: list[str] = Field(default_factory=list, max_length=10)
+    rating_labels: list[
+        Annotated[
+            str,
+            Field(
+                json_schema_extra={
+                    "minLength": 1,
+                    "maxLength": FIELD_RULES.max_rating_label_length,
+                }
+            ),
+        ]
+    ] = Field(default_factory=list, max_length=10)
     max_files: int | None = Field(default=None, ge=1, le=10)
     visible_when: list[FieldCondition] = Field(default_factory=list, max_length=20)
 
@@ -109,6 +148,7 @@ def validate_fields(fields: list[FormField]) -> None:
         len({field.id for field in fields}) == len(fields),
         "Pole formuláře musí mít unikátní identifikátory.",
         reason="form_field_duplicate",
+        context={"path": ["fields"]},
     )
     by_id = {field.id: field for field in fields}
     for field in fields:
@@ -125,7 +165,10 @@ def validate_fields(fields: list[FormField]) -> None:
         valid(bool(field.options) if choices else not field.options, "options")
         valid(
             len(set(field.options)) == len(field.options)
-            and all(0 < len(option.strip()) <= 1000 for option in field.options),
+            and all(
+                0 < len(option.strip()) <= FIELD_RULES.max_option_length
+                for option in field.options
+            ),
             "options",
         )
         for names, supported in [
@@ -145,7 +188,7 @@ def validate_fields(fields: list[FormField]) -> None:
         for low, high in [
             (
                 field.min_length,
-                field.max_length or (500 if field.type == "short_text" else 10000),
+                field.max_length or FIELD_RULES.default_text_max_length.get(field.type),
             ),
             (field.minimum, field.maximum),
             (field.min_choices, field.max_choices or len(field.options)),
@@ -165,8 +208,11 @@ def validate_fields(fields: list[FormField]) -> None:
         )
         valid(
             (
-                2 <= len(field.rating_labels) <= 10
-                and all(0 < len(label.strip()) <= 500 for label in field.rating_labels)
+                FIELD_RULES.min_rating_labels <= len(field.rating_labels)
+                and all(
+                    0 < len(label.strip()) <= FIELD_RULES.max_rating_label_length
+                    for label in field.rating_labels
+                )
             )
             if field.type == "rating"
             else not field.rating_labels,
@@ -188,17 +234,25 @@ def validate_fields(fields: list[FormField]) -> None:
                 else not blank(condition.value),
                 "visible_when",
             )
-            if condition.operator != "answered":
-                condition_value: Any = (
-                    [condition.value]
-                    if condition.operator == "contains"
-                    else condition.value
+            if condition.operator == "contains":
+                valid(
+                    isinstance(condition.value, str)
+                    and condition.value in source.options,
+                    "visible_when",
                 )
-                validate_submitted_answers(
-                    [source.model_dump() | {"required": False, "visible_when": []}],
-                    {source.id: condition_value},
-                    partial=True,
-                )
+            elif condition.operator != "answered":
+                try:
+                    validate_submitted_answers(
+                        [source.model_dump() | {"required": False, "visible_when": []}],
+                        {source.id: condition.value},
+                        partial=True,
+                    )
+                except AccessError as error:
+                    error.context = {
+                        "field_id": field.id,
+                        "path": ["fields", field.id, "visible_when"],
+                    }
+                    raise
     visited: set[str] = set()
     visiting: set[str] = set()
 
@@ -355,7 +409,7 @@ def validate_submitted_answers(
                 continue
             valid(
                 len(identities) == len(set(identities))
-                and len(value) <= field.get("max_files", 1),
+                and len(value) <= field.get("max_files", FIELD_RULES.default_max_files),
                 "form_answer_file_count",
             )
         else:
@@ -363,6 +417,6 @@ def validate_submitted_answers(
                 isinstance(value, str)
                 and field.get("min_length", 0)
                 <= len(value)
-                <= field.get("max_length", 500 if kind == "short_text" else 10000),
+                <= field.get("max_length", FIELD_RULES.default_text_max_length[kind]),
                 "form_answer_text_invalid",
             )

@@ -1,12 +1,16 @@
 import type { Row } from "@bod/core";
 
+import { zBlockWrite } from "@bod/api-client/zod.gen";
 import {
+  clampPageOffset,
   collectPages,
   listRows,
+  PAGE_SIZE,
   removeRow,
   request,
   resourcePath,
   rowLabel,
+  searchText,
   useRecordCatalog,
   useRecordData,
   useTranslation,
@@ -29,6 +33,12 @@ export type TeachingBlockDraft = {
   revision: string;
   initial: string;
 };
+
+const memberSchema = zBlockWrite.shape.teaching_assignment_ids.toJSONSchema();
+const memberLimit = memberSchema.maxItems ?? Infinity;
+const memberMinimum = memberSchema.minItems ?? 0;
+const nameLimit = zBlockWrite.shape.name.maxLength ?? undefined;
+
 const fingerprint = (name: string, members: string[]) =>
   JSON.stringify([name, [...members].sort()]);
 
@@ -52,12 +62,26 @@ export function useTeachingBlocks(planId: string) {
     const row = planning.rows(collection).find((row) => row.id === id);
     return row ? rowLabel(row) : t("analysis.unknown");
   };
+  const assignmentFacts = (assignment: Row) => ({
+    subject: label(assignment.subject_id, "subjects"),
+    group: label(assignment.group_id, "teaching_groups"),
+    teacher: label(assignment.teacher_id, "users"),
+  });
   const assignmentLabel = (assignment: Row) =>
-    t("studio.assignmentLabel", {
-      subject: label(assignment.subject_id, "subjects"),
-      group: label(assignment.group_id, "teaching_groups"),
-      teacher: label(assignment.teacher_id, "users"),
-    });
+    t("studio.assignmentLabel", assignmentFacts(assignment));
+  const [search, setSearch] = useState("");
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const terms = searchText(search).split(/\s+/).filter(Boolean);
+  const matches = editor
+    ? plan.assignments.filter((assignment) => {
+        if (selectedOnly && !editor.members.includes(String(assignment.id))) return false;
+        if (!terms.length) return true;
+        const text = searchText(assignmentLabel(assignment));
+        return terms.every((term) => text.includes(term));
+      })
+    : [];
+  const pageOffset = clampPageOffset(offset, matches.length, PAGE_SIZE);
   const open = useMutation({
     mutationFn: async (block?: Row) => {
       const before = await cycleApi.readCycle({ path: { plan_id: planId } });
@@ -86,12 +110,20 @@ export function useTeachingBlocks(planId: string) {
     },
     onSuccess: (draft) => {
       save.reset();
+      setOffset(0);
+      setSearch("");
+      setSelectedOnly(false);
       setEditor(draft);
     },
   });
+  const valid =
+    !!editor &&
+    zBlockWrite.shape.name.safeParse(editor.name.trim()).success &&
+    editor.members.length >= memberMinimum &&
+    editor.members.length <= memberLimit;
   const save = useMutation({
     mutationFn: async () => {
-      if (!editor?.name.trim() || editor.members.length < 2) throw new Error(t("blocks.invalid"));
+      if (!editor || !valid) throw new Error(t("blocks.invalid"));
       return command(
         `block:${editor.id}`,
         editor.revision,
@@ -126,6 +158,29 @@ export function useTeachingBlocks(planId: string) {
     planning,
     records,
     assignmentLabel,
+    assignmentFacts,
+    memberLimit,
+    memberMinimum,
+    nameLimit,
+    valid,
+    search,
+    filterSearch: (value: string) => {
+      setOffset(0);
+      setSearch(value);
+    },
+    selectedOnly,
+    filterSelection: (value: boolean) => {
+      setOffset(0);
+      setSelectedOnly(value);
+      setSearch("");
+    },
+    visibleAssignments: matches.slice(0, pageOffset + PAGE_SIZE),
+    continuation: {
+      offset: pageOffset,
+      pageSize: PAGE_SIZE,
+      total: matches.length,
+      onChange: setOffset,
+    },
     open,
     editor,
     setEditor,

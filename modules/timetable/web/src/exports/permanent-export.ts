@@ -6,6 +6,7 @@ import type {
 } from "@bod/api-client/types.gen";
 
 export type PermanentScope = "group" | "teacher" | "room" | "student";
+
 export type PermanentContent = Pick<VersionOverview, "cycle_weeks" | "time_slots"> & {
   assignments: Pick<
     AssignmentOverview,
@@ -39,7 +40,10 @@ export function publishedContent(template: PublishedTemplate): PermanentContent 
     ],
   };
 }
+
 export type PermanentLesson = {
+  assignmentId: string;
+  roomId: string | null;
   id: string;
   subjectId: string;
   subject: string;
@@ -50,6 +54,7 @@ export type PermanentLesson = {
   room: string | null;
   weekCodes: string[];
 };
+
 export type PermanentSheet = {
   slots: VersionOverview["time_slots"];
   days: { position: number; cells: PermanentLesson[][] }[];
@@ -57,23 +62,6 @@ export type PermanentSheet = {
   teachers: { id: string; name: string }[];
   weeks: VersionOverview["cycle_weeks"];
 };
-
-export function permanentChoices(overview: PermanentContent, scope: PermanentScope) {
-  if (scope === "student") return [];
-  const choices = new Map<string, string>();
-  if (scope === "room") {
-    for (const entry of overview.entries)
-      if (entry.room_id)
-        choices.set(entry.room_id, entry.room_code ?? entry.room_name ?? entry.room_id);
-  } else {
-    for (const assignment of overview.assignments)
-      choices.set(
-        scope === "group" ? assignment.group_id : assignment.teacher_id,
-        scope === "group" ? assignment.group_name : assignment.teacher_name,
-      );
-  }
-  return [...choices].map(([value, label]) => ({ value, label }));
-}
 
 // shodne hodiny odecteme napric tydny po jedne, odlisnosti si ponechaji oznaceni tydne
 export function permanentSheet(
@@ -126,6 +114,8 @@ export function permanentSheet(
         weeks: new Set([entry.cycle_week_id]),
         lesson: {
           id: entry.id,
+          assignmentId: entry.teaching_assignment_id,
+          roomId: entry.room_id,
           subjectId: assignment.subject_id,
           subject: assignment.subject_name,
           code: assignment.subject_code,

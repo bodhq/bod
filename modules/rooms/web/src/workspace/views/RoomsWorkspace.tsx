@@ -8,6 +8,7 @@ import {
   useTranslation as useModuleTranslation,
 } from "@bod/core";
 
+// pro oblast uceben, rozsah budovy predej seznamu mistnosti.
 export function RoomsWorkspace({
   renderResource,
 }: {

@@ -11,6 +11,7 @@ export const resources: ResourceDefinition[] = [
   defineResource({
     id: "classbook_entries",
     labelReferences: ["subjects", "teaching_groups"],
+    getCategory: (row, references) => references.subjects?.[String(row.subject_id)],
     getLabel: (row, references) =>
       [
         references?.subjects?.[String(row.subject_id)],
@@ -25,6 +26,9 @@ export const resources: ResourceDefinition[] = [
     module: "classbook",
     get title() {
       return moduleI18n.t("classbook:copy.classRegisterRecords");
+    },
+    get description() {
+      return moduleI18n.t("classbook:copy.classRegisterRecordsHint");
     },
     get createLabel() {
       return moduleI18n.t("classbook:copy.recordTeaching");
@@ -42,7 +46,9 @@ export const resources: ResourceDefinition[] = [
         {
           nullable: true,
           patchOnly: true,
-          maxLength: 10000,
+          maxLength:
+            schemas.zClassbookEntriesPatch.shape.correction_reason.unwrap().unwrap().maxLength ??
+            undefined,
         },
       ),
       field("actual_room_id", { namespace: "classbook", key: "copy.actualRoom" }, "uuid", {
@@ -120,6 +126,9 @@ export const resources: ResourceDefinition[] = [
     module: "classbook",
     get title() {
       return moduleI18n.t("classbook:copy.studentsInLessons");
+    },
+    get description() {
+      return moduleI18n.t("classbook:copy.studentsInLessonsHint");
     },
     get createLabel() {
       return moduleI18n.t("classbook:copy.addStudentToLesson");
@@ -297,6 +306,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("classbook:copy.excuseRequestItems");
     },
+    get description() {
+      return moduleI18n.t("classbook:copy.excuseRequestItemsHint");
+    },
     get createLabel() {
       return moduleI18n.t("classbook:copy.addAbsenceToExcuseRequest");
     },
@@ -431,7 +443,7 @@ export const workflows: WorkflowDefinition[] = [
         }),
         field("note", { namespace: "classbook", key: "copy.note" }, "string", {
           nullable: true,
-          maxLength: 10000,
+          maxLength: schemas.zDecision.shape.note.unwrap().unwrap().maxLength ?? undefined,
         }),
       ],
     },

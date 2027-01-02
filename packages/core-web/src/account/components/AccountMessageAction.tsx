@@ -1,5 +1,3 @@
-import type { ComponentType } from "react";
-
 import { useExtension } from "../../modules/extensions";
 
 export interface AccountMessageProps {
@@ -8,7 +6,8 @@ export interface AccountMessageProps {
   onNavigate: () => void;
 }
 
+// pro zahajeni zpravy dostupnemu uctu, nezamenuj osobu s uctem.
 export function AccountMessageAction(props: AccountMessageProps) {
-  const Message = useExtension<ComponentType<AccountMessageProps>>("account.direct-message");
+  const Message = useExtension("account.direct-message");
   return Message ? <Message {...props} /> : null;
 }

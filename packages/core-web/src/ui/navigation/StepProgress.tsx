@@ -4,6 +4,8 @@ import { type CSSProperties, useId } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "./NavigationButton";
 
+// pro usporadane faze ulohy, pro rovnocenne cile pouzij SubNavigation. ovladace kroku nezdvojuj
+// dalsi radou filtru.
 export function StepProgress({
   steps,
   current,
@@ -12,6 +14,7 @@ export function StepProgress({
   disabled = false,
   label,
   compactOnNarrow = false,
+  density = "default",
 }: {
   steps: readonly string[];
   current: number;
@@ -21,6 +24,7 @@ export function StepProgress({
   disabled?: boolean | ((index: number) => boolean);
   label?: string;
   compactOnNarrow?: boolean;
+  density?: "default" | "compact";
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -30,7 +34,11 @@ export function StepProgress({
     completed ? completed[index] === true : !onChange && index < current;
   return (
     <div className="step-progress-wrap">
-      <p className="step-progress-caption" aria-live="polite" aria-atomic="true">
+      <p
+        className={density === "compact" ? "sr-only" : "step-progress-caption"}
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {active
           ? t("steps.position", { current: current + 1, total: steps.length })
           : steps.every((_, index) => isComplete(index))
@@ -39,13 +47,15 @@ export function StepProgress({
       </p>
       <ol
         className="step-progress"
-        data-compact={compactOnNarrow || undefined}
+        data-compact={compactOnNarrow || density === "compact" || undefined}
+        data-density={density}
         data-interactive={!!onChange || undefined}
         style={{ "--step-count": steps.length } as CSSProperties}
         aria-label={label ?? t("steps.label")}
       >
         {steps.map((title, index) => {
           const done = isComplete(index);
+          const showStatus = !onChange || !!completed || current === index;
           const statusId = `${id}-${index}`;
           const content = (
             <>
@@ -53,15 +63,17 @@ export function StepProgress({
                 {done ? <Check /> : index + 1}
               </span>
               <span className="step-progress-title">{title}</span>
-              <span id={statusId} className="sr-only">
-                {t(
-                  done
-                    ? "steps.complete"
-                    : current === index
-                      ? "steps.current"
-                      : "steps.incomplete",
-                )}
-              </span>
+              {showStatus && (
+                <span id={statusId} className="sr-only" aria-hidden={!!onChange || undefined}>
+                  {t(
+                    done
+                      ? "steps.complete"
+                      : current === index
+                        ? "steps.current"
+                        : "steps.incomplete",
+                  )}
+                </span>
+              )}
             </>
           );
           return (
@@ -74,8 +86,7 @@ export function StepProgress({
                 <NavigationButton
                   size="default"
                   className="step-progress-link"
-                  aria-label={title}
-                  aria-describedby={statusId}
+                  aria-describedby={showStatus ? statusId : undefined}
                   disabled={typeof disabled === "function" ? disabled(index) : disabled}
                   onClick={() => onChange(index)}
                 >

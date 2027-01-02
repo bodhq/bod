@@ -8,11 +8,13 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   recordQueries,
+  usePagedRows,
   usePermissions,
   useTranslation,
   ValueGroup,
@@ -21,6 +23,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { registryQueries } from "../../api";
 import { Invitation } from "../components/IssueAccounts";
 
@@ -28,10 +31,15 @@ export function IssuedAccess() {
   const { t } = useTranslation("school");
   const [tab, choose] = useState<"invitations" | "batches">("invitations");
   return (
-    <Panel className="ui-stack">
-      <PanelHeader title={t("people.issuance")} />
+    <Panel stack>
+      <PanelHeader
+        variant="page"
+        title={t("people.issuance")}
+        description={t("people.issuanceHint")}
+      />
       <ChoiceGroup
         variant="filter"
+        layout="grid"
         label={t("people.issuance")}
         value={tab}
         onChange={choose}
@@ -44,12 +52,13 @@ export function IssuedAccess() {
     </Panel>
   );
 }
+
 function Invitations() {
   const { t } = useTranslation("school");
-  const [offset, page] = useState(0);
+
   const [q, setQ] = useState("");
   const [status, choose] = useState<InvitationRead["status"]>("pending");
-  const list = useQuery(registryQueries.invitations(q.trim(), status, offset));
+  const list = usePagedRows((offset) => registryQueries.invitations(q.trim(), status, offset), 20);
   const [selected, open] = useState("");
   const namesAllowed = usePermissions()("users.manage");
   const directory = useQuery({
@@ -70,30 +79,35 @@ function Invitations() {
   );
   return (
     <>
-      <Input
-        type="search"
-        maxLength={150}
-        label={t("people.query")}
-        value={q}
-        onChange={(event) => {
-          setQ(event.target.value);
-          page(0);
-          open("");
-        }}
-      />
-      <ChoiceGroup
-        label={t("people.status")}
-        value={status}
-        onChange={(value) => {
-          choose(value);
-          page(0);
-          open("");
-        }}
-        options={(["pending", "used", "expired", "revoked"] as const).map((value) => ({
-          value,
-          label: t(`people.${value}` as const),
-        }))}
-      />
+      <PanelToolbar>
+        <Input
+          type="search"
+          fieldWidth="standard"
+          maxLength={limits.invitationSearch}
+          aria-label={t("people.query")}
+          placeholder={t("people.query")}
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value);
+
+            open("");
+          }}
+        />
+        <ChoiceGroup
+          variant="filter"
+          label={t("people.status")}
+          value={status}
+          onChange={(value) => {
+            choose(value);
+
+            open("");
+          }}
+          options={(["pending", "used", "expired", "revoked"] as const).map((value) => ({
+            value,
+            label: t(`people.${value}` as const),
+          }))}
+        />
+      </PanelToolbar>
       {namesAllowed && !!list.data?.length && directory.error && (
         <ErrorState error={directory.error} onRetry={directory.refetch} />
       )}
@@ -116,19 +130,11 @@ function Invitations() {
           ))}
         </ul>
       )}
-      <Pagination
-        count={list.data?.length ?? 0}
-        offset={offset}
-        pageSize={20}
-        pending={list.isFetching}
-        onChange={(next) => {
-          page(next);
-          open("");
-        }}
-      />
+      <LoadMore {...list.continuation} />
     </>
   );
 }
+
 function InvitationRow({
   item,
   account,
@@ -170,10 +176,11 @@ function InvitationRow({
     </RecordRow>
   );
 }
+
 function Batches() {
   const { t } = useTranslation("school");
-  const [offset, page] = useState(0);
-  const query = useQuery(registryQueries.batches(offset));
+
+  const query = usePagedRows((offset) => registryQueries.batches(offset), 20);
   return (
     <>
       {query.isError ? (
@@ -195,13 +202,7 @@ function Batches() {
           ))}
         </ul>
       )}
-      <Pagination
-        count={query.data?.length ?? 0}
-        pageSize={20}
-        offset={offset}
-        pending={query.isFetching}
-        onChange={page}
-      />
+      <LoadMore {...query.continuation} />
     </>
   );
 }

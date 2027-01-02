@@ -6,7 +6,7 @@ import {
   EmptyState,
   Input,
   SelectionButton,
-  searchText,
+  textMatcher,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -34,15 +34,16 @@ export function TransferDetails({
     id: room.id,
     code: room.code,
     label: roomOption(room),
+    category: t(counts.missing ? "board.incompleteRoutes" : "board.completeRoutes"),
     note: counts.missing ? t("review.remaining", { count: counts.missing }) : undefined,
   }));
   const origin =
     directory.find((room) => room.id === originId) ?? directory.find((r) => r.note) ?? directory[0];
   if (!origin) return null;
   const index = new Map(connections.map((row) => [pairKey(row), row.relative_cost]));
-  const needle = searchText(search.trim());
+  const matchesText = textMatcher(search);
   const items = rooms
-    .filter((room) => room.id !== origin.id && searchText(roomOption(room)).includes(needle))
+    .filter((room) => room.id !== origin.id && matchesText(roomOption(room)))
     .map((room) => ({
       room,
       forward: index.get(`${origin.id}/${room.id}`),
@@ -58,7 +59,7 @@ export function TransferDetails({
         filter("");
       }}
     >
-      <div className="route-search">
+      <div className="route-search ui-filter-surface">
         <Input
           type="search"
           label={t("transfers.savedFrom", { code: origin.code })}

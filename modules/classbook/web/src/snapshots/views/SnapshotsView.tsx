@@ -1,6 +1,7 @@
 import {
   AsyncList,
   addDays,
+  Badge,
   Button,
   CommandForm,
   DataTable,
@@ -10,24 +11,28 @@ import {
   Dialog,
   dateLabel,
   EmptyState,
-  Pagination,
+  LoadMore,
+  MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   queryContent,
   RecordPicker,
   RecordRow,
+  Stack,
   TextContent,
   today,
   usePermissions,
   useRecordScope,
   useReferenceNames,
   useTranslation,
+  ValueText,
 } from "@bod/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { type Snapshot, useCreateSnapshot, useSnapshots } from "../api";
 
-export function SnapshotsView() {
+export function SnapshotsView({ filters }: { filters?: ReactNode }) {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
   const scope = useRecordScope();
@@ -36,38 +41,41 @@ export function SnapshotsView() {
       <EmptyState title={t("administration.directoryAccess")} />
     </Panel>
   ) : (
-    <SnapshotList key={String(scope?.defaults.school_year_id ?? "")} />
+    <SnapshotList filters={filters} key={String(scope?.defaults.school_year_id ?? "")} />
   );
 }
-function SnapshotList() {
+
+function SnapshotList({ filters }: { filters?: ReactNode }) {
   const { t } = useTranslation("classbook");
   const scope = useRecordScope();
   const [group, setGroup] = useState("");
-  const [offset, setOffset] = useState(0);
-  const query = useSnapshots(group, offset);
+
+  const query = useSnapshots(group);
   const [create, setCreate] = useState(false);
   const [selected, setSelected] = useState<Snapshot | null>(null);
   return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("snapshots.title")}
-        description={t("snapshots.hint")}
+    <Panel stack>
+      <PanelHeader variant="page" title={t("snapshots.title")} description={t("snapshots.hint")} />
+      <PanelToolbar
+        align="end"
         actions={
           <Button disabled={!group} onClick={() => setCreate(true)}>
             {t("snapshots.create")}
           </Button>
         }
-      />
-      <RecordPicker
-        resource="teaching_groups"
-        label={t("snapshots.group")}
-        value={[group].filter(Boolean)}
-        filter={(row) => row.school_year_id === scope?.defaults.school_year_id}
-        onChange={(ids) => {
-          setGroup(ids[0] ?? "");
-          setOffset(0);
-        }}
-      />
+      >
+        {filters}
+
+        <RecordPicker
+          resource="teaching_groups"
+          label={t("snapshots.group")}
+          value={[group].filter(Boolean)}
+          filter={(row) => row.school_year_id === scope?.defaults.school_year_id}
+          onChange={(ids) => {
+            setGroup(ids[0] ?? "");
+          }}
+        />
+      </PanelToolbar>
       {!group ? (
         <EmptyState title={t("snapshots.choose")} />
       ) : (
@@ -89,37 +97,24 @@ function SnapshotList() {
                     from: dateLabel(item.data.date_from),
                     to: dateLabel(addDays(item.data.date_to, -1)),
                   })}
-                  actions={
-                    <Button variant="secondary" onClick={() => setSelected(item.data)}>
-                      {t("snapshots.open")}
-                    </Button>
+                  open={{ label: t("snapshots.open"), onClick: () => setSelected(item.data) }}
+                  metadata={
+                    <>
+                      <DateText
+                        value={item.data.created_at}
+                        includeTime
+                        label={t("snapshots.created")}
+                      />
+                      <ValueText>
+                        {t("snapshots.entries")} {item.data.entries.length}
+                      </ValueText>
+                    </>
                   }
-                >
-                  <DetailList
-                    items={[
-                      {
-                        key: "created",
-                        label: t("snapshots.created"),
-                        value: <DateText value={item.data.created_at} includeTime />,
-                      },
-                      {
-                        key: "count",
-                        label: t("snapshots.entries"),
-                        value: String(item.data.entries.length),
-                      },
-                    ]}
-                  />
-                </RecordRow>
+                />
               )
             }
           </AsyncList>
-          <Pagination
-            offset={offset}
-            pageSize={10}
-            count={query.data?.length ?? 0}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
       {create && (
@@ -128,7 +123,7 @@ function SnapshotList() {
           onClose={() => setCreate(false)}
           onSaved={(snapshot) => {
             setCreate(false);
-            setOffset(0);
+
             setSelected(snapshot);
           }}
         />
@@ -137,6 +132,7 @@ function SnapshotList() {
     </Panel>
   );
 }
+
 function SnapshotForm({
   group,
   onClose,
@@ -180,15 +176,18 @@ function SnapshotForm({
     </CommandForm>
   );
 }
+
 function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: () => void }) {
   const { t } = useTranslation("classbook");
-  const [offset, setOffset] = useState(0);
+
   const names = useReferenceNames(["teaching_groups", "users"]);
+  const [offset, setOffset] = useState(0);
   return (
     <Dialog open size="wide" title={t("snapshots.detailTitle")} onClose={onClose} showCancel>
-      <div className="ui-stack">
+      <Stack>
         <p>{t("snapshots.hint")}</p>
         <DetailList
+          layout="summary"
           items={[
             {
               key: "group",
@@ -213,7 +212,7 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
         />
         <DataTable
           label={t("snapshots.entries")}
-          rows={snapshot.entries.slice(offset, offset + 20)}
+          rows={snapshot.entries.slice(0, offset + 20)}
           getKey={(row) => row.id}
           columns={[
             {
@@ -237,18 +236,21 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
             {
               key: "status",
               label: t("delegations.status"),
-              render: (row) => t(row.status === "signed" ? "snapshots.signed" : "snapshots.draft"),
+              render: (row) => (
+                <Badge kind="status" variant="plain">
+                  {t(row.status === "signed" ? "snapshots.signed" : "snapshots.draft")}
+                </Badge>
+              ),
             },
           ]}
         />
-        <Pagination
+        <MoreRows
           offset={offset}
           pageSize={20}
-          count={snapshot.entries.slice(offset, offset + 20).length}
           total={snapshot.entries.length}
           onChange={setOffset}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

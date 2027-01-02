@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from server.main import app
 
-from tests.api.factories.accounts import complete_password, issue, sign_in
+from tests.api.factories.accounts import activate, issue, sign_in
 from tests.api.support.http import HEADERS
 
 
@@ -28,7 +28,7 @@ def directory(admin):
         active = payload.pop("is_active", True)
         response = admin.post("/api/v1/admin/users", json=payload)
         assert response.status_code == 201, response.text
-        user = response.json()["user"]
+        user = activate(admin, response.json())["user"]
         if not active:
             response = admin.patch(
                 f"/api/v1/admin/users/{user['id']}", json={"is_active": False}
@@ -110,7 +110,6 @@ def test_directory_requires_users_manage(admin):
         assert user.get("/api/v1/admin/user-directory").status_code == 401
         sign_in(user, account)
         assert user.get("/api/v1/admin/user-directory").status_code == 403
-        complete_password(user, account)
         assert user.get("/api/v1/admin/user-directory").status_code == 403
 
 

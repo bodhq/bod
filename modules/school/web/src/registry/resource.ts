@@ -1,5 +1,5 @@
 import { zRegistryStudentCreate } from "@bod/api-client/zod.gen";
-import { defineResource, field, i18n } from "@bod/core";
+import { defineResource, field, i18n, requireValue } from "@bod/core";
 import { BookUser } from "lucide-react";
 export const registryResource = defineResource({
   id: "registry_students",
@@ -7,6 +7,9 @@ export const registryResource = defineResource({
   icon: BookUser,
   get title() {
     return i18n.t("school:registry.title");
+  },
+  get description() {
+    return i18n.t("school:registry.hint");
   },
   path: "/api/v1/registry/students",
   itemPath: "/api/v1/registry/students/{id}",
@@ -18,11 +21,11 @@ export const registryResource = defineResource({
   fields: [
     field("first_name", { namespace: "school", key: "registry.firstName" }, "string", {
       required: true,
-      maxLength: 150,
+      maxLength: requireValue(zRegistryStudentCreate.shape.first_name.maxLength),
     }),
     field("last_name", { namespace: "school", key: "registry.lastName" }, "string", {
       required: true,
-      maxLength: 150,
+      maxLength: requireValue(zRegistryStudentCreate.shape.last_name.maxLength),
     }),
   ],
   readFields: ["first_name", "last_name"],

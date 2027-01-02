@@ -12,7 +12,17 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-const icons: Record<string, LucideIcon> = {
+const titles = {
+  lessons: "tabs.lessons",
+  students: "tabs.students",
+  decide: "tabs.decide",
+  check: "tabs.check",
+  manage: "tabs.manage",
+  overview: "tabs.overview",
+  excuses: "tabs.excuses",
+} as const;
+
+const icons: Record<keyof typeof titles, LucideIcon> = {
   lessons: BookOpen,
   overview: ChartColumn,
   excuses: MessageSquare,
@@ -22,6 +32,7 @@ const icons: Record<string, LucideIcon> = {
   check: ClipboardList,
 };
 
+// pro prechod mezi castmi tridnice, filtry ponech u dat.
 export function ClassbookNavigation({
   views,
   active,
@@ -46,11 +57,21 @@ export function ClassbookNavigation({
         const query = new URLSearchParams(params.toString());
         query.set("view", view.id);
         query.delete("request");
+        query.delete("record");
+        query.delete("section");
+        if (view.id !== "manage") query.delete("evidence");
         query.delete("absenceDay");
         return {
-          title: view.id === "students" ? t("review.title") : view.title,
+          id: view.id,
+          title:
+            view.id === "decide"
+              ? t("copy.excuseRequests")
+              : view.id === "check" || view.id === "manage" || view.id === "students"
+                ? t(titles[view.id])
+                : view.title,
+          mobileTitle: t(titles[view.id]),
           href: `${pathname}?${query}`,
-          icon: icons[view.id] ?? BookOpen,
+          icon: icons[view.id],
           isActive: () => active === view.id,
         };
       })}

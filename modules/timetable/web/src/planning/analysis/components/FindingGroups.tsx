@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 
-import { Button, Pagination, PanelHeader, useTranslation } from "@bod/core";
+import {
+  clampPageOffset,
+  MoreRows,
+  NavigationButton,
+  PanelHeader,
+  useTranslation,
+} from "@bod/core";
 import { useId, useState } from "react";
 
 type FindingGroup<T> = {
@@ -10,8 +16,10 @@ type FindingGroup<T> = {
   status?: ReactNode;
   action?: ReactNode;
 };
+
 const pageSize = 10;
 
+// pro seskupene nalezy kontroly, zachovej cestu k dotcenym hodinam.
 export function FindingGroups<T>({
   groups,
   renderPage,
@@ -31,10 +39,10 @@ export function FindingGroups<T>({
         if (!findings.length) return null;
         if (findings.length === 1) return <li key={key}>{renderPage(findings)}</li>;
         const open = expanded === null ? groups.length === 1 : expanded === key;
-        const start = Math.min(offset, Math.floor((findings.length - 1) / pageSize) * pageSize);
+        const start = clampPageOffset(offset, findings.length, pageSize);
         const contentId = `${id}-${index}`;
         return (
-          <li key={key} className="ui-stack gap-2">
+          <li key={key} className="ui-stack" data-spacing="related">
             <PanelHeader
               level="h3"
               title={title}
@@ -43,8 +51,8 @@ export function FindingGroups<T>({
                 <>
                   {status}
                   {action}
-                  <Button
-                    variant="secondary"
+                  <NavigationButton
+                    size="default"
                     aria-expanded={open}
                     aria-controls={contentId}
                     onClick={() => {
@@ -53,17 +61,16 @@ export function FindingGroups<T>({
                     }}
                   >
                     {t(open ? "analysis.hideFindings" : "analysis.showFindings")}
-                  </Button>
+                  </NavigationButton>
                 </>
               }
             />
             <div id={contentId} className={open ? "ui-stack" : undefined} hidden={!open}>
               {open && (
                 <>
-                  {renderPage(findings.slice(start, start + pageSize), group)}
-                  <Pagination
+                  {renderPage(findings.slice(0, start + pageSize), group)}
+                  <MoreRows
                     offset={start}
-                    count={Math.min(pageSize, findings.length - start)}
                     total={findings.length}
                     pageSize={pageSize}
                     onChange={setOffset}

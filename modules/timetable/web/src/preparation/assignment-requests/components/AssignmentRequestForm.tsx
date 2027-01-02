@@ -1,5 +1,6 @@
 import type { AssignmentRequestChoice } from "@bod/api-client";
 
+import { zAssignmentRequestCreate } from "@bod/api-client/zod.gen";
 import {
   addDays,
   CommandForm,
@@ -39,6 +40,7 @@ export function AssignmentRequestForm({
     values.to < chosen.valid_to;
   return (
     <CommandForm
+      feedback="sent"
       presentation="dialog"
       title={t("assignmentRequests.create")}
       values={values}
@@ -82,7 +84,12 @@ export function AssignmentRequestForm({
           >
             <option value="">{t("assignmentRequests.choose")}</option>
             {choices.data.map((row) => (
-              <option key={courseKey(row)} value={courseKey(row)}>
+              <option
+                data-short-label={[row.source_group_name, row.target_school_year_name].join(", ")}
+                data-category={row.subject_name}
+                key={courseKey(row)}
+                value={courseKey(row)}
+              >
                 {[row.source_group_name, row.subject_name, row.target_school_year_name].join(", ")}
               </option>
             ))}
@@ -99,7 +106,7 @@ export function AssignmentRequestForm({
           )}
           <Textarea
             label={t("assignmentRequests.note")}
-            maxLength={10000}
+            maxLength={zAssignmentRequestCreate.shape.note.unwrap().unwrap().maxLength ?? undefined}
             value={values.note}
             onChange={(e) => set({ ...values, note: e.target.value })}
           />

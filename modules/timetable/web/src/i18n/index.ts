@@ -12,6 +12,7 @@ import * as planningReview from "./planning/review";
 import * as planningVersions from "./planning/versions";
 import * as preparationAssignmentRequests from "./preparation/assignment-requests";
 import * as preparationBlocks from "./preparation/blocks";
+import * as preparationCalendar from "./preparation/calendar";
 import * as preparationCycles from "./preparation/cycles";
 import * as preparationTeachingLoads from "./preparation/teaching-loads";
 import * as scheduleCommon from "./schedule/common";
@@ -36,6 +37,7 @@ const messagesCatalog = mergeMessages(
   planningVersions,
   preparationAssignmentRequests,
   preparationBlocks,
+  preparationCalendar,
   preparationCycles,
   preparationTeachingLoads,
   scheduleCommon,

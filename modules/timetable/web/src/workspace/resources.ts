@@ -49,7 +49,7 @@ export const resources: ResourceDefinition[] = [
       ),
       field("name", { namespace: "timetable", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 150,
+        maxLength: schemas.zTeachingPlansCreate.shape.name.maxLength ?? undefined,
       }),
       field("school_year_id", { namespace: "timetable", key: "copy.schoolYear" }, "uuid", {
         required: true,
@@ -76,6 +76,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.assignments");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.assignmentsHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.assignTeaching");
@@ -108,7 +111,9 @@ export const resources: ResourceDefinition[] = [
         {
           nullable: true,
           reference: "room_types",
-          maxLength: 50,
+          maxLength:
+            schemas.zTeachingAssignmentsCreate.shape.required_room_type_code.unwrap().unwrap()
+              .maxLength ?? undefined,
         },
       ),
       field(
@@ -167,11 +172,12 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("code", { namespace: "timetable", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 20,
+        maxLength: schemas.zTeachingCycleWeeksCreate.shape.code.maxLength ?? undefined,
       }),
       field("name", { namespace: "timetable", key: "copy.name" }, "string", {
         nullable: true,
-        maxLength: 100,
+        maxLength:
+          schemas.zTeachingCycleWeeksCreate.shape.name.unwrap().unwrap().maxLength ?? undefined,
       }),
       field("position", { namespace: "timetable", key: "copy.order" }, "integer", {
         required: true,
@@ -228,6 +234,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.weekCalendar");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.weekCalendarHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.setTeachingWeek");
     },
@@ -262,6 +271,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.dayExceptions");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.dayExceptionsHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.editTeachingDay");
     },
@@ -292,6 +304,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.weeklyRequirements");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.weeklyRequirementsHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.setPeriodCount");
@@ -330,6 +345,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.teachingBlocks");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.teachingBlocksHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.newSharedBlock");
     },
@@ -345,7 +363,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "timetable", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: schemas.zTeachingBlocksCreate.shape.name.maxLength ?? undefined,
       }),
     ],
     readFields: ["cycle_week_id", "id", "name"],
@@ -357,6 +375,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.blockMembership");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.blockMembershipHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addTeachingToBlock");
@@ -407,20 +428,19 @@ export const resources: ResourceDefinition[] = [
     permission: "timetable.edit",
     keys: ["id"],
     fields: [
+      field("teacher_id", { namespace: "timetable", key: "copy.teacher3" }, "uuid", {
+        required: true,
+      }),
+      field("starts_at", { namespace: "timetable", key: "copy.starts" }, "date-time", {
+        required: true,
+      }),
       field("ends_at", { namespace: "timetable", key: "copy.ends" }, "date-time", {
         required: true,
       }),
       field("reason", { namespace: "timetable", key: "copy.reason" }, "string", { nullable: true }),
-      field("starts_at", { namespace: "timetable", key: "copy.starts" }, "date-time", {
-        required: true,
-      }),
-      field("teacher_id", { namespace: "timetable", key: "copy.teacher3" }, "uuid", {
-        required: true,
-        reference: "users",
-        referenceKey: "person_id",
-      }),
     ],
-    readFields: ["ends_at", "id", "reason", "starts_at", "teacher_id"],
+    readFields: ["teacher_id", "starts_at", "ends_at", "reason", "id"],
+    listFields: ["teacher_id", "starts_at", "ends_at", "reason"],
     createSchema: schemas.zTeacherUnavailabilityCreate,
     patchSchema: schemas.zTeacherUnavailabilityPatch,
   }),
@@ -442,12 +462,12 @@ export const resources: ResourceDefinition[] = [
     permission: "timetable.edit",
     keys: ["id"],
     fields: [
-      field("description", { namespace: "timetable", key: "copy.description" }, "string", {
-        nullable: true,
-      }),
       field("name", { namespace: "timetable", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: schemas.zTimeGridsCreate.shape.name.maxLength ?? undefined,
+      }),
+      field("description", { namespace: "timetable", key: "copy.description" }, "string", {
+        nullable: true,
       }),
     ],
     readFields: [
@@ -467,6 +487,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.periods");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.periodsHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addATeachingPeriod");
@@ -500,6 +523,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.timetableVersions");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.timetableVersionsHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.newTimetableDraft");
     },
@@ -529,11 +555,11 @@ export const resources: ResourceDefinition[] = [
       ),
       field("name", { namespace: "timetable", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 150,
+        maxLength: schemas.zTimetableVersionsCreate.shape.name.maxLength ?? undefined,
       }),
       field("status", { namespace: "timetable", key: "copy.status" }, "string", {
-        defaultValue: "draft",
-        options: ["draft", "published", "archived"],
+        defaultValue: schemas.zTimetableVersionsCreate.shape.status.parse(undefined),
+        options: schemas.zTimetableVersionsCreate.shape.status.unwrap().unwrap().options,
       }),
       field("teaching_plan_id", { namespace: "timetable", key: "copy.teachingPlan" }, "uuid", {
         required: true,
@@ -581,6 +607,9 @@ export const resources: ResourceDefinition[] = [
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.timetableEntries");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.timetableEntriesHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.placeLesson");
@@ -654,6 +683,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.timetablePreferences");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.timetablePreferencesHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addTimetablePreference");
     },
@@ -665,7 +697,7 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("code", { namespace: "timetable", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 100,
+        options: [...preferenceCodes],
       }),
       field("parameters", { namespace: "timetable", key: "copy.ruleSettings" }, "object", {
         nullable: true,
@@ -689,9 +721,13 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "lesson_occurrences",
+    canDelete: () => false,
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.lessonOccurrences");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.lessonOccurrencesHint");
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.addLessonOccurrence");
@@ -719,6 +755,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("timetable:copy.substitutions");
     },
+    get description() {
+      return moduleI18n.t("timetable:copy.substitutionsHint");
+    },
     get createLabel() {
       return moduleI18n.t("timetable:copy.changeLesson");
     },
@@ -730,7 +769,7 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("change_type", { namespace: "timetable", key: "copy.change" }, "string", {
         required: true,
-        options: ["modified", "cancelled"],
+        options: schemas.zLessonChangesCreate.shape.change_type.options,
       }),
       field(
         "lesson_occurrence_id",
@@ -884,11 +923,11 @@ export const workflows: WorkflowDefinition[] = [
       fields: [
         field("name", { namespace: "timetable", key: "copy.name" }, "string", {
           required: true,
-          maxLength: 150,
+          maxLength: schemas.zCloneCommand.shape.name.maxLength ?? undefined,
         }),
         field("plan_name", { namespace: "timetable", key: "copy.newPlanName" }, "string", {
           required: true,
-          maxLength: 150,
+          maxLength: schemas.zCloneCommand.shape.plan_name.maxLength ?? undefined,
         }),
       ],
     },

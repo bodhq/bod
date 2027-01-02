@@ -1,0 +1,182 @@
+@layer components {
+  .app-shell {
+    --drawer-left: max(var(--shell-inset), var(--bod-safe-left));
+    --drawer-right: max(var(--shell-inset), var(--bod-safe-right));
+    --drawer-available: calc(100dvw - var(--drawer-left) - var(--drawer-right));
+    --drawer-size: min(
+      var(--drawer-available),
+      20rem,
+      max(17rem, 100dvw - var(--drawer-left) - var(--bod-layout-touch))
+    );
+  }
+
+  .app-shell > .ui-drawer-shade {
+    position: fixed;
+    z-index: var(--layer-sticky);
+    inset: 0 auto 0 0;
+    --drawer-cover: calc(var(--drawer-left) + var(--drawer-size));
+    --drawer-direction: to left;
+    display: none;
+  }
+
+  .app-shell:has(> .mobile-navigation:is([open], [data-exiting])) > .ui-drawer-shade {
+    display: block;
+  }
+
+  .app-shell:has(> .mobile-navigation[open]) > .app-shell-content {
+    opacity: 0.5;
+  }
+
+  .app-shell:has(> .mobile-navigation[data-exiting]) > .ui-drawer-shade {
+    transform: translateX(-100%);
+  }
+
+  .app-dialog.mobile-navigation[data-presentation="drawer"]::backdrop {
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  .mobile-navigation.app-dialog {
+    --drawer-top: max(var(--shell-inset), var(--bod-safe-top));
+    --drawer-bottom: max(var(--shell-inset), var(--bod-safe-bottom));
+    --drawer-padding: var(--bod-space-2);
+    --drawer-radius: calc(var(--radius-control) + var(--drawer-padding));
+    width: var(--drawer-size);
+    height: calc(100dvh - var(--drawer-top) - var(--drawer-bottom));
+    max-height: none;
+    overflow: hidden;
+    padding: 0;
+    margin: var(--drawer-top) 0 0 var(--drawer-left);
+    border-radius: var(--drawer-radius);
+    background: var(--surface-navigation);
+  }
+
+  .mobile-navigation.app-dialog::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--surface-outline);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .mobile-navigation:is([open], [data-exiting]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* webkit pri close okamzite odstrani dialog z horni vrstvy */
+  .mobile-navigation.app-dialog[data-exiting]:not([open]) {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-popup);
+    pointer-events: none;
+  }
+
+  .mobile-navigation > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .mobile-navigation .app-sidebar {
+    --sidebar-row: max(var(--control-size), var(--bod-layout-touch));
+    --brand-height: calc(var(--bod-layout-touch) + 2 * var(--drawer-padding));
+    scroll-padding-block: calc(var(--brand-height) + var(--bod-space-1)) var(--bod-space-2);
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    border: 0;
+    box-shadow: none;
+    padding: 0 var(--drawer-padding) var(--drawer-padding);
+  }
+
+  .mobile-navigation .sidebar-brand {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex-shrink: 0;
+    gap: var(--content-gap);
+    margin-block-end: 0;
+    min-height: var(--brand-height);
+    padding-block: var(--drawer-padding);
+    background: var(--surface-navigation);
+  }
+
+  .mobile-navigation .app-sidebar > .nav-list:not(.sidebar-overview) {
+    /* posouva se cely panel, vcetne uctu a dlouhych skupin */
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+
+  .mobile-navigation .app-sidebar > .nav-list .nav-link > .nav-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-navigation .sidebar-account .ui-profile-preview-copy {
+    grid-template-rows: auto auto;
+  }
+
+  .mobile-navigation .sidebar-account .ui-profile-preview-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-navigation .sidebar-user {
+    --control-size: var(--bod-layout-touch);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--bod-space-2);
+  }
+
+  .mobile-navigation .sidebar-user > .sidebar-account {
+    padding-inline-end: var(--sidebar-icon-padding);
+  }
+
+  .mobile-navigation .sidebar-bottom {
+    flex-shrink: 0;
+    padding-top: var(--bod-space-2);
+    container-type: inline-size;
+  }
+
+  /* odhlaseni zustava v dosahu, na nizkem okne ma prednost prostor pro odkazy */
+  @media (min-height: 28rem) {
+    .mobile-navigation .sidebar-bottom {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 1;
+      background: var(--surface-navigation);
+      box-shadow: 0 calc(-1 * var(--bod-space-2)) var(--bod-space-3) var(--surface-navigation);
+      padding-block-end: var(--drawer-padding);
+    }
+
+    .mobile-navigation .app-sidebar {
+      padding-block-end: 0;
+    }
+
+    .mobile-navigation .nav-link {
+      scroll-margin-block-end: calc(var(--sidebar-end-row) + var(--bod-space-4));
+    }
+  }
+
+  /* pri zvetsenem pismu ma prednost jmeno a role */
+  @container (width < 17rem) {
+    .mobile-navigation .sidebar-user > .sidebar-account {
+      padding-inline: var(--bod-space-1);
+    }
+
+    .mobile-navigation .sidebar-account :is(.ui-avatar, svg) {
+      display: none;
+    }
+  }
+}

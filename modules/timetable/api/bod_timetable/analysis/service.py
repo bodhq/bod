@@ -89,7 +89,7 @@ def analyze(
         table = {
             "class": "classes",
             "group": "teaching_groups",
-            "teacher": "users",
+            "teacher": "people",
             "room": "rooms",
         }[entity_type]
         target = snapshot.one(table, id=entity_id)

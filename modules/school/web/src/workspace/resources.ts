@@ -1,7 +1,7 @@
 import type { ResourceDefinition, WorkflowDefinition } from "@bod/core";
 
 import * as schemas from "@bod/api-client/zod.gen";
-import { defineResource, field, i18n as moduleI18n } from "@bod/core";
+import { defineResource, field, i18n as moduleI18n, requireValue } from "@bod/core";
 import {
   BookOpen,
   CalendarDays,
@@ -16,6 +16,8 @@ import {
   Users,
 } from "lucide-react";
 
+import { gradeCategory } from "../groups/grade-category";
+import { groupCategory } from "../groups/membership";
 import { registryResource } from "../registry/resource";
 
 export const resources: ResourceDefinition[] = [
@@ -25,6 +27,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.fieldsOfStudy");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.fieldsOfStudyHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.newFieldOfStudy");
@@ -37,14 +42,14 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("code", { namespace: "school", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: requireValue(schemas.zStudyFieldsCreate.shape.code.maxLength),
       }),
       field("is_active", { namespace: "school", key: "copy.active" }, "boolean", {
         defaultValue: true,
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zStudyFieldsCreate.shape.name.maxLength),
       }),
     ],
     readFields: ["code", "id", "is_active", "name"],
@@ -56,6 +61,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.assignmentByFieldOfStudy");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.assignmentByFieldOfStudyHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.addFieldOfStudy");
@@ -99,7 +107,7 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 20,
+        maxLength: requireValue(schemas.zSchoolYearsCreate.shape.name.maxLength),
       }),
       field("starts_on", { namespace: "school", key: "copy.firstDayOfTheSchoolYear" }, "date", {
         required: true,
@@ -109,7 +117,7 @@ export const resources: ResourceDefinition[] = [
         exclusiveEnd: true,
       }),
     ],
-    readFields: ["ends_on", "id", "name", "starts_on"],
+    readFields: ["id", "name", "starts_on", "ends_on"],
     createSchema: schemas.zSchoolYearsCreate,
     patchSchema: schemas.zSchoolYearsPatch,
   }),
@@ -118,6 +126,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.specializations");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.specializationsHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.newSpecialisation");
@@ -134,14 +145,14 @@ export const resources: ResourceDefinition[] = [
       }),
       field("code", { namespace: "school", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: requireValue(schemas.zSpecializationsCreate.shape.code.maxLength),
       }),
       field("is_active", { namespace: "school", key: "copy.active" }, "boolean", {
         defaultValue: true,
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zSpecializationsCreate.shape.name.maxLength),
       }),
     ],
     readFields: ["study_field_id", "code", "id", "is_active", "name"],
@@ -150,6 +161,7 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "classes",
+    getCategory: gradeCategory,
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.classes");
@@ -178,7 +190,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: requireValue(schemas.zClassesCreate.shape.name.maxLength),
       }),
       field("school_year_id", { namespace: "school", key: "copy.schoolYear" }, "uuid", {
         required: true,
@@ -194,6 +206,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.classEnrollments");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.classEnrollmentsHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.addStudent");
@@ -250,6 +265,9 @@ export const resources: ResourceDefinition[] = [
     get title() {
       return moduleI18n.t("school:copy.parentsAndChildren");
     },
+    get description() {
+      return moduleI18n.t("school:copy.parentsAndChildrenHint");
+    },
     get createLabel() {
       return moduleI18n.t("school:copy.linkParent");
     },
@@ -293,11 +311,11 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zSubjectsCreate.shape.name.maxLength),
       }),
       field("code", { namespace: "school", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 20,
+        maxLength: requireValue(schemas.zSubjectsCreate.shape.code.maxLength),
       }),
       field("is_vocational", { namespace: "school", key: "copy.vocationalSubject" }, "boolean", {
         defaultValue: false,
@@ -338,7 +356,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zGroupDivisionsCreate.shape.name.maxLength),
       }),
     ],
     readFields: ["class_id", "created_at", "created_by", "effective_from", "id", "method", "name"],
@@ -347,6 +365,7 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "teaching_groups",
+    getCategory: groupCategory,
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.teachingGroups");
@@ -376,7 +395,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zTeachingGroupsCreate.shape.name.maxLength),
       }),
       field("position", { namespace: "school", key: "copy.order" }, "integer", { nullable: true }),
       field("school_year_id", { namespace: "school", key: "copy.schoolYear" }, "uuid", {
@@ -406,6 +425,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.groupMemberships");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.groupMembershipsHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.addStudentToGroup");
@@ -455,6 +477,9 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.specialisationRules");
+    },
+    get description() {
+      return moduleI18n.t("school:copy.specialisationRulesHint");
     },
     get createLabel() {
       return moduleI18n.t("school:copy.addSpecialisation");

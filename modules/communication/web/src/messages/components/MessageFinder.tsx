@@ -1,28 +1,34 @@
 import {
+  BackButton,
   ChoiceGroup,
+  ClearFiltersButton,
   DateRangePicker,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
+  observeScrollEdges,
   Panel,
   RecordAttachments,
+  SelectionList,
   useActiveNavigation,
+  usePagedRows,
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FilterX, Search, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { useConversationTitles } from "../../conversations/api";
 import { ReferenceCardsError, useReferenceCards } from "../../references/components/ReferenceCards";
 import { messageApi } from "../api";
+import { searchPageSize, searchQueryLimit } from "../limits";
 import { type SearchResultOrigin, useChatSession } from "./ChatSession";
 import { MessageResult } from "./MessageResult";
 
+// pro hledani ve zpravach, jednotlive nalezy zobraz pres MessageResult.
 export function MessageFinder({
   filesOnly = false,
   onOpen,
@@ -53,7 +59,21 @@ export function MessageFinder({
   });
   const [query, setQuery] = useState(origin?.term ?? initialQuery);
   const [term, setTerm] = useState(query);
-  const [offset, setOffset] = useState(origin?.offset ?? 0);
+
+  const [composing, setComposing] = useState(false);
+  useEffect(() => {
+    const next = query.trim();
+    if (composing || next === term) return;
+    const timer = window.setTimeout(
+      () => {
+        session.lastResult = undefined;
+        setOrigin(undefined);
+        setTerm(next);
+      },
+      next ? 280 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [query, term, session, composing]);
   const [expanded, setExpanded] = useState(origin?.expanded ?? false);
   const [dates, setDates] = useState(origin?.dates ?? { from: "", to: "" });
   const [attachments, setAttachments] = useState<SearchResultOrigin["attachments"]>(
@@ -66,29 +86,33 @@ export function MessageFinder({
       : attachments === "with";
   const filtered = !!dates.from || !!dates.to || attachments !== "all";
   const ready = !!term || !!authorId || filesOnly || filtered;
-  const source = useQuery({
-    queryKey: [
-      "communication",
-      "search",
-      term,
-      conversationId,
-      authorId,
-      offset,
-      hasAttachments,
-      dates,
-    ],
-    queryFn: ({ signal }) =>
-      messageApi.search({
-        q: term,
+  const source = usePagedRows(
+    (offset) => ({
+      queryKey: [
+        "communication",
+        "search",
+        term,
         conversationId,
         authorId,
         offset,
         hasAttachments,
         dates,
-        signal,
-      }),
-    enabled: ready,
-  });
+      ],
+      queryFn: ({ signal }) =>
+        messageApi.search({
+          q: term,
+          conversationId,
+          authorId,
+          offset,
+          hasAttachments,
+          dates,
+          signal,
+        }),
+      enabled: ready,
+    }),
+    searchPageSize,
+    1 + (origin?.offset ?? 0) / searchPageSize,
+  );
   const items = source.data ?? [];
   const references = useReferenceCards(items);
   const titleFor = useConversationTitles(!conversationId && items.length > 0);
@@ -102,7 +126,6 @@ export function MessageFinder({
     session.lastResult = undefined;
     setOrigin(undefined);
     setTerm(query.trim());
-    setOffset(0);
   };
   return (
     <Panel surface="plain" padded={false} className="communication-directory">
@@ -110,105 +133,110 @@ export function MessageFinder({
         <WorkspaceHeader
           title={title}
           actions={
-            onClose && (
-              <NavigationButton aria-label={t("workspace.closeSearch")} onClick={onClose}>
-                <ArrowLeft size={18} />
-              </NavigationButton>
-            )
+            onClose && <BackButton iconOnly label={t("workspace.closeSearch")} onClick={onClose} />
           }
         />
       ) : (
         <h2 className="sr-only">{title}</h2>
       )}
-      <div className="communication-directory-body">
-        <form
-          className="communication-search-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            runSearch();
-          }}
-        >
-          <Input
-            autoFocus={!filesOnly}
-            aria-label={t("searchMessages")}
-            placeholder={t(
-              filesOnly
-                ? "chat.filterFiles"
-                : authorId
-                  ? "people.searchAuthor"
-                  : conversationId
-                    ? "workspace.searchInConversation"
-                    : "workspace.searchAll",
-            )}
-            type="search"
-            enterKeyHint="search"
-            value={query}
-            maxLength={200}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <NavigationButton
-            aria-label={t("chat.filters")}
-            title={t("chat.filters")}
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
+      <div ref={observeScrollEdges} className="communication-directory-body">
+        <div className="ui-pane-filters">
+          <form
+            className="communication-search-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              runSearch();
+            }}
           >
-            <SlidersHorizontal size={18} />
-          </NavigationButton>
-          <NavigationButton
-            aria-label={t("searchMessages")}
-            disabled={!query.trim() && !term}
-            onClick={runSearch}
-          >
-            <Search size={18} />
-          </NavigationButton>
-        </form>
-        {expanded && (
-          <div className="ui-stack">
-            <DateRangePicker
-              presets
-              allowOpenEnd
-              value={dates}
-              onChange={(next) => {
-                setDates(next);
-                runSearch();
+            <Input
+              autoFocus={!filesOnly}
+              aria-label={t("searchMessages")}
+              placeholder={t(
+                filesOnly
+                  ? "chat.filterFiles"
+                  : authorId
+                    ? "people.searchAuthor"
+                    : conversationId
+                      ? "workspace.searchInConversation"
+                      : "workspace.searchAll",
+              )}
+              type="search"
+              enterKeyHint="search"
+              value={query}
+              maxLength={searchQueryLimit}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "ArrowDown" ||
+                  event.nativeEvent.isComposing ||
+                  query.trim() !== term
+                )
+                  return;
+                const first = results.current?.querySelector<HTMLButtonElement>("button");
+                if (first) {
+                  event.preventDefault();
+                  first.focus();
+                }
               }}
+              onChange={(event) => setQuery(event.target.value)}
             />
-            {!filesOnly && (
-              <ChoiceGroup
-                variant="filter"
-                label={t("attachments")}
-                value={attachments}
-                options={[
-                  { value: "all", label: t("chat.all") },
-                  { value: "with", label: t("chat.withFiles") },
-                  { value: "without", label: t("chat.noAttachments") },
-                ]}
+            <NavigationButton
+              aria-label={t("chat.filters")}
+              title={t("chat.filters")}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              <SlidersHorizontal size={18} />
+            </NavigationButton>
+          </form>
+          {expanded && (
+            <>
+              <DateRangePicker
+                presets
+                allowOpenEnd
+                value={dates}
                 onChange={(next) => {
-                  setAttachments(next);
+                  setDates(next);
                   runSearch();
                 }}
               />
-            )}
-          </div>
-        )}
+              {!filesOnly && (
+                <ChoiceGroup
+                  variant="filter"
+                  layout="scroll"
+                  label={t("attachments")}
+                  value={attachments}
+                  options={[
+                    { value: "all", label: t("chat.all") },
+                    { value: "with", label: t("chat.withFiles") },
+                    { value: "without", label: t("chat.noAttachments") },
+                  ]}
+                  onChange={(next) => {
+                    setAttachments(next);
+                    runSearch();
+                  }}
+                />
+              )}
+            </>
+          )}
+        </div>
         {filtered && (
-          <NavigationButton
-            size="default"
-            aria-label={t("chat.clearFilters")}
+          <ClearFiltersButton
             onClick={() => {
               setDates({ from: "", to: "" });
               setAttachments("all");
               runSearch();
             }}
           >
-            <FilterX size={16} /> {t("chat.clearFilters")}
-          </NavigationButton>
+            {t("chat.clearFilters")}
+          </ClearFiltersButton>
         )}
         <ReferenceCardsError source={references} />
         {!ready ? (
           <EmptyState title={t("searchHint")} />
         ) : source.isPending ? (
-          <LoadingState />
+          <LoadingState layout="list" />
         ) : source.isError ? (
           <ErrorState error={source.error} onRetry={source.refetch} />
         ) : !items.length ? (
@@ -222,10 +250,7 @@ export function MessageFinder({
             )}
           />
         ) : (
-          <ul
-            ref={results}
-            className="ui-plain-list ui-selection-list communication-directory-list"
-          >
+          <SelectionList ref={results} className="communication-directory-list">
             {items.map((item) => {
               const openMessage = () => {
                 session.lastResult = {
@@ -235,7 +260,8 @@ export function MessageFinder({
                   dates,
                   attachments,
                   expanded,
-                  offset,
+                  offset:
+                    Math.max(0, Math.ceil(items.length / searchPageSize) - 1) * searchPageSize,
                 };
                 onOpen(item.conversation_id, item.id);
               };
@@ -245,6 +271,7 @@ export function MessageFinder({
                 <li key={item.id}>
                   <MessageResult
                     message={item}
+                    term={term}
                     card={references.cards.get(item.id)}
                     selected={active === item.id}
                     onOpen={openMessage}
@@ -265,14 +292,13 @@ export function MessageFinder({
                 </li>
               );
             })}
-          </ul>
+            {source.continuation.hasMore && (
+              <li>
+                <LoadMore {...source.continuation} />
+              </li>
+            )}
+          </SelectionList>
         )}
-        <Pagination
-          offset={offset}
-          count={items.length}
-          pending={source.isFetching}
-          onChange={setOffset}
-        />
       </div>
     </Panel>
   );

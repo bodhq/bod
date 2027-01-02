@@ -1,27 +1,33 @@
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
+import { zClassbookEntriesCreate, zClassbookEntriesPatch } from "@bod/api-client/zod.gen";
 import {
   Badge,
   Button,
   CancelButton,
   DateText,
+  DetailSection,
   DisclosureSummary,
   ErrorState,
-  Link,
+  ItemTitle,
   LoadingState,
+  NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   RecordAttachments,
   RecordDialog,
   ResourceManager,
+  SaveBar,
   SaveStatus,
+  SupportingText,
+  schoolDay,
   Textarea,
   useConfirm,
   useTranslation as useModuleTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { Clock3, MapPin } from "lucide-react";
 
 import { AttendanceRoster } from "../../attendance/components/AttendanceRoster";
 import { updateLesson } from "../api";
@@ -79,7 +85,12 @@ export function LessonPage({
     participants,
     attendance,
   } = useLessonPage({ entry, lesson, onDirtyChange });
+  const entrySchema = current ? zClassbookEntriesPatch : zClassbookEntriesCreate;
   const confirm = useConfirm();
+  const gradebook =
+    own && group && subject && starts && can("grading.write") && lesson?.change_type !== "cancelled"
+      ? `/app/grading?${new URLSearchParams({ group, subject, entryDay: schoolDay(starts) })}`
+      : undefined;
   const teacherName = names.users?.[teacher ?? ""];
   const canDiscard =
     own &&
@@ -113,6 +124,7 @@ export function LessonPage({
     ) : (
       <p className="attendance-hint">{t("copy.thisLessonHasNoParticipants")}</p>
     ));
+  const stickyActions = !!roster && attendanceQuery.isSuccess && participants.length > 0;
   const groupName = names.teaching_groups?.[group] ?? t("copy.studentGroup");
   const subjectName = names.subjects?.[subject] ?? t("copy.scheduledTeaching");
   const signed = current?.status === "signed";
@@ -131,36 +143,38 @@ export function LessonPage({
   return (
     <Panel as="article" className="lesson-sheet">
       <PanelHeader
+        variant="page"
         title={[subjectName, groupName].join(", ")}
+        actions={
+          gradebook &&
+          (busy ? (
+            <NavigationButton size="default" disabled>
+              {t("journal.gradebook")}
+            </NavigationButton>
+          ) : (
+            <NavigationLink href={gradebook}>{t("journal.gradebook")}</NavigationLink>
+          ))
+        }
         description={
           <ValueGroup>
-            <ValueText icon={<Clock3 size={15} />}>
+            <ValueText kind="time">
               {hour(starts)}–{hour(ends)}
             </ValueText>
-            {room && (
-              <ValueText icon={<MapPin size={15} />}>
-                {names.rooms?.[room] ?? t("copy.room")}
-              </ValueText>
+            {room && <ValueText kind="room">{names.rooms?.[room] ?? t("copy.room")}</ValueText>}
+            {!own && teacherName && (
+              <ValueText kind="person">{t("journal.taughtBy", { name: teacherName })}</ValueText>
             )}
             <Badge kind="status" tone={signed ? "success" : "neutral"}>
               {status}
-              {signed && current.signed_at && (
-                <>
-                  {" "}
-                  <DateText value={current.signed_at} label={status} />
-                </>
-              )}
             </Badge>
-            {!own && teacherName && (
-              <ValueText>{t("journal.taughtBy", { name: teacherName })}</ValueText>
-            )}
+            {signed && current.signed_at && <DateText value={current.signed_at} label={status} />}
           </ValueGroup>
         }
       />
       {prepareAttendance.isError && <ErrorState error={prepareAttendance.error} />}
       {writable && open ? (
         <form
-          className="lesson-form"
+          className="lesson-form ui-data-group"
           onSubmit={(event) => {
             event.preventDefault();
             if (busy) return;
@@ -178,7 +192,7 @@ export function LessonPage({
               )}
               value={topic}
               onChange={(event) => setTopic(event.target.value)}
-              maxLength={10000}
+              maxLength={entrySchema.shape.topic.unwrap().unwrap().maxLength ?? undefined}
               disabled={busy}
             />
             <Textarea
@@ -189,23 +203,27 @@ export function LessonPage({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               disabled={busy}
-              maxLength={10000}
+              maxLength={entrySchema.shape.note.unwrap().unwrap().maxLength ?? undefined}
             />
           </div>
           {signed && (
             <Textarea
               label={t("copy.reasonForCorrection")}
+              description={t("copy.reasonAudit")}
               rows={2}
               value={correctionReason}
               onChange={(event) => setCorrectionReason(event.target.value)}
               required
-              maxLength={10000}
+              maxLength={
+                zClassbookEntriesPatch.shape.correction_reason.unwrap().unwrap().maxLength ??
+                undefined
+              }
               disabled={busy}
             />
           )}
           {roster}
-          {save.isError && <ErrorState error={save.error} />}
-          <div className="lesson-save-bar">
+          {needsDraft && save.isError && <ErrorState error={save.error} />}
+          <SaveBar className="lesson-save-bar" sticky={stickyActions}>
             {needsDraft ? (
               <>
                 <p className="attendance-hint">{t("journal.openHint")}</p>
@@ -219,7 +237,7 @@ export function LessonPage({
                   pending={busy}
                   dirty={dirty}
                   saved={save.isSuccess}
-                  error={save.isError}
+                  error={save.error}
                 />
                 {signed && (
                   <CancelButton
@@ -271,10 +289,11 @@ export function LessonPage({
                 )}
               </>
             )}
-          </div>
+          </SaveBar>
         </form>
       ) : (
-        <div className="ui-stack" data-compact="true">
+        <div className="ui-stack ui-data-group" data-compact="true">
+          <ItemTitle>{t("copy.lessonTopic")}</ItemTitle>
           <p className="whitespace-pre-wrap leading-7">
             {current?.topic ||
               (!current && !own
@@ -282,10 +301,24 @@ export function LessonPage({
                 : t("copy.noLessonTopicHasBeenRecordedYet"))}
           </p>
           {current?.note && (
-            <p className="whitespace-pre-wrap text-sm text-(--color-muted-foreground)">
-              {current.note}
-            </p>
+            <DetailSection title={t("copy.lessonNote")}>
+              <SupportingText className="whitespace-pre-wrap">{current.note}</SupportingText>
+            </DetailSection>
           )}
+          {current &&
+            !writable &&
+            can("classbook.manage") &&
+            (!signed || !can("classbook.correct")) && (
+              <p className="panel-description">
+                {t(
+                  signed
+                    ? "journal.signedCorrection"
+                    : own
+                      ? "journal.managerDraft"
+                      : "journal.otherTeacherDraft",
+                )}
+              </p>
+            )}
           {(writable || canCorrectAsManager) && (
             <div>
               <Button
@@ -306,19 +339,18 @@ export function LessonPage({
               }}
             >
               {roster}
-              {save.isError && <ErrorState error={save.error} />}
-              <div className="lesson-save-bar">
+              <SaveBar className="lesson-save-bar" sticky={stickyActions}>
                 <SaveStatus
                   pending={busy}
                   dirty={dirty}
                   saved={save.isSuccess}
-                  error={save.isError}
+                  error={save.error}
                   idle={t("copy.lessonAttendance")}
                 />
                 <Button type="submit" isLoading={busy} disabled={!attendanceQuery.isSuccess}>
                   {t("copy.saveAttendance")}
                 </Button>
-              </div>
+              </SaveBar>
             </form>
           ) : (
             roster
@@ -338,8 +370,7 @@ export function LessonPage({
         <LinkLessonButton entry={current} disabled={busy || dirty} onLinked={setPersisted} />
       )}
       {current && (canDiscard || can("audit.read")) && (
-        <details>
-          <DisclosureSummary tabIndex={0}>{t("copy.otherLessonActions")}</DisclosureSummary>
+        <DetailSection title={t("copy.otherLessonActions")}>
           <div className="flex flex-wrap gap-2">
             {canDiscard && (
               <Button
@@ -352,6 +383,7 @@ export function LessonPage({
                     description: t("copy.onlyTheOpenRecordDraftWithoutA"),
                     confirmLabel: t("copy.deleteDraft"),
                     destructive: true,
+                    feedback: "removed",
                     onConfirm: () => discard.mutateAsync(current.id),
                   })
                 }
@@ -360,15 +392,14 @@ export function LessonPage({
               </Button>
             )}
             {can("audit.read") && (
-              <Link
-                className="ui-link inline-flex min-h-11 items-center font-semibold"
+              <NavigationLink
                 href={`/app/settings/access?section=audit&entity=classbook_entries&record=${current.id}`}
               >
                 {t("copy.changeHistoryOfThisLesson")}
-              </Link>
+              </NavigationLink>
             )}
           </div>
-        </details>
+        </DetailSection>
       )}
       {current && can("classbook.manage") && (
         <details onToggle={(event) => setAdminOpen(event.currentTarget.open)}>
@@ -376,6 +407,7 @@ export function LessonPage({
           <div className="mt-4 space-y-4">
             {adminOpen && (
               <ResourceManager
+                headerVariant="section"
                 resource={getResource("classbook_participants")}
                 bound={{ classbook_entry_id: current.id }}
                 createLabel={t("copy.addLessonParticipant")}
@@ -387,6 +419,7 @@ export function LessonPage({
       {current && canCorrectAsManager && adminEditor && (
         <RecordDialog
           title={t(signed ? "copy.correctLessonRecord" : "copy.editRecord")}
+          description={signed ? t("copy.reasonAudit") : undefined}
           editing
           initial={{ ...current, correction_reason: "" }}
           fields={getResource("classbook_entries")

@@ -1,0 +1,327 @@
+@layer components {
+  /* tyden vyplni dostupnou plochu, pri dlouhem zvoneni se posouva jen mrizka */
+  .timetable-board {
+    --period-limit: 8.25rem;
+    --day-axis: calc(2 * var(--bod-layout-touch) + var(--bod-space-2));
+  }
+
+  .timetable-board .timetable-week {
+    display: block;
+    flex: none;
+    --week-height: max(
+      16rem,
+      calc(
+        100dvh -
+        max(
+          var(--module-topbar-height, 0px),
+          calc(var(--module-bar-height, 0px) + var(--mobile-bar-height, 0px))
+        ) -
+        var(--schedule-bar, 0px) -
+        var(--week-bottom, var(--bod-safe-bottom))
+      )
+    );
+    max-block-size: var(--week-height);
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior-inline: contain;
+    scroll-padding-block: calc(var(--week-heading, 0px) + var(--bod-space-1)) var(--bod-space-3);
+    scroll-padding-inline-start: var(--day-axis);
+    scroll-snap-type: x proximity;
+    isolation: isolate;
+    container: week / inline-size;
+  }
+
+  .timetable-board:not([data-workspace]) .timetable-week {
+    margin-inline: var(--page-padding);
+  }
+
+  .timetable-board[data-workspace] :is(.timetable-day-view, .timetable-week) {
+    inline-size: calc(100% - 2 * var(--page-padding));
+    margin-inline: auto;
+  }
+
+  .timetable-board[data-workspace] .timetable-day-view {
+    max-inline-size: 64rem;
+  }
+
+  .timetable-board[data-workspace] .timetable-week {
+    max-inline-size: max(48rem, calc(var(--day-axis) + var(--period-count) * var(--period-limit)));
+  }
+
+  .timetable-board .timetable-grid tbody th {
+    z-index: 2;
+    height: var(--period-height);
+  }
+
+  .timetable-board[data-workspace] .timetable-grid tbody th {
+    padding-block: var(--context-inset);
+  }
+
+  @container schedule (width >= 48rem) {
+    /* vyska tydne po odecteni zahlavi a mezer okolo obou skupin radku. */
+    .timetable-board[data-workspace] .timetable-week {
+      --week-bottom: max(var(--shell-inset), var(--bod-safe-bottom));
+      --row-space: calc(
+        (var(--week-height) - var(--week-heading, 4.25rem) - 3 * var(--track-inset)) /
+        max(1, var(--day-count)) -
+        var(--track-inset)
+      );
+      --period-limit: clamp(6.25rem, var(--row-space) / 0.875, 8.25rem);
+    }
+
+    /* Delší změna nebo suplování si vezme místo z ostatních řádků.
+       Tabulka roste nad výšku okna až při nedostatku místa pro obsah. */
+    .timetable-board[data-workspace] .timetable-grid {
+      --period-height: max(
+        var(--bod-layout-touch) +
+        2 *
+        var(--content-gap),
+        var(--row-space) -
+        clamp(0px, 8rem - var(--row-space), var(--section-gap))
+      );
+    }
+
+    .timetable-board[data-workspace] .timetable-grid tbody th {
+      padding-block: var(--track-inset);
+    }
+
+    .timetable-board[data-workspace] .timetable-grid td > .timetable-cell-content {
+      height: auto;
+      min-block-size: 100%;
+    }
+
+    .timetable-board[data-workspace] .timetable-grid .timetable-lesson-content {
+      padding-block: var(--bod-space-1);
+    }
+  }
+
+  /* spodni rezervu hostitele presuneme za posledni radek uvnitr posuvu */
+  @media (any-pointer: coarse) and (display-mode: browser) {
+    .timetable-board[data-workspace] .timetable-week {
+      --week-bottom: 0px;
+      margin-block-end: calc(-1 * var(--bod-safe-bottom));
+      padding-block-end: var(--bod-safe-bottom);
+      scroll-padding-block-end: var(--bod-safe-bottom);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion="true"]) .timetable-board .timetable-week {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .timetable-board .timetable-grid {
+    /* Na siroke plose si dny rozdeli i vysku zbyvajici po omezeni sirky hodin. */
+    --visible-periods: min(var(--period-count), var(--week-capacity, 1));
+    --period-width: clamp(
+      6.25rem,
+      calc((100cqi - var(--day-axis)) / var(--visible-periods)),
+      var(--period-limit)
+    );
+    --period-height: max(calc(var(--period-width) * 0.875), var(--row-space, 0px));
+    width: calc(var(--day-axis) + var(--period-count) * var(--period-width));
+    margin-inline: auto;
+    height: auto;
+    border-spacing: 0 var(--bod-space-1);
+  }
+
+  /* sirka a pocet celych sloupcu se zmeni v jednom pruchodu rozlozenim */
+  @supports (width: calc(1px * round(down, (100cqi - 2rem) / 6.25rem, 1))) {
+    .timetable-board .timetable-grid {
+      --week-capacity: max(1, round(down, (100cqi - var(--day-axis)) / 6.25rem, 1));
+    }
+  }
+
+  /* na telefonu ma prednost prostor pro hodiny. obe sipky zustavaji dostupne */
+  @container (width < 32rem) {
+    .timetable-board .timetable-week {
+      --day-axis: max(3.5rem, var(--bod-layout-touch));
+    }
+
+    .timetable-board .timetable-grid thead th {
+      block-size: var(--week-header-size, 4.25rem);
+    }
+
+    .timetable-board .timetable-grid th:first-child {
+      padding-inline: 0;
+    }
+
+    .timetable-scroll-actions > .ui-navigation-button {
+      width: 50%;
+      flex: 1 1 50%;
+      min-width: 0;
+    }
+
+    .timetable-board .timetable-grid .timetable-open-day[data-size] {
+      padding-inline: 0;
+    }
+  }
+
+  @container week (width < 32rem) {
+    .timetable-board .timetable-grid {
+      --week-header-size: var(--field-size);
+    }
+  }
+
+  @container week (width < 29rem) {
+    .timetable-board .timetable-grid {
+      --period-width: clamp(
+        6.25rem,
+        calc((100cqi - var(--day-axis)) / var(--visible-periods)),
+        9rem
+      );
+    }
+  }
+
+  .timetable-board .timetable-day-column {
+    width: var(--day-axis);
+  }
+
+  .timetable-board .timetable-grid th:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    background: var(--theme-surface-0);
+  }
+
+  .timetable-board .timetable-grid thead th:first-child {
+    z-index: 4;
+  }
+
+  .timetable-board .timetable-grid thead th:not(:first-child) {
+    scroll-snap-align: none start;
+  }
+
+  .timetable-board
+    .timetable-grid
+    :is(th[data-tracking], th[data-tracking] > span, th[data-tracking] strong) {
+    color: var(--selection-text);
+  }
+
+  .timetable-board .timetable-grid th[data-tracking] {
+    box-shadow: inset 0 -2px var(--selection-border);
+  }
+
+  .timetable-board .timetable-grid tbody th[data-tracking] {
+    box-shadow: inset -2px 0 var(--selection-border);
+  }
+
+  .timetable-scroll-actions {
+    display: flex;
+    justify-content: center;
+  }
+
+  .timetable-scroll-actions [aria-disabled="true"] {
+    opacity: 0.35;
+  }
+
+  .timetable-board .timetable-grid td > .timetable-cell-content {
+    min-block-size: var(--period-height);
+  }
+
+  body:has(.ui-drag-preview) .timetable-board .timetable-week[data-drag-scroll] {
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+  }
+
+  .timetable-board .timetable-day-off > span {
+    display: block;
+    position: sticky;
+    inset-inline-start: var(--day-axis);
+    max-width: calc(100cqi - var(--day-axis));
+    overflow-wrap: anywhere;
+  }
+
+  .timetable-board .timetable-week :is(button, .timetable-empty) {
+    scroll-margin: 0;
+  }
+
+  .timetable-board .timetable-week:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}
+
+@layer components {
+  .timetable-board:is([data-workspace], [data-compact]) .timetable-week {
+    --week-surface: var(--theme-surface-100);
+    background: var(--week-surface);
+    border-radius: calc(var(--radius-group) + var(--track-inset));
+  }
+
+  .timetable-board:is([data-workspace], [data-compact]) .timetable-grid {
+    border-spacing: 0 var(--track-inset);
+  }
+
+  .timetable-board:is([data-workspace], [data-compact]) .timetable-grid :is(th, th:first-child) {
+    background: var(--week-surface);
+  }
+
+  .timetable-board:is([data-workspace], [data-compact]) .timetable-grid thead th {
+    box-shadow: 0 calc(-1 * var(--track-inset)) var(--week-surface);
+  }
+
+  .timetable-period-axis {
+    position: relative;
+    display: grid;
+    place-items: center;
+    font-size: var(--bod-type-small);
+  }
+
+  .timetable-period-axis::before {
+    content: "";
+    position: absolute;
+    inset-inline: calc(-1 * var(--bod-space-1));
+    block-size: 1px;
+    background: var(--color-border);
+  }
+
+  th:nth-child(2) .timetable-period-axis::before {
+    inset-inline-start: 50%;
+  }
+
+  th:last-child .timetable-period-axis::before {
+    inset-inline-end: 50%;
+  }
+
+  .timetable-period-axis + span b {
+    color: var(--color-text-primary);
+    font-weight: var(--bod-type-semibold);
+  }
+
+  .timetable-board[data-workspace] .timetable-grid .timetable-today {
+    padding: 0;
+    background: transparent;
+    color: var(--selection-text);
+    font-size: inherit;
+  }
+
+  .timetable-board:is([data-workspace], [data-compact]) .timetable-grid td {
+    background: transparent;
+  }
+
+  .timetable-board:is([data-workspace], [data-compact])
+    .timetable-grid
+    td
+    > .timetable-cell-content:has(.timetable-lesson) {
+    background: var(--surface-context);
+  }
+
+  .timetable-board[data-workspace]
+    .timetable-grid
+    td[data-current-cell]
+    > .timetable-cell-content:has(.timetable-lesson) {
+    background: var(--selection-background);
+  }
+
+  .timetable-board[data-workspace] .timetable-grid [data-tracking] .timetable-period-marker {
+    background-color: var(--selection-background);
+    color: var(--selection-text);
+  }
+
+  .timetable-board[data-workspace]
+    .timetable-grid
+    .timetable-cell-stack:not([data-split])
+    .timetable-context-room {
+    order: -1;
+  }
+}

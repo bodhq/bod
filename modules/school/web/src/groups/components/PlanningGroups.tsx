@@ -1,32 +1,46 @@
 import type { ReactNode } from "react";
 
 import {
+  ActionList,
+  BackButton,
   Button,
-  ContentColumns,
+  ButtonLink,
+  CreateButton,
   Dialog,
   EmptyState,
   ErrorState,
   field,
   LoadingState,
+  MasterDetail,
   i18n as moduleI18n,
+  NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
   RecordDialog,
   rowLabel,
-  Select,
+  Stack,
   useTranslation,
 } from "@bod/core";
+import { ListFilter, School, Split, UsersRound } from "lucide-react";
 
-import "../groups.css";
 import { usePlanningGroups } from "../hooks/usePlanningGroups";
-import { groupMembers } from "../membership";
 import { AutomaticGroupBuilder } from "./AutomaticGroupBuilder";
-import { FilteredGroupDialog } from "./FilteredGroupDialog";
+import { FilteredGroupPage } from "./FilteredGroupPage";
+import { GroupDirectory } from "./GroupDirectory";
 import { GroupRelations } from "./GroupRelations";
-import { ManualGroupDialog } from "./ManualGroupDialog";
+import { ManualGroupPage } from "./ManualGroupPage";
 
-export function PlanningGroups({ filters }: { filters?: ReactNode }) {
+// pro spravu skupin ve zvolenem planu, vyber predavej dalsimu kroku.
+export function PlanningGroups({
+  filters,
+  planId,
+  onOpenLoads,
+}: {
+  filters?: ReactNode;
+  planId?: string;
+  onOpenLoads?: (id: string) => void;
+}) {
   const studio = usePlanningGroups();
   const { t } = useTranslation("school");
   const classOptions = Object.fromEntries(
@@ -60,15 +74,19 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
   if (!can("school.manage"))
     return (
       <EmptyState title={moduleI18n.t("school:copy.aSchoolAdministratorPreparesGroups")}>
-        {moduleI18n.t("school:copy.accessToSchoolRecordsIsRequiredTo")}
+        {scope
+          ? t("groups.askAdmin", { year: scope.interval.label })
+          : moduleI18n.t("school:copy.accessToSchoolRecordsIsRequiredTo")}
       </EmptyState>
     );
   if (data.loading || data.errors.length)
     return (
-      <Panel className="ui-stack">
-        {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
+      <Panel stack>
+        {filters}
         {data.loading ? (
-          <LoadingState>{moduleI18n.t("school:copy.loadingGroupMembership")}</LoadingState>
+          <LoadingState layout="list">
+            {moduleI18n.t("school:copy.loadingGroupMembership")}
+          </LoadingState>
         ) : (
           <ErrorState
             title={moduleI18n.t("school:copy.groupMembershipIsIncomplete")}
@@ -77,111 +95,183 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
         )}
       </Panel>
     );
+  if (!scope)
+    return (
+      <EmptyState
+        title={t("groups.needYear")}
+        action={
+          <NavigationLink href="/app/school?evidence=school_years">
+            {t("groups.openYears")}
+          </NavigationLink>
+        }
+      />
+    );
+  const query = new URLSearchParams({
+    evidence: "classes",
+    schoolYear: String(scope.defaults.school_year_id),
+  });
+  if (planId) query.set("fromPlan", planId);
+  const openClasses = (
+    <NavigationLink href={`/app/school?${query}`}>{t("groups.openClasses")}</NavigationLink>
+  );
+  const empty = studio.missingGroup ? (
+    <EmptyState
+      title={t("groups.unavailableGroup")}
+      action={
+        !groups.length && <Button onClick={() => setSelectedId("")}>{t("groups.all")}</Button>
+      }
+    />
+  ) : studio.missingClass ? (
+    <EmptyState title={t("groups.unavailableClass")} action={openClasses} />
+  ) : studio.sourceClass ? (
+    <EmptyState
+      title={t("groups.missingWhole", { name: rowLabel(studio.sourceClass) })}
+      action={
+        <CreateButton
+          onClick={() => {
+            open();
+            setCreationMethod("class");
+          }}
+        >
+          {t("groups.createClassGroup")}
+        </CreateButton>
+      }
+    >
+      {t("groups.emptyDescription")}
+    </EmptyState>
+  ) : classes.length ? (
+    <EmptyState title={t("copy.startByCreatingTheFirstGroup")}>
+      {t("groups.emptyDescription")}
+    </EmptyState>
+  ) : null;
+  const initialClassId = String(
+    studio.sourceClass?.id ??
+      (studio.detailOpen && selected?.membership_mode === "class_enrollment"
+        ? (selected.source_class_id ?? "")
+        : ""),
+  );
+  const createButton = <CreateButton onClick={open}>{t("copy.newGroup")}</CreateButton>;
   return (
-    <section className="ui-stack">
-      <Panel className="ui-stack">
+    <section className="ui-stack" data-compact={!filters || undefined}>
+      <Panel>
         <PanelHeader
-          title={moduleI18n.t("school:copy.teachingGroups")}
-          description={t("groups.description")}
-          actions={
-            <Button disabled={!scope} onClick={open}>
-              {t("manual.create")}
-            </Button>
+          variant="page"
+          title={t("navigation.groups")}
+          description={t("navigation.groupsHint")}
+        />
+        <PanelToolbar align="end" actions={createButton}>
+          {filters}
+        </PanelToolbar>
+      </Panel>
+      {!classes.length && !groups.length && (
+        <EmptyState
+          title={t("groups.needClass", { year: scope.interval.label })}
+          description={t("groups.classHint")}
+          action={
+            <ButtonLink variant="secondary" href={`/app/school?${query}`}>
+              {t("groups.openClasses")}
+            </ButtonLink>
           }
         />
-        {(filters || groups.length > 0) && (
-          <PanelToolbar compact>
-            {filters}
-            {groups.length > 0 && (
-              <Select
-                searchable
-                label={moduleI18n.t("school:copy.groupToCheck")}
-                fieldWidth="standard"
-                value={String(selected?.id ?? "")}
-                onValueChange={(value) => setSelectedId(value)}
-              >
-                {groups.map((row) => (
-                  <option key={String(row.id)} value={String(row.id)}>
-                    {rowLabel(row)}
-                    {","}{" "}
-                    {new Set(groupMembers(row.id, context).map((item) => item.student_id)).size}{" "}
-                    {moduleI18n.t("school:copy.students2")}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </PanelToolbar>
-        )}
-        {!students.allowed && (
-          <p className="text-sm text-(--color-muted-foreground)">{t("filtered.manualAccess")}</p>
-        )}
-      </Panel>
+      )}
+      {!students.allowed && <p>{t("filtered.manualAccess")}</p>}
       {students.error && (
         <ErrorState
-          title={moduleI18n.t("school:copy.couldNotLoadStudentNames")}
+          title={t("copy.couldNotLoadStudentNames")}
           error={students.error}
           onRetry={students.retry}
         />
       )}
-      {selected ? (
-        <GroupRelations model={studio} />
+      {groups.length > 0 ? (
+        <MasterDetail
+          active={studio.detailOpen}
+          detailKey={String(selected?.id ?? "")}
+          navigation={
+            <Panel stack="compact">
+              <GroupDirectory
+                key={String(scope.defaults.school_year_id)}
+                entries={studio.directory}
+                selected={String(selected?.id ?? "")}
+                onSelect={setSelectedId}
+              />
+            </Panel>
+          }
+        >
+          <Stack spacing="compact">
+            <div className="ui-master-detail-compact">
+              <BackButton
+                label={t("groups.all")}
+                data-pane-focus
+                onClick={() => setSelectedId("")}
+              />
+            </div>
+            {selected ? (
+              <GroupRelations key={String(selected.id)} model={studio} onOpenLoads={onOpenLoads} />
+            ) : (
+              empty
+            )}
+          </Stack>
+        </MasterDetail>
       ) : (
-        <EmptyState title={moduleI18n.t("school:copy.startByCreatingTheFirstGroup")}>
-          {t("groups.emptyDescription")}
-        </EmptyState>
+        <Panel stack>{empty}</Panel>
       )}
       <Dialog
         open={adding && creationMethod === "choose"}
         onClose={() => setAdding(false)}
         title={moduleI18n.t("school:copy.howWouldYouLikeToCreateGroups")}
         showCancel
-        description={t("groups.creationDescription")}
-        size="wide"
       >
-        <ContentColumns>
-          {[
+        <ActionList
+          label={t("copy.howWouldYouLikeToCreateGroups")}
+          onSelect={(value) => setCreationMethod(value)}
+          options={[
             {
-              value: "class" as const,
+              value: "class",
+              icon: <School size={20} aria-hidden="true" />,
               label: t("groups.wholeClass"),
-              description: t("groups.wholeClassDescription"),
+              description: !classes.length
+                ? t("groups.classHint")
+                : Object.keys(classOptions).length
+                  ? t("groups.classHintShort")
+                  : t("groups.wholeCovered"),
               disabled: !Object.keys(classOptions).length,
             },
             {
-              value: "filtered" as const,
+              value: "filtered",
+              icon: <ListFilter size={20} aria-hidden="true" />,
               label: t("filtered.title"),
               description: t("filtered.methodHint"),
             },
             {
-              value: "automatic" as const,
+              value: "automatic",
+              icon: <Split size={20} aria-hidden="true" />,
+              disabled: !classes.length,
               label: moduleI18n.t("school:copy.splitAutomatically"),
-              description: moduleI18n.t("school:copy.splitAlphabeticallyIntoSimilarSizedGroupsOr"),
+              description: t("groups.splitHint"),
             },
             {
-              value: "manual" as const,
+              value: "manual",
+              icon: <UsersRound size={20} aria-hidden="true" />,
               label: moduleI18n.t("school:copy.selectStudentsManually"),
-              description: moduleI18n.t("school:copy.filterStudentsAcrossTheSchoolAndCombine"),
+              description: t("groups.manualHint"),
               disabled: !students.ready,
             },
-          ].map((option) => (
-            <Button
-              key={option.value}
-              variant="secondary"
-              description={option.description}
-              disabled={option.disabled}
-              onClick={() => setCreationMethod(option.value)}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </ContentColumns>
+          ]}
+        />
       </Dialog>
       {adding && creationMethod === "class" && (
         <RecordDialog
           title={t("groups.wholeClass")}
           description={t("groups.wholeClassDescription")}
+          initial={
+            studio.sourceClass && classOptions[String(studio.sourceClass.id)]
+              ? { source_class_id: studio.sourceClass.id }
+              : undefined
+          }
           fields={[
             field("source_class_id", t("groups.class"), "uuid", {
               required: true,
+              searchable: true,
               options: Object.keys(classOptions),
               optionLabels: classOptions,
             }),
@@ -192,7 +282,8 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
         />
       )}
       <AutomaticGroupBuilder
-        key={`automatic:${scope?.interval.start}`}
+        key={`automatic:${scope.defaults.school_year_id}:${initialClassId}`}
+        initialClassId={initialClassId}
         open={adding && creationMethod === "automatic"}
         classes={classes}
         specializations={data.rows("specializations")}
@@ -205,9 +296,10 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
           setAdding(false);
         }}
       />
-      <ManualGroupDialog model={studio} />
-      <FilteredGroupDialog
-        key={`filtered:${scope?.interval.start}`}
+      <ManualGroupPage model={studio} />
+      <FilteredGroupPage
+        key={`filtered:${scope.defaults.school_year_id}:${initialClassId}`}
+        initialClassId={initialClassId}
         open={adding && creationMethod === "filtered"}
         classes={classes}
         studyFields={data.rows("study_fields")}

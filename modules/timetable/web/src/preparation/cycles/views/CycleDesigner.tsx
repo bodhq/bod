@@ -29,7 +29,11 @@ export function CycleDesigner({
     ),
   });
   if (queries.some((query) => query.isPending))
-    return <LoadingState>{moduleI18n.t("timetable:copy.loadingTheWeekSequence")}</LoadingState>;
+    return (
+      <LoadingState layout="detail">
+        {moduleI18n.t("timetable:copy.loadingTheWeekSequence")}
+      </LoadingState>
+    );
   if (queries.some((query) => query.isError))
     return (
       <ErrorState

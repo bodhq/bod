@@ -1,14 +1,41 @@
 import type { ReactNode } from "react";
 import type { ButtonProps } from "../actions/Button";
 
-import { ArrowLeft } from "lucide-react";
-
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { CancelButton } from "../actions/CancelButton";
+import { observeBarHeight } from "../layout/viewport";
+import { BackButton } from "../navigation/BackButton";
 import { DialogActions } from "../overlays/DialogActions";
 
+function measureActions(bar: HTMLDivElement | null) {
+  if (bar?.parentElement) return observeBarHeight(bar.parentElement, bar, "--save-bar-height");
+}
+
+// pro trvale dostupne ulozeni rozpracovanych zmen, v dialogu pouzij FormActions.
+export function SaveBar({
+  children,
+  className = "",
+  sticky = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  sticky?: boolean;
+}) {
+  return (
+    <div
+      ref={sticky ? measureActions : undefined}
+      className={`ui-save-bar ${className}`}
+      data-sticky={sticky}
+    >
+      {children}
+    </div>
+  );
+}
+
 // spolecne akce formulare; validace a navigace zustavaji volajicimu
+// pro odeslani a zruseni formulare, stav ukladani predej pres status. na uzke plose nech akce
+// zalomit.
 export function FormActions({
   submitLabel,
   submitTone,
@@ -22,6 +49,7 @@ export function FormActions({
   busy = false,
   disabled = false,
   backDisabled = false,
+  sticky = false,
   className,
   status,
   form,
@@ -38,14 +66,16 @@ export function FormActions({
   busy?: boolean;
   disabled?: boolean;
   backDisabled?: boolean;
+  sticky?: boolean;
   className?: string;
   status?: ReactNode;
   form?: string;
 }) {
   const { t } = useTranslation();
+  const Container = sticky ? SaveBar : "div";
   return (
     <DialogActions>
-      <div className={`form-actions${className ? ` ${className}` : ""}`}>
+      <Container className={`form-actions${className ? ` ${className}` : ""}`}>
         {status && <div className="form-action-status">{status}</div>}
         {onCancel && (
           <CancelButton dirty={dirty} disabled={pending || busy} onClick={onCancel}>
@@ -53,11 +83,14 @@ export function FormActions({
           </CancelButton>
         )}
         {onBack && (
-          <Button variant="secondary" disabled={pending || busy || backDisabled} onClick={onBack}>
-            <ArrowLeft size={16} aria-hidden="true" /> {backLabel ?? t("common.back")}
-          </Button>
+          <BackButton
+            label={backLabel ?? t("common.back")}
+            disabled={pending || busy || backDisabled}
+            onClick={onBack}
+          />
         )}
         <Button
+          data-submit-action=""
           type={onSubmit ? "button" : "submit"}
           form={form}
           onClick={onSubmit}
@@ -67,7 +100,7 @@ export function FormActions({
         >
           {submitLabel ?? t("common.save")}
         </Button>
-      </div>
+      </Container>
     </DialogActions>
   );
 }

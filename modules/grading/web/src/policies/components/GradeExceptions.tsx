@@ -1,5 +1,6 @@
 import type { CreateGrade, GradeRead, PolicyExceptionRead } from "@bod/api-client";
 
+import { zApproveException } from "@bod/api-client/zod.gen";
 import {
   type ApiError,
   Button,
@@ -8,10 +9,13 @@ import {
   DetailSection,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
+  NavigationButton,
+  Stack,
   Textarea,
   TextContent,
   useConfirm,
+  usePagedRows,
   usePermissions,
   useTranslation,
   ValueText,
@@ -67,6 +71,7 @@ function ExceptionDetail({ id, onRevoked }: { id: string; onRevoked?: () => void
                 description: t("revokeHint"),
                 confirmLabel: t("revokeException"),
                 destructive: true,
+                feedback: "revoked",
                 onConfirm: async () => {
                   await actions.revoke(row.id, { expected_revision: row.revision });
                   onRevoked?.();
@@ -91,7 +96,7 @@ function ExceptionDetail({ id, onRevoked }: { id: string; onRevoked?: () => void
         )}
       </p>
       <DetailList
-        layout="columns"
+        layout="rows"
         items={[
           {
             key: "granted",
@@ -110,6 +115,7 @@ function ExceptionDetail({ id, onRevoked }: { id: string; onRevoked?: () => void
   );
 }
 
+// pro nedostupne hodnoceni s duvodem, nezobrazuj je jako nulovou znamku.
 export function BlockedGrade({
   grade,
   error,
@@ -186,7 +192,7 @@ function ExceptionOptions({ grade, ids }: { grade: Mark; ids: Set<string> }) {
   const rule = approved.data.find((item) => ids.has(item.id) && item.allow_exceptions);
   if (!rule) return <p>{t("changeBlockedGrade")}</p>;
   return (
-    <div className="ui-stack">
+    <Stack>
       <strong>{policyFields(rule).title}</strong>
       <PolicyTerms policy={rule} />
       <ExceptionHistory key={rule.id} policy={rule.id} student={grade.student_id} />
@@ -194,7 +200,7 @@ function ExceptionOptions({ grade, ids }: { grade: Mark; ids: Set<string> }) {
       <Textarea
         label={t("exceptionReason")}
         value={reason}
-        maxLength={10000}
+        maxLength={zApproveException.shape.justification.maxLength ?? undefined}
         onChange={(event) => setReason(event.target.value)}
       />
       {actions.error && <ErrorState error={actions.error} />}
@@ -216,19 +222,22 @@ function ExceptionOptions({ grade, ids }: { grade: Mark; ids: Set<string> }) {
       >
         {t("grantException")}
       </Button>
-    </div>
+    </Stack>
   );
 }
 
 function ExceptionHistory({ policy, student }: { policy: string; student: string }) {
   const { t } = useTranslation("grading");
-  const [offset, setOffset] = useState(0);
+
   const [selected, setSelected] = useState<string>();
   const pageSize = 5;
-  const query = useQuery(policyQueries.exceptions(policy, student, offset, pageSize + 1));
+  const query = usePagedRows(
+    (offset) => policyQueries.exceptions(policy, student, offset, pageSize),
+    pageSize,
+  );
   if (query.error) return <ErrorState error={query.error} onRetry={query.refetch} />;
   if (!query.data) return <LoadingState layout="inline" />;
-  if (!query.data.length && !offset) return null;
+  if (!query.data.length) return null;
   const states = {
     active: "exceptionReady",
     expired: "exceptionExpired",
@@ -237,31 +246,19 @@ function ExceptionHistory({ policy, student }: { policy: string; student: string
   } as const;
   return (
     <DetailSection title={t("previousExceptions")}>
-      {query.data.slice(0, pageSize).map((item) => (
+      {query.data.map((item) => (
         <div className="ui-stack" key={item.id}>
-          <Button
-            type="button"
-            variant="secondary"
+          <NavigationButton
+            size="default"
             aria-expanded={selected === item.id}
             onClick={() => setSelected(selected === item.id ? undefined : item.id)}
           >
             <DateText value={item.approved_at} includeTime /> {t(states[item.status])}
-          </Button>
+          </NavigationButton>
           {selected === item.id && <ExceptionDetail id={item.id} />}
         </div>
       ))}
-      {(offset > 0 || query.data.length > pageSize) && (
-        <Pagination
-          offset={offset}
-          count={Math.min(pageSize, query.data.length)}
-          total={offset + query.data.length}
-          pageSize={pageSize}
-          onChange={(value) => {
-            setSelected(undefined);
-            setOffset(value);
-          }}
-        />
-      )}
+      <LoadMore {...query.continuation} />
     </DetailSection>
   );
 }

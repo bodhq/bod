@@ -1,20 +1,20 @@
 import type { ExcuseDetail } from "@bod/api-client/types.gen";
 
 import {
-  Checkbox,
-  DateText,
+  Badge,
   DetailList,
   dateLabel,
-  i18n as moduleI18n,
-  timeLabel as time,
   useTranslation,
   ValueGroup,
   ValueText,
   valueLabels,
 } from "@bod/core";
 
+import { AttendanceDuration, AttendanceHours } from "../../attendance/components/AttendanceHours";
+import { lessonLimits } from "../../attendance/lesson-selection";
 import { ExcuseDecisionStatus } from "./ExcuseStatus";
 
+// pro jednotlive omlouvane hodiny, souhrn uved pres ExcuseSummary.
 export function ExcuseHourList({
   items,
   status,
@@ -30,93 +30,66 @@ export function ExcuseHourList({
 }) {
   const { t } = useTranslation("classbook");
   return (
-    <ul className="excuse-hour-list" data-selection-enabled={!!onSelectionChange || undefined}>
-      {items.map((detail) => (
-        <li key={detail.item.attendance_record_id} className="excuse-hour-row">
-          <div className="excuse-hour-selection">
-            {onSelectionChange && detail.can_decide && (
-              <Checkbox
-                aria-label={t("copy.selectExcuseHour", {
-                  subject: detail.subject_name,
-                  date: dateLabel(detail.starts_at, true),
-                })}
-                checked={selected.includes(detail.item.attendance_record_id)}
-                disabled={disabled}
-                onChange={(event) =>
-                  onSelectionChange(
-                    event.target.checked
-                      ? [...selected, detail.item.attendance_record_id]
-                      : selected.filter((item) => item !== detail.item.attendance_record_id),
-                  )
-                }
-              />
+    <AttendanceHours
+      lessonLimit={lessonLimits.review}
+      items={items}
+      getId={(row) => row.item.attendance_record_id}
+      canSelect={(row) => row.can_decide}
+      selected={selected}
+      onChange={onSelectionChange}
+      disabled={disabled}
+    >
+      {(detail) => (
+        <>
+          <ValueGroup>
+            {(!onSelectionChange || detail.item.decision !== "pending") && (
+              <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
             )}
-            <div className="excuse-hour-content">
-              <div className="ui-detail-heading">
-                <h4 className="font-semibold">{detail.subject_name}</h4>
-                <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
-              </div>
-              <ValueGroup>
-                <DateText
-                  value={detail.starts_at}
-                  label={moduleI18n.t("classbook:copy.teachingDate")}
-                />
-                <ValueText>
-                  {time(detail.starts_at)}
-                  {"–"}
-                  {time(detail.ends_at)}
-                </ValueText>
-              </ValueGroup>
-              <ValueGroup>
-                <ValueText>{valueLabels[detail.attendance.status]}</ValueText>
-                {detail.attendance.late_minutes != null && (
-                  <ValueText>
-                    {t("excuses.lateMinutes", { count: detail.attendance.late_minutes })}
-                  </ValueText>
-                )}
-                {detail.attendance.missed_minutes != null && (
-                  <ValueText>
-                    {t("excuses.missedMinutes", {
-                      count: detail.attendance.missed_minutes,
-                    })}
-                  </ValueText>
-                )}
-                {detail.attendance.is_excused && detail.item.decision !== "approved" && (
-                  <ValueText tone="success">{t("excuses.attendanceExcused")}</ValueText>
-                )}
-              </ValueGroup>
-              <DetailList
-                items={[
-                  ...(detail.item.decided_at
-                    ? [
-                        {
-                          key: "decided",
-                          label: t("excuses.decided"),
-                          value: (
-                            <ValueText>
-                              <time dateTime={detail.item.decided_at}>
-                                {dateLabel(detail.item.decided_at, true)}
-                              </time>
-                            </ValueText>
-                          ),
-                        },
-                      ]
-                    : []),
-                  ...(detail.item.decision_note
-                    ? [
-                        {
-                          key: "note",
-                          label: t("excuses.schoolNote"),
-                          value: detail.item.decision_note,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            </div>
-          </div>
-        </li>
-      ))}
-    </ul>
+            {(detail.attendance.missed_minutes == null ||
+              detail.attendance.status !== "absent") && (
+              <Badge kind="status">{valueLabels[detail.attendance.status]}</Badge>
+            )}
+            <AttendanceDuration
+              late={detail.attendance.late_minutes}
+              missed={detail.attendance.missed_minutes}
+            />
+            {detail.attendance.is_excused && detail.item.decision !== "approved" && (
+              <Badge kind="status" tone="success">
+                {t("excuses.attendanceExcused")}
+              </Badge>
+            )}
+          </ValueGroup>
+          <DetailList
+            layout="summary"
+            items={[
+              ...(detail.item.decided_at
+                ? [
+                    {
+                      key: "decided",
+                      label: t("excuses.decided"),
+                      value: (
+                        <ValueText>
+                          <time dateTime={detail.item.decided_at}>
+                            {dateLabel(detail.item.decided_at, true)}
+                          </time>
+                        </ValueText>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(detail.item.decision_note
+                ? [
+                    {
+                      key: "note",
+                      label: t("excuses.schoolNote"),
+                      value: detail.item.decision_note,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </>
+      )}
+    </AttendanceHours>
   );
 }

@@ -3,16 +3,20 @@ import {
   Checkbox,
   DetailList,
   DetailSection,
-  Dialog,
   EmptyState,
   ErrorState,
   FormActions,
+  FormGrid,
   LoadingState,
+  NavigationLink,
   Panel,
   PanelHeader,
+  PanelToolbar,
   rowLabel,
   Select,
+  Stack,
   StepProgress,
+  TaskPage,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -23,7 +27,7 @@ import { RolloverResume } from "../components/RolloverResume";
 import { RolloverReview } from "../components/RolloverReview";
 import { useYearRollover } from "../hooks/useYearRollover";
 
-export function YearRollover() {
+export function YearRollover({ ready }: { ready: boolean }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
   const [open, setOpen] = useState(false);
@@ -33,29 +37,34 @@ export function YearRollover() {
       <Panel>
         <PanelHeader
           title={t("rollover.title")}
-          description={t("rollover.intro")}
-          actions={<Button onClick={() => setOpen(true)}>{t("rollover.open")}</Button>}
+          description={t(ready ? "rollover.intro" : "rollover.needNext")}
         />
+        <PanelToolbar>
+          {ready ? (
+            <Button variant="secondary" onClick={() => setOpen(true)}>
+              {t("rollover.open")}
+            </Button>
+          ) : undefined}
+        </PanelToolbar>
       </Panel>
-      {open && <RolloverDialog onClose={() => setOpen(false)} />}
+      {open && <RolloverPage onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function RolloverDialog({ onClose }: { onClose: () => void }) {
+function RolloverPage({ onClose }: { onClose: () => void }) {
   const m = useYearRollover(onClose),
     { t } = m;
   const can = usePermissions();
   const completed = !!m.result;
   const ready = !!m.source && !!m.target && m.sourceClasses.length > 0;
   return (
-    <Dialog
+    <TaskPage
       open
       title={t("rollover.title")}
       description={m.step === 0 && !m.result && !m.showRecovery ? t("rollover.hint") : undefined}
       onClose={m.close}
       busy={m.pending}
-      size="wide"
       contentKey={completed ? "completed" : m.showRecovery ? "recovery" : String(m.step)}
     >
       <section
@@ -113,6 +122,14 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
                 ]}
               />
               <p>{t("rollover.afterwards")}</p>
+              {!!m.result.group_ids.length && m.target && (
+                <NavigationLink
+                  href={`/app/school?evidence=teaching_groups&schoolYear=${encodeURIComponent(String(m.target.id))}`}
+                  onClick={m.close}
+                >
+                  {t("rollover.checkGroups", { year: rowLabel(m.target) })}
+                </NavigationLink>
+              )}
             </DetailSection>
             <FormActions onSubmit={m.close} submitLabel={t("rollover.done")} />
           </>
@@ -131,7 +148,7 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
               <fieldset disabled={m.pending || m.confirmationUncertain} className="ui-stack">
                 {m.step === 0 ? (
                   <>
-                    <div className="ui-form-grid">
+                    <FormGrid>
                       <Select
                         label={t("rollover.sourceYear")}
                         value={String(m.source?.id ?? "")}
@@ -155,7 +172,7 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
                           </option>
                         ))}
                       </Select>
-                    </div>
+                    </FormGrid>
                     {!m.targetYears.length ? (
                       <EmptyState title={t("rollover.noTarget")}>
                         <p>{t("rollover.noTargetHint")}</p>
@@ -164,7 +181,7 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
                       !m.sourceClasses.length && <EmptyState title={t("rollover.noClasses")} />
                     )}
                     <DetailSection title={t("rollover.options")}>
-                      <div className="ui-stack">
+                      <Stack>
                         <Checkbox
                           label={t("rollover.copyGroups")}
                           checked={m.copyGroups}
@@ -178,7 +195,7 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
                           />
                         )}
                         <p>{t("rollover.workloadHint")}</p>
-                      </div>
+                      </Stack>
                     </DetailSection>
                   </>
                 ) : m.step === 1 ? (
@@ -244,6 +261,6 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
           </>
         )}
       </section>
-    </Dialog>
+    </TaskPage>
   );
 }

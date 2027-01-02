@@ -1,6 +1,7 @@
 import type { EquipmentTypeRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   Checkbox,
   CommandForm,
@@ -10,21 +11,25 @@ import {
   Input,
   LoadingState,
   RecordRow,
+  Stack,
   Textarea,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
 
+import { roomLimits } from "../../workspace/limits";
 import { useEquipmentActions, useEquipmentTypes } from "../api";
+
 export function EquipmentTypes({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("rooms");
   const query = useEquipmentTypes();
   const [editing, setEditing] = useState<EquipmentTypeRead | null | undefined>();
-  if (editing !== undefined)
-    return <EquipmentTypeForm type={editing} onClose={() => setEditing(undefined)} />;
   return (
     <Dialog open title={t("equipment.types")} onClose={onClose} showCancel>
-      <div className="ui-stack">
+      <Stack>
+        {editing !== undefined && (
+          <EquipmentTypeForm type={editing} onClose={() => setEditing(undefined)} />
+        )}
         <div className="page-actions">
           <Button onClick={() => setEditing(null)}>{t("equipment.newType")}</Button>
         </div>
@@ -47,15 +52,16 @@ export function EquipmentTypes({ onClose }: { onClose: () => void }) {
                 }
               >
                 <p>{row.code}</p>
-                {!row.is_active && <p>{t("equipment.inactive")}</p>}
+                {!row.is_active && <Badge kind="status">{t("equipment.inactive")}</Badge>}
               </RecordRow>
             ))}
           </ul>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }
+
 function EquipmentTypeForm({
   type,
   onClose,
@@ -79,7 +85,7 @@ function EquipmentTypeForm({
       onClose={onClose}
       disabled={
         !v.name.trim() ||
-        (!type && !/^[a-z][a-z0-9_]{0,99}$/.test(v.code)) ||
+        (!type && !roomLimits.equipmentCode.safeParse(v.code).success) ||
         (!!type && (!v.reason.trim() || !type.revision))
       }
       onSubmit={() =>
@@ -98,8 +104,8 @@ function EquipmentTypeForm({
           label={t("equipment.code")}
           value={v.code}
           required
-          maxLength={100}
-          pattern="[a-z][a-z0-9_]*"
+          maxLength={roomLimits.equipmentCode.maxLength ?? undefined}
+          pattern={roomLimits.equipmentCode.toJSONSchema().pattern}
           description={t("equipment.codeHint")}
           onChange={(event) => set({ ...v, code: event.target.value })}
         />
@@ -108,7 +114,7 @@ function EquipmentTypeForm({
         label={t("equipment.name")}
         value={v.name}
         required
-        maxLength={200}
+        maxLength={type ? roomLimits.equipmentUpdateName : roomLimits.equipmentName}
         onChange={(event) => set({ ...v, name: event.target.value })}
       />
       {type && (
@@ -122,7 +128,7 @@ function EquipmentTypeForm({
             label={t("equipment.reason")}
             value={v.reason}
             required
-            maxLength={1000}
+            maxLength={roomLimits.equipmentReason}
             onChange={(event) => set({ ...v, reason: event.target.value })}
           />
         </>

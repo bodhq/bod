@@ -63,6 +63,7 @@ export const transferLevels = [
   },
 ] as const;
 export type TransferLevel = (typeof transferLevels)[number]["id"];
+
 export function transferLevel(cost: string | undefined): TransferLevel {
   if (cost === undefined) return "missing";
   const value = Number(cost);
@@ -155,4 +156,5 @@ export function transferCoverage(rooms: RoomsRead[], edges: RoomConnectionsRead[
     return { room, counts };
   });
 }
+
 export type RoomTransferCoverage = ReturnType<typeof transferCoverage>;

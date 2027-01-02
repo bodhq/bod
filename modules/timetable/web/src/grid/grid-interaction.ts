@@ -1,9 +1,11 @@
 import type { KeyboardEvent, RefObject } from "react";
 
-import { playMotion } from "@bod/core";
+import { motionReduced, playMotion } from "@bod/core";
 import { useLayoutEffect, useRef } from "react";
 
-const focusable = "button.timetable-lesson-content,button.planner-place:not(:disabled)";
+const focusable =
+  "button.timetable-lesson-content,button.timetable-more,button.planner-place:not(:disabled)";
+
 export function moveGridFocus(event: KeyboardEvent<HTMLElement>) {
   const target = event.target;
   if (
@@ -51,11 +53,13 @@ export function moveGridFocus(event: KeyboardEvent<HTMLElement>) {
 }
 
 type Position = { slot: string; box: DOMRect; cell: HTMLElement };
+
 export function useGridMotion(
   root: RefObject<HTMLDivElement | null>,
   date: string,
   perspective: string,
   pending: boolean,
+  workspace: boolean,
 ) {
   const last = useRef<{
     date: string;
@@ -66,8 +70,22 @@ export function useGridMotion(
   useLayoutEffect(() => {
     const canvas = root.current?.querySelector<HTMLElement>("tbody,.timetable-agenda");
     if (!canvas || pending) return;
+    if (motionReduced(canvas.ownerDocument)) {
+      animation.current?.cancel();
+      last.current = null;
+      return;
+    }
     const previous = last.current;
     const navigating = previous && (previous.date !== date || previous.perspective !== perspective);
+    if (navigating) {
+      animation.current?.cancel();
+      animation.current = playMotion(canvas, [{ opacity: 0.84 }, { opacity: 1 }], "fast");
+    }
+    // pri prohlizeni se meni cela plocha, polohy jednotlivych hodin potrebuje jen editor
+    if (workspace) {
+      if (!previous || navigating) last.current = { date, perspective, positions: new Map() };
+      return;
+    }
     const nodes = canvas.querySelectorAll<HTMLElement>("[data-lesson-id]");
     if (
       !navigating &&
@@ -90,20 +108,7 @@ export function useGridMotion(
       positions.set(node.dataset.lessonId ?? "", { slot: cell.dataset.slot ?? "", box, cell });
     }
     last.current = { date, perspective, positions };
-    if (!previous) return;
-    if (navigating) {
-      animation.current?.cancel();
-      const offset = previous.date === date ? 0 : date > previous.date ? 18 : -18;
-      animation.current = playMotion(
-        canvas,
-        [
-          { opacity: 0.62, transform: `translateX(${offset}px)` },
-          { opacity: 1, transform: "translateX(0)" },
-        ],
-        "control",
-      );
-      return;
-    }
+    if (!previous || navigating) return;
     const updates = [...positions].filter(
       ([id, position]) => previous.positions.get(id)?.slot !== position.slot,
     );
@@ -114,24 +119,21 @@ export function useGridMotion(
         (element) => element.dataset.lessonId === id,
       );
       if (!node) continue;
+      const dx = prior ? prior.x - position.box.x : 0;
+      const dy = prior ? prior.y - position.box.y : 0;
+      // dlouhy presun by prekryl mezilehle hodiny
+      const nearby =
+        prior && Math.abs(dx) <= 2 * position.box.width && Math.abs(dy) <= 2 * position.box.height;
       playMotion(
         node,
-        prior
+        nearby
           ? [
-              {
-                transform:
-                  "translate(" +
-                  (prior.x - position.box.x) +
-                  "px," +
-                  (prior.y - position.box.y) +
-                  "px)",
-                opacity: 0.75,
-              },
-              { transform: "translate(0,0)", opacity: 1 },
+              { transform: `translate(${dx}px, ${dy}px)`, opacity: 0.8 },
+              { transform: "none", opacity: 1 },
             ]
-          : [{ opacity: 0.45 }, { opacity: 1 }],
-        "surface",
-        "settle",
+          : [{ opacity: 0.65 }, { opacity: 1 }],
+        nearby ? "surface" : "control",
+        "glide",
       );
     }
     for (const [id, position] of previous.positions) {

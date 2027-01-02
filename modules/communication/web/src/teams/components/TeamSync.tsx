@@ -1,12 +1,14 @@
 import type { TeamMemberRead, TeamSyncPreview } from "@bod/api-client";
 import type { useTeamActions } from "../api";
 
+import { zTeamSyncCommand } from "@bod/api-client/zod.gen";
 import {
   Button,
   Checkbox,
   DatePicker,
   ErrorState,
   LoadingState,
+  Stack,
   toast,
   today,
   useTranslation,
@@ -17,7 +19,7 @@ import { useState } from "react";
 
 import { PeoplePicker } from "../../people/components/PeoplePicker";
 import { usePeopleAccounts } from "../../people/hooks/usePeopleAccounts";
-import { maxSelectedMembers } from "../../people/selection";
+import { memberLimits } from "../../people/selection";
 import { teamApi } from "../api";
 
 interface SyncProps {
@@ -32,11 +34,22 @@ export function TeamSync(props: SyncProps) {
   const [date, setDate] = useState(today());
   const preview = useQuery({
     queryKey: ["communication", "team-sync-preview", props.teamId, date],
-    queryFn: ({ signal }) => teamApi.syncPreview(props.teamId, date, signal),
+    queryFn: async ({ signal }) => {
+      const plan = await teamApi.syncPreview(props.teamId, date, signal);
+      if (
+        plan.team_id !== props.teamId ||
+        plan.on_date !== date ||
+        (plan.history_access ?? "all") !== "all" ||
+        !zTeamSyncCommand.shape.expected_preview_revision.safeParse(plan.preview_revision).success
+      ) {
+        throw new Error(t("teamRosterChanged"));
+      }
+      return plan;
+    },
     enabled: !!date,
   });
   return (
-    <div className="ui-stack">
+    <Stack>
       <DatePicker
         label={t("teamRosterDate")}
         value={date}
@@ -61,7 +74,7 @@ export function TeamSync(props: SyncProps) {
             refresh={() => void preview.refetch()}
           />
         ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -102,7 +115,7 @@ function SyncChanges({
   return (
     <div className="communication-access">
       {candidates.length > 0 && (
-        <div className="ui-stack" data-compact="true">
+        <Stack spacing="compact">
           <strong>{t("syncAdoption")}</strong>
           <p className="communication-note">{t("syncLegacyHint")}</p>
           <PeoplePicker
@@ -115,9 +128,9 @@ function SyncChanges({
               actions.reset();
             }}
           />
-        </div>
+        </Stack>
       )}
-      <div className="ui-stack" data-compact="true">
+      <Stack spacing="compact">
         {waiting ? (
           <LoadingState layout="inline" />
         ) : (
@@ -150,7 +163,7 @@ function SyncChanges({
             })}
           </p>
         )}
-        {!data.can_apply || adopt.length > maxSelectedMembers ? (
+        {!data.can_apply || adopt.length > memberLimits.adoption ? (
           <p role="alert">{t("syncLimit")}</p>
         ) : (
           changed &&
@@ -203,7 +216,7 @@ function SyncChanges({
             </>
           )
         )}
-      </div>
+      </Stack>
     </div>
   );
 }

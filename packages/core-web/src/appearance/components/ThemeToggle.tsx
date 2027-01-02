@@ -15,20 +15,18 @@ export function ThemeToggle({ className }: { className?: string }) {
   }, []);
 
   const isDark = mounted && resolvedTheme === "dark";
+  const action = t(isDark ? "common.switchToLight" : "common.switchToDark");
 
   return (
     <NavigationButton
       disabled={!mounted}
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={t("common.theme")}
-      title={t("common.theme")}
+      aria-description={action}
+      title={action}
       className={className}
     >
-      {isDark ? (
-        <Moon className="h-[1.1rem] w-[1.1rem]" />
-      ) : (
-        <Sun className="h-[1.1rem] w-[1.1rem]" />
-      )}
+      {isDark ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
     </NavigationButton>
   );
 }

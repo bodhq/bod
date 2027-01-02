@@ -1,28 +1,54 @@
 import type { Row } from "@bod/core";
 
 import {
+  Badge,
   Button,
   ErrorState,
   LoadingState,
   Panel,
   PanelHeader,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
 import { roomReason } from "../../i18n/availability";
 import { type RoomSearch, useRoomAvailability } from "../api";
-import { currentPeriod, RoomPeriod, roomInterval, useRoomBooking } from "./RoomPeriod";
+import { currentPeriod, type Period, RoomPeriod, roomInterval, useRoomBooking } from "./RoomPeriod";
 
-export function RoomCheck({ room }: { room: Row }) {
+function roomScope(period: Period, code: string) {
+  const interval = roomInterval(period);
+  return interval && { ...interval, q: code, available_only: false };
+}
+
+type Props = { room: Row; initialPeriod?: Period };
+
+export function RoomCheck({ room, initialPeriod }: Props) {
+  const key = JSON.stringify([
+    room.id,
+    room.code,
+    room.is_active,
+    initialPeriod?.starts,
+    initialPeriod?.ends,
+  ]);
+  return <RoomCheckForm key={key} room={room} initialPeriod={initialPeriod} />;
+}
+
+function RoomCheckForm({ room, initialPeriod }: Props) {
   const { t } = useTranslation("rooms");
   const Booking = useRoomBooking();
-  const [period, setPeriod] = useState(() => currentPeriod());
-  const [scope, setScope] = useState<RoomSearch | null>(null);
+  const [period, setPeriod] = useState(() => initialPeriod ?? currentPeriod());
+  const [scope, setScope] = useState<RoomSearch | null>(() => {
+    if (!initialPeriod || room.is_active === false) return null;
+    try {
+      return roomScope(initialPeriod, String(room.code));
+    } catch {
+      return null;
+    }
+  });
   const [error, setError] = useState<unknown>(null);
-  const results = useRoomAvailability(scope, 0, true);
-  const match = results.data?.find((item) => item.id === room.id);
+  const results = useRoomAvailability(scope, true);
+  const matches = results.data?.filter((item) => item.id === room.id);
+  const match = matches?.length === 1 ? matches[0] : undefined;
   if (room.is_active === false)
     return (
       <Panel>
@@ -31,22 +57,22 @@ export function RoomCheck({ room }: { room: Row }) {
     );
   return (
     <Booking
+      showUnavailableReason
       interval={scope}
       available={!results.isFetching && !results.isError && match?.status === "available"}
       onSaved={() => void results.refetch()}
     >
       {(reserve) => (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader title={t("check.title")} />
           <form
             className="ui-stack"
             onSubmit={(event) => {
               event.preventDefault();
               try {
-                const interval = roomInterval(period);
-                if (!interval) throw new Error(t("finder.invalidPeriod"));
-                const next = { ...interval, q: String(room.code), available_only: false };
-                if (scope?.starts_at === interval.starts_at && scope.ends_at === interval.ends_at)
+                const next = roomScope(period, String(room.code));
+                if (!next) throw new Error(t("finder.invalidPeriod"));
+                if (scope?.starts_at === next.starts_at && scope.ends_at === next.ends_at)
                   void results.refetch();
                 else setScope(next);
                 setError(null);
@@ -65,7 +91,11 @@ export function RoomCheck({ room }: { room: Row }) {
             />
             {error != null && <ErrorState error={error} />}
             <div className="page-actions">
-              <Button type="submit" isLoading={results.isFetching}>
+              <Button
+                variant={scope ? "secondary" : "primary"}
+                type="submit"
+                isLoading={results.isFetching}
+              >
                 {t("check.submit")}
               </Button>
             </div>
@@ -77,7 +107,8 @@ export function RoomCheck({ room }: { room: Row }) {
               <LoadingState layout="inline" />
             ) : (
               <div className="ui-stack" role="status">
-                <ValueText
+                <Badge
+                  kind="status"
                   tone={
                     match?.status === "available"
                       ? "success"
@@ -87,7 +118,7 @@ export function RoomCheck({ room }: { room: Row }) {
                   }
                 >
                   {t(`finder.${match?.status ?? "unverified"}`)}
-                </ValueText>
+                </Badge>
                 {match?.reasons.map((reason) => (
                   <p key={reason}>{t(roomReason(reason))}</p>
                 ))}

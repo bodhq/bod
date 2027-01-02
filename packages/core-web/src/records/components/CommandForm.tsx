@@ -1,30 +1,45 @@
 import type { ButtonProps } from "../../ui/actions/Button";
 
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { isUncertainCommandError } from "../../api/api-errors";
 import { useDiscardChanges } from "../../hooks/useDiscardChanges";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { type ActionFeedback, useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { FormActions } from "../../ui/forms/FormActions";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { StepProgress } from "../../ui/navigation/StepProgress";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { useFormState } from "./FormNavigation";
 
+// pro upravu s validaci a ochranou rozepsanych dat, nevnoruj do dalsiho formulare.
+// inline pouzij uvnitr pojmenovaneho oddilu s vlastnim nadpisem.
 export function CommandForm({
   title,
   values,
+  errorKey,
   onClose,
+  closeRef,
   onSubmit,
   onSaved,
   children,
   submitLabel,
+  feedback = "saved",
   submitTone,
   disabled = false,
-  presentation = "page",
+  presentation = "dialog",
+  initialFocus,
+  size,
   recoverable = false,
   hasPendingChanges = false,
   busy = false,
@@ -32,20 +47,27 @@ export function CommandForm({
 }: {
   title: string;
   values: unknown;
+  errorKey?: string;
   onClose: () => void;
+  // Vložený formulář musí chránit rozpracovaná data i při zavření nadřazeného dialogu.
+  closeRef?: Ref<() => void>;
   onSubmit: () => Promise<unknown>;
   onSaved?: (result: unknown) => void;
   children?: ReactNode;
   steps?: readonly { title: string; complete: boolean; content: ReactNode; onEnter?: () => void }[];
   submitLabel?: string;
+  feedback?: ActionFeedback;
   submitTone?: ButtonProps["tone"];
   disabled?: boolean;
-  presentation?: "dialog" | "page";
+  presentation?: "dialog" | "inline";
+  initialFocus?: "title" | "first-control";
+  size?: "standard" | "wide" | "workspace";
   recoverable?: boolean;
   hasPendingChanges?: boolean;
   busy?: boolean;
 }) {
   const { t } = useTranslation();
+  const notify = useActionFeedback();
   const confirm = useConfirm();
   const attempt = useRef<(() => Promise<unknown>) | null>(null);
   const [uncertain, setUncertain] = useState(false);
@@ -58,13 +80,17 @@ export function CommandForm({
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
   useLayoutEffect(() => {
-    if (previousStep.current !== step) stepHeading.current?.focus();
+    // V dialogu řídí fokus a návrat na začátek contentKey. Druhý fokus
+    // na skrytý nadpis by na telefonu posunul obsah za seznam kroků.
+    if (presentation === "inline" && previousStep.current !== step)
+      stepHeading.current?.focus({ preventScroll: true });
     previousStep.current = step;
-  }, [step]);
+  }, [step, presentation]);
   const dirty =
     !committed && (uncertain || hasPendingChanges || initial.current !== JSON.stringify(values));
   const [pending, setPending] = useState(false);
   const blocked = pending || busy;
+  const [submittedKey, setSubmittedKey] = useState(errorKey);
   const [error, setError] = useState<unknown>(null);
   const invalid = lastStep
     ? disabled || steps?.some((item) => !item.complete)
@@ -80,6 +106,7 @@ export function CommandForm({
       onConfirm: onClose,
     });
   };
+  useImperativeHandle(closeRef, () => close);
   useUnsavedChanges(dirty);
   useFormState(formId, dirty, blocked);
   const unavailable = (index: number) =>
@@ -96,6 +123,7 @@ export function CommandForm({
   const content = (
     <form
       id={formId}
+      aria-label={presentation === "inline" ? title : undefined}
       className="ui-stack"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -104,6 +132,7 @@ export function CommandForm({
           goToStep(step + 1);
           return;
         }
+        setSubmittedKey(errorKey);
         setPending(true);
         setError(null);
         let result: unknown;
@@ -127,6 +156,7 @@ export function CommandForm({
         try {
           if (onSaved) onSaved(result);
           else onClose();
+          notify(feedback);
         } catch (reason) {
           setError(reason);
         } finally {
@@ -161,7 +191,9 @@ export function CommandForm({
           {t(error.commandStatus === "committed" ? "command.committedHint" : "command.unknownHint")}
         </p>
       )}
-      {error != null && <ErrorState error={error} />}
+      {error != null && (uncertain || committed || submittedKey === errorKey) && (
+        <ErrorState error={error} />
+      )}
       <FormActions
         form={formId}
         onCancel={close}
@@ -188,14 +220,20 @@ export function CommandForm({
       />
     </form>
   );
-  return presentation === "dialog" ? (
-    <Dialog open title={title} onClose={close} busy={blocked}>
+  if (presentation === "inline") return content;
+  return (
+    <Dialog
+      open
+      size={size ?? (steps?.length ? "wide" : "standard")}
+      initialFocus={initialFocus}
+      contentKey={step}
+      showCancel={!!steps?.length}
+      title={title}
+      onClose={close}
+      busy={blocked}
+      dismissOnBackdrop
+    >
       {content}
     </Dialog>
-  ) : (
-    <Panel>
-      <PanelHeader title={title} />
-      {content}
-    </Panel>
   );
 }

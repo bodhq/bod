@@ -5,25 +5,31 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
+  clampPageOffset,
   DataTable,
   DatePicker,
   DetailSection,
   EmptyState,
   ErrorState,
+  FormGrid,
+  GroupCheckbox,
   Input,
-  Pagination,
+  MoreRows,
   RecordRow,
   rowLabel,
   Select,
+  Stack,
   ValueGroup,
   ValueText,
 } from "@bod/core";
 
 import { useSchoolDirectory } from "../../../people/hooks/useSchoolDirectory";
+import { limits } from "../contract";
+
 export function AllocationClasses({ m }: { m: AllocationModel }) {
   const { directory, byPerson } = useSchoolDirectory({ teachersOnly: true });
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{m.t("allocation.classesHint")}</p>
       {directory.isError && <ErrorState error={directory.error} onRetry={directory.refetch} />}
       <DatePicker
@@ -53,12 +59,12 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
               </Button>
             }
           >
-            <div className="ui-form-grid" data-layout="filters">
+            <FormGrid>
               <Input
                 required
                 label={m.t("allocation.className")}
                 value={row.name}
-                maxLength={30}
+                maxLength={limits.name}
                 onChange={(event) =>
                   m.setClasses((rows) =>
                     rows.map((item) =>
@@ -70,8 +76,8 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
               <Input
                 label={m.t("allocation.grade")}
                 type="number"
-                min={1}
-                max={13}
+                min={limits.minGrade}
+                max={limits.maxGrade}
                 value={row.grade_level ?? ""}
                 onChange={(event) =>
                   m.setClasses((rows) =>
@@ -90,8 +96,8 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
                 required
                 label={m.t("allocation.capacity")}
                 type="number"
-                min={1}
-                max={10000}
+                min={limits.minCapacity}
+                max={limits.maxCapacity}
                 value={row.capacity || ""}
                 onChange={(event) =>
                   m.setClasses((rows) =>
@@ -125,19 +131,24 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
                     </option>
                   ))}
               </Select>
-            </div>
+            </FormGrid>
           </RecordRow>
         ))}
       </ul>
       <div className="page-actions">
-        <Button variant="secondary" disabled={m.classes.length >= 100} onClick={m.addClass}>
+        <Button
+          variant="secondary"
+          disabled={m.classes.length >= limits.classes}
+          onClick={m.addClass}
+        >
           {m.t("allocation.addClass")}
         </Button>
       </div>
-      <p>{m.t("allocation.limits")}</p>
-    </div>
+      <p>{m.t("allocation.limits", { classes: limits.classes, students: limits.students })}</p>
+    </Stack>
   );
 }
+
 export function AllocationStudents({ m }: { m: AllocationModel }) {
   const selected = new Set(m.students.map((row) => row.student_id));
   const editing = m.students.find((row) => row.student_id === m.editing);
@@ -160,7 +171,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
           ]}
         />
         {editing.allowed_class_keys != null && (
-          <div className="ui-stack">
+          <Stack>
             {m.classes.map((row) => (
               <Checkbox
                 key={row.key}
@@ -179,16 +190,17 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
                 }
               />
             ))}
-          </div>
+          </Stack>
         )}
       </DetailSection>
     );
-  const offset = Math.min(m.offset, Math.max(0, Math.floor((m.visible.length - 1) / 30) * 30));
+  const offset = clampPageOffset(m.offset, m.visible.length, 30);
   const all = m.visible.length > 0 && m.visible.every((row) => selected.has(row.id));
   return (
-    <div className="ui-stack">
+    <Stack>
       <p>{m.t("allocation.studentHint")}</p>
       <Input
+        type="search"
         label={m.t("allocation.search")}
         value={m.search}
         onChange={(event) => {
@@ -198,11 +210,17 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
       />
       <ValueGroup>
         <ValueText>{m.t("allocation.selected", { count: m.students.length })}</ValueText>
-        <ValueText>{m.t("allocation.limits")}</ValueText>
+        <ValueText>
+          {m.t("allocation.limits", { classes: limits.classes, students: limits.students })}
+        </ValueText>
       </ValueGroup>
-      <Checkbox
+      <GroupCheckbox
+        some={m.visible.some((row) => selected.has(row.id))}
         label={m.t("allocation.selectAll")}
-        disabled={!all && new Set([...selected, ...m.visible.map((row) => row.id)]).size > 500}
+        disabled={
+          !m.visible.length ||
+          (!all && new Set([...selected, ...m.visible.map((row) => row.id)]).size > limits.students)
+        }
         checked={all}
         onChange={(event) =>
           m.setStudents((rows) =>
@@ -226,7 +244,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
       ) : (
         <DataTable
           label={m.t("allocation.studentsStep")}
-          rows={m.visible.slice(offset, offset + 30)}
+          rows={m.visible.slice(0, offset + 30)}
           pending={m.candidates.isPending}
           getKey={(row) => row.id}
           columns={[
@@ -237,7 +255,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
                 <Checkbox
                   label={row.name}
                   checked={selected.has(row.id)}
-                  disabled={!selected.has(row.id) && selected.size >= 500}
+                  disabled={!selected.has(row.id) && selected.size >= limits.students}
                   onChange={(event) => m.select(row.id, event.target.checked)}
                 />
               ),
@@ -288,13 +306,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
       {!m.candidates.isPending && !m.candidates.isError && !m.visible.length && (
         <EmptyState title={m.t("allocation.empty")} />
       )}
-      <Pagination
-        offset={offset}
-        pageSize={30}
-        count={m.visible.slice(offset, offset + 30).length}
-        total={m.visible.length}
-        onChange={m.setOffset}
-      />
-    </div>
+      <MoreRows offset={offset} pageSize={30} total={m.visible.length} onChange={m.setOffset} />
+    </Stack>
   );
 }

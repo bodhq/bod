@@ -4,14 +4,11 @@ import { type ReactNode, useState } from "react";
 import { useAuthStore } from "../auth/store";
 import { isUnauthenticated } from "./api-errors";
 
-// Globální handler pro 401 Unauthorized
+// presmerovani resi AuthProvider, verejne formulare zustavaji na sve adrese
 const handleAuthError = (error: unknown, queryClient: QueryClient) => {
   if (isUnauthenticated(error)) {
     queryClient.clear();
     useAuthStore.getState().setSessionUser(null);
-    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-      window.location.href = "/login";
-    }
   }
 };
 
@@ -19,7 +16,10 @@ function makeQueryClient() {
   const mutationVersions = new WeakMap<object, number>();
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
-      onError: (error) => handleAuthError(error, queryClient),
+      onError: (error, query) => {
+        // Vymazání aktivního veřejného dotazu by při 401 spustilo další načtení.
+        if (query.meta?.publicEndpoint !== true) handleAuthError(error, queryClient);
+      },
     }),
     mutationCache: new MutationCache({
       onMutate: (_variables, mutation) => {

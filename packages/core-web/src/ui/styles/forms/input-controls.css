@@ -1,0 +1,151 @@
+@layer components {
+  textarea.ui-textarea-grow {
+    field-sizing: content;
+    min-height: var(--field-size);
+    max-height: min(9lh, max(3lh, 24dvh));
+    resize: none;
+    overscroll-behavior: contain;
+  }
+
+  .ui-search-control,
+  .ui-password-control {
+    position: relative;
+    min-width: 0;
+  }
+
+  .ui-search-control {
+    flex: none;
+  }
+
+  /* vnitrni obrys ponecha volne odsazeni mezi hledanim a dalsim radkem */
+  .ui-search-control[data-variant="results"] > .ui-control:focus {
+    box-shadow: inset 0 0 0 1px var(--field-accent);
+  }
+
+  /* v nabidce zustava pri prochazeni vysledku fokus v hledani */
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root[data-pointer-focus]:not([data-high-contrast="true"])
+      .ui-search-control[data-variant="results"]
+      > .ui-control:focus:not([aria-invalid="true"], :user-invalid),
+    :root:not([data-high-contrast="true"], [data-pointer-focus])
+      :is(.ui-select-popup, .ui-command-palette):has(
+        :is(.ui-select-option, .ui-command-item)[data-highlighted]:not([data-disabled])
+      )
+      .ui-search-control[data-variant="results"]
+      > .ui-control[aria-activedescendant]:focus:not(
+        [aria-activedescendant=""],
+        [aria-invalid="true"],
+        :user-invalid
+      ) {
+      background: var(--field-surface);
+      border-color: var(--field-line);
+      box-shadow: none;
+      outline-color: transparent;
+      caret-color: var(--color-text-primary);
+    }
+  }
+
+  .ui-search-trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--control-gap);
+    color: var(--color-text-secondary);
+    cursor: var(--cursor-link, pointer);
+  }
+
+  .ui-search-trigger > svg {
+    width: var(--icon-control);
+    height: var(--icon-control);
+    flex: none;
+  }
+
+  .ui-search-trigger:focus-visible > svg,
+  .ui-search-control[data-variant="field"]:focus-within > svg {
+    color: var(--color-brand-accessible);
+  }
+
+  .ui-search-control > svg {
+    position: absolute;
+    inset-inline-start: var(--field-icon-inset);
+    top: 50%;
+    width: var(--icon-control);
+    height: var(--icon-control);
+    translate: 0 -50%;
+    color: var(--color-text-secondary);
+    pointer-events: none;
+    transition: color var(--bod-motion-fast);
+  }
+
+  .ui-search-control > input {
+    padding-inline-start: calc(
+      var(--field-icon-inset) -
+      var(--field-edge) +
+      var(--icon-control) +
+      var(--control-gap)
+    );
+    text-overflow: ellipsis;
+  }
+
+  .ui-password-control input {
+    padding-inline-end: var(--field-action-size);
+  }
+
+  .ui-password-control input::-ms-reveal {
+    display: none;
+  }
+
+  .ui-password-control > .ui-navigation-button {
+    --action-inset: min(
+      var(--bod-space-1) +
+      var(--field-edge),
+      var(--field-radius) -
+      var(--field-edge)
+    );
+    width: var(--field-action-size);
+    height: 100%;
+    position: absolute;
+    inset-inline-end: 0;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  .ui-control::placeholder {
+    color: var(--color-text-secondary);
+    opacity: 1;
+  }
+
+  /* editor a jeho nastroje sdileji ramecek, kazde tlacitko ma vlastni fokus */
+  .ui-composer-field {
+    display: flex;
+    align-items: flex-end;
+    min-width: 0;
+    gap: var(--track-inset);
+    padding: var(--menu-inset);
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius-menu);
+    background: var(--field-surface);
+    transition: border-color var(--bod-motion-fast);
+  }
+
+  .ui-composer-field:has(textarea:focus) {
+    border-color: var(--color-ring);
+  }
+
+  .ui-composer-field:has(textarea:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .ui-composer-field .ui-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ui-composer-field textarea.ui-control:not([aria-invalid="true"]) {
+    background: transparent;
+    padding-inline: var(--bod-space-1);
+    border-color: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+}

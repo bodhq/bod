@@ -3,10 +3,10 @@ import type { ReactElement } from "react";
 import {
   Avatar,
   Button,
-  ButtonLink,
   DateText,
   ErrorState,
   NavigationButton,
+  NavigationLink,
   Popover,
   ProfileCard,
   ProfilePreview,
@@ -31,6 +31,7 @@ interface Person {
   joinedAt?: string;
 }
 
+// pro shrnuti osoby, pro vyber prijemcu pouzij PeoplePicker.
 export function PersonCard({
   person,
   trigger = "preview",
@@ -131,9 +132,9 @@ function PersonCardContent({
       actions={
         <>
           {own ? (
-            <ButtonLink variant="secondary" href="/app/settings/profile" onClick={onClose}>
+            <NavigationLink href="/app/settings/profile" onClick={onClose}>
               {t("people.accountSettings")}
-            </ButtonLink>
+            </NavigationLink>
           ) : (
             canMessage && (
               <Button

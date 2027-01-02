@@ -1,10 +1,9 @@
 import type { ScheduleLesson } from "@bod/api-client";
-import type { LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
 
 import {
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
   RecordPicker,
   Select,
@@ -55,14 +54,15 @@ export function useTeachingTarget(initial?: { group_id: string; subject_id: stri
   };
 }
 
+// pro vyber cilove vyuky, respektuj aktivni skolni rok.
 export function TeachingTargetPicker({ target }: { target: ReturnType<typeof useTeachingTarget> }) {
   const { t } = useTranslation("assignments");
   const can = usePermissions();
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
+  const LessonChoice = useExtension("records.lesson-choice");
   const { ids, setIds, choices, manage } = target;
   if (manage)
     return (
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid>
         <RecordPicker
           resource="teaching_groups"
           label={t("group")}
@@ -75,7 +75,7 @@ export function TeachingTargetPicker({ target }: { target: ReturnType<typeof use
           value={[ids.subject_id]}
           onChange={(values) => setIds({ ...ids, subject_id: values[0] ?? "" })}
         />
-      </div>
+      </FormGrid>
     );
   if (choices.allowed && choices.isPending) return <LoadingState layout="inline" />;
   if (choices.error) return <ErrorState error={choices.error} onRetry={() => choices.refetch()} />;
@@ -95,7 +95,12 @@ export function TeachingTargetPicker({ target }: { target: ReturnType<typeof use
         {choices.data.map((row) => {
           const key = `${row.group_id}:${row.subject_id}`;
           return (
-            <option key={key} value={key}>
+            <option
+              data-short-label={row.group_name}
+              data-category={row.subject_name}
+              key={key}
+              value={key}
+            >
               {row.group_name}
               {", "}
               {row.subject_name}

@@ -3,9 +3,10 @@ import type { RoomTransferCoverage } from "../transfer-draft";
 import {
   Checkbox,
   EmptyState,
+  FormGrid,
   Input,
   SelectionButton,
-  searchText,
+  textMatcher,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
@@ -13,6 +14,7 @@ import { useState } from "react";
 import { roomOption } from "../connections";
 import { transferLevels } from "../transfer-draft";
 
+// pro vysvetleni znacek presunu, dostupnost vyjadri i textem.
 export function TransferLegend() {
   const { t } = useTranslation("rooms");
   return (
@@ -28,6 +30,7 @@ export function TransferLegend() {
   );
 }
 
+// pro prehled pokryti presunu, nezname hodnoty nevykladej jako nulove.
 export function TransferCoverage({
   coverage,
   onSelect,
@@ -104,14 +107,14 @@ export function TransferOverview({
   const { t } = useTranslation("rooms");
   const [query, filter] = useState("");
   const [onlyMissing, limit] = useState(false);
-  const needle = searchText(query.trim());
+  const matchesText = textMatcher(query);
   const incomplete = coverage.filter((row) => row.counts.missing > 0);
   const matches = (onlyMissing ? incomplete : coverage)
-    .filter((row) => searchText(roomOption(row.room)).includes(needle))
+    .filter((row) => matchesText(roomOption(row.room)))
     .sort((a, b) => b.counts.missing - a.counts.missing);
   return (
     <section className="ui-stack" aria-label={t("review.coverage")}>
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Input
           type="search"
           label={t("review.coverage")}
@@ -126,7 +129,7 @@ export function TransferOverview({
             onChange={(event) => limit(event.target.checked)}
           />
         )}
-      </div>
+      </FormGrid>
       <TransferLegend />
       {matches.length ? (
         <TransferCoverage coverage={matches} onSelect={onSelect} />

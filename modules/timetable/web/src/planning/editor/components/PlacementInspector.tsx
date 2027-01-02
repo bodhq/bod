@@ -5,17 +5,19 @@ import {
   Badge,
   Button,
   ChoiceGroup,
-  DetailList,
   Dialog,
   DialogActions,
   ErrorState,
-  NavigationButton,
   patchRow,
   RowActions,
+  Stack,
+  SupportingText,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 
+import { LessonFacts } from "../../../grid/components/LessonFacts";
 import { placementBlock } from "../placements";
 import { placementIssues } from "../validation";
 import { PlacementIssues } from "./PlacementIssues";
@@ -52,47 +54,51 @@ export function PlacementInspector({
   return (
     <Dialog
       open
+      size="compact"
       title={subject(inspectedAssignment)}
-      description={
-        writable
-          ? t(inspected.is_locked ? "studio.unlockBeforeEditing" : "studio.inspectorHint")
-          : undefined
-      }
       onClose={close}
       showCancel
       busy={toggleLock.isPending}
     >
-      <div className="ui-stack">
-        {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
-        {linked.size > 1 && <p>{t("placement.linkedCount", { count: linked.size })}</p>}
-        {linkedLocked && !inspected.is_locked && <p role="status">{t("placement.blockLocked")}</p>}
-        <DetailList
-          items={[
-            { key: "group", label: t("studio.group"), value: group(inspectedAssignment) },
-            {
-              key: "teacher",
-              label: t("studio.teacher"),
-              value: name(inspectedAssignment.teacher_id, "users", t("studio.teacher")),
-            },
-            {
-              key: "week",
-              label: t("studio.week"),
-              value: model.weeks.find((row) => row.id === inspected.cycle_week_id)?.code ?? "—",
-            },
-            {
-              key: "time",
-              label: t("placement.period"),
-              value: <PlacementTerms model={model} rows={[inspected]} includeRoom={false} />,
-            },
-            {
-              key: "room",
-              label: t("studio.room"),
-              value: inspected.room_id
-                ? name(inspected.room_id, "rooms", t("studio.room"))
-                : t("studio.noRoom"),
-            },
-          ]}
-        />
+      <Stack>
+        <Stack spacing="related">
+          {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
+          <PlacementTerms
+            model={model}
+            rows={[inspected]}
+            includeRoom={false}
+            weeks={model.weeks.length > 1 ? model.weeks : undefined}
+          />
+          <LessonFacts
+            group={<ValueText>{group(inspectedAssignment)}</ValueText>}
+            room={
+              <ValueText>
+                {inspected.room_id
+                  ? name(inspected.room_id, "rooms", t("studio.room"))
+                  : t("detail.noRoom")}
+              </ValueText>
+            }
+            teacher={
+              <ValueText>
+                {name(inspectedAssignment.teacher_id, "users", t("studio.teacher"))}
+              </ValueText>
+            }
+          />
+        </Stack>
+        {linked.size > 1 && (
+          <SupportingText>{t("placement.linkedCount", { count: linked.size })}</SupportingText>
+        )}
+        {linkedLocked && !inspected.is_locked ? (
+          <SupportingText tone="warning" role="status">
+            {t("placement.blockLocked")}
+          </SupportingText>
+        ) : (
+          writable && (
+            <SupportingText>
+              {t(inspected.is_locked ? "studio.unlockBeforeEditing" : "studio.inspectorHint")}
+            </SupportingText>
+          )
+        )}
         <PlacementIssues
           issues={placementIssues(inspected, model.entries, model.assignments, model.context)}
         />
@@ -114,7 +120,6 @@ export function PlacementInspector({
                         label: t("studio.editLesson"),
                         disabled: toggleLock.isPending,
                         onClick: () => {
-                          close();
                           model.setEditor({ initial: inspected, existing: inspected });
                         },
                       }
@@ -123,8 +128,20 @@ export function PlacementInspector({
                   inspected.is_locked
                     ? []
                     : [
+                        ...(onSwap
+                          ? [
+                              {
+                                label: t("swap.action"),
+                                disabled: linkedLocked || toggleLock.isPending,
+                                onClick: () => {
+                                  close();
+                                  onSwap(inspected);
+                                },
+                              },
+                            ]
+                          : []),
                         {
-                          label: t(inspected.is_locked ? "commands.unlock" : "commands.lock"),
+                          label: t("commands.lock"),
                           disabled: toggleLock.isPending,
                           isLoading: toggleLock.isPending,
                           onClick: () => toggleLock.mutate(),
@@ -151,18 +168,6 @@ export function PlacementInspector({
                       ]
                 }
               />
-              {onSwap && !inspected.is_locked && (
-                <Button
-                  variant="secondary"
-                  disabled={linkedLocked || toggleLock.isPending}
-                  onClick={() => {
-                    close();
-                    onSwap(inspected);
-                  }}
-                >
-                  {t("swap.action")}
-                </Button>
-              )}
               {!inspected.is_locked && (
                 <Button
                   disabled={linkedLocked || toggleLock.isPending}
@@ -177,7 +182,7 @@ export function PlacementInspector({
             </div>
           </DialogActions>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }
@@ -207,13 +212,14 @@ export function PlacementTools({ model }: { model: Model }) {
         onChange={model.setRoomId}
       />
       <ChoiceGroup
-        layout="list"
+        variant="filter"
+        layout="scroll"
         label={t("studio.timeGuide")}
         value={model.preferredTime}
         onChange={model.setPreferredTime}
         disabled={!selected}
         options={[
-          { value: "", label: t("studio.noGuide") },
+          { value: "", label: t("studio.noGuide"), content: t("studio.anyTime") },
           { value: "morning", label: t("studio.morning"), content: t("assembly.morning") },
           { value: "afternoon", label: t("studio.afternoon"), content: t("assembly.afternoon") },
         ]}
@@ -225,14 +231,6 @@ export function PlacementTools({ model }: { model: Model }) {
       >
         {t("commands.recommend")}
       </Button>
-      <NavigationButton
-        size="default"
-        aria-label={t(moving ? "studio.cancelMove" : "studio.clearSelection")}
-        disabled={!selected}
-        onClick={model.clearSelection}
-      >
-        {t(moving ? "studio.cancelMove" : "studio.clearSelection")}
-      </NavigationButton>
     </fieldset>
   );
 }

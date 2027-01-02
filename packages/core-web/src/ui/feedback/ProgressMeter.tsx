@@ -1,3 +1,4 @@
+// pro znamy postup vuci cili, pri nezname delce pouzij LoadingState.
 export function ProgressMeter({
   value,
   max,

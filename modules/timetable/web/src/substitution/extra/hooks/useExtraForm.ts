@@ -1,9 +1,6 @@
-import type { VersionOverview } from "@bod/api-client";
-
 import {
   addDays,
   personIdFor,
-  request,
   rowLabel,
   schoolInstant,
   today,
@@ -16,13 +13,14 @@ import { schoolRole } from "@bod/school";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { getVersionOverview } from "../../../planning/versions/api";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { useTeachingChoices } from "../../../workspace/hooks/useTeachingChoices";
 import { useTeachingResources } from "../../hooks/useTeachingResources";
 import { requestApi } from "../../requests/api";
 import { extraApi } from "../api";
 
-export function useExtraForm(onSaved: () => void) {
+export function useExtraForm() {
   const { t } = useTranslation("timetable");
   const user = useAuthUser();
   const teacher = schoolRole(user) === "teacher";
@@ -40,7 +38,9 @@ export function useExtraForm(onSaved: () => void) {
     note: "",
   });
   const versions = useRecordOptions("timetable_versions");
-  const { years, resources } = useTeachingResources(values.starts.slice(0, 10), !teacher);
+  const { years, resources } = useTeachingResources(values.starts.slice(0, 10), {
+    enabled: !teacher,
+  });
   const groups = { rows: resources.data?.groups ?? [] };
   const subjects = { rows: resources.data?.subjects ?? [] };
   const users = { rows: resources.data?.teachers.filter((row) => row.is_active) ?? [] };
@@ -70,7 +70,8 @@ export function useExtraForm(onSaved: () => void) {
     gcTime: 0,
     mutationFn: async () => {
       if (!valid) throw new Error(t("extra.invalid"));
-      const versionId = versions.rows[0]?.id;
+      const id = versions.rows[0]?.id;
+      const versionId = typeof id === "string" ? id : "";
       if (!teacher && !versionId) throw new Error(t("extra.noContext"));
       const payload = {
         ...selected,
@@ -83,12 +84,7 @@ export function useExtraForm(onSaved: () => void) {
       if (prepared.current?.key !== key) {
         const revision = teacher
           ? (await requestApi.ownTeaching(today(), addDays(today(), 1), 0)).revision
-          : (
-              await request<VersionOverview>(
-                "GET",
-                `/api/v1/timetable/timetable-versions/${versionId}/overview`,
-              )
-            ).revision;
+          : (await getVersionOverview(versionId)).revision;
         prepared.current = { key, revision };
       }
       try {
@@ -101,7 +97,6 @@ export function useExtraForm(onSaved: () => void) {
     },
     onSuccess: async () => {
       await refresh();
-      onSaved();
     },
   });
   return {

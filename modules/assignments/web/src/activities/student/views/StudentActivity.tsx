@@ -1,17 +1,19 @@
 import type { AttemptRead, StudentActivityRead } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   CommandForm,
   DateText,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
-  PanelHeader,
   ProgressMeter,
   RecordAttachments,
   RecordRow,
+  useAuthStore,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -21,27 +23,14 @@ import { useState } from "react";
 import { activityQueries, useActivityActions } from "../../api";
 import { AttemptEditor } from "../components/AttemptEditor";
 
-export function StudentActivity({
-  activity,
-  onClose,
-}: {
-  activity: StudentActivityRead;
-  onClose: () => void;
-}) {
+export function StudentActivity({ activity }: { activity: StudentActivityRead }) {
   const { t } = useTranslation("assignments");
   const respond = usePermissions()("activities.respond");
+  const session = useAuthStore((state) => state.sessionVersion);
   return respond ? (
-    <ActivityAttempts activity={activity} onClose={onClose} />
+    <ActivityAttempts key={`${session}:${activity.id}`} activity={activity} session={session} />
   ) : (
     <Panel>
-      <PanelHeader
-        title={activity.title}
-        actions={
-          <Button variant="secondary" onClick={onClose}>
-            {t("back")}
-          </Button>
-        }
-      />
       <EmptyState title={t("activity.respondRequired")} />
     </Panel>
   );
@@ -49,13 +38,13 @@ export function StudentActivity({
 
 function ActivityAttempts({
   activity,
-  onClose,
+  session,
 }: {
   activity: StudentActivityRead;
-  onClose: () => void;
+  session: number;
 }) {
   const { t } = useTranslation("assignments");
-  const query = useQuery(activityQueries.attempts(activity.id));
+  const query = useQuery(activityQueries.attempts(activity.id, session));
   const actions = useActivityActions();
   const [record, setRecord] = useState<AttemptRead | null>(null);
   const [starting, setStarting] = useState(false);
@@ -72,52 +61,41 @@ function ActivityAttempts({
         }}
       />
     );
-  if (starting)
-    return (
-      <CommandForm
-        recoverable
-        title={activity.title}
-        values={activity.id}
-        onClose={() => setStarting(false)}
-        submitLabel={t("activity.start")}
-        onSubmit={() => actions.start(activity.id)}
-        onSaved={(result) => {
-          setStarting(false);
-          setRecord(result as AttemptRead);
-        }}
-      >
-        <p>{t("activity.startHint")}</p>
-        <p>
-          {t("due")}
-          {": "}
-          <DateText value={activity.due_at} includeTime />
-        </p>
-      </CommandForm>
-    );
-  const rows = query.data ?? [];
-  const unfinished = rows.find((row) => row.status === "in_progress");
-  const pastDue = Date.parse(activity.due_at) <= Date.now();
-  return (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={activity.title}
-        actions={
-          <Button variant="secondary" onClick={onClose}>
-            {t("back")}
-          </Button>
-        }
-      />
+  const startDialog = starting && (
+    <CommandForm
+      presentation="dialog"
+      feedback={false}
+      recoverable
+      title={activity.title}
+      values={activity.id}
+      onClose={() => setStarting(false)}
+      submitLabel={t("activity.start")}
+      onSubmit={() => actions.start(activity.id)}
+      onSaved={(result) => {
+        setStarting(false);
+        setRecord(result as AttemptRead);
+      }}
+    >
+      <p>{t("activity.startHint")}</p>
       <p>
         {t("due")}
         {": "}
         <DateText value={activity.due_at} includeTime />
       </p>
-      <RecordAttachments
-        sourceType="activity_versions"
-        sourceId={activity.id}
-        sourceLabel={activity.title}
-      />
-      <div className="assignment-facts">
+    </CommandForm>
+  );
+  const rows = query.data ?? [];
+  const unfinished = rows.find((row) => row.status === "in_progress");
+  const pastDue = Date.parse(activity.due_at) <= Date.now();
+  return (
+    <Panel stack>
+      {startDialog}
+      <div className="assignment-summary">
+        <strong>
+          {t("due")}
+          {": "}
+          <DateText value={activity.due_at} includeTime />
+        </strong>
         <span>{t("board.activityQuestions", { count: activity.questions.length })}</span>
         {query.data && (
           <span>
@@ -125,6 +103,11 @@ function ActivityAttempts({
           </span>
         )}
       </div>
+      <RecordAttachments
+        sourceType="activity_versions"
+        sourceId={activity.id}
+        sourceLabel={activity.title}
+      />
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
@@ -143,20 +126,20 @@ function ActivityAttempts({
             )}
           </div>
           {!rows.length ? null : (
-            <ul className="ui-plain-list">
+            <ul className="ui-group-list">
               {rows.map((row) => (
                 <RecordRow
                   key={row.id}
                   title={t("attempt", { number: row.number })}
                   actions={
-                    <Button variant="secondary" onClick={() => setRecord(row)}>
+                    <NavigationButton size="default" onClick={() => setRecord(row)}>
                       {t("open")}
-                    </Button>
+                    </NavigationButton>
                   }
                 >
-                  <p>
+                  <Badge kind="status" tone={row.status === "submitted" ? "success" : "neutral"}>
                     {t(row.status === "submitted" ? "activity.submitted" : "activity.inProgress")}
-                  </p>
+                  </Badge>
                   {row.status === "in_progress" && (
                     <ProgressMeter
                       label={t("activity.inProgress")}

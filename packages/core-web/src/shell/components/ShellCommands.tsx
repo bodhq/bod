@@ -1,29 +1,21 @@
 import type { NavigationItem } from "../navigation";
 
-import { Bell, Search } from "lucide-react";
-import {
-  memo,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useState,
-} from "react";
-import { createStore, useStore } from "zustand";
+import { Bell, Search, Settings2 } from "lucide-react";
+import { memo, type ReactNode, useContext } from "react";
 
 import { useAccountNavigation } from "../../account/layout/AccountNavigation";
+import { accountPaths } from "../../account/navigation";
 import { usePermissions } from "../../auth/hooks/usePermissions";
-import { useAuthStore, useAuthUser } from "../../auth/store";
+import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
-import { usePathname, useSearchParams } from "../../routing";
+import { SearchTrigger } from "../../ui/forms/SearchControl";
+import { groupCommands } from "../../ui/navigation/command-index";
 import { CommandRegistration, OpenCommands, type PageCommand } from "../../ui/navigation/commands";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { ActionDropdown, CopyMenuAction, MenuAction } from "../../ui/overlays/ActionMenu";
 import { CommandPalette } from "../../ui/overlays/CommandPalette";
 import { Tooltip } from "../../ui/overlays/Tooltip";
-import { searchText } from "../../ui/search";
-import { navigationTitle } from "../navigation";
+import { useShellCommands } from "../hooks/useShellCommands";
 
 export function PageMenu() {
   const { t } = useTranslation();
@@ -57,6 +49,7 @@ export function PageMenu() {
   );
 }
 
+// pro otevreni rychle navigace, pro hledani v datech pouzij pole agendy.
 export function CommandTrigger({
   compact = false,
   mobile = false,
@@ -67,25 +60,35 @@ export function CommandTrigger({
   const { t } = useTranslation();
   const show = useContext(OpenCommands);
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  return (
-    <Tooltip label={t("palette.title")} disabled={!compact || mobile} side="right">
+  const trigger = {
+    "aria-keyshortcuts": "Control+k Meta+k",
+    disabled: !show,
+    onClick: show ?? undefined,
+  };
+  if (mobile) {
+    return (
       <NavigationButton
-        className={mobile ? "mobile-shell-search" : "sidebar-search"}
-        size={mobile ? "icon" : "default"}
-        aria-label={t(compact || mobile ? "palette.title" : "palette.open")}
-        aria-keyshortcuts="Control+k Meta+k"
+        {...trigger}
+        className="mobile-shell-search"
+        aria-label={t("palette.title")}
         aria-haspopup="dialog"
-        disabled={!show}
-        onClick={show ?? undefined}
       >
         <Search aria-hidden="true" />
-        {!mobile && (
-          <span className="nav-label" aria-hidden="true">
-            {t("palette.open")}
-            <kbd>{t(mac ? "palette.shortcutMac" : "palette.shortcut")}</kbd>
-          </span>
-        )}
       </NavigationButton>
+    );
+  }
+  return (
+    <Tooltip label={t("palette.title")} disabled={!compact} side="right">
+      <SearchTrigger
+        {...trigger}
+        className="sidebar-search"
+        aria-label={compact ? t("palette.title") : undefined}
+      >
+        <span className="nav-label">
+          {t("palette.open")}
+          <kbd>{t(mac ? "palette.shortcutMac" : "palette.shortcut")}</kbd>
+        </span>
+      </SearchTrigger>
     </Tooltip>
   );
 }
@@ -99,55 +102,7 @@ export function ShellCommands({
   pending: boolean;
   children: ReactNode;
 }) {
-  const user = useAuthUser();
-  const version = useAuthStore((state) => state.sessionVersion);
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [open, setOpen] = useState(false);
-  const [registry] = useState(() =>
-    createStore<Record<string, readonly PageCommand[]>>(() => ({})),
-  );
-  const sources = useStore(registry, (state) => (open ? state : null));
-  const register = useCallback(
-    (key: string, commands: readonly PageCommand[]) => {
-      registry.setState({ [key]: commands });
-      return () =>
-        registry.setState((current) => {
-          const next = { ...current };
-          delete next[key];
-          return next;
-        }, true);
-    },
-    [registry],
-  );
-  const enabled = !!user && !user.must_change_password;
-  const show = useCallback(() => setOpen(true), []);
-  const close = useCallback(() => setOpen(false), []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: po zmene relace nebo stranky zavrit i otevrenou nabidku
-  useLayoutEffect(() => setOpen(false), [version, pathname, params]);
-  useEffect(() => {
-    if (!enabled) return;
-    const shortcut = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.ctrlKey || event.metaKey) ||
-        event.key.toLowerCase() !== "k"
-      )
-        return;
-      if (document.querySelector("dialog[open]:not(.ui-command-palette)")) return;
-      event.preventDefault();
-      if (event.repeat) return;
-      for (const popup of document.querySelectorAll<HTMLElement>(".ui-popover:popover-open")) {
-        popup.hidePopover();
-      }
-      setOpen(!open);
-    };
-    document.addEventListener("keydown", shortcut);
-    return () => document.removeEventListener("keydown", shortcut);
-  }, [enabled, open]);
+  const { enabled, open, close, show, register, sources, version } = useShellCommands();
   return (
     <OpenCommands.Provider value={enabled ? show : null}>
       <CommandRegistration.Provider value={enabled && !pending ? register : null}>
@@ -183,25 +138,56 @@ const ShellPalette = memo(function ShellPalette({
   const can = usePermissions();
   const { t } = useTranslation();
   const account = useAccountNavigation();
+  const user = useAuthUser();
+  const role = user?.active_context ?? user?.active_role;
   const context = Object.entries(sources ?? {}).flatMap(([source, items]) =>
     items.map((item) => ({ ...item, id: `${source}:${item.id}` })),
   );
-  const pages = navigation.map((item) => ({
-    ...item,
-    id: item.href,
-    title: navigationTitle(item),
-  }));
+  const pages = navigation.map((item) => {
+    const page = { ...item, id: item.href, sections: undefined };
+    const targets = open ? (item.sections?.(can, role) ?? []) : [];
+    if (!targets.length) return page;
+    const sections = groupCommands(
+      [
+        { title: t("palette.moduleHome"), icon: item.icon, id: item.href, href: item.href },
+        ...targets.map((target) => {
+          const href = `${item.href}?${new URLSearchParams(target.query)}`;
+          return {
+            id: href,
+            href,
+            icon: target.icon ?? item.icon,
+            title: target.title,
+            group: target.group,
+          };
+        }),
+      ],
+      item.title,
+    );
+    return { ...page, sections };
+  });
   const settings = [
     ...(can("profile.self.read")
-      ? [{ href: "/app/notifications", title: t("notifications.title"), icon: Bell }]
+      ? [{ href: accountPaths.notifications, title: t("notifications.title"), icon: Bell }]
       : []),
     ...account,
   ].map((item) => ({ ...item, id: item.href }));
+  const accountTitle = t("nav.account");
   const seen = new Set<string>();
   const groups = [
     { title: t("palette.context"), items: pending ? [] : context },
-    { title: t("palette.pages"), items: pages },
-    { title: t("nav.account"), items: settings },
+    ...groupCommands(pages, t("palette.pages")),
+    {
+      title: accountTitle,
+      items: [
+        {
+          title: t("palette.settings"),
+          id: accountPaths.root,
+          href: accountPaths.root,
+          icon: Settings2,
+          sections: [{ title: accountTitle, items: settings }],
+        },
+      ],
+    },
   ]
     .map((group) => ({
       ...group,
@@ -213,13 +199,5 @@ const ShellPalette = memo(function ShellPalette({
       }),
     }))
     .filter((group) => group.items.length > 0);
-  return (
-    <CommandPalette
-      open={open}
-      pending={pending}
-      matches={(title, query) => searchText(title).includes(searchText(query))}
-      groups={groups}
-      onClose={onClose}
-    />
-  );
+  return <CommandPalette open={open} pending={pending} groups={groups} onClose={onClose} />;
 });

@@ -1,43 +1,13 @@
 import type { ComponentPropsWithoutRef } from "react";
 
-import {
-  BookOpen,
-  CalendarDays,
-  CalendarRange,
-  CheckCircle2,
-  Circle,
-  CircleAlert,
-  Clock3,
-  DoorOpen,
-  Hash,
-  Info,
-  LockKeyhole,
-  ShieldCheck,
-  Tag,
-  TriangleAlert,
-  UserRound,
-  UsersRound,
-} from "lucide-react";
+import { CheckCircle2, CircleAlert, Info, TriangleAlert } from "lucide-react";
 
 import { cn } from "../../utils";
-
-const kindIcons = {
-  date: CalendarDays,
-  time: Clock3,
-  week: CalendarRange,
-  group: UsersRound,
-  room: DoorOpen,
-  person: UserRound,
-  role: ShieldCheck,
-  count: Hash,
-  subject: BookOpen,
-  code: Hash,
-  locked: LockKeyhole,
-  label: Tag,
-};
+import { Tooltip } from "../overlays/Tooltip";
+import { kindIcons } from "../value-icons";
 
 const statusIcons = {
-  neutral: Circle,
+  neutral: kindIcons.label,
   success: CheckCircle2,
   warning: TriangleAlert,
   danger: CircleAlert,
@@ -46,7 +16,12 @@ const statusIcons = {
 
 export type BadgeKind = keyof typeof kindIcons | "status";
 
+// pro kratky stav zaznamu pouzij kind="status", pro roli nebo zamek jejich vlastni kind.
+// stitek patri k nazvu nebo do vyhrazeneho sloupce. na huste plose pouzij variant="plain".
+// pocty, casy a osoby patri do ValueText, pokyny pro celou obrazovku do InlineNotice.
+// ikonu pred textem urcuje komponenta. do obsahu vkladej pouze text.
 export function Badge({
+  title,
   tone = "neutral",
   variant = "soft",
   kind,
@@ -54,29 +29,32 @@ export function Badge({
   children,
   ...props
 }: ComponentPropsWithoutRef<"span"> & {
-  tone?: "neutral" | "success" | "warning" | "danger" | "info";
+  tone?: keyof typeof statusIcons;
   variant?: "soft" | "plain";
   kind?: BadgeKind;
 }) {
+  if (children == null || typeof children === "boolean" || children === "") return null;
   const resolvedKind = kind ?? (tone === "neutral" ? "label" : "status");
   const Icon = resolvedKind === "status" ? statusIcons[tone] : kindIcons[resolvedKind];
   return (
-    <span
-      {...props}
-      title={props.title ?? (typeof children === "string" ? children : undefined)}
-      className={cn("ui-badge", className)}
-      data-tone={tone}
-      data-variant={variant}
-      data-kind={resolvedKind}
-    >
-      <span className="ui-badge-icon" aria-hidden="true">
-        <Icon />
+    <Tooltip label={title === children ? undefined : title}>
+      <span
+        {...props}
+        className={cn("ui-badge", className)}
+        data-tone={tone}
+        data-variant={variant}
+        data-kind={resolvedKind}
+      >
+        <span className="ui-badge-icon" aria-hidden="true">
+          <Icon />
+        </span>
+        <span className="ui-badge-label">{children}</span>
       </span>
-      <span className="ui-badge-label">{children}</span>
-    </span>
+    </Tooltip>
   );
 }
 
+// pro souvisejici stitky jednoho objektu, pro bezne hodnoty pouzij ValueGroup.
 export function BadgeGroup({ className, ...props }: ComponentPropsWithoutRef<"span">) {
   return <span {...props} className={cn("ui-badge-group", className)} />;
 }

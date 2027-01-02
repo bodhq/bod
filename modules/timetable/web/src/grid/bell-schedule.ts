@@ -8,17 +8,31 @@ export const bellDayDefaults = {
   longAfter: 2,
 };
 
+// Bounds for generating a whole day locally. Individual API slots only carry times.
+export const bellDayLimits = {
+  count: { min: 1, max: 12 },
+  duration: { min: 15, max: 180 },
+  pause: { min: 0, max: 90 },
+  longPause: { min: 0, max: 120 },
+} as const;
+
+function within(value: number, { min, max }: { min: number; max: number }) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
 export function clockMinutes(value: string) {
   const match = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(value);
   if (!match || Number(match[1]) > 23 || Number(match[2]) > 59)
     throw new Error(moduleI18n.t("timetable:copy.enterAValidTime"));
   return Number(match[1]) * 60 + Number(match[2]);
 }
+
 export function clockTime(minutes: number) {
   if (!Number.isInteger(minutes) || minutes < 0 || minutes >= 1440)
     throw new Error(moduleI18n.t("timetable:copy.teachingMustFinishWithinTheSameDay"));
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 }
+
 export function buildBellDay(
   start: string,
   count: number,
@@ -28,17 +42,11 @@ export function buildBellDay(
   longAfter: number,
 ) {
   if (
-    ![count, duration, pause, longPause, longAfter].every(Number.isInteger) ||
-    count < 1 ||
-    count > 12 ||
-    duration < 15 ||
-    duration > 180 ||
-    pause < 0 ||
-    pause > 90 ||
-    longPause < 0 ||
-    longPause > 120 ||
-    longAfter < 0 ||
-    longAfter > 12
+    !within(count, bellDayLimits.count) ||
+    !within(duration, bellDayLimits.duration) ||
+    !within(pause, bellDayLimits.pause) ||
+    !within(longPause, bellDayLimits.longPause) ||
+    !within(longAfter, { min: 0, max: bellDayLimits.count.max })
   )
     throw new Error(moduleI18n.t("timetable:copy.checkTheNumberOfPeriodsAndThe"));
   let next = clockMinutes(start);

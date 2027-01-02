@@ -1,15 +1,16 @@
 import type { Row, RowAction } from "@bod/core";
 import type { ReactNode } from "react";
+import type { useLessonDrag } from "../hooks/useLessonDrag";
 import type { useLessonSwap } from "../hooks/useLessonSwap";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-import { useTranslation } from "@bod/core";
+import { Tooltip, useTranslation } from "@bod/core";
 import { AlertTriangle, ArrowRight, Info, Plus } from "lucide-react";
 
 import { TimetableGrid } from "../../../grid/components/TimetableGrid";
 import { type CellLesson, TimetableCell } from "../../../grid/components/TimetableLesson";
 import { classGroupLabel } from "../../../grid/names";
-import { useLessonDrag } from "../hooks/useLessonDrag";
+import { canvasGrid } from "../canvas-grid";
 import { usePlacementMessages } from "../hooks/usePlacementMessages";
 import { placementBlock, placementEdit } from "../placements";
 import { placementAdvice, placementBatch, placementIssues } from "../validation";
@@ -38,17 +39,22 @@ type Model = Omit<
   >,
   "assignments"
 > & { assignments: Row[] };
+
+// pro interaktivni rozvrh, posun omez na platno a zachovej pristup k nastrojum.
 export function TimetableCanvas({
   model,
   editing,
+  drag,
   swap,
   toolbar,
   footer,
   actions,
   description,
   validateLocally = true,
+  renderDetail,
 }: {
   model: Model;
+  drag?: ReturnType<typeof useLessonDrag>;
   editing?: ReturnType<typeof useTimetableStudio>;
   swap?: ReturnType<typeof useLessonSwap>;
   toolbar?: ReactNode;
@@ -56,6 +62,7 @@ export function TimetableCanvas({
   actions?: ReactNode;
   description?: string;
   validateLocally?: boolean;
+  renderDetail?: (entry: Row, assignment?: Row) => ReactNode;
 }) {
   const {
     days,
@@ -81,9 +88,10 @@ export function TimetableCanvas({
   const classGroup = context.groups.find(
     (group) => group.id === model.groupId && group.source_class_id,
   );
-  const drag = useLessonDrag(editing);
+  const dragging = drag?.entry ?? drag?.assignment;
   const swapping = swap?.active;
-  const targetMode = !!(drag.entry || (selected && writable));
+  const canPlace = writable && (!editing || !!editing.visibleAssignments.length);
+  const targetMode = !!(dragging || (selected && writable));
   const members = editing?.planning.rows("teaching_block_members") ?? [];
   const byId = new Map(assignments.map((item) => [item.id, item]));
   const checked = new Map(editing?.checked.map((item) => [item.row.id, item.issues]));
@@ -112,7 +120,7 @@ export function TimetableCanvas({
     const contextActions =
       editing && assignment
         ? {
-            disabled: !!(swapping || selected || drag.entry),
+            disabled: !!(swapping || selected || dragging),
             items: (): RowAction[] => {
               const actions: RowAction[] = [{ label: t("review.openLesson"), onClick: inspect }];
               if (!editing.writable || entry.is_locked) return actions;
@@ -142,7 +150,7 @@ export function TimetableCanvas({
       id: String(entry.id),
       contextActions,
       subjectId: assignment?.subject_id ? String(assignment.subject_id) : undefined,
-      dragging: drag.entry?.id === entry.id,
+      dragging: drag?.entry?.id === entry.id,
       dimmed: !!targetWarning && context.membershipAvailable,
       description:
         targetWarning ??
@@ -153,7 +161,7 @@ export function TimetableCanvas({
           : (destinationHint ??
             (editing?.writable && !entry.is_locked ? t("board.drop") : undefined))),
       drag:
-        editing?.writable && !swapping && !selected && !entry.is_locked
+        drag && editing?.writable && !swapping && !selected && !entry.is_locked
           ? (event) => drag.start(event, entry)
           : undefined,
       title: assignment ? subject(assignment) : t("studio.teaching"),
@@ -183,14 +191,17 @@ export function TimetableCanvas({
         inspectedId === entry.id || moving?.id === entry.id || swap?.source?.id === entry.id,
       locked: !!entry.is_locked,
       warning: warnings[0],
-      onSelect: () => {
-        if (swapping) return swap.choose(entry, proposed);
-        if (selected && writable) {
-          onPlace();
-          return;
-        }
-        inspect();
-      },
+      detail: renderDetail?.(entry, assignment),
+      onSelect: renderDetail
+        ? undefined
+        : () => {
+            if (swapping) return swap.choose(entry, proposed);
+            if (selected && writable) {
+              onPlace();
+              return;
+            }
+            inspect();
+          },
     };
   };
   const inspected = inspectedId && visibleEntries.find((entry) => entry.id === inspectedId);
@@ -205,41 +216,41 @@ export function TimetableCanvas({
       actions={
         actions ? (
           <div className="planner-canvas-actions">
-            <div inert={!!drag.entry}>{actions}</div>
-            {drag.entry && (
+            <div inert={!!dragging}>{actions}</div>
+            {drag && dragging && (
               <span ref={drag.notice} className="planner-drag-feedback" role="status">
-                {t("board.drop")}
+                {t(drag.assignment ? "board.addDrop" : "board.drop")}
               </span>
             )}
           </div>
         ) : undefined
       }
       description={description}
-      days={days.map((day, index) => ({
-        id: String(index + 1),
-        label: day,
-        shortLabel: new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-          weekday: "short",
-          timeZone: "UTC",
-        }).format(new Date(Date.UTC(2024, 0, index + 1))),
-      }))}
-      periods={slots.map((slot) => ({
-        id: String(slot.id),
-        position: Number(slot.position),
-        start: String(slot.start_time).slice(0, 5),
-        end: String(slot.end_time).slice(0, 5),
-      }))}
+      {...canvasGrid(days, slots, i18n.resolvedLanguage)}
+      blockKey={(day, period) => {
+        const cell = cells.get([day.id, period.id].join(":"));
+        const entry = cell?.length === 1 ? cell[0] : undefined;
+        return entry?.teaching_assignment_id
+          ? JSON.stringify([entry.teaching_assignment_id, entry.room_id])
+          : undefined;
+      }}
       renderCell={(day, period) => {
         const index = Number(day.id) - 1;
         const slot = { id: period.id, position: period.position };
         const cell = cells.get([day.id, period.id].join(":")) ?? [];
-        const preview = drag.entry
+        const preview = drag?.entry
           ? { ...drag.entry, day_of_week: index + 1, time_slot_id: slot.id }
-          : candidate(index + 1, slot.id);
-        const source = drag.entry ?? moving;
+          : drag?.assignment
+            ? {
+                ...candidate(index + 1, slot.id),
+                teaching_assignment_id: drag.assignment.id,
+                room_id: null,
+              }
+            : candidate(index + 1, slot.id);
+        const source = drag?.entry ?? moving;
         const origin =
           source && source.day_of_week === index + 1 && source.time_slot_id === slot.id;
-        const dragSwap = !!(drag.entry && swap && cell.length);
+        const dragSwap = !!(drag?.entry && swap && cell.length);
         const destination = targetMode && !origin && !dragSwap;
         const edit = destination
           ? placementEdit(entries, assignments, members, slots, preview, source ?? undefined)
@@ -259,83 +270,101 @@ export function TimetableCanvas({
         const onPlace = () => {
           if (source && editing && edit?.rows.length && !issues.length && !caution) {
             editing.reviewPlacement(preview, edit.rows, source);
-          } else if (drag.entry && editing) {
-            editing.setEditor({ initial: preview, existing: drag.entry });
+          } else if (dragging && editing) {
+            editing.setEditor({ initial: preview, existing: drag?.entry });
           } else {
             place(index + 1, slot.id);
           }
         };
-        if (!cell.length && !writable) return null;
+        if (!cell.length && !canPlace) return null;
         return (
-          <div
-            {...drag.target(preview, (id) => {
-              if (!drag.entry || !swap || !cell.length)
-                return { problem: issues[0], hint, onPlace };
-              const target = cell.length === 1 ? cell[0] : cell.find((entry) => entry.id === id);
-              return target ? swap.target(drag.entry, target) : { problem: t("swap.group") };
-            })}
-            title={destination ? hint : undefined}
-            data-vacant={!cell.length || undefined}
-            className={`planner-slot ${destination ? (issues.length ? "planner-slot-conflict" : caution ? "planner-slot-advice" : "planner-slot-clear") : ""}`}
-          >
-            {destination && (
-              <span className="planner-destination" title={hint}>
-                {issues.length ? (
-                  <AlertTriangle size={14} />
-                ) : caution ? (
-                  <Info size={14} />
-                ) : (
-                  <ArrowRight size={14} />
-                )}
-                <span className="sr-only">{hint}</span>
-              </span>
-            )}
-            <TimetableCell
-              lessons={cell
-                .sort((a, b) => {
-                  const first = byId.get(a.teaching_assignment_id);
-                  const second = byId.get(b.teaching_assignment_id);
-                  return (first ? group(first) : "").localeCompare(
-                    second ? group(second) : "",
-                    i18n.resolvedLanguage,
-                    { numeric: true },
-                  );
-                })
-                .map((entry) => lessonProps(entry, onPlace, destination ? hint : undefined))}
-            />
-            {writable && !swapping && !cell.length && (
-              <button
-                tabIndex={0}
-                type="button"
-                aria-label={t(moving ? "studio.moveAt" : "studio.placeAt", {
-                  day: day.label,
-                  position: slot.position,
-                })}
-                title={
-                  [
-                    ...issues,
-                    ...advice,
-                    ...(!context.membershipAvailable ? [t("placement.unverified")] : []),
-                  ].join(". ") || t("studio.openPlacement")
-                }
-                className="planner-place"
-                disabled={!assignments.length}
-                onClick={onPlace}
-              >
-                {selected ? (
-                  <span>
-                    {issues.length
-                      ? t("studio.inspectPlace")
-                      : moving
-                        ? t("studio.moveHere")
-                        : t("studio.placeHere")}
-                  </span>
-                ) : (
-                  <Plus size={18} aria-hidden="true" />
-                )}
-              </button>
-            )}
-          </div>
+          <Tooltip label={hint} disabled={!destination || (!cell.length && !swapping)}>
+            <div
+              ref={
+                dragging && !origin
+                  ? drag?.target((element) => {
+                      if (!drag.entry || !swap || !cell.length)
+                        return {
+                          problem: issues[0],
+                          warning: caution ? hint : undefined,
+                          hint,
+                          onPlace,
+                        };
+                      const lesson = element.closest<HTMLElement>("[data-lesson-id]");
+                      const target =
+                        cell.length === 1
+                          ? cell[0]
+                          : cell.find((entry) => entry.id === lesson?.dataset.lessonId);
+                      if (!target) return { problem: t("swap.group") };
+                      const action = swap.target(drag.entry, target);
+                      return lesson ? { ...action, highlight: lesson } : action;
+                    })
+                  : undefined
+              }
+              data-vacant={!cell.length || undefined}
+              className={`planner-slot ${destination ? (issues.length ? "planner-slot-conflict" : caution ? "planner-slot-advice" : "planner-slot-clear") : ""}`}
+            >
+              {destination && !!cell.length && (
+                <span className="planner-destination">
+                  {issues.length ? (
+                    <AlertTriangle size={14} />
+                  ) : caution ? (
+                    <Info size={14} />
+                  ) : (
+                    <ArrowRight size={14} />
+                  )}
+                  <span className="sr-only">{hint}</span>
+                </span>
+              )}
+              <TimetableCell
+                lessons={cell
+                  .sort((a, b) => {
+                    const first = byId.get(a.teaching_assignment_id);
+                    const second = byId.get(b.teaching_assignment_id);
+                    return (first ? group(first) : "").localeCompare(
+                      second ? group(second) : "",
+                      i18n.resolvedLanguage,
+                      { numeric: true },
+                    );
+                  })
+                  .map((entry) => lessonProps(entry, onPlace, destination ? hint : undefined))}
+              />
+              {canPlace && !swapping && !cell.length && (
+                <Tooltip
+                  label={
+                    [
+                      ...issues,
+                      ...advice,
+                      ...(!context.membershipAvailable ? [t("placement.unverified")] : []),
+                    ].join(". ") || t("studio.openPlacement")
+                  }
+                >
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    aria-label={t(moving ? "studio.moveAt" : "studio.placeAt", {
+                      day: day.label,
+                      position: slot.position,
+                    })}
+                    aria-description={destination ? hint : undefined}
+                    className="planner-place"
+                    disabled={!assignments.length}
+                    onClick={onPlace}
+                  >
+                    {destination && issues.length ? (
+                      <AlertTriangle size={18} aria-hidden="true" />
+                    ) : destination && caution ? (
+                      <Info size={18} aria-hidden="true" />
+                    ) : moving ? (
+                      <ArrowRight size={18} aria-hidden="true" />
+                    ) : (
+                      <Plus size={18} aria-hidden="true" />
+                    )}
+                  </button>
+                </Tooltip>
+              )}
+            </div>
+          </Tooltip>
         );
       }}
     />

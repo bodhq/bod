@@ -1,0 +1,134 @@
+@layer base {
+  /* obrazky se meni jen s motivem. stisk tlacitka nemeni jeho kurzor. */
+  @media (pointer: fine) and (hover: hover) and (forced-colors: none) and (
+      prefers-contrast: no-preference
+    ) {
+    :root[data-cursor="bod"][data-cursors-ready]:not([data-high-contrast="true"]) {
+      --cursor-arrow: var(--cursor-arrow-value), default;
+      --cursor-text: var(--cursor-text-value), text;
+      --cursor-link: var(--cursor-link-value), pointer;
+      --cursor-zoom: var(--cursor-zoom-value), zoom-in;
+      --cursor-grab: var(--cursor-grab-value), grab;
+      --cursor-grabbing: var(--cursor-grabbing-value), grabbing;
+      --cursor-move: var(--cursor-move-value), move;
+      --cursor-blocked: var(--cursor-blocked-value), not-allowed;
+      --cursor-progress: var(--cursor-progress-value), progress;
+      cursor: var(--cursor-arrow, auto);
+    }
+
+    /* prohlizec temto prvkum nastavuje vlastni kurzor misto dedeni */
+    :where(:root[data-cursor="bod"][data-cursors-ready]:not([data-high-contrast="true"])) {
+      & :where(label, input, select, option, optgroup, output) {
+        cursor: inherit;
+      }
+
+      &
+        :where(
+          label[for],
+          label:has(input, select, textarea),
+          select,
+          input:is(
+            [type="checkbox"],
+            [type="radio"],
+            [type="button"],
+            [type="submit"],
+            [type="reset"],
+            [type="range"],
+            [type="color"],
+            [type="file"],
+            [type="image"]
+          )
+        ) {
+        cursor: var(--cursor-link, pointer);
+      }
+
+      &
+        :where(
+          input:is(
+            [type="date"],
+            [type="time"],
+            [type="datetime-local"],
+            [type="month"],
+            [type="week"]
+          )
+        ) {
+        cursor: var(--cursor-text, text);
+      }
+
+      & input::file-selector-button {
+        cursor: inherit;
+      }
+
+      & input:enabled::-webkit-calendar-picker-indicator {
+        cursor: var(--cursor-link, pointer);
+      }
+
+      & dialog::backdrop {
+        cursor: var(--cursor-arrow, default);
+      }
+    }
+  }
+
+  /* komponenty mohou vybrat presnejsi stav, napriklad priblizeni nebo tazeni */
+  :where(
+    a[href],
+    summary,
+    button,
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"]
+  ) {
+    cursor: var(--cursor-link, pointer);
+  }
+
+  :where(
+    textarea,
+    input:not([type]),
+    input:is(
+      [type="text"],
+      [type="search"],
+      [type="password"],
+      [type="tel"],
+      [type="email"],
+      [type="url"],
+      [type="number"]
+    ),
+    [contenteditable]:not([contenteditable="false"])
+  ) {
+    cursor: var(--cursor-text, text);
+  }
+}
+
+@layer accessibility {
+  /* Stav ovládacího prvku má přednost před jeho běžným vzhledem. */
+  :where(button, input, textarea, select, option):disabled,
+  [aria-disabled="true"]:where(button, a, [role], input, select, textarea) {
+    cursor: var(--cursor-blocked, not-allowed);
+  }
+
+  :where(button, [role="button"])[aria-busy="true"] {
+    cursor: var(--cursor-progress, progress);
+  }
+}
+
+/* Cíl zvýraznění může být jinde než pod ukazatelem. Stav patří celému tahu. */
+@media (pointer: fine) and (hover: hover) {
+  :root:has(.ui-drag-preview) {
+    --drag-cursor: var(--cursor-grabbing, grabbing);
+
+    &:has(.ui-drag-preview[data-blocked]) {
+      --drag-cursor: var(--cursor-blocked, not-allowed);
+    }
+
+    &,
+    & *,
+    & dialog::backdrop,
+    & input::file-selector-button {
+      cursor: var(--drag-cursor);
+    }
+  }
+}

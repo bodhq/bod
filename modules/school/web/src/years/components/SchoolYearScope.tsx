@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import {
   addDays,
-  Button,
   dateLabel,
   ErrorState,
   LoadingState,
@@ -10,32 +9,34 @@ import {
   monday,
   PAGE_SIZE,
   Panel,
-  PanelToolbar,
   type RecordScope,
   RecordScopeProvider,
   type Row,
   Select,
+  Stack,
   today,
+  usePagedRows,
   usePermissions,
   useQueryValue,
   useRecordCatalog,
   useTranslation,
-  ValueText,
   workspaceKey,
 } from "@bod/core";
-import { useInfiniteQuery } from "@tanstack/react-query";
 
+// pro vyber roku nad celou ulohou, pri zmene osetri neulozene upravy.
 export function SchoolYearScope({
   children,
   fallback,
   compact = false,
   inline = false,
+  showLabel = !compact || inline,
   beforeChange,
   source,
 }: {
   children: ReactNode | ((selector: ReactNode) => ReactNode);
   compact?: boolean;
   inline?: boolean;
+  showLabel?: boolean;
   fallback?: ReactNode;
   beforeChange?: (action: () => void) => void;
   source?: { key: string; load: (signal: AbortSignal) => Promise<Row[]> };
@@ -44,16 +45,16 @@ export function SchoolYearScope({
   const can = usePermissions();
   const { getResource } = useRecordCatalog();
   const [chosen, setChosen] = useQueryValue("schoolYear", "");
-  const years = useInfiniteQuery({
-    queryKey: [...workspaceKey, "academic-years", source?.key ?? "school"],
-    initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      source ? source.load(signal) : listRows(getResource("school_years"), pageParam, signal),
-    getNextPageParam: (last, pages) =>
-      !source && last.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
-    enabled: !!source || can("school.manage"),
-  });
-  const available = (years.data?.pages.flat() ?? [])
+  const years = usePagedRows<Row>(
+    (offset) => ({
+      queryKey: [...workspaceKey, "academic-years", source?.key ?? "school", offset],
+      queryFn: ({ signal }) =>
+        source ? source.load(signal) : listRows(getResource("school_years"), offset, signal),
+      enabled: !!source || can("school.manage"),
+    }),
+    source ? Infinity : PAGE_SIZE,
+  );
+  const available = (years.data ?? [])
     .filter(
       (year) =>
         typeof year.id === "string" &&
@@ -90,46 +91,36 @@ export function SchoolYearScope({
       }
     : null;
   const controls = (source || can("school.manage")) && year && (
-    <>
-      <Select
-        fieldWidth={compact ? "short" : "standard"}
-        label={compact && !inline ? undefined : t("scope.year")}
-        aria-label={t("scope.year")}
-        value={String(year.id)}
-        onValueChange={(value) => {
-          const action = () => setChosen(value);
-          if (beforeChange) beforeChange(action);
-          else action();
-        }}
-      >
-        {available.map((item) => (
-          <option key={String(item.id)} value={String(item.id)}>
-            {String(item.name)}
-          </option>
-        ))}
-      </Select>
-      {!compact && (
-        <ValueText>
-          {dateLabel(String(year.starts_on))}
-          {"–"}
-          {dateLabel(addDays(String(year.ends_on), -1))}
-        </ValueText>
-      )}
-      {years.hasNextPage && (
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={years.isFetchingNextPage}
-          onClick={() => years.fetchNextPage()}
-        >
-          {t("scope.loadMore")}
-        </Button>
-      )}
-    </>
+    <Select
+      fieldWidth={compact ? "short" : "standard"}
+      label={showLabel ? t("scope.year") : undefined}
+      aria-label={t("scope.year")}
+      value={String(year.id)}
+      continuation={years.continuation.hasMore ? years.continuation : undefined}
+      onValueChange={(value) => {
+        const action = () =>
+          setChosen(value, {
+            groupClass: "",
+            planningGroup: "",
+            loadGroup: "",
+            loadAssignment: "",
+          });
+        if (beforeChange) beforeChange(action);
+        else action();
+      }}
+    >
+      {available.map((item) => (
+        <option key={String(item.id)} value={String(item.id)}>
+          {compact
+            ? String(item.name)
+            : `${String(item.name)} · ${dateLabel(String(item.starts_on))}–${dateLabel(addDays(String(item.ends_on), -1))}`}
+        </option>
+      ))}
+    </Select>
   );
   const selector = (
     <>
-      {controls && (inline ? controls : <PanelToolbar>{controls}</PanelToolbar>)}
+      {controls}
       {years.isError && (
         <ErrorState title={t("scope.failed")} error={years.error} onRetry={() => years.refetch()} />
       )}
@@ -139,10 +130,10 @@ export function SchoolYearScope({
     typeof children === "function" ? (
       children(selector)
     ) : (
-      <div className="ui-stack">
+      <Stack>
         {selector}
         {children}
-      </div>
+      </Stack>
     );
   return (
     <RecordScopeProvider value={scope}>

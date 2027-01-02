@@ -1,7 +1,9 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
+  Badge,
   dateLabel,
+  ItemTitle,
   NavigationButton,
   Popover,
   SelectionButton,
@@ -17,12 +19,12 @@ export function WeekChanges({
   lessons,
   onChoose,
 }: {
-  lessons: ScheduleLesson[];
-  onChoose: (lesson: ScheduleLesson) => void;
+  lessons?: ScheduleLesson[];
+  onChoose?: (lesson: ScheduleLesson) => void;
 }) {
   const { t } = useTranslation("timetable");
-  if (!lessons.length) return null;
-  const label = t("board.weekChanges", { count: lessons.length });
+
+  const label = lessons ? t("board.weekChanges", { count: lessons.length }) : t("board.changes");
   const timing = (start: string, end: string) =>
     t("board.timing", { day: dateLabel(start), from: timeLabel(start), to: timeLabel(end) });
   return (
@@ -32,17 +34,26 @@ export function WeekChanges({
       align="end"
       label={label}
       trigger={(props) => (
-        <NavigationButton {...props} size="default" aria-label={label} title={label}>
-          <CalendarSync size={17} />
-          <span className="schedule-changes-label">{t("board.changes")}</span>
-          {lessons.length}
+        <NavigationButton
+          {...props}
+          disabled={!lessons?.length || !onChoose}
+          size="default"
+          aria-description={label}
+          title={label}
+        >
+          <CalendarSync size={18} />
+          <span className="sr-only">{t("board.changes")}</span>
+          <span aria-hidden="true" className="schedule-changes-label">
+            {t("board.changes")}
+          </span>
+          <span className="schedule-changes-count">{lessons?.length}</span>
         </NavigationButton>
       )}
     >
       {(close) => (
-        <section className="ui-stack gap-2">
-          <h3>{label}</h3>
-          {lessons.map((lesson) => {
+        <section className="ui-stack" data-spacing="related">
+          <ItemTitle group>{label}</ItemTitle>
+          {lessons?.map((lesson) => {
             const { teacher, room, time } = lessonChanges(lesson);
             const cancelled = lesson.change_type === "cancelled";
             return (
@@ -52,16 +63,18 @@ export function WeekChanges({
                 selected={false}
                 onClick={() => {
                   close();
-                  onChoose(lesson);
+                  onChoose?.(lesson);
                 }}
               >
-                <span className="ui-stack gap-1">
+                <span className="ui-stack" data-spacing="label">
                   <strong>
                     {lesson.subject_name}, {lesson.group_name}
                   </strong>
                   <span>{timing(lesson.starts_at, lesson.ends_at)}</span>
                   {cancelled ? (
-                    <ValueText tone="warning">{t("board.cancelled")}</ValueText>
+                    <Badge kind="status" tone="warning">
+                      {t("board.cancelled")}
+                    </Badge>
                   ) : (
                     <>
                       {teacher && (
@@ -84,10 +97,14 @@ export function WeekChanges({
                         </ValueText>
                       )}
                       {!teacher && !room && !time && !!lesson.change_type && (
-                        <ValueText tone="info">{t("board.change")}</ValueText>
+                        <Badge kind="status" tone="info">
+                          {t("board.change")}
+                        </Badge>
                       )}
                       {!!lesson.unresolved_reasons.length && (
-                        <ValueText tone="warning">{t("copy.substitutionRequired")}</ValueText>
+                        <Badge kind="status" tone="warning">
+                          {t("copy.substitutionRequired")}
+                        </Badge>
                       )}
                     </>
                   )}

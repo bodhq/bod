@@ -65,13 +65,16 @@ export function messageDraft(
       }
       if (!part.user_id) continue;
       const person = people.get(part.user_id);
-      const label = [person?.username, person?.name].find(
-        (name) =>
-          name &&
-          message.body.slice(cursor, cursor + name.length + 1).toLowerCase() ===
-            `@${name.toLowerCase()}` &&
-          boundary.test(message.body.slice(cursor + name.length + 1)),
-      );
+      // Celé jméno může začínat uživatelským jménem. Zachovej delší shodu.
+      const label = [person?.username, person?.name]
+        .sort((a, b) => (b?.length ?? 0) - (a?.length ?? 0))
+        .find(
+          (name) =>
+            name &&
+            message.body.slice(cursor, cursor + name.length + 1).toLowerCase() ===
+              `@${name.toLowerCase()}` &&
+            boundary.test(message.body.slice(cursor + name.length + 1)),
+        );
       const value = label
         ? message.body.slice(cursor, cursor + label.length + 1)
         : `@${person?.name ?? unknown}`;

@@ -14,7 +14,9 @@ export type Mention = { start: number; end: number } & (
   | { id: string; group?: never }
   | { group: GroupMention; id?: never }
 );
+
 export type DraftRecord = { item: ReferenceItem; title: string };
+
 export type Draft = {
   records?: DraftRecord[];
   body: string;
@@ -26,7 +28,9 @@ export type Draft = {
   mentions: Mention[];
   mentionAll?: boolean;
 };
+
 export type Position = { id: string; offset: number; top: number; atEnd: boolean };
+
 export type SearchResultOrigin = {
   saved?: false;
   path: string;
@@ -37,6 +41,7 @@ export type SearchResultOrigin = {
   expanded: boolean;
   offset: number;
 };
+
 type Preferences = { pinned: boolean; muted: boolean };
 export const emptyDraft: Draft = { body: "", files: [], mentions: [] };
 const defaults: Preferences = { pinned: false, muted: false };
@@ -55,6 +60,8 @@ function createSession(user: string, composeFor: string) {
     /* soukromy rezim nemusi zpristupnit uloziste */
   }
   const drafts = new Map<string, Draft>();
+  const deferred = new Map<string, Draft>();
+  let draftRevision = 0;
   const positions = new Map<string, Position>();
   const listeners = new Set<() => void>();
   const emit = () => {
@@ -79,7 +86,22 @@ function createSession(user: string, composeFor: string) {
         listeners.delete(listener);
       };
     },
-    dirty: () => drafts.size > 0,
+    dirty: () => drafts.size > 0 || deferred.size > 0,
+    draftRevision: () => draftRevision,
+    draftKeys: () => [...new Set([...drafts.keys(), ...deferred.keys()])].join(","),
+    deferred: (id: string) => deferred.get(id),
+    restoreAfterSubmit(id: string) {
+      const next = deferred.get(id);
+      deferred.delete(id);
+      this.setDraft(id, next ?? emptyDraft);
+    },
+    restore(id: string, next: Draft) {
+      const current = drafts.get(id);
+      if (current) deferred.set(id, current);
+      else deferred.delete(id);
+      this.composeFor = id;
+      this.setDraft(id, next);
+    },
     draft: (id: string) => drafts.get(id) ?? emptyDraft,
     setDraft: (id: string, draft: Draft) => {
       if (
@@ -91,6 +113,7 @@ function createSession(user: string, composeFor: string) {
       )
         drafts.delete(id);
       else drafts.set(id, draft);
+      draftRevision++;
       emit();
     },
     preferences: (id: string) => preferences.get(id) ?? defaults,
@@ -108,7 +131,9 @@ function createSession(user: string, composeFor: string) {
     },
   };
 }
+
 const Context = createContext<ReturnType<typeof createSession> | null>(null);
+
 export function ChatSession({ children }: { children: ReactNode }) {
   const user = useAuthUser();
   const [conversation] = useQueryValue("conversation");
@@ -119,19 +144,25 @@ export function ChatSession({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (compose) setCompose("", {}, { replace: true });
   }, [compose, setCompose]);
-  useUnsavedChanges(useSyncExternalStore(session.subscribe, session.dirty));
+  useUnsavedChanges(useSyncExternalStore(session.subscribe, session.dirty), {
+    preserveQuery: true,
+  });
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }
+
 export function useChatSession() {
   const session = useContext(Context);
   if (!session) throw new Error("ChatSession required");
   return session;
 }
+
 export function useChatDraft(key: string) {
   const session = useChatSession();
   const draft = useSyncExternalStore(session.subscribe, () => session.draft(key));
-  return { draft, update: (value: Draft) => session.setDraft(key, value) };
+  const deferred = useSyncExternalStore(session.subscribe, () => session.deferred(key));
+  return { draft, deferred, update: (value: Draft) => session.setDraft(key, value) };
 }
+
 export function useChatPreferences(id: string) {
   const session = useChatSession();
   return useSyncExternalStore(session.subscribe, () => session.preferences(id));

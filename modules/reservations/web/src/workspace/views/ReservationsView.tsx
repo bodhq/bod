@@ -2,50 +2,48 @@ import type { ReservationRead, ReservationSeriesRead, ResourceRead } from "@bod/
 
 import {
   AsyncList,
+  Badge,
   Button,
-  ChoiceGroup,
   EmptyState,
-  Input,
-  LoadingState,
   ModuleLayout,
+  NoResults,
   Panel,
   PanelHeader,
-  PanelToolbar,
   queryContent,
+  Stack,
   schoolDay,
-  searchText,
+  textMatcher,
   toast,
   usePageCommands,
   usePermissions,
   useQueryValue,
   useTranslation,
-  ValueText,
-  ViewSwitcher,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, CalendarRange, DoorOpen, Package } from "lucide-react";
-import { useState } from "react";
+import { DoorOpen, Package } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { bookingQueries } from "../../booking/api";
 import { BookingEditor } from "../../booking/components/BookingEditor";
 import { ResourceForm } from "../../booking/components/ReservationForms";
 import { ReservationSchedule } from "../../schedule/views/ReservationSchedule";
 import { SeriesView } from "../../schedule/views/SeriesView";
+import { PendingResource } from "../components/PendingResource";
+import { ReservationNavigation } from "../components/ReservationNavigation";
+import { ResourceCatalogHeader } from "../components/ResourceCatalogHeader";
+
 export function ReservationsView() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("reservations");
   const can = usePermissions();
   const [bookDay, setBookDay] = useState("");
   const resources = useQuery(bookingQueries.resources());
-  const [query, setQuery] = useQueryValue("resourceSearch");
+  const [query] = useQueryValue("resourceSearch");
   const [kind, setKind] = useQueryValue("kind", "all");
-  const needle = searchText(query);
+  const matchesText = textMatcher(query);
   const filtered = (rows: ResourceRead[]) =>
     rows
-      .filter(
-        (row) =>
-          (kind === "all" || row.kind === kind) &&
-          (!needle || searchText(row.name).includes(needle)),
-      )
+      .filter((row) => (kind === "all" || row.kind === kind) && matchesText(row.name))
       .sort(
         (a, b) =>
           Number(b.is_active) - Number(a.is_active) ||
@@ -85,22 +83,13 @@ export function ReservationsView() {
   return (
     <ModuleLayout
       title={t("pageTitle")}
-      contentKey={
-        editing?.id ?? editingResource?.id ?? (create ? "new" : booking !== null ? "booking" : view)
-      }
+      contentKey={view}
       navigation={
-        overview && (
-          <ViewSwitcher
-            label={t("pageTitle")}
-            items={[
-              { id: "resources", title: t("chooseResource"), icon: Package },
-              { id: "mine", title: listTitle, icon: CalendarCheck },
-              { id: "series", title: t("booking.series"), icon: CalendarRange },
-            ]}
-            value={view === "series" ? "series" : mine ? "mine" : "resources"}
-            onChange={(next) => setView(next, { series: "", occurrence: "" })}
-          />
-        )
+        <ReservationNavigation
+          view={view}
+          listTitle={listTitle}
+          onChange={(next) => setView(next, { series: "", occurrence: "" })}
+        />
       }
     >
       {editing ? (
@@ -128,7 +117,8 @@ export function ReservationsView() {
             revealBooking(result);
           }}
         />
-      ) : view === "series" ? (
+      ) : null}
+      {view === "series" ? (
         <SeriesView
           book={() => byTime()}
           roomIds={
@@ -136,85 +126,38 @@ export function ReservationsView() {
           }
         />
       ) : !mine ? (
-        <div className="ui-stack">
-          <Panel className="ui-stack">
-            <PanelHeader
-              title={t("chooseResource")}
-              description={canBook ? t("resourceHint") : undefined}
-              actions={
-                <>
-                  {can("reservations.manage") && (
-                    <Button variant="secondary" onClick={() => setCreate(true)}>
-                      {t("newResource")}
-                    </Button>
-                  )}
-                  {canBook && <Button onClick={() => byTime()}>{t("findTime")}</Button>}
-                </>
-              }
-            />
-            {!!resources.data?.length && (
-              <PanelToolbar>
-                <Input
-                  type="search"
-                  fieldWidth="standard"
-                  label={t("resourceSearch")}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value, {}, { replace: true })}
-                />
-                <ChoiceGroup
-                  label={t("kind")}
-                  value={kind}
-                  onChange={setKind}
-                  variant="filter"
-                  stretch={false}
-                  options={["all", "room", "equipment"].map((item) => ({
-                    value: item,
-                    label: t(
-                      item === "room"
-                        ? "room"
-                        : item === "equipment"
-                          ? "equipment"
-                          : "allResources",
-                    ),
-                  }))}
-                />
-              </PanelToolbar>
-            )}
-          </Panel>
+        <Stack>
+          <ResourceCatalogHeader
+            searchRef={searchRef}
+            onCreate={() => setCreate(true)}
+            byTime={() => byTime()}
+            showFilters={resources.isPending || !!resources.data?.length}
+          />
           <AsyncList
             state={queryContent(resources, filtered)}
             onRetry={() => resources.refetch()}
             label={t("resources")}
             empty={
               resources.data?.length ? (
-                <EmptyState
+                <NoResults
+                  searchRef={searchRef}
                   title={t("noMatchingResources")}
-                  action={
-                    <Button
-                      variant="secondary"
-                      onClick={() => setKind("all", { resourceSearch: "" })}
-                    >
-                      {t("allResources")}
-                    </Button>
-                  }
+                  onClear={() => setKind("all", { resourceSearch: "" })}
+                  clearLabel={t("showAllResources")}
                 />
               ) : (
                 <EmptyState title={t("noResources")} />
               )
             }
             getKey={(item) => item.id}
-            className="booking-catalog"
+            className="ui-catalog booking-catalog"
           >
             {(item) =>
               item.status === "loading" ? (
-                <li>
-                  <Panel>
-                    <LoadingState layout="detail" />
-                  </Panel>
-                </li>
+                <PendingResource />
               ) : (
                 <li>
-                  <Panel className="booking-resource">
+                  <Panel surface="card" className="booking-resource">
                     <PanelHeader
                       level="h3"
                       title={item.data.name}
@@ -227,7 +170,9 @@ export function ReservationsView() {
                       <p>{t("units", { count: item.data.capacity })}</p>
                     )}
                     {!item.data.is_active && (
-                      <ValueText tone="warning">{t("disabledResource")}</ValueText>
+                      <Badge kind="status" tone="warning">
+                        {t("disabledResource")}
+                      </Badge>
                     )}
                     <div className="page-actions">
                       {can("reservations.manage") && (
@@ -246,7 +191,7 @@ export function ReservationsView() {
               )
             }
           </AsyncList>
-        </div>
+        </Stack>
       ) : (
         <ReservationSchedule
           title={listTitle}

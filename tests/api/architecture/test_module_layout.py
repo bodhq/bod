@@ -12,8 +12,21 @@ from server.scripts import seed
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
+from tests.api.factories.accounts import role_revision
+
 
 def test_active_roles_apply_to_canonical_schedule(school_admin):
+    assert (
+        school_admin.put(
+            "/api/v1/admin/roles/parent",
+            json={
+                "expected_revision": role_revision(school_admin, "parent"),
+                "name": "Rodič",
+                "permission_codes": ["profile.self.read"],
+            },
+        ).status_code
+        == 200
+    )
     response = school_admin.post(
         "/api/v1/admin/users",
         json={
@@ -23,38 +36,22 @@ def test_active_roles_apply_to_canonical_schedule(school_admin):
     )
     assert response.status_code == 201
     issued = response.json()
-    assert (
-        school_admin.put(
-            "/api/v1/admin/roles/parent",
-            json={
-                "name": "Rodič",
-                "permission_codes": ["profile.self.read"],
-            },
-        ).status_code
-        == 200
-    )
     with (
         TestClient(app, headers={"X-Requested-With": "bod"}) as teacher,
         TestClient(app, headers={"X-Requested-With": "bod"}) as parent,
     ):
-        assert (
-            teacher.post(
-                "/api/v1/auth/login",
-                json={
-                    "username": "two.roles",
-                    "password": issued["temporary_password"],
-                },
-            ).status_code
-            == 200
-        )
         new_password = "NewPasswordForRoles2026!"
         assert (
             teacher.post(
-                "/api/v1/auth/change-password",
-                json={
-                    "current_password": issued["temporary_password"],
-                    "new_password": new_password,
-                },
+                "/api/v1/auth/activation/complete",
+                json={"token": issued["activation_code"], "new_password": new_password},
+            ).status_code
+            == 204
+        )
+        assert (
+            teacher.post(
+                "/api/v1/auth/login",
+                json={"username": "two.roles", "password": new_password},
             ).status_code
             == 200
         )

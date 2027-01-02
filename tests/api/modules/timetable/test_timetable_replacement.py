@@ -1,9 +1,20 @@
 from uuid import uuid4
 
+import pytest
+
 from tests.api.factories.timetable import publish, setup_plan
 from tests.api.support.http import post
 
 
+@pytest.mark.parametrize(
+    "engine",
+    [
+        "sqlite",
+        pytest.param("fresh", marks=pytest.mark.postgres, id="postgres-fresh"),
+        pytest.param("upgrade", marks=pytest.mark.postgres, id="postgres-upgrade"),
+    ],
+    indirect=True,
+)
 def test_published_timetable_replacement_transfers_existing_occurrence(
     api, teacher, student
 ):

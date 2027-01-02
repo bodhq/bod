@@ -29,25 +29,34 @@ import {
   previewRepairApiV1RegistryStudentsStudentIdAccountRepairPreviewPost,
   readStudentApiV1RegistryStudentsStudentIdGet,
 } from "@bod/api-client/sdk.gen";
+import { zAccountIssueCommand, zAccountIssuePreviewRequest } from "@bod/api-client/zod.gen";
 import {
   apiClient,
   apiData,
   collectPages,
+  localizedApiError,
   recentListOptions,
   request,
-  useAuthStore,
+  useCommandSession,
   useDomainCommand,
   useTranslation,
   workspaceKey,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 const path = "/api/v1/registry";
+
+export const accountIssueLimit = Math.min(
+  zAccountIssueCommand.shape.people.toJSONSchema().maxItems ?? Infinity,
+  zAccountIssuePreviewRequest.shape.people.toJSONSchema().maxItems ?? Infinity,
+);
+
 export const previewStudentAccounts = (body: AccountIssuePreviewRequest) =>
   request<AccountIssuePreview>("POST", "/api/v1/accounts/issue-preview", { body });
+
 export const invitationHandoff = (id: string) =>
   request<InvitationHandoff>("GET", `/api/v1/accounts/invitations/${id}/handoff`);
+
 export const previewRepair = async (student_id: string, body: RepairRequest) =>
   apiData(
     await previewRepairApiV1RegistryStudentsStudentIdAccountRepairPreviewPost({
@@ -56,6 +65,7 @@ export const previewRepair = async (student_id: string, body: RepairRequest) =>
       body,
     }),
   );
+
 export const linkStates = ["missing", "unconfirmed", "confirmed", "conflict"] as const;
 export const registryQueries = {
   links: (q: string, filter: string, page: number) =>
@@ -181,21 +191,20 @@ export const registryQueries = {
         ),
     }),
 };
+
 export const previewRegistry = (account_ids: string[]) =>
   request<Preview>("POST", `${path}/reconciliation/preview`, { body: { account_ids } });
+
 export const registrySchoolContext = (account_ids: string[]) =>
   request<SchoolContext>("POST", `${path}/reconciliation/school-context`, {
     body: { account_ids },
   });
+
 export function useRegistryActions() {
   const command = useDomainCommand("module-records");
   const cache = useQueryClient();
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
   const { t } = useTranslation("school");
-  const checkSession = () => {
-    if (version !== useAuthStore.getState().sessionVersion)
-      throw new Error(t("registry.sessionChanged"));
-  };
+  const checkSession = useCommandSession();
   const send = async <T>(
     method: "POST" | "PATCH",
     url: string,
@@ -216,12 +225,7 @@ export function useRegistryActions() {
             ? "registry.invalid"
             : null;
       if (!key) throw error;
-      throw Object.assign(new Error(t(key), { cause: error }), {
-        code: failure.code,
-        reason: failure.reason,
-        context: failure.context,
-        status: failure.status,
-      });
+      throw localizedApiError(failure, t(key));
     }
   };
   return {

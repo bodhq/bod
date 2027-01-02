@@ -1,0 +1,157 @@
+@layer components {
+  .ui-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--field-gap);
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* viditelna zprava i jeji rezerva musi zalomit text na stejnem miste */
+  .ui-field > label,
+  .ui-field > legend,
+  .field-description,
+  .field-error,
+  .ui-field-feedback,
+  .ui-form-feedback {
+    font-size: var(--form-copy-size, var(--bod-type-small));
+    line-height: var(--leading-control);
+    overflow-wrap: anywhere;
+  }
+
+  .field-description {
+    color: var(--color-text-secondary);
+  }
+
+  .field-error {
+    color: var(--status-destructive);
+  }
+
+  /* stejne jako u FormFeedback urcuje vysku nejdelsi zalomeny text */
+  .ui-field-feedback {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-field-feedback > * {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
+  .ui-field-feedback > [aria-hidden] {
+    visibility: hidden;
+  }
+
+  .ui-field-feedback > [aria-hidden]::before {
+    content: attr(data-message);
+  }
+
+  .ui-field-body {
+    display: contents;
+  }
+
+  .ui-field:has(> .ui-field-action) > .ui-field-body,
+  .ui-form-grid > .ui-field > .ui-field-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--field-gap);
+    min-inline-size: 0;
+  }
+
+  /* popisky sdileji vysku radku, napoveda a chyby zustavaji pod vlastnim vstupem */
+  @supports (grid-template-rows: subgrid) {
+    .ui-form-grid > * {
+      grid-row: span 2;
+    }
+
+    .ui-form-grid > .ui-field:has(> label):has(> .ui-field-body):not(:has(> .ui-field-action)) {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: end;
+    }
+
+    .ui-form-grid > .ui-field:has(> label):not(:has(> .ui-field-action)) > .ui-field-body {
+      grid-row: 2;
+      align-self: start;
+    }
+  }
+
+  /* kdyz se odkaz vedle nazvu nevejde, presune se cely nad vstup */
+  .ui-field:has(> .ui-field-action) {
+    flex-flow: row wrap;
+    column-gap: var(--bod-space-2);
+  }
+
+  .ui-field:has(> .ui-field-action) > .ui-field-body {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .ui-field:has(> .ui-field-action) > label {
+    /* Výšku řádku určuje i dotykový cíl odkazu. Popisek držíme u pole. */
+    flex-grow: 1;
+    align-self: flex-end;
+  }
+
+  .ui-field-action {
+    min-width: 0;
+  }
+
+  /* dotykova plocha vyuzije mezeru kolem popisku, nezasahuje do vstupu */
+  .ui-field-action > :is(a, button).ui-link {
+    display: flex;
+    align-items: flex-end;
+    position: relative;
+    min-block-size: var(--bod-layout-touch);
+    padding-block: var(--field-gap);
+    margin-block: calc(-1 * var(--field-gap));
+    font-size: var(--form-copy-size, var(--bod-type-small));
+    font-weight: var(--bod-type-medium);
+    line-height: var(--leading-control);
+    text-align: start;
+  }
+
+  .ui-field-action > .ui-link:focus-visible {
+    outline: none;
+  }
+
+  .ui-field-action > .ui-link:focus-visible::before {
+    content: "";
+    position: absolute;
+    inset: var(--bod-space-1) calc(-1 * var(--bod-space-2));
+    border-radius: var(--radius-control);
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    pointer-events: none;
+  }
+
+  .ui-field[data-width="standard"] {
+    max-width: 22rem;
+  }
+
+  .ui-field[data-width="short"] {
+    max-width: 12rem;
+  }
+
+  .ui-field:has(> label, > legend) {
+    --control-scroll-start: calc(1lh + var(--field-gap) + var(--bod-space-3));
+  }
+
+  .ui-field > label,
+  .ui-field > legend {
+    color: var(--color-text-secondary);
+    font-weight: var(--bod-type-semibold);
+    letter-spacing: var(--tracking-label);
+  }
+
+  .ui-field > legend {
+    margin-block-end: var(--field-gap);
+  }
+
+  @media (max-width: 767px) {
+    .ui-field[data-width] {
+      max-width: 100%;
+    }
+  }
+}

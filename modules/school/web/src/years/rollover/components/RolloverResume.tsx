@@ -2,6 +2,7 @@ import type { ApiError } from "@bod/core";
 import type { YearRolloverModel } from "../hooks/useYearRollover";
 
 import {
+  Button,
   DetailList,
   DetailSection,
   ErrorState,
@@ -9,17 +10,26 @@ import {
   LoadingState,
   NavigationButton,
   rowLabel,
+  Stack,
 } from "@bod/core";
+
+import { canResumeAttempt } from "../recovery";
 
 export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
   const { t } = m;
   const state = m.savedState.data;
   const completed = state?.status === "completed" && !!state.result;
   const attempted = !!m.savedReference?.attempted;
+  const blocked = !!(
+    m.savedReference?.attempted &&
+    !completed &&
+    state &&
+    !canResumeAttempt(state, m.savedReference)
+  );
   const missing = (m.savedState.error as ApiError | null)?.status === 404;
   const loadError = m.savedState.error ?? m.dataError;
   return (
-    <div className="ui-stack">
+    <Stack>
       <DetailSection title={t(completed ? "rollover.savedCompleted" : "rollover.savedFound")}>
         {loadError ? (
           <ErrorState
@@ -79,20 +89,18 @@ export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
           </NavigationButton>
         )}
         {attempted && !completed && (
-          <NavigationButton
-            size="default"
+          <Button
+            variant="secondary"
             aria-label={t("rollover.verifyResult")}
             disabled={m.pending || m.savedState.isFetching}
             onClick={() => m.savedState.refetch()}
           >
             {t("rollover.verifyResult")}
-          </NavigationButton>
+          </Button>
         )}
       </DetailSection>
       {m.resumeSaved.error && <ErrorState error={m.resumeSaved.error} />}
-      {attempted && !completed && state && !state.can_confirm && (
-        <ErrorState message={t("rollover.savedAttemptUnavailable")} />
-      )}
+      {blocked && <ErrorState message={t("rollover.savedAttemptUnavailable")} />}
       <FormActions
         onCancel={m.close}
         cancelLabel={t("rollover.closeUnverified")}
@@ -110,10 +118,10 @@ export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
           m.savedState.isFetching ||
           m.pendingData ||
           !!m.dataError ||
-          (!completed && attempted && !state.can_confirm)
+          blocked
         }
         onSubmit={() => m.resumeSaved.mutate()}
       />
-    </div>
+    </Stack>
   );
 }

@@ -7,31 +7,37 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
   useConfirm,
+  usePagedRows,
   useQueryValue,
   useTranslation,
   useWorkspaceRefresh,
   workspaceKey,
 } from "@bod/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { getSchoolReadiness } from "../../analysis/api";
+import { versionQueries } from "../../versions/queries";
 import { generationApi } from "../api";
+import { GenerationConfirmation } from "../components/GenerationConfirmation";
 import { generationInputProblems } from "../inputs";
-import { generationImpact, generationReviewState, generationRisks } from "../review";
+import {
+  generationImpact,
+  generationReviewState,
+  generationRisks,
+  matchesGeneration,
+} from "../review";
 import { generationActive } from "../status";
 
 export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
-  const runPageSize = 5;
   const recentLimit = 20;
   const { t } = useTranslation("timetable"),
     command = usePlanningCommand(),
     refresh = useWorkspaceRefresh(),
     confirm = useConfirm();
-  const [runId, setRunId] = useQueryValue("generationRun"),
-    [runOffset, setRunOffset] = useState(0);
+  const [runId, setRunId] = useQueryValue("generationRun");
   const [inputs, setInputs] = useState({
     revision: model.data.overview?.revision ?? "",
     assignment: String(model.selected?.id ?? ""),
@@ -52,8 +58,16 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     queryFn: ({ signal }) => generationApi.capabilities(signal),
   });
   const limits = capabilities.data;
+  const [budget, setBudget] = useState("auto");
+  const budgets = [1, 5, 15, 30].filter(
+    (minutes) => minutes * 60 <= (limits?.max_time_limit_seconds ?? 0),
+  );
   const selectedIds =
-    scope === "selected" ? [inputs.assignment] : scope === "view" ? inputs.viewAssignments : [];
+    scope === "selected"
+      ? [inputs.assignment].filter(Boolean)
+      : scope === "view"
+        ? inputs.viewAssignments
+        : [];
   const expandedIds = new Set(selectedIds);
   const members = model.planning.rows("teaching_block_members");
   const planBlocks = new Set(
@@ -83,6 +97,31 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     }
   }
   const selectedCount = scope === "all" ? model.data.assignments.length : expandedIds.size;
+  const directIds = new Set(selectedIds);
+  const linkedAssignments = model.assignments.filter(
+    (row) => expandedIds.has(String(row.id)) && !directIds.has(String(row.id)),
+  );
+  const workloads = model.data.workloads.filter(
+    (row) => scope === "all" || expandedIds.has(row.teaching_assignment_id),
+  );
+  const weekTotals = model.weeks.map((week) => {
+    const rows = workloads.filter((row) => row.cycle_week_id === week.id);
+    const known =
+      rows.length === selectedCount && rows.every((row) => row.required_periods != null);
+    return {
+      id: String(week.id),
+      remaining: known
+        ? rows.reduce(
+            (total, row) =>
+              total + Math.max(0, (row.required_periods ?? 0) - row.scheduled_periods),
+            0,
+          )
+        : null,
+      code: String(week.code),
+      placed: rows.reduce((total, row) => total + row.scheduled_periods, 0),
+      required: known ? rows.reduce((total, row) => total + (row.required_periods ?? 0), 0) : null,
+    };
+  });
   const readiness = useQuery({
     queryKey: [
       ...workspaceKey,
@@ -104,7 +143,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       }
       return findings;
     },
-    enabled: !runId && !!model.data.overview,
+    enabled: model.writable && !runId && !!model.data.overview,
   });
   const shortages = (readiness.data ?? []).filter(
     (finding) =>
@@ -124,18 +163,16 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         signal,
       }),
   });
-  const latestRuns = useQuery({
-    ...runList(0, recentLimit),
-    refetchInterval: (query) => (!runId && query.state.data?.some(generationActive) ? 4000 : false),
-  });
-  const fromRecent = runOffset < recentLimit;
-  const runs = useQuery({
-    ...runList(fromRecent ? 0 : runOffset, fromRecent ? recentLimit : runPageSize),
-    select: (data) => (fromRecent ? data.slice(runOffset, runOffset + runPageSize) : data),
-    refetchInterval: (query) =>
-      !runId && !fromRecent && query.state.data?.some(generationActive) ? 4000 : false,
-  });
-  const activeRun = [...(latestRuns.data ?? []), ...(runs.data ?? [])].find(generationActive);
+  const runs = usePagedRows<GenerationRunRead>(
+    (offset) => ({
+      ...runList(offset, recentLimit),
+      refetchInterval: (query) =>
+        !runId && query.state.data?.some(generationActive) ? 4000 : false,
+    }),
+    recentLimit,
+  );
+  const latestRuns = runs;
+  const activeRun = runs.data?.find(generationActive);
   const revision = model.data.overview?.revision;
   const savedProposal = latestRuns.data?.find(
     (row) =>
@@ -150,7 +187,17 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
   useEffect(() => {
     if (!runId && activeRun && !latestRuns.isFetching) setRunId(activeRun.id);
   }, [runId, activeRun, latestRuns.isFetching, setRunId]);
+  const inputProblems = generationInputProblems(
+    model.data.overview,
+    mode,
+    scope === "all" ? undefined : [...expandedIds],
+  );
+  const noGaps = workloads.length > 0 && workloads.every((row) => row.remaining_periods === 0);
   const valid =
+    model.writable &&
+    (budget === "auto" || budgets.includes(Number(budget))) &&
+    !inputProblems.length &&
+    !(mode === "fill" && noGaps) &&
     latestRuns.isSuccess &&
     !activeRun &&
     !!limits &&
@@ -169,7 +216,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         query: { offset: 0, limit: 1 },
         signal,
       });
-      if (page.run.timetable_version_id !== model.version.id)
+      if (page.run.id !== runId || page.run.timetable_version_id !== model.version.id)
         throw new Error(t("commands.noSelection"));
       return page;
     },
@@ -195,6 +242,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
   const reviewedResult = reviewedPreview?.result_revision ?? null;
   const canAccept = !!(
     reviewedPreview &&
+    matchesGeneration(reviewedPreview, runId, String(model.version.id)) &&
     result.data?.result &&
     !generationReviewState(
       reviewedPreview,
@@ -209,22 +257,49 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       if (!valid) throw new Error(t("generator.invalidLimits"));
       const currentRuns = await latestRuns.refetch();
       if (currentRuns.isError) throw currentRuns.error;
-      if (currentRuns.data?.some(generationActive)) throw new Error(t("generator.alreadyActive"));
+      const existing = currentRuns.data?.find(generationActive);
+      if (existing) return existing;
       return command(
         `generate:${model.version.id}:${intent}`,
         inputs.revision,
         {
           mode,
+          ...(budget === "auto" ? {} : { time_limit_seconds: Number(budget) * 60 }),
           teaching_assignment_ids: selectedIds,
         },
         (body) => generationApi.generate({ path: { version_id: String(model.version.id) }, body }),
       );
     },
+    onError: async (error) => {
+      if ("reason" in error && error.reason === "generation_already_active")
+        await latestRuns.refetch();
+    },
     onSuccess: async (run) => {
       setIntent(crypto.randomUUID());
       setRunId(run.id);
-      setRunOffset(0);
+
       await latestRuns.refetch();
+    },
+  });
+  const staleStart =
+    start.isError && "reason" in start.error && start.error.reason === "stale_revision";
+  const reloadInputs = useMutation({
+    retry: false,
+    mutationFn: async () => {
+      await refresh();
+      return client.fetchQuery(versionQueries.overview(String(model.version.id)));
+    },
+    onSuccess: (overview) => {
+      const currentIds = new Set(overview.assignments.map((row) => row.teaching_assignment_id));
+      // pri obnove nesmime bez souhlasu rozsirit vyber na celou variantu
+      setInputs((previous) => ({
+        ...previous,
+        revision: overview.revision,
+        viewAssignments: previous.viewAssignments.filter((id) => currentIds.has(id)),
+        assignment: currentIds.has(previous.assignment) ? previous.assignment : "",
+      }));
+      setIntent(crypto.randomUUID());
+      start.reset();
     },
   });
   const control = useMutation({
@@ -233,27 +308,32 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       id,
       revision,
       confirmWarnings,
+      resultRevision,
     }: {
       action: "accept" | "cancel" | "restart";
       id: string;
       revision: string;
       confirmWarnings: boolean;
-    }) =>
-      command(
-        `generation:${action}:${id}:${result.data?.run.attempt}`,
-        revision,
-        action === "accept"
-          ? { confirm_warnings: confirmWarnings, result_revision: reviewedResult }
-          : {},
-        async (body) => {
-          const response = await (action === "accept"
-            ? generationApi.acceptRun({ path: { run_id: id }, body })
-            : action === "cancel"
-              ? generationApi.cancelRun({ path: { run_id: id }, body })
-              : generationApi.restartRun({ path: { run_id: id }, body }));
-          return response.revision;
-        },
-      ),
+      resultRevision: string | null;
+    }) => {
+      const key = `generation:${action}:${id}:${result.data?.run.attempt}`;
+      const path = { run_id: id };
+      if (action === "accept") {
+        if (!resultRevision) throw new Error(t("generator.resultChanged"));
+        return command(
+          key,
+          revision,
+          { confirm_warnings: confirmWarnings, result_revision: resultRevision },
+          async (body) => (await generationApi.acceptRun({ path, body })).revision,
+        );
+      }
+      return command(key, revision, {}, async (body) => {
+        const response = await (action === "cancel"
+          ? generationApi.cancelRun({ path, body })
+          : generationApi.restartRun({ path, body }));
+        return response.revision;
+      });
+    },
     onSuccess: async (revision, variables) => {
       if (variables.action === "accept") {
         setInputs((previous) => ({ ...previous, revision }));
@@ -273,11 +353,12 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
   });
   const act = (action: "accept" | "cancel" | "restart") => {
     const run = result.data?.run;
-    if (!run) return;
+    if (!run || control.isPending || !model.writable) return;
     const acceptance = result.data?.result;
     if (
       action === "accept" &&
-      (!canAccept ||
+      (result.isError ||
+        !canAccept ||
         run.accepted_at ||
         !reviewedResult ||
         reviewedResult !== result.data?.result_revision)
@@ -287,6 +368,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       control.mutateAsync({
         action,
         id: run.id,
+        resultRevision: reviewedResult,
         confirmWarnings: action === "accept" && !!acceptance?.confirmation_required,
         revision:
           action === "cancel" ? (model.data.overview?.revision ?? run.revision) : run.revision,
@@ -299,13 +381,14 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         const key = `analysis.${code}`;
         return key in analysisCs ? t(key as "analysis.otherFinding") : t("analysis.otherFinding");
       });
+      const missingRooms = acceptance?.quality_history?.at(-1)?.missing_rooms ?? 0;
       confirm({
         title: t("generator.accept"),
-        description: t("generator.acceptDescription", {
-          impact: t("generator.acceptImpact", {
-            version: String(model.version.name ?? ""),
-            ...impact,
-          }),
+        description: t("generator.targetDraft", { version: String(model.version.name ?? "") }),
+        details: createElement(GenerationConfirmation, {
+          impact,
+          missingRooms,
+          warning: unknown,
           conditions:
             unknown && riskNames.length
               ? t("generator.acceptRiskConditions", { risks: riskNames.join(", ") })
@@ -317,18 +400,18 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
                       : "generator.acceptHint",
                 ),
         }),
-        tone: unknown ? "warning" : undefined,
+        tone: unknown || missingRooms > 0 ? "warning" : undefined,
         confirmLabel: t("generator.accept"),
         onConfirm: send,
       });
     } else void send().catch(() => {});
   };
   return {
-    inputProblems: generationInputProblems(
-      model.data.overview,
-      mode,
-      scope === "all" ? undefined : [...expandedIds],
-    ),
+    budget,
+    budgets,
+    setBudget,
+    inputProblems,
+    noGaps,
     capabilities,
     canAccept,
     reviewedResult,
@@ -337,9 +420,10 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     readiness,
     shortages,
     selectedCount,
-    workloads: model.data.workloads.filter(
-      (row) => scope === "all" || expandedIds.has(row.teaching_assignment_id),
-    ),
+    workloads,
+    weekTotals,
+    linkedAssignments,
+    selectedAssignment: model.assignments.find((row) => row.id === inputs.assignment),
     valid,
     runs,
     latestRuns,
@@ -349,7 +433,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     newDraft: () => {
       setRunId("");
       setReviewedPreview(null);
-      setRunOffset(0);
+
       setInputs((previous) => ({ ...previous, revision: model.data.overview?.revision ?? "" }));
       setIntent(crypto.randomUUID());
       start.reset();
@@ -363,15 +447,15 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       setRunId(id);
       setReviewedPreview(null);
     },
-    runPageSize,
-    runOffset,
-    setRunOffset,
+
     mode,
     setMode,
     scope,
     setScope,
     inputs,
     start,
+    staleStart,
+    reloadInputs,
     control,
     act,
   };

@@ -1,0 +1,40 @@
+@layer components {
+  .ui-timeline-marker {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--axis-marker, 1.75rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    font-weight: var(--bod-type-semibold);
+    background: var(--theme-surface-200);
+    isolation: isolate;
+  }
+
+  .ui-timeline-marker:empty::after {
+    content: "";
+    inline-size: var(--bod-space-2);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  :is([data-current-cell], [data-current-period]) .ui-timeline-marker,
+  .ui-timeline-marker[data-running] {
+    background: conic-gradient(
+      var(--color-primary-accessible) var(--period-progress),
+      var(--color-border) 0
+    );
+    color: var(--selection-text);
+  }
+
+  :is([data-current-cell], [data-current-period]) .ui-timeline-marker::before,
+  .ui-timeline-marker[data-running]::before {
+    content: "";
+    position: absolute;
+    inset: var(--bod-space-half);
+    border-radius: inherit;
+    background: var(--theme-surface-100);
+    z-index: -1;
+  }
+}

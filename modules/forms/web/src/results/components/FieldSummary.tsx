@@ -13,6 +13,8 @@ import {
   ToggleRight,
 } from "lucide-react";
 
+import { defaultRequired } from "../../library/field-contract";
+
 export const fieldIcons = {
   text: AlignLeft,
   short_text: TextCursorInput,
@@ -26,16 +28,24 @@ export const fieldIcons = {
   boolean: ToggleRight,
 };
 
+// pro popis pole formulare, odpoved zobraz pres AnswerValue.
 export function FieldSummary({ field, compact = false }: { field: FormField; compact?: boolean }) {
   const { t } = useTranslation("forms");
   const Icon = fieldIcons[field.type];
-  const options = field.type === "boolean" ? [t("yes"), t("no")] : field.options;
+  const options =
+    field.type === "boolean"
+      ? [t("yes"), t("no")]
+      : field.type === "rating"
+        ? field.rating_labels
+        : field.options;
   return (
-    <span className="form-field-copy" data-compact={compact || undefined}>
+    <span className="form-field-copy">
       <Icon size={17} aria-hidden="true" />
       <span>
         <span className="sr-only">{t(field.type)} </span>
-        <span className="form-field-label">{field.label || t("library.blank")}</span>
+        <span className={compact ? "form-field-label ui-excerpt" : "form-field-label"}>
+          {field.label || t("library.blank")}
+        </span>
         {!compact && (
           <span className="form-field-description">
             {options?.length ? options.join(", ") : t(field.type)}
@@ -46,6 +56,7 @@ export function FieldSummary({ field, compact = false }: { field: FormField; com
   );
 }
 
+// pro nahled otazky, pro vyplneni pouzij AnswerInput.
 export function QuestionPreview({ fields }: { fields: FormField[] }) {
   const { t } = useTranslation("forms");
   return (
@@ -54,8 +65,11 @@ export function QuestionPreview({ fields }: { fields: FormField[] }) {
         <li key={field.id}>
           <FieldSummary field={field} />
           <span className="form-field-description">
-            {t(field.required !== false ? "library.required" : "library.optional")}
+            {t((field.required ?? defaultRequired) ? "library.required" : "library.optional")}
           </span>
+          {!!field.visible_when?.length && (
+            <span className="form-field-description">{t("field.conditional")}</span>
+          )}
         </li>
       ))}
     </ol>

@@ -12,10 +12,12 @@ interface RawEmoji {
   tags?: string[];
   skins?: RawEmoji[];
 }
+
 interface Annotation {
   tts?: string[];
   default?: string[];
 }
+
 const toneKeys = ["light", "medium-light", "medium", "medium-dark", "dark"] as const;
 const groupKeys = [
   "faces",

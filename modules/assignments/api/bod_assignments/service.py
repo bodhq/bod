@@ -1,14 +1,27 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.service import authorize, require
+from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import record_revision
 from bod_school.audiences import record_recipient_allowed, record_students
 from sqlalchemy import and_, or_, select
 
 from .models import AssignmentVersion, SchoolAssignment
+
+
+def within_submission_window(due_at: datetime, allow_late: bool, now: datetime) -> bool:
+    return allow_late or now <= instant(due_at)
+
+
+def submission_allowed(submission_state: str | None, allow_resubmission: bool) -> bool:
+    return submission_state in (None, "returned") or allow_resubmission
+
+
+def own_workflow_state(has_draft: bool, submission_state: str | None) -> str:
+    return "draft" if has_draft else submission_state or "missing"
 
 
 def editable(actor: AccessContext, row: dict[str, Any]) -> bool:

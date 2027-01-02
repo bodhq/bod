@@ -6,15 +6,17 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
+  Stack,
   useTranslation,
 } from "@bod/core";
 import { History } from "lucide-react";
 import { useState } from "react";
 
 import { useRetiredLessons } from "../api";
+
 export function RetiredLessonsButton({
   from,
   studentId = "",
@@ -38,6 +40,7 @@ export function RetiredLessonsButton({
     </>
   );
 }
+
 function RetiredLessons({
   from,
   studentId,
@@ -56,7 +59,7 @@ function RetiredLessons({
     period.from <= period.to &&
     period.to <= addDays(period.from, 92);
   const query = useRetiredLessons(period.from, period.to, studentId, valid);
-  const rows = query.data?.slice(offset, offset + 20) ?? [];
+  const rows = query.data?.slice(0, offset + 20) ?? [];
   return (
     <Dialog
       open
@@ -66,7 +69,7 @@ function RetiredLessons({
       onClose={onClose}
       showCancel
     >
-      <div className="ui-stack">
+      <Stack>
         <DateRangePicker
           label={t("substitute.period")}
           value={period}
@@ -105,14 +108,13 @@ function RetiredLessons({
             ))}
           </ul>
         )}
-        <Pagination
+        <MoreRows
           offset={offset}
+          total={query.data?.length ?? 0}
           pageSize={20}
-          count={rows.length}
-          pending={query.isFetching}
           onChange={setOffset}
         />
-      </div>
+      </Stack>
     </Dialog>
   );
 }

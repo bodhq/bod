@@ -1,14 +1,18 @@
 import type { ClassbookCompleteness } from "@bod/api-client";
 
 import {
+  Badge,
   Button,
   DateRangePicker,
+  Dialog,
   EmptyState,
   ErrorState,
+  FormGrid,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordRow,
   Select,
   Skeleton,
@@ -17,13 +21,14 @@ import {
   ValueText,
 } from "@bod/core";
 import { useQueries } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { DeadlinePoliciesButton } from "../../policies/components/DeadlinePolicies";
 import { completenessQuery, type Period, useCompleteness } from "../hooks/useCompleteness";
 import { ClassFindings } from "./ClassFindings";
 
 const pageSize = 6;
+
 function SchoolOverview({
   groups,
   period,
@@ -36,7 +41,7 @@ function SchoolOverview({
   const { t } = useTranslation("classbook");
   const [offset, setOffset] = useState(0);
   const start = offset < groups.length ? offset : 0;
-  const page = groups.slice(start, start + pageSize);
+  const page = groups.slice(0, start + pageSize);
   const results = useQueries({
     queries: page.map((row) => completenessQuery(row.id, period, 0, 1)),
   });
@@ -55,7 +60,7 @@ function SchoolOverview({
   }
   return (
     <>
-      <ul className="ui-plain-list" aria-label={t("completeness.school")}>
+      <ul className="ui-plain-list classbook-checks" aria-label={t("completeness.school")}>
         {rows.map(({ id, name, result }) => {
           if (!result || result.isPending)
             return (
@@ -86,12 +91,19 @@ function SchoolOverview({
             <RecordRow
               key={id}
               title={name}
+              badge={
+                checked && data.total_issues > 0 ? (
+                  <Badge kind="status" tone="warning">
+                    {t("desk.check")} {data.total_issues}
+                  </Badge>
+                ) : undefined
+              }
               open={{ label: t("completeness.inspect"), onClick: () => onSelect(id) }}
             >
               {problems.length ? (
-                <ValueGroup>
+                <ValueGroup className="classbook-problems">
                   {problems.map((issue) => (
-                    <ValueText key={issue.label} tone="warning">
+                    <ValueText key={issue.label}>
                       {issue.label} <strong>{issue.count}</strong>
                     </ValueText>
                   ))}
@@ -106,25 +118,19 @@ function SchoolOverview({
                 </ValueText>
               )}
               {checked && (
-                <small>
+                <span className="attendance-hint">
                   {t("completeness.checked", {
                     lessons: data.checked_scheduled_lessons + data.checked_extra_lessons,
                     entries: data.checked_entries,
                   })}
-                </small>
+                </span>
               )}
             </RecordRow>
           );
         })}
       </ul>
       {groups.length > pageSize && (
-        <Pagination
-          offset={start}
-          count={page.length}
-          pageSize={pageSize}
-          total={groups.length}
-          onChange={setOffset}
-        />
+        <MoreRows offset={start} pageSize={pageSize} total={groups.length} onChange={setOffset} />
       )}
     </>
   );
@@ -133,21 +139,18 @@ function SchoolOverview({
 export function CompletenessView() {
   const { t } = useTranslation("classbook");
   const model = useCompleteness();
-  const classPicker = useRef<HTMLButtonElement>(null);
-  const openClass = (id: string) => {
-    model.changeClass(id);
-    classPicker.current?.focus({ preventScroll: true });
-    classPicker.current?.scrollIntoView({ block: "center" });
-  };
   const { year, groups, selected, period, rangeError, tooLong } = model;
   const error = rangeError || (tooLong ? t("completeness.range") : undefined);
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
+        variant="page"
         title={t("completeness.title")}
-        description={selected ? undefined : t("completeness.description")}
-        actions={<DeadlinePoliciesButton />}
+        description={t("completeness.description")}
       />
+      <PanelToolbar>
+        <DeadlinePoliciesButton />
+      </PanelToolbar>
       {model.failed ? (
         <ErrorState error={model.failed.error} onRetry={model.failed.refetch} />
       ) : model.loading ? (
@@ -156,7 +159,7 @@ export function CompletenessView() {
         <EmptyState title={t("completeness.noClasses")} />
       ) : (
         <>
-          <div className="ui-form-grid" data-layout="filters">
+          <FormGrid layout="filters">
             <Select label={t("completeness.year")} value={year.id} onValueChange={model.changeYear}>
               {model.years.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -166,7 +169,6 @@ export function CompletenessView() {
             </Select>
             <Select
               searchable
-              ref={classPicker}
               label={t("completeness.class")}
               value={selected?.id ?? ""}
               onValueChange={model.changeClass}
@@ -185,19 +187,36 @@ export function CompletenessView() {
               presets
               error={error}
             />
-          </div>
+          </FormGrid>
           {!error &&
             (groups.length === 0 ? (
               <EmptyState title={t("completeness.noClasses")} />
-            ) : selected ? (
-              <ClassFindings
-                key={[selected.id, period.from, period.to].join(":")}
-                classId={selected.id}
-                period={period}
-                onBack={() => openClass("")}
-              />
             ) : (
-              <SchoolOverview key={year.id} groups={groups} period={period} onSelect={openClass} />
+              <>
+                <SchoolOverview
+                  key={year.id}
+                  groups={groups}
+                  period={period}
+                  onSelect={model.changeClass}
+                />
+                {selected && (
+                  <Dialog
+                    open
+                    showCancel
+                    size="wide"
+                    title={selected.name}
+                    onClose={() => model.changeClass("")}
+                  >
+                    <Panel stack>
+                      <ClassFindings
+                        key={[selected.id, period.from, period.to].join(":")}
+                        classId={selected.id}
+                        period={period}
+                      />
+                    </Panel>
+                  </Dialog>
+                )}
+              </>
             ))}
         </>
       )}

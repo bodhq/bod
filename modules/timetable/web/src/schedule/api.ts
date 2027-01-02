@@ -1,11 +1,10 @@
-import type { LunchInterval } from "@bod/api-client";
-
 import {
+  lunchIntervalsApiV1TimetableLunchIntervalsGet,
   materializeApiV1TimetableMaterializePost,
   scheduleApiV1TimetableScheduleGet,
   scheduleBellScheduleApiV1TimetableScheduleBellScheduleGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, request } from "@bod/core";
+import { apiClient, apiData, assertCommandSession, i18n, useAuthStore } from "@bod/core";
 
 export async function getSchedule(
   from: string,
@@ -29,12 +28,21 @@ export async function getSchedule(
 }
 
 export async function materializeLesson(entryId: string, day: string) {
-  return apiData(
+  const session = useAuthStore.getState().sessionVersion;
+  const occurrence = apiData(
     await materializeApiV1TimetableMaterializePost({
       client: apiClient,
       body: { timetable_entry_id: entryId, scheduled_date: day },
     }),
   );
+  assertCommandSession(session);
+  if (
+    !occurrence.id ||
+    occurrence.timetable_entry_id !== entryId ||
+    occurrence.scheduled_date !== day
+  )
+    throw new Error(i18n.t("timetable:commands.changed"));
+  return occurrence;
 }
 
 export type { ScheduleBellSchedule } from "@bod/api-client/types.gen";
@@ -49,14 +57,17 @@ export async function getScheduleBellSchedule(from: string, to: string, signal?:
   );
 }
 
-export function getLunchIntervals(
+export async function getLunchIntervals(
   from: string,
   to: string,
   studentId: string,
   signal?: AbortSignal,
 ) {
-  return request<LunchInterval[]>("GET", "/api/v1/timetable/lunch-intervals", {
-    query: { date_from: from, date_to: to, ...(studentId ? { student_id: studentId } : {}) },
-    signal,
-  });
+  return apiData(
+    await lunchIntervalsApiV1TimetableLunchIntervalsGet({
+      client: apiClient,
+      query: { date_from: from, date_to: to, ...(studentId ? { student_id: studentId } : {}) },
+      signal,
+    }),
+  );
 }

@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 
-export const defaultPlannerStep = "cycle";
+export const defaultPlannerStep = "prepare";
 export const phases = [
   {
     id: "prepare",
@@ -21,7 +21,7 @@ export const phases = [
     },
     titleKey: "planner.phase.prepare",
     icon: ClipboardList,
-    ids: ["plans", "cycle", "groups", "teaching", "setup", "blocks", "calendar"],
+    ids: ["plans", "prepare", "cycle", "setup", "groups", "teaching", "calendar", "blocks"],
   },
   {
     id: "versions",
@@ -30,7 +30,7 @@ export const phases = [
     },
     titleKey: "planner.phase.versions",
     icon: Layers,
-    ids: ["versions", "preferences"],
+    ids: ["preferences", "versions"],
   },
   {
     id: "review",
@@ -42,11 +42,42 @@ export const phases = [
     ids: ["review"],
   },
 ] as const;
-export function plannerPhase(step: string) {
+
+export function usesPlannerVersion(step: string) {
+  return ["versions", "preferences", "review"].includes(step);
+}
+
+export function reviewWorkspace(step: string, workspace?: string | null) {
+  return step === "versions" && (workspace === "analysis" || workspace === "compare")
+    ? workspace
+    : undefined;
+}
+
+// pri navratu do pripravy prevezmi vyber z aktivni obrazovky
+export function preparationGroup(step: string, params: URLSearchParams) {
+  if (step === "versions") {
+    const group = params.get("group");
+    return group && group !== "all" ? group : "";
+  }
+  if (step === "teaching") return params.get("loadGroup") ?? "";
+  return params.get("planningGroup") ?? "";
+}
+
+export function plannerPhase(step: string, workspace?: string | null) {
+  if (reviewWorkspace(step, workspace)) step = "review";
   return phases.findIndex((phase) => (phase.ids as readonly string[]).includes(step));
 }
 
 export const steps = [
+  {
+    id: "prepare",
+    categoryKey: "planner.overview",
+    get title() {
+      return moduleI18n.t("timetable:planner.inputs");
+    },
+    titleKey: "planner.inputs",
+    icon: ClipboardList,
+  },
   {
     id: "plans",
     categoryKey: "planner.category.plans",
@@ -139,6 +170,7 @@ export const steps = [
   },
 ] as const;
 export const sections: Record<string, { ids: string[] }> = {
+  prepare: { ids: [] },
   blocks: { ids: [] },
   groups: { ids: [] },
   plans: { ids: ["teaching_plans"] },
