@@ -155,6 +155,7 @@ export default defineConfig(({ command, mode }): import("vite").UserConfig => {
           },
     },
     server: {
+      allowedHosts: ["host.docker.internal"],
       proxy: {
         "/api": process.env.BOD_API_URL || "http://127.0.0.1:8000",
         "/health": process.env.BOD_API_URL || "http://127.0.0.1:8000",

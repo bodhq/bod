@@ -33,6 +33,8 @@ export default async function demoSession(config: FullConfig) {
       };
       process.env.BOD_DEMO_STORAGE_STATE = await session("skola.admin");
       process.env.BOD_TEACHER_STORAGE_STATE = await session("skola.ucitel02");
+      process.env.BOD_STUDENT_STORAGE_STATE = await session("skola.zak001");
+      process.env.BOD_PARENT_STORAGE_STATE = await session("skola.rodic01");
     } finally {
       await browser.close();
     }
