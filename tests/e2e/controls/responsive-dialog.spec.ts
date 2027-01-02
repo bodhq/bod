@@ -224,6 +224,12 @@ for (const detail of [false, true]) {
     const dialog = detail ? page.locator(".ui-popover:popover-open") : page.getByRole("dialog");
     const button = dialog.getByRole("button", { name: detail ? "Změnit nadpis" : "Změnit obsah" });
     await expect(button).toBeVisible();
+    await dialog.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
     const initial = await dialog.evaluate((el: HTMLElement) => el.offsetHeight);
     for (const expand of [true, false]) {
       const heights = await button.evaluate(async (el: HTMLButtonElement) => {
@@ -231,6 +237,26 @@ for (const detail of [false, true]) {
         if (!panel) throw Error("Missing dialog");
         const values = [panel.offsetHeight];
         el.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        const animation = panel.getAnimations().find((item) => {
+          const effect = item.effect;
+          return (
+            effect instanceof KeyframeEffect &&
+            effect.getKeyframes().some((frame) => "height" in frame)
+          );
+        });
+        if (animation) {
+          const timing = animation.effect?.getComputedTiming();
+          const duration = typeof timing?.duration === "number" ? timing.duration : 0;
+          if (duration > 0) {
+            animation.pause();
+            animation.currentTime = duration / 2;
+            values.push(panel.offsetHeight);
+            animation.currentTime = 0;
+            animation.play();
+          }
+        }
         for (let i = 0; i < 30; i++) {
           await new Promise(requestAnimationFrame);
           values.push(panel.offsetHeight);

@@ -159,6 +159,17 @@ test("automatic timetable keeps period counts readable when narrowing the scope"
 });
 
 test("manual timetable keeps scope and first slot reachable on phones", async ({ page }) => {
+  const versions = await page.request.get("/api/v1/timetable/timetable-versions");
+  const draft = versions.ok()
+    ? (
+        (await versions.json()) as {
+          id: string;
+          name: string;
+          status: string;
+          teaching_plan_id: string;
+        }[]
+      ).find((row) => row.status === "draft" && row.name === "Pracovní varianta rozvrhu")
+    : undefined;
   await page.setViewportSize({ width: 1410, height: 820 });
   await page.goto("/app/timetable");
   const visible = (text: string) =>
@@ -168,6 +179,13 @@ test("manual timetable keeps scope and first slot reachable on phones", async ({
   test.skip(!(await planning.isVisible()), "Vyžaduje správu rozvrhu");
   await planning.click();
   await visible("Sestavení").click();
+  await expect(page).toHaveURL(/view=manage/);
+  if (draft) {
+    const url = new URL(page.url());
+    url.searchParams.set("plan", draft.teaching_plan_id);
+    url.searchParams.set("version", draft.id);
+    await page.goto(url.toString());
+  }
   const scope = page.locator("fieldset.planner-scope");
   const weekend = scope.getByRole("button", { name: "Zobrazit víkend" });
   const filters = scope.getByRole("button", { name: "Vyučující a víkend" });

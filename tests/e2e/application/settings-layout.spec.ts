@@ -384,7 +384,10 @@ test("desktop sidebar and workspace share a moving edge in both directions", asy
     const result = [read()];
     for (let i = 0; i < 2; i++) {
       toggle.click();
-      await new Promise(requestAnimationFrame);
+      await Promise.resolve();
+      await Promise.resolve();
+      getComputedStyle(root).gridTemplateColumns;
+      if (!root.getAnimations().length) await new Promise(requestAnimationFrame);
       const [track] = root.getAnimations();
       if (!track?.effect) throw new Error("Missing sidebar motion");
       track.pause();
