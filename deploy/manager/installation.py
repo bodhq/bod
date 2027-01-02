@@ -150,7 +150,7 @@ class Installation:
             "up", "-d", "--wait", "--wait-timeout", "180", *pull, *services, **options
         )
 
-    def running(self) -> list[str]:
+    def running(self, services: tuple[str, ...] = APP) -> list[str]:
         result = self.compose(
             "ps",
             "--all",
@@ -162,7 +162,7 @@ class Installation:
         active = []
         for line in result.stdout.splitlines():
             name, state = line.split(maxsplit=1)
-            if name in APP and state in {"running", "restarting"}:
+            if name in services and state in {"running", "restarting"}:
                 active.append(name)
         return active
 
@@ -290,7 +290,9 @@ class Installation:
         snapshot = {
             path: path.read_bytes() if path.exists() else None for path in files
         }
-        running = self.running() if self.config.exists() else []
+        # Obnova spouští vlastní ClamAV. Původní skener nesmí po přepnutí
+        # zůstat v paměti, při neúspěchu ho vrátíme spolu s aplikací.
+        running = self.running((*APP, "clamav")) if self.config.exists() else []
         marker = self.root / ".initialized"
         initialized = marker.exists()
         try:
