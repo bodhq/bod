@@ -18,12 +18,12 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    min-height: var(--field-size);
+    min-height: var(--field-size, var(--control-size));
     max-width: 100%;
     /* hloubka hrany zustava uvnitr spolecne vysky i pri stisku */
     padding: var(--control-padding-y) max(1em, var(--control-inset-min));
     border: 0;
-    border-radius: var(--field-radius);
+    border-radius: var(--field-radius, var(--radius-control));
     background: transparent;
     color: var(--button-ink);
     transition: color var(--bod-motion-fast);
@@ -297,9 +297,9 @@
   }
 
   .ui-button[data-size="icon"] {
-    width: var(--field-size);
-    min-width: var(--field-size);
-    height: var(--field-size);
+    width: var(--field-size, var(--control-size));
+    min-width: var(--field-size, var(--control-size));
+    height: var(--field-size, var(--control-size));
     padding: 0;
     flex-shrink: 0;
   }
