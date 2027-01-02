@@ -166,6 +166,15 @@ export function Outbox({ children }: { children: ReactNode }) {
     try {
       const sent = await send({ item, sessionVersion: version });
       if (!current() || !sent) return;
+      // Nejasnou odpověď ověříme přes stav příkazu stejně jako při výpadku.
+      if (
+        !sent.id ||
+        sent.conversation_id !== conversation ||
+        sent.sent_by !== useAuthStore.getState().user?.id ||
+        (thread && sent.thread_root_id !== thread) ||
+        (!thread && !item.draft.reply && sent.thread_root_id)
+      )
+        throw new Error(t("chat.receiptMismatch"));
       for (const root of new Set(["", thread])) {
         const queryKey = ["communication", "messages", conversation, root, false];
         client.setQueryData<InfiniteData<MessageView[]>>(queryKey, (cache) => {

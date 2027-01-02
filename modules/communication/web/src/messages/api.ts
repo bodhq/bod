@@ -23,6 +23,8 @@ import {
 import { type QueryKey, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { contextPageSize, savedPageSize, searchPageSize } from "./limits";
+
 type ContextCursor = { before_sequence: number } | { after_sequence: number };
 type ContextPage = Pick<MessageContextRead, "messages" | "has_more_before" | "has_more_after">;
 
@@ -34,7 +36,6 @@ export function messageConversation(key: QueryKey) {
   return undefined;
 }
 
-const pageSize = 50;
 export const messageApi = {
   get: (id: string, signal?: AbortSignal) =>
     request<MessageView>("GET", `/api/v1/communication/messages/${id}`, { signal }),
@@ -51,14 +52,14 @@ export const messageApi = {
       `/api/v1/communication/conversations/${id}/messages`,
       {
         signal,
-        query: { ...cursor, limit: pageSize + 1 },
+        query: { ...cursor, limit: contextPageSize + 1 },
       },
     );
-    const page = rows.slice(0, pageSize);
+    const page = rows.slice(0, contextPageSize);
     return {
       messages: earlier ? page.reverse() : page,
-      has_more_before: !earlier || rows.length > pageSize,
-      has_more_after: earlier || rows.length > pageSize,
+      has_more_before: !earlier || rows.length > contextPageSize,
+      has_more_after: earlier || rows.length > contextPageSize,
     };
   },
   search: ({
@@ -83,7 +84,7 @@ export const messageApi = {
       query: {
         q,
         offset,
-        limit: 50,
+        limit: searchPageSize,
         ...(conversationId ? { conversation_id: conversationId } : {}),
         ...(hasAttachments !== undefined ? { has_attachments: String(hasAttachments) } : {}),
         ...(dates?.from ? { date_from: schoolInstant(`${dates.from}T00:00`) } : {}),
@@ -100,10 +101,20 @@ export function useMessageContext(id: string, focusId: string) {
     enabled: !!focusId,
     initialPageParam: undefined as ContextCursor | undefined,
     queryFn: async ({ pageParam, signal }): Promise<ContextPage> => {
-      if (pageParam) return messageApi.contextPage(id, pageParam, signal);
+      const checked = (page: ContextPage) => {
+        if (page.messages.some((row) => row.conversation_id !== id))
+          throw new Error(t("workspace.wrongContext"));
+        return page;
+      };
+      if (pageParam) return checked(await messageApi.contextPage(id, pageParam, signal));
       const result = await messageApi.context(focusId, signal);
-      if (result.conversation_id !== id) throw new Error(t("workspace.wrongContext"));
-      return result;
+      if (
+        result.conversation_id !== id ||
+        result.message_id !== focusId ||
+        !result.messages.some((row) => row.id === focusId)
+      )
+        throw new Error(t("workspace.wrongContext"));
+      return checked(result);
     },
     getPreviousPageParam: (page) =>
       page.has_more_before && page.messages[0]
@@ -118,7 +129,7 @@ export function useMessageContext(id: string, focusId: string) {
 
 export function useSavedMessages(visible: number, searching: boolean) {
   const path = "/api/v1/communication/saved-messages";
-  const limit = 50;
+  const limit = savedPageSize;
   const source = useInfiniteQuery({
     queryKey: ["communication", path, "pages"],
     initialPageParam: 0,

@@ -36,6 +36,7 @@ import { useState } from "react";
 
 import { CorrectionQueue } from "../../../identity/views/CorrectionQueue";
 import { VerifyRecord } from "../../../identity/views/VerifyRecord";
+import { schoolLimits as limits } from "../../../limits";
 import { PersonCode } from "../../../people/components/PersonCode";
 import { StudentImport } from "../../../student-import/views/StudentImport";
 import { personHref } from "../../../workspace/school-navigation";
@@ -351,7 +352,7 @@ export function StudentRegistryView() {
             <Input
               type="search"
               label={t("registry.search")}
-              maxLength={150}
+              maxLength={limits.studentSearch}
               value={search}
               onChange={(e) => {
                 setBatch([]);

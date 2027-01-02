@@ -1,6 +1,7 @@
 import type { PolicyRead } from "@bod/api-client";
 import type { ApiError } from "../../api/api-errors";
 
+import { zPolicyWrite } from "@bod/api-client/zod.gen";
 import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { datasetMessageKey } from "../../i18n/system";
 import { CommandForm } from "../../records/components/CommandForm";
+import { requireValue } from "../../records/require-value";
 import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
 import { Badge } from "../../ui/feedback/Badge";
@@ -26,6 +28,15 @@ import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { DetailPopover } from "../../ui/overlays/DetailPopover";
 import { systemQueries, useSystemActions } from "../api";
 import { comparePolicy, policyDraft, policyLabels } from "../policy-draft";
+
+const fields = zPolicyWrite.shape;
+const duration = fields.retention_days.unwrap().unwrap();
+const daysRange = { min: requireValue(duration.minValue), max: requireValue(duration.maxValue) };
+const recipientsSchema = fields.recipients.toJSONSchema();
+const recipientsRange = {
+  min: requireValue(recipientsSchema.minItems),
+  max: requireValue(recipientsSchema.maxItems),
+};
 
 export function DataPolicies({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation();
@@ -172,8 +183,8 @@ function PolicyForm({
     .map((value) => value.trim())
     .filter(Boolean);
   const days = values.days ? Number(values.days) : null;
-  const invalidDays = days !== null && (!Number.isInteger(days) || days < 1 || days > 36500);
-  const invalidRecipients = !recipients.length || recipients.length > 100;
+  const invalidDays = !fields.retention_days.safeParse(days).success;
+  const invalidRecipients = !fields.recipients.safeParse(recipients).success;
   const missing =
     !values.purpose.trim() ||
     !values.lawful_basis.trim() ||
@@ -267,14 +278,14 @@ function PolicyForm({
       <FormGrid>
         <Textarea
           required
-          maxLength={2000}
+          maxLength={requireValue(fields.purpose.maxLength)}
           label={t("system.purpose")}
           value={values.purpose}
           onChange={(event) => set({ ...values, purpose: event.target.value })}
         />
         <Textarea
           required
-          maxLength={2000}
+          maxLength={requireValue(fields.lawful_basis.maxLength)}
           label={t("system.lawfulBasis")}
           value={values.lawful_basis}
           onChange={(event) => set({ ...values, lawful_basis: event.target.value })}
@@ -283,7 +294,7 @@ function PolicyForm({
       <FormGrid>
         <Textarea
           required
-          maxLength={2000}
+          maxLength={requireValue(fields.source.maxLength)}
           label={t("system.source")}
           value={values.source}
           onChange={(event) => set({ ...values, source: event.target.value })}
@@ -292,7 +303,9 @@ function PolicyForm({
           required
           label={t("system.recipients")}
           description={t("system.recipientsHint")}
-          error={!!values.recipients && invalidRecipients && t("system.recipientLimit")}
+          error={
+            !!values.recipients && invalidRecipients && t("system.recipientLimit", recipientsRange)
+          }
           value={values.recipients}
           onChange={(event) => set({ ...values, recipients: event.target.value })}
         />
@@ -300,17 +313,17 @@ function PolicyForm({
       <FormGrid>
         <Input
           type="number"
-          min={1}
-          max={36500}
+          min={daysRange.min}
+          max={daysRange.max}
           step={1}
           label={t("system.retentionDays")}
-          error={invalidDays && t("system.invalidDays")}
+          error={invalidDays && t("system.invalidDays", daysRange)}
           value={values.days}
           onChange={(event) => set({ ...values, days: event.target.value })}
         />
         <Textarea
           required
-          maxLength={2000}
+          maxLength={requireValue(fields.retention_rule.maxLength)}
           label={t("system.retentionRule")}
           value={values.retention_rule}
           onChange={(event) => set({ ...values, retention_rule: event.target.value })}
@@ -325,7 +338,7 @@ function AuditRetention({ days }: { days: number | null }) {
   const { t } = useTranslation();
   const [asOf] = useState(() => Date.now());
   const cutoff =
-    days !== null && Number.isInteger(days) && days > 0 && days <= 36500
+    days !== null && duration.safeParse(days).success
       ? new Date(asOf - days * 86_400_000).toISOString()
       : null;
   return (

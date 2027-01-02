@@ -33,7 +33,7 @@ import {
 import { Clock, ListPlus } from "lucide-react";
 import { useState } from "react";
 
-import { clockMinutes, clockTime } from "../../../grid/bell-schedule";
+import { bellDayLimits, clockMinutes, clockTime } from "../../../grid/bell-schedule";
 import { PeriodMarker } from "../../../grid/components/PeriodMarker";
 import { BellDay } from "../components/BellDay";
 import { useBellSchedule } from "../hooks/useBellSchedule";
@@ -103,7 +103,10 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
   } = useBellSchedule({ grid, readOnly });
   const state = queryContent(query);
   const breakPositions = Array.from(
-    { length: Number.isInteger(count) && count > 1 && count <= 12 ? count - 1 : 0 },
+    {
+      length:
+        Number.isInteger(count) && count > 1 && count <= bellDayLimits.count.max ? count - 1 : 0,
+    },
     (_, i) => i + 1,
   );
   return (
@@ -240,16 +243,14 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                   <Input
                     label={moduleI18n.t("timetable:copy.lessonCount")}
                     type="number"
-                    min={1}
-                    max={12}
+                    {...bellDayLimits.count}
                     value={Number.isFinite(count) ? count : ""}
                     onChange={(event) => setCount(event.currentTarget.valueAsNumber)}
                   />
                   <Input
                     label={moduleI18n.t("timetable:copy.periodLengthMinutes")}
                     type="number"
-                    min={15}
-                    max={180}
+                    {...bellDayLimits.duration}
                     value={Number.isFinite(duration) ? duration : ""}
                     onChange={(event) => setDuration(event.currentTarget.valueAsNumber)}
                   />
@@ -260,9 +261,8 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                   <Input
                     label={moduleI18n.t("timetable:copy.regularBreakMinutes")}
                     type="number"
-                    min={0}
+                    {...bellDayLimits.pause}
                     disabled={count === 1}
-                    max={90}
                     value={Number.isFinite(pause) ? pause : ""}
                     onChange={(event) => setPause(event.currentTarget.valueAsNumber)}
                   />
@@ -282,9 +282,8 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                   <Input
                     label={moduleI18n.t("timetable:copy.longBreakMinutes")}
                     type="number"
-                    min={0}
+                    {...bellDayLimits.longPause}
                     disabled={!longAfter}
-                    max={120}
                     value={Number.isFinite(longPause) ? longPause : ""}
                     onChange={(event) => setLongPause(event.currentTarget.valueAsNumber)}
                   />

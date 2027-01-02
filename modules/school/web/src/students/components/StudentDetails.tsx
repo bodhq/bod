@@ -20,6 +20,7 @@ import {
   RecordRow,
   Stack,
   today,
+  useAuthStore,
   usePagedRows,
   useRecordScope,
   useReferenceNames,
@@ -34,15 +35,7 @@ import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import { studentQueries } from "../api";
 
 // pro otevreni detailu zaka, zachovej navrat na puvodni radek.
-export function StudentDetailsButton({
-  student,
-  accountId,
-  name,
-  username,
-  avatarUrl,
-  active,
-  onDate,
-}: {
+type StudentDetailsProps = {
   student: string;
   accountId: string | null;
   name: string;
@@ -50,7 +43,24 @@ export function StudentDetailsButton({
   avatarUrl?: string | null;
   active?: boolean;
   onDate?: string;
-}) {
+};
+
+export function StudentDetailsButton(props: StudentDetailsProps) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return (
+    <StudentDialog key={JSON.stringify([session, props.student, props.accountId])} {...props} />
+  );
+}
+
+function StudentDialog({
+  student,
+  accountId,
+  name,
+  username,
+  avatarUrl,
+  active,
+  onDate,
+}: StudentDetailsProps) {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
   const [open, setOpen] = useState(false);

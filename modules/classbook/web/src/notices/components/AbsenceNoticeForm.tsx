@@ -1,17 +1,21 @@
-import { CommandForm, DateTimeRangePicker, Textarea } from "@bod/core";
+import { zAbsenceNotice } from "@bod/api-client/zod.gen";
+import { CommandForm, DateTimeRangePicker, Textarea, useAuthStore } from "@bod/core";
 import { ChildPicker } from "@bod/school";
 
 import { useAbsenceNotice } from "../hooks/useAbsenceNotice";
 
-export function AbsenceNoticeForm({
-  studentId,
-  onClose,
-  onCreated,
-}: {
+interface NoticeProps {
   studentId: string;
   onClose: () => void;
   onCreated?: (id: string, student: string) => void;
-}) {
+}
+
+export function AbsenceNoticeForm(props: NoticeProps) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <NoticeEditor key={`${session}:${props.studentId}`} {...props} />;
+}
+
+function NoticeEditor({ studentId, onClose, onCreated }: NoticeProps) {
   const m = useAbsenceNotice(studentId, onCreated);
   return (
     <CommandForm
@@ -32,7 +36,11 @@ export function AbsenceNoticeForm({
             <ChildPicker
               value={m.student || m.values.student}
               query={m.children}
-              onChange={(student) => m.setValues({ ...m.values, student })}
+              disabled={m.uncertain}
+              onChange={(student) => {
+                if (student !== m.student)
+                  m.setValues({ ...m.values, student, reason: m.student ? "" : m.values.reason });
+              }}
             />
             {!m.student &&
               !m.values.student &&
@@ -52,7 +60,7 @@ export function AbsenceNoticeForm({
           label={m.t("excuses.requestReason")}
           value={m.values.reason}
           required
-          maxLength={10000}
+          maxLength={zAbsenceNotice.shape.reason.maxLength ?? undefined}
           onChange={(event) => m.setValues({ ...m.values, reason: event.target.value })}
         />
       </fieldset>

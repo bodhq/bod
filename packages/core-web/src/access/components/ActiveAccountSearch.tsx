@@ -1,8 +1,10 @@
+import { zUserDirectoryApiV1AdminUserDirectoryGetQuery } from "@bod/api-client/zod.gen";
 import { useState } from "react";
 
 import { usePagedRows } from "../../api/hooks/usePageSeries";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useTranslation } from "../../i18n/runtime";
+import { requireValue } from "../../records/require-value";
 import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
@@ -47,7 +49,9 @@ export function ActiveAccountSearch({
     <Stack>
       <Input
         type="search"
-        maxLength={500}
+        maxLength={requireValue(
+          zUserDirectoryApiV1AdminUserDirectoryGetQuery.shape.search.unwrap().unwrap().maxLength,
+        )}
         label={label}
         placeholder={t("access.searchPlaceholder")}
         value={input}

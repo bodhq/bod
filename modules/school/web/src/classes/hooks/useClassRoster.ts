@@ -8,6 +8,7 @@ import {
   request,
   searchText,
   today,
+  useCommandSession,
   useTranslation as useModuleTranslation,
   usePermissions,
   useRecordCatalog,
@@ -32,6 +33,7 @@ export function useClassRoster({
   useModuleTranslation("school");
   const { getResource } = useRecordCatalog();
   const can = usePermissions();
+  const checkSession = useCommandSession();
   const client = useQueryClient();
   const refresh = useWorkspaceRefresh();
   const [editingRange, setEditingRange] = useState<Row | null>(null);
@@ -116,6 +118,7 @@ export function useClassRoster({
         throw new Error(moduleI18n.t("school:copy.chooseAValidPeriodWithinThisClass"));
       try {
         for (const studentId of selected) {
+          checkSession();
           if (occupied.has(studentId)) {
             setSelected((previous) => previous.filter((id) => id !== studentId));
             continue;
@@ -128,12 +131,14 @@ export function useClassRoster({
               valid_to: periodEnd,
             }),
           });
+          checkSession();
           client.setQueryData<Row[]>(key, (previous) => [...(previous ?? []), created]);
           setSelected((previous) => previous.filter((id) => id !== studentId));
           setSaved((count) => count + 1);
         }
         setAdding(false);
       } finally {
+        checkSession();
         await refresh();
       }
     },

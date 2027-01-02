@@ -2,11 +2,10 @@ import type { ReactNode } from "react";
 
 import { DayPages, dateLabel, GroupCheckbox, useTranslation } from "@bod/core";
 
-import { lessonLimit } from "../lesson-selection";
-
 // pro vyber hodin v tridnici, zachovej vazbu na skutecny vyskyt.
 export function LessonSelection({
   ids,
+  lessonLimit,
   selected,
   disabled,
   onChange,
@@ -14,6 +13,7 @@ export function LessonSelection({
   clearLabel,
 }: {
   ids: string[];
+  lessonLimit: number;
   selected: string[];
   disabled: boolean;
   onChange: (ids: string[]) => void;
@@ -39,6 +39,7 @@ const startTime = (record: { starts_at: string | null }) => record.starts_at;
 
 export function AttendanceDays<T extends { starts_at: string | null }>({
   records,
+  lessonLimit,
   selected,
   selectable,
   onChange,
@@ -46,6 +47,7 @@ export function AttendanceDays<T extends { starts_at: string | null }>({
   children,
 }: {
   records: readonly T[];
+  lessonLimit: number;
   selected: string[];
   selectable: (record: T) => string | undefined;
   onChange?: (ids: string[]) => void;
@@ -65,6 +67,7 @@ export function AttendanceDays<T extends { starts_at: string | null }>({
                 <h4>{day ? <time dateTime={day}>{date}</time> : date}</h4>
                 {day && ids.length > 1 && onChange && (
                   <LessonSelection
+                    lessonLimit={lessonLimit}
                     ids={ids}
                     selected={selected}
                     disabled={disabled}

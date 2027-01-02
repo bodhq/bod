@@ -1,5 +1,6 @@
 import type { DocumentRead } from "@bod/api-client";
 
+import { zApproveDocument, zDocumentCreate } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Badge,
@@ -222,7 +223,7 @@ function DocumentForm({
       )}
       <Input
         required
-        maxLength={250}
+        maxLength={zDocumentCreate.shape.title.maxLength ?? undefined}
         label={t("admin.name")}
         value={values.title}
         onChange={(e) => set({ ...values, title: e.target.value })}
@@ -231,14 +232,14 @@ function DocumentForm({
         <Input
           required
           disabled={!!previous}
-          maxLength={100}
+          maxLength={zDocumentCreate.shape.document_type.maxLength ?? undefined}
           label={t("admin.documentType")}
           value={values.type}
           onChange={(e) => set({ ...values, type: e.target.value })}
         />
         <Input
           required
-          maxLength={100}
+          maxLength={zDocumentCreate.shape.version_label.maxLength ?? undefined}
           label={t("admin.version")}
           value={values.version}
           onChange={(e) => set({ ...values, version: e.target.value })}
@@ -246,7 +247,7 @@ function DocumentForm({
       </FormGrid>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={zDocumentCreate.shape.source_reference.maxLength ?? undefined}
         label={t("admin.source")}
         value={values.source}
         onChange={(e) => set({ ...values, source: e.target.value })}
@@ -339,7 +340,7 @@ function ApprovalForm({ document, onClose }: { document: DocumentRead; onClose: 
       <p className="panel-description">{t("admin.approvalHint")}</p>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={zApproveDocument.shape.note.maxLength ?? undefined}
         label={t("admin.approvalNote")}
         value={note}
         onChange={(e) => setNote(e.target.value)}

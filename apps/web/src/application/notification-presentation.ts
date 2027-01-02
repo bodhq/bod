@@ -11,11 +11,16 @@ import {
 import { type ModuleTarget, moduleLink } from "./module-links";
 
 // NotificationRead exposes an open parameters map. Each emitting module owns its identity field.
-function fromSource(source: string, identity: string | null) {
-  return <T extends string>(titleKey: T) => ({ titleKey, source, identity });
+function fromSource(source: string, identity: string | null, ...others: [string, string][]) {
+  const identities = new Map<string, string | null>([[source, identity], ...others]);
+  return <T extends string>(titleKey: T) => ({ titleKey, identities });
 }
+
 const schoolIdentityRequests = fromSource("school_identity_requests", null);
-const lessonOccurrences = fromSource("lesson_occurrences", "lesson_occurrence_id");
+const lessonChanges = fromSource("lesson_occurrences", "lesson_occurrence_id", [
+  "timetable_extra_lessons",
+  "extra_lesson_id",
+]);
 const absenceExcuseRequests = fromSource("absence_excuse_requests", "request_id");
 const formVersions = fromSource("form_versions", "version_id");
 const attendanceRecords = fromSource("attendance_records", "attendance_record_id");
@@ -29,7 +34,7 @@ const schoolEventOccurrences = fromSource("school_event_occurrences", "occurrenc
 
 const events = {
   "school.correction_updated": schoolIdentityRequests("correctionUpdated"),
-  "timetable.lesson_changed": lessonOccurrences("lessonChanged"),
+  "timetable.lesson_changed": lessonChanges("lessonChanged"),
   "classbook.excuse_submitted": absenceExcuseRequests("excuseSubmitted"),
   "classbook.excuse_decided": absenceExcuseRequests("excuseDecided"),
   "forms.published": formVersions("formPublished"),
@@ -95,13 +100,8 @@ export function notificationPresentation(
       if (!id.trim()) return undefined;
       // Work items have no event envelope and only carry a source type and an ID.
       if (eventType !== undefined) {
-        const event = eventDefinition(eventType);
-        if (
-          !event ||
-          event.source !== type ||
-          (event.identity && parameters[event.identity] !== id)
-        )
-          return undefined;
+        const key = eventDefinition(eventType)?.identities.get(type);
+        if (key === undefined || (key !== null && parameters[key] !== id)) return undefined;
       }
       const link = (module: string, query?: string) => moduleLink(available, module, query);
       const identity = encodeURIComponent(id);
@@ -116,7 +116,7 @@ export function notificationPresentation(
       }
       if (type === "attendance_records") return link("classbook", "view=attendance");
       if (
-        type === "lesson_occurrences" &&
+        (type === "lesson_occurrences" || type === "timetable_extra_lessons") &&
         typeof parameters.scheduled_date === "string" &&
         isSchoolDate(parameters.scheduled_date)
       )

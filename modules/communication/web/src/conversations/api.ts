@@ -12,9 +12,11 @@ import {
   useAuthUser,
   useCollectionSeries,
   useDomainCommand,
+  useTranslation,
 } from "@bod/core";
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { conversationPageSize, memberPageSize, messagePageSize } from "../messages/limits";
 import { useCommunicationLive } from "../realtime/components/CommunicationUpdates";
 
 const conversationsPath = "/api/v1/communication/conversations";
@@ -70,7 +72,7 @@ export function useConversations(q = "", unreadOnly = false) {
             query: { ...filters, offset, limit },
           }),
         signal,
-        { pageSize: 100 },
+        { pageSize: conversationPageSize },
       );
       return all.filter((row) => (row.unread_count ?? 0) > 0);
     },
@@ -88,14 +90,14 @@ export function useConversationsById(ids: string[], scope: "all" | "chats" | "ch
     queryFn: async ({ signal }) => {
       const result: ConversationView[] = [];
       const missing = new Set(ids);
-      for (let offset = 0; missing.size; offset += 100) {
+      for (let offset = 0; missing.size; offset += conversationPageSize) {
         const page = await request<ConversationView[]>(
           "GET",
           "/api/v1/communication/conversations",
-          { signal, query: { scope, offset, limit: 100 } },
+          { signal, query: { scope, offset, limit: conversationPageSize } },
         );
         for (const item of page) if (missing.delete(item.id)) result.push(item);
-        if (page.length < 100) break;
+        if (page.length < conversationPageSize) break;
       }
       return result;
     },
@@ -109,15 +111,15 @@ export function useConversation(id: string, enabled: boolean) {
     queryKey: ["communication", "conversation", id],
     enabled,
     queryFn: async ({ signal }) => {
-      for (let offset = 0; ; offset += 100) {
+      for (let offset = 0; ; offset += conversationPageSize) {
         const page = await request<ConversationView[]>(
           "GET",
           "/api/v1/communication/conversations",
-          { signal, query: { offset, limit: 100 } },
+          { signal, query: { offset, limit: conversationPageSize } },
         );
         const found = page.find((conversation) => conversation.id === id);
         if (found) return found;
-        if (page.length < 100) return null;
+        if (page.length < conversationPageSize) return null;
       }
     },
   });
@@ -143,7 +145,10 @@ export function useConversationDirectory(conversations: ConversationView[] | und
       return {
         queryKey: ["communication", path, {}, 0],
         queryFn: ({ signal }: { signal: AbortSignal }) =>
-          request<MemberRead[]>("GET", path, { signal, query: { offset: 0, limit: 50 } }),
+          request<MemberRead[]>("GET", path, {
+            signal,
+            query: { offset: 0, limit: memberPageSize },
+          }),
       };
     }),
   });
@@ -152,22 +157,36 @@ export function useConversationDirectory(conversations: ConversationView[] | und
 
 export function useMessages(id: string, threadId = "", pinnedOnly = false, enabled = true) {
   const live = useCommunicationLive();
+  const { t } = useTranslation("communication");
   return useInfiniteQuery({
     queryKey: ["communication", "messages", id, threadId, pinnedOnly],
     enabled,
     initialPageParam: undefined as number | undefined,
-    queryFn: ({ signal, pageParam }) =>
-      request<MessageView[]>("GET", `/api/v1/communication/conversations/${id}/messages`, {
-        signal,
-        query: {
-          limit: 50,
-          ...(pageParam ? { before_sequence: pageParam } : {}),
-          ...(threadId ? { thread_message_id: threadId } : {}),
-          ...(pinnedOnly ? { pinned_only: "true" } : {}),
+    queryFn: async ({ signal, pageParam }) => {
+      const rows = await request<MessageView[]>(
+        "GET",
+        `/api/v1/communication/conversations/${id}/messages`,
+        {
+          signal,
+          query: {
+            limit: messagePageSize,
+            ...(pageParam ? { before_sequence: pageParam } : {}),
+            ...(threadId ? { thread_message_id: threadId } : {}),
+            ...(pinnedOnly ? { pinned_only: "true" } : {}),
+          },
         },
-      }),
+      );
+      if (
+        rows.some(
+          (row) =>
+            row.conversation_id !== id || (threadId && (row.thread_root_id || row.id) !== threadId),
+        )
+      )
+        throw new Error(t(threadId ? "workspace.wrongThread" : "workspace.wrongContext"));
+      return rows;
+    },
     getNextPageParam: (last) =>
-      last.length >= 50 ? Math.min(...last.map((m) => m.sequence)) : undefined,
+      last.length >= messagePageSize ? Math.min(...last.map((m) => m.sequence)) : undefined,
     refetchInterval: live ? false : 15_000,
   });
 }

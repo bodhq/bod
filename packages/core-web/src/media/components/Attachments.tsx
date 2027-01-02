@@ -4,6 +4,7 @@ import { Paperclip } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { usePermissions } from "../../auth/hooks/usePermissions";
+import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
@@ -17,7 +18,13 @@ import { useAttachmentList, useAttachments } from "../hooks/useAttachments";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { AttachmentPicker } from "./AttachmentQueue";
 
-export function Attachments({
+export function Attachments(props: Parameters<typeof AttachmentSession>[0]) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  const key = JSON.stringify([session, props.sourceType, props.sourceId, !!props.editable]);
+  return <AttachmentSession key={key} {...props} />;
+}
+
+function AttachmentSession({
   sourceType,
   sourceId,
   sourceLabel,

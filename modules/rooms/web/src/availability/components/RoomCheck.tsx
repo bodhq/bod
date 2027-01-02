@@ -20,7 +20,20 @@ function roomScope(period: Period, code: string) {
   return interval && { ...interval, q: code, available_only: false };
 }
 
-export function RoomCheck({ room, initialPeriod }: { room: Row; initialPeriod?: Period }) {
+type Props = { room: Row; initialPeriod?: Period };
+
+export function RoomCheck({ room, initialPeriod }: Props) {
+  const key = JSON.stringify([
+    room.id,
+    room.code,
+    room.is_active,
+    initialPeriod?.starts,
+    initialPeriod?.ends,
+  ]);
+  return <RoomCheckForm key={key} room={room} initialPeriod={initialPeriod} />;
+}
+
+function RoomCheckForm({ room, initialPeriod }: Props) {
   const { t } = useTranslation("rooms");
   const Booking = useRoomBooking();
   const [period, setPeriod] = useState(() => initialPeriod ?? currentPeriod());
@@ -34,7 +47,8 @@ export function RoomCheck({ room, initialPeriod }: { room: Row; initialPeriod?: 
   });
   const [error, setError] = useState<unknown>(null);
   const results = useRoomAvailability(scope, true);
-  const match = results.data?.find((item) => item.id === room.id);
+  const matches = results.data?.filter((item) => item.id === room.id);
+  const match = matches?.length === 1 ? matches[0] : undefined;
   if (room.is_active === false)
     return (
       <Panel>

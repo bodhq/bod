@@ -1,3 +1,4 @@
+import { zPasswordChange } from "@bod/api-client/zod.gen";
 import { History, KeyRound, Laptop, ShieldCheck } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -42,6 +43,11 @@ function SignOut({ disabled }: { disabled: boolean }) {
 export default function SecurityView() {
   const { t } = useTranslation();
   const user = useAuthUser();
+  const { current_password: current, new_password: next } = zPasswordChange.shape;
+  const passwordHint =
+    next.minLength === null
+      ? undefined
+      : t("security.passwordDescription", { min: next.minLength });
   const firstPassword = !!user?.must_change_password;
   const { status, canRead, canManage, canEnroll, required } = useMfaStatus(firstPassword);
   const { active, items } = useSettingsNavigation([
@@ -87,7 +93,8 @@ export default function SecurityView() {
         className="ui-field-wide"
         type="password"
         autoComplete="current-password"
-        maxLength={128}
+        minLength={current.minLength ?? undefined}
+        maxLength={current.maxLength ?? undefined}
         aria-describedby={passwordError ? errorId : undefined}
         error={passwordErrorFields.includes("current")}
         value={currentPassword}
@@ -98,15 +105,15 @@ export default function SecurityView() {
       <Input
         label={t("security.newPassword")}
         name="new_password"
-        description={firstPassword ? t("security.passwordDescription") : undefined}
+        description={firstPassword ? passwordHint : undefined}
         type="password"
         autoComplete="new-password"
         aria-describedby={passwordError ? errorId : undefined}
         error={passwordErrorFields.includes("new")}
         value={newPassword}
         onChange={(event) => setNewPassword(event.target.value)}
-        minLength={12}
-        maxLength={128}
+        minLength={next.minLength ?? undefined}
+        maxLength={next.maxLength ?? undefined}
         required
         disabled={changePassword.isPending}
       />
@@ -122,8 +129,8 @@ export default function SecurityView() {
         }
         value={confirmPassword}
         onChange={(event) => setConfirmPassword(event.target.value)}
-        minLength={12}
-        maxLength={128}
+        minLength={next.minLength ?? undefined}
+        maxLength={next.maxLength ?? undefined}
         required
         disabled={changePassword.isPending}
       />
@@ -193,7 +200,7 @@ export default function SecurityView() {
         <Section
           icon={<KeyRound aria-hidden="true" />}
           title={t("security.changePassword")}
-          description={t("security.passwordDescription")}
+          description={passwordHint}
         >
           <form
             className="ui-stack"

@@ -4,6 +4,7 @@ import {
   previewApiV1CommunicationTargetTargetIdMembersPreviewPost,
   previewRulesApiV1CommunicationTeamsTeamIdChannelsChannelIdPermissionsPreviewPost,
 } from "@bod/api-client/sdk.gen";
+import { zConfirmBatch, zPermissionConfirmation } from "@bod/api-client/zod.gen";
 import { apiClient, apiData } from "@bod/core";
 
 export type AccessChange =
@@ -30,12 +31,16 @@ export async function previewAccess(
         body: selection,
       }),
     );
+    // každé vybrané pravidlo musí být zahrnuto v potvrzovaném náhledu
+    const complete =
+      plan.count === change.rules.length &&
+      zPermissionConfirmation.shape.expected_revision.safeParse(plan.preview_revision).success;
     return {
       path: `/api/v1/communication/teams/${change.teamId}/channels/${change.id}/permissions/confirm`,
       body: { selection, expected_revision: plan.preview_revision },
       count: plan.count,
-      ready: plan.confirmation_available,
-      blocker: plan.blocker,
+      ready: complete && plan.confirmation_available && !plan.blocker,
+      blocker: plan.blocker ?? (complete ? null : "invalid_preview"),
     };
   }
   const selection: Selection = {
@@ -51,11 +56,21 @@ export async function previewAccess(
       body: selection,
     }),
   );
+  // server může vynechat už provedené změny, nesmí přidat jiného člena
+  const adding = change.operation === "add";
+  const changed = adding ? plan.added : plan.removed;
+  const opposite = adding ? plan.removed : plan.added;
+  const selected = new Set(change.users);
+  const matches =
+    zConfirmBatch.shape.expected_revision.safeParse(plan.preview_revision).success &&
+    !opposite.length &&
+    new Set(changed).size === changed.length &&
+    changed.every((id) => selected.has(id));
   return {
     path: `/api/v1/communication/${change.target}/${change.id}/members/confirm`,
     body: { selection, expected_revision: plan.preview_revision },
-    count: plan.added.length + plan.removed.length,
-    ready: plan.confirmation_available,
-    blocker: plan.blockers[0],
+    count: matches ? changed.length : 0,
+    ready: matches && plan.confirmation_available && !plan.blockers.length,
+    blocker: plan.blockers[0] ?? (matches ? null : "invalid_preview"),
   };
 }

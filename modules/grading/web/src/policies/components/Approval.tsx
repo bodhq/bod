@@ -1,5 +1,6 @@
 import type { ApprovedPolicyRead, PolicyApprovalPreview } from "@bod/api-client";
 
+import { zApprovePolicy, zClassificationIntent } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Checkbox,
@@ -26,6 +27,8 @@ import { ReviewIssues } from "../../classification/components/Review";
 import { policyFields, policyQueries, usePolicyActions } from "../api";
 
 // pro podminky pravidel hodnoceni, vysledek zobraz pres PolicyResult.
+const classificationScale = zApprovePolicy.shape.classification_values.unwrap().toJSONSchema();
+
 export function PolicyTerms({ policy }: { policy: Pick<ApprovedPolicyRead, "snapshot"> }) {
   const { t } = useTranslation("grading");
   const fields = policyFields(policy);
@@ -115,9 +118,8 @@ function ApprovalForm({
     .map((item) => item.trim())
     .filter(Boolean);
   const valid =
-    scale.length > 0 &&
-    scale.length <= 20 &&
-    scale.every((item) => item.length <= 100) &&
+    zApprovePolicy.shape.classification_values.safeParse(scale).success &&
+    scale.every((item) => zClassificationIntent.shape.value.safeParse(item).success) &&
     new Set(scale).size === scale.length;
   const summary = (
     <>
@@ -158,7 +160,15 @@ function ApprovalForm({
         value={values.scale}
         onChange={(event) => set({ ...values, scale: event.target.value })}
       />
-      {!valid && <p role="alert">{t("invalidScale")}</p>}
+      {!valid && (
+        <p role="alert">
+          {t("invalidScale", {
+            min: classificationScale.minItems ?? 0,
+            max: classificationScale.maxItems ?? "∞",
+            length: zClassificationIntent.shape.value.maxLength ?? "∞",
+          })}
+        </p>
+      )}
       <Checkbox
         label={t("allowExceptions")}
         checked={values.allow}
@@ -168,7 +178,7 @@ function ApprovalForm({
       {mustAllow && <p>{t("exceptionRequired")}</p>}
       <Textarea
         required
-        maxLength={10000}
+        maxLength={zApprovePolicy.shape.reason.maxLength ?? undefined}
         label={t("approvalReason")}
         value={values.reason}
         onChange={(event) => set({ ...values, reason: event.target.value })}

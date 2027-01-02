@@ -1,6 +1,7 @@
 import { KeyRound, ScrollText, Users } from "lucide-react";
 
 import { useSettingsNavigation } from "../../account/hooks/useSettingsNavigation";
+import { useAuthStore } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
@@ -11,6 +12,11 @@ import { RolesPanel } from "../components/RolesPanel";
 import { useAccessManagement } from "../hooks/useAccessManagement";
 
 export default function AccessView() {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <AccessWorkspace key={session} />;
+}
+
+function AccessWorkspace() {
   const { t } = useTranslation();
   const model = useAccessManagement();
   useUnsavedChanges(model.roleDirty);

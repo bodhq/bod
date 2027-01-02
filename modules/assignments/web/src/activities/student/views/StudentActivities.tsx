@@ -38,7 +38,7 @@ export function StudentActivities() {
       {selected && (
         <AssignmentDialog title={row?.title || t("activity.quizzes")} onClose={() => select("")}>
           {row ? (
-            <StudentActivity key={row.id} activity={row} />
+            <StudentActivity activity={row} />
           ) : (
             <EmptyState title={t("activity.unavailable")} />
           )}

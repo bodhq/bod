@@ -35,6 +35,7 @@ import {
   useState,
 } from "react";
 
+import { sendLimits } from "../limits";
 import { asContent, changeText, insertText, resolveMentions } from "../mentions";
 import { groupAudience } from "../queries";
 import { emptyDraft, useChatDraft, useChatSession } from "./ChatSession";
@@ -132,8 +133,8 @@ export function Composer({
   const acceptFiles = (incoming: File[]) => {
     if (!canUpload || !enabled) return;
     const selection = chooseFiles(files, incoming);
-    if (selection.files.length + records.length > 20) {
-      setError(t("shared.limit"));
+    if (selection.files.length + records.length > sendLimits.attachments) {
+      setError(t("shared.limit", { limit: sendLimits.attachments }));
       return;
     }
     if (selection.files.length > files.length) update({ ...draft, files: selection.files });
@@ -187,7 +188,7 @@ export function Composer({
     if (!field) return;
     const begin = recipient ? start : field.selectionStart;
     const end = recipient ? caret : field.selectionEnd;
-    if (body.length + text.length - (end - begin) > 20000) return;
+    if (body.length + text.length - (end - begin) > sendLimits.body) return;
     const next = insertText(
       draft,
       begin,
@@ -204,7 +205,8 @@ export function Composer({
     if (!field) return;
     const before = body.slice(0, field.selectionStart);
     const marker = !before || /\s$/u.test(before) ? "@" : " @";
-    if (body.length + marker.length - (field.selectionEnd - field.selectionStart) > 20000) return;
+    if (body.length + marker.length - (field.selectionEnd - field.selectionStart) > sendLimits.body)
+      return;
     insert(marker);
     setSelected(0);
     setCaret(before.length + marker.length);
@@ -221,12 +223,12 @@ export function Composer({
     (!!body.trim() || !!files.length || !!records.length);
   function send() {
     if (!allowed) return;
-    if (files.length + records.length > 20) {
-      setError(t("shared.limit"));
+    if (files.length + records.length > sendLimits.attachments) {
+      setError(t("shared.limit", { limit: sendLimits.attachments }));
       return;
     }
     const resolved = resolveMentions(draft, people);
-    if (asContent(resolved).content.length > 100) {
+    if (asContent(resolved).content.length > sendLimits.content) {
       setError(t("chat.mentionLimit"));
       return;
     }
@@ -316,7 +318,7 @@ export function Composer({
             insert={(group, name) => {
               const label = `@${name}`;
               const start = body.length + (body && !/\s$/u.test(body) ? 1 : 0);
-              if (start + label.length + 1 > 20000) return;
+              if (start + label.length + 1 > sendLimits.body) return;
               update({
                 ...draft,
                 body: `${body.padEnd(start)}${label} `,
@@ -396,8 +398,8 @@ export function Composer({
                 )
               )
                 return;
-              if (records.length + files.length >= 20) {
-                setError(t("shared.limit"));
+              if (records.length + files.length >= sendLimits.attachments) {
+                setError(t("shared.limit", { limit: sendLimits.attachments }));
                 return;
               }
               update({ ...draft, records: [...records, record] });
@@ -469,7 +471,7 @@ export function Composer({
               aria-controls={suggestions.length ? listId : undefined}
               aria-autocomplete="list"
               value={body}
-              maxLength={20000}
+              maxLength={sendLimits.body}
               onPaste={(event) => {
                 if (canUpload && event.clipboardData.files.length) {
                   event.preventDefault();
@@ -576,9 +578,9 @@ export function Composer({
               />
             )}
           </Popover>
-          {body.length >= 19000 && (
+          {body.length >= sendLimits.body * 0.95 && (
             <span className="communication-limit" role="status">
-              {t("characterBudget", { count: 20000 - body.length })}
+              {t("characterBudget", { count: sendLimits.body - body.length })}
             </span>
           )}
           <Button

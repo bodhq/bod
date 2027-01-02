@@ -27,9 +27,11 @@ import {
   type Metric,
   moveWidget,
   period,
+  periods,
   sources,
   type Widget,
   widgetTitleKey,
+  widgetTitleValues,
 } from "./catalog";
 
 const formats = {
@@ -81,7 +83,7 @@ export function WidgetSettings({ model }: { model: OverviewModel }) {
             <option key={id} value={id}>
               {[
                 model.links.find((item) => item.id === sources[id])?.title,
-                t(widgetTitleKey(id, model.parent), { days: period(id) ?? 7 }),
+                t(widgetTitleKey(id, model.parent), widgetTitleValues(id)),
               ].join(" · ")}
             </option>
           ))}
@@ -90,7 +92,7 @@ export function WidgetSettings({ model }: { model: OverviewModel }) {
       {widgets.map(({ id, wide, display, days }, index) => {
         const patch = (change: Partial<Widget>) =>
           save(widgets.map((item) => (item.id === id ? { ...item, ...change } : item)));
-        const title = t(widgetTitleKey(id, model.parent), { days: days ?? period(id) ?? 7 });
+        const title = t(widgetTitleKey(id, model.parent), widgetTitleValues(id, days));
         return (
           <details
             key={id}
@@ -138,13 +140,13 @@ export function WidgetSettings({ model }: { model: OverviewModel }) {
                   label={t("widget.period")}
                   optionContext={title}
                   value={String(days ?? period(id))}
-                  options={([7, 14, 30] as const).map((days) => ({
+                  options={periods.map((days) => ({
                     value: String(days),
                     label: t("widget.days", { days }),
                     content: String(days),
                   }))}
                   onChange={(value) =>
-                    patch({ days: value === "30" ? 30 : value === "14" ? 14 : 7 })
+                    patch({ days: periods.find((days) => String(days) === value) })
                   }
                 />
               )}

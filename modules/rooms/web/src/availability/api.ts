@@ -7,7 +7,15 @@ import {
   roomAvailabilityApiV1RoomsAvailabilityGet,
   roomImpactPreviewApiV1RoomsRoomIdImpactPreviewPost,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, collectPages, usePagedRows, workspaceKey } from "@bod/core";
+import { zRoomAvailabilityApiV1RoomsAvailabilityGetQuery as roomAvailabilityQuery } from "@bod/api-client/zod.gen";
+import {
+  apiClient,
+  apiData,
+  collectPages,
+  maxPageSize,
+  usePagedRows,
+  workspaceKey,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 export type RoomSearch = RoomAvailabilityApiV1RoomsAvailabilityGetData["query"];
 
@@ -26,7 +34,9 @@ export const useRoomAvailability = (query: RoomSearch | null, allPages = false) 
               query: { ...query, offset: start, limit },
             }),
           );
-        return allPages ? collectPages(load, signal, { pageSize: 100 }) : load(offset, 20);
+        return allPages
+          ? collectPages(load, signal, { pageSize: maxPageSize(roomAvailabilityQuery) })
+          : load(offset, 20);
       },
     }),
     allPages ? Infinity : 20,

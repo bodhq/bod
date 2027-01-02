@@ -45,7 +45,7 @@ export function CommonTeachingBlocks({
   useUnsavedChanges(m.dirty);
   if (m.loading) return <LoadingState layout="list">{t("planner.loading")}</LoadingState>;
   if (m.error) return <ErrorState error={m.error} onRetry={m.retry} />;
-  if (!m.week || (m.plan.assignments.length < 2 && !m.blocks.length))
+  if (!m.week || (m.plan.assignments.length < m.memberMinimum && !m.blocks.length))
     return (
       <Panel stack>
         <PanelHeader
@@ -55,7 +55,11 @@ export function CommonTeachingBlocks({
         />
         <EmptyState
           title={t(!m.week ? "planner.beforeTeaching" : "planner.beforeBlocks")}
-          description={t(!m.week ? "planner.beforeTeachingHint" : "planner.twoLoads")}
+          description={
+            !m.week
+              ? t("planner.beforeTeachingHint")
+              : t("blocks.minimum", { count: m.memberMinimum })
+          }
           action={
             <Button onClick={() => onPrepare(!m.week ? "cycle" : "teaching")}>
               {t(!m.week ? "planner.openCycle" : "planner.step.teaching")}
@@ -76,7 +80,7 @@ export function CommonTeachingBlocks({
           align="end"
           actions={
             !readOnly &&
-            m.plan.assignments.length >= 2 && (
+            m.plan.assignments.length >= m.memberMinimum && (
               <CreateButton
                 isLoading={m.open.isPending}
                 onClick={() => {
@@ -182,7 +186,7 @@ export function CommonTeachingBlocks({
         <Dialog
           open
           title={t(m.open.variables ? "blocks.edit" : "planner.newBlock")}
-          description={t("blocks.hint", { code: String(m.week.code) })}
+          description={t("blocks.hint", { code: String(m.week.code), count: m.memberMinimum })}
           onClose={close}
           busy={m.save.isPending}
         >
@@ -191,7 +195,7 @@ export function CommonTeachingBlocks({
               required
               label={t("blocks.name")}
               value={m.editor.name}
-              maxLength={100}
+              maxLength={m.nameLimit}
               onChange={(event) =>
                 m.setEditor((draft) => draft && { ...draft, name: event.target.value })
               }
@@ -221,17 +225,17 @@ export function CommonTeachingBlocks({
                 ]}
               />
             </PanelToolbar>
-            {(m.editor.members.length === 1 ||
+            {((m.editor.members.length > 0 && m.editor.members.length < m.memberMinimum) ||
               m.editor.members.length >= m.memberLimit ||
-              (m.editor.members.length >= 2 && !m.editor.name.trim())) && (
+              (m.editor.members.length >= m.memberMinimum && !m.editor.name.trim())) && (
               <SupportingText
                 role="status"
                 tone={m.editor.members.length >= m.memberLimit ? "warning" : undefined}
               >
                 {m.editor.members.length >= m.memberLimit
                   ? t("blocks.limit", { count: m.memberLimit })
-                  : m.editor.members.length === 1
-                    ? t("blocks.oneMore")
+                  : m.editor.members.length < m.memberMinimum
+                    ? t("blocks.minimum", { count: m.memberMinimum })
                     : t("blocks.needName")}
               </SupportingText>
             )}

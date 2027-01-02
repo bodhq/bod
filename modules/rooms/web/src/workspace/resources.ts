@@ -4,6 +4,8 @@ import * as schemas from "@bod/api-client/zod.gen";
 import { defineResource, field, i18n as moduleI18n } from "@bod/core";
 import { ArrowRightLeft, CalendarOff, DoorOpen, Layers, MapPin, Route, Tags } from "lucide-react";
 
+import { roomLimits } from "./limits";
+
 export const resources: ResourceDefinition[] = [
   defineResource({
     id: "buildings",
@@ -25,15 +27,15 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("address", { namespace: "rooms", key: "copy.address" }, "string", {
         nullable: true,
-        maxLength: 1000,
+        maxLength: roomLimits.buildingAddress,
       }),
       field("code", { namespace: "rooms", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: roomLimits.buildingCode,
       }),
       field("name", { namespace: "rooms", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: roomLimits.buildingName,
       }),
     ],
     readFields: ["address", "code", "id", "name"],
@@ -69,7 +71,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "rooms", key: "copy.name" }, "string", {
         nullable: true,
-        maxLength: 100,
+        maxLength: roomLimits.floorName,
       }),
       field("number", { namespace: "rooms", key: "copy.floorNumber" }, "integer", {
         required: true,
@@ -134,19 +136,19 @@ export const resources: ResourceDefinition[] = [
       }),
       field("code", { namespace: "rooms", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: roomLimits.roomCode,
       }),
       field("is_active", { namespace: "rooms", key: "copy.active" }, "boolean", {
         defaultValue: true,
       }),
       field("name", { namespace: "rooms", key: "copy.name" }, "string", {
         nullable: true,
-        maxLength: 100,
+        maxLength: roomLimits.roomName,
       }),
       field("room_type_code", { namespace: "rooms", key: "copy.roomType" }, "string", {
         required: true,
         reference: "room_types",
-        maxLength: 50,
+        maxLength: roomLimits.roomType,
       }),
     ],
     readFields: [
@@ -185,11 +187,11 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("code", { namespace: "rooms", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 50,
+        maxLength: roomLimits.typeCode,
       }),
       field("name", { namespace: "rooms", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: roomLimits.typeName,
       }),
     ],
     readFields: ["code", "name"],
@@ -250,7 +252,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "rooms", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: roomLimits.modelName,
       }),
     ],
     readFields: [

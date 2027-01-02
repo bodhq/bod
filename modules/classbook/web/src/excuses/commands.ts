@@ -2,19 +2,19 @@ import type { AbsenceExcuseItemsRead, AbsenceExcuseRequestsRead, Decision } from
 
 import { useTranslation } from "@bod/core";
 
-import { lessonLimit } from "../attendance/lesson-selection";
+import { lessonLimits } from "../attendance/lesson-selection";
 import { useClassbookCommand } from "../workspace/hooks/useClassbookCommand";
 
 export function useExcuseActions() {
   const send = useClassbookCommand();
   const { t } = useTranslation("classbook");
-  const validate = (ids: string[]) => {
+  const validate = (ids: string[], lessonLimit: number) => {
     if (!ids.length || ids.length > lessonLimit || new Set(ids).size !== ids.length)
-      throw new Error(t("copy.selectBetween1And100Absences"));
+      throw new Error(t("copy.selectAbsences", { limit: lessonLimit }));
   };
   return {
     submit: (student: string, reason: string, ids: string[]) => {
-      validate(ids);
+      validate(ids, lessonLimits.request);
       if (!reason.trim()) throw new Error(t("copy.enterAReasonForExcusingTheAbsence"));
       return send({
         path: "/api/v1/classbook/excuse-requests",
@@ -26,7 +26,7 @@ export function useExcuseActions() {
       }) as Promise<AbsenceExcuseRequestsRead>;
     },
     decide: (id: string, ids: string[], decision: Decision["decision"], note: string) => {
-      validate(ids);
+      validate(ids, lessonLimits.review);
       return send({
         path: `/api/v1/classbook/excuse-requests/${id}/decide`,
         body: {

@@ -18,10 +18,12 @@ import {
   readRolesApiV1SchoolPeoplePersonIdRolesGet,
   searchPeopleApiV1SchoolPeopleGet,
 } from "@bod/api-client/sdk.gen";
+import { zSearchPeopleApiV1SchoolPeopleGetQuery as searchPeopleQuery } from "@bod/api-client/zod.gen";
 import {
   apiClient,
   apiData,
   collectPages,
+  maxPageSize,
   recentListOptions,
   useDomainCommand,
   workspaceKey,
@@ -62,7 +64,7 @@ export const peopleQueries = {
           async (offset, limit) =>
             (await listDirectory({ ...filters, offset, limit }, signal)).items,
           signal,
-          { pageSize: 100 },
+          { pageSize: maxPageSize(searchPeopleQuery) },
         ),
     }),
   context: (id: string) =>

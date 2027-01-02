@@ -1,5 +1,6 @@
 import type { SubmissionRead } from "@bod/api-client";
 
+import { zFeedback } from "@bod/api-client/zod.gen";
 import {
   AsyncList,
   Badge,
@@ -57,7 +58,7 @@ export function SubmissionDetail({
   const { t } = useTranslation("assignments");
   const user = useAuthUser();
   const [showHistory, setShowHistory] = useState(false);
-  const history = useSubmissionHistory(submission.id, showHistory);
+  const history = useSubmissionHistory(submission.id, submission.student_id, showHistory);
   const navigate = useFormNavigation();
   const [editing, edit] = useState(
     editable &&
@@ -114,10 +115,16 @@ export function SubmissionDetail({
           onEditingChange={setGrading}
         />
         <Stack>
-          {editing ? (
+          {editable && editing ? (
             <Panel stack>
               <PanelHeader title={t("board.feedbackFor", { number: submission.attempt })} />
               <FeedbackForm
+                key={JSON.stringify([
+                  submission.id,
+                  submission.student_id,
+                  submission.attempt,
+                  returnable,
+                ])}
                 submission={submission}
                 returnable={returnable}
                 onClose={() => edit(false)}
@@ -231,7 +238,7 @@ function FeedbackForm({
         onClose();
       }}
       onClose={onClose}
-      disabled={!feedback.trim()}
+      disabled={!feedback.trim() || !zFeedback.shape.feedback.safeParse(feedback).success}
       onSubmit={() =>
         (returning ? actions.returnWork : actions.feedback)(submission.id, {
           feedback,
@@ -259,7 +266,7 @@ function FeedbackForm({
         value={feedback}
         onChange={(event) => setFeedback(event.target.value)}
         required
-        maxLength={20000}
+        maxLength={zFeedback.shape.feedback.maxLength ?? undefined}
       />
     </CommandForm>
   );

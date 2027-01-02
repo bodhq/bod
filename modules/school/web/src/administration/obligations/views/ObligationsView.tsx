@@ -1,5 +1,6 @@
 import type { ObligationRead } from "@bod/api-client";
 
+import { zObligationCreate, zObligationUpdate } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Badge,
@@ -33,7 +34,7 @@ import { type ReactNode, useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 
-const statuses = ["planned", "in_progress", "submitted", "accepted", "external"] as const;
+const statuses = zObligationUpdate.shape.status.options;
 
 export function ObligationsView({
   institution,
@@ -165,6 +166,7 @@ function ObligationForm({
   const user = useAuthUser();
   const accounts = useRecordOptions("users");
   const actions = useSchoolAdministrationActions();
+  const fields = record ? zObligationUpdate.shape : zObligationCreate.shape;
   const [values, set] = useState({
     code: record?.code ?? "",
     title: record?.title ?? "",
@@ -219,14 +221,14 @@ function ObligationForm({
       <FormGrid>
         <Input
           required
-          maxLength={250}
+          maxLength={fields.title.maxLength ?? undefined}
           label={t("admin.name")}
           value={values.title}
           onChange={(e) => set({ ...values, title: e.target.value })}
         />
         <Input
           required
-          maxLength={100}
+          maxLength={fields.code.maxLength ?? undefined}
           label={t("admin.code")}
           value={values.code}
           onChange={(e) => set({ ...values, code: e.target.value })}
@@ -234,7 +236,7 @@ function ObligationForm({
       </FormGrid>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={fields.source_reference.maxLength ?? undefined}
         label={t("admin.source")}
         value={values.source}
         onChange={(e) => set({ ...values, source: e.target.value })}
@@ -291,14 +293,16 @@ function ObligationForm({
           </Select>
           <Textarea
             required={proofRequired}
-            maxLength={1000}
+            maxLength={
+              zObligationUpdate.shape.evidence_reference.unwrap().unwrap().maxLength ?? undefined
+            }
             label={t("admin.evidence")}
             value={values.evidence}
             onChange={(e) => set({ ...values, evidence: e.target.value })}
           />
           <Textarea
             required
-            maxLength={1000}
+            maxLength={zObligationUpdate.shape.reason.maxLength ?? undefined}
             label={t("admin.reason")}
             value={values.reason}
             onChange={(e) => set({ ...values, reason: e.target.value })}

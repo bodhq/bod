@@ -39,7 +39,7 @@ export const cs = {
   "author.prompt": "Znění otázky",
   "author.correct": "Správná odpověď",
   "author.questionHint":
-    "Každá otázka potřebuje text a 2 až 20 různých možností. V kvízu označte správnou odpověď kroužkem vlevo.",
+    "Každá otázka potřebuje text a {{min}} až {{max}} různých možností. V kvízu označte správnou odpověď kroužkem vlevo.",
   "author.version": "Verze {{number}}",
   "author.versionLabel": "Verze",
   "author.context": "Vazby na výuku a komunikaci",
@@ -74,6 +74,10 @@ export const cs = {
   "author.gradeValue": "Známka",
   "author.chooseGrade": "Vyberte známku",
   "author.weight": "Váha známky",
+  "author.invalidWeight":
+    "Zadejte kladnou váhu s nejvýše {{whole}} číslicemi před čárkou a {{fraction}} za ní.",
+  "author.invalidScale":
+    "Zadejte {{min}} až {{max}} různých hodnot, každou nejvýše o {{length}} znacích.",
   "author.proposalHint":
     "Body se nepřevádějí na známku automaticky. Ověřte škálu a váhu podle pravidel předmětu. Uložení návrhu ještě nevytvoří známku.",
   "author.saveProposal": "Uložit návrh známky",
@@ -124,7 +128,7 @@ export const en = {
   "author.prompt": "Question text",
   "author.correct": "Correct answer",
   "author.questionHint":
-    "Each question needs text and 2 to 20 distinct options. For a quiz, select the circle next to the correct answer.",
+    "Each question needs text and {{min}} to {{max}} distinct options. For a quiz, select the circle next to the correct answer.",
   "author.version": "Version {{number}}",
   "author.versionLabel": "Version",
   "author.context": "Teaching and communication connections",
@@ -159,6 +163,10 @@ export const en = {
   "author.gradeValue": "Grade",
   "author.chooseGrade": "Choose a grade",
   "author.weight": "Grade weight",
+  "author.invalidWeight":
+    "Enter a positive weight with up to {{whole}} whole digits and {{fraction}} decimal places.",
+  "author.invalidScale":
+    "Enter {{min}} to {{max}} distinct values of up to {{length}} characters each.",
   "author.proposalHint":
     "Points are not converted to a grade automatically. Check the scale and weight against subject rules. Saving a proposal does not create a grade yet.",
   "author.saveProposal": "Save grade proposal",

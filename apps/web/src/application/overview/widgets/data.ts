@@ -11,9 +11,20 @@ import {
   reservationsApiV1ReservationsGet,
   scheduleApiV1TimetableScheduleGet,
 } from "@bod/api-client/sdk.gen";
-import { addDays, apiClient, apiData, dateLabel, schoolDay, schoolInstant } from "@bod/core";
+import {
+  addDays,
+  apiClient,
+  apiData,
+  dateLabel,
+  PAGE_SIZE,
+  schoolDay,
+  schoolInstant,
+} from "@bod/core";
 
-import { type Metric, sources } from "./catalog";
+import { largeRoomSeats, type Metric, sources, widgetDays } from "./catalog";
+
+// At most four background requests per feed, shared across widgets.
+export const sampleLimit = 4 * PAGE_SIZE;
 
 export type Entry = {
   key: string;
@@ -24,15 +35,18 @@ export type Entry = {
   value?: string;
   quantity?: number;
 };
+
 type Data = Partial<Record<Metric, Entry[]>>;
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
+
 const dated = (key: string, title: string, instant: string, detail?: string | null): Entry => ({
   key,
   title,
   group: dateLabel(schoolDay(instant)),
   detail: join(dateLabel(instant, true), detail),
 });
+
 export function feedFor(id: Metric) {
   if (id === "marks" || id === "unpublished") return id;
   if (id === "absent" || id === "late") return "attendance";
@@ -46,15 +60,16 @@ export async function widgetData(
   person: string,
   teacher: boolean,
   signal: AbortSignal,
-  days = 7,
+  days: number = widgetDays(id),
 ) {
   let partial = false;
   async function pages<T>(get: (query: { limit: number; offset: number }) => Promise<T[]>) {
     const rows: T[] = [];
-    for (let offset = 0; offset < 200; offset += 50) {
-      const page = await get({ limit: 50, offset });
+    for (let offset = 0; offset < sampleLimit; offset += PAGE_SIZE) {
+      signal.throwIfAborted();
+      const page = await get({ limit: PAGE_SIZE, offset });
       rows.push(...page);
-      if (page.length < 50) return rows;
+      if (page.length < PAGE_SIZE) return rows;
     }
     partial = true;
     return rows;
@@ -274,7 +289,7 @@ export async function widgetData(
       });
       data.rooms = rooms.map(entry);
       data.seats = rooms.map((room) => ({ ...entry(room), quantity: room.capacity }));
-      data.large = rooms.filter((r) => r.capacity >= 30).map(entry);
+      data.large = rooms.filter((r) => r.capacity >= largeRoomSeats).map(entry);
       break;
     }
   }

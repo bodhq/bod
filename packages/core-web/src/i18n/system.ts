@@ -37,8 +37,8 @@ export const cs = {
   "system.auditPreviewHint":
     "Datum je orientační. Před vyřazením prověřte kopie profilů včetně smazaných účtů, chráněnou historii a zálohy.",
   "system.fixedDays": "Pevná lhůta ve dnech",
-  "system.invalidDays": "Zadejte celé číslo od 1 do 36 500 nebo pole nechte prázdné.",
-  "system.recipientLimit": "Zadejte 1 až 100 příjemců, každého na samostatný řádek.",
+  "system.invalidDays": "Zadejte celé číslo od {{min}} do {{max}} nebo pole nechte prázdné.",
+  "system.recipientLimit": "Zadejte {{min}} až {{max}} příjemců, každého na samostatný řádek.",
   "system.policyReload":
     "Aktuální pravidlo nelze ověřit. Návrh zůstává ve formuláři. Načtěte pravidlo znovu.",
   "system.policyChanged":
@@ -128,8 +128,8 @@ export const en = {
   "system.auditPreviewHint":
     "The cutoff is an estimate. Review profile copies including deleted accounts, protected history and backups before removal.",
   "system.fixedDays": "Fixed retention period in days",
-  "system.invalidDays": "Enter a whole number from 1 to 36,500 or leave this field empty.",
-  "system.recipientLimit": "Enter 1 to 100 recipients, one per line.",
+  "system.invalidDays": "Enter a whole number from {{min}} to {{max}} or leave this field empty.",
+  "system.recipientLimit": "Enter {{min}} to {{max}} recipients, one per line.",
   "system.policyReload":
     "The current policy could not be verified. Your draft is still here. Reload the policy.",
   "system.policyChanged":

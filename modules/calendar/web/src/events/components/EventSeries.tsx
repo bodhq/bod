@@ -1,5 +1,6 @@
 import type { EventRead, SeriesRead } from "@bod/api-client";
 
+import { zSeriesCancel, zSeriesChange, zSeriesCreate } from "@bod/api-client/zod.gen";
 import {
   AsyncList,
   addDays,
@@ -35,6 +36,12 @@ import { eventInterval, seriesQuery, useEventSeries } from "../api";
 import { useEventActions } from "../hooks/useEvents";
 
 export function EventSeries({ event, editable }: { event: EventRead; editable: boolean }) {
+  return (
+    <SeriesList key={`${event.id}:${editable}:${event.status}`} event={event} editable={editable} />
+  );
+}
+
+function SeriesList({ event, editable }: { event: EventRead; editable: boolean }) {
   const { t } = useTranslation("calendar");
   const list = useEventSeries(event.id);
   const [form, setForm] = useState<{ id: string; cancel: boolean } | "new" | null>(null);
@@ -78,12 +85,14 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
                 editable &&
                 item.data.status === "active" && (
                   <>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setForm({ id: item.data.id, cancel: false })}
-                    >
-                      {t("events.editSeries")}
-                    </Button>
+                    {event.status !== "cancelled" && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => setForm({ id: item.data.id, cancel: false })}
+                      >
+                        {t("events.editSeries")}
+                      </Button>
+                    )}
                     <Button
                       variant="secondary"
                       tone="danger"
@@ -131,6 +140,7 @@ function ExistingSeries({
   onClose: () => void;
 }) {
   const query = useQuery(seriesQuery(event.id, id));
+  const { t } = useTranslation("calendar");
   if (query.isPending || query.error)
     return (
       <Dialog showCancel open title={event.title} onClose={onClose}>
@@ -141,7 +151,21 @@ function ExistingSeries({
         )}
       </Dialog>
     );
-  return <SeriesForm event={event} series={query.data} cancel={cancel} onClose={onClose} />;
+  if (query.data.id !== id || query.data.event_id !== event.id || query.data.status !== "active")
+    return (
+      <Dialog showCancel open title={event.title} onClose={onClose}>
+        <ErrorState message={t("events.stale")} />
+      </Dialog>
+    );
+  return (
+    <SeriesForm
+      key={query.data.revision}
+      event={event}
+      series={query.data}
+      cancel={cancel}
+      onClose={onClose}
+    />
+  );
 }
 
 function SeriesForm({
@@ -165,8 +189,9 @@ function SeriesForm({
     reason: "",
   });
   const interval = eventInterval(values.from, values.to);
+  const count = (series ? zSeriesChange : zSeriesCreate).shape.repeat_count;
   const dates =
-    interval && Number.isInteger(values.count) && values.count > 0 && values.count <= 52
+    interval && count.safeParse(values.count).success
       ? Array.from({ length: values.count }, (_, index) =>
           addDays(values.from.slice(0, 10), index * 7),
         )
@@ -218,8 +243,8 @@ function SeriesForm({
           <Input
             required
             type="number"
-            min={1}
-            max={52}
+            min={count.minValue ?? undefined}
+            max={count.maxValue ?? undefined}
             label={t("events.repeatCount")}
             value={values.count}
             onChange={(e) => set({ ...values, count: Number(e.target.value) })}
@@ -250,7 +275,7 @@ function SeriesForm({
       {series && (
         <Textarea
           required
-          maxLength={1000}
+          maxLength={(cancel ? zSeriesCancel : zSeriesChange).shape.reason.maxLength ?? undefined}
           label={t("events.reason")}
           value={values.reason}
           onChange={(e) => set({ ...values, reason: e.target.value })}

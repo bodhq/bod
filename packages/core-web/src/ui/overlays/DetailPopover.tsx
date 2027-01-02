@@ -37,11 +37,21 @@ function observeDetailBar(bar: HTMLElement | null) {
     panel.style.setProperty("--detail-bar-height", `${height}px`);
     panel.toggleAttribute("data-scroll-all", height * 2 > panel.clientHeight);
   };
-  const observer = new ResizeObserver(measure);
+  // Přepnutí sticky lišty mění výšku sledovaného obsahu. Zápis oddělíme
+  // od doručení rozměrů a spojíme změny panelu i lišty v jednom snímku.
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      measure();
+    });
+  });
   observer.observe(bar, { box: "border-box" });
   observer.observe(panel);
   measure();
   return () => {
+    cancelAnimationFrame(frame);
     observer.disconnect();
     panel.style.removeProperty("--detail-bar-height");
     panel.removeAttribute("data-scroll-all");

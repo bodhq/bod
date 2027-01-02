@@ -1,5 +1,6 @@
 import type { Row } from "@bod/core";
 
+import { zCreateGroupFromFilter } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Checkbox,
@@ -18,7 +19,9 @@ import {
   Select,
   Stack,
   TaskPage,
+  useAuthStore,
   useDiscardChanges,
+  useRecordScope,
   useTranslation,
   useUnsavedChanges,
   ValueGroup,
@@ -28,7 +31,16 @@ import {
 import { gradeCategory } from "../grade-category";
 import { useFilteredGroup } from "../hooks/useFilteredGroup";
 
-export function FilteredGroupPage({
+const schema = zCreateGroupFromFilter.shape;
+const classLimit = schema.filters.shape.class_ids.unwrap().toJSONSchema().maxItems;
+
+export function FilteredGroupPage(props: Parameters<typeof GroupSelection>[0]) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  const scope = useRecordScope();
+  return <GroupSelection key={`${session}:${scope?.defaults.school_year_id}`} {...props} />;
+}
+
+function GroupSelection({
   open,
   initialClassId,
   classes,
@@ -76,7 +88,7 @@ export function FilteredGroupPage({
               <Input
                 label={t("manual.name")}
                 value={values.name}
-                maxLength={100}
+                maxLength={schema.group.shape.name.maxLength ?? undefined}
                 required
                 disabled={m.pending}
                 onChange={(event) => setValues({ ...values, name: event.target.value })}
@@ -98,7 +110,9 @@ export function FilteredGroupPage({
                 searchable
                 label={t(values.classIds.length ? "filtered.addClass" : "filtered.classes")}
                 value=""
-                disabled={m.pending || values.classIds.length >= 100}
+                disabled={
+                  m.pending || (classLimit !== undefined && values.classIds.length >= classLimit)
+                }
                 onValueChange={(id) => {
                   if (id && !values.classIds.includes(id))
                     setValues({ ...values, classIds: [...values.classIds, id] });
@@ -173,7 +187,7 @@ export function FilteredGroupPage({
                 type="search"
                 label={t("selection.search")}
                 value={values.search}
-                maxLength={100}
+                maxLength={schema.filters.shape.q.unwrap().unwrap().maxLength ?? undefined}
                 disabled={m.pending}
                 onChange={(event) => setValues({ ...values, search: event.target.value })}
               />

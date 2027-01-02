@@ -1,4 +1,4 @@
-import type { RolloverRequest } from "@bod/api-client/types.gen";
+import type { RolloverRequest, RolloverState } from "@bod/api-client/types.gen";
 import type { Row } from "@bod/core";
 
 import { z } from "zod";
@@ -9,8 +9,28 @@ const referenceSchema = z.object({
   planId: z.uuid(),
   commandId: z.uuid(),
   attempted: z.boolean(),
+  // References saved before revision tracking can still be opened.
+  revision: z.string().optional(),
 });
 export type RolloverReference = z.infer<typeof referenceSchema>;
+
+export function currentPreview(state: RolloverState, id: string, revision: string, now: number) {
+  return (
+    state.id === id &&
+    state.revision === revision &&
+    state.status === "preview" &&
+    !state.stale &&
+    Date.parse(state.expires_at) > now
+  );
+}
+
+export function canResumeAttempt(state: RolloverState, reference: RolloverReference) {
+  return (
+    currentPreview(state, reference.planId, reference.revision ?? state.revision, Date.now()) &&
+    state.can_confirm &&
+    !state.blocking_issues?.length
+  );
+}
 
 export function readRolloverReference(key: string): RolloverReference | null {
   try {

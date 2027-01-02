@@ -161,7 +161,8 @@
   max-inline-size: var(--message-measure);
 }
 
-.communication-message[data-chat="true"]:is([data-direct], [data-own="true"])[data-own="true"] .communication-message-content {
+.communication-message[data-chat="true"]:is([data-direct], [data-own="true"])[data-own="true"]
+  .communication-message-content {
   margin-inline-start: auto;
   justify-items: end;
 }
@@ -265,11 +266,14 @@
   flex-direction: row;
 }
 
-.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .communication-message-identity strong {
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"])
+  .communication-message-identity
+  strong {
   font-size: var(--bod-type-control);
 }
 
-.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .communication-message-content {
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"])
+  .communication-message-content {
   row-gap: var(--track-inset);
   max-inline-size: 100%;
 }
@@ -278,12 +282,14 @@
   max-inline-size: var(--message-measure);
 }
 
-.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .ui-message-bubble[data-joined-before] {
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"])
+  .ui-message-bubble[data-joined-before] {
   border-start-start-radius: var(--bubble-corner);
   border-start-end-radius: var(--chat-radius);
 }
 
-.communication-message[data-chat="true"]:not([data-direct], [data-own="true"]) .ui-message-bubble[data-joined-after] {
+.communication-message[data-chat="true"]:not([data-direct], [data-own="true"])
+  .ui-message-bubble[data-joined-after] {
   border-end-start-radius: var(--bubble-corner);
   border-end-end-radius: var(--chat-radius);
 }
@@ -306,12 +312,14 @@
   }
 }
 
-:is(.communication-message-content, .communication-pending) .ui-message-bubble[data-variant="bubble"] {
+:is(.communication-message-content, .communication-pending)
+  .ui-message-bubble[data-variant="bubble"] {
   padding: var(--related-gap) var(--content-gap);
   --chat-radius: var(--radius-track);
 }
 
-:is(.communication-message-content, .communication-pending) .ui-message-bubble[data-variant="bubble"][data-own="true"] {
+:is(.communication-message-content, .communication-pending)
+  .ui-message-bubble[data-variant="bubble"][data-own="true"] {
   background: color-mix(in oklab, var(--color-brand-base) 19%, var(--surface-elevated));
 }
 
@@ -319,7 +327,9 @@
   padding: var(--track-inset);
 }
 
-.communication-message-content .ui-message-bubble:has(.media-grid) .communication-message-text:not(:empty) {
+.communication-message-content
+  .ui-message-bubble:has(.media-grid)
+  .communication-message-text:not(:empty) {
   padding: var(--bod-space-2);
 }
 
@@ -351,10 +361,18 @@
 
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   :root:not([data-reduce-motion="true"]) .communication-message-tools {
-    transition: opacity var(--bod-motion-fast), translate var(--bod-motion-fast) var(--bod-easing-enter);
+    transition:
+      opacity var(--bod-motion-fast),
+      translate var(--bod-motion-fast) var(--bod-easing-enter);
   }
 
-  :root:not([data-reduce-motion="true"]) .communication-message:not(:hover, :focus-within, :has([aria-expanded="true"], [aria-busy="true"])) .communication-message-tools {
+  :root:not([data-reduce-motion="true"])
+    .communication-message:not(
+      :hover,
+      :focus-within,
+      :has([aria-expanded="true"], [aria-busy="true"])
+    )
+    .communication-message-tools {
     translate: 0 var(--bod-space-1);
   }
 }

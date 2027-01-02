@@ -33,7 +33,7 @@ export function ImpactHistory({
   const [selected, select] = useState<TeachingImpactDecision | null>(null);
   const [offset, setOffset] = useState(0);
   const rows = (query.data ?? []).filter(
-    (row) => (row.occurrence_id ?? null) === (occurrence ?? null),
+    (row) => row.event_id === event && (row.occurrence_id ?? null) === (occurrence ?? null),
   );
   const start = clampPageOffset(offset, rows.length, impactLimits.history);
   return (

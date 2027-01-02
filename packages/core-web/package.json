@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./grade-weight": "./src/records/grade-weight.ts",
     "./bootstrap": "./src/bootstrap.ts",
     "./preview-v1": "./src/preview/components/ModulePreview.tsx",
     "./styles.css": "./src/styles.css"

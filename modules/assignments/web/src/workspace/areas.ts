@@ -1,5 +1,6 @@
 import { i18n } from "@bod/core";
 import { ClipboardList, Radio, Sparkles } from "lucide-react";
+
 export function assignmentAreas(can: (permission: string) => boolean, student: boolean) {
   const canHost = can("activities.write") || can("activities.manage");
 

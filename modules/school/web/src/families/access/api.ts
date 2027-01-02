@@ -9,6 +9,7 @@ import {
 import {
   apiClient,
   apiData,
+  i18n,
   useAuthStore,
   useDomainCommand,
   useTranslation,
@@ -37,8 +38,8 @@ export const familyAccessQueries = {
   grants: (student: string, offset: number, reviewOnly = false) =>
     queryOptions({
       queryKey: [...workspaceKey, "family-grants", student, offset, reviewOnly],
-      queryFn: async ({ signal }) =>
-        apiData(
+      queryFn: async ({ signal }) => {
+        const rows = apiData(
           await listingApiV1SchoolParentAccessGrantsGet({
             client: apiClient,
             signal,
@@ -49,34 +50,45 @@ export const familyAccessQueries = {
               review_required: reviewOnly || undefined,
             },
           }),
-        ),
+        );
+        if (rows.some((row) => row.student_id !== student))
+          throw new Error(i18n.t("school:student.unavailable"));
+        return rows;
+      },
       gcTime: 0,
     }),
   context: (student: string, parent: string) =>
     queryOptions({
       queryKey: [...workspaceKey, "family-grant-context", student, parent],
-      queryFn: async ({ signal }) =>
-        apiData(
+      queryFn: async ({ signal }) => {
+        const data = apiData(
           await accessContextApiV1SchoolParentAccessGrantsContextParentIdStudentIdGet({
             client: apiClient,
             signal,
             path: { parent_id: parent, student_id: student },
           }),
-        ),
+        );
+        if (data.student_id !== student || data.parent_id !== parent)
+          throw new Error(i18n.t("school:student.unavailable"));
+        return data;
+      },
       enabled: !!parent,
       gcTime: 0,
     }),
   student: (student: string) =>
     queryOptions({
       queryKey: [...workspaceKey, "student-access", student],
-      queryFn: async ({ signal }) =>
-        apiData(
+      queryFn: async ({ signal }) => {
+        const data = apiData(
           await contextApiV1SchoolStudentAccessContextsStudentIdGet({
             client: apiClient,
             signal,
             path: { student_id: student },
           }),
-        ),
+        );
+        if (data.student_id !== student) throw new Error(i18n.t("school:student.unavailable"));
+        return data;
+      },
       gcTime: 0,
     }),
 };

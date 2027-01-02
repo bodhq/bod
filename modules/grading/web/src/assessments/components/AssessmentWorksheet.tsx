@@ -1,5 +1,6 @@
 import type { AssessmentRead, OutcomeRead } from "@bod/api-client";
 
+import { zBatchGradeEntry, zBatchOutcomeConfirm } from "@bod/api-client/zod.gen";
 import {
   Badge,
   Button,
@@ -317,7 +318,10 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                                 })}
                                 placeholder={t("feedbackHint")}
                                 value={entries[student.student_id]?.comment ?? ""}
-                                maxLength={10000}
+                                maxLength={
+                                  zBatchGradeEntry.shape.comment.unwrap().unwrap().maxLength ??
+                                  undefined
+                                }
                                 onChange={(event) =>
                                   update(student.student_id, { comment: event.target.value })
                                 }
@@ -357,7 +361,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                     label={t("reason")}
                     value={reason}
                     required
-                    maxLength={1000}
+                    maxLength={zBatchOutcomeConfirm.shape.reason.maxLength ?? undefined}
                     onChange={(event) => setReason(event.target.value)}
                   />
                 )}

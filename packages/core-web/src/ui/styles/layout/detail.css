@@ -109,11 +109,6 @@
     align-items: center;
   }
 
-  .ui-detail-list[data-layout="rows"] > div:not([data-full-width]) dd {
-    font-weight: var(--bod-type-semibold);
-    text-align: end;
-  }
-
   .ui-detail-list[data-layout="pairs"] {
     column-gap: var(--content-gap);
   }
@@ -222,6 +217,11 @@
     align-items: center;
     text-align: end;
     font-weight: var(--bod-type-semibold);
+  }
+
+  .ui-detail-list[data-layout="rows"] > div:not([data-full-width]) dd {
+    font-weight: var(--bod-type-semibold);
+    text-align: end;
   }
 
   .ui-detail-list[data-layout="summary"] dd > * {

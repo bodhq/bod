@@ -13,6 +13,7 @@ import {
   RowActions,
   Skeleton,
   Stack,
+  schoolTimeZone,
   useAuthStore,
   useAuthUser,
   useExtension,
@@ -23,9 +24,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useModuleLink } from "../../hooks/useModuleLink";
-import { displays, moveWidget, period, sources, type Widget, widgetTitleKey } from "./catalog";
+import {
+  displays,
+  moveWidget,
+  sources,
+  type Widget,
+  widgetDays,
+  widgetTitleKey,
+  widgetTitleValues,
+} from "./catalog";
 import { Distribution } from "./Distribution";
-import { buckets, type Entry, feedFor, widgetData } from "./data";
+import { buckets, type Entry, feedFor, sampleLimit, widgetData } from "./data";
 import "./widgets.css";
 
 export function WidgetGrid({ model, loading }: { model: OverviewModel; loading?: boolean }) {
@@ -44,7 +53,7 @@ export function WidgetGrid({ model, loading }: { model: OverviewModel; loading?:
         const link = model.links.find((item) => item.id === sources[id]);
         if (!link) return null;
         const Icon = link.icon;
-        const title = t(widgetTitleKey(id, model.parent), { days: widget.days ?? period(id) ?? 7 });
+        const title = t(widgetTitleKey(id, model.parent), widgetTitleValues(id, widget.days));
         const patch = (changes: Partial<Widget>) =>
           save(widgets.map((w) => (w.id === id ? { ...w, ...changes } : w)));
         return (
@@ -120,7 +129,7 @@ function WidgetBody({
   const session = useAuthStore((state) => state.sessionVersion);
   const person = personIdFor(user) ?? "";
   const { id, display } = widget;
-  const days = widget.days ?? period(id) ?? 7;
+  const days = widgetDays(id, widget.days);
   const moduleLink = useModuleLink();
   const assignment = useExtension("records.link.school_assignments");
   const grade = useExtension("records.link.student_grades");
@@ -161,6 +170,7 @@ function WidgetBody({
       person,
       teacher,
       day,
+      schoolTimeZone(),
       i18n.language,
     ],
     queryFn: ({ signal }) => widgetData(id, day, person, teacher, signal, days),
@@ -171,6 +181,9 @@ function WidgetBody({
   if (query.isPending) return <Skeleton variant="value" />;
   if (query.error) return <ErrorState error={query.error} onRetry={query.refetch} />;
   const rows = query.data.data[id] ?? [];
+  const sampleNotice = query.data.partial && (
+    <small>{t("widget.partial", { limit: sampleLimit })}</small>
+  );
   const total = rows.reduce((sum, row) => sum + (row.quantity ?? 1), 0);
   const limit = widget.wide ? 6 : 3;
   const groups = display === "count" || display === "list" ? [] : buckets(rows);
@@ -179,7 +192,7 @@ function WidgetBody({
     chart.push([t("widget.others"), groups.slice(4).reduce((sum, [, count]) => sum + count, 0)]);
   return (
     <>
-      {query.data.partial && <small>{t("widget.partial")}</small>}
+      {sampleNotice}
       {display === "count" ? (
         <div className="overview-widget-total">
           <strong>{total}</strong>
@@ -202,7 +215,7 @@ function WidgetBody({
           {all && (
             <Dialog open showCancel title={title} onClose={() => setAll(false)}>
               <Stack spacing="compact">
-                {query.data.partial && <small>{t("widget.partial")}</small>}
+                {sampleNotice}
                 <ul className="ui-flat-list overview-widget-all">
                   {rows.map((row) => (
                     <li key={row.key}>{item(row)}</li>

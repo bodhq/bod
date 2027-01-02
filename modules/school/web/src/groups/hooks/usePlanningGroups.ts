@@ -1,9 +1,11 @@
 import type { Row } from "@bod/core";
 
+import { zTeachingGroupsRead } from "@bod/api-client/zod.gen";
 import {
   isSchoolDate,
   request,
   rowLabel,
+  useCommandSession,
   usePermissions,
   useQueryValue,
   useRecordCatalog,
@@ -15,7 +17,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { membershipPreview, useMembershipChange } from "../api";
+import { membershipLimit, membershipPreview, useMembershipChange } from "../api";
 import { type GroupContext, groupCategory, groupClassNames, groupMembers } from "../membership";
 import { useGroupStudents } from "./useGroupStudents";
 
@@ -31,6 +33,7 @@ export function usePlanningGroups() {
   ]);
   const scope = useRecordScope();
   const can = usePermissions();
+  const checkSession = useCommandSession();
   const { getResource } = useRecordCatalog();
   const refresh = useWorkspaceRefresh();
   const [classId] = useQueryValue("groupClass");
@@ -120,10 +123,12 @@ export function usePlanningGroups() {
   const selectionValid =
     students.ready &&
     chosen.length > 0 &&
-    chosen.length <= 2000 &&
+    chosen.length <= membershipLimit &&
+    new Set(chosen).size === chosen.length &&
     chosen.every((id) => students.roster.get(id)?.active);
   const save = useMutation({
     mutationFn: async () => {
+      checkSession();
       if (!scope || !name.trim() || !selectionValid || !validPeriod)
         throw new Error(t("manual.invalid"));
       let group = created;
@@ -136,8 +141,16 @@ export function usePlanningGroups() {
             school_year_id: scope.defaults.school_year_id,
           }),
         });
-        setCreated(group);
       }
+      checkSession();
+      if (
+        !zTeachingGroupsRead.shape.id.safeParse(group.id).success ||
+        group.school_year_id !== scope.defaults.school_year_id ||
+        group.membership_mode !== "explicit" ||
+        group.name !== name.trim()
+      )
+        throw new Error(t("members.blocked"));
+      setCreated(group);
       try {
         const id = String(group.id);
         const selection = {
@@ -147,9 +160,22 @@ export function usePlanningGroups() {
           valid_to: membershipTo,
         };
         const plan = await membershipPreview(id, selection);
-        if (!plan.confirmation_available || plan.removed.length || plan.affected_lesson_ids?.length)
+        checkSession();
+        const members = new Set([...plan.added, ...plan.retained]);
+        if (
+          !plan.confirmation_available ||
+          !plan.preview_revision.trim() ||
+          plan.blockers.length ||
+          plan.removed.length ||
+          plan.affected_lesson_ids?.length ||
+          plan.overlap_student_ids?.length ||
+          members.size !== plan.added.length + plan.retained.length ||
+          members.size !== chosen.length ||
+          chosen.some((student) => !members.has(student))
+        )
           throw new Error(t("members.blocked"));
         if (plan.added.length) await applyMembers(id, selection, plan.preview_revision);
+        checkSession();
         setSelectedId(String(group.id));
         setAdding(false);
       } finally {
@@ -171,6 +197,7 @@ export function usePlanningGroups() {
   };
   const createClassGroup = useMutation({
     mutationFn: async (body: Row) => {
+      checkSession();
       const classroom = classes.find((row) => row.id === body.source_class_id);
       if (!classroom) throw new Error(t("groups.selectClass"));
       const resource = getResource("teaching_groups");
@@ -182,7 +209,16 @@ export function usePlanningGroups() {
           membership_mode: "class_enrollment",
         }),
       });
+      checkSession();
+      if (
+        !zTeachingGroupsRead.shape.id.safeParse(created.id).success ||
+        created.membership_mode !== "class_enrollment" ||
+        created.source_class_id !== classroom.id ||
+        created.school_year_id !== classroom.school_year_id
+      )
+        throw new Error(t("members.blocked"));
       await refresh();
+      checkSession();
       setSelectedId(String(created.id));
       setAdding(false);
     },

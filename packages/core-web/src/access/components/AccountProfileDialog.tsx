@@ -21,12 +21,15 @@ import { useAuthStore, useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { RecordDialog } from "../../records/components/RecordDialog";
 import { recordQueries } from "../../records/queries";
+import { requireValue } from "../../records/require-value";
 import { Button } from "../../ui/actions/Button";
 import { Avatar } from "../../ui/feedback/Avatar";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { useActionFeedback } from "../../ui/feedback/useActionFeedback";
 import { Input } from "../../ui/forms/Input";
 import { DetailSection } from "../../ui/layout/Detail";
+
+const profile = zUserPatch.def.right.shape;
 
 export function AccountProfileDialog({
   account,
@@ -46,18 +49,20 @@ export function AccountProfileDialog({
       type: "string",
       required: true,
       nullable: false,
-      maxLength: 64,
+      maxLength: requireValue(profile.username.unwrap().maxLength),
     },
-    ...[
-      { name: "first_name", label: t("profile.firstName") },
-      { name: "last_name", label: t("profile.lastName") },
-      { name: "display_name", label: t("profile.displayName") },
-    ].map((field) => ({
+    ...(
+      [
+        { name: "first_name", label: t("profile.firstName") },
+        { name: "last_name", label: t("profile.lastName") },
+        { name: "display_name", label: t("profile.displayName") },
+      ] as const
+    ).map((field) => ({
       ...field,
       type: "string" as const,
       required: false,
       nullable: true,
-      maxLength: 150,
+      maxLength: requireValue(profile[field.name].unwrap().unwrap().maxLength),
     })),
     {
       name: "email",
@@ -65,7 +70,7 @@ export function AccountProfileDialog({
       type: "email",
       required: false,
       nullable: true,
-      maxLength: 254,
+      maxLength: requireValue(profile.email.unwrap().unwrap().maxLength),
     },
     {
       name: "phone",
@@ -73,7 +78,7 @@ export function AccountProfileDialog({
       type: "string",
       required: false,
       nullable: true,
-      maxLength: 32,
+      maxLength: requireValue(profile.phone.unwrap().unwrap().maxLength),
     },
   ];
   const client = useQueryClient();

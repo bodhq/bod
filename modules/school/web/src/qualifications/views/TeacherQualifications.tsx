@@ -159,7 +159,7 @@ function QualificationDialog({
               />
               <Textarea
                 required
-                maxLength={1000}
+                maxLength={m.sourceLimit}
                 label={t("qualifications.source")}
                 description={t("qualifications.sourceHint")}
                 value={values.source}

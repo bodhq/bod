@@ -111,11 +111,13 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
   });
   const add = () => {
     const last = slots.at(-1);
-    const next = last ? Math.min(1380, clockMinutes(String(last.end_time)) + 10) : 480;
+    const next = last
+      ? Math.min(1380, clockMinutes(String(last.end_time)) + bellDayDefaults.pause)
+      : clockMinutes(bellDayDefaults.start);
     setEditor({
       initial: {
         start_time: clockTime(next),
-        end_time: clockTime(Math.min(1439, next + 45)),
+        end_time: clockTime(Math.min(1439, next + bellDayDefaults.duration)),
         position: last ? Number(last.position) + 1 : 1,
       },
     });

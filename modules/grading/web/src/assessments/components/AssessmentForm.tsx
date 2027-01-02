@@ -1,5 +1,6 @@
 import type { AssessmentRead } from "@bod/api-client";
 
+import { zAssessmentCreate, zAssessmentDraftUpdate, zCreateGrade } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Checkbox,
@@ -32,6 +33,8 @@ import {
   weightValue,
 } from "./GradeWeight";
 
+const createScale = zAssessmentCreate.shape.scale.toJSONSchema();
+const editScale = zAssessmentDraftUpdate.shape.scale.toJSONSchema();
 const kinds = ["written", "oral", "practical", "project", "other"] as const;
 
 export function useAssessmentKind() {
@@ -92,11 +95,12 @@ export function AssessmentForm({
       ? assessment.scale_values
       : {}
     : standardValues;
+  const schema = (assessment ? zAssessmentDraftUpdate : zAssessmentCreate).shape;
+  const scaleBounds = assessment ? editScale : createScale;
   const validScale =
-    scale.length > 0 &&
-    scale.length <= 20 &&
+    schema.scale.safeParse(scale).success &&
     new Set(scale).size === scale.length &&
-    scale.every((value) => value.length <= 100);
+    scale.every((value) => zCreateGrade.shape.value.safeParse(value).success);
   const validPeriod =
     from &&
     to &&
@@ -142,7 +146,7 @@ export function AssessmentForm({
         label={t("assessmentTitle")}
         value={values.title}
         required
-        maxLength={200}
+        maxLength={schema.title.maxLength ?? undefined}
         onChange={(event) => set({ ...values, title: event.target.value })}
       />
       {!assessment &&
@@ -226,12 +230,18 @@ export function AssessmentForm({
           label={t("assessmentScale")}
           description={t("customScaleHint")}
           required
-          maxLength={2000}
           value={values.scale}
           onChange={(event) => set({ ...values, scale: event.target.value })}
         />
       )}
-      {!validScale && <p role="alert">{t("scaleDuplicate")}</p>}
+      {!validScale && (
+        <p role="alert">
+          {t("scaleDuplicate", {
+            min: scaleBounds.minItems ?? 0,
+            max: scaleBounds.maxItems ?? "∞",
+          })}
+        </p>
+      )}
       <p>{t(Object.keys(scaleValues).length ? "assessmentNumeric" : "noMappedMarks")}</p>
     </CommandForm>
   );

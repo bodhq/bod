@@ -103,7 +103,7 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
   };
   const rolesQuery = model.accountRolesQuery;
   const roles = rolesQuery.data ?? [];
-  const codes = [...new Set([...roles.map((role) => role.code), ...(account.roles ?? [])])];
+  const codes = [...new Set([...roles.map((role) => role.code), ...base.roles])];
   return (
     <Dialog
       open

@@ -1,4 +1,5 @@
 import { Input, i18n, useTranslation, ValueText } from "@bod/core";
+import { weightDigits, weightValue } from "@bod/core/grade-weight";
 import { CircleOff, Weight } from "lucide-react";
 
 export const standardScale = ["1", "2", "3", "4", "5"];
@@ -10,12 +11,7 @@ export function isStandardScale(scale: string[]) {
   );
 }
 
-export function weightValue(input: string) {
-  const decimal = input.trim().replace(",", ".").replace(/^\./, "0.");
-  return /^\d{1,8}(?:\.\d{0,4})?$/.test(decimal) && Number(decimal) > 0
-    ? decimal.replace(/\.$/, "")
-    : "";
-}
+export { weightValue };
 
 const formats = new Map<string, Intl.NumberFormat>();
 
@@ -90,8 +86,8 @@ export function GradeWeight({
       required
       disabled={disabled}
       value={value}
-      reserveErrors={[t("invalidWeight")]}
-      error={value && !weightValue(value) ? t("invalidWeight") : undefined}
+      reserveErrors={[t("invalidWeight", weightDigits)]}
+      error={value && !weightValue(value) ? t("invalidWeight", weightDigits) : undefined}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(event.target.value)}
     />

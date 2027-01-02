@@ -14,14 +14,21 @@ import {
   RecordRow,
   Select,
   Textarea,
+  useAuthStore,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
 
+import { roomLimits } from "../../workspace/limits";
 import { useEquipmentActions, useEquipmentTypes, useRoomEquipment } from "../api";
 import { EquipmentTypes } from "./EquipmentTypes";
 
 export function RoomEquipment({ roomId }: { roomId: string }) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <EquipmentPanel key={JSON.stringify([session, roomId])} roomId={roomId} />;
+}
+
+function EquipmentPanel({ roomId }: { roomId: string }) {
   const { t } = useTranslation("rooms");
   const types = useEquipmentTypes();
   const list = useRoomEquipment(roomId);
@@ -35,7 +42,7 @@ export function RoomEquipment({ roomId }: { roomId: string }) {
           {t("equipment.types")}
         </Button>
         <Button
-          disabled={!types.data?.some((type) => type.is_active)}
+          disabled={list.isError || types.isError || !types.data?.some((type) => type.is_active)}
           onClick={() => setEditing({})}
         >
           {t("equipment.add")}
@@ -84,7 +91,7 @@ export function RoomEquipment({ roomId }: { roomId: string }) {
       )}
       <LoadMore {...list.continuation} />
       {catalogue && <EquipmentTypes onClose={() => setCatalogue(false)} />}
-      {editing && (
+      {editing && !list.isError && !types.isError && (
         <EquipmentForm
           roomId={roomId}
           types={types.data ?? []}
@@ -120,17 +127,15 @@ function EquipmentForm({
   return (
     <CommandForm
       presentation="dialog"
-      title={t(remove ? "equipment.remove" : "equipment.add")}
+      title={t(remove ? "equipment.remove" : existing ? "equipment.editItem" : "equipment.add")}
       values={v}
       onClose={onClose}
       submitTone={remove ? "danger" : undefined}
       disabled={
         !v.code ||
+        (!existing && !types.some((type) => type.code === v.code && type.is_active)) ||
         !v.reason.trim() ||
-        (!remove &&
-          (!Number.isInteger(Number(v.quantity)) ||
-            Number(v.quantity) < 1 ||
-            Number(v.quantity) > 10000))
+        (!remove && !roomLimits.quantity.safeParse(Number(v.quantity)).success)
       }
       onSubmit={() =>
         remove && existing
@@ -172,8 +177,8 @@ function EquipmentForm({
           label={t("equipment.quantity")}
           type="number"
           value={v.quantity}
-          min={1}
-          max={10000}
+          min={roomLimits.quantity.minValue ?? undefined}
+          max={roomLimits.quantity.maxValue ?? undefined}
           step={1}
           required
           onChange={(event) => set({ ...v, quantity: event.target.value })}
@@ -183,7 +188,7 @@ function EquipmentForm({
         label={t("equipment.reason")}
         value={v.reason}
         required
-        maxLength={1000}
+        maxLength={remove ? roomLimits.removeReason : roomLimits.setReason}
         onChange={(event) => set({ ...v, reason: event.target.value })}
       />
     </CommandForm>

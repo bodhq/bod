@@ -9,9 +9,11 @@ import type {
 
 import {
   collectPages,
+  i18n,
+  PAGE_SIZE,
   request,
-  useCollectionSeries,
   useDomainCommand,
+  usePagedRows,
   workspaceKey,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -33,7 +35,18 @@ export const useEquipmentTypes = () =>
   });
 
 export const useRoomEquipment = (roomId: string) =>
-  useCollectionSeries<EquipmentRead>("module-records", `${path}/fixed`, { room_id: roomId });
+  usePagedRows((offset) => ({
+    queryKey: ["module-records", `${path}/fixed`, { room_id: roomId }, offset],
+    queryFn: async ({ signal }) => {
+      const rows = await request<EquipmentRead[]>("GET", `${path}/fixed`, {
+        signal,
+        query: { room_id: roomId, offset, limit: PAGE_SIZE },
+      });
+      if (rows.some((row) => row.room_id !== roomId || !row.revision?.trim()))
+        throw new Error(i18n.t("rooms:equipment.invalid"));
+      return rows;
+    },
+  }));
 
 export function useEquipmentActions() {
   const command = useDomainCommand("module-records");

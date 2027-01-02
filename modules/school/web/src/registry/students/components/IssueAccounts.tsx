@@ -27,6 +27,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import {
   invitationHandoff,
   previewStudentAccounts,
@@ -45,7 +46,7 @@ function suggestedUsername(row: Recipient) {
     .replace(/\p{M}/gu, "")
     .replace(/[^a-z0-9.]/g, "")
     .replace(/^\.+|\.+$/g, "")
-    .slice(0, 64);
+    .slice(0, limits.username);
 }
 
 function conflictKey(code: string) {
@@ -116,9 +117,29 @@ export function IssueAccounts({
       actions.checkSession();
       const rows = new Map(preview.rows.map((row) => [row.person_id, row]));
       if (
+        !preview.revision.trim() ||
+        new Set(people.map((person) => person.person_id)).size !== people.length ||
         rows.size !== people.length ||
         preview.rows.length !== people.length ||
-        people.some((person) => rows.get(person.person_id)?.username !== person.username)
+        people.some((person) => {
+          const row = rows.get(person.person_id);
+          if (!row || row.username !== person.username) return true;
+          if (!preview.confirmation_available || row.conflicts.length) return false;
+          // Older school APIs do not return invitation metadata. When present,
+          // require the complete preview to match the operation being confirmed.
+          if (!("status" in row || "delivery_method" in row || "validity_minutes" in row))
+            return false;
+          return (
+            !("status" in row) ||
+            row.status !== (reactivate ? "reissue" : "invite") ||
+            !("delivery_method" in row) ||
+            row.delivery_method !== person.delivery_method ||
+            !("validity_minutes" in row) ||
+            typeof row.validity_minutes !== "number" ||
+            !Number.isSafeInteger(row.validity_minutes) ||
+            row.validity_minutes <= 0
+          );
+        })
       )
         throw new Error(t("registry.stale"));
       return { people, preview, rows };
@@ -278,8 +299,8 @@ export function IssueAccounts({
                           ? t("correction.username")
                           : undefined
                     }
-                    maxLength={64}
-                    minLength={3}
+                    maxLength={limits.username}
+                    minLength={limits.usernameMin}
                     autoComplete="off"
                     spellCheck={false}
                     disabled={busy || !!ready}

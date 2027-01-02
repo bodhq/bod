@@ -1,3 +1,4 @@
+import { zPushDeviceCreate } from "@bod/api-client/zod.gen";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -13,7 +14,7 @@ import { Input } from "../../ui/forms/Input";
 import { Stack } from "../../ui/layout/Flow";
 import { LoadMore } from "../../ui/navigation/LoadMore";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
-import { notificationsApi } from "../api";
+import { deliveryPageSize, notificationsApi } from "../api";
 
 async function registerBrowser(key: string, title: string) {
   const registration = await navigator.serviceWorker.register(
@@ -92,7 +93,7 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
       <Input
         label={t("notifications.deviceName")}
         description={t("notifications.labelAudit")}
-        maxLength={200}
+        maxLength={zPushDeviceCreate.shape.label.maxLength ?? undefined}
         disabled={register.isPending}
         value={label}
         onChange={(event) => {
@@ -103,7 +104,9 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
       <div className="page-actions">
         <Button
           type="button"
-          disabled={!label.trim() || config.isFetching}
+          disabled={
+            !zPushDeviceCreate.shape.label.safeParse(label.trim()).success || config.isFetching
+          }
           isLoading={register.isPending}
           onClick={() => register.mutate()}
         >
@@ -129,7 +132,7 @@ export function DeliveryHistory({ id }: { id: string }) {
       gcTime: 0,
       queryFn: ({ signal }) => notificationsApi.deliveries(id, offset, signal),
     }),
-    10,
+    deliveryPageSize,
   );
   return (
     <Stack spacing="compact">

@@ -23,6 +23,7 @@ import { Users } from "lucide-react";
 import { useId, useState } from "react";
 
 import { RoomImpactReview } from "../../availability/components/RoomImpactReview";
+import { roomLimits } from "../../workspace/limits";
 
 export function RoomEditor({
   initial,
@@ -147,7 +148,7 @@ export function RoomEditor({
             label={moduleI18n.t("rooms:copy.code")}
             placeholder={moduleI18n.t("rooms:copy.forExample201")}
             required
-            maxLength={30}
+            maxLength={roomLimits.roomCode}
             value={code}
             disabled={save.isPending}
             onChange={(event) => setCode(event.target.value)}
@@ -155,7 +156,7 @@ export function RoomEditor({
           <Input
             label={moduleI18n.t("rooms:copy.name")}
             placeholder={moduleI18n.t("rooms:copy.forExampleChemistryLaboratory")}
-            maxLength={100}
+            maxLength={roomLimits.roomName}
             value={name}
             disabled={save.isPending}
             onChange={(event) => setName(event.target.value)}

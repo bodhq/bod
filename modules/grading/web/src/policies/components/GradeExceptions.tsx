@@ -1,5 +1,6 @@
 import type { CreateGrade, GradeRead, PolicyExceptionRead } from "@bod/api-client";
 
+import { zApproveException } from "@bod/api-client/zod.gen";
 import {
   type ApiError,
   Button,
@@ -199,7 +200,7 @@ function ExceptionOptions({ grade, ids }: { grade: Mark; ids: Set<string> }) {
       <Textarea
         label={t("exceptionReason")}
         value={reason}
-        maxLength={10000}
+        maxLength={zApproveException.shape.justification.maxLength ?? undefined}
         onChange={(event) => setReason(event.target.value)}
       />
       {actions.error && <ErrorState error={actions.error} />}

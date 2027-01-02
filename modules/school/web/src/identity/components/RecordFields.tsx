@@ -3,6 +3,7 @@ import type { Field } from "../api";
 
 import { Badge, ChoiceGroup, DateText, Input, Stack, useTranslation } from "@bod/core";
 
+import { schoolLimits as limits } from "../../limits";
 import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 
 export function emptyValue(field: Field): IdentityValueWritable {
@@ -30,7 +31,7 @@ export function ValueEditor({
     return (
       <Input
         autoComplete="off"
-        maxLength={300}
+        maxLength={limits.legalName}
         required
         label={t("correction.legal_name")}
         value={value.value ?? ""}

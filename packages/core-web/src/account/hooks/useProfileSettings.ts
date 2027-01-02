@@ -6,7 +6,7 @@ import {
   uploadMyAvatarApiV1UsersMeAvatarPut,
 } from "@bod/api-client/sdk.gen";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { apiClient } from "../../api/client";
 import { apiData, apiVoid } from "../../api/result";
@@ -35,16 +35,12 @@ export function useProfileSettings() {
   const { t } = useTranslation();
   const user = useAuthUser();
   const queryClient = useQueryClient();
-  const [values, setValues] = useState<ProfileValues>(() => profileValues(user));
-  const [dirty, setDirty] = useState(false);
-  const identity = useRef(user?.id);
-  useEffect(() => {
-    if (identity.current !== user?.id) {
-      identity.current = user?.id;
-      setValues(profileValues(user));
-      setDirty(false);
-    }
-  }, [user]);
+  const session = useAuthStore((state) => state.sessionVersion);
+  const [draft, setDraft] = useState({ session, changes: {} as ProfileValues });
+  if (draft.session !== session) setDraft({ session, changes: {} });
+  const current = profileValues(user);
+  const values = { ...current, ...draft.changes };
+  const dirty = Object.keys(draft.changes).length > 0;
   const syncUser = (next: Partial<UserPublic>) => {
     const current = useAuthStore.getState().user;
     if (current && current.id === user?.id && current.active_role === user?.active_role) {
@@ -72,25 +68,19 @@ export function useProfileSettings() {
   const saveProfile = useMutation({
     onMutate: () => useAuthStore.getState().sessionVersion,
     mutationFn: async () => {
-      const body: ProfilePatch = {
-        display_name: values.display_name?.trim() || null,
-        first_name: values.first_name?.trim() || null,
-        last_name: values.last_name?.trim() || null,
-        email: values.email?.trim() || null,
-        phone: values.phone?.trim() || null,
-      };
+      const body: ProfilePatch = {};
       const sources = user?.profile_sources;
-      if (sources)
-        for (const key of Object.keys(body) as (keyof ProfilePatch)[])
-          if (!sources.editable_fields.includes(key)) delete body[key];
+      for (const key of Object.keys(draft.changes) as (keyof ProfileValues)[]) {
+        if (sources && !sources.editable_fields.includes(key)) continue;
+        body[key] = draft.changes[key]?.trim() || null;
+      }
       const result = await updateProfileApiV1UsersMePatch({ client: apiClient, body });
       return apiData(result);
     },
     onSuccess: (data, _variables, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
       syncUser(data);
-      setValues(profileValues(data));
-      setDirty(false);
+      setDraft({ session, changes: {} });
     },
   });
   const uploadAvatar = useMutation({
@@ -124,8 +114,12 @@ export function useProfileSettings() {
   });
   const switchRole = useSwitchRole();
   const setField = (field: keyof ProfileValues, value: string) => {
-    setDirty(true);
-    setValues((current) => ({ ...current, [field]: value }));
+    setDraft((previous) => {
+      const changes = { ...previous.changes };
+      if (value === current[field]) delete changes[field];
+      else changes[field] = value;
+      return { session, changes };
+    });
   };
   return {
     user,

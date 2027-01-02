@@ -1,3 +1,4 @@
+import { zWorkGroupCreate } from "@bod/api-client/zod.gen";
 import {
   Badge,
   Button,
@@ -12,6 +13,7 @@ import {
   PanelToolbar,
   ProgressMeter,
   RecordRow,
+  requireValue,
   SelectionPicker,
   useTranslation,
   ValueGroup,
@@ -23,13 +25,18 @@ import { useState } from "react";
 import { assignmentWorkflowQueries } from "../api";
 import { useAssignmentActions } from "../hooks/useAssignments";
 
+const members = zWorkGroupCreate.shape.student_ids.toJSONSchema();
+const minMembers = requireValue(members.minItems);
+const maxMembers = requireValue(members.maxItems);
+const defaultDraw = Math.min(maxMembers, Math.max(minMembers, 4));
+
 export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }) {
   const { t } = useTranslation("assignments");
   const groups = useQuery(assignmentWorkflowQueries.groups(id));
   const recipients = useQuery(assignmentWorkflowQueries.recipients(id));
   const actions = useAssignmentActions();
   const [creating, setCreating] = useState(false);
-  const [drawSize, setDrawSize] = useState("4");
+  const [drawSize, setDrawSize] = useState(String(defaultDraw));
   const [name, setName] = useState("");
   const [selected, select] = useState<string[]>([]);
   const close = () => {
@@ -76,21 +83,23 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
   const stale = selected.some((id) => !eligible.has(id));
   const remaining = candidates.length - selected.length;
   const size = Number(drawSize);
-  const maxSize = Math.min(eligible.size, 30);
+  const maxSize = Math.min(eligible.size, maxMembers);
   const createDialog = creating && (
     <CommandForm
       recoverable
       title={t("workflow.addGroup")}
       values={{ name, selected }}
       onClose={close}
-      disabled={stale || !name.trim() || selected.length < 2 || selected.length > 30}
+      disabled={
+        stale || !name.trim() || selected.length < minMembers || selected.length > maxMembers
+      }
       onSubmit={() => actions.createWorkGroup(id, { name: name.trim(), student_ids: selected })}
     >
-      <p>{t("workflow.groupsHint")}</p>
+      <p>{t("workflow.groupsHint", { min: minMembers, max: maxMembers })}</p>
       <div className="assignment-group-form">
         <Input
           required
-          maxLength={200}
+          maxLength={zWorkGroupCreate.shape.name.maxLength ?? undefined}
           label={t("name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -100,8 +109,8 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
           label={t("workflow.size")}
           value={drawSize}
           error={
-            size > maxSize || size < 2 || !Number.isInteger(size)
-              ? t("workflow.drawLimit", { max: maxSize })
+            size > maxSize || size < minMembers || !Number.isInteger(size)
+              ? t("workflow.drawLimit", { min: minMembers, max: maxSize })
               : undefined
           }
           onChange={(event) => setDrawSize(event.target.value)}
@@ -112,7 +121,7 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
             stale ||
             !Number.isInteger(size) ||
             size > maxSize ||
-            size < 2 ||
+            size < minMembers ||
             size <= selected.length
           }
           onClick={() => {
@@ -134,7 +143,7 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
         <SelectionPicker
           value={selected}
           onChange={select}
-          limit={30}
+          limit={maxMembers}
           bulk
           selectedLabels={Object.fromEntries(names)}
           label={t("workflow.members")}
@@ -149,13 +158,16 @@ export function WorkGroups({ id, canCreate }: { id: string; canCreate: boolean }
   return (
     <Panel stack>
       {createDialog}
-      <PanelHeader title={t("workflow.groups")} description={t("workflow.groupsHint")} />
+      <PanelHeader
+        title={t("workflow.groups")}
+        description={t("workflow.groupsHint", { min: minMembers, max: maxMembers })}
+      />
       <PanelToolbar>
         {canCreate && (
           <Button
-            disabled={candidates.length < 2}
+            disabled={candidates.length < minMembers}
             onClick={() => {
-              setDrawSize(String(Math.min(candidates.length, 4)));
+              setDrawSize(String(Math.min(maxSize, defaultDraw)));
               setCreating(true);
             }}
           >

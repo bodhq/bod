@@ -1,6 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 import type { GradePeriod } from "../../teaching/hooks/useTeachingBook";
 
+import { zCreateGrade } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Button,
@@ -167,7 +168,7 @@ export function GradeEntry({
           label={t("comment")}
           value={comment}
           disabled={actions.isPending}
-          maxLength={10000}
+          maxLength={zCreateGrade.shape.comment.unwrap().unwrap().maxLength ?? undefined}
           onChange={(e) => setComment(e.target.value)}
         />
       </div>

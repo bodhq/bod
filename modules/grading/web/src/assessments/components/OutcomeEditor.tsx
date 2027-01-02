@@ -1,5 +1,6 @@
 import type { OutcomeRead } from "@bod/api-client";
 
+import { zSetOutcome } from "@bod/api-client/zod.gen";
 import { CommandForm, FormGrid, Select, Textarea, useTranslation } from "@bod/core";
 import { useState } from "react";
 
@@ -54,13 +55,13 @@ export function OutcomeEditor({
       <FormGrid>
         <Textarea
           label={t("resultNote")}
-          maxLength={10000}
+          maxLength={zSetOutcome.shape.note.unwrap().unwrap().maxLength ?? undefined}
           value={values.note}
           onChange={(event) => set({ ...values, note: event.target.value })}
         />
         <Textarea
           label={t("correctionReason")}
-          maxLength={1000}
+          maxLength={zSetOutcome.shape.reason.maxLength ?? undefined}
           required
           value={values.reason}
           onChange={(event) => set({ ...values, reason: event.target.value })}

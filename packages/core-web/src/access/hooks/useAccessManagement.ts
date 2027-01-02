@@ -37,7 +37,7 @@ import { workspaceKey } from "../../records/api";
 import { recordQueries } from "../../records/queries";
 import { useSearchParams } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
-import { parseAccountBatch } from "../account-batch";
+import { batchLimits, parseAccountBatch } from "../account-batch";
 import { getAccount, getAuditPage } from "../api";
 import { permissionChanges, roleChanged } from "../role-changes";
 import { accountIdentityQuery } from "./useAccountIdentity";
@@ -196,10 +196,15 @@ export function useAccessManagement() {
     if (!keys.includes(workspaceKey)) scopes.push(recordQueries.directory().queryKey);
     await Promise.all(scopes.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   };
+  const roleUnavailable =
+    !!selectedRole &&
+    (!accountRolesQuery.isSuccess ||
+      !accountRolesQuery.data.some((role) => role.code === selectedRole));
   const createAccount = useMutation({
     ...sessionMutation,
     mutationFn: async (profile: Partial<UserCreate> = {}) => {
       if (issuedAccounts.length) throw new Error(t("access.credentialsFirst"));
+      if (roleUnavailable) throw new Error(t("access.roleUnavailable"));
       const result = await createUserApiV1AdminUsersPost({
         client: apiClient,
         body: {
@@ -225,11 +230,12 @@ export function useAccessManagement() {
     ...sessionMutation,
     mutationFn: async () => {
       if (issuedAccounts.length) throw new Error(t("access.credentialsFirst"));
+      if (roleUnavailable) throw new Error(t("access.roleUnavailable"));
       const batch = parseAccountBatch(batchUsernames, selectedRole);
       if (batch.issues.length)
         throw new Error(t("access.batchInvalid", { line: batch.issues[0]?.line ?? 1 }));
-      if (batch.users.length < 1 || batch.users.length > 100)
-        throw new Error(t("access.batchCountError"));
+      if (batch.users.length < batchLimits.min || batch.users.length > batchLimits.max)
+        throw new Error(t("access.batchCountError", batchLimits));
       const result = await generateUsersApiV1AdminUsersGeneratePost({
         client: apiClient,
         body: { users: batch.users },
@@ -466,6 +472,7 @@ export function useAccessManagement() {
     batchUsernames,
     setBatchUsernames,
     selectedRole,
+    roleUnavailable,
     setSelectedRole,
     issuedAccounts,
     dismissIssuedAccounts: () => setIssuedAccounts([]),

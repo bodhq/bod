@@ -117,7 +117,9 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
         data.original.id !== originalId ||
         data.replacement.id !== overview.version.id ||
         !data.preview_revision ||
-        !data.revision
+        !data.revision ||
+        (data.can_confirm &&
+          (data.publication_issues.length > 0 || data.confirmation_reasons.length > 0))
       )
         throw new Error(t("replacement.incomplete"));
       return data;

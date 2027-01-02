@@ -33,7 +33,7 @@ export const cs = {
   "workflow.versionNumber": "Verze {{number}}",
   "workflow.author": "Autor verze",
   "workflow.groups": "Pracovní skupiny",
-  "workflow.drawLimit": "Pro losování zadejte 2 až {{max}}.",
+  "workflow.drawLimit": "Pro losování zadejte {{min}} až {{max}}.",
   "workflow.size": "Velikost skupiny",
   "workflow.draw": "Doplnit losem",
   "workflow.allocated": "Ve skupinách {{count}} z {{total}}",
@@ -41,7 +41,8 @@ export const cs = {
   "workflow.members": "Členové skupiny",
   "workflow.oneLeft": "Jeden žák zůstává bez skupiny. Nová skupina potřebuje alespoň dva členy.",
   "workflow.rosterChanged": "Někdo z výběru už je v jiné skupině. Zkontrolujte výběr.",
-  "workflow.groupsHint": "Ve skupině může být 2 až 30 žáků. Každý odevzdává vlastní práci.",
+  "workflow.groupsHint":
+    "Ve skupině může být {{min}} až {{max}} žáků. Každý odevzdává vlastní práci.",
   "workflow.addGroup": "Připravit pracovní skupinu",
   "workflow.noGroups": "Zatím nejsou připravené pracovní skupiny",
   "workflow.selectedStudents": "Vybráno žáků: {{count}}",
@@ -84,7 +85,7 @@ export const en = {
   "workflow.versionNumber": "Version {{number}}",
   "workflow.author": "Version author",
   "workflow.groups": "Work groups",
-  "workflow.drawLimit": "Enter 2 to {{max}} to draw members.",
+  "workflow.drawLimit": "Enter {{min}} to {{max}} to draw members.",
   "workflow.size": "Group size",
   "workflow.draw": "Fill at random",
   "workflow.allocated": "Grouped: {{count}} of {{total}}",
@@ -93,7 +94,8 @@ export const en = {
   "workflow.oneLeft":
     "One student is left without a group. A new group needs at least two members.",
   "workflow.rosterChanged": "Someone selected is already in a group. Check your selection.",
-  "workflow.groupsHint": "Groups have 2 to 30 students. Each student submits their own work.",
+  "workflow.groupsHint":
+    "Groups have {{min}} to {{max}} students. Each student submits their own work.",
   "workflow.addGroup": "Prepare work group",
   "workflow.noGroups": "No work groups prepared yet",
   "workflow.selectedStudents": "Selected students: {{count}}",

@@ -1,6 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 import type { GradePeriod } from "../../teaching/hooks/useTeachingBook";
 
+import { zCreateGrade, zGradeCorrection, zWithdrawGrade } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Button,
@@ -147,7 +148,8 @@ export function GradeForm({
         !ready ||
         v.period_from > v.period_to ||
         new Set(scale).size !== scale.length ||
-        scale.length > 20 ||
+        !zCreateGrade.shape.scale.safeParse(scale).success ||
+        !scale.every((mark) => zCreateGrade.shape.value.safeParse(mark).success) ||
         v.graded_on < v.period_from ||
         v.graded_on > v.period_to
       }
@@ -339,7 +341,7 @@ export function GradeForm({
       </div>
       <Textarea
         label={t("comment")}
-        maxLength={10000}
+        maxLength={zCreateGrade.shape.comment.unwrap().unwrap().maxLength ?? undefined}
         value={v.comment}
         onChange={(e) => set({ ...v, comment: e.target.value })}
       />
@@ -483,7 +485,7 @@ export function GradeChangeForm({
           )}
           <Textarea
             label={t("comment")}
-            maxLength={10000}
+            maxLength={zGradeCorrection.shape.comment.unwrap().unwrap().maxLength ?? undefined}
             value={v.comment}
             onChange={(e) => set({ ...v, comment: e.target.value })}
           />
@@ -494,7 +496,10 @@ export function GradeChangeForm({
         value={v.reason}
         onChange={(e) => set({ ...v, reason: e.target.value })}
         required
-        maxLength={10000}
+        maxLength={
+          (mode === "withdraw" ? zWithdrawGrade : zGradeCorrection).shape.reason.maxLength ??
+          undefined
+        }
       />
     </CommandForm>
   );

@@ -5,6 +5,7 @@ import type {
   LessonNoticePlan,
 } from "@bod/api-client";
 
+import { zAnnouncement } from "@bod/api-client/zod.gen";
 import {
   Button,
   Checkbox,
@@ -12,8 +13,10 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  requireValue,
   Select,
   toast,
+  useAuthStore,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -24,8 +27,16 @@ import { useChannelDirectory } from "../../teams/api";
 import { usePublishNotice } from "../api";
 
 type Props = { sourceId: string; lesson: boolean; title: string };
+const maxChannels = requireValue(zAnnouncement.shape.channel_ids.toJSONSchema().maxItems);
 
 export function ChannelAnnouncement(props: Props) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return (
+    <AnnouncementButton key={JSON.stringify([session, props.sourceId, props.lesson])} {...props} />
+  );
+}
+
+function AnnouncementButton(props: Props) {
   const { t } = useTranslation("communication");
   const [show, setShow] = useState(false);
   return (
@@ -62,7 +73,21 @@ function PublishDialog({ sourceId, title, lesson, close }: Props & { close: () =
     staleTime: 0,
     gcTime: 0,
     retry: false,
-    queryFn: ({ signal }) => actions.preview(selection, signal),
+    queryFn: async ({ signal }) => {
+      const result = await actions.preview(selection, signal);
+      const validCount = (count: number) => Number.isSafeInteger(count) && count >= 0;
+      const matches =
+        "change_id" in selection
+          ? "recipient_count" in result &&
+            validCount(result.recipient_count) &&
+            result.context?.open_target?.resource === "lesson_changes" &&
+            result.context.open_target.record_id === selection.change_id
+          : "audiences" in result &&
+            Object.keys(result.audiences).length === chosen.length &&
+            chosen.every((id) => validCount(result.audiences[id] ?? -1));
+      if (!matches || !result.preview_revision?.trim()) throw new Error(t("teamRosterChanged"));
+      return result;
+    },
   });
   const submit = async () => {
     if (!plan.data || !ready || plan.isFetching || plan.error)
@@ -116,7 +141,7 @@ function PublishDialog({ sourceId, title, lesson, close }: Props & { close: () =
                 <Checkbox
                   key={row.id}
                   checked={chosen.includes(row.id)}
-                  disabled={!chosen.includes(row.id) && chosen.length >= 50}
+                  disabled={!chosen.includes(row.id) && chosen.length >= maxChannels}
                   label={[
                     teamNames.get(row.team_id),
                     row.name,

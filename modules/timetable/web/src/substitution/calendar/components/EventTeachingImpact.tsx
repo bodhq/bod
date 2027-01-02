@@ -33,7 +33,13 @@ import {
 } from "@bod/core";
 import { useEffect, useState } from "react";
 
-import { eventImpactQueries, exceedsImpactWindow, impactLimits, impactReason } from "../api";
+import {
+  eventImpactQueries,
+  exceedsImpactWindow,
+  impactLimits,
+  impactReason,
+  matchesEvent,
+} from "../api";
 import { ApplyImpactForm, type ImpactSelection, type SelectedImpactSummary } from "./ImpactForms";
 import { ImpactHistory } from "./ImpactHistory";
 
@@ -154,7 +160,7 @@ function ImpactPreview({
   const enabled =
     editable &&
     preview?.eligibility_available === true &&
-    (preview.occurrence_id ?? null) === (event.occurrence_id ?? null) &&
+    matchesEvent(event, preview) &&
     !stale &&
     !query.isFetching &&
     !query.error &&
@@ -350,6 +356,7 @@ function ImpactPreview({
       {confirmation && (
         <ApplyImpactForm
           event={event}
+          current={enabled}
           selection={confirmation.command}
           items={confirmation.items}
           onClose={() => confirm(null)}

@@ -1,5 +1,6 @@
 import { i18n } from "@bod/core";
 import { BookOpen, ClipboardList, GraduationCap, Scale } from "lucide-react";
+
 export function gradingAreas(can: (permission: string) => boolean) {
   const classification = [
     "grading.classification.decide",

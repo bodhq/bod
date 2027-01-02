@@ -25,6 +25,7 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { LinkedValidation } from "../../classes/components/LinkedValidation";
+import { schoolLimits as limits } from "../../limits";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import { ImportChanges } from "../components/ImportChanges";
 import { ImportData } from "../components/ImportData";
@@ -104,7 +105,7 @@ export function StudentImportPage({
             label={t("import.data")}
             rows={6}
             value={m.text}
-            maxLength={4194304}
+            maxLength={limits.profileContent}
             description={t("profiles.columns", {
               columns: Object.values(profile.profile.columns).join(";"),
             })}

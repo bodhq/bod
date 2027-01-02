@@ -17,7 +17,6 @@ export const cs = {
   "planner.required": "Základní podklady",
   "planner.additional": "Další nastavení",
   "planner.groupsUnavailable": "Skupiny pro tyto úvazky nejsou v nabídce pro zvolený školní rok.",
-  "planner.twoLoads": "Pro souběžnou výuku potřebujete alespoň dva úvazky.",
   "planner.inputs": "Podklady pro rozvrh",
   "planner.inputsHint": "Kolize a platnost rozvrhu ověříte před zveřejněním.",
   "planner.complete.cycle": "Nastavit týdny výuky",
@@ -217,7 +216,6 @@ export const en = {
   "planner.additional": "Additional settings",
   "planner.groupsUnavailable":
     "Groups for these assignments are unavailable in the selected school year.",
-  "planner.twoLoads": "Parallel lessons require at least two assignments.",
   "planner.inputs": "Timetable preparation",
   "planner.inputsHint": "Review the inputs here. Check conflicts and validity before publishing.",
   "planner.complete.cycle": "Set up weeks",

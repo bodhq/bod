@@ -9,6 +9,7 @@ import {
   NavigationButton,
   RecordRow,
   Stack,
+  useAuthStore,
   useAuthUser,
   useConfirm,
   usePermissions,
@@ -18,7 +19,7 @@ import {
 import { schoolRole } from "@bod/school";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarSync } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { exportApi } from "../api";
 
@@ -31,6 +32,7 @@ export function CalendarSubscriptionAction({
 }) {
   const { t } = useTranslation("timetable");
   const [open, setOpen] = useState(false);
+  const session = useAuthStore((state) => state.sessionVersion);
   const user = useAuthUser();
   const can = usePermissions();
   const role = schoolRole(user);
@@ -49,7 +51,7 @@ export function CalendarSubscriptionAction({
           {available ? (
             <Stack>
               <p>{t("export.subscriptionHint", { name })}</p>
-              <CalendarSubscriptions key={child} studentId={child} />
+              <CalendarSubscriptions key={`${session}:${child}`} studentId={child} />
             </Stack>
           ) : (
             <p>{t("export.subscriptionUnavailable")}</p>
@@ -63,6 +65,14 @@ export function CalendarSubscriptionAction({
 function CalendarSubscriptions({ studentId }: { studentId: string }) {
   const { t } = useTranslation("timetable");
   const confirm = useConfirm();
+  // The confirmation provider can outlive the account or child that opened it.
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const client = useQueryClient();
   const user = useAuthUser();
   const can = usePermissions();
@@ -130,7 +140,7 @@ function CalendarSubscriptions({ studentId }: { studentId: string }) {
                       }),
                       confirmLabel: t("export.revoke"),
                       destructive: true,
-                      onConfirm: () => revoke.mutateAsync(item.id),
+                      onConfirm: () => (active.current ? revoke.mutateAsync(item.id) : undefined),
                     })
                   }
                 >
@@ -167,8 +177,10 @@ function CalendarSubscriptions({ studentId }: { studentId: string }) {
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(create.data.url);
+                setCopyError(null);
                 setCopied(true);
               } catch {
+                setCopied(false);
                 setCopyError(new Error(t("export.copyFailed")));
               }
             }}

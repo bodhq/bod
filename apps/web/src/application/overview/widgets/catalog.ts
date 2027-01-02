@@ -28,12 +28,16 @@ export const sources = {
 export type Metric = keyof typeof sources;
 export const displays = ["count", "list", "bars", "ring", "stacked"] as const;
 export type Display = (typeof displays)[number];
+export const periods = [7, 14, 30] as const;
+export const largeRoomSeats = 30;
+
 export interface Widget {
   id: Metric;
   display: Display;
   wide: boolean;
-  days?: 7 | 14 | 30;
+  days?: (typeof periods)[number];
 }
+
 export function readWidgets(input: unknown): Widget[] | null {
   if (!Array.isArray(input)) return null;
   const result: Widget[] = [];
@@ -48,11 +52,12 @@ export function readWidgets(input: unknown): Widget[] | null {
       id: item.id,
       display: displays.find((mode) => mode === item.display) ?? "count",
       wide: item.wide === true,
-      days: [7, 14, 30].includes(item.days) ? item.days : undefined,
+      days: periods.find((days) => days === item.days),
     });
   }
   return result;
 }
+
 export function widgetCatalog(
   can: (permission: string) => boolean,
   modules: string[],
@@ -105,6 +110,7 @@ export function widgetCatalog(
   };
   return (Object.keys(sources) as Metric[]).filter(active);
 }
+
 export function defaultWidgets(available: Metric[], personal: boolean, teacher: boolean): Widget[] {
   const priority: Metric[] = personal
     ? ["marks", "todo", "events", "unread", "respond"]
@@ -127,6 +133,7 @@ export function defaultWidgets(available: Metric[], personal: boolean, teacher: 
       wide: false,
     }));
 }
+
 export function moveWidget(items: Widget[], id: Metric, delta: number) {
   const index = items.findIndex((item) => item.id === id);
   const to = index + delta;
@@ -144,4 +151,12 @@ export function period(id: Metric) {
 
 export function widgetTitleKey(id: Metric, parent: boolean) {
   return parent && id === "marks" ? "widget.familyMarks" : (`widget.${id}` as const);
+}
+
+export function widgetDays(id: Metric, days?: Widget["days"]) {
+  return days ?? period(id) ?? periods[0];
+}
+
+export function widgetTitleValues(id: Metric, days?: Widget["days"]) {
+  return { days: widgetDays(id, days), seats: largeRoomSeats };
 }

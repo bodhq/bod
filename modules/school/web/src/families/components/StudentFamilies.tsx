@@ -22,6 +22,7 @@ import {
   rowLabel,
   Stack,
   SupportingText,
+  useAuthStore,
   usePageSeries,
   usePermissions,
   useQueryValue,
@@ -36,10 +37,16 @@ import { StudentDetailsButton } from "../../students/components/StudentDetails";
 import { registryHref } from "../../workspace/school-navigation";
 import { familyAccessQueries } from "../access/api";
 import { FamilyAccessView } from "../access/views/AccessView";
-import { useStudentFamilies } from "../hooks/useStudentFamilies";
+import { familyLimit, useStudentFamilies } from "../hooks/useStudentFamilies";
 
 // pro vazby zaka na rodinu, pro prepnuti ditete pouzij ChildPicker.
 export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
+  const [focus] = useQueryValue("zak");
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <StudentFamiliesView key={`${session}:${studentId ?? focus}`} studentId={studentId} />;
+}
+
+function StudentFamiliesView({ studentId }: { studentId?: string }) {
   const { t } = useTranslation("school");
   const model = useStudentFamilies(studentId);
   const can = usePermissions();
@@ -310,8 +317,8 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               {!model.parents.length && <p role="status">{t("families.noParents")}</p>}
             </div>
             {model.dirty &&
-              (model.changes.length > 500 ? (
-                <p role="alert">{t("families.limit")}</p>
+              (model.changes.length > familyLimit ? (
+                <p role="alert">{t("families.limit", { limit: familyLimit })}</p>
               ) : model.preview.isError ? (
                 <ErrorState error={model.preview.error} onRetry={model.preview.refetch} />
               ) : model.preview.isFetching ? (

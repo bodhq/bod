@@ -22,6 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, File, Image, Link2, NotebookTabs } from "lucide-react";
 import { useState } from "react";
 
+import { sharedQueryLimit } from "../../messages/limits";
 import { channelWork, useSharedItems } from "../../messages/queries";
 
 export function SharedItems({
@@ -44,7 +45,7 @@ export function SharedItems({
       <div className="ui-pane-filters">
         <Input
           type="search"
-          maxLength={200}
+          maxLength={sharedQueryLimit}
           aria-label={t("shared.search")}
           placeholder={t("shared.search")}
           value={text}

@@ -1,6 +1,7 @@
 import type { AttendanceResolutionBatch } from "@bod/api-client/types.gen";
 import type { useAttendanceResolution } from "../hooks/useAttendanceResolution";
 
+import { zAttendanceResolutionBatch } from "@bod/api-client/zod.gen";
 import {
   ChoiceGroup,
   DetailSection,
@@ -13,7 +14,7 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { lessonLimit } from "../lesson-selection";
+import { lessonLimits } from "../lesson-selection";
 
 export function AttendanceDecision({
   model,
@@ -62,7 +63,7 @@ export function AttendanceDecision({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             disabled={model.locked}
-            maxLength={10000}
+            maxLength={zAttendanceResolutionBatch.shape.reason.maxLength ?? undefined}
             required
           />
           {resolution === "unexcused" && <p>{t("deadline.unexcusedHint")}</p>}
@@ -103,7 +104,11 @@ export function AttendanceDecision({
         submitTone={reason.trim() && resolution === "unexcused" ? "danger" : undefined}
         disabled={
           !model.uncertain &&
-          (!chosen.length || !reason.trim() || chosen.length > lessonLimit || busy || invalid)
+          (!chosen.length ||
+            !reason.trim() ||
+            chosen.length > lessonLimits.resolution ||
+            busy ||
+            invalid)
         }
         pending={model.pending}
         dirty={dirty && !model.uncertain}

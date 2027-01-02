@@ -1,4 +1,4 @@
-import type { AssignmentWeekPlacement } from "@bod/api-client/types.gen";
+import type { AssignmentWeekPlacement, ChangePreview } from "@bod/api-client/types.gen";
 import type { Row } from "@bod/core";
 
 export type PlacementChange = {
@@ -100,6 +100,45 @@ export function placementReplacements(
   }));
 }
 
+// Server vrací všechny hodiny dotčených úvazků a týdnů v libovolném pořadí.
+export function matchesPlacementPreview(
+  preview: ChangePreview,
+  entries: Row[],
+  replacements: AssignmentWeekPlacement[],
+) {
+  const scope = (row: Row) => JSON.stringify([row.teaching_assignment_id, row.cycle_week_id]);
+  for (const rows of [preview.before, preview.after]) {
+    const ids = new Set<string>();
+    for (const row of rows) {
+      if (row.timetable_version_id !== preview.timetable_version_id) return false;
+      if (typeof row.id !== "string" || !row.id || ids.has(row.id)) return false;
+      ids.add(row.id);
+    }
+  }
+  const scopes = new Set(replacements.map(scope));
+  const current = entries.filter((row) => scopes.has(scope(row)));
+  if (placementChanges(current, preview.before).length) return false;
+  const position = (key: string, row: Row) =>
+    JSON.stringify([key, row.day_of_week, row.time_slot_id]);
+  const remaining = new Map<string, AssignmentWeekPlacement["terms"][number]>();
+  for (const replacement of replacements) {
+    const key = scope(replacement);
+    for (const term of replacement.terms) {
+      const slot = position(key, term);
+      if (remaining.has(slot)) return false;
+      remaining.set(slot, term);
+    }
+  }
+  for (const row of preview.after) {
+    const slot = position(scope(row), row);
+    const term = remaining.get(slot);
+    if (!term || (term.room_id ?? null) !== (row.room_id ?? null)) return false;
+    if (term.entry_id && term.entry_id !== row.id) return false;
+    remaining.delete(slot);
+  }
+  return remaining.size === 0;
+}
+
 function linkedAssignments(members: Row[], moving: Row) {
   const ids = new Set([String(moving.teaching_assignment_id)]);
   let previous = 0;
@@ -149,7 +188,12 @@ export function movingBlockEntries(
   let start = index;
   while (start > 0 && position(own[start] ?? {}) === position(own[start - 1] ?? {}) + 1) start--;
   const offset = start + Math.floor((index - start) / length) * length;
-  const selected = new Set(own.slice(offset, offset + length).map((row) => row.time_slot_id));
+  const selected = new Set<unknown>();
+  const first = position(own[offset] ?? {});
+  for (const row of own.slice(offset, offset + length)) {
+    if (position(row) !== first + selected.size) break;
+    selected.add(row.time_slot_id);
+  }
   return entries
     .filter(
       (row) =>

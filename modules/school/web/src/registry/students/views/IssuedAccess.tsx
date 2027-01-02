@@ -23,6 +23,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { registryQueries } from "../../api";
 import { Invitation } from "../components/IssueAccounts";
 
@@ -82,7 +83,7 @@ function Invitations() {
         <Input
           type="search"
           fieldWidth="standard"
-          maxLength={150}
+          maxLength={limits.invitationSearch}
           aria-label={t("people.query")}
           placeholder={t("people.query")}
           value={q}

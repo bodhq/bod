@@ -1,5 +1,6 @@
 import type { ChannelCreate, ChannelRead, TeamRead } from "@bod/api-client";
 
+import { zChannelCreate, zTeamCreate } from "@bod/api-client/zod.gen";
 import {
   Checkbox,
   ChoiceGroup,
@@ -22,7 +23,7 @@ import { LockKeyhole, Megaphone, MessagesSquare } from "lucide-react";
 import { useState } from "react";
 
 import { InvitePicker, PeoplePicker } from "../../people/components/PeoplePicker";
-import { maxSelectedMembers } from "../../people/selection";
+import { memberLimits } from "../../people/selection";
 import { useTeachingTeamPreview, useTeamActions, useTeamMembers, useTeams } from "../api";
 
 export function TeamForm({
@@ -48,7 +49,7 @@ export function TeamForm({
     (row) => `${row.group_id}:${row.subject_id}:${row.school_year_id}` === values.course,
   );
   const preview = useTeachingTeamPreview(values.kind === "teaching" ? course : undefined);
-  const memberLimit = preview.data?.member_limit ?? maxSelectedMembers;
+  const memberLimit = Math.min(preview.data?.member_limit ?? memberLimits.team, memberLimits.team);
   const available = (preview.data?.students ?? []).filter(
     (person) => person.account_active && !person.activation_pending && person.user_id !== user?.id,
   );
@@ -57,7 +58,7 @@ export function TeamForm({
     : available.filter((row) => row.suggested).map((row) => row.user_id);
   const membersValid =
     values.kind === "project"
-      ? values.memberIds.length <= maxSelectedMembers
+      ? values.memberIds.length <= memberLimits.team
       : !!course &&
         preview.isSuccess &&
         !preview.isFetching &&
@@ -98,7 +99,7 @@ export function TeamForm({
               <Input
                 label={t("name")}
                 value={values.name}
-                maxLength={200}
+                maxLength={zTeamCreate.shape.name.maxLength ?? undefined}
                 required
                 onChange={(event) => set({ ...values, name: event.target.value })}
               />
@@ -124,7 +125,7 @@ export function TeamForm({
             <Stack className="communication-team-members">
               {values.kind === "project" ? (
                 <InvitePicker
-                  limit={maxSelectedMembers}
+                  limit={memberLimits.team}
                   value={values.memberIds}
                   onChange={(memberIds) => set({ ...values, memberIds })}
                   exclude={user ? [user.id] : []}
@@ -313,7 +314,7 @@ export function ChannelForm({
       <Input
         label={t("channelName")}
         required
-        maxLength={200}
+        maxLength={zChannelCreate.shape.name.maxLength ?? undefined}
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
@@ -354,7 +355,7 @@ export function ChannelForm({
             people={options}
             value={selected}
             onChange={select}
-            limit={maxSelectedMembers}
+            limit={memberLimits.channel}
           />
         ) : (
           <p>{t("teamNoOthers")}</p>

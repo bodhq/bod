@@ -110,6 +110,7 @@ export const cs = {
   "chat.sentByYou": "Vy: {{body}}",
   "chat.searchChat": "Hledat v chatu",
   "chat.uncertain": "Odeslání zatím nelze potvrdit",
+  "chat.receiptMismatch": "Potvrzení neodpovídá odeslané zprávě.",
 } as const;
 
 export const en = {
@@ -222,4 +223,5 @@ export const en = {
   "chat.sentByYou": "You: {{body}}",
   "chat.searchChat": "Search this chat",
   "chat.uncertain": "Delivery could not be confirmed",
+  "chat.receiptMismatch": "The receipt does not match the sent message.",
 } satisfies MessageShape<typeof cs>;

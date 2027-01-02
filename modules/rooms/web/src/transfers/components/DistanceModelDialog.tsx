@@ -14,6 +14,8 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
+import { roomLimits } from "../../workspace/limits";
+
 export function DistanceModelDialog({
   initial,
   onSave,
@@ -68,7 +70,7 @@ export function DistanceModelDialog({
           value={name}
           onChange={(event) => setName(event.target.value)}
           required
-          maxLength={100}
+          maxLength={roomLimits.modelName}
           autoFocus
           disabled={save.isPending}
           placeholder={moduleI18n.t("rooms:copy.forExampleSchoolTransfers")}

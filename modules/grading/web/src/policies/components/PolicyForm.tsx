@@ -1,5 +1,6 @@
 import type { PolicyDraftCreate, PolicyDraftRead } from "@bod/api-client";
 
+import { zPolicyDraftCreate } from "@bod/api-client/zod.gen";
 import {
   addDays,
   CommandForm,
@@ -118,14 +119,14 @@ export function PolicyForm({
           label={t("policyTitle")}
           value={v.title}
           required
-          maxLength={200}
+          maxLength={zPolicyDraftCreate.shape.title.maxLength ?? undefined}
           onChange={(event) => set({ ...v, title: event.target.value })}
         />
         <Input
           label={t("policySource")}
           value={v.source}
           required
-          maxLength={500}
+          maxLength={zPolicyDraftCreate.shape.source_document_reference.maxLength ?? undefined}
           onChange={(event) => set({ ...v, source: event.target.value })}
         />
       </FormGrid>
@@ -138,7 +139,7 @@ export function PolicyForm({
         label={t("policyText")}
         value={v.text}
         required
-        maxLength={50000}
+        maxLength={zPolicyDraftCreate.shape.policy_text.maxLength ?? undefined}
         rows={10}
         onChange={(event) => set({ ...v, text: event.target.value })}
       />

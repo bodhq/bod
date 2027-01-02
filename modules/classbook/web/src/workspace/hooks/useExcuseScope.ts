@@ -2,7 +2,15 @@ import {
   completenessChoicesApiV1ClassbookCompletenessChoicesGet,
   listDelegationsApiV1ClassbookTeacherDelegationsGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, collectPages, useAuthStore, workspaceKey } from "@bod/core";
+import { zListDelegationsApiV1ClassbookTeacherDelegationsGetQuery as listDelegationsQuery } from "@bod/api-client/zod.gen";
+import {
+  apiClient,
+  apiData,
+  collectPages,
+  maxPageSize,
+  useAuthStore,
+  workspaceKey,
+} from "@bod/core";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 export type ExcuseScope = "none" | "read" | "decide" | "own";
@@ -18,6 +26,7 @@ export function useExcuseScope(enabled: boolean) {
   const session = useAuthStore((state) => state.sessionVersion);
   return useQuery({ ...excuseScopeQuery(session), enabled });
 }
+
 export function excuseScopeQuery(session: number) {
   return queryOptions<{ scope: ExcuseScope; refresh: number }>({
     queryKey: [...workspaceKey, "classbook-excuse-scope", session],
@@ -45,7 +54,7 @@ export function excuseScopeQuery(session: number) {
             }),
           ),
         signal,
-        { pageSize: 100 },
+        { pageSize: maxPageSize(listDelegationsQuery) },
       );
       let refresh = 60000;
       for (const grant of grants) {

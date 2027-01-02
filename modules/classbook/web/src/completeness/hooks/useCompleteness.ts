@@ -4,11 +4,13 @@ import {
   completenessApiV1ClassbookCompletenessGet,
   completenessChoicesApiV1ClassbookCompletenessChoicesGet,
 } from "@bod/api-client/sdk.gen";
+import { zCompletenessChoicesApiV1ClassbookCompletenessChoicesGetQuery as completenessChoicesQuery } from "@bod/api-client/zod.gen";
 import {
   addDays,
   apiClient,
   apiData,
   collectPages,
+  maxPageSize,
   monday,
   schoolDay,
   today,
@@ -65,7 +67,7 @@ export function useClassChoices(enabled = true) {
             }),
           ),
         signal,
-        { pageSize: 100 },
+        { pageSize: maxPageSize(completenessChoicesQuery) },
       ),
   });
 }

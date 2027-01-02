@@ -17,7 +17,12 @@ import type {
 } from "@bod/api-client";
 
 import {
+  zListTeamMembersApiV1CommunicationTeamsTeamIdMembersGetQuery as listTeamMembersQuery,
+  zTeachingTeamPreviewApiV1CommunicationTeamsTeachingPreviewGetQuery as teachingTeamPreviewQuery,
+} from "@bod/api-client/zod.gen";
+import {
   collectPages,
+  maxPageSize,
   request,
   useCollectionSeries,
   useDomainCommand,
@@ -89,7 +94,7 @@ export const useTeamMembers = (teamId: string, enabled = true) =>
             query: { offset, limit },
           }),
         signal,
-        { pageSize: 100 },
+        { pageSize: maxPageSize(listTeamMembersQuery) },
       ),
   });
 
@@ -110,7 +115,7 @@ export const teamApi = {
         subject_id: subject,
         context_date: date,
         offset,
-        limit: 100,
+        limit: maxPageSize(teachingTeamPreviewQuery),
       },
     }),
   syncPreview: (id: string, date: string, signal?: AbortSignal) =>

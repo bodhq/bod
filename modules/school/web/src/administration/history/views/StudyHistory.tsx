@@ -29,6 +29,7 @@ import {
 } from "@bod/core";
 import { type ReactNode, useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 import { StudyTransfer } from "../components/StudyTransfer";
 import { studyLinks } from "../study-links";
@@ -388,20 +389,20 @@ function StudyEventForm({
       </FormGrid>
       <FormGrid>
         <Input
-          maxLength={100}
+          maxLength={limits.studyReason}
           label={t("admin.reasonCode")}
           value={values.reasonCode}
           onChange={(e) => set({ ...values, reasonCode: e.target.value })}
         />
         <Input
-          maxLength={100}
+          maxLength={limits.studyField}
           required={!!initial && values.type === "field_changed"}
           label={t("admin.fieldCode")}
           value={values.field}
           onChange={(e) => set({ ...values, field: e.target.value })}
         />
         <Input
-          maxLength={100}
+          maxLength={limits.studyForm}
           required={!!initial && values.type === "form_changed"}
           label={t("admin.formCode")}
           value={values.form}
@@ -415,7 +416,7 @@ function StudyEventForm({
         <p role="status">{t("review.checkForm")}</p>
       )}
       <Textarea
-        maxLength={1000}
+        maxLength={limits.studySource}
         required={!!initial}
         label={t("admin.source")}
         value={values.source}
@@ -424,7 +425,7 @@ function StudyEventForm({
       {previous && (
         <Textarea
           required
-          maxLength={1000}
+          maxLength={limits.studyCorrection}
           label={t("admin.reason")}
           value={values.correction}
           onChange={(e) => set({ ...values, correction: e.target.value })}

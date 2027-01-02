@@ -43,7 +43,8 @@ export const cs = {
   formIdentifiers: "Zadejte pouze názvy oddělené mezerou nebo čárkou.",
   formFailed: "Úlohu nelze dokončit. Zkontrolujte zadání a dostupnost modulu u správce.",
   emptyFormResult: "Žádné",
-  communityHint: "Plánované komunitní moduly. Převzetí balíčků spravuje škola mimo web.",
+  openRegistry: "Otevřít registr modulů",
+  communityHint: "Tato verze přehledu obsahuje pouze plány. Balíčky spravuje škola mimo web.",
   registryHint:
     "Přehled vydání a plánovaných modulů. Revize registru {{revision}}. Balíčky spravuje škola mimo web.",
   listed: "V registru",
@@ -138,7 +139,9 @@ export const en = {
   formFailed:
     "Cannot complete this task. Check your input and ask your administrator about module availability.",
   emptyFormResult: "None",
-  communityHint: "Planned community modules. Your school manages packages outside the web app.",
+  openRegistry: "Open module registry",
+  communityHint:
+    "This snapshot contains plans only. Your school manages packages outside the web app.",
   registryHint:
     "Releases and planned modules. Registry revision {{revision}}. Your school manages packages outside the web app.",
   listed: "Listed",

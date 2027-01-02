@@ -18,15 +18,7 @@ import { useIdentityCommand } from "../hooks/useIdentityCommand";
 import { CommandError } from "./RecordFields";
 
 export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
-  const { t } = useTranslation("school");
   const can = usePermissions();
-  const [open, edit] = useState(false);
-  const [field, choose] = useState<Field>("national_id");
-  const [until, date] = useState("");
-  const [proposal, allow] = useState(false);
-  const [checked, check] = useState(false);
-  const [saved, notice] = useState(false);
-  const command = useIdentityCommand();
   if (
     !can("school.identity.verify") ||
     grant.revoked_at ||
@@ -34,6 +26,20 @@ export function AuthorityEditor({ grant }: { grant: AccessGrantRead }) {
     !["authorized_contact", "legal_guardian"].includes(grant.relationship)
   )
     return null;
+  return (
+    <AuthorityForm key={`${grant.id}:${grant.revision}:${grant.relationship}`} grant={grant} />
+  );
+}
+
+function AuthorityForm({ grant }: { grant: AccessGrantRead }) {
+  const { t } = useTranslation("school");
+  const [open, edit] = useState(false);
+  const [field, choose] = useState<Field>("national_id");
+  const [until, date] = useState("");
+  const [proposal, allow] = useState(false);
+  const [checked, check] = useState(false);
+  const [saved, notice] = useState(false);
+  const command = useIdentityCommand();
   const evidence =
     grant.relationship === "legal_guardian" ? "legal_guardianship" : "special_mandate";
   if (!open)

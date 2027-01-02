@@ -11,6 +11,7 @@ import {
 } from "@bod/core";
 
 import { AttendanceDuration, AttendanceHours } from "../../attendance/components/AttendanceHours";
+import { lessonLimits } from "../../attendance/lesson-selection";
 import { ExcuseDecisionStatus } from "./ExcuseStatus";
 
 // pro jednotlive omlouvane hodiny, souhrn uved pres ExcuseSummary.
@@ -30,6 +31,7 @@ export function ExcuseHourList({
   const { t } = useTranslation("classbook");
   return (
     <AttendanceHours
+      lessonLimit={lessonLimits.review}
       items={items}
       getId={(row) => row.item.attendance_record_id}
       canSelect={(row) => row.can_decide}

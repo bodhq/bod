@@ -174,21 +174,26 @@
     gap: 0 var(--related-gap);
     align-items: center;
   }
+
   .assignment-heading h4 {
     min-width: 0;
     max-width: 100%;
   }
+
   .assignment-heading .assignment-title {
     width: max-content;
     max-width: calc(100% + var(--related-gap));
   }
+
   .assignment-heading .assignment-title > span:last-child {
     width: max-content;
     max-width: 100%;
   }
+
   .assignment-heading .assignment-byline {
     font-size: var(--bod-type-small);
   }
+
   .assignment-card .assignment-excerpt {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -197,25 +202,30 @@
     line-height: 1.45;
     max-inline-size: 72ch;
   }
+
   .assignment-copy {
     align-self: center;
     justify-items: start;
   }
+
   .assignment-deadline {
     background: var(--theme-surface-200);
     padding: var(--bod-space-2);
     border-radius: var(--radius-control);
     justify-self: start;
   }
-  @container (min-width:33rem) {
+
+  @container (min-width: 33rem) {
     .assignment-deadline {
       align-items: center;
       justify-self: stretch;
     }
+
     .assignment-card .assignment-excerpt {
       -webkit-line-clamp: 1;
     }
   }
+
   .assignment-summary {
     display: flex;
     flex-wrap: wrap;
@@ -227,19 +237,23 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
+
   .assignment-summary > strong {
     margin-inline-end: auto;
   }
+
   .assignment-summary > progress {
     flex: 1 1 11rem;
     min-inline-size: 0;
   }
+
   .assignment-question {
     display: grid;
     gap: var(--related-gap);
     overflow-wrap: anywhere;
     container-type: inline-size;
   }
+
   .assignment-question ol {
     padding: 0;
     margin: 0;
@@ -248,6 +262,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: var(--bod-space-2);
   }
+
   .assignment-reading,
   .assignment-question li {
     padding: var(--bod-space-3);
@@ -255,10 +270,12 @@
     border-radius: var(--radius-control);
     overflow-wrap: anywhere;
   }
+
   .assignment-reading {
     line-height: 1.55;
     min-inline-size: 0;
   }
+
   .assignment-question li,
   .assignment-option {
     display: flex;
@@ -266,14 +283,17 @@
     gap: var(--related-gap);
     min-width: 0;
   }
+
   .assignment-option > span,
   .assignment-question li > span:first-child {
     color: var(--color-text-secondary);
     font-weight: var(--bod-type-semibold);
   }
+
   .assignment-question li[data-correct="true"] {
     background: var(--selection-background);
   }
+
   .assignment-question li svg {
     flex: none;
     margin-inline-start: auto;

@@ -19,11 +19,13 @@ import {
   referenceSourceApiV1CommunicationReferencesSourcesSourceTypeSourceIdGet,
   referenceSourcesApiV1CommunicationReferencesSourcesGet,
 } from "@bod/api-client/sdk.gen";
+import { zReferenceSourcesApiV1CommunicationReferencesSourcesGetQuery as referenceSourcesQuery } from "@bod/api-client/zod.gen";
 import {
   apiClient,
   apiData,
   apiNullableData,
   collectPages,
+  maxPageSize,
   request,
   useDomainCommand,
 } from "@bod/core";
@@ -47,7 +49,7 @@ export const referenceQueries = {
             return page.sources.map((row) => row.source_id);
           },
           signal,
-          { pageSize: 100 },
+          { pageSize: maxPageSize(referenceSourcesQuery) },
         ),
     }),
   destinations: (type: ReferencePreviewInput["source_type"], id: string) =>

@@ -11,6 +11,7 @@ import {
   Select,
   SupportingText,
   toast,
+  useCommandSession,
   useRecordCatalog,
   useTranslation,
   useWorkspaceRefresh,
@@ -42,6 +43,7 @@ export function DaysOffForm({
   const { t } = useTranslation("timetable");
   const resource = useRecordCatalog().getResource("teaching_plan_calendar_days");
   const refresh = useWorkspaceRefresh();
+  const checkSession = useCommandSession();
   const [period, setPeriod] = useState({ from: "", to: "" });
   const [preset, setPreset] = useState("holiday");
   const [note, setNote] = useState("");
@@ -90,8 +92,10 @@ export function DaysOffForm({
         let saved = 0;
         setProgress({ saved, total: dates.length, failed: false });
         try {
+          checkSession();
           await saveDaysOff(resource, bodies, () => {
             saved++;
+            checkSession();
             setProgress({ saved, total: dates.length, failed: false });
           });
         } catch (error) {
@@ -100,6 +104,7 @@ export function DaysOffForm({
         } finally {
           await refresh();
         }
+        checkSession();
       }}
       onSaved={() => {
         toast.success(t("daysOff.saved", { count: dates.length }));

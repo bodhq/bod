@@ -46,7 +46,7 @@ export const cs = {
   "excuses.selectionChanged": "Stav hodin se změnil",
   "excuses.selectionChangedDescription":
     "Zkontrolujte hodiny v omluvence. Rozepsaný důvod zůstal zachovaný.",
-  "excuses.tooManyHours": "V omluvence může být nejvýše 100 hodin",
+  "excuses.tooManyHours": "V omluvence může být nejvýše {{limit}} hodin",
   "excuses.tooManyHoursDescription": "Zvolte kratší období nebo odeberte některé hodiny.",
   "excuses.discardTitle": "Zahodit rozepsanou omluvenku?",
   "excuses.discardDescription": "Důvod omluvení ještě nebyl odeslán.",
@@ -129,7 +129,7 @@ export const en = {
   "excuses.selectionChanged": "Lesson status has changed",
   "excuses.selectionChangedDescription":
     "Check the included lessons. Your reason has been preserved.",
-  "excuses.tooManyHours": "An excuse note can include up to 100 lessons",
+  "excuses.tooManyHours": "An excuse note can include up to {{limit}} lessons",
   "excuses.tooManyHoursDescription": "Choose a shorter period or remove some lessons.",
   "excuses.discardTitle": "Discard the excuse note?",
   "excuses.discardDescription": "The absence reason has not been sent.",

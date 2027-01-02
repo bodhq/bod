@@ -22,6 +22,7 @@ export const cs = {
   "copy.couldNotIdentifyTheCurrentDeviceRefresh":
     "Aktuální zařízení nelze rozpoznat. Obnovte seznam zařízení.",
   "copy.theRecordDoesNotHaveAComplete": "Záznam nemá úplný identifikátor.",
+  "copy.recordMismatch": "Načtený záznam neodpovídá výběru. Zkuste ho načíst znovu.",
   "copy.applicationModuleRegistrationIsMissing": "Chybí registrace modulů aplikace.",
   "copy.unknownOperation": "Neznámá operace: {{value0}}",
   "copy.unknownResource": "Neznámá evidence: {{value0}}",
@@ -154,6 +155,7 @@ export const en = {
   "copy.couldNotIdentifyTheCurrentDeviceRefresh":
     "Could not identify the current device. Refresh the device list.",
   "copy.theRecordDoesNotHaveAComplete": "The record does not have a complete identifier.",
+  "copy.recordMismatch": "The returned record does not match your selection. Try loading it again.",
   "copy.applicationModuleRegistrationIsMissing": "Application module registration is missing.",
   "copy.unknownOperation": "Unknown operation: {{value0}}",
   "copy.unknownResource": "Unknown resource: {{value0}}",

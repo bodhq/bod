@@ -1,3 +1,4 @@
+import { zExcuseRequest } from "@bod/api-client/zod.gen";
 import {
   Badge,
   CancelButton,
@@ -22,7 +23,7 @@ import {
 } from "@bod/core";
 
 import { useOwnAttendance } from "../hooks/useOwnAttendance";
-import { lessonLimit, spansDays } from "../lesson-selection";
+import { lessonLimits, spansDays } from "../lesson-selection";
 import { LessonSelection } from "./AttendanceDays";
 import { AttendanceDeadline } from "./AttendanceDeadline";
 import { AttendanceHours } from "./AttendanceHours";
@@ -121,6 +122,7 @@ export function OwnAttendance({
               {canRequest && spansDays(eligible) && (
                 <PanelToolbar compact>
                   <LessonSelection
+                    lessonLimit={lessonLimits.request}
                     ids={eligible.map((row) => row.id)}
                     selected={selected}
                     disabled={locked}
@@ -131,6 +133,7 @@ export function OwnAttendance({
                 </PanelToolbar>
               )}
               <AttendanceHours
+                lessonLimit={lessonLimits.request}
                 key={`${student}:${attendance.period.from}:${attendance.period.to}`}
                 items={visible}
                 selected={selected}
@@ -174,7 +177,7 @@ export function OwnAttendance({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             required
-            maxLength={10000}
+            maxLength={zExcuseRequest.shape.reason.maxLength ?? undefined}
             disabled={locked}
           />
         )}
@@ -184,9 +187,9 @@ export function OwnAttendance({
             message={t("excuses.selectionChangedDescription")}
           />
         )}
-        {selected.length > lessonLimit && (
+        {selected.length > lessonLimits.request && (
           <ErrorState
-            title={t("excuses.tooManyHours")}
+            title={t("excuses.tooManyHours", { limit: lessonLimits.request })}
             message={t("excuses.tooManyHoursDescription")}
           />
         )}
@@ -220,7 +223,7 @@ export function OwnAttendance({
               (!uncertain &&
                 (!!rangeError ||
                   !chosen.length ||
-                  selected.length > lessonLimit ||
+                  selected.length > lessonLimits.request ||
                   invalidSelection ||
                   query.isFetching ||
                   query.isError ||

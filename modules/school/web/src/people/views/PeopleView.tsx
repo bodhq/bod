@@ -27,6 +27,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../limits";
 import { peopleQueries, usePeopleActions } from "../api";
 import { PersonCode } from "../components/PersonCode";
 import { PersonDetails } from "../components/PersonDetails";
@@ -42,7 +43,7 @@ function name(person: PersonRead | PersonChoice) {
   );
 }
 
-const selectionLimit = 500;
+const selectionLimit = limits.roleChanges;
 
 export function PeopleView() {
   const { t } = useTranslation("school");
@@ -81,7 +82,7 @@ export function PeopleView() {
         }}
       />
       {manage && single && single.id === editing && (
-        <SchoolRoles key={single.id} person={single} close={() => open(undefined)} />
+        <SchoolRoles key={`roles:${single.id}`} person={single} close={() => open(undefined)} />
       )}
     </>
   );
@@ -108,7 +109,7 @@ export function PeopleView() {
       >
         <Input
           type="search"
-          maxLength={100}
+          maxLength={limits.peopleSearch}
           label={t("people.search")}
           value={term}
           onChange={(event) => {

@@ -74,6 +74,7 @@
   .live-qr > .live-stack {
     inset: -19%;
   }
+
   .live-join-art {
     position: relative;
     width: min(84%, 21rem);
@@ -113,6 +114,7 @@
   :root[data-high-contrast="true"] .live-stack {
     display: none;
   }
+
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     .live-stack {
       display: none;

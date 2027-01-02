@@ -1,6 +1,12 @@
 import type { InstitutionRead, OrganizationRead } from "@bod/api-client";
 
 import {
+  zInstitutionCreate,
+  zInstitutionUpdate,
+  zOrganizationCreate,
+  zOrganizationUpdate,
+} from "@bod/api-client/zod.gen";
+import {
   Button,
   CommandForm,
   DetailList,
@@ -16,6 +22,10 @@ import {
 import { useState } from "react";
 
 import { useSchoolAdministrationActions } from "../../api";
+
+// validate_activities v registry/profiles.py omezuje jednotlivý kód mimo schéma OpenAPI.
+const activityCodeLength = 100;
+const izoDigits = 9;
 
 export function OrganizationProfile({
   organization,
@@ -100,7 +110,7 @@ export function OrganizationProfile({
 
 // pro udaje organizace, pro instituci pouzij InstitutionForm.
 export function OrganizationForm({
-  organization,
+  organization: initialOrganization,
   onClose,
 }: {
   organization?: OrganizationRead;
@@ -108,6 +118,9 @@ export function OrganizationForm({
 }) {
   const { t } = useTranslation("school");
   const actions = useSchoolAdministrationActions();
+  // Revize a vstupní hodnoty musí pocházet ze stejného načtení.
+  const [organization] = useState(initialOrganization);
+  const fields = organization ? zOrganizationUpdate.shape : zOrganizationCreate.shape;
   const [values, set] = useState({
     name: organization?.name ?? "",
     red_izo: organization?.red_izo ?? "",
@@ -123,7 +136,7 @@ export function OrganizationForm({
       onClose={onClose}
       disabled={
         !values.name.trim() ||
-        !/^\d{9}$/.test(values.red_izo) ||
+        !fields.red_izo.safeParse(values.red_izo).success ||
         !values.founder.trim() ||
         (!!organization && !values.reason.trim())
       }
@@ -145,7 +158,7 @@ export function OrganizationForm({
       <SupportingText>{t("admin.profileHint")}</SupportingText>
       <Input
         required
-        maxLength={250}
+        maxLength={fields.name.maxLength ?? undefined}
         label={t("admin.name")}
         value={values.name}
         onChange={(e) => set({ ...values, name: e.target.value })}
@@ -154,17 +167,19 @@ export function OrganizationForm({
         <Input
           required
           inputMode="numeric"
-          maxLength={9}
+          maxLength={izoDigits}
           label={t("admin.redIzo")}
           error={
-            values.red_izo && !/^\d{9}$/.test(values.red_izo) ? t("admin.idFormat") : undefined
+            values.red_izo && !fields.red_izo.safeParse(values.red_izo).success
+              ? t("admin.idFormat")
+              : undefined
           }
           value={values.red_izo}
           onChange={(e) => set({ ...values, red_izo: e.target.value })}
         />
         <Input
           required
-          maxLength={250}
+          maxLength={fields.founder.maxLength ?? undefined}
           label={t("admin.founder")}
           value={values.founder}
           onChange={(e) => set({ ...values, founder: e.target.value })}
@@ -173,7 +188,7 @@ export function OrganizationForm({
       {organization && (
         <Textarea
           required
-          maxLength={1000}
+          maxLength={zOrganizationUpdate.shape.reason.maxLength ?? undefined}
           label={t("admin.reason")}
           value={values.reason}
           onChange={(e) => set({ ...values, reason: e.target.value })}
@@ -186,7 +201,7 @@ export function OrganizationForm({
 // pro udaje instituce, pro organizaci pouzij OrganizationForm.
 export function InstitutionForm({
   organization,
-  institution,
+  institution: initialInstitution,
   onClose,
 }: {
   organization: string;
@@ -195,6 +210,8 @@ export function InstitutionForm({
 }) {
   const { t } = useTranslation("school");
   const actions = useSchoolAdministrationActions();
+  const [institution] = useState(initialInstitution);
+  const fields = institution ? zInstitutionUpdate.shape : zInstitutionCreate.shape;
   const [values, set] = useState({
     name: institution?.name ?? "",
     izo: institution?.izo ?? "",
@@ -206,14 +223,15 @@ export function InstitutionForm({
     .split(/\r?\n/)
     .map((value) => value.trim())
     .filter(Boolean);
-  const codesError =
-    codes.length > 100
-      ? t("admin.codesLimit")
-      : codes.some((code) => code.length > 100)
-        ? t("admin.codeLength")
-        : new Set(codes).size !== codes.length
-          ? t("admin.codeDuplicate")
-          : undefined;
+  const codeCheck = fields.activity_codes.safeParse(codes);
+  const limit = codeCheck.error?.issues.find((issue) => issue.code === "too_big");
+  const codesError = limit
+    ? t("admin.codesLimit", { limit: String(limit.maximum) })
+    : codes.some((code) => Array.from(code).length > activityCodeLength)
+      ? t("admin.codeLength", { limit: activityCodeLength })
+      : new Set(codes).size !== codes.length
+        ? t("admin.codeDuplicate")
+        : undefined;
   return (
     <CommandForm
       presentation="dialog"
@@ -223,7 +241,7 @@ export function InstitutionForm({
       onClose={onClose}
       disabled={
         !values.name.trim() ||
-        !/^\d{9}$/.test(values.izo) ||
+        !fields.izo.safeParse(values.izo).success ||
         !values.kind.trim() ||
         !!codesError ||
         (!!institution && !values.reason.trim())
@@ -246,7 +264,7 @@ export function InstitutionForm({
     >
       <Input
         required
-        maxLength={250}
+        maxLength={fields.name.maxLength ?? undefined}
         label={t("admin.name")}
         value={values.name}
         onChange={(e) => set({ ...values, name: e.target.value })}
@@ -255,15 +273,19 @@ export function InstitutionForm({
         <Input
           required
           inputMode="numeric"
-          maxLength={9}
+          maxLength={izoDigits}
           label={t("admin.izo")}
-          error={values.izo && !/^\d{9}$/.test(values.izo) ? t("admin.idFormat") : undefined}
+          error={
+            values.izo && !fields.izo.safeParse(values.izo).success
+              ? t("admin.idFormat")
+              : undefined
+          }
           value={values.izo}
           onChange={(e) => set({ ...values, izo: e.target.value })}
         />
         <Input
           required
-          maxLength={100}
+          maxLength={fields.kind.maxLength ?? undefined}
           label={t("admin.institutionKind")}
           value={values.kind}
           onChange={(e) => set({ ...values, kind: e.target.value })}
@@ -279,7 +301,7 @@ export function InstitutionForm({
       {institution && (
         <Textarea
           required
-          maxLength={1000}
+          maxLength={zInstitutionUpdate.shape.reason.maxLength ?? undefined}
           label={t("admin.reason")}
           value={values.reason}
           onChange={(e) => set({ ...values, reason: e.target.value })}

@@ -20,7 +20,7 @@ import { Bell } from "lucide-react";
 import { useState } from "react";
 
 import { canResolve, needsExcuse, reviewStatus } from "../attendance-review";
-import { lessonLimit, spansDays } from "../lesson-selection";
+import { lessonLimits, spansDays } from "../lesson-selection";
 import { LessonSelection } from "./AttendanceDays";
 import { AttendanceDeadline, DeadlineSignals } from "./AttendanceDeadline";
 import { AttendanceDecision } from "./AttendanceDecision";
@@ -73,8 +73,11 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
           <NavigationLink href={`/app/classbook?view=decide&request=${active.request}`}>
             {t("review.openRequest")}
           </NavigationLink>
-        ) : unresolved.length > 1 && spansDays(records) && unresolved.length <= lessonLimit ? (
+        ) : unresolved.length > 1 &&
+          spansDays(records) &&
+          unresolved.length <= lessonLimits.resolution ? (
           <LessonSelection
+            lessonLimit={lessonLimits.resolution}
             ids={unresolved}
             onChange={select}
             selected={selection}
@@ -84,11 +87,12 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
           />
         ) : undefined}
       </PanelToolbar>
-      {unresolved.length > lessonLimit && <p>{t("excuses.tooManyHoursDescription")}</p>}
+      {unresolved.length > lessonLimits.resolution && <p>{t("excuses.tooManyHoursDescription")}</p>}
       {pending && !canDecide && <p className="attendance-hint">{t("review.pendingHint")}</p>}
       {!canDecide && !pending && !decision.dirty && <p>{t("deadline.readOnly")}</p>}
 
       <AttendanceHours
+        lessonLimit={lessonLimits.resolution}
         items={records}
         getId={(row) => row.id}
         canSelect={canResolve}

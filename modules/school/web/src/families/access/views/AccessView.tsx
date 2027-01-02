@@ -33,17 +33,18 @@ import { AuthorityEditor } from "../../../identity/components/AuthorityEditor";
 import { familyAccessQueries } from "../api";
 import { GrantEditor, RevokeGrantForm, StudentAccessForm } from "../components/AccessForms";
 
-export function FamilyAccessView({
-  student,
-  users,
-  parentIds,
-  onBack,
-}: {
+type FamilyAccessProps = {
   student: Row;
   users: Row[];
   parentIds: string[];
   onBack: () => void;
-}) {
+};
+
+export function FamilyAccessView(props: FamilyAccessProps) {
+  return <StudentAccessDialog key={String(props.student.id)} {...props} />;
+}
+
+function StudentAccessDialog({ student, users, parentIds, onBack }: FamilyAccessProps) {
   const { t } = useTranslation("school");
 
   const studentId = String(student.id);

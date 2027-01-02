@@ -146,10 +146,6 @@
     background: var(--theme-surface-100);
   }
 
-  .app-dialog[data-presentation="dialog"]:not([data-scroll-all]) > .dialog-content {
-    flex: 1 1 auto;
-  }
-
   .dialog-content {
     min-width: 0;
     min-height: 0;
@@ -158,6 +154,10 @@
     scrollbar-gutter: stable;
     overscroll-behavior: contain;
     scroll-padding-block: var(--dialog-padding);
+  }
+
+  .app-dialog[data-presentation="dialog"]:not([data-scroll-all]) > .dialog-content {
+    flex: 1 1 auto;
   }
 
   .app-dialog[data-presentation="dialog"]:not(.ui-command-palette, .ui-viewer)

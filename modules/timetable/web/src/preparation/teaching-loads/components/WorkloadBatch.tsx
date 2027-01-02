@@ -2,7 +2,7 @@ import type { WorkloadRow } from "@bod/api-client";
 import type { Row } from "@bod/core";
 import type { useTeachingLoadDrafts } from "../hooks/useTeachingLoadDrafts";
 
-import { zTeachingAssignmentsCreate } from "@bod/api-client/zod.gen";
+import { zTeachingAssignmentsCreate, zWorkloads } from "@bod/api-client/zod.gen";
 import {
   Button,
   Checkbox,
@@ -13,6 +13,7 @@ import {
   LoadingState,
   MoreRows,
   RecordRow,
+  requireValue,
   SelectionPicker,
   Stack,
   SupportingText,
@@ -23,6 +24,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { findingTitleKey, isPreferenceFinding } from "../../../planning/analysis/findings";
 import { useWorkloadBatch } from "../api";
+
+const assignmentLimit = requireValue(zWorkloads.shape.changes.toJSONSchema().maxItems);
 
 type Props = {
   drafts?: ReturnType<typeof useTeachingLoadDrafts>;
@@ -62,7 +65,7 @@ export function WorkloadBatch({
   const byId = new Map(assignments.map((row) => [String(row.id), row]));
   const changes: WorkloadRow[] = [];
   const weekIds = new Set(weeks.map((week) => String(week.id)));
-  let valid = !!ids.length && ids.length <= 500;
+  let valid = !!ids.length && ids.length <= assignmentLimit;
   for (const id of ids) {
     const values = drafts
       ? Object.fromEntries(
@@ -261,7 +264,7 @@ export function WorkloadBatch({
                 content: (
                   <SelectionPicker
                     bulk
-                    limit={500}
+                    limit={assignmentLimit}
                     label={t("loads.title")}
                     value={ids}
                     onChange={(value: string[]) => {

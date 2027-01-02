@@ -36,6 +36,7 @@ import { MessageReference } from "../../references/components/ReferenceCards";
 import { useMessageActions } from "../api";
 import { standaloneEmojiCount } from "../emoji";
 import { useSwipeReply } from "../hooks/useSwipeReply";
+import { editLimits } from "../limits";
 import { asContent, changeText, messageDraft, type People } from "../mentions";
 import { MessageAcknowledgement } from "./Announcements";
 import { MessageReactions, useMessageReactions } from "./MessageReactions";
@@ -157,14 +158,19 @@ export const MessageItem = memo(function MessageItem({
     [message, people, t],
   );
   const [edit, setEdit] = useState<{
+    messageId: string;
     draft: Draft;
     original: string;
     revision: MessageView["revision"];
   } | null>(null);
+  const editable = own && canWrite && !message.deleted_at && !!message.revision;
+  // Keep the original revision for conflict detection, but never transfer a draft to another message.
+  if (edit && (!editable || edit.messageId !== message.id)) setEdit(null);
   function beginEdit() {
-    if (!own || !canWrite || message.deleted_at || !message.revision || edit) return;
+    if (!editable || edit) return;
     const ids = message.mention_user_ids ?? [];
     setEdit({
+      messageId: message.id,
       revision: message.revision,
       original: source.body,
       draft: {
@@ -221,6 +227,7 @@ export const MessageItem = memo(function MessageItem({
     : undefined;
   const tools = (
     <MessageTools
+      key={`${message.id}:${own}:${canModerate}:${canWrite}:${!!message.deleted_at}`}
       message={message}
       actions={actions}
       reactions={reactions}
@@ -345,12 +352,12 @@ export const MessageItem = memo(function MessageItem({
                           !dirty ||
                           !edit.draft.body.trim() ||
                           !edit.revision ||
-                          content.length > 100 ||
+                          content.length > editLimits.content ||
                           actions.isPending
                         )
                           return;
                         try {
-                          await actions.edit(message.id, {
+                          await actions.edit(edit.messageId, {
                             body: edit.draft.body,
                             content,
                             expected_revision: edit.revision,
@@ -390,7 +397,7 @@ export const MessageItem = memo(function MessageItem({
                         }}
                         label={t("editMessage")}
                         value={edit.draft.body}
-                        maxLength={20000}
+                        maxLength={editLimits.body}
                         onChange={(event) =>
                           setEdit({
                             ...edit,
@@ -403,13 +410,17 @@ export const MessageItem = memo(function MessageItem({
                         }
                         disabled={actions.isPending}
                       />
-                      {content.length > 100 && <p role="alert">{t("chat.mentionLimit")}</p>}
+                      {content.length > editLimits.content && (
+                        <p role="alert">{t("chat.mentionLimit")}</p>
+                      )}
                       {actions.isError && <ErrorState error={actions.error} />}
                       <FormActions
                         onCancel={closeEditor}
                         dirty={dirty}
                         pending={actions.isPending}
-                        disabled={!dirty || !edit.draft.body.trim() || content.length > 100}
+                        disabled={
+                          !dirty || !edit.draft.body.trim() || content.length > editLimits.content
+                        }
                         submitLabel={t("saveEdit")}
                       />
                     </form>

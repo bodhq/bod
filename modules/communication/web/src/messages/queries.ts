@@ -11,8 +11,11 @@ import {
   previewAttachmentsApiV1CommunicationConversationsConversationIdMessagesPreviewPost,
   previewGroupMentionsApiV1CommunicationConversationsConversationIdMentionsPreviewPost,
 } from "@bod/api-client/sdk.gen";
+import { zPendingAnnouncementsApiV1CommunicationAnnouncementsPendingGetQuery as pendingQuery } from "@bod/api-client/zod.gen";
 import { apiClient, apiData, i18n, request } from "@bod/core";
 import { queryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { recipientPageSize } from "./limits";
 
 const base = "/api/v1/communication";
 
@@ -21,11 +24,19 @@ export function usePendingNotices(enabled: boolean) {
     enabled,
     queryKey: ["communication", "pending-notices"],
     initialPageParam: undefined as number | undefined,
-    queryFn: ({ signal, pageParam }) =>
-      request<PendingPage>("GET", `${base}/announcements/pending`, {
+    queryFn: async ({ signal, pageParam }) => {
+      // An int64 cursor may have been rounded while decoding JSON. Never send it back.
+      if (!pendingQuery.shape.before_sequence.safeParse(pageParam).success) {
+        throw new Error(i18n.t("pagination.failed"));
+      }
+      return request<PendingPage>("GET", `${base}/announcements/pending`, {
         signal,
-        query: { limit: 20, ...(pageParam == null ? {} : { before_sequence: pageParam }) },
-      }),
+        query: {
+          limit: pendingQuery.shape.limit.parse(undefined),
+          ...(pageParam == null ? {} : { before_sequence: pageParam }),
+        },
+      });
+    },
     getNextPageParam: (page) => page.next_before_sequence ?? undefined,
   });
 }
@@ -134,7 +145,7 @@ export function useReceiptPages(id: string, enabled: boolean) {
       request<import("@bod/api-client").BodCommunicationChannelWorkRecipientPage>(
         "GET",
         `${base}/messages/${id}/acknowledgements/recipients`,
-        { signal, query: { offset: pageParam, limit: 50 } },
+        { signal, query: { offset: pageParam, limit: recipientPageSize } },
       ),
     getNextPageParam: (page, _, offset) =>
       page.items.length && offset + page.items.length < page.total

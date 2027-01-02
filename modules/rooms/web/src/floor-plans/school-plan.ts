@@ -5,6 +5,7 @@ import { i18n as moduleI18n } from "@bod/core";
 import { z } from "zod";
 
 import { pairKey, relativeCost } from "../transfers/connections";
+import { roomLimits } from "../workspace/limits";
 
 const cost = z.string().transform((value, context) => {
   try {
@@ -20,15 +21,15 @@ const cost = z.string().transform((value, context) => {
 const id = z.string().min(1).max(100);
 const floor = z.object({
   id,
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(roomLimits.floorName),
   number: z.number().int().optional(),
   cost,
   roomIds: z.array(id).max(5000),
 });
 const building = z.object({
   id,
-  name: z.string().trim().min(1).max(100),
-  code: z.string().trim().max(30).default(""),
+  name: z.string().trim().min(1).max(roomLimits.buildingName),
+  code: z.string().trim().max(roomLimits.buildingCode).default(""),
   x: z.number().min(24).max(20000),
   y: z.number().min(100).max(20000),
   betweenFloors: cost,

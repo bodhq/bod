@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { Checkbox, dateLabel, timeLabel, useTranslation, ValueText } from "@bod/core";
 
-import { lessonLimit } from "../lesson-selection";
 import { AttendanceDays } from "./AttendanceDays";
 
 interface Lesson {
@@ -14,6 +13,7 @@ interface Lesson {
 // pro vypis hodin dochazky, pro delku pouzij AttendanceDuration.
 export function AttendanceHours<T extends Lesson>({
   items,
+  lessonLimit,
   selected,
   getId,
   canSelect,
@@ -22,6 +22,7 @@ export function AttendanceHours<T extends Lesson>({
   children,
 }: {
   items: T[];
+  lessonLimit: number;
   selected: string[];
   getId: (row: T) => string;
   canSelect: (row: T) => boolean;
@@ -33,6 +34,7 @@ export function AttendanceHours<T extends Lesson>({
   const selectable = (row: T) => (canSelect(row) ? getId(row) : undefined);
   return (
     <AttendanceDays
+      lessonLimit={lessonLimit}
       records={items}
       selected={selected}
       selectable={selectable}

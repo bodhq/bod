@@ -15,7 +15,12 @@ import type {
 } from "@bod/api-client";
 
 import {
+  zGradebookApiV1GradingGradebookGetQuery,
+  zListingApiV1GradingAssessmentsGetQuery,
+} from "@bod/api-client/zod.gen";
+import {
   collectPages,
+  i18n,
   request,
   useCollectionSeries,
   useDomainCommand,
@@ -51,6 +56,10 @@ export const usePublishedOutcomes = (id: string, enabled: boolean) =>
       }),
   });
 
+const rosterQuery = zGradebookApiV1GradingGradebookGetQuery.shape;
+const studentPageSize = rosterQuery.student_limit.parse(undefined);
+const assessmentPageSize = zListingApiV1GradingAssessmentsGetQuery.shape.limit.parse(undefined);
+
 export function useAssessmentRoster(assessment: AssessmentRead, enabled: boolean) {
   return usePageSeries(
     (offset) => ({
@@ -64,8 +73,7 @@ export function useAssessmentRoster(assessment: AssessmentRead, enabled: boolean
           period_to: assessment.period_to,
           roster_on: assessment.graded_on,
           student_offset: offset,
-          student_limit: 50,
-          grade_limit: 500,
+          student_limit: studentPageSize,
         };
         const first = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
           signal,
@@ -78,26 +86,36 @@ export function useAssessmentRoster(assessment: AssessmentRead, enabled: boolean
           grades: [...student.grades],
         }));
         while (page.grades_truncated) {
-          gradeOffset += 500;
+          // Never advance beyond a page the server actually returned.
+          if (
+            page.grade_offset !== gradeOffset ||
+            !Number.isSafeInteger(page.grade_limit) ||
+            page.grade_limit < 1
+          )
+            throw new Error(i18n.t("grading:previewChanged"));
+          gradeOffset += page.grade_limit;
           page = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
             signal,
             query: { ...query, grade_offset: gradeOffset },
           });
-          for (const student of page.students) {
-            const target = students.find((row) => row.student_id === student.student_id);
-            if (target)
-              target.grades.push(
-                ...student.grades.filter(
-                  (grade) => !target.grades.some((existing) => existing.id === grade.id),
-                ),
-              );
+          const byStudent = new Map(page.students.map((row) => [row.student_id, row.grades]));
+          if (page.grade_offset !== gradeOffset || byStudent.size !== students.length)
+            throw new Error(i18n.t("grading:previewChanged"));
+          for (const student of students) {
+            const grades = byStudent.get(student.student_id);
+            if (!grades) throw new Error(i18n.t("grading:previewChanged"));
+            const seen = new Set(student.grades.map((grade) => grade.id));
+            for (const grade of grades) {
+              if (!seen.has(grade.id)) student.grades.push(grade);
+              seen.add(grade.id);
+            }
           }
         }
-        return { ...first, students };
+        return { ...first, students, grades_truncated: false };
       },
     }),
     {
-      size: 50,
+      size: studentPageSize,
       count: (p) => p.students.length,
       total: (p) => p.student_total,
       merge: (pages) => ({ ...pages[0], students: pages.flatMap((p) => p.students) }),
@@ -163,14 +181,14 @@ export function useAssessment(id: string, enabled: boolean) {
     queryKey: ["grading", "assessment", id],
     enabled,
     queryFn: async ({ signal }) => {
-      for (let offset = 0; ; offset += 100) {
+      for (let offset = 0; ; offset += assessmentPageSize) {
         const page = await request<AssessmentRead[]>("GET", assessmentPath, {
           signal,
-          query: { offset, limit: 100 },
+          query: { offset, limit: assessmentPageSize },
         });
         const found = page.find((row) => row.id === id);
         if (found) return found;
-        if (page.length < 100) return null;
+        if (page.length < assessmentPageSize) return null;
       }
     },
   });

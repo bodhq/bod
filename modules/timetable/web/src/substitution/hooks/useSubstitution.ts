@@ -5,6 +5,7 @@ import {
   isSchoolDate,
   today,
   useAuthUser,
+  useCommandSession,
   usePagedRows,
   usePermissions,
   useQueryValue,
@@ -48,6 +49,7 @@ export function useSubstitutionRoute() {
 export function useSubstitution(route: ReturnType<typeof useSubstitutionRoute>) {
   const { t } = useTranslation("timetable");
   const command = usePlanningCommand();
+  const checkSession = useCommandSession();
   const { user, can, ownRequests, section, period, setFrom } = route;
   const { from, to } = period;
   const validPeriod =
@@ -79,13 +81,29 @@ export function useSubstitution(route: ReturnType<typeof useSubstitutionRoute>) 
   const reviseDraft = async (additional: ScheduleLesson[] = []) => {
     if (!draft) return;
     const { data } = await schedule.refetch({ throwOnError: true });
-    const current = new Map(data?.map((row) => [row.lesson_occurrence_id, row]));
+    checkSession();
+    const current = new Map<string, ScheduleLesson>();
+    const available = new Map<string, ScheduleLesson>();
+    for (const row of data ?? []) {
+      const id = row.lesson_occurrence_id;
+      const key = substitutionLessonKey(row);
+      if ((id && current.has(id)) || available.has(key)) throw new Error(t("commands.changed"));
+      if (id) current.set(id, row);
+      available.set(key, row);
+    }
+    const originals = new Map(draft.original.map((row) => [row.lesson_occurrence_id, row]));
     const lessons = draft.changes.map((change) => {
       const lesson = current.get(change.lesson_occurrence_id);
       if (!lesson || lesson.change_type === "cancelled") throw new Error(t("substitute.missing"));
+      const before = originals.get(change.lesson_occurrence_id);
+      if (
+        !before ||
+        substitutionLessonKey(before) !== substitutionLessonKey(lesson) ||
+        before.timetable_version_id !== lesson.timetable_version_id
+      )
+        throw new Error(t("commands.changed"));
       return lesson;
     });
-    const available = new Map(data?.map((row) => [substitutionLessonKey(row), row]));
     const added = additional.map((before) => {
       const lesson = available.get(substitutionLessonKey(before));
       if (
@@ -118,6 +136,7 @@ export function useSubstitution(route: ReturnType<typeof useSubstitutionRoute>) 
       lesson.lesson_occurrence_id ?? materialized[substitutionLessonKey(lesson)] ?? null,
   }));
   const materialize = async (lessons: ScheduleLesson[]) => {
+    checkSession();
     const ids = await Promise.all(
       lessons.map(
         async (lesson) =>
@@ -126,6 +145,8 @@ export function useSubstitution(route: ReturnType<typeof useSubstitutionRoute>) 
           (await materializeLesson(lesson.timetable_entry_id, lesson.scheduled_date)).id,
       ),
     );
+    checkSession();
+    if (new Set(ids).size !== lessons.length) throw new Error(t("commands.changed"));
     setMaterialized((previous) => ({
       ...previous,
       ...Object.fromEntries(

@@ -37,7 +37,7 @@ import {
 } from "../../analysis/findings";
 import { placementApi } from "../api";
 import { canComparePreferences } from "../model";
-import { placementChanges } from "../placements";
+import { matchesPlacementPreview, placementChanges } from "../placements";
 import { PlacementConflict } from "./PlacementConflict";
 import { PlacementRoomSelect } from "./PlacementRoomSelect";
 import { PlacementSummary } from "./PlacementSummary";
@@ -87,9 +87,16 @@ export function PlacementReview({
       if (!result?.can_apply || !placementChanges(result.before, result.after).length)
         throw new Error(t("commands.emptyPreview"));
       if (previewExpired(result)) throw new Error(t("commands.expired"));
-      return command(`apply:${result.id}`, result.revision, {}, (body) =>
-        placementApi.applyPreview({ path: { preview_id: result.id }, body }),
-      );
+      return command(`apply:${result.id}`, result.revision, {}, async (body) => {
+        const saved = await placementApi.applyPreview({ path: { preview_id: result.id }, body });
+        if (
+          saved.command_id !== body.command_id ||
+          saved.operation_id !== result.id ||
+          saved.timetable_version_id !== result.timetable_version_id
+        )
+          throw new Error(t("commands.changed"));
+        return saved;
+      });
     },
     onSuccess: async () => {
       await refresh();
@@ -123,7 +130,8 @@ export function PlacementReview({
   const blocking = preview.data?.issues.filter((issue) => issue.severity === "error") ?? [];
   const affectedStudents = new Set(blocking.flatMap((issue) => issue.student_ids ?? [])).size;
   const needsPreview = !preview.data || expired;
-  const blocked = !needsPreview && (!preview.data?.can_apply || !changes.length);
+  const allowed = preview.data?.can_apply && !blocking.length;
+  const blocked = !needsPreview && (!allowed || !changes.length);
   const revise = blocked ? onBack : undefined;
   const backLabel = swapCount ? "swap.another" : "review.editPlacement";
   const warnings = combineStudentFindings(
@@ -134,7 +142,7 @@ export function PlacementReview({
   const preferences = preview.data?.issues.filter(isPreferenceFinding) ?? [];
 
   const comparable =
-    preview.data?.can_apply &&
+    allowed &&
     !expired &&
     canComparePreferences(changes, model.assignments, model.weeks, model.data.workloads);
   const changedIds = new Set(
@@ -172,7 +180,13 @@ export function PlacementReview({
   };
   const conflict = apply.error ?? preview.error;
   if (isPlanningAccessDenied(conflict)) return <PlanningAccessDenied onClose={onClose} />;
-  if (conflict && "reason" in conflict && conflict.reason === "stale_revision")
+  const mismatched =
+    preview.data &&
+    (preview.data.timetable_version_id !== model.version.id ||
+      preview.data.revision !== initial.revision ||
+      model.data.overview?.revision !== initial.revision ||
+      !matchesPlacementPreview(preview.data, model.entries, draft));
+  if (mismatched || (conflict && "reason" in conflict && conflict.reason === "stale_revision"))
     return <PlacementConflict model={model} revision={initial.revision} onClose={onClose} />;
   return (
     <Dialog
@@ -200,20 +214,14 @@ export function PlacementReview({
               <ValueGroup>
                 <Badge
                   kind="status"
-                  tone={
-                    expired || !changes.length
-                      ? "warning"
-                      : preview.data.can_apply
-                        ? "success"
-                        : "danger"
-                  }
+                  tone={expired || !changes.length ? "warning" : allowed ? "success" : "danger"}
                 >
                   {t(
                     expired
                       ? "commands.expired"
                       : !changes.length
                         ? "commands.emptyPreview"
-                        : preview.data.can_apply
+                        : allowed
                           ? "review.readyToApply"
                           : "review.blocked",
                   )}

@@ -7,8 +7,13 @@ import type {
 import type { ApiError } from "@bod/core";
 
 import {
+  zEnrollmentTransferConfirm,
+  zEnrollmentTransferPreviewRequest,
+} from "@bod/api-client/zod.gen";
+import {
   addDays,
   recordQueries,
+  requireValue,
   useAuthStore,
   useRecordCatalog,
   useRecordScope,
@@ -21,6 +26,27 @@ import { useRef, useState } from "react";
 
 import { useUnassignedStudents } from "../../groups/hooks/useUnassignedStudents";
 import { previewEnrollments, useEnrollmentCommand } from "../enrollment-api";
+
+export const enrollmentLimit = requireValue(
+  zEnrollmentTransferPreviewRequest.shape.transfers.toJSONSchema().maxItems,
+);
+
+function matchesTransfers(
+  request: EnrollmentTransferPreviewRequest,
+  response: EnrollmentTransferPreview | EnrollmentTransferResult,
+) {
+  return (
+    response.school_year_id === request.school_year_id &&
+    response.effective_on === request.effective_on &&
+    response.rows.length === request.transfers.length &&
+    request.transfers.every((transfer, index) => {
+      const row = response.rows[index];
+      return (
+        row?.student_id === transfer.student_id && row.target_class_id === transfer.target_class_id
+      );
+    })
+  );
+}
 
 export interface EnrollmentContext {
   student?: { id: string; name: string } & (
@@ -84,10 +110,10 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
       if (
         !validDate ||
         !selected.length ||
-        selected.length > 500 ||
+        selected.length > enrollmentLimit ||
         !availableClasses.some((row) => row.id === target)
       )
-        throw new Error(t("enrollment.invalidSelection"));
+        throw new Error(t("enrollment.invalidSelection", { limit: enrollmentLimit }));
       const request: EnrollmentTransferPreviewRequest = snapshot
         ? {
             ...snapshot.request,
@@ -107,6 +133,15 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
           };
       const data = await previewEnrollments(request);
       checkSession();
+      if (
+        !matchesTransfers(request, data) ||
+        data.planned_until !== (request.valid_to ?? scope?.interval.end) ||
+        !zEnrollmentTransferConfirm.shape.expected_revision.safeParse(data.preview_revision)
+          .success ||
+        (data.confirmation_available &&
+          (data.conflict_count || data.rows.some((row) => row.conflicts.length)))
+      )
+        throw new Error(t("enrollment.stale"));
       return { request, data };
     },
     onSuccess: (value) => {
@@ -146,6 +181,7 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
         });
       }
       checkSession();
+      if (!matchesTransfers(snapshot.request, result)) throw new Error(t("enrollment.stale"));
       return result;
     },
     onSuccess: (result) => {

@@ -24,6 +24,7 @@ import {
 } from "@bod/core";
 
 import { useSchoolDirectory } from "../../../people/hooks/useSchoolDirectory";
+import { limits } from "../contract";
 
 export function AllocationClasses({ m }: { m: AllocationModel }) {
   const { directory, byPerson } = useSchoolDirectory({ teachersOnly: true });
@@ -63,7 +64,7 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
                 required
                 label={m.t("allocation.className")}
                 value={row.name}
-                maxLength={30}
+                maxLength={limits.name}
                 onChange={(event) =>
                   m.setClasses((rows) =>
                     rows.map((item) =>
@@ -75,8 +76,8 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
               <Input
                 label={m.t("allocation.grade")}
                 type="number"
-                min={1}
-                max={13}
+                min={limits.minGrade}
+                max={limits.maxGrade}
                 value={row.grade_level ?? ""}
                 onChange={(event) =>
                   m.setClasses((rows) =>
@@ -95,8 +96,8 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
                 required
                 label={m.t("allocation.capacity")}
                 type="number"
-                min={1}
-                max={10000}
+                min={limits.minCapacity}
+                max={limits.maxCapacity}
                 value={row.capacity || ""}
                 onChange={(event) =>
                   m.setClasses((rows) =>
@@ -135,11 +136,15 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
         ))}
       </ul>
       <div className="page-actions">
-        <Button variant="secondary" disabled={m.classes.length >= 100} onClick={m.addClass}>
+        <Button
+          variant="secondary"
+          disabled={m.classes.length >= limits.classes}
+          onClick={m.addClass}
+        >
           {m.t("allocation.addClass")}
         </Button>
       </div>
-      <p>{m.t("allocation.limits")}</p>
+      <p>{m.t("allocation.limits", { classes: limits.classes, students: limits.students })}</p>
     </Stack>
   );
 }
@@ -205,14 +210,16 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
       />
       <ValueGroup>
         <ValueText>{m.t("allocation.selected", { count: m.students.length })}</ValueText>
-        <ValueText>{m.t("allocation.limits")}</ValueText>
+        <ValueText>
+          {m.t("allocation.limits", { classes: limits.classes, students: limits.students })}
+        </ValueText>
       </ValueGroup>
       <GroupCheckbox
         some={m.visible.some((row) => selected.has(row.id))}
         label={m.t("allocation.selectAll")}
         disabled={
           !m.visible.length ||
-          (!all && new Set([...selected, ...m.visible.map((row) => row.id)]).size > 500)
+          (!all && new Set([...selected, ...m.visible.map((row) => row.id)]).size > limits.students)
         }
         checked={all}
         onChange={(event) =>
@@ -248,7 +255,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
                 <Checkbox
                   label={row.name}
                   checked={selected.has(row.id)}
-                  disabled={!selected.has(row.id) && selected.size >= 500}
+                  disabled={!selected.has(row.id) && selected.size >= limits.students}
                   onChange={(event) => m.select(row.id, event.target.checked)}
                 />
               ),

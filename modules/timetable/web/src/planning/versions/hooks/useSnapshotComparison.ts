@@ -1,6 +1,11 @@
 import type { EntityDifference } from "@bod/api-client/types.gen";
 
 import {
+  zComparisonApiV1TimetableSnapshotComparisonGetQuery,
+  zSnapshotsApiV1TimetableTimetableVersionsVersionIdSnapshotsGetQuery,
+} from "@bod/api-client/zod.gen";
+import {
+  i18n,
   recordQueries,
   usePagedRows,
   usePageSeries,
@@ -13,6 +18,17 @@ import { useState } from "react";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { versionApi } from "../api";
 import { versionQueries } from "../queries";
+
+const comparisonFields = zComparisonApiV1TimetableSnapshotComparisonGetQuery.shape;
+const historyLimit =
+  zSnapshotsApiV1TimetableTimetableVersionsVersionIdSnapshotsGetQuery.shape.limit;
+// Krátký výběr historie, delší seznam změn. Obě části porovnání sdílejí posun.
+const pageSize = historyLimit.safeParse(4).data ?? historyLimit.parse(undefined);
+const comparisonSize = Math.min(
+  20,
+  comparisonFields.limit.unwrap().unwrap().maxValue ?? Infinity,
+  comparisonFields.metric_limit.unwrap().unwrap().maxValue ?? Infinity,
+);
 
 // jedna stranka odpovida rozsahu serveru i exportu, soucty nesmi predstirat celou variantu
 function groupDifferences(rows: EntityDifference[]) {
@@ -33,7 +49,6 @@ function groupDifferences(rows: EntityDifference[]) {
 
 export function useSnapshotComparison(versionId: string) {
   const client = useQueryClient();
-  const pageSize = 4;
   const { getResource } = useRecordCatalog(),
     command = usePlanningCommand();
   const versions = useQuery(recordQueries.all(getResource("timetable_versions")));
@@ -43,12 +58,16 @@ export function useSnapshotComparison(versionId: string) {
   const selected = target || versionId;
   const page = (id: string, start: number) => ({
     queryKey: [...workspaceKey, "snapshots", id, start, pageSize],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      versionApi.snapshots({
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const rows = await versionApi.snapshots({
         path: { version_id: id },
         query: { offset: start, limit: pageSize },
         signal,
-      }),
+      });
+      if (rows.some((row) => row.timetable_version_id !== id))
+        throw new Error(i18n.t("timetable:commands.changed"));
+      return rows;
+    },
   });
   const a = usePagedRows((start) => page(versionId, start), pageSize);
   const alternative = usePagedRows(
@@ -92,23 +111,45 @@ export function useSnapshotComparison(versionId: string) {
   });
   const comparison = usePageSeries(
     (offset) => ({
-      queryKey: [...workspaceKey, "snapshot-comparison", before, after, offset, offset],
-      queryFn: ({ signal }) =>
-        versionApi.compare({
+      queryKey: [
+        ...workspaceKey,
+        "snapshot-comparison",
+        before,
+        first?.revision,
+        after,
+        second?.revision,
+        offset,
+        comparisonSize,
+      ],
+      queryFn: async ({ signal }) => {
+        const result = await versionApi.compare({
           query: {
             before_snapshot_id: before,
             after_snapshot_id: after,
             offset,
-            limit: 20,
+            limit: comparisonSize,
             metric_offset: offset,
-            metric_limit: 20,
+            metric_limit: comparisonSize,
           },
           signal,
-        }),
-      enabled: !!before && !!after && before !== after,
+        });
+        if (
+          result.before_snapshot_id !== before ||
+          result.after_snapshot_id !== after ||
+          result.before_revision !== first?.revision ||
+          result.after_revision !== second?.revision ||
+          result.offset !== offset ||
+          result.metric_offset !== offset ||
+          result.limit !== comparisonSize ||
+          result.metric_limit !== comparisonSize
+        )
+          throw new Error(i18n.t("timetable:commands.changed"));
+        return result;
+      },
+      enabled: !!first && !!second && before !== after,
     }),
     {
-      size: 20,
+      size: comparisonSize,
       count: (p) => Math.max(p.differences.length, p.metric_differences.length),
       total: (p) => Math.max(p.total, p.total_metric_differences),
       merge: (pages) => ({

@@ -27,6 +27,7 @@ import { type ReactNode, useId, useState } from "react";
 import { useEquipmentTypes } from "../../equipment/api";
 import { BuildingSelector } from "../../inventory/components/BuildingSelector";
 import { RoomList } from "../../inventory/components/RoomList";
+import { roomLimits } from "../../workspace/limits";
 import { type RoomSearch, useRoomAvailability } from "../api";
 import {
   currentPeriod,
@@ -150,14 +151,14 @@ export function RoomFinder({
                     label={t("finder.search")}
                     value={v.q}
                     type="search"
-                    maxLength={100}
+                    maxLength={roomLimits.searchLength}
                     onChange={(event) => set({ ...v, q: event.target.value })}
                   />
                   <Input
                     label={t("finder.capacity")}
                     type="number"
-                    min={1}
-                    max={10000}
+                    min={roomLimits.capacity.minValue ?? undefined}
+                    max={roomLimits.capacity.maxValue ?? undefined}
                     step={1}
                     required
                     value={v.capacity}
@@ -185,6 +186,7 @@ export function RoomFinder({
                     label={t("equipment.title")}
                     value={v.equipment}
                     multiple
+                    limit={roomLimits.searchTypes}
                     onChange={(ids) => set({ ...v, equipment: ids })}
                     options={equipment.data
                       .filter((type) => type.is_active)
@@ -195,8 +197,8 @@ export function RoomFinder({
                   <Input
                     label={t("finder.equipmentQuantity")}
                     type="number"
-                    min={1}
-                    max={10000}
+                    min={roomLimits.searchQuantity.minValue ?? undefined}
+                    max={roomLimits.searchQuantity.maxValue ?? undefined}
                     step={1}
                     required
                     value={v.quantity}

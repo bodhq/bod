@@ -46,7 +46,9 @@ export const resources: ResourceDefinition[] = [
         {
           nullable: true,
           patchOnly: true,
-          maxLength: 10000,
+          maxLength:
+            schemas.zClassbookEntriesPatch.shape.correction_reason.unwrap().unwrap().maxLength ??
+            undefined,
         },
       ),
       field("actual_room_id", { namespace: "classbook", key: "copy.actualRoom" }, "uuid", {
@@ -441,7 +443,7 @@ export const workflows: WorkflowDefinition[] = [
         }),
         field("note", { namespace: "classbook", key: "copy.note" }, "string", {
           nullable: true,
-          maxLength: 10000,
+          maxLength: schemas.zDecision.shape.note.unwrap().unwrap().maxLength ?? undefined,
         }),
       ],
     },

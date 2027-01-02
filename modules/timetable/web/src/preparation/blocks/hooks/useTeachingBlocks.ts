@@ -1,5 +1,6 @@
 import type { Row } from "@bod/core";
 
+import { zBlockWrite } from "@bod/api-client/zod.gen";
 import {
   clampPageOffset,
   collectPages,
@@ -33,7 +34,10 @@ export type TeachingBlockDraft = {
   initial: string;
 };
 
-const memberLimit = 200;
+const memberSchema = zBlockWrite.shape.teaching_assignment_ids.toJSONSchema();
+const memberLimit = memberSchema.maxItems ?? Infinity;
+const memberMinimum = memberSchema.minItems ?? 0;
+const nameLimit = zBlockWrite.shape.name.maxLength ?? undefined;
 
 const fingerprint = (name: string, members: string[]) =>
   JSON.stringify([name, [...members].sort()]);
@@ -113,7 +117,10 @@ export function useTeachingBlocks(planId: string) {
     },
   });
   const valid =
-    !!editor?.name.trim() && editor.members.length >= 2 && editor.members.length <= memberLimit;
+    !!editor &&
+    zBlockWrite.shape.name.safeParse(editor.name.trim()).success &&
+    editor.members.length >= memberMinimum &&
+    editor.members.length <= memberLimit;
   const save = useMutation({
     mutationFn: async () => {
       if (!editor || !valid) throw new Error(t("blocks.invalid"));
@@ -153,6 +160,8 @@ export function useTeachingBlocks(planId: string) {
     assignmentLabel,
     assignmentFacts,
     memberLimit,
+    memberMinimum,
+    nameLimit,
     valid,
     search,
     filterSearch: (value: string) => {

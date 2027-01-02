@@ -1,5 +1,6 @@
 import type { QualificationRead } from "@bod/api-client/types.gen";
 
+import { zQualificationWrite } from "@bod/api-client/zod.gen";
 import {
   addDays,
   isSchoolDate,
@@ -60,6 +61,9 @@ export function useTeacherQualifications(initialTeacher: string, onClose: () => 
     .sort((a, b) => (b.valid_from ?? "").localeCompare(a.valid_from ?? ""));
   const pairCurrent =
     !!detail.data &&
+    detail.data.teacher_id === teacher &&
+    detail.data.subject_id === subject &&
+    rows.every((row) => row.teacher_id === teacher) &&
     (rows.length
       ? rows.every((row) => row.revision === detail.data.revision)
       : detail.data.status === "unknown");
@@ -162,14 +166,14 @@ export function useTeacherQualifications(initialTeacher: string, onClose: () => 
     open,
     discard,
     close,
+    sourceLimit: zQualificationWrite.shape.source.maxLength ?? undefined,
     valid:
       !!draft &&
       changed &&
       isSchoolDate(draft.values.from) &&
       (!draft.values.to ||
         (isSchoolDate(draft.values.to) && draft.values.to >= draft.values.from)) &&
-      !!draft.values.source.trim() &&
-      draft.values.source.trim().length <= 1000,
+      zQualificationWrite.shape.source.safeParse(draft.values.source.trim()).success,
     errorMessage:
       reason === "qualification_overlap"
         ? t("qualifications.overlap")

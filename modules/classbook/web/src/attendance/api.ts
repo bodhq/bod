@@ -11,7 +11,7 @@ import {
   remindersApiV1ClassbookAttendanceRecordIdRemindersGet,
   resolveAttendanceApiV1ClassbookAttendanceResolutionPost,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, collectPages, useDomainCommand } from "@bod/core";
+import { apiClient, apiData, collectPages, i18n, useDomainCommand } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 export function useAttendanceReminders(record: string) {
@@ -67,13 +67,20 @@ export async function getMyAttendance(
 }
 
 export async function saveAttendance(id: string, records: MarkAttendanceBatch["records"]) {
-  return apiData(
+  const stored = apiData(
     await markBatchApiV1ClassbookLessonsEntryIdAttendancePut({
       client: apiClient,
       path: { entry_id: id },
       body: { records },
     }),
   );
+  const pending = new Set(records.map((record) => record.student_id));
+  if (
+    stored.length !== records.length ||
+    stored.some((row) => row.classbook_entry_id !== id || !pending.delete(row.student_id))
+  )
+    throw new Error(i18n.t("classbook:copy.attendanceNotVerified"));
+  return stored;
 }
 
 export type AttendanceReviewFilter = NonNullable<

@@ -5,6 +5,7 @@ import type {
   ClassificationSummary,
 } from "@bod/api-client";
 
+import { zClassificationIntent } from "@bod/api-client/zod.gen";
 import {
   Button,
   CommandForm,
@@ -196,13 +197,15 @@ export function DecisionEditor({
         <Input
           label={t("decisionValue")}
           required
-          maxLength={100}
+          maxLength={zClassificationIntent.shape.value.maxLength ?? undefined}
           value={fields.value}
           onChange={(event) => update("value", event.target.value)}
         />
         <Input
           label={t("academic.reference")}
-          maxLength={1000}
+          maxLength={
+            zClassificationIntent.shape.source_reference.unwrap().unwrap().maxLength ?? undefined
+          }
           value={fields.source_reference}
           onChange={(event) => update("source_reference", event.target.value)}
         />
@@ -210,7 +213,7 @@ export function DecisionEditor({
       <Textarea
         required
         label={t("decisionReason")}
-        maxLength={10000}
+        maxLength={zClassificationIntent.shape.justification.maxLength ?? undefined}
         value={fields.justification}
         onChange={(event) => update("justification", event.target.value)}
       />
@@ -218,7 +221,9 @@ export function DecisionEditor({
         <Textarea
           required
           label={t("decisionCorrection")}
-          maxLength={10000}
+          maxLength={
+            zClassificationIntent.shape.correction_reason.unwrap().unwrap().maxLength ?? undefined
+          }
           value={fields.correction_reason}
           onChange={(event) => update("correction_reason", event.target.value)}
         />

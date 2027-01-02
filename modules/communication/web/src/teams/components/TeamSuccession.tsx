@@ -39,6 +39,7 @@ export function TeamSuccession() {
     </>
   );
 }
+
 function OwnerSelection() {
   const { t } = useTranslation("communication");
   const users = useRecordOptions("users");
@@ -75,6 +76,7 @@ function OwnerSelection() {
     </Stack>
   );
 }
+
 function Transfer({
   team,
   owner,

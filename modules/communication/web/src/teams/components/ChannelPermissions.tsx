@@ -35,7 +35,7 @@ export function ChannelPermissions({
     queryFn: ({ signal }) => teamApi.permissions(channel.team_id, channel.id, signal),
     enabled: !!channel.can_manage,
   });
-  const members = useTeamMembers(channel.team_id);
+  const members = useTeamMembers(channel.team_id, !!channel.can_manage);
   if (!channel.can_manage) return null;
   if (permissions.isError || members.isError)
     return (

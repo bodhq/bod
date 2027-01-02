@@ -215,7 +215,7 @@ export function ConversationPane({
     { id: "details", label: t("workspace.conversationContext"), icon: PanelRight, run: onMembers },
   ];
   const canWrite = channel?.can_write !== false;
-  const canCompose = canWrite && (!threadId || !!visibleRoot);
+  const canCompose = canWrite && (!threadId || (!!visibleRoot && !messages.isError));
   const canPin = channel
     ? !!channel.can_pin
     : conversation.created_by === user?.id || can("communication.manage");

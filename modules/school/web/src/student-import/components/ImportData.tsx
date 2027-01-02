@@ -18,6 +18,7 @@ import { Download, Upload } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 
 import { gradeCategory } from "../../groups/grade-category";
+import { schoolLimits as limits } from "../../limits";
 import { genders } from "../class-names";
 import { importKinds, recordKinds, separators, templateFields } from "../model";
 
@@ -98,7 +99,7 @@ export function ImportData({
         onChange={(event) => m.setText(event.target.value)}
         error={m.text.trim() && !m.headers.length ? t("import.headerError") : undefined}
         rows={4}
-        maxLength={4 * 1024 * 1024}
+        maxLength={limits.csvContent}
         disabled={m.pending}
       />
       <FormGrid>
@@ -107,7 +108,7 @@ export function ImportData({
           description={t("import.sourceHint")}
           error={!m.source.trim() ? t("import.sourceMissing") : undefined}
           value={m.source}
-          maxLength={100}
+          maxLength={limits.csvSource}
           required
           onChange={(event) => m.setSource(event.target.value)}
           disabled={m.pending}

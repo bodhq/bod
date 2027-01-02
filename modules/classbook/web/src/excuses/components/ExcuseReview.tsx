@@ -1,3 +1,4 @@
+import { zDecisionBatch } from "@bod/api-client/zod.gen";
 import {
   Button,
   CancelButton,
@@ -18,7 +19,7 @@ import {
 import { useId, useRef, useState } from "react";
 
 import { LessonSelection } from "../../attendance/components/AttendanceDays";
-import { lessonLimit, spansDays } from "../../attendance/lesson-selection";
+import { lessonLimits, spansDays } from "../../attendance/lesson-selection";
 import { CloseNotice } from "../../notices/components/CloseNotice";
 import { useExcuseReview } from "../hooks/useExcuseReview";
 import { ExcuseHourList } from "./ExcuseHourList";
@@ -100,6 +101,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                         </NavigationButton>
                       ) : (
                         <LessonSelection
+                          lessonLimit={lessonLimits.review}
                           ids={available.map((row) => row.item.attendance_record_id)}
                           onChange={model.setSelected}
                           selected={selected}
@@ -157,13 +159,13 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                     message={t("excuses.alreadyExcusedDescription")}
                   />
                 )}
-                {selected.length > lessonLimit && (
+                {selected.length > lessonLimits.review && (
                   <ErrorState
-                    title={t("excuses.tooManyHours")}
+                    title={t("excuses.tooManyHours", { limit: lessonLimits.review })}
                     message={t("excuses.tooManyHoursDescription")}
                   />
                 )}
-                {model.invalid && selected.length <= lessonLimit && !model.locked && (
+                {model.invalid && selected.length <= lessonLimits.review && !model.locked && (
                   <ErrorState
                     title={t("excuses.selectionChanged")}
                     message={t("excuses.reviewSelectionChanged")}
@@ -181,7 +183,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                     rows={2}
                     value={model.note}
                     onChange={(event) => model.setNote(event.target.value)}
-                    maxLength={10000}
+                    maxLength={zDecisionBatch.shape.note.unwrap().unwrap().maxLength ?? undefined}
                     required={model.decision === "rejected"}
                     disabled={model.locked}
                   />

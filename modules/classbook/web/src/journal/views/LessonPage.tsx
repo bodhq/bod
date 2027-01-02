@@ -1,5 +1,6 @@
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
+import { zClassbookEntriesCreate, zClassbookEntriesPatch } from "@bod/api-client/zod.gen";
 import {
   Badge,
   Button,
@@ -84,6 +85,7 @@ export function LessonPage({
     participants,
     attendance,
   } = useLessonPage({ entry, lesson, onDirtyChange });
+  const entrySchema = current ? zClassbookEntriesPatch : zClassbookEntriesCreate;
   const confirm = useConfirm();
   const gradebook =
     own && group && subject && starts && can("grading.write") && lesson?.change_type !== "cancelled"
@@ -190,7 +192,7 @@ export function LessonPage({
               )}
               value={topic}
               onChange={(event) => setTopic(event.target.value)}
-              maxLength={10000}
+              maxLength={entrySchema.shape.topic.unwrap().unwrap().maxLength ?? undefined}
               disabled={busy}
             />
             <Textarea
@@ -201,7 +203,7 @@ export function LessonPage({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               disabled={busy}
-              maxLength={10000}
+              maxLength={entrySchema.shape.note.unwrap().unwrap().maxLength ?? undefined}
             />
           </div>
           {signed && (
@@ -212,7 +214,10 @@ export function LessonPage({
               value={correctionReason}
               onChange={(event) => setCorrectionReason(event.target.value)}
               required
-              maxLength={10000}
+              maxLength={
+                zClassbookEntriesPatch.shape.correction_reason.unwrap().unwrap().maxLength ??
+                undefined
+              }
               disabled={busy}
             />
           )}

@@ -1,3 +1,4 @@
+import { zTokenInput } from "@bod/api-client/zod.gen";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
@@ -5,6 +6,7 @@ import { identityApi } from "../../auth/identity-api";
 import { refreshAuthUser } from "../../auth/session";
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
+import { requireValue } from "../../records/require-value";
 import { Button } from "../../ui/actions/Button";
 import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
@@ -68,7 +70,7 @@ export function ContactVerification() {
               autoComplete="one-time-code"
               autoCapitalize="none"
               spellCheck={false}
-              maxLength={200}
+              maxLength={requireValue(zTokenInput.shape.token.maxLength)}
               required
               disabled={verify.isPending}
               onChange={(event) => {

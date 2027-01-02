@@ -1,6 +1,7 @@
 import type { Row } from "@bod/core";
 
 import { RecordDialog, useRecordCatalog, useTranslation } from "@bod/core";
+import { useState } from "react";
 
 // pro praci s verzi rozvrhu, zverejneni potvrd pres PublishDialog.
 export function TimetableVersionDialog({
@@ -17,6 +18,8 @@ export function TimetableVersionDialog({
   const { t } = useTranslation("timetable");
   const { getResource } = useRecordCatalog();
   const resource = getResource("timetable_versions");
+  // Compare with the values the form opened with, even after a background refresh.
+  const [original] = useState(version);
   const labels = {
     name: t("version.name"),
     time_grid_id: t("version.bellSchedule"),
@@ -29,7 +32,7 @@ export function TimetableVersionDialog({
       title={t(version ? "studio.versionSettings" : "planner.newDraft")}
       description={t(requirePeriod ? "publication.periodHint" : "version.description")}
       editing={!!version}
-      initial={version}
+      initial={original}
       fields={resource.fields
         .filter(
           (field) =>
@@ -45,7 +48,14 @@ export function TimetableVersionDialog({
         }))}
       advancedFields={["distance_model_id"]}
       onClose={onClose}
-      onSave={onSave}
+      onSave={async (values) => {
+        if (!original) return onSave(values);
+        const changes = Object.entries(values).filter(
+          ([field, value]) => value !== (original[field] ?? null),
+        );
+        if (!changes.length) return onClose();
+        return onSave(Object.fromEntries(changes));
+      }}
     />
   );
 }

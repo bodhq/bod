@@ -1,6 +1,7 @@
 import type { GradeRead } from "@bod/api-client";
 import type { AttemptGradingProps } from "@bod/assignments";
 
+import { zUnlinkAssignmentAttempt } from "@bod/api-client/zod.gen";
 import {
   Badge,
   CommandForm,
@@ -299,7 +300,7 @@ function UnlinkForm({
       <p>{t("attemptLinks.removeHint")}</p>
       <Textarea
         required
-        maxLength={10000}
+        maxLength={zUnlinkAssignmentAttempt.shape.reason.maxLength ?? undefined}
         label={t("reason")}
         value={reason}
         onChange={(event) => setReason(event.target.value)}

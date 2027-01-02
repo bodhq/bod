@@ -19,6 +19,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { previewRegistry, registrySchoolContext, useRegistryActions } from "../../api";
 import { AccountChoices } from "./AccountChoices";
 import { SchoolContextSummary } from "./SchoolContextSummary";
@@ -44,6 +45,15 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
         can("school.manage") ? registrySchoolContext(ids) : Promise.resolve(null),
       ]);
       actions.checkSession();
+      const remaining = new Set(ids);
+      if (
+        !ids.length ||
+        !data.preview_revision ||
+        data.entries.length !== ids.length ||
+        data.entries.some((row) => !remaining.delete(row.account_id)) ||
+        (data.confirmation_available && data.entries.some((row) => row.status !== "ready"))
+      )
+        throw new Error(t("registry.stale"));
       return { ids, data, context };
     },
     onSuccess: setSnapshot,
@@ -157,7 +167,7 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
                   <Textarea
                     required
                     label={t("registry.reason")}
-                    maxLength={1000}
+                    maxLength={limits.reconcileReason}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                   />
@@ -172,7 +182,7 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
                       setAccounts((rows) =>
                         checked
                           ? rows.some((item) => item.account_id === row.account_id) ||
-                            rows.length >= 100
+                            rows.length >= limits.reconcileAccounts
                             ? rows
                             : [...rows, row]
                           : rows.filter((item) => item.account_id !== row.account_id),

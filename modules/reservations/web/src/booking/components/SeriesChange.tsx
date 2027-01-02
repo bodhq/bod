@@ -5,6 +5,7 @@ import type {
   SeriesChangePreview,
 } from "@bod/api-client";
 
+import { zSeriesChangeInput } from "@bod/api-client/zod.gen";
 import {
   Badge,
   Button,
@@ -27,6 +28,9 @@ import { useState } from "react";
 
 import { useReservationActions, useSeriesPreview } from "../../schedule/api";
 import { bookingInterval, reservationReasonKeys } from "../model";
+
+const quantityRule = zSeriesChangeInput.shape.quantity.unwrap().unwrap();
+const purposeRule = zSeriesChangeInput.shape.purpose.unwrap().unwrap();
 
 export function SeriesChange({
   series,
@@ -55,10 +59,8 @@ export function SeriesChange({
   const valid =
     !changing ||
     (interval &&
-      values.purpose.trim() &&
-      Number.isInteger(values.quantity) &&
-      values.quantity > 0 &&
-      values.quantity <= 10000);
+      purposeRule.safeParse(values.purpose.trim()).success &&
+      quantityRule.safeParse(values.quantity).success);
   const body: SeriesChangeInput = {
     scope,
     decision,
@@ -153,15 +155,15 @@ export function SeriesChange({
                   required
                   type="number"
                   label={t("quantity")}
-                  min={1}
-                  max={10000}
+                  min={quantityRule.minValue ?? undefined}
+                  max={quantityRule.maxValue ?? undefined}
                   value={values.quantity}
                   onChange={(e) => update({ quantity: Number(e.target.value) })}
                 />
               )}
               <Input
                 required
-                maxLength={1000}
+                maxLength={purposeRule.maxLength ?? undefined}
                 label={t("purpose")}
                 value={values.purpose}
                 onChange={(e) => update({ purpose: e.target.value })}

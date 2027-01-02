@@ -23,6 +23,7 @@ import { PendingNotices } from "../../messages/components/Announcements";
 import { useChatSession } from "../../messages/components/ChatSession";
 import { DraftList } from "../../messages/components/DraftList";
 import { ThreadInbox } from "../../messages/components/ThreadInbox";
+import { conversationQueryLimit } from "../../messages/limits";
 import { usePendingNotices } from "../../messages/queries";
 import { PeopleDirectory } from "../../people/views/PeopleDirectory";
 import { DirectoryPane } from "../../workspace/components/DirectoryPane";
@@ -143,7 +144,7 @@ export function ConversationDirectory({
       query={input}
       onInput={setInput}
       ready={input.trim() === search}
-      maxLength={200}
+      maxLength={conversationQueryLimit}
       onSearch={drafts ? undefined : onSearch}
       list={container}
       actions={<ThreadInbox open={onThread} />}

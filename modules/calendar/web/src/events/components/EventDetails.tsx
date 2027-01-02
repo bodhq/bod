@@ -1,5 +1,6 @@
 import type { EventRead, OccurrenceRead } from "@bod/api-client";
 
+import { zOccurrenceChange } from "@bod/api-client/zod.gen";
 import {
   AsyncList,
   Badge,
@@ -25,6 +26,7 @@ import {
   Stack,
   Textarea,
   TextContent,
+  useAuthStore,
   useAuthUser,
   useExtension,
   useFormNavigation,
@@ -43,8 +45,9 @@ import { EventSeries } from "./EventSeries";
 import { EventTime } from "./EventTime";
 
 export function EventDetails(props: Parameters<typeof EventWorkspace>[0]) {
+  const session = useAuthStore((state) => state.sessionVersion);
   return (
-    <FormNavigation>
+    <FormNavigation key={`${session}:${props.event.id}:${props.event.status}`}>
       <EventWorkspace {...props} />
     </FormNavigation>
   );
@@ -66,6 +69,7 @@ function EventWorkspace({
     can("calendar.manage") || (can("calendar.write") && event.organizer_id === user?.id);
   const editor = useEventEditor();
   const canWrite = editable && can("calendar.write");
+  const canEditDates = editable && event.status !== "cancelled";
   const occurrences = useEventOccurrences(event.id);
   const [publish, setPublish] = useState(false);
   const [editing, setEditing] = useState<OccurrenceRead | "new" | null>(null);
@@ -186,14 +190,16 @@ function EventWorkspace({
                 description={t("events.occurrencesHint")}
               />
               <PanelToolbar>
-                {editable && event.status !== "cancelled" && (
+                {canEditDates && (
                   <Button variant="secondary" onClick={() => navigate(() => setEditing("new"))}>
                     {t("events.addOccurrence")}
                   </Button>
                 )}
               </PanelToolbar>
               <AsyncList
-                state={queryContent(occurrences)}
+                state={queryContent(occurrences, (rows) =>
+                  rows.filter((row) => row.event_id === event.id),
+                )}
                 onRetry={() => occurrences.refetch()}
                 label={t("events.occurrences")}
                 empty={<EmptyState title={t("events.noOccurrences")} />}
@@ -223,14 +229,16 @@ function EventWorkspace({
                               {t("teaching")}
                             </NavigationButton>
                           )}
-                          {editable && Date.parse(item.data.starts_at) > Date.now() && (
-                            <Button
-                              variant="secondary"
-                              onClick={() => navigate(() => setEditing(item.data))}
-                            >
-                              {t("events.editOccurrence")}
-                            </Button>
-                          )}
+                          {canEditDates &&
+                            item.data.status === "scheduled" &&
+                            Date.parse(item.data.starts_at) > Date.now() && (
+                              <Button
+                                variant="secondary"
+                                onClick={() => navigate(() => setEditing(item.data))}
+                              >
+                                {t("events.editOccurrence")}
+                              </Button>
+                            )}
                         </>
                       }
                     />
@@ -271,7 +279,7 @@ function EventWorkspace({
       {publish && canWrite && event.status === "draft" && (
         <EventPublish event={event} onClose={() => setPublish(false)} onPublished={onClose} />
       )}
-      {editing && editable && (
+      {editing && canEditDates && (
         <OccurrenceForm
           event={event}
           occurrence={editing === "new" ? undefined : editing}
@@ -365,7 +373,7 @@ function OccurrenceForm({
           />
           <Textarea
             required
-            maxLength={1000}
+            maxLength={zOccurrenceChange.shape.reason.maxLength ?? undefined}
             label={t("events.reason")}
             value={values.reason}
             onChange={(e) => set({ ...values, reason: e.target.value })}

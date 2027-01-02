@@ -1,21 +1,26 @@
 import type { RevealedValue } from "@bod/api-client";
 
-import { Button, Dialog, Input, Stack, useTranslation } from "@bod/core";
+import { Button, Dialog, Input, Stack, useAuthStore, useTranslation } from "@bod/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { schoolLimits as limits } from "../../limits";
 import { type Field, records } from "../api";
 
 // pro opravnene odkryti chranene hodnoty, ve vychozim stavu ji skryj.
-export function RevealValue({
-  student,
-  field,
-  proposal,
-}: {
+type Props = {
   student: string;
   field: Field;
   proposal?: string;
-}) {
+};
+
+export function RevealValue(props: Props) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  const key = JSON.stringify([session, props.student, props.field, props.proposal]);
+  return <ScopedReveal key={key} {...props} />;
+}
+
+function ScopedReveal({ student, field, proposal }: Props) {
   const { t } = useTranslation("school");
   const [open, show] = useState(false);
   const [data, set] = useState<RevealedValue>();
@@ -108,7 +113,7 @@ export function RevealValue({
                     <Input
                       name="otp"
                       autoComplete="one-time-code"
-                      maxLength={12}
+                      maxLength={limits.otp}
                       label={t("correction.otp")}
                     />
                     {error && <p role="alert">{t("correction.denied")}</p>}

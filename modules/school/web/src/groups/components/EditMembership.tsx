@@ -20,7 +20,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { membershipPreview, useMembershipChange } from "../api";
+import { membershipLimit, membershipPreview, useMembershipChange } from "../api";
 import { StudentIdentifier, studentCode } from "./StudentIdentifier";
 
 type Props = {
@@ -162,7 +162,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
         key={operation + start}
         bulk
         label={t("members.students")}
-        limit={2000}
+        limit={membershipLimit}
         options={options}
         renderLabel={({ value }) => {
           const row = students.roster.get(value);

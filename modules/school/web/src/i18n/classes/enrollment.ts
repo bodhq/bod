@@ -35,7 +35,7 @@ export const cs = {
     "Zařazení je uložené. Zkontrolujte členství ve skupinách a návaznou výuku.",
   "enrollment.finish": "Hotovo",
   "enrollment.invalidSelection":
-    "Vyberte 1 až 500 žáků, dostupnou cílovou třídu a den uvnitř školního roku.",
+    "Vyberte 1 až {{limit}} žáků, dostupnou cílovou třídu a den uvnitř školního roku.",
   "enrollment.uncertain":
     "Potvrzení se nepodařilo ověřit. Opakování použije stejný příkaz, aby nevzniklo druhé zařazení. Před ověřením výsledek neměňte.",
   "enrollment.chooseDate": "Vyberte den zařazení.",
@@ -137,7 +137,7 @@ export const en = {
   "enrollment.afterTransfer": "Enrollment is saved. Review group memberships and related teaching.",
   "enrollment.finish": "Done",
   "enrollment.invalidSelection":
-    "Select 1 to 500 students, an available destination class and a date within the school year.",
+    "Select 1 to {{limit}} students, an available destination class and a date within the school year.",
   "enrollment.uncertain":
     "Confirmation could not be verified. Retrying uses the same command to avoid a second enrollment. Do not change the transfer before verifying its result.",
   "enrollment.chooseDate": "Choose the enrollment date.",

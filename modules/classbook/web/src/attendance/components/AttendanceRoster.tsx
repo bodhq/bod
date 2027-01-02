@@ -1,5 +1,6 @@
 import type { LessonStudent, MarkAttendance } from "@bod/api-client/types.gen";
 
+import { zMarkAttendance } from "@bod/api-client/zod.gen";
 import {
   ActionDropdown,
   Checkbox,
@@ -237,7 +238,7 @@ function StudentAttendance({
                 ref={input}
                 label={t("copy.internalNote", { value0: name })}
                 value={value.note ?? ""}
-                maxLength={10000}
+                maxLength={zMarkAttendance.shape.note.unwrap().unwrap().maxLength ?? undefined}
                 disabled={disabled}
                 onChange={(event) => onChange(id, { note: event.target.value || null })}
               />

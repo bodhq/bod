@@ -13,6 +13,7 @@ import {
   ProgressMeter,
   RecordAttachments,
   RecordRow,
+  useAuthStore,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -25,8 +26,9 @@ import { AttemptEditor } from "../components/AttemptEditor";
 export function StudentActivity({ activity }: { activity: StudentActivityRead }) {
   const { t } = useTranslation("assignments");
   const respond = usePermissions()("activities.respond");
+  const session = useAuthStore((state) => state.sessionVersion);
   return respond ? (
-    <ActivityAttempts activity={activity} />
+    <ActivityAttempts key={`${session}:${activity.id}`} activity={activity} session={session} />
   ) : (
     <Panel>
       <EmptyState title={t("activity.respondRequired")} />
@@ -34,9 +36,15 @@ export function StudentActivity({ activity }: { activity: StudentActivityRead })
   );
 }
 
-function ActivityAttempts({ activity }: { activity: StudentActivityRead }) {
+function ActivityAttempts({
+  activity,
+  session,
+}: {
+  activity: StudentActivityRead;
+  session: number;
+}) {
   const { t } = useTranslation("assignments");
-  const query = useQuery(activityQueries.attempts(activity.id));
+  const query = useQuery(activityQueries.attempts(activity.id, session));
   const actions = useActivityActions();
   const [record, setRecord] = useState<AttemptRead | null>(null);
   const [starting, setStarting] = useState(false);

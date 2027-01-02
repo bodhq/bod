@@ -1,13 +1,22 @@
-import type { RecipientDirectoryApiV1SchoolRecipientDirectoryGetData } from "@bod/api-client";
+import type {
+  RecipientChoice,
+  RecipientDirectoryApiV1SchoolRecipientDirectoryGetData,
+} from "@bod/api-client";
 
 import {
   recipientDirectoryApiV1SchoolRecipientDirectoryGet,
   recipientPreviewApiV1SchoolRecipientDirectoryPreviewGet,
 } from "@bod/api-client/sdk.gen";
 import {
+  zRecipientDirectoryApiV1SchoolRecipientDirectoryGetQuery as recipientDirectoryQuery,
+  zRecipientPreviewApiV1SchoolRecipientDirectoryPreviewGetQuery as recipientPreviewQuery,
+} from "@bod/api-client/zod.gen";
+import {
   apiClient,
   apiData,
   collectPages,
+  i18n,
+  maxPageSize,
   recordQueries,
   today,
   useAuthStore,
@@ -18,6 +27,13 @@ import { useQuery } from "@tanstack/react-query";
 type RecipientQuery = NonNullable<RecipientDirectoryApiV1SchoolRecipientDirectoryGetData["query"]>;
 
 type DirectoryPurpose = NonNullable<RecipientQuery["purpose"]>;
+
+function checkedRecipients(rows: RecipientChoice[], purpose: DirectoryPurpose) {
+  const identity = purpose === "communication" ? "account" : "person";
+  if (rows.some((row) => row.purpose !== purpose || row.identity_type !== identity))
+    throw new Error(i18n.t("school:student.unavailable"));
+  return rows;
+}
 
 export const recipientDirectoryKey = (purpose: DirectoryPurpose, session: number) =>
   [...recordQueries.directory().queryKey, "recipients", purpose, session] as const;
@@ -39,25 +55,37 @@ export function useRecipientPreview(
     staleTime: 30_000,
     gcTime: 60_000,
     queryFn: async ({ signal }) => {
-      const readPage = async (offset: number) =>
-        apiData(
+      const readPage = async (offset: number) => {
+        const page = apiData(
           await recipientPreviewApiV1SchoolRecipientDirectoryPreviewGet({
             client: apiClient,
             signal,
-            query: { ...filters, offset, limit: 100 },
+            query: { ...filters, offset, limit: maxPageSize(recipientPreviewQuery) },
           }),
         );
+        if (page.purpose !== purpose) throw new Error(i18n.t("school:student.unavailable"));
+        checkedRecipients(page.items, purpose);
+        return page;
+      };
       const first = await readPage(0);
       const items = [...first.items];
       let next = first.next_offset;
-      while (next !== null && next === items.length && next < first.addressable) {
+      while (next !== null) {
+        if (next !== items.length || next <= 0 || next >= first.addressable)
+          throw new Error(i18n.t("school:student.unavailable"));
         signal.throwIfAborted();
         const page = await readPage(next);
-        if (!page.items.length) break;
+        if (!page.items.length || page.addressable !== first.addressable)
+          throw new Error(i18n.t("school:student.unavailable"));
         items.push(...page.items);
         next = page.next_offset;
       }
-      return { ...first, items };
+      if (
+        items.length !== first.addressable ||
+        new Set(items.map((row) => row.id)).size !== items.length
+      )
+        throw new Error(i18n.t("school:student.unavailable"));
+      return { ...first, items, next_offset: null };
     },
   });
 }
@@ -79,16 +107,18 @@ export function useRecipientDirectory(
       gcTime: 60_000,
       queryFn: ({ signal }) =>
         collectPages(
-          async (offset, limit) =>
-            apiData(
+          async (offset, limit) => {
+            const rows = apiData(
               await recipientDirectoryApiV1SchoolRecipientDirectoryGet({
                 client: apiClient,
                 signal,
                 query: { purpose, offset, limit, school_role: schoolRole },
               }),
-            ),
+            );
+            return checkedRecipients(rows, purpose);
+          },
           signal,
-          { pageSize: 100 },
+          { pageSize: maxPageSize(recipientDirectoryQuery) },
         ),
       enabled: allowed,
     }),

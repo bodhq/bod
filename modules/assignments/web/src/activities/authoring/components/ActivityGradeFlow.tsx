@@ -1,5 +1,6 @@
 import type { ActivityResult, ConvertedGrade, GradeProposalRead } from "@bod/api-client";
 
+import { zGradeProposalInput } from "@bod/api-client/zod.gen";
 import {
   addDays,
   CommandForm,
@@ -17,11 +18,15 @@ import {
   Textarea,
   useTranslation,
 } from "@bod/core";
+import { weightDigits, weightValue } from "@bod/core/grade-weight";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { AssignmentGradeButton } from "../../../workspace/views/AssignmentGradeButton";
 import { activityQueries, useActivityActions } from "../../api";
+
+const fields = zGradeProposalInput.shape;
+const scaleBounds = fields.scale.toJSONSchema();
 
 export function ActivityGradeFlow({
   result,
@@ -59,7 +64,11 @@ export function ActivityGradeFlow({
     .split("\n")
     .map((row) => row.trim())
     .filter(Boolean);
-  const weightValid = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,4})?$/.test(v.weight) && Number(v.weight) > 0;
+  const weight = weightValue(v.weight);
+  const validScale =
+    fields.scale.safeParse(scale).success &&
+    new Set(scale).size === scale.length &&
+    scale.every((value) => fields.value.safeParse(value).success);
   const closeRef = useRef<(() => void) | null>(null);
   const title = gradeId
     ? t("author.gradeCreated")
@@ -164,21 +173,14 @@ export function ActivityGradeFlow({
         onSaved={(value) => {
           setProposalId((value as GradeProposalRead).id);
         }}
-        disabled={
-          !scale.includes(v.value) ||
-          scale.length < 1 ||
-          scale.length > 20 ||
-          new Set(scale).size !== scale.length ||
-          scale.some((value) => value.length > 100) ||
-          !weightValid
-        }
+        disabled={!scale.includes(v.value) || !validScale || !weight}
         onSubmit={() =>
           actions.proposeGrade({
             attempt_id: result.attempt_id,
             expected_attempt_revision: result.revision,
             scale,
             value: v.value,
-            weight: v.weight,
+            weight,
           })
         }
       >
@@ -192,7 +194,15 @@ export function ActivityGradeFlow({
           required
           label={t("author.scale")}
           value={v.scale}
-          maxLength={2200}
+          error={
+            validScale
+              ? undefined
+              : t("author.invalidScale", {
+                  min: scaleBounds.minItems ?? 0,
+                  max: scaleBounds.maxItems ?? "∞",
+                  length: fields.value.maxLength ?? "∞",
+                })
+          }
           onChange={(event) => set({ ...v, scale: event.target.value, value: "" })}
         />
         <Select
@@ -210,10 +220,9 @@ export function ActivityGradeFlow({
         <Input
           label={t("author.weight")}
           required
-          type="number"
-          min="0.0001"
-          max="99999999.9999"
-          step="0.0001"
+          inputMode="decimal"
+          autoComplete="off"
+          error={v.weight && !weight ? t("author.invalidWeight", weightDigits) : undefined}
           value={v.weight}
           onChange={(event) => set({ ...v, weight: event.target.value })}
         />

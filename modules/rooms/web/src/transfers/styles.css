@@ -29,10 +29,12 @@
     flex: 1 1 30rem;
     max-width: 100%;
   }
+
   .transfer-inspector {
     min-width: 0;
     scroll-margin-block: var(--content-gap);
   }
+
   .transfer-setup:has(.school-canvas-shell[data-compact="false"]) {
     min-block-size: 100%;
 
@@ -172,20 +174,24 @@
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
   }
+
   .transfer-setup-content {
     container-type: inline-size;
   }
+
   @container (width >= 56rem) {
     .transfer-matrix:has(> .transfer-inspector) {
       grid-template-columns: minmax(0, 1fr) 25rem;
       align-items: start;
     }
   }
+
   .transfer-matrix-scroll {
     overflow: auto;
     max-block-size: 55dvh;
     scroll-padding: 4rem;
   }
+
   .transfer-matrix-scroll table {
     width: 100%;
     border-collapse: separate;
@@ -193,11 +199,13 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
+
   .transfer-matrix-scroll :is(th, td) {
     min-width: 4rem;
     padding: 0;
     color: var(--color-text-secondary);
   }
+
   .transfer-matrix-scroll th {
     padding: var(--bod-space-2);
     font-size: var(--bod-type-small);
@@ -206,35 +214,43 @@
     inset-inline-start: 0;
     z-index: 1;
   }
+
   .transfer-matrix-scroll thead th {
     top: 0;
     inset-inline-start: auto;
     z-index: 2;
   }
+
   .transfer-matrix-scroll thead th:first-child {
     inset-inline-start: 0;
     z-index: 3;
   }
+
   .transfer-matrix-scroll th[data-current="true"] {
     color: var(--color-primary-accessible);
   }
+
   .transfer-matrix-scroll .ui-selection-content {
     width: 100%;
     justify-content: center;
     text-align: center;
     font-weight: var(--bod-type-semibold);
   }
+
   .transfer-matrix-scroll .ui-selection[aria-pressed="false"] {
     background: color-mix(in srgb, var(--transfer-tone) 13%, var(--color-surface-100));
     color: var(--color-text-primary);
   }
+
   .transfer-matrix-scroll .ui-selection[aria-pressed="false"]:hover {
     background: color-mix(in srgb, var(--transfer-tone) 28%, var(--color-surface-100));
   }
+
   .route-progress {
     justify-content: flex-start;
     padding-inline: var(--content-gap);
   }
+
   .route-progress .ui-progress-meter {
     width: 12rem;
     max-width: 100%;

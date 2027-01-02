@@ -1,5 +1,6 @@
 import type { ClassbookEntriesRead } from "@bod/api-client";
 
+import { zLinkActualLesson, zLinkExtraLesson } from "@bod/api-client/zod.gen";
 import {
   Button,
   ChoiceGroup,
@@ -120,7 +121,10 @@ function LinkLessonForm({
           label={t("linking.reason")}
           description={t("copy.reasonAudit")}
           value={v.reason}
-          maxLength={10000}
+          maxLength={
+            (target?.kind === "extra" ? zLinkExtraLesson : zLinkActualLesson).shape
+              .correction_reason.maxLength ?? undefined
+          }
           onChange={(event) => set({ ...v, reason: event.target.value })}
         />
       )}

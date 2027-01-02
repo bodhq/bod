@@ -1,5 +1,6 @@
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
+import { zRoleCreate, zRoleWrite } from "@bod/api-client/zod.gen";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { queryContent } from "../../api/query-content";
@@ -59,7 +60,14 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     roleFormUnavailable: unavailable,
   } = model;
   const label = usePermissionLabel(permissionsQuery.data);
-  const canSave = dirty && !unavailable && !!roleName.trim() && !!(editingRole || roleCode.trim());
+  const fields = editingRole ? zRoleWrite.shape : zRoleCreate.shape;
+  const canSave =
+    dirty &&
+    !unavailable &&
+    (editingRole || zRoleCreate.shape.code.safeParse(roleCode).success) &&
+    fields.name.safeParse(roleName.trim()).success &&
+    fields.description.safeParse(roleDescription.trim()).success &&
+    fields.permission_codes.safeParse(rolePermissions).success;
   const conflictNotice = useRef<HTMLParagraphElement>(null);
   const conflictAfterSave = roleConflict && saveRole.isError;
   useEffect(() => {
@@ -143,7 +151,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
               value={roleName}
               onChange={(event) => setRoleName(event.target.value)}
               required
-              maxLength={100}
+              maxLength={fields.name.maxLength ?? undefined}
             />
             {!editingRole && (
               <Input
@@ -153,8 +161,8 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
                 value={roleCode}
                 onChange={(event) => setRoleCode(event.target.value)}
                 required
-                pattern={"[a-z][a-z0-9_\\-]*"}
-                maxLength={64}
+                minLength={zRoleCreate.shape.code.minLength ?? undefined}
+                maxLength={zRoleCreate.shape.code.maxLength ?? undefined}
               />
             )}
             <Input
@@ -162,7 +170,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
               label={t("access.description")}
               value={roleDescription}
               onChange={(event) => setRoleDescription(event.target.value)}
-              maxLength={255}
+              maxLength={fields.description.unwrap().unwrap().maxLength ?? undefined}
             />
             {contexts.length > 0 && (
               <div className="ui-field">

@@ -35,6 +35,7 @@ export { isUnauthenticated, isUncertainCommandError, localizedApiError } from ".
 export { apiClient } from "./api/client";
 export { useCollectionSeries } from "./api/hooks/useCollectionSeries";
 export {
+  assertCommandSession,
   getCommandStatus,
   useCommandSender,
   useCommandSession,
@@ -42,7 +43,7 @@ export {
 } from "./api/hooks/useDomainCommand";
 export { usePagedCollection } from "./api/hooks/usePagedCollection";
 export { usePagedRows, usePageSeries } from "./api/hooks/usePageSeries";
-export { collectPages, PAGE_SIZE } from "./api/pagination";
+export { collectPages, maxPageSize, PAGE_SIZE } from "./api/pagination";
 export { QueryProvider } from "./api/QueryProvider";
 export { apiData, apiNullableData, apiVoid } from "./api/result";
 export { useOverviewClockMode, useSetOverviewClockMode } from "./appearance/preferences";

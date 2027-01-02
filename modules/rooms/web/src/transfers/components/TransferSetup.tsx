@@ -18,6 +18,7 @@ import { useId, useState } from "react";
 
 import "../../floor-plans/styles.css";
 import { SchoolPlanEditor } from "../../floor-plans/views/SchoolPlanEditor";
+import { roomLimits } from "../../workspace/limits";
 import { useTransferSetup } from "../hooks/useTransferSetup";
 import { RoomTransferBoard } from "./RoomTransferBoard";
 import { TransferMatrix } from "./TransferMatrix";
@@ -105,7 +106,7 @@ export function TransferSetup({
                 <Input
                   label={t("setup.nameLabel")}
                   required
-                  maxLength={100}
+                  maxLength={roomLimits.modelName}
                   disabled={save.isPending || save.isSuccess || setup.persisted}
                   value={setup.name}
                   onChange={(event) => setup.setName(event.target.value)}

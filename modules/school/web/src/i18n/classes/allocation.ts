@@ -21,7 +21,7 @@ export const cs = {
   "allocation.unnamed": "Nová třída",
   "allocation.classesHint":
     "Vzniknou nové třídy ve vybraném školním roce. Názvy musí být jedinečné, kapacitu můžete určit každé třídě zvlášť.",
-  "allocation.limits": "Jeden návrh může obsahovat nejvýše 100 tříd a 500 žáků.",
+  "allocation.limits": "Jeden návrh může obsahovat nejvýše {{classes}} tříd a {{students}} žáků.",
   "allocation.next": "Pokračovat k žákům",
   "allocation.search": "Najít nezařazeného žáka",
   "allocation.selectAll": "Vybrat všechny odpovídající žáky",
@@ -101,7 +101,8 @@ export const en = {
   "allocation.unnamed": "New class",
   "allocation.classesHint":
     "New classes will be created in the selected school year. Use unique names and set each class capacity.",
-  "allocation.limits": "One allocation supports up to 100 classes and 500 students.",
+  "allocation.limits":
+    "One allocation supports up to {{classes}} classes and {{students}} students.",
   "allocation.next": "Continue to students",
   "allocation.search": "Find an unassigned student",
   "allocation.selectAll": "Select all matching students",

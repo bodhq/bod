@@ -72,7 +72,7 @@ export const cs = {
   enforcePolicy: "Schválit pravidla",
   approvalEffect: "Od začátku platnosti bude systém při zápisu známek uplatňovat tyto podmínky.",
   policyDecisionScale: "Možné výsledky klasifikace, každý na vlastním řádku",
-  invalidScale: "Zadejte 1 až 20 různých hodnot, každou nejvýše na 100 znaků.",
+  invalidScale: "Zadejte {{min}} až {{max}} různých hodnot, každou nejvýše na {{length}} znaků.",
   allowExceptions: "Povolit odůvodněné výjimky",
   exceptionRequired: "Osobní posouzení vyžaduje možnost udělit výjimku.",
   approvalReason: "Důvod schválení",
@@ -168,7 +168,7 @@ export const en = {
   approvalEffect:
     "The system applies these constraints to grade entries during the effective period.",
   policyDecisionScale: "Allowed final grades, one per line",
-  invalidScale: "Enter 1 to 20 distinct values of up to 100 characters each.",
+  invalidScale: "Enter {{min}} to {{max}} distinct values of up to {{length}} characters each.",
   allowExceptions: "Allow justified exceptions",
   exceptionRequired: "Manual review requires exceptions to be enabled.",
   approvalReason: "Reason for approval",

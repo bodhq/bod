@@ -16,10 +16,11 @@ import {
 import { ArrowRight, UsersRound } from "lucide-react";
 import { useState } from "react";
 
+import { conversationTitleLimit } from "../../messages/limits";
 import { AccessReview } from "../../people/components/AccessReview";
 import { InvitePicker } from "../../people/components/PeoplePicker";
 import { useAccessBatch } from "../../people/hooks/useAccessBatch";
-import { maxSelectedMembers } from "../../people/selection";
+import { memberLimits } from "../../people/selection";
 import { PeopleDirectory } from "../../people/views/PeopleDirectory";
 import { useConversationActions } from "../api";
 
@@ -85,7 +86,7 @@ export function ConversationForm({
                 exclude={user ? [user.id] : []}
                 autoFocus
                 initialQuery={search}
-                limit={maxSelectedMembers}
+                limit={memberLimits.conversation}
                 value={members}
                 disabled={actions.isPending}
                 onChange={(ids) => {
@@ -99,7 +100,7 @@ export function ConversationForm({
               <Input
                 aria-label={t("people.groupTitle")}
                 placeholder={t("people.groupTitle")}
-                maxLength={200}
+                maxLength={conversationTitleLimit}
                 value={title}
                 disabled={actions.isPending}
                 onChange={(event) => setTitle(event.target.value)}
@@ -143,7 +144,7 @@ export function MemberForm({
       <div className="ui-stack">
         <InvitePicker
           exclude={exclude}
-          limit={maxSelectedMembers}
+          limit={memberLimits.access}
           disabled={batch.pending}
           value={users}
           onChange={(ids) => {

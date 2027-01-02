@@ -19,6 +19,7 @@ import { observeHighlightedItem } from "../navigation/reveal";
 import { Dialog } from "./Dialog";
 
 export type { CommandGroup };
+
 // pro hledani registrovanych cilu a prikazu, pro vyber hodnoty pouzij Select.
 export function CommandPalette({
   groups,

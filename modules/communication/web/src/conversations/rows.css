@@ -22,7 +22,11 @@
   min-inline-size: 0;
 }
 
-.communication-conversations .ui-selection-list > [data-chat-row] > .ui-selection[data-variant="list"] > .communication-conversation {
+.communication-conversations
+  .ui-selection-list
+  > [data-chat-row]
+  > .ui-selection[data-variant="list"]
+  > .communication-conversation {
   background: transparent;
   box-shadow: none;
   gap: var(--group-gap);
@@ -109,25 +113,6 @@
   text-align: start;
 }
 
-[data-chat-row] .communication-conversation-heading strong {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: var(--leading-title);
-}
-
-[data-chat-row] .communication-last {
-  gap: var(--bod-space-2);
-  line-height: var(--leading-control);
-}
-
-[data-chat-row] .communication-conversation-heading svg {
-  color: var(--color-text-secondary);
-  flex: none;
-}
-
 .communication-conversation-heading,
 .communication-last {
   display: flex;
@@ -180,6 +165,25 @@
   color: var(--color-text-primary);
   font-weight: var(--bod-type-semibold);
   font-size: var(--bod-type-control);
+}
+
+[data-chat-row] .communication-conversation-heading strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-title);
+}
+
+[data-chat-row] .communication-last {
+  gap: var(--bod-space-2);
+  line-height: var(--leading-control);
+}
+
+[data-chat-row] .communication-conversation-heading svg {
+  color: var(--color-text-secondary);
+  flex: none;
 }
 
 .communication-conversation-copy small,
@@ -264,12 +268,9 @@
     transition: opacity var(--bod-motion-fast);
   }
 
-  [data-chat-row]:has(> .communication-row-menu) .communication-row-identity > :not(.ui-count-indicator) {
-    transition: opacity var(--bod-motion-fast);
-  }
-
   [data-chat-row]:is(:hover, :has([aria-expanded="true"])),
-  :root:not([data-pointer-focus]) [data-chat-row]:has(.communication-row-menu button:focus-visible) {
+  :root:not([data-pointer-focus])
+    [data-chat-row]:has(.communication-row-menu button:focus-visible) {
     & > .communication-row-menu {
       opacity: 1;
       pointer-events: auto;
@@ -278,5 +279,11 @@
     &:has(> .communication-row-menu) .communication-row-identity > :not(.ui-count-indicator) {
       opacity: 0;
     }
+  }
+
+  [data-chat-row]:has(> .communication-row-menu)
+    .communication-row-identity
+    > :not(.ui-count-indicator) {
+    transition: opacity var(--bod-motion-fast);
   }
 }

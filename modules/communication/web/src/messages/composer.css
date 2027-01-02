@@ -158,8 +158,6 @@
   max-height: min(28dvh, 12rem);
 }
 
-
-
 .communication-reply-draft,
 .communication-composer-error {
   display: flex;
@@ -185,7 +183,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduce-motion="true"])
-    :is(.communication-compose-extras .media-queue > li, .communication-reply-draft, .communication-suggestions) {
+    :is(
+      .communication-compose-extras .media-queue > li,
+      .communication-reply-draft,
+      .communication-suggestions
+    ) {
     transition:
       opacity var(--bod-motion-control),
       translate var(--bod-motion-control) var(--bod-easing-enter);
@@ -196,11 +198,17 @@
     }
   }
 
-  :root:not([data-reduce-motion="true"]) .communication-compose-line > .ui-navigation-button:first-child svg {
+  :root:not([data-reduce-motion="true"])
+    .communication-compose-line
+    > .ui-navigation-button:first-child
+    svg {
     transition: rotate var(--bod-motion-control) var(--bod-easing-settle);
   }
 
-  :root:not([data-reduce-motion="true"]) .communication-compose-line > .ui-navigation-button:first-child[aria-expanded="true"] svg {
+  :root:not([data-reduce-motion="true"])
+    .communication-compose-line
+    > .ui-navigation-button:first-child[aria-expanded="true"]
+    svg {
     rotate: 45deg;
   }
 }
@@ -230,10 +238,10 @@
   );
 }
 
-.communication-pending[data-chat="true"] > .communication-delivery {
-  padding-inline: var(--bod-space-2);
-}
-
 .communication-delivery {
   align-items: center;
+}
+
+.communication-pending[data-chat="true"] > .communication-delivery {
+  padding-inline: var(--bod-space-2);
 }

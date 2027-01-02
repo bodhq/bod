@@ -23,6 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRightLeft } from "lucide-react";
 import { useState } from "react";
 
+import { roomLimits } from "../../../workspace/limits";
 import { transferTimeDetail, useTransferTimeCommand, useTravelBatch } from "../api";
 import { type RoomStop, useTravelDuration } from "../hooks/useTransferDirectory";
 
@@ -116,7 +117,7 @@ function TimeForm({
     minutes >= 0 &&
     seconds >= 0 &&
     seconds < 60 &&
-    total <= 86400 &&
+    total <= roomLimits.transferSeconds &&
     !!values.source.trim();
   const same =
     baseline?.known && total === baseline.seconds && values.source.trim() === baseline.source;
@@ -224,7 +225,7 @@ function TimeForm({
           type="number"
           label={t("verified.minutes")}
           min={0}
-          max={1440}
+          max={Math.floor(roomLimits.transferSeconds / 60)}
           step={1}
           required
           value={values.minutes}
@@ -247,7 +248,7 @@ function TimeForm({
         placeholder={t("verified.sourceHint")}
         required
         rows={2}
-        maxLength={1000}
+        maxLength={roomLimits.transferSource}
         value={values.source}
         onChange={(e) => set({ ...values, source: e.target.value })}
       />

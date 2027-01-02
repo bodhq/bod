@@ -1,11 +1,13 @@
 import type { CommunityFormRequest } from "@bod/api-client/types.gen";
 
+import { zCommunityFormRequest } from "@bod/api-client/zod.gen";
 import {
   Button,
   DetailList,
   NavigationButton,
   Panel,
   PanelHeader,
+  requireValue,
   Select,
   Textarea,
   useTranslation,
@@ -59,7 +61,9 @@ export function SchoolForm({ title, target }: { title: string; target: Community
                 description={t("formIdentifiers")}
                 required
                 rows={3}
-                maxLength={8192}
+                maxLength={requireValue(
+                  zCommunityFormRequest.shape.values.unwrap().unwrap().valueType.maxLength,
+                )}
                 spellCheck={false}
                 disabled={run.isPending}
                 value={values[key] ?? ""}

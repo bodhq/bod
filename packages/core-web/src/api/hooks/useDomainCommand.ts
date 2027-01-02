@@ -44,12 +44,14 @@ export async function getCommandStatus(client: QueryClient, commandId: string, t
 }
 
 // prikaz, cekani na potvrzeni i navazujici zapis do cache patri stejne relaci
+export function assertCommandSession(session: number) {
+  if (session !== useAuthStore.getState().sessionVersion)
+    throw Object.assign(new Error(i18n.t("command.sessionChanged")), { status: 409 });
+}
+
 export function useCommandSession() {
   const session = useRef(useAuthStore.getState().sessionVersion).current;
-  return useCallback(() => {
-    if (session !== useAuthStore.getState().sessionVersion)
-      throw Object.assign(new Error(i18n.t("command.sessionChanged")), { status: 409 });
-  }, [session]);
+  return useCallback(() => assertCommandSession(session), [session]);
 }
 
 interface SdkCommand {

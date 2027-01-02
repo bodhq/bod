@@ -33,9 +33,14 @@ import type {
 
 import { readContextApiV1ActivitiesVersionsVersionIdContextGet } from "@bod/api-client/sdk.gen";
 import {
+  zLiveCatalogApiV1ActivitiesLiveCatalogGetQuery as liveCatalogQuery,
+  zTeacherCatalogApiV1ActivitiesCatalogGetQuery as teacherCatalogQuery,
+} from "@bod/api-client/zod.gen";
+import {
   apiClient,
   apiNullableData,
   collectPages,
+  maxPageSize,
   recentListOptions,
   request,
   useCommandSender,
@@ -74,7 +79,7 @@ export const activityQueries = {
             query: {
               own_only: String(own),
               include_archived: String(archived),
-              limit: 100,
+              limit: maxPageSize(teacherCatalogQuery),
               ...(status ? { status } : {}),
               ...(cursor ? { cursor } : {}),
             },
@@ -93,7 +98,7 @@ export const activityQueries = {
             query: {
               own_only: String(own),
               include_completed: String(completed),
-              limit: 100,
+              limit: maxPageSize(liveCatalogQuery),
               ...(cursor ? { cursor } : {}),
             },
           }),
@@ -187,9 +192,9 @@ export const activityQueries = {
           signal,
         ),
     }),
-  attempts: (version: string) =>
+  attempts: (version: string, session: number) =>
     queryOptions({
-      queryKey: [scope, "attempts", version],
+      queryKey: [scope, "attempts", version, session],
       gcTime: 0,
       queryFn: ({ signal }) =>
         collectPages(

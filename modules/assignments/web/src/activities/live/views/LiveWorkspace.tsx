@@ -1,5 +1,6 @@
 import type { JoinReceipt } from "@bod/api-client";
 
+import { zJoinByCode } from "@bod/api-client/zod.gen";
 import {
   CommandForm,
   EmptyState,
@@ -53,7 +54,7 @@ export function LiveWorkspace() {
           submitLabel={t("activity.join")}
           values={id || code}
           onClose={() => (id ? select("") : setCode(""))}
-          disabled={!id && !/^[A-Za-z0-9_-]{8,16}$/.test(code.trim())}
+          disabled={!id && !zJoinByCode.shape.code.safeParse(code.trim()).success}
           onSubmit={() => (id ? actions.join(id) : actions.joinByCode({ code: code.trim() }))}
           onSaved={(result) => {
             if (id) return setJoined(id);
@@ -70,7 +71,7 @@ export function LiveWorkspace() {
               description={t("activity.joinHint")}
               required
               label={t("activity.joinCode")}
-              maxLength={16}
+              maxLength={zJoinByCode.shape.code.maxLength ?? undefined}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}

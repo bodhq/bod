@@ -49,6 +49,7 @@
       position: static;
       max-block-size: none;
       overflow: visible;
+
       &:not(:has(.ui-pane-filters)),
       &[data-docked] {
         & > .ui-pane-scroll {
@@ -101,16 +102,16 @@
     padding-inline: var(--workspace-inset);
   }
 
+  .ui-workspace-header > .panel-header {
+    min-width: 0;
+    width: 100%;
+  }
+
   .ui-master-detail-content .ui-workspace-header,
   .ui-master-detail-content > .ui-panel > .panel-header,
   .ui-master-detail-content > .ui-stack > .ui-panel:first-child > .panel-header {
     border-block-end: var(--panel-edge) solid var(--theme-border-subtle);
     padding-block-end: var(--content-gap);
-  }
-
-  .ui-workspace-header > .panel-header {
-    min-width: 0;
-    width: 100%;
   }
 
   .ui-workspace-header .page-actions {

@@ -15,10 +15,6 @@
     padding-inline-start: 0;
   }
 
-  .ui-detail-body .inbox-entry {
-    padding-inline-end: 0;
-  }
-
   .inbox-heading {
     display: flex;
     align-items: center;
@@ -65,6 +61,10 @@
   .inbox-entry {
     padding-inline-end: var(--track-inset);
     border-radius: var(--radius-track);
+  }
+
+  .ui-detail-body .inbox-entry {
+    padding-inline-end: 0;
   }
 
   .notification-center .inbox-tools + .ui-panel[data-surface="card"] {
@@ -143,15 +143,15 @@
     }
 
     /* Detail už odsazuje celý obsah na osu nadpisu. */
-  .ui-detail-body .inbox-feed :is(.ui-eyebrow, .inbox-target) {
-    padding-inline-start: 0;
-  }
+    .ui-detail-body .inbox-feed :is(.ui-eyebrow, .inbox-target) {
+      padding-inline-start: 0;
+    }
 
-  .ui-detail-body .inbox-entry {
-    padding-inline-end: 0;
-  }
+    .ui-detail-body .inbox-entry {
+      padding-inline-end: 0;
+    }
 
-  .inbox-heading {
+    .inbox-heading {
       font-size: var(--bod-type-body);
       gap: var(--bod-space-1);
     }
@@ -170,7 +170,14 @@
       }
 
       .inbox-options {
-        max-block-size: calc(100dvh - var(--module-topbar-height, 0px) - var(--bod-safe-bottom) - 7rem - 2 * var(--content-gap));
+        max-block-size: calc(
+          100dvh -
+          var(--module-topbar-height, 0px) -
+          var(--bod-safe-bottom) -
+          7rem -
+          2 *
+          var(--content-gap)
+        );
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-gutter: stable;

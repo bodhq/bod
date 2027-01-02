@@ -21,6 +21,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { peopleQueries } from "../../../people/api";
 import { personHref, registryHref } from "../../../workspace/school-navigation";
 import { previewRepair, useRegistryActions } from "../../api";
@@ -295,7 +296,7 @@ export function AccountRepair({ row, onClose }: { row: RegistryStudentRead; onCl
               <Textarea
                 required
                 label={t("registry.reason")}
-                maxLength={1000}
+                maxLength={limits.repairReason}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />

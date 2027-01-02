@@ -17,6 +17,7 @@ import {
   Select,
   ValueText,
 } from "@bod/core";
+import { ExternalLink } from "lucide-react";
 import { Suspense } from "react";
 
 import { RecordSummaryCheck } from "../components/RecordSummaryCheck";
@@ -74,7 +75,15 @@ export default function ModuleLibrary() {
             : t("installedHint", { version: catalog.data.core_version })
         }
       />
-      <PanelToolbar>
+      <PanelToolbar
+        actions={
+          section === "community" && (
+            <a href="https://registry.bodhq.cz/" target="_blank" rel="noopener noreferrer">
+              {t("openRegistry")} <ExternalLink aria-hidden="true" />
+            </a>
+          )
+        }
+      >
         <Input
           type="search"
           fieldWidth="standard"

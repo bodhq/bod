@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import { useConversationTitles } from "../../conversations/api";
 import { ReferenceCardsError, useReferenceCards } from "../../references/components/ReferenceCards";
 import { messageApi } from "../api";
+import { searchPageSize, searchQueryLimit } from "../limits";
 import { type SearchResultOrigin, useChatSession } from "./ChatSession";
 import { MessageResult } from "./MessageResult";
 
@@ -109,8 +110,8 @@ export function MessageFinder({
         }),
       enabled: ready,
     }),
-    50,
-    1 + (origin?.offset ?? 0) / 50,
+    searchPageSize,
+    1 + (origin?.offset ?? 0) / searchPageSize,
   );
   const items = source.data ?? [];
   const references = useReferenceCards(items);
@@ -162,7 +163,7 @@ export function MessageFinder({
               type="search"
               enterKeyHint="search"
               value={query}
-              maxLength={200}
+              maxLength={searchQueryLimit}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={() => setComposing(false)}
               onKeyDown={(event) => {
@@ -259,7 +260,8 @@ export function MessageFinder({
                   dates,
                   attachments,
                   expanded,
-                  offset: Math.max(0, Math.ceil(items.length / 50) - 1) * 50,
+                  offset:
+                    Math.max(0, Math.ceil(items.length / searchPageSize) - 1) * searchPageSize,
                 };
                 onOpen(item.conversation_id, item.id);
               };

@@ -78,6 +78,7 @@
         var(--bod-space-3) -
         var(--bod-safe-bottom)
       );
+
       & > .ui-pane-scroll {
         overflow: auto;
         scrollbar-gutter: stable;

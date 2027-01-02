@@ -49,7 +49,8 @@ export const cs = {
   "access.roles": "Role a oprávnění",
   "access.audit": "Záznamy změn",
   "access.accountCreated": "Účet byl vytvořen.",
-  "access.batchCountError": "Zadejte 1 až 100 uživatelských jmen.",
+  "access.batchCountError": "Zadejte {{min}} až {{max}} uživatelských jmen.",
+  "access.roleUnavailable": "Vybraná role není dostupná. Vyberte jinou roli nebo možnost Bez role.",
   "access.accountDeleted": "Účet byl odstraněn.",
   "access.permissionsConflict":
     "Role se mezitím změnila. Můžete převzít aktuální oprávnění a zachovat své úpravy. Před uložením výběr znovu zkontrolujte.",
@@ -88,7 +89,7 @@ export const cs = {
   "access.createAccount": "Vytvořit účet",
   "access.batchCreation": "Hromadné vytvoření",
   "access.batchDescription":
-    "Vložte až 100 řádků z tabulky: přihlašovací jméno, jméno, příjmení, e-mail, telefon. Sloupce odděluje tabulátor. Stačí i samotná přihlašovací jména, každé na vlastním řádku.",
+    "Vložte až {{max}} řádků z tabulky. Sloupce s přihlašovacím jménem, jménem, příjmením, e-mailem a telefonem oddělte tabulátorem. Stačí i samotná přihlašovací jména, každé na vlastním řádku.",
   "access.batchUsernames": "Seznam nových účtů",
   "access.createAccounts": "Vytvořit účty",
   "access.username": "Přihlašovací jméno",
@@ -117,6 +118,8 @@ export const cs = {
   "access.reissue": "Vydat nový kód",
   "access.reissueTitle": "Vydat nový kód pro {{username}}?",
   "access.reissueDescription": "Původní aktivační kód okamžitě přestane platit.",
+  "access.invitationRequired":
+    "Škola vyžaduje pozvánky. V modulu Škola vyberte osobu, zvolte Vydat přístup a před potvrzením zkontrolujte náhled.",
   "access.creationHint":
     "Zakládáte novou osobu s účtem. Pro osobu, kterou už evidujete, vydejte kód v modulu Škola.",
   "access.activationHint":
@@ -148,7 +151,8 @@ export const cs = {
   "access.noMatchingRoles": "Žádná role neodpovídá hledání.",
   "access.noRoles": "Zatím nejsou vytvořené žádné role",
   "access.noPermissions": "Nejsou dostupná žádná oprávnění",
-  "access.codeDescription": "Malá písmena, číslice, pomlčka nebo podtržítko. Začněte písmenem.",
+  "access.codeDescription":
+    "Začněte malým písmenem. Dále můžete použít malá písmena, číslice, tečky, pomlčky a podtržítka.",
   "access.notAllowed": "Ke správě přístupů nemáte oprávnění.",
   "access.editAccount": "Upravit účet: {{name}}",
   "access.accountPhoto": "Fotografie: {{name}}",
@@ -261,7 +265,8 @@ export const en = {
   "access.roles": "Roles and permissions",
   "access.audit": "Change history",
   "access.accountCreated": "Account created.",
-  "access.batchCountError": "Enter between 1 and 100 usernames.",
+  "access.batchCountError": "Enter between {{min}} and {{max}} usernames.",
+  "access.roleUnavailable": "The selected role is unavailable. Choose another role or No role.",
   "access.accountDeleted": "Account deleted.",
   "access.permissionsConflict":
     "This role has changed. You can load the current permissions and keep your edits. Review the selection before saving.",
@@ -300,7 +305,7 @@ export const en = {
   "access.createAccount": "Create account",
   "access.batchCreation": "Create multiple accounts",
   "access.batchDescription":
-    "Paste up to 100 spreadsheet rows: username, first name, last name, email, phone. Separate columns with tabs. A single username per line also works.",
+    "Paste up to {{max}} spreadsheet rows. Separate username, first name, last name, email and phone with tabs. A single username per line also works.",
   "access.batchUsernames": "New account list",
   "access.createAccounts": "Create accounts",
   "access.username": "Username",
@@ -329,6 +334,8 @@ export const en = {
   "access.reissue": "Issue new code",
   "access.reissueTitle": "Issue a new code for {{username}}?",
   "access.reissueDescription": "The previous activation code will immediately expire.",
+  "access.invitationRequired":
+    "This school requires invitations. In School, select the person, choose Issue access and review the preview before confirming.",
   "access.creationHint":
     "This creates a new person and account. For an existing person, issue a code in School.",
   "access.activationHint":
@@ -361,7 +368,7 @@ export const en = {
   "access.noRoles": "No roles have been created yet",
   "access.noPermissions": "No permissions are available",
   "access.codeDescription":
-    "Use lowercase letters, digits, hyphens or underscores. Start with a letter.",
+    "Start with a lowercase letter. Continue with lowercase letters, digits, dots, hyphens or underscores.",
   "access.notAllowed": "You do not have permission to manage access.",
   "access.editAccount": "Edit account: {{name}}",
   "access.accountPhoto": "Photo: {{name}}",

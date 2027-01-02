@@ -13,11 +13,19 @@ import {
   Stack,
 } from "@bod/core";
 
+import { canResumeAttempt } from "../recovery";
+
 export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
   const { t } = m;
   const state = m.savedState.data;
   const completed = state?.status === "completed" && !!state.result;
   const attempted = !!m.savedReference?.attempted;
+  const blocked = !!(
+    m.savedReference?.attempted &&
+    !completed &&
+    state &&
+    !canResumeAttempt(state, m.savedReference)
+  );
   const missing = (m.savedState.error as ApiError | null)?.status === 404;
   const loadError = m.savedState.error ?? m.dataError;
   return (
@@ -92,9 +100,7 @@ export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
         )}
       </DetailSection>
       {m.resumeSaved.error && <ErrorState error={m.resumeSaved.error} />}
-      {attempted && !completed && state && !state.can_confirm && (
-        <ErrorState message={t("rollover.savedAttemptUnavailable")} />
-      )}
+      {blocked && <ErrorState message={t("rollover.savedAttemptUnavailable")} />}
       <FormActions
         onCancel={m.close}
         cancelLabel={t("rollover.closeUnverified")}
@@ -112,7 +118,7 @@ export function RolloverResume({ model: m }: { model: YearRolloverModel }) {
           m.savedState.isFetching ||
           m.pendingData ||
           !!m.dataError ||
-          (!completed && attempted && !state.can_confirm)
+          blocked
         }
         onSubmit={() => m.resumeSaved.mutate()}
       />

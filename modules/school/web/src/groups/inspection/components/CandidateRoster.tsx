@@ -1,5 +1,6 @@
 import type { Row } from "@bod/core";
 
+import { zCandidatesApiV1SchoolTeachingGroupsGroupIdCandidatesGetQuery as candidateQuery } from "@bod/api-client/zod.gen";
 import {
   addDays,
   ChoiceGroup,
@@ -92,7 +93,7 @@ export function CandidateRoster({ group }: { group: Row }) {
               type="search"
               label={t("inspection.search")}
               value={search}
-              maxLength={100}
+              maxLength={candidateQuery.shape.q.unwrap().unwrap().maxLength ?? undefined}
               onChange={(event) => setSearch(event.target.value)}
             />
             <ChoiceGroup

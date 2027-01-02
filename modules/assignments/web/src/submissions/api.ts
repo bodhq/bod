@@ -7,7 +7,7 @@ import {
   submissionsApiV1AssignmentsAssignmentIdSubmissionsGet,
 } from "@bod/api-client/sdk.gen";
 import { zAssignmentAttemptGradesRead, zSubmissionRead } from "@bod/api-client/zod.gen";
-import { apiClient, apiData, collectPages, PAGE_SIZE } from "@bod/core";
+import { apiClient, apiData, collectPages, i18n, PAGE_SIZE } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
 
 async function submissionPage(assignment: string, offset: number, signal: AbortSignal) {
@@ -28,19 +28,23 @@ export const submissionQueries = {
       gcTime: 0,
       queryFn: ({ signal }) => submissionPage(assignment, offset, signal),
     }),
-  history: (submission: string, session: number, offset: number) =>
+  history: (submission: string, student: string, session: number, offset: number) =>
     queryOptions({
-      queryKey: ["assignments", "submission-history", submission, session, offset],
+      queryKey: ["assignments", "submission-history", submission, student, session, offset],
       gcTime: 0,
-      queryFn: async ({ signal }) =>
-        apiData(
+      queryFn: async ({ signal }) => {
+        const rows = apiData(
           await submissionHistoryApiV1AssignmentsSubmissionsSubmissionIdHistoryGet({
             client: apiClient,
             path: { submission_id: submission },
             signal,
             query: { offset, limit: PAGE_SIZE },
           }),
-        ),
+        );
+        if (rows.some((row) => row.submission_id !== submission || row.student_id !== student))
+          throw new Error(i18n.t("assignments:attempts.submissionUnavailable"));
+        return rows;
+      },
     }),
   detail: (assignment: string, submission: string, session: number) =>
     queryOptions({

@@ -17,12 +17,27 @@ import {
   useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
-import { useMutation } from "@tanstack/react-query";
-import { type ComponentProps, useState } from "react";
+import { hashKey, useMutation } from "@tanstack/react-query";
+import { type ComponentProps, useRef, useState } from "react";
 
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { getVersionOverview, versionApi } from "../api";
+
+// Publikace změní revizi, stav a editovatelnost. Při ztrátě odpovědi porovnáme obsah.
+function scheduleKey(value: VersionOverview) {
+  return hashKey([
+    value.entries.toSorted((a, b) => a.id.localeCompare(b.id)),
+    value.assignments.toSorted((a, b) =>
+      a.teaching_assignment_id.localeCompare(b.teaching_assignment_id),
+    ),
+    value.cycle_weeks.toSorted((a, b) => a.id.localeCompare(b.id)),
+    value.time_slots.toSorted((a, b) => a.id.localeCompare(b.id)),
+    value.plan.cycle_anchor_monday,
+    value.plan.school_year_id,
+    value.plan.timezone,
+  ]);
+}
 
 // pro potvrzeni zverejneni zkontrolovane verze, neobchazej kontrolu revize.
 export function PublishDialog({
@@ -60,6 +75,18 @@ export function PublishDialog({
     if (snapshot.session !== useAuthStore.getState().sessionVersion)
       throw new Error(t("commands.session"));
   };
+  const attempted = useRef(false);
+  const staleReview = () =>
+    Object.assign(new Error(t("commands.changed")), { reason: "stale_revision" });
+  const matchesVersion = (candidate: VersionOverview["version"]) =>
+    candidate.id === version.id &&
+    candidate.teaching_plan_id === version.teaching_plan_id &&
+    candidate.time_grid_id === version.time_grid_id &&
+    candidate.valid_from === version.valid_from &&
+    (candidate.valid_to === version.valid_to ||
+      (!version.valid_to &&
+        candidate.status === "published" &&
+        candidate.valid_to === snapshot.to));
   const publish = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -68,13 +95,28 @@ export function PublishDialog({
         throw new Error(t("publication.acknowledgeRequired"));
       const current = await getVersionOverview(version.id);
       ensureSession();
-      // ztracena odpoved se overi ctenim; opakovany prikaz zachovava puvodni revizi
-      if (current.version.status === "published") return current.version;
-      if (current.revision !== snapshot.overview.revision)
-        throw Object.assign(new Error(t("commands.changed")), { reason: "stale_revision" });
-      return command(`publish:${version.id}`, snapshot.overview.revision, {}, (body) =>
-        versionApi.publish({ path: { version_id: version.id }, body }),
+      if (
+        !matchesVersion(current.version) ||
+        current.plan.id !== version.teaching_plan_id ||
+        snapshot.overview.plan.id !== version.teaching_plan_id ||
+        scheduleKey(current) !== scheduleKey(snapshot.overview)
+      )
+        throw staleReview();
+      if (current.version.status === "published") {
+        if (!attempted.current) throw staleReview();
+        return current.version;
+      }
+      if (current.version.status !== "draft" || current.revision !== snapshot.overview.revision)
+        throw staleReview();
+      attempted.current = true;
+      const receipt = await command(
+        `publish:${version.id}`,
+        snapshot.overview.revision,
+        {},
+        (body) => versionApi.publish({ path: { version_id: version.id }, body }),
       );
+      if (!matchesVersion(receipt) || receipt.status !== "published") throw staleReview();
+      return receipt;
     },
     onSuccess: async () => {
       await refresh();

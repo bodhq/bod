@@ -5,6 +5,7 @@ import {
   i18n as moduleI18n,
   personIdFor,
   schoolDay,
+  useAuthStore,
   useAuthUser,
   useTranslation as useModuleTranslation,
   usePermissions,
@@ -15,17 +16,17 @@ import { lessonChanges } from "@bod/timetable";
 import { useQuery } from "@tanstack/react-query";
 
 import { getLessonDetail, getMyLessons } from "../api";
+import { matchesScheduledLesson } from "../journal";
 import { getPendingLessonExcuses } from "../lesson-detail-api";
 
-export function matchesScheduledLesson(entry: ClassbookEntriesRead, lesson: ScheduleLesson) {
-  return (
-    (!!lesson.lesson_occurrence_id && entry.lesson_occurrence_id === lesson.lesson_occurrence_id) ||
-    (Date.parse(entry.starts_at) === Date.parse(lesson.starts_at) &&
-      Date.parse(entry.ends_at) === Date.parse(lesson.ends_at) &&
-      entry.group_id === lesson.group_id &&
-      entry.subject_id === lesson.subject_id &&
-      entry.actual_teacher_id === lesson.teacher_id)
-  );
+function scheduledEntries(entries: ClassbookEntriesRead[], lesson: ScheduleLesson) {
+  const exact = lesson.lesson_occurrence_id
+    ? entries.filter(
+        (item) =>
+          !item.extra_lesson_id && item.lesson_occurrence_id === lesson.lesson_occurrence_id,
+      )
+    : [];
+  return exact.length ? exact : entries.filter((item) => matchesScheduledLesson(item, lesson));
 }
 
 export function useScheduleLessonDetail(
@@ -39,9 +40,10 @@ export function useScheduleLessonDetail(
   const role = schoolRole(user);
   const personal = role === "student" || role === "parent";
   const canRead = can("classbook.read");
+  const session = useAuthStore((state) => state.sessionVersion);
   const day = schoolDay(lesson.starts_at);
   const entries = useQuery({
-    queryKey: [...workspaceKey, "schedule-lesson-entries", day],
+    queryKey: [...workspaceKey, "schedule-lesson-entries", day, session],
     queryFn: ({ signal }) =>
       getMyLessons(signal, {
         from: day,
@@ -49,10 +51,17 @@ export function useScheduleLessonDetail(
       }),
     enabled: canRead,
   });
-  const entry = entries.data?.find((item) => matchesScheduledLesson(item, lesson));
+  const matches = canRead && entries.data ? scheduledEntries(entries.data, lesson) : [];
+  const ambiguous = matches.length > 1;
+  const entry = ambiguous ? undefined : matches[0];
   const detail = useQuery({
-    queryKey: [...workspaceKey, "lesson-detail", entry?.id],
-    queryFn: ({ signal }) => getLessonDetail(entry?.id ?? "", signal),
+    queryKey: [...workspaceKey, "lesson-detail", entry?.id, session],
+    queryFn: async ({ signal }) => {
+      const result = await getLessonDetail(entry?.id ?? "", signal);
+      if (result.lesson.id !== entry?.id || !matchesScheduledLesson(result.lesson, lesson))
+        throw new Error(moduleI18n.t("classbook:copy.couldNotLoadTheRecordAndAttendance"));
+      return result;
+    },
     enabled: canRead && !!entry,
   });
   const recorded = detail.data?.lesson ?? entry;
@@ -65,7 +74,7 @@ export function useScheduleLessonDetail(
   );
   const studentIds = participants.map((person) => person.student_id).sort();
   const excuses = useQuery({
-    queryKey: [...workspaceKey, "lesson-pending-excuses", entry?.id, studentIds],
+    queryKey: [...workspaceKey, "lesson-pending-excuses", entry?.id, studentIds, session],
     queryFn: ({ signal }) => getPendingLessonExcuses(entry?.id ?? "", studentIds, signal),
     enabled:
       personal &&
@@ -89,6 +98,7 @@ export function useScheduleLessonDetail(
     canRead,
     personal,
     canWrite:
+      !ambiguous &&
       can("classbook.write") &&
       lesson.teacher_id === personIdFor(user) &&
       lesson.change_type !== "cancelled",
@@ -100,7 +110,10 @@ export function useScheduleLessonDetail(
     excuses,
     hasChanges: Object.values(lessonChanges(lesson)).some(Boolean),
     loading: canRead && (entries.isPending || (!!entry && detail.isPending)),
-    error: entries.error ?? detail.error,
+    error:
+      entries.error ??
+      detail.error ??
+      (ambiguous ? new Error(moduleI18n.t("classbook:copy.ambiguousRecord")) : null),
     retry: () => {
       void entries.refetch();
       if (entry) void detail.refetch();

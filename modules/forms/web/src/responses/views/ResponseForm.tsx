@@ -9,6 +9,7 @@ import {
   ProgressMeter,
   RecordAttachments,
   toast,
+  useAuthStore,
   useDraftSave,
   usePermissions,
   useTranslation,
@@ -29,8 +30,9 @@ type Props = {
 };
 
 export function ResponseForm(props: Props) {
+  const session = useAuthStore((state) => state.sessionVersion);
   const draft = useQuery({
-    queryKey: ["forms", "response-draft", props.form.id],
+    queryKey: ["forms", "response-draft", props.form.id, session],
     queryFn: ({ signal }) => formApi.draft(props.form.id, signal),
     enabled: !props.response,
     gcTime: 0,
@@ -41,7 +43,7 @@ export function ResponseForm(props: Props) {
   return (
     <AnswersForm
       {...props}
-      key={props.response?.id ?? props.form.id}
+      key={`${session}:${props.response?.id ?? props.form.id}`}
       reload={async () => (await draft.refetch({ throwOnError: true })).data ?? null}
       draft={props.response ? null : (draft.data ?? null)}
     />

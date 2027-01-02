@@ -14,13 +14,14 @@ import {
   ValueText,
 } from "@bod/core";
 
+import { schoolLimits as limits } from "../../../limits";
 import { useRegistryAccounts } from "../hooks/useRegistryAccounts";
 
 // pro volbu postupu s uctem, odlis existujici ucet od noveho.
 export function AccountChoices({
   selected,
   onSelect,
-  limit = 100,
+  limit = limits.reconcileAccounts,
 }: {
   selected: string[];
   onSelect: (row: StudentAccount, checked: boolean) => void;
@@ -37,7 +38,7 @@ export function AccountChoices({
       <Input
         type="search"
         label={t("registry.accountSearch")}
-        maxLength={100}
+        maxLength={limits.accountSearch}
         value={m.search}
         onChange={(e) => m.setSearch(e.target.value)}
       />

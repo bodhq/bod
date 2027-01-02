@@ -17,6 +17,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
+import { roomLimits } from "../../workspace/limits";
 import { useEquipmentActions, useEquipmentTypes } from "../api";
 
 export function EquipmentTypes({ onClose }: { onClose: () => void }) {
@@ -84,7 +85,7 @@ function EquipmentTypeForm({
       onClose={onClose}
       disabled={
         !v.name.trim() ||
-        (!type && !/^[a-z][a-z0-9_]{0,99}$/.test(v.code)) ||
+        (!type && !roomLimits.equipmentCode.safeParse(v.code).success) ||
         (!!type && (!v.reason.trim() || !type.revision))
       }
       onSubmit={() =>
@@ -103,8 +104,8 @@ function EquipmentTypeForm({
           label={t("equipment.code")}
           value={v.code}
           required
-          maxLength={100}
-          pattern="[a-z][a-z0-9_]*"
+          maxLength={roomLimits.equipmentCode.maxLength ?? undefined}
+          pattern={roomLimits.equipmentCode.toJSONSchema().pattern}
           description={t("equipment.codeHint")}
           onChange={(event) => set({ ...v, code: event.target.value })}
         />
@@ -113,7 +114,7 @@ function EquipmentTypeForm({
         label={t("equipment.name")}
         value={v.name}
         required
-        maxLength={200}
+        maxLength={type ? roomLimits.equipmentUpdateName : roomLimits.equipmentName}
         onChange={(event) => set({ ...v, name: event.target.value })}
       />
       {type && (
@@ -127,7 +128,7 @@ function EquipmentTypeForm({
             label={t("equipment.reason")}
             value={v.reason}
             required
-            maxLength={1000}
+            maxLength={roomLimits.equipmentReason}
             onChange={(event) => set({ ...v, reason: event.target.value })}
           />
         </>

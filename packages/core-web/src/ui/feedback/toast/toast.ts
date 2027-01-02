@@ -24,6 +24,7 @@ const timeouts: Record<ToastVariant, number> = {
 
 // Pri rychlem opakovani stejne akce obnov casovac posledniho oznameni.
 let last: { message: string; variant: ToastVariant; id: string; at: number } | undefined;
+
 export function resetFeedback() {
   last = undefined;
   toastManager.close();

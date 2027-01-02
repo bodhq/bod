@@ -1,5 +1,6 @@
 import type { AssignmentRead } from "@bod/api-client";
 
+import { zAssignmentCreate } from "@bod/api-client/zod.gen";
 import {
   Checkbox,
   CommandForm,
@@ -59,7 +60,7 @@ export function AssignmentForm({
                 value={v.title}
                 onChange={(e) => set({ ...v, title: e.target.value })}
                 required
-                maxLength={200}
+                maxLength={zAssignmentCreate.shape.title.maxLength ?? undefined}
               />
               <TeachingTargetPicker target={target} />
               <Textarea
@@ -68,7 +69,7 @@ export function AssignmentForm({
                 value={v.instructions}
                 onChange={(e) => set({ ...v, instructions: e.target.value })}
                 required
-                maxLength={30000}
+                maxLength={zAssignmentCreate.shape.instructions.maxLength ?? undefined}
               />
             </>
           ),

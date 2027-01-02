@@ -19,6 +19,7 @@ import { useState } from "react";
 import { usePersonalThreads } from "../queries";
 
 type Props = { open: (conversation: string, thread: string) => void };
+
 export function ThreadInbox({ open }: Props) {
   const { t } = useTranslation("communication");
   const [show, setShow] = useState(false);
@@ -44,6 +45,7 @@ export function ThreadInbox({ open }: Props) {
     </>
   );
 }
+
 function Threads({ open }: Props) {
   const { t } = useTranslation("communication");
   const [scope, setScope] = useState("all");

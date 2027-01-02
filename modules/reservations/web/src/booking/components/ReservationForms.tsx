@@ -1,5 +1,6 @@
 import type { ResourceRead } from "@bod/api-client";
 
+import { zResourceCreate, zUpdateResource } from "@bod/api-client/zod.gen";
 import {
   Checkbox,
   ChoiceGroup,
@@ -23,11 +24,15 @@ export function ResourceForm({
 }) {
   const { t } = useTranslation("reservations");
   const actions = useReservationActions();
+  const fields = resource ? zUpdateResource.shape : zResourceCreate.shape;
+  const capacityRule = resource
+    ? zUpdateResource.shape.capacity
+    : zResourceCreate.shape.capacity.unwrap().unwrap();
   const [values, set] = useState({
     name: resource?.name ?? "",
     kind: resource?.kind ?? ("equipment" as "equipment" | "room"),
     room_id: resource?.room_id ?? "",
-    capacity: resource?.capacity ?? 1,
+    capacity: resource?.capacity ?? zResourceCreate.shape.capacity.parse(undefined),
     is_active: resource?.is_active ?? true,
   });
   const room = values.kind === "room";
@@ -40,10 +45,8 @@ export function ResourceForm({
       values={values}
       onClose={onClose}
       disabled={
-        !values.name.trim() ||
-        !Number.isInteger(capacity) ||
-        capacity < 1 ||
-        capacity > 10000 ||
+        !fields.name.safeParse(values.name.trim()).success ||
+        !capacityRule.safeParse(capacity).success ||
         (room && !values.room_id) ||
         (!!resource && !resource.revision)
       }
@@ -68,7 +71,7 @@ export function ResourceForm({
         value={values.name}
         onChange={(e) => set({ ...values, name: e.target.value })}
         required
-        maxLength={200}
+        maxLength={fields.name.maxLength ?? undefined}
       />
       {(canLinkRoom || resource) && (
         <ChoiceGroup
@@ -96,8 +99,8 @@ export function ResourceForm({
         <Input
           label={t("capacity")}
           type="number"
-          min={1}
-          max={10000}
+          min={capacityRule.minValue ?? undefined}
+          max={capacityRule.maxValue ?? undefined}
           required
           value={values.capacity}
           onChange={(e) => set({ ...values, capacity: Number(e.target.value) })}

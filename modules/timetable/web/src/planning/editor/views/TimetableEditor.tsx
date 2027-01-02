@@ -19,6 +19,8 @@ import {
   Skeleton,
   Stack,
   SupportingText,
+  useAuthStore,
+  useCommandSession,
   useQueryValue,
   useTranslation,
   ValueText,
@@ -86,7 +88,14 @@ function EditorWorkbench({
   );
 }
 
-export function TimetableEditor({
+export function TimetableEditor(props: Parameters<typeof EditorSession>[0]) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return (
+    <EditorSession key={JSON.stringify([session, props.planId, props.version.id])} {...props} />
+  );
+}
+
+function EditorSession({
   planId,
   version: initialVersion,
   onSelectVersion,
@@ -106,6 +115,7 @@ export function TimetableEditor({
   onPrepare?: (step: string, assignmentId?: string) => void;
 }) {
   const { t } = useTranslation("timetable");
+  const checkSession = useCommandSession();
   // editor se pri zmene varianty vytvori znovu, navrat plati jen pro tuto variantu
   const [analysisPosition, rememberPosition] = useState<AnalysisPosition>();
   const [requestedWorkspace, setWorkspace] = useQueryValue("workspace", "manual");
@@ -722,8 +732,9 @@ export function TimetableEditor({
           }
         />
       )}
-      {editingVersion && (
+      {editingVersion && writable && (
         <TimetableVersionDialog
+          key={`validity:${version.id}`}
           version={version}
           requirePeriod={
             (mode === "review" || showChecks) &&
@@ -734,11 +745,13 @@ export function TimetableEditor({
           }
           onClose={() => setEditingVersion(false)}
           onSave={async (body) => {
+            checkSession();
             const versions = studio.getResource("timetable_versions");
             if (!versions.parsePatch) return;
             await request("PATCH", resourcePath(versions, version), {
               body: versions.parsePatch(body),
             });
+            checkSession();
             await refresh();
             setEditingVersion(false);
           }}
@@ -797,15 +810,7 @@ export function TimetableEditor({
         />
       )}
       {workflow && !["clone", "publish"].includes(workflow.id) && (
-        <WorkflowDialog
-          workflow={workflow}
-          row={version}
-          onClose={() => setWorkflowId("")}
-          onComplete={(result) => {
-            if (workflowId === "clone" && result && typeof result === "object")
-              onSelectVersion?.(result as Row);
-          }}
-        />
+        <WorkflowDialog workflow={workflow} row={version} onClose={() => setWorkflowId("")} />
       )}
     </section>
   );

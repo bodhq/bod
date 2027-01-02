@@ -1,6 +1,8 @@
 import type {
   ApplyTeachingImpact,
+  CalendarEventTeachingImpact,
   EnrollmentTeachingImpactRequest,
+  EventRead,
   RevertTeachingImpact,
   TeachingImpactDecision,
   TeachingImpactSelectionPreview,
@@ -64,6 +66,41 @@ export const impactLimits = {
     ].map((field) => field.unwrap().toJSONSchema().maxItems ?? Infinity),
   ),
 };
+
+export function matchesEvent(event: EventRead, impact: CalendarEventTeachingImpact) {
+  return (
+    impact.event_id === event.id &&
+    impact.event_status === event.status &&
+    (impact.occurrence_id ?? null) === (event.occurrence_id ?? null) &&
+    impact.target_scope === (event.occurrence_id ? "occurrence" : "base_event") &&
+    Date.parse(impact.starts_at) === Date.parse(event.starts_at) &&
+    Date.parse(impact.ends_at) === Date.parse(event.ends_at) &&
+    applyShape.expected_impact_revision.safeParse(impact.impact_revision).success
+  );
+}
+
+export function matchesSelection(
+  impact: CalendarEventTeachingImpact,
+  request: Omit<TeachingImpactSelectionPreview, "reason">,
+) {
+  const lessons = request.lessons ?? [];
+  const extras = request.extra_lesson_ids ?? [];
+  return (
+    impact.impact_revision === request.expected_impact_revision &&
+    !!impact.selection_revision &&
+    applyShape.expected_selection_revision.safeParse(impact.selection_revision).success &&
+    (impact.selected_lessons?.length ?? 0) === lessons.length &&
+    lessons.every((lesson, i) => {
+      const row = impact.selected_lessons?.[i];
+      return (
+        row?.timetable_entry_id === lesson.timetable_entry_id &&
+        row.scheduled_date === lesson.scheduled_date
+      );
+    }) &&
+    (impact.selected_extra_lesson_ids?.length ?? 0) === extras.length &&
+    extras.every((id, i) => id === impact.selected_extra_lesson_ids?.[i])
+  );
+}
 
 export const eventImpactQueries = {
   events: (from: string, to: string, enabled: boolean) =>
@@ -217,27 +254,57 @@ export function useEventImpactActions() {
   };
   return {
     apply: (event: string, body: Omit<ApplyTeachingImpact, "command_id">) =>
-      send(["apply", event], body, async (command_id) =>
-        apiData(
+      send(["apply", event], body, async (command_id) => {
+        const saved = apiData(
           await applyEventTeachingImpactApiV1TimetableCalendarEventsEventIdTeachingImpactApplyPost({
             client: apiClient,
             path: { event_id: event },
             body: { ...body, command_id },
           }),
-        ),
-      ),
-    revert: (event: string, decision: string, body: Omit<RevertTeachingImpact, "command_id">) =>
-      send(["revert", event, decision], body, async (command_id) =>
-        apiData(
+        );
+        const extras = new Set(body.extra_lesson_ids);
+        const lessons = new Set<string>();
+        for (const change of saved.changes) {
+          if (change.kind === "lesson") lessons.add(change.record_id);
+          else if (!extras.delete(change.record_id))
+            throw new Error(t("eventImpact.invalidSelection"));
+        }
+        if (
+          saved.status !== "applied" ||
+          saved.event_id !== event ||
+          (saved.occurrence_id ?? null) !== (body.occurrence_id ?? null) ||
+          saved.impact_revision !== body.expected_impact_revision ||
+          extras.size ||
+          lessons.size !== (body.lessons?.length ?? 0) ||
+          saved.changes.length !== lessons.size + (body.extra_lesson_ids?.length ?? 0)
+        )
+          throw new Error(t("eventImpact.invalidSelection"));
+        return saved;
+      }),
+    revert: (
+      event: string,
+      decision: TeachingImpactDecision,
+      body: Omit<RevertTeachingImpact, "command_id">,
+    ) =>
+      send(["revert", event, decision.id], body, async (command_id) => {
+        const saved = apiData(
           await revertEventTeachingImpactApiV1TimetableCalendarEventsEventIdTeachingImpactImpactIdRevertPost(
             {
               client: apiClient,
-              path: { event_id: event, impact_id: decision },
+              path: { event_id: event, impact_id: decision.id },
               body: { ...body, command_id },
             },
           ),
-        ),
-      ),
+        );
+        if (
+          saved.status !== "reverted" ||
+          saved.id !== decision.id ||
+          saved.event_id !== event ||
+          (saved.occurrence_id ?? null) !== (decision.occurrence_id ?? null)
+        )
+          throw new Error(t("eventImpact.invalidSelection"));
+        return saved;
+      }),
   };
 }
 

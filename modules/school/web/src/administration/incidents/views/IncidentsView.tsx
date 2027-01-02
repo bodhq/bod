@@ -30,6 +30,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { schoolLimits as limits } from "../../../limits";
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 
 export function IncidentsView() {
@@ -215,7 +216,7 @@ function IncidentForm({ kind, onClose }: { kind: "student" | "employee"; onClose
       {values.time && !validTime && <p role="alert">{t("admin.pastTime")}</p>}
       <Input
         required
-        maxLength={500}
+        maxLength={limits.incidentLocation}
         label={t("admin.location")}
         value={values.location}
         onChange={(e) => set({ ...values, location: e.target.value })}
@@ -279,7 +280,7 @@ function AssessmentForm({
       <p className="panel-description">{t("admin.incidentsHint")}</p>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={limits.assessmentReason}
         label={t("admin.reason")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}

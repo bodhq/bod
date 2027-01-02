@@ -6,6 +6,7 @@ import { useRef } from "react";
 
 import { apiClient } from "../../api/client";
 import { useCollectionSeries } from "../../api/hooks/useCollectionSeries";
+import { useCommandSession } from "../../api/hooks/useDomainCommand";
 import { apiData, apiVoid } from "../../api/result";
 import { request } from "../../records/api";
 import { uploadMediaFile } from "../upload";
@@ -40,8 +41,10 @@ export function useAttachmentList(sourceType: string, sourceId: string, enabled 
 
 export function useAttachments(sourceType: string, sourceId: string, onChange?: () => void) {
   const query = useAttachmentList(sourceType, sourceId);
+  const checkSession = useCommandSession();
   const client = useQueryClient();
   const refresh = () => {
+    checkSession();
     onChange?.();
     return client.invalidateQueries({
       queryKey: ["attachments", links, source(sourceType, sourceId)],
@@ -55,6 +58,7 @@ export function useAttachments(sourceType: string, sourceId: string, onChange?: 
       let changed = false;
       try {
         for (const file of files) {
+          checkSession();
           // pri opakovani po chybe zachovame identifikatory nahrani i pripojeni
           const attempt: Attempt = attempts.current.get(file) ?? {
             uploadId: crypto.randomUUID(),
@@ -62,6 +66,7 @@ export function useAttachments(sourceType: string, sourceId: string, onChange?: 
           };
           attempts.current.set(file, attempt);
           attempt.uploaded ??= await uploadMediaFile(file, attempt.uploadId);
+          checkSession();
           await request("POST", links, {
             body: {
               command_id: attempt.linkId,
@@ -70,6 +75,7 @@ export function useAttachments(sourceType: string, sourceId: string, onChange?: 
               source_id: sourceId,
             },
           });
+          checkSession();
           attempts.current.delete(file);
           changed = true;
           linked(file);
@@ -81,8 +87,10 @@ export function useAttachments(sourceType: string, sourceId: string, onChange?: 
   });
   const remove = useMutation({
     retry: false,
-    mutationFn: async (id: string) =>
-      apiVoid(await apiClient.delete({ url: `${links}/${encodeURIComponent(id)}` })),
+    mutationFn: async (id: string) => {
+      checkSession();
+      return apiVoid(await apiClient.delete({ url: `${links}/${encodeURIComponent(id)}` }));
+    },
     onSuccess: refresh,
   });
   return { query, upload, remove };

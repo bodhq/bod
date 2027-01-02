@@ -14,6 +14,7 @@ import { useId, useState } from "react";
 
 import { TransferCostField } from "../../transfers/components/TransferCostField";
 import { relativeCost } from "../../transfers/connections";
+import { roomLimits } from "../../workspace/limits";
 import { suggestBuildingCode } from "../school-plan";
 
 export type SchoolAreaTarget =
@@ -231,7 +232,7 @@ export function SchoolAreaDialog({
               }
               value={name}
               required
-              maxLength={100}
+              maxLength={target.kind === "floor" ? roomLimits.floorName : roomLimits.buildingName}
               onChange={(event) => setName(event.target.value)}
               autoFocus
             />
@@ -239,7 +240,7 @@ export function SchoolAreaDialog({
               <Input
                 label={moduleI18n.t("rooms:copy.buildingCode")}
                 required
-                maxLength={30}
+                maxLength={roomLimits.buildingCode}
                 value={code}
                 error={duplicateCode ? t("copy.buildingCodesMustBeUnique") : undefined}
                 onChange={(event) => setCode(event.target.value)}

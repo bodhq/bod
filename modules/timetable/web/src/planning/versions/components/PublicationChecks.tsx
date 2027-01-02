@@ -198,6 +198,7 @@ export function PublicationChecks({
   const complete =
     diagnostics.isSuccess &&
     !diagnostics.isFetching &&
+    diagnostics.data.timetable_version_id === model.version.id &&
     diagnostics.data.revision === model.data.overview?.revision;
   const validityIssues = findings.filter(
     (issue) => issue.reason === "validity_start" || issue.reason === "validity_end",

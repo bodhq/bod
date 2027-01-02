@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useExcuseActions } from "../../excuses/commands";
 import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
-import { lessonLimit } from "../lesson-selection";
+import { lessonLimits } from "../lesson-selection";
 import { useAttendanceData } from "./useAttendanceData";
 
 interface ExcuseSubmission {
@@ -152,7 +152,7 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
         uncertain ||
         !reason.trim() ||
         !chosen.length ||
-        chosen.length > lessonLimit ||
+        chosen.length > lessonLimits.request ||
         data.rangeError ||
         invalidSelection ||
         query.isFetching ||

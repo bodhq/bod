@@ -1,5 +1,6 @@
 import type { ClassificationScope, ClosureRead } from "@bod/api-client";
 
+import { zClosureConfirm } from "@bod/api-client/zod.gen";
 import {
   Button,
   ChoiceGroup,
@@ -80,7 +81,7 @@ export function Closure({
               <p>{t("closureEffect")}</p>
               <Textarea
                 required
-                maxLength={10000}
+                maxLength={zClosureConfirm.shape.reason.maxLength ?? undefined}
                 label={t("closureReason")}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}

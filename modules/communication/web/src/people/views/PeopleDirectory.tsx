@@ -23,7 +23,7 @@ import { useState } from "react";
 
 import { useRecentConversations } from "../../conversations/api";
 import { PersonCard } from "../components/PersonCard";
-import { useDirectConversation } from "../hooks/useDirectConversation";
+import { directPartner, useDirectConversation } from "../hooks/useDirectConversation";
 import { usePeopleAccounts } from "../hooks/usePeopleAccounts";
 
 // pro prochazeni osob, pro vyber prijemcu pouzij PeoplePicker.
@@ -47,15 +47,10 @@ export function PeopleDirectory({
   const [limit, setLimit] = useState(20);
   const previous = new Map<string, ConversationView>();
   for (const chat of recent.data ?? []) {
-    if (chat.kind !== "direct") continue;
-    const person = chat.participants?.find((item) => item.id !== user?.id);
+    const person = directPartner(chat, user?.id);
     if (person && !previous.has(person.id)) previous.set(person.id, chat);
   }
-  const listedPeople = new Set(
-    listed?.flatMap((chat) =>
-      chat.kind === "direct" ? (chat.participants?.map((person) => person.id) ?? []) : [],
-    ),
-  );
+  const listedPeople = new Set(listed?.map((chat) => directPartner(chat, user?.id)?.id));
   const matchesPerson = textMatcher(search, "words");
   const matches = (people.allowed ? (people.data ?? []) : []).flatMap((person) => {
     if (

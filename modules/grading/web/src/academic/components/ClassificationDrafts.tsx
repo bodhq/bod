@@ -1,5 +1,6 @@
 import type { ClassificationDraftRead, GradeRead } from "@bod/api-client";
 
+import { zCreateClassificationDraft } from "@bod/api-client/zod.gen";
 import {
   Button,
   Checkbox,
@@ -29,6 +30,9 @@ import { useState } from "react";
 
 import { formatWeight, GradeWeightValue } from "../../assessments/components/GradeWeight";
 import { academicQueries, useAcademicActions } from "../api";
+
+const fields = zCreateClassificationDraft.shape;
+const sourceLimit = fields.source_grade_ids.toJSONSchema().maxItems ?? Infinity;
 
 export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
   const { t } = useTranslation("grading");
@@ -137,7 +141,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
         !query.isSuccess ||
         !selected.length ||
         selected.some((id) => !rows.some((row) => row.id === id)) ||
-        selected.length > 200 ||
+        selected.length > sourceLimit ||
         !value.trim() ||
         !reason.trim()
       }
@@ -157,14 +161,14 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
       <p>{t("academic.draftHint")}</p>
       <Input
         required
-        maxLength={100}
+        maxLength={fields.proposed_value.maxLength ?? undefined}
         label={t("academic.value")}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
       <Textarea
         required
-        maxLength={10000}
+        maxLength={fields.justification.maxLength ?? undefined}
         label={t("academic.justification")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
@@ -191,7 +195,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
             <GroupCheckbox
               some={rows.some((row) => selected.includes(row.id))}
               label={t("academic.selectAll")}
-              disabled={rows.length > 200}
+              disabled={rows.length > sourceLimit}
               checked={rows.length > 0 && rows.every((row) => selected.includes(row.id))}
               onChange={(e) => setSelected(e.target.checked ? rows.map((row) => row.id) : [])}
             />
@@ -203,7 +207,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
                     <Checkbox
                       label={row.value}
                       checked={selected.includes(row.id)}
-                      disabled={!selected.includes(row.id) && selected.length >= 200}
+                      disabled={!selected.includes(row.id) && selected.length >= sourceLimit}
                       onChange={(e) =>
                         setSelected((ids) =>
                           e.target.checked

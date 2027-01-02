@@ -235,7 +235,14 @@ export function ActivityBuilder({
                   </>
                 )}
               </QuestionWorkspace>
-              {!validQuestions && <p>{t("author.questionHint")}</p>}
+              {!validQuestions && (
+                <p>
+                  {t("author.questionHint", {
+                    min: optionBounds.minItems ?? 0,
+                    max: optionBounds.maxItems ?? "∞",
+                  })}
+                </p>
+              )}
             </>
           ),
         },

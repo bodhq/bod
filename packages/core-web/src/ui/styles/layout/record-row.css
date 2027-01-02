@@ -78,12 +78,6 @@
     padding-inline: var(--control-padding-x);
   }
 
-  .ui-flat-list > .ui-record-row[data-interactive],
-  .ui-flat-list[aria-busy="true"] > .ui-record-row {
-    /* sipka ma vlastni koncovy prostor a sdili osu s rozbalenim sekce */
-    padding-inline-end: 0;
-  }
-
   .ui-record-row:has(> .page-actions) {
     container-type: inline-size;
   }
@@ -103,6 +97,12 @@
       var(--row-highlight-inset, var(--bod-space-1))
     );
     padding-block: var(--group-gap);
+  }
+
+  .ui-flat-list > .ui-record-row[data-interactive],
+  .ui-flat-list[aria-busy="true"] > .ui-record-row {
+    /* sipka ma vlastni koncovy prostor a sdili osu s rozbalenim sekce */
+    padding-inline-end: 0;
   }
 
   /* Karta již odsazuje obsah. Vlastní sloupec ikony zůstává zachován. */

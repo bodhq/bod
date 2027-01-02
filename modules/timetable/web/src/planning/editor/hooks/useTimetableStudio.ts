@@ -1,4 +1,8 @@
-import type { AssignmentWeekPlacement, VersionOverview } from "@bod/api-client/types.gen";
+import type {
+  AssignmentWeekPlacement,
+  VersionDiagnostics,
+  VersionOverview,
+} from "@bod/api-client/types.gen";
 import type { Row } from "@bod/core";
 
 import {
@@ -47,7 +51,7 @@ export function useTimetableStudio({
   diagnosticsEnabled?: boolean;
 }) {
   useModuleTranslation("timetable");
-  const data = useVersionOverview(String(requestedVersion.id ?? ""));
+  const data = useVersionOverview(String(requestedVersion.id ?? ""), planId);
   const version = data.overview?.version ?? requestedVersion;
   const planning = usePlanningData({
     collections: [
@@ -324,14 +328,18 @@ export function useTimetableStudio({
     diagnostics.data?.issues ?? [],
     version.status === "published" ? [] : (publication?.issues ?? []),
   );
+  const readyForPublication = (result: VersionDiagnostics) =>
+    result.timetable_version_id === version.id &&
+    result.revision === data.overview?.revision &&
+    result.publication.can_publish &&
+    result.publication.issues.length === 0 &&
+    !result.issues.some((issue) => issue.severity === "error");
   const publicationReady =
     writable &&
     !!version.valid_from &&
     diagnostics.isSuccess &&
-    diagnostics.data.revision === data.overview?.revision &&
-    diagnostics.data.publication.can_publish &&
     !diagnostics.isFetching &&
-    !diagnostics.data.issues.some((issue) => issue.severity === "error");
+    readyForPublication(diagnostics.data);
   const check = async () => {
     const result = await diagnostics.refetch();
     const current = queryClient.getQueryData<VersionOverview>(
@@ -350,9 +358,7 @@ export function useTimetableStudio({
     if (
       result.isSuccess &&
       current?.revision === data.overview?.revision &&
-      result.data.revision === data.overview?.revision &&
-      result.data.publication.can_publish &&
-      !result.data.issues.some((issue) => issue.severity === "error")
+      readyForPublication(result.data)
     )
       setWorkflowId("publish");
   };

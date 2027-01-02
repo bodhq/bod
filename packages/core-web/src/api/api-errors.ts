@@ -69,6 +69,8 @@ function makeApiError(
   // Unexpected server failures may include internal diagnostics in the response.
   if (status && status >= 500 && typeof message === "string")
     message = () => translated("INTERNAL_SERVER_ERROR");
+  else if (status === 409 && detail.reason === "account_invitation_required")
+    message = () => i18n.t("access.invitationRequired");
   else if (detail.reason === "account_activation_required")
     message = () => i18n.t("profile.activationRequired");
   const result = Object.assign(

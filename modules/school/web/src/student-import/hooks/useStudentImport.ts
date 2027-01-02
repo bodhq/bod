@@ -203,9 +203,14 @@ export function useStudentImport(
       setAcknowledged(false);
     },
   });
+  async function readPlan(id: string, signal?: AbortSignal) {
+    const latest = await studentImportApi.state(id, signal);
+    if (latest.id !== id) throw new Error(t("import.changedReview"));
+    return latest;
+  }
   const state = useQuery({
     queryKey: [...workspaceKey, "school", "import", session, plan?.id],
-    queryFn: ({ signal }) => studentImportApi.state(plan?.id ?? "", signal),
+    queryFn: ({ signal }) => readPlan(plan?.id ?? "", signal),
     enabled: !!plan && !finished,
     gcTime: 0,
     staleTime: 0,
@@ -236,21 +241,23 @@ export function useStudentImport(
       if (!plan || expired || !acknowledged) throw new Error(t("import.expired"));
       setAttempted(true);
       // stejny command_id umoznuje bezpecne opakovat potvrzeni po ztrate odpovedi
-      const latest = await studentImportApi.state(plan.id);
+      const latest = await readPlan(plan.id);
       assertSession();
       if (latest.status !== "completed") {
         if (
           latest.status !== "preview" ||
           !latest.can_confirm ||
           latest.revision !== plan.revision ||
-          Date.parse(latest.expires_at) <= Date.now()
+          !(Date.parse(latest.expires_at) > Date.now())
         )
           throw new Error(t("import.changedReview"));
-        await studentImportApi.confirm(plan.id, {
+        const result = await studentImportApi.confirm(plan.id, {
           command_id: plan.commandId,
           expected_revision: plan.revision,
         });
         assertSession();
+        if (result.plan_id !== plan.id || result.status !== "completed")
+          throw new Error(t("import.changedReview"));
       }
       setFinished(true);
     },

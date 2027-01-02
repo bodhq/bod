@@ -23,7 +23,7 @@ import { InvitePicker, PeoplePicker } from "../../people/components/PeoplePicker
 import { PersonCard } from "../../people/components/PersonCard";
 import { useAccessBatch } from "../../people/hooks/useAccessBatch";
 import { usePeopleAccounts } from "../../people/hooks/usePeopleAccounts";
-import { maxSelectedMembers } from "../../people/selection";
+import { memberLimits } from "../../people/selection";
 import { useTeamActions, useTeamMembers } from "../api";
 import { TeamSync } from "./TeamSync";
 
@@ -157,7 +157,7 @@ export function TeamMembers({ team }: { team: TeamRead }) {
           {adding ? (
             <InvitePicker
               exclude={[...current]}
-              limit={maxSelectedMembers}
+              limit={memberLimits.access}
               value={selection}
               onChange={update}
               disabled={busy}

@@ -18,6 +18,7 @@ import {
   Stack,
   SupportingText,
   Textarea,
+  useAuthStore,
   useAuthUser,
   useDiscardChanges,
   usePermissions,
@@ -37,7 +38,14 @@ import { useTeachingChoices } from "../../../workspace/hooks/useTeachingChoices"
 import { extraApi, extraLimits } from "../api";
 
 // pro podrobnosti mimoradne hodiny, nezamenuj s pravidelnou vyukou.
-export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }) {
+type ExtraDetailProps = { id: string; onClose: () => void };
+
+export function ExtraDetail(props: ExtraDetailProps) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <ExtraDecisionDialog key={`${session}:${props.id}`} {...props} session={session} />;
+}
+
+function ExtraDecisionDialog({ id, onClose, session }: ExtraDetailProps & { session: number }) {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
   const { t: coreT } = useTranslation();
@@ -49,13 +57,18 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
   const [note, setNote] = useState("");
   const [decision, setDecision] = useState<ExtraDecision["decision"] | null>(null);
   const context = useQuery({
-    queryKey: [...workspaceKey, "extra-context", id],
-    queryFn: ({ signal }) => extraApi.context(id, signal),
+    queryKey: [...workspaceKey, "extra-context", id, session],
+    queryFn: async ({ signal }) => {
+      const data = await extraApi.context(id, signal);
+      if (data.request.id !== id) throw new Error(t("commands.changed"));
+      return data;
+    },
   });
   const save = useMutation({
     retry: false,
     mutationFn: async () => {
       if (
+        session !== useAuthStore.getState().sessionVersion ||
         !context.isSuccess ||
         !chosen ||
         !allowed.includes(chosen) ||

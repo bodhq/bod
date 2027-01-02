@@ -1,7 +1,7 @@
 import type { ResourceDefinition, WorkflowDefinition } from "@bod/core";
 
 import * as schemas from "@bod/api-client/zod.gen";
-import { defineResource, field, i18n as moduleI18n } from "@bod/core";
+import { defineResource, field, i18n as moduleI18n, requireValue } from "@bod/core";
 import {
   BookOpen,
   CalendarDays,
@@ -42,14 +42,14 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("code", { namespace: "school", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: requireValue(schemas.zStudyFieldsCreate.shape.code.maxLength),
       }),
       field("is_active", { namespace: "school", key: "copy.active" }, "boolean", {
         defaultValue: true,
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zStudyFieldsCreate.shape.name.maxLength),
       }),
     ],
     readFields: ["code", "id", "is_active", "name"],
@@ -107,7 +107,7 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 20,
+        maxLength: requireValue(schemas.zSchoolYearsCreate.shape.name.maxLength),
       }),
       field("starts_on", { namespace: "school", key: "copy.firstDayOfTheSchoolYear" }, "date", {
         required: true,
@@ -145,14 +145,14 @@ export const resources: ResourceDefinition[] = [
       }),
       field("code", { namespace: "school", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: requireValue(schemas.zSpecializationsCreate.shape.code.maxLength),
       }),
       field("is_active", { namespace: "school", key: "copy.active" }, "boolean", {
         defaultValue: true,
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zSpecializationsCreate.shape.name.maxLength),
       }),
     ],
     readFields: ["study_field_id", "code", "id", "is_active", "name"],
@@ -190,7 +190,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 30,
+        maxLength: requireValue(schemas.zClassesCreate.shape.name.maxLength),
       }),
       field("school_year_id", { namespace: "school", key: "copy.schoolYear" }, "uuid", {
         required: true,
@@ -311,11 +311,11 @@ export const resources: ResourceDefinition[] = [
     fields: [
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zSubjectsCreate.shape.name.maxLength),
       }),
       field("code", { namespace: "school", key: "copy.code" }, "string", {
         required: true,
-        maxLength: 20,
+        maxLength: requireValue(schemas.zSubjectsCreate.shape.code.maxLength),
       }),
       field("is_vocational", { namespace: "school", key: "copy.vocationalSubject" }, "boolean", {
         defaultValue: false,
@@ -356,7 +356,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zGroupDivisionsCreate.shape.name.maxLength),
       }),
     ],
     readFields: ["class_id", "created_at", "created_by", "effective_from", "id", "method", "name"],
@@ -395,7 +395,7 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
-        maxLength: 100,
+        maxLength: requireValue(schemas.zTeachingGroupsCreate.shape.name.maxLength),
       }),
       field("position", { namespace: "school", key: "copy.order" }, "integer", { nullable: true }),
       field("school_year_id", { namespace: "school", key: "copy.schoolYear" }, "uuid", {

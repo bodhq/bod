@@ -1,5 +1,6 @@
 import type { AssignmentRequestDecision, AssignmentRequestRead } from "@bod/api-client";
 
+import { zAssignmentRequestDecision } from "@bod/api-client/zod.gen";
 import {
   addDays,
   Badge,
@@ -270,7 +271,7 @@ function DecideRequest({
       <SupportingText>{t("assignmentRequests.hint")}</SupportingText>
       <Textarea
         label={t("assignmentRequests.decisionNote")}
-        maxLength={10000}
+        maxLength={zAssignmentRequestDecision.shape.note.unwrap().unwrap().maxLength ?? undefined}
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />

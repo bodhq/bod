@@ -6,20 +6,24 @@
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
+
   .ui-panel:has(> .month-layout) {
     container: plan-calendar / inline-size;
   }
+
   @container plan-calendar (min-width: 56rem) {
     .month-layout {
       grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
     }
   }
+
   .calendar-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
   }
+
   .visual-calendar-month {
     display: grid;
     align-items: center;
@@ -28,11 +32,13 @@
     min-inline-size: 0;
     flex: 1 1 19rem;
   }
+
   .visual-calendar-month > .ui-field {
     inline-size: 100%;
     max-inline-size: none;
     min-inline-size: 0;
   }
+
   .visual-calendar {
     container: month / inline-size;
     grid-template-rows: auto;
@@ -44,6 +50,7 @@
     border-radius: calc(var(--radius-control) + var(--track-inset));
     background: var(--color-surface-100);
   }
+
   .visual-calendar-row {
     display: grid;
     grid-template-columns: minmax(5rem, 1.3fr) repeat(7, minmax(0, 1fr));
@@ -51,16 +58,19 @@
     text-align: center;
     font-size: var(--bod-type-small);
   }
+
   .visual-calendar-week strong {
     display: flex;
     align-items: center;
     gap: var(--menu-inset);
   }
+
   .visual-calendar-labels {
     font-size: var(--bod-type-caption);
     color: var(--color-text-secondary);
     padding-block: var(--bod-space-2);
   }
+
   .visual-calendar-week,
   .visual-calendar-day {
     display: flex;
@@ -70,6 +80,7 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
+
   .visual-calendar-day {
     min-block-size: var(--control-height);
     border-radius: var(--radius-control);
@@ -77,16 +88,19 @@
     font-variant-numeric: tabular-nums;
     position: relative;
   }
+
   .visual-calendar-day[data-off="true"],
   .visual-calendar-day[data-outside="true"] {
     color: var(--color-text-secondary);
     background: transparent;
   }
+
   .visual-calendar-day[data-exception] {
     background: var(--selection-background);
     box-shadow: inset 0 0 0 1px var(--selection-border);
     color: var(--color-primary-accessible);
   }
+
   .visual-calendar-day[data-suggestion]::after {
     content: "";
     position: absolute;
@@ -97,6 +111,7 @@
     border-radius: 50%;
     background: var(--color-text-secondary);
   }
+
   .visual-calendar-day[aria-current="date"] strong {
     display: grid;
     place-items: center;
@@ -106,25 +121,30 @@
     background: var(--surface-navigation-active);
     color: var(--color-primary-accessible);
   }
+
   .month-layout > .ui-stack > .ui-detail-section {
     padding-block-start: 0;
   }
+
   .month-entry {
     display: flex;
     gap: var(--related-gap);
     overflow-wrap: anywhere;
     align-items: baseline;
   }
+
   .month-entry > svg {
     flex: none;
     align-self: flex-start;
     margin-block-start: var(--bod-space-1);
   }
+
   @container month (max-width: 32rem) {
     .visual-calendar-row {
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: var(--bod-space-1);
     }
+
     .visual-calendar-week {
       grid-column: 1 / -1;
       flex-direction: row;
@@ -132,6 +152,7 @@
       justify-content: flex-start;
       padding-inline: var(--group-gap);
     }
+
     .visual-calendar-labels > :first-child {
       display: none;
     }

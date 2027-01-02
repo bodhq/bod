@@ -14,7 +14,13 @@ import { useState } from "react";
 
 import { usePlanningData } from "../../../workspace/hooks/usePlanningData";
 import { useVersionOverview } from "../../versions/hooks/useVersionOverview";
-import { findingPageSize, getSchoolReadiness, getTimetableAnalysis, metricPageSize } from "../api";
+import {
+  findingPageSize,
+  getSchoolReadiness,
+  getTimetableAnalysis,
+  metricPageSize,
+  readinessPageSize,
+} from "../api";
 
 export type AnalysisEntity = "school" | "class" | "group" | "teacher" | "room";
 
@@ -151,7 +157,8 @@ export function useTimetableAnalysis(versionId: string, initial?: AnalysisPositi
       enabled: view === "readiness",
     }),
     {
-      size: 50,
+      size: readinessPageSize,
+      revision: (page) => page.revision,
       count: (p) => p.findings.length,
       total: (p) => p.total,
       merge: (pages) => ({ ...pages[0], findings: pages.flatMap((p) => p.findings) }),

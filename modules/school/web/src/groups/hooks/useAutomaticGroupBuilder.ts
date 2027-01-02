@@ -1,11 +1,13 @@
 import type { Row } from "@bod/core";
 import type { GroupContext } from "../membership";
 
+import { zGroupDivisionsRead, zTeachingGroupsRead } from "@bod/api-client/zod.gen";
 import {
   i18n as moduleI18n,
   recordQueries,
   request,
   rowLabel,
+  useCommandSession,
   useTranslation as useModuleTranslation,
   useRecordCatalog,
   useRecordScope,
@@ -32,6 +34,7 @@ export function useAutomaticGroupBuilder({
   const { t } = useModuleTranslation("school");
   const { getResource, getWorkflow } = useRecordCatalog();
   const refresh = useWorkspaceRefresh();
+  const checkSession = useCommandSession();
   const scope = useRecordScope();
   const [source, setSource] = useState("");
   const [classId, setClassId] = useState(initialClassId);
@@ -127,6 +130,7 @@ export function useAutomaticGroupBuilder({
     uniqueNames;
   const generate = useMutation({
     mutationFn: async () => {
+      checkSession();
       if (!valid || !scope || !classroom)
         throw new Error(moduleI18n.t("school:copy.checkTheClassDateTargetGroupsAnd"));
       let division = existing ?? prepared;
@@ -140,11 +144,28 @@ export function useAutomaticGroupBuilder({
             effective_from: day,
           }),
         });
-        setPrepared(division);
+        checkSession();
       }
       const targets = [...effectiveGroups];
+      const matchesTarget = (group: Row, index: number) =>
+        zTeachingGroupsRead.shape.id.safeParse(group.id).success &&
+        group.school_year_id === scope.defaults.school_year_id &&
+        group.division_id === division.id &&
+        group.membership_mode === "explicit" &&
+        group.position === index + 1 &&
+        group.name === groupName(index);
       try {
         if (!existing) {
+          if (
+            !zGroupDivisionsRead.shape.id.safeParse(division.id).success ||
+            division.class_id !== classroom.id ||
+            division.method !== selectedMethod ||
+            division.effective_from !== day ||
+            division.name !== title ||
+            !targets.every(matchesTarget)
+          )
+            throw new Error(t("members.blocked"));
+          setPrepared(division);
           for (let index = targets.length; index < groupCount; index++) {
             const resource = getResource("teaching_groups");
             const group = await request<Row>("POST", resource.path, {
@@ -156,6 +177,9 @@ export function useAutomaticGroupBuilder({
                 position: index + 1,
               }),
             });
+            checkSession();
+            if (!matchesTarget(group, index) || targets.some((row) => row.id === group.id))
+              throw new Error(t("members.blocked"));
             targets.push(group);
             setCreatedGroups([...targets]);
           }
@@ -172,6 +196,7 @@ export function useAutomaticGroupBuilder({
               await request("POST", resource.path, {
                 body: resource.parseCreate({ group_id: target.id, [ruleField]: id }),
               });
+              checkSession();
               setSavedRules((previous) => [...previous, id]);
             }
         }
@@ -181,13 +206,13 @@ export function useAutomaticGroupBuilder({
           workflow.path.replace("{division_id}", encodeURIComponent(String(division.id))),
           { body: workflow.parse({ effective_from: day, confirm_recompute: confirmRecompute }) },
         );
-        await refresh();
-        const firstId = String(targets[0]?.id ?? "");
-        reset();
-        onCreated(firstId);
+        checkSession();
       } finally {
         await refresh();
       }
+      checkSession();
+      reset();
+      onCreated(String(targets[0]?.id ?? ""));
     },
   });
   const reset = () => {

@@ -31,6 +31,7 @@ import {
   Stack,
   SupportingText,
   TaskPage,
+  useAuthStore,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -57,17 +58,19 @@ function RosterLoading() {
   );
 }
 
-export function ClassRoster({
-  filters,
-  classroom,
-  initialSearch,
-  initialDay,
-}: {
+type RosterProps = {
   filters?: ReactNode;
   classroom: Row;
   initialSearch?: string;
   initialDay?: string;
-}) {
+};
+
+export function ClassRoster(props: RosterProps) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return <RosterContent key={session} {...props} />;
+}
+
+function RosterContent({ filters, classroom, initialSearch, initialDay }: RosterProps) {
   const { t } = useTranslation("school");
   const [transferStudent, setTransferStudent] = useState<{
     id: string;

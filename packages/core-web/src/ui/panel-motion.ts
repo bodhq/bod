@@ -45,6 +45,7 @@ export function spring(
 }
 
 export type PanelTrack = [Element, (progress: number) => Keyframe];
+
 function fade(progress: number) {
   const x = Math.max(0, Math.min(1, progress));
   return x * x * (3 - 2 * x);

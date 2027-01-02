@@ -7,7 +7,7 @@ export const cs = {
   "families.showAll": "Všichni žáci",
   "families.readWarning":
     "Vytvoření vazby samo o sobě neudělí právo číst údaje ani podávat omluvenky. Pověření nastavte zvlášť.",
-  "families.limit": "Vyberte nejvýše 500 změn najednou.",
+  "families.limit": "Vyberte nejvýše {{limit}} změn najednou.",
   "families.check": "Změny nelze potvrdit. Zkontrolujte aktuální vazby a oprávnění.",
   "families.add": "Připojit zástupce {{name}}",
   "families.remove": "Odpojit zástupce {{name}}",
@@ -59,7 +59,7 @@ export const en = {
   "families.showAll": "All students",
   "families.readWarning":
     "A family link alone grants no permission to read records or request excuses. Assign access separately.",
-  "families.limit": "Select up to 500 changes at once.",
+  "families.limit": "Select up to {{limit}} changes at once.",
   "families.check": "Changes cannot be applied. Review current links and permissions.",
   "families.add": "Link guardian {{name}}",
   "families.remove": "Unlink guardian {{name}}",

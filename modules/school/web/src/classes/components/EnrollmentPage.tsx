@@ -24,7 +24,7 @@ import {
 } from "@bod/core";
 
 import { gradeCategory } from "../../groups/grade-category";
-import { useBulkEnrollment } from "../hooks/useBulkEnrollment";
+import { enrollmentLimit, useBulkEnrollment } from "../hooks/useBulkEnrollment";
 import { EnrollmentReview } from "./EnrollmentReview";
 
 // pro upravu zarazeni zaka, dopady zkontroluj pred potvrzenim.
@@ -205,7 +205,7 @@ export function EnrollmentPage({
                 value={m.selected}
                 onChange={m.setSelected}
                 bulk
-                limit={500}
+                limit={enrollmentLimit}
                 options={(m.candidates.data ?? []).map((row) => ({
                   value: row.id,
                   label: row.name,
@@ -217,7 +217,12 @@ export function EnrollmentPage({
               onCancel={close}
               dirty={m.dirty}
               pending={m.preview.isPending}
-              disabled={!m.target || !m.validDate || !m.selected.length || m.selected.length > 500}
+              disabled={
+                !m.target ||
+                !m.validDate ||
+                !m.selected.length ||
+                m.selected.length > enrollmentLimit
+              }
               submitLabel={t("enrollment.reviewAtomic")}
               onSubmit={() => {
                 m.preview.mutate();

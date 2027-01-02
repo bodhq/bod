@@ -152,6 +152,11 @@ export function SchoolCanvas({
     startY: number;
   } | null>(null);
   useEffect(() => {
+    if (!disabled) return;
+    drag.current = null;
+    setPreview(null);
+  }, [disabled]);
+  useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     const reset = () => {
@@ -361,7 +366,7 @@ export function SchoolCanvas({
                         });
                       }}
                       onPointerDown={(event) => {
-                        if (event.button !== 0) return;
+                        if (disabled || event.button !== 0) return;
                         event.preventDefault();
                         setPan(pan.x, pan.y);
                         event.currentTarget.setPointerCapture(event.pointerId);
@@ -392,7 +397,7 @@ export function SchoolCanvas({
                       onPointerUp={(event) => {
                         if (drag.current?.pointer !== event.pointerId) return;
                         const item = preview;
-                        if (item?.id === building.id)
+                        if (!disabled && item?.id === building.id)
                           onChange({
                             ...plan,
                             buildings: plan.buildings.map((building) =>
@@ -462,6 +467,7 @@ export function SchoolCanvas({
                           }}
                           onDrop={(event) => {
                             event.preventDefault();
+                            if (disabled) return;
                             const id = event.dataTransfer.getData("application/x-bod-school-room");
                             if (byId.has(id)) onMove(floor.id, id);
                           }}

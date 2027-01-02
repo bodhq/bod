@@ -17,7 +17,7 @@ import { useRef, useState } from "react";
 import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
 import { getAttendanceReview, resolveAttendance } from "../api";
 import { canResolve } from "../attendance-review";
-import { lessonLimit } from "../lesson-selection";
+import { lessonLimits } from "../lesson-selection";
 
 export function useAttendanceResolution(
   records: AttendanceReviewRead[],
@@ -183,7 +183,7 @@ export function useAttendanceResolution(
       }
       if (
         !chosen.length ||
-        chosen.length > lessonLimit ||
+        chosen.length > lessonLimits.resolution ||
         !reason.trim() ||
         pending ||
         busy ||

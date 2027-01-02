@@ -98,14 +98,14 @@
     min-width: 0;
   }
 
-  .route-stops > li + li {
-    border-block-start: var(--panel-edge) solid var(--theme-border-subtle);
-  }
-
   .route-stops > li {
     display: flex;
     align-items: center;
     min-height: var(--control-height);
+  }
+
+  .route-stops > li + li {
+    border-block-start: var(--panel-edge) solid var(--theme-border-subtle);
   }
 
   @container (min-width: 47rem) {

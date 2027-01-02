@@ -2,11 +2,12 @@ import type { MessageShape } from "@bod/core";
 
 export const cs = {
   "blocks.noneSelected": "Zatím není vybraná žádná výuka",
-  "blocks.oneMore": "Vyberte ještě alespoň jednu výuku.",
+  "blocks.minimum": "Minimální počet úvazků je {{count}}.",
   "blocks.needName": "Doplňte název souběhu.",
   "blocks.limit": "V jednom souběhu může být nejvýše {{count}} úvazků.",
-  "blocks.hint": "Pro týden {{code}} vyberte alespoň dvě výuky, které musí začínat současně.",
-  "blocks.invalid": "Zadejte název a vyberte alespoň dvě výuky.",
+  "blocks.hint":
+    "Pro týden {{code}} vyberte výuky se společným začátkem. Minimální počet úvazků je {{count}}.",
+  "blocks.invalid": "Zkontrolujte název souběhu a počet vybraných úvazků.",
   "blocks.example": "Například jedna skupina má angličtinu a druhá ve stejnou dobu němčinu.",
   "blocks.empty": "V tomto týdnu není nastavený souběh",
   "blocks.optional": "Souběh přidejte, pokud mají různé skupiny výuku ve stejnou dobu.",
@@ -23,11 +24,11 @@ export const cs = {
 
 export const en = {
   "blocks.noneSelected": "No assignments selected yet",
-  "blocks.oneMore": "Select at least one more assignment.",
+  "blocks.minimum": "Select at least {{count}} assignments.",
   "blocks.needName": "Enter a name for the block.",
   "blocks.limit": "A block can contain up to {{count}} assignments.",
-  "blocks.hint": "Select at least two lessons that must start together in week {{code}}.",
-  "blocks.invalid": "Enter a name and select at least two assignments.",
+  "blocks.hint": "Select at least {{count}} assignments that must start together in week {{code}}.",
+  "blocks.invalid": "Check the block name and the number of selected assignments.",
   "blocks.example": "For example, one group studies English while another studies German.",
   "blocks.empty": "No linked teaching in this cycle week",
   "blocks.optional": "Create a block when different groups must be taught at the same time.",

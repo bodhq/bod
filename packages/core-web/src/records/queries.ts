@@ -4,6 +4,7 @@ import type { ResourceDefinition, Row } from "./types";
 import { queryOptions, skipToken } from "@tanstack/react-query";
 
 import { getAccountDirectory, getAccountPage } from "../access/api";
+import { i18n } from "../i18n/runtime";
 import { listAllRows, listRows, request, resourcePath, workspaceKey } from "./api";
 
 /** A complete collection has the same cache entry in every screen that reads it. */
@@ -17,7 +18,14 @@ export const recordQueries = {
     const path = row && !resource.detailFromList ? resourcePath(resource, row) : null;
     return queryOptions({
       queryKey: [...workspaceKey, "record", resource.id, path],
-      queryFn: path ? ({ signal }) => request<Row>("GET", path, { signal }) : skipToken,
+      queryFn: path
+        ? async ({ signal }) => {
+            const result = await request<Row>("GET", path, { signal });
+            if (!result || resourcePath(resource, result) !== path)
+              throw new Error(i18n.t("core:copy.recordMismatch"));
+            return result;
+          }
+        : skipToken,
       // pri uprave zustavaji vychozi data formulare stejna az do zavreni
       enabled: (query) => !!path && (!editing || query.state.data === undefined),
       gcTime: 0,

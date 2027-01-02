@@ -28,6 +28,8 @@ import {
   workloadChoices,
 } from "../model";
 import {
+  canResumeAttempt,
+  currentPreview,
   type RolloverReference,
   readRolloverReference,
   restoreRolloverDraft,
@@ -159,11 +161,7 @@ export function useYearRollover(onClose: () => void) {
   const reviewStale =
     !!preview &&
     (!(expiresAt > now) ||
-      (!!review.data &&
-        (review.data.stale ||
-          review.data.id !== preview.id ||
-          review.data.revision !== preview.revision ||
-          review.data.status !== "preview")));
+      (!!review.data && !currentPreview(review.data, preview.id, preview.revision, now)));
   const blockingIssues = review.data?.blocking_issues ?? preview?.blocking_issues ?? [];
   const workloads = workloadChoices(preview);
   const contextResources = ["teaching_plans", "teaching_assignments", "timetable_versions"].flatMap(
@@ -271,7 +269,7 @@ export function useYearRollover(onClose: () => void) {
       setConfirmationAttempted(false);
       const commandId = crypto.randomUUID();
       setPreview({ ...response, commandId });
-      persist({ planId: response.id, commandId, attempted: false });
+      persist({ planId: response.id, revision: response.revision, commandId, attempted: false });
       setRecoveryDismissed(true);
       setAcknowledged(false);
 
@@ -288,17 +286,17 @@ export function useYearRollover(onClose: () => void) {
       const state = await rolloverApi.state(preview.id);
       assertSession();
       if (state.status === "completed" && state.result) return state.result;
-      if (
-        state.stale ||
-        state.status !== "preview" ||
-        state.revision !== preview.revision ||
-        Date.parse(state.expires_at) <= Date.now()
-      )
+      if (!currentPreview(state, preview.id, preview.revision, Date.now()))
         throw new Error(t("rollover.expired"));
       if (!state.can_confirm || state.blocking_issues?.length)
         throw new Error(t("rollover.blocked"));
       setConfirmationAttempted(true);
-      persist({ planId: preview.id, commandId: preview.commandId, attempted: true });
+      persist({
+        planId: preview.id,
+        revision: preview.revision,
+        commandId: preview.commandId,
+        attempted: true,
+      });
       const response = await rolloverApi.confirm(preview.id, {
         command_id: preview.commandId,
         expected_revision: preview.revision,
@@ -316,7 +314,12 @@ export function useYearRollover(onClose: () => void) {
       if (error.status && error.status < 500) {
         setConfirmationAttempted(false);
         if (preview)
-          persist({ planId: preview.id, commandId: preview.commandId, attempted: false });
+          persist({
+            planId: preview.id,
+            revision: preview.revision,
+            commandId: preview.commandId,
+            attempted: false,
+          });
       }
     },
   });
@@ -350,7 +353,10 @@ export function useYearRollover(onClose: () => void) {
       )
         throw new Error(t("rollover.savedYearUnavailable"));
       if (savedReference.attempted) {
-        if (!state.can_confirm || state.stale || !(Date.parse(state.expires_at) > Date.now()))
+        if (
+          !canResumeAttempt(state, savedReference) ||
+          state.revision !== savedState.data?.revision
+        )
           throw new Error(t("rollover.savedAttemptUnavailable"));
         const result = await rolloverApi.confirm(savedReference.planId, {
           command_id: savedReference.commandId,

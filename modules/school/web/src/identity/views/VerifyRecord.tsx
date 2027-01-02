@@ -48,8 +48,20 @@ type Props = {
 export function VerifyRecord(props: Props) {
   const { t } = useTranslation("school");
   const query = useQuery(records.school(props.student, props.field));
-  if (query.data && !query.isError)
-    return <Decision key={query.data.revision} {...props} record={query.data} />;
+  if (query.data && !query.isError) {
+    // Oprávnění žadatele se může změnit i bez změny ověřovaného údaje.
+    const { student, field, item } = props;
+    const key = JSON.stringify([
+      student,
+      field,
+      query.data.revision,
+      item?.id,
+      item?.revision,
+      item?.record_revision,
+      item?.authority_valid,
+    ]);
+    return <Decision key={key} {...props} record={query.data} />;
+  }
   return (
     <Dialog
       showCancel
@@ -92,7 +104,7 @@ function Decision({ student, item, field, record, close, name }: Props & { recor
   const [verified, confirm] = useState(false);
   const reveal = can("school.identity.reveal");
   const approving = action === "approve";
-  const valid = !approving || (!stale && complete(data) && verified);
+  const valid = !approving || (!restricted && !stale && complete(data) && verified);
   const save = () => {
     const value = {
       data,

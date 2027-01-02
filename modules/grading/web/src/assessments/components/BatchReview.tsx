@@ -24,6 +24,33 @@ import {
   batchPaths,
 } from "../api";
 
+// Náhled může změnit pořadí řádků, musí ale odpovídat celé odesílané dávce.
+function matchesBatch(batch: BatchRequest, preview: BatchPreview) {
+  if ("entries" in batch) {
+    if (!("entries" in preview) || batch.entries.length !== preview.entries.length) return false;
+    const expected = new Map<string, string>();
+    for (const item of batch.entries)
+      expected.set(item.student_id, "value" in item ? item.value : item.status);
+    return preview.entries.every((item) => {
+      if ("value" in item !== (batch.kind === "grades")) return false;
+      const value = "value" in item ? item.value : item.status;
+      return expected.get(item.student_id) === value && expected.delete(item.student_id);
+    });
+  }
+  const expected = new Set("gradeIds" in batch ? batch.gradeIds : batch.outcomeIds);
+  if (batch.kind === "publish-grades")
+    return (
+      "grades" in preview &&
+      preview.grades.length === expected.size &&
+      preview.grades.every((item) => expected.delete(item.grade_id))
+    );
+  return (
+    "outcomes" in preview &&
+    preview.outcomes.length === expected.size &&
+    preview.outcomes.every((item) => expected.delete(item.outcome_id))
+  );
+}
+
 export function BatchReview({
   assessmentId,
   batch,
@@ -94,7 +121,14 @@ export function BatchReview({
       stale: false,
     };
   });
-  const changed = rows.some((row) => row.stale);
+  const changed =
+    !!data &&
+    (data.assessment_id !== assessmentId ||
+      !data.preview_revision ||
+      !matchesBatch(batch, data) ||
+      rows.some(
+        (row) => row.stale || (data.confirmation_available && row.entry.conflicts.length > 0),
+      ));
   return (
     <Dialog
       open

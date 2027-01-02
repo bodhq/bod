@@ -11,12 +11,20 @@ export function QualityHistory({
   active: boolean;
 }) {
   const { t, i18n } = useTranslation("timetable");
-  const [stamp, select] = useState<string>();
+  const [selection, select] = useState<string>();
   const first = points[0],
     last = points.at(-1);
   if (!first || !last) return null;
   const format = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 });
-  const selected = points.findIndex((point) => point.recorded_at === stamp);
+  // A single attempt can record several improvements with the same timestamp.
+  const occurrences = new Map<string, number>();
+  const keys = points.map((point) => {
+    const key = `${point.attempt}:${point.recorded_at}:${point.soft_penalty}`;
+    const occurrence = occurrences.get(key) ?? 0;
+    occurrences.set(key, occurrence + 1);
+    return `${key}:${occurrence}`;
+  });
+  const selected = selection === undefined ? -1 : keys.indexOf(selection);
   const index = selected < 0 ? points.length - 1 : selected;
   const current = points[index] ?? last;
   const time = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
@@ -74,7 +82,7 @@ export function QualityHistory({
               (point, i) =>
                 (points.length <= 24 || index === i) && (
                   <span
-                    key={`${point.attempt}:${point.recorded_at}:${point.soft_penalty}`}
+                    key={keys[i]}
                     data-selected={index === i || undefined}
                     style={{ left: `${x(i)}%`, top: `${y(point.soft_penalty)}%` }}
                   />
@@ -86,7 +94,7 @@ export function QualityHistory({
               value={index}
               aria-label={t("generator.trendTitle")}
               aria-valuetext={`${position}, ${time}, ${t("generator.penalty", { value: current.soft_penalty })}`}
-              onChange={(event) => select(points[event.currentTarget.valueAsNumber]?.recorded_at)}
+              onChange={(event) => select(keys[event.currentTarget.valueAsNumber])}
               onBlur={() => select(undefined)}
             />
           </div>

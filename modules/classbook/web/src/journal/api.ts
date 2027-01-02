@@ -11,7 +11,7 @@ import {
   signApiV1ClassbookClassbookEntriesEntryIdSignPost,
 } from "@bod/api-client/sdk.gen";
 import { zClassbookEntriesCreate } from "@bod/api-client/zod.gen";
-import { apiClient, apiData, apiVoid, collectPages } from "@bod/core";
+import { apiClient, apiData, apiVoid, collectPages, i18n } from "@bod/core";
 import { materializeLesson } from "@bod/timetable";
 
 export async function getMyLessons(signal?: AbortSignal, period?: { from: string; to: string }) {
@@ -32,14 +32,21 @@ export async function getMyLessons(signal?: AbortSignal, period?: { from: string
   );
 }
 
+function verifyLessonId(actual: string | null | undefined, expected: string) {
+  if (!actual || actual !== expected)
+    throw new Error(i18n.t("classbook:copy.couldNotIdentifyTheLesson"));
+}
+
 export async function getLessonDetail(id: string, signal?: AbortSignal) {
-  return apiData(
+  const detail = apiData(
     await readLessonApiV1ClassbookLessonsEntryIdGet({
       client: apiClient,
       signal,
       path: { entry_id: id },
     }),
   );
+  verifyLessonId(detail.lesson?.id, id);
+  return detail;
 }
 
 export async function createLesson(body: Row) {
@@ -53,7 +60,9 @@ export async function createLesson(body: Row) {
 
 export async function recordScheduledLesson(lesson: ScheduleLesson, topic: string, note: string) {
   const occurrence = await materializeLesson(lesson.timetable_entry_id, lesson.scheduled_date);
-  return createLesson({
+  if (lesson.lesson_occurrence_id != null)
+    verifyLessonId(occurrence.id, lesson.lesson_occurrence_id);
+  const created = await createLesson({
     lesson_occurrence_id: occurrence.id,
     group_id: lesson.group_id,
     subject_id: lesson.subject_id,
@@ -64,6 +73,8 @@ export async function recordScheduledLesson(lesson: ScheduleLesson, topic: strin
     topic: topic || null,
     note: note || null,
   });
+  verifyLessonId(created.lesson_occurrence_id, occurrence.id);
+  return created;
 }
 
 export async function updateLesson(entry: ClassbookEntriesRead, body: Row, managed = false) {
@@ -73,30 +84,31 @@ export async function updateLesson(entry: ClassbookEntriesRead, body: Row, manag
     expected_updated_at: entry.updated_at,
     correction_reason: String(body.correction_reason ?? "").trim() || null,
   };
-  if (managed)
-    return apiData(
-      await patchClassbookEntriesApiV1ClassbookClassbookEntriesIdPatch({
-        client: apiClient,
-        path: { id: entry.id },
-        body: patch,
-      }),
-    );
-  return apiData(
-    await patchLessonApiV1ClassbookLessonsEntryIdPatch({
-      client: apiClient,
-      path: { entry_id: entry.id },
-      body: patch,
-    }),
+  const options = { client: apiClient, body: patch };
+  const saved = apiData(
+    managed
+      ? await patchClassbookEntriesApiV1ClassbookClassbookEntriesIdPatch({
+          ...options,
+          path: { id: entry.id },
+        })
+      : await patchLessonApiV1ClassbookLessonsEntryIdPatch({
+          ...options,
+          path: { entry_id: entry.id },
+        }),
   );
+  verifyLessonId(saved.id, entry.id);
+  return saved;
 }
 
 export async function signLesson(id: string) {
-  return apiData(
+  const signed = apiData(
     await signApiV1ClassbookClassbookEntriesEntryIdSignPost({
       client: apiClient,
       path: { entry_id: id },
     }),
   );
+  verifyLessonId(signed.id, id);
+  return signed;
 }
 
 export async function deleteEmptyLesson(id: string) {

@@ -15,7 +15,14 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
-import { impactLimits, impactReason, useEventImpactActions, useSelectionPreview } from "../api";
+import {
+  impactLimits,
+  impactReason,
+  matchesEvent,
+  matchesSelection,
+  useEventImpactActions,
+  useSelectionPreview,
+} from "../api";
 
 export type ImpactSelection = Omit<ApplyTeachingImpact, "command_id" | "reason">;
 
@@ -29,12 +36,14 @@ export interface SelectedImpactSummary {
 export function ApplyImpactForm({
   event,
   selection,
+  current,
   items,
   onClose,
   onSaved,
 }: {
   event: EventRead;
   selection: ImpactSelection;
+  current: boolean;
   items: SelectedImpactSummary[];
   onClose: () => void;
   onSaved: (result: TeachingImpactDecision) => void;
@@ -46,10 +55,12 @@ export function ApplyImpactForm({
   const review = useSelectionPreview(event.id);
   const checked = review.data;
   const revision =
+    current &&
     checked?.selection_checked &&
     checked.confirmation_available &&
-    checked.impact_revision === selection.expected_impact_revision &&
-    (checked.occurrence_id ?? null) === (selection.occurrence_id ?? null) &&
+    matchesEvent(event, checked) &&
+    matchesSelection(checked, selection) &&
+    !checked.confirmation_blockers?.length &&
     review.variables?.reason === reason.trim()
       ? checked.selection_revision
       : null;
@@ -129,7 +140,8 @@ export function ApplyImpactForm({
           )}
         </ValueText>
       )}
-      {!revision && (
+      {!current && <p role="alert">{t("eventImpact.stale")}</p>}
+      {current && !revision && (
         <div className="page-actions">
           <Button
             type="button"
@@ -164,7 +176,7 @@ export function RevertImpactForm({
       values={reason}
       onClose={onClose}
       disabled={!reason.trim()}
-      onSubmit={() => actions.revert(event, decision.id, { reason: reason.trim() })}
+      onSubmit={() => actions.revert(event, decision, { reason: reason.trim() })}
     >
       <p>
         <DateText value={decision.created_at} includeTime />

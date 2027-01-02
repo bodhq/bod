@@ -196,12 +196,6 @@
     gap: var(--bod-space-1);
   }
 
-  .ui-popover .ui-action-menu .ui-menu-action[data-size="default"] {
-    white-space: normal;
-    line-height: var(--leading-control);
-    border-radius: var(--radius-control);
-  }
-
   .ui-popover .ui-menu-action[data-tone="default"]:not(:hover, :focus-visible) > svg {
     color: var(--color-text-secondary);
   }
@@ -289,6 +283,12 @@
     flex: none;
     justify-content: flex-start;
     text-align: start;
+  }
+
+  .ui-popover .ui-action-menu .ui-menu-action[data-size="default"] {
+    white-space: normal;
+    line-height: var(--leading-control);
+    border-radius: var(--radius-control);
   }
 
   .ui-menu-action[data-tone="danger"] {

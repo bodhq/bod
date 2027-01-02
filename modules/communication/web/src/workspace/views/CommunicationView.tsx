@@ -138,7 +138,24 @@ function CommunicationWorkspace() {
     { id: "find-messages", title: t("searchMessages"), run: () => searchMessages() },
   ]);
   const detail = useConversation(selected, !!selected);
-  const conversation = detail.data;
+  const conversation = detail.isError ? undefined : detail.data;
+  const embedded = conversation?.channel;
+  const listed = directory.channels.get(selected);
+  const unavailable =
+    listed?.can_read === false ||
+    (embedded && (listed?.id !== embedded.channel_id || listed.team_id !== embedded.team_id));
+  // The directory and conversation refresh independently. Honor restrictions from either.
+  const channel =
+    listed && embedded
+      ? {
+          ...listed,
+          can_write:
+            !!listed.can_write && embedded.can_write && !embedded.archived && !listed.archived_at,
+          can_pin: !!listed.can_pin && embedded.can_pin,
+          can_manage: !!listed.can_manage && embedded.can_manage,
+          can_moderate: !!listed.can_moderate && embedded.can_moderate,
+        }
+      : listed;
   const empty =
     pane === "teams" &&
     !selected &&
@@ -247,7 +264,7 @@ function CommunicationWorkspace() {
             <ErrorState error={directory.error} onRetry={directory.retry} />
           ) : conversation?.kind === "group" && directory.pending ? (
             <Skeleton variant="block" />
-          ) : conversation ? (
+          ) : conversation && !unavailable ? (
             <ConversationDetail
               key={conversation.id}
               conversation={conversation}
@@ -255,7 +272,7 @@ function CommunicationWorkspace() {
               initialQuery={searchScope === "all" ? submittedTerm : ""}
               onSearch={() => setSearchScope(conversation.id)}
               onOpenMessage={openMessage}
-              channel={directory.channels.get(conversation.id)}
+              channel={channel}
               focusMessageId={focusMessage}
               onClearFocus={() => setFocusMessage("")}
               onClose={() => openConversation("")}

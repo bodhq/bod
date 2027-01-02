@@ -1,5 +1,6 @@
 import type { AssignmentRequestChoice } from "@bod/api-client";
 
+import { zAssignmentRequestCreate } from "@bod/api-client/zod.gen";
 import {
   addDays,
   CommandForm,
@@ -105,7 +106,7 @@ export function AssignmentRequestForm({
           )}
           <Textarea
             label={t("assignmentRequests.note")}
-            maxLength={10000}
+            maxLength={zAssignmentRequestCreate.shape.note.unwrap().unwrap().maxLength ?? undefined}
             value={values.note}
             onChange={(e) => set({ ...values, note: e.target.value })}
           />

@@ -508,6 +508,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
 @container gradebook (width <= 52rem) {
   .grading-book[data-averages] td[data-numeric] {
     grid-column: 1 / -1;

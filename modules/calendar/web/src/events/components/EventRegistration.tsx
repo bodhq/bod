@@ -222,7 +222,7 @@ function StudentRegistration({ event, onClose }: { event: EventRead; onClose: ()
       onClose={onClose}
       submitLabel={t(joined ? "events.leave" : "events.join")}
       submitTone={joined ? "danger" : undefined}
-      disabled={!state.registration_open}
+      disabled={!state.registration_open || query.isError || query.isFetching}
       onSubmit={() => (joined ? actions.leave(event.id) : actions.join(event.id))}
       onSaved={() => {
         void query.refetch().then((result) => {

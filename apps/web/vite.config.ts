@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
 
 import { federation } from "@module-federation/vite";
 import tailwind from "@tailwindcss/postcss";
@@ -22,6 +22,8 @@ export default defineConfig(({ command, mode }): import("vite").UserConfig => {
   const id = process.env.BOD_MODULE;
   const local = command === "serve" && !id && process.env.BOD_FEDERATED !== "1";
   const { root, source, pkg, pluginEntry, publicEntry } = webPackage(id);
+  // Identita federace zahrnuje cesty. Sestavení nesmí záviset na umístění projektu.
+  const exposed = (file: string) => `./${relative(root, file).replaceAll("\\", "/")}`;
   const shared: Record<string, object> = {};
   for (const name of [
     "react",
@@ -47,7 +49,7 @@ export default defineConfig(({ command, mode }): import("vite").UserConfig => {
   )) {
     shared[`@bod/${name}`] = {
       singleton: true,
-      import: name === id ? publicEntry : false,
+      import: name === id && publicEntry ? exposed(publicEntry) : false,
       requiredVersion: false,
       ...(name === id ? { version: pkg.version } : {}),
     };
@@ -105,9 +107,9 @@ export default defineConfig(({ command, mode }): import("vite").UserConfig => {
           exposes:
             id && publicEntry
               ? {
-                  "./plugin": pluginEntry,
-                  "./definition": resolve(source, "module.ts"),
-                  "./public": publicEntry,
+                  "./plugin": exposed(pluginEntry),
+                  "./definition": exposed(resolve(source, "module.ts")),
+                  "./public": exposed(publicEntry),
                 }
               : {},
           shared,

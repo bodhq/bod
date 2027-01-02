@@ -1,5 +1,6 @@
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "./NavigationButton";
+import { PAGE_SIZE } from "./page-size";
 
 export function pageIndex(value: string) {
   return /^\d{1,6}$/.test(value) ? Number(value) : 0;
@@ -17,7 +18,7 @@ export function Pagination({
   offset,
   count,
   total,
-  pageSize = 50,
+  pageSize = PAGE_SIZE,
   pending = false,
   onChange,
   label,

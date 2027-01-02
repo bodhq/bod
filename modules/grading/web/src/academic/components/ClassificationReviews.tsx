@@ -1,5 +1,6 @@
 import type { GradeRead } from "@bod/api-client";
 
+import { zClassificationReviewDraftCreate } from "@bod/api-client/zod.gen";
 import {
   Button,
   CommandForm,
@@ -43,6 +44,7 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
     [offset, setOffset] = useState(0);
   const rows = (query.data ?? []).filter(
     (row) =>
+      row.school_year_id === course.data?.school_year_id &&
       row.subject_id === grade.subject_id &&
       row.period_from === grade.period_from &&
       row.period_to === grade.period_to,
@@ -155,7 +157,10 @@ function ReviewForm({
           onChange={(announced) => set({ ...v, announced })}
         />
         <Input
-          maxLength={500}
+          maxLength={
+            zClassificationReviewDraftCreate.shape.external_reference.unwrap().unwrap().maxLength ??
+            undefined
+          }
           label={t("academic.reference")}
           value={v.reference}
           onChange={(e) => set({ ...v, reference: e.target.value })}
@@ -179,7 +184,9 @@ function ReviewForm({
         </Select>
       )}
       <Textarea
-        maxLength={10000}
+        maxLength={
+          zClassificationReviewDraftCreate.shape.note.unwrap().unwrap().maxLength ?? undefined
+        }
         label={t("academic.note")}
         value={v.note}
         onChange={(e) => set({ ...v, note: e.target.value })}

@@ -105,7 +105,11 @@
     gap: var(--menu-inset);
     min-width: 0;
     width: 100%;
-    height: min(24rem, calc(100dvh - 5rem), max(9rem, var(--popup-available, 100dvh) - 2 * var(--menu-inset)));
+    height: min(
+      24rem,
+      calc(100dvh - 5rem),
+      max(9rem, var(--popup-available, 100dvh) - 2 * var(--menu-inset))
+    );
   }
 
   .ui-reaction-library .ui-emoji-picker {

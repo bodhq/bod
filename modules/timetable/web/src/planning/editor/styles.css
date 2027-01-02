@@ -247,17 +247,6 @@
   display: none;
 }
 
-/* pri praci mysi ponechame volne bunky klidne, dotyk ma vzdy viditelny cil */
-@media (hover: hover) and (pointer: fine) and (forced-colors: none) and (
-    prefers-contrast: no-preference
-  ) {
-  .planner-slot[data-vacant]:not(.planner-slot-clear, .planner-slot-advice, .planner-slot-conflict)
-    .planner-place:not(:hover, :focus-visible)
-    > svg {
-    opacity: 0.68;
-  }
-}
-
 .planner-pane-switch {
   display: none;
 }
@@ -387,6 +376,17 @@
 .planner-context-path > span:first-child:not(:only-child),
 .planner-context-path svg {
   flex: none;
+}
+
+/* pri praci mysi ponechame volne bunky klidne, dotyk ma vzdy viditelny cil */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) and (
+    prefers-contrast: no-preference
+  ) {
+  .planner-slot[data-vacant]:not(.planner-slot-clear, .planner-slot-advice, .planner-slot-conflict)
+    .planner-place:not(:hover, :focus-visible)
+    > svg {
+    opacity: 0.68;
+  }
 }
 
 .planner-context-path > span > span {

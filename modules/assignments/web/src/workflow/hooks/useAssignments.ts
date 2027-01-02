@@ -28,10 +28,10 @@ export function useSubmissions(id: string, enabled = true) {
   }));
 }
 
-export function useSubmissionHistory(id: string, enabled = true) {
+export function useSubmissionHistory(id: string, student: string, enabled = true) {
   const session = useAuthStore((state) => state.sessionVersion);
   return usePagedRows((offset) => ({
-    ...submissionQueries.history(id, session, offset),
+    ...submissionQueries.history(id, student, session, offset),
     enabled,
   }));
 }
