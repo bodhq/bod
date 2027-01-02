@@ -216,6 +216,34 @@ def launch(stack, command, url):
     raise DemoError(f"Služba {url} není připravená.")
 
 
+def demo_key(home: Path) -> str | None:
+    from cryptography.fernet import Fernet
+
+    path = home / "identity.key"
+    # Starší ukázky šifrovaly pomocí nastavení vývojového API.
+    # Po restartu jim nesmíme podstrčit jiný klíč.
+    if not path.exists() and any(
+        (home / name).exists()
+        for name in ("admin.json", "state.json", "ready", "password")
+    ):
+        return None
+    try:
+        if not path.exists():
+            with os.fdopen(
+                os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb"
+            ) as stream:
+                stream.write(Fernet.generate_key())
+        if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
+            raise DemoError("Klíč ukázky musí být soukromý soubor.")
+        key = path.read_bytes()
+        Fernet(key)
+        return key.decode("ascii")
+    except (OSError, ValueError):
+        raise DemoError(
+            "Nelze načíst klíč ukázky. Obnov původní identity.key."
+        ) from None
+
+
 def main():
     os.chdir(ROOT)
     os.umask(0o077)
@@ -230,6 +258,9 @@ def main():
         with socket.socket() as probe:
             if probe.connect_ex(("127.0.0.1", port)) == 0:
                 raise DemoError(f"Port {port} je obsazený. Zkontroluj běžící ukázku.")
+    key = demo_key(HOME)
+    if key is not None:
+        os.environ["CREDENTIAL_ENCRYPTION_KEY"] = key
     os.environ.update(
         DATABASE_URL=DATABASE,
         REDIS_URL=f"redis://127.0.0.1:{REDIS_PORT}/0",

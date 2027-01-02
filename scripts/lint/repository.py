@@ -59,9 +59,11 @@ def functions(text: str):
         yield hashlib.sha256(canonical.encode()).digest(), node.lineno
 
 
-def scan(paths: list[str]) -> int:
+def scan(paths: list[str], *, tracked_ignored: tuple[str, ...] = ()) -> int:
     copies: dict[bytes, list[str]] = defaultdict(list)
-    problems = 0
+    problems = len(tracked_ignored)
+    for name in tracked_ignored:
+        print(f"{name!r}  tracked-ignored-file")
     count = 0
     for name in sorted(set(paths)):
         path = Path(name)
@@ -86,8 +88,20 @@ def scan(paths: list[str]) -> int:
     return problems
 
 
-if __name__ == "__main__":
+def check_repository() -> int:
+    # I binární výstup přidaný přes git add -f je součástí veřejného archivu.
+    # Používáme jen pravidla projektu, globální nastavení vývojáře se může lišit.
+    ignored = subprocess.check_output(
+        ["git", "ls-files", "-ci", "--exclude-per-directory=.gitignore", "-z"],
+        text=True,
+    )
     files = subprocess.check_output(
         ["git", "ls-files", "-co", "--exclude-standard", "-z"], text=True
     )
-    raise SystemExit(int(bool(scan(files.split("\0")))))
+    return scan(
+        files.split("\0"), tracked_ignored=tuple(filter(None, ignored.split("\0")))
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(int(bool(check_repository())))

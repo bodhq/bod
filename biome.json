@@ -78,6 +78,14 @@
   },
   "overrides": [
     {
+      "includes": ["packages/core-api/bod_core/auth/templates/reset.html"],
+      "linter": {
+        "rules": {
+          "complexity": { "noImportantStyles": "info" }
+        }
+      }
+    },
+    {
       "includes": [
         "apps/web/src/**/*.{ts,tsx}",
         "packages/core-web/src/**/*.{ts,tsx}",

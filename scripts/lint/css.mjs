@@ -4,6 +4,9 @@ import { lstatSync, readFileSync } from "node:fs";
 import stylelint from "stylelint";
 
 import { auditCss } from "./css-audit.mjs";
+import { checkMailStyles } from "./mail.mjs";
+
+checkMailStyles(readFileSync("packages/core-api/bod_core/auth/templates/reset.html", "utf8"));
 
 const files = new Set(
   execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {

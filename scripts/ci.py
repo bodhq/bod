@@ -90,6 +90,8 @@ class ChangeSet:
             "scripts/build.py",
             "scripts/packages.py",
             "scripts/release/artifacts.py",
+            "scripts/release/verify_image.py",
+            "scripts/release/verify_registry.py",
             "scripts/release/wheels.py",
             "LICENSE",
             ".github/actions/setup-env/",
@@ -101,6 +103,7 @@ class ChangeSet:
             ".python-version",
             "uv.lock",
             "pyproject.toml",
+            "scripts/demo",
             "scripts/playground/",
             "apps/api/",
             "packages/core-api/",
@@ -159,6 +162,9 @@ class ChangeSet:
     def web_changed(self) -> bool:
         return self.touches(
             "scripts/lint/",
+            "scripts/demo",
+            "scripts/playground/",
+            "packages/core-api/bod_core/auth/templates/reset.html",
             "stylelint.config.mjs",
             "tests/tooling/css.test.mjs",
             "tests/web/",

@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/deployment-rehearsal.yml
+      - deploy/**
+      - scripts/packages.py
+      - scripts/release/verify_image.py
       - tests/deploy/check_schema.py
       - tests/deploy/check_settings.py
       - tests/deploy/rehearse.sh

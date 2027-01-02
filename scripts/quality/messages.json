@@ -1,7 +1,7 @@
 {
   "version": 1,
   "cs": {
-    "incomplete_web_coverage": "V reportu pokrytí webu chybí zdrojové soubory nebo celý report.",
+    "incomplete_web_coverage": "Report pokrytí webu chybí nebo jeho soubory a počty řádků neodpovídají zdrojům.",
     "style.repository": "Pevné hodnoty a kopie funkcí",
     "style.config": "Textové soubory, TOML a shell",
     "style.css": "Styly, duplicity a pravidla rozhraní",
@@ -93,7 +93,7 @@
     "package.publish-image": "Publikace obrazu API"
   },
   "en": {
-    "incomplete_web_coverage": "Missing web coverage report or source files in the report.",
+    "incomplete_web_coverage": "Missing web coverage report, unexpected source inventory or inconsistent line counts.",
     "style.repository": "Hardcoded values and duplicate functions",
     "style.config": "Text files, TOML and shell",
     "style.css": "Styles, duplication and interface rules",

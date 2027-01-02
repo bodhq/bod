@@ -214,18 +214,19 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
-        with:
-          python: "false"
       - run: corepack pnpm gen:client
       - run: corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell chromium webkit
       - name: E2E · Chromium + WebKit UI
         env:
           BOD_WEBKIT_UI: "1"
-        run: corepack pnpm test:e2e
+          BOD_REQUIRE_VISUAL_INVENTORY: "1"
+        run: |
+          export BOD_E2E_DEMO_PASSWORD_FILE="$HOME/bod-demo/password"
+          corepack pnpm test:e2e --workers=2 --reporter=./support/visual-reporter.ts,./support/check-reporter.ts
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
@@ -351,7 +352,10 @@ jobs:
       - name: Verify the staged API image manifest
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
         run: |
+          python3 -m scripts.release.verify_image "$RUNNER_TEMP/api.tar" "$DIGEST" "$ARCH" \
+            --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --revision "$GITHUB_SHA"
           oras manifest fetch --oci-layout "$RUNNER_TEMP/api.tar@$DIGEST" > /dev/null
           echo "$DIGEST" | grep -Ex 'sha256:[0-9a-f]{64}' > "$RUNNER_TEMP/api.digest"
       - uses: actions/upload-artifact@v4
@@ -453,6 +457,12 @@ jobs:
           sbom-path: dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/api.spdx.json
           push-to-registry: true
           create-storage-record: false
+      - name: Verify registry signatures before forwarding the digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ matrix.name }}
+          DIGEST: ${{ steps.published.outputs.digest }}
+        run: python3 -m scripts.release.verify_registry
       - uses: actions/upload-artifact@v4
         with:
           name: sbom-${{ matrix.name }}-${{ matrix.arch }}
@@ -484,6 +494,12 @@ jobs:
         with:
           name: staged-api-${{ matrix.arch }}
           path: dist
+      - name: Verify the downloaded image and its build evidence
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          python3 -m scripts.release.verify_image dist/api.tar "$(cat dist/api.digest)" "$ARCH" \
+            --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --revision "$GITHUB_SHA"
       - uses: oras-project/setup-oras@v2
         with:
           version: 1.4.0
@@ -506,6 +522,12 @@ jobs:
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
+      - name: Verify registry signatures before forwarding the digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: core-api
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: python3 -m scripts.release.verify_registry
       - uses: actions/upload-artifact@v4
         with:
           name: published-api-${{ matrix.arch }}
@@ -579,7 +601,7 @@ jobs:
         with:
           name: release-catalog
           path: dist
-      - run: gh attestation verify dist/release.json --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
+      - run: gh attestation verify dist/release.json --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@v4
@@ -595,7 +617,7 @@ jobs:
           BINARY: ${{ matrix.binary }}
         run: |
           sha256sum "$BINARY" | cmp - "$BINARY.sha256"
-          gh attestation verify "$BINARY" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
+          gh attestation verify "$BINARY" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
           chmod 755 "$BINARY"
       - name: Export the embedded catalog for this platform
         if: matrix.binary
@@ -721,7 +743,7 @@ jobs:
             dist/version.txt
       - run: |
           for artifact in "dist/$BINARY" "dist/$BINARY.sha256" dist/install.sh dist/version.txt; do
-            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
           done
         env:
           GH_TOKEN: ${{ github.token }}

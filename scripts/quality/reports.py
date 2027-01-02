@@ -30,7 +30,28 @@ def complete_web_coverage(root: Path, summary: Path) -> bool:
         for path in folder.rglob("*.ts*")
         if path.suffix in {".ts", ".tsx"} and not path.name.endswith(".d.ts")
     }
-    return bool(expected) and expected.issubset(report)
+    if not expected or report.keys() != expected | {"total"}:
+        return False
+    # A stale entry or an empty file record can silently change the denominator.
+    covered = total = 0
+    for source in expected:
+        entry = report[source]
+        lines = entry.get("lines") if isinstance(entry, dict) else None
+        if not isinstance(lines, dict):
+            return False
+        count, hit = lines.get("total"), lines.get("covered")
+        if type(count) is not int or type(hit) is not int or not 0 <= hit <= count:
+            return False
+        total += count
+        covered += hit
+    aggregate = report["total"]
+    lines = aggregate.get("lines") if isinstance(aggregate, dict) else None
+    return (
+        total > 0
+        and isinstance(lines, dict)
+        and lines.get("total") == total
+        and lines.get("covered") == covered
+    )
 
 
 def records(stream: IO[bytes]) -> Iterator[bytes | None]:

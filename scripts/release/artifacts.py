@@ -286,6 +286,9 @@ def publish(name: str, registry: str, architecture: str) -> None:
         if published != expected:
             raise OperationError(MESSAGES["changed_package"].format(name=name))
         digest = resolve(reference)
+        # Do katalogu patří jen otisk právě ověřeného manifestu.
+        if fetch_manifest(f"{registry}/web@{digest}") != manifest:
+            raise OperationError(MESSAGES["changed_package"].format(name=name))
     else:
         digest = push(name, target, reference, revision, architecture)
     output = ROOT / "dist/metadata"
@@ -355,15 +358,9 @@ def combine(name: str, registry: str) -> dict[str, str]:
         raise OperationError(MESSAGES["module_version"].format(name=name))
     reference = f"{registry}/web:{name}-{metadata(name)}"
     digests = [artifact_digest(item, registry) for item in variants]
-    manifest = fetch_manifest(reference)
-    if manifest is not None:
-        actual = [
-            checked_digest(item.get("digest"))
-            for item in descriptors(manifest.get("manifests"))
-        ]
-        if sorted(actual) != sorted(digests):
-            raise OperationError(MESSAGES["changed_package"].format(name=name))
-    else:
+    if len(set(digests)) != len(ARCHITECTURES):
+        raise OperationError(MESSAGES["invalid_result"])
+    if fetch_manifest(reference) is None:
         builder.capture(
             "oras",
             "manifest",
@@ -375,6 +372,15 @@ def combine(name: str, registry: str) -> dict[str, str]:
             "application/vnd.bod.module.v1",
         )
     digest = resolve(reference)
+    manifest = fetch_manifest(f"{registry}/web@{digest}")
+    if manifest is None:
+        raise OperationError(MESSAGES["invalid_result"])
+    actual = [
+        checked_digest(item.get("digest"))
+        for item in descriptors(manifest.get("manifests"))
+    ]
+    if sorted(actual) != sorted(digests):
+        raise OperationError(MESSAGES["changed_package"].format(name=name))
     return {
         "artifact": reference.rsplit(":", 1)[0] + "@" + digest,
         "version": metadata(name),
